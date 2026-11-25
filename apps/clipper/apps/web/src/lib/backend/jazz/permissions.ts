@@ -241,6 +241,28 @@ export const permissions = definePermissions({
 		update: false,
 		delete: false
 	},
+	tags: {
+		read: (tag) => isMyLibrary(tag.libraryId),
+		insert: (tag) => isMyLibrary(tag.libraryId),
+		updateIf: (tag) => isMyLibrary(tag.libraryId),
+		updateTo: (tag) => isMyLibrary(tag.libraryId),
+		delete: false
+	},
+	documentTags: {
+		read: (membership) => isMyLibrary(membership.libraryId),
+		insert: (membership) =>
+			allOf(
+				ownedDocument(membership.libraryId, membership.documentId),
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+			),
+		updateIf: (membership) => isMyLibrary(membership.libraryId),
+		updateTo: (membership) =>
+			allOf(
+				ownedDocument(membership.libraryId, membership.documentId),
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+			),
+		delete: false
+	},
 	tagOperations: {
 		read: (tagOperation) => isMyLibrary(tagOperation.libraryId),
 		insert: (tagOperation) => ownedDocument(tagOperation.libraryId, tagOperation.documentId),

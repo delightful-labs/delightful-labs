@@ -102,6 +102,18 @@ export const schema = s.defineSchema({
 		{ libraryId: s.uuid(), field: s.string(), value: s.string(), parents: s.string() },
 		{ library: s.rel('libraries', 'libraryId') }
 	),
+	tags: s.table(
+		{ libraryId: s.uuid(), key: s.string(), name: s.string() },
+		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
+	),
+	documentTags: s.table(
+		{ libraryId: s.uuid(), documentId: s.uuid(), tagId: s.uuid(), assigned: s.boolean() },
+		{
+			library: s.rel('libraries', 'libraryId'),
+			document: s.rel('libraryDocuments', 'documentId'),
+			tag: s.rel('tags', 'tagId')
+		}
+	),
 	tagOperations: s.table(
 		{
 			libraryId: s.uuid(),

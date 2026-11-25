@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { createActor, toPromise } from 'xstate'
 import { createJazz, createJazzClient, acceptDeviceAccounts, sqlite } from 'jazz-tools/backend'
 import type { BackendClientSession, JazzClientConfig } from 'jazz-tools/backend'
+import { tagIdentity } from '../../capture/tags.js'
 import { ReadTier, type Db } from 'jazz-tools'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
@@ -60,7 +61,19 @@ async function readPosition(db: Db, owner: string, id: string) {
 		release()
 	}
 }
-it('reconciles independent native organization and preferences, same-field conflicts, and progress after both offline replicas restart', async () => {
+async function organize(
+	db: Db,
+	ownerId: string,
+	request: import('../../capture/organization.js').OrganizationRequest
+) {
+	const result = await toPromise(
+		createActor(createLibraryRecords(db, ownerId, () => true).articles.organization.machine, {
+			input: request
+		}).start()
+	)
+	expect(result.kind).toBe('saved')
+}
+it('reconciles native tag creation, independent/opposite memberships, organization, preferences and progress after both offline replicas restart', async () => {
 	const releases: (() => void)[] = []
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-reader-offline-'))
 	let authority: Awaited<ReturnType<typeof startAuthority>> | undefined =
@@ -107,6 +120,12 @@ it('reconciles independent native organization and preferences, same-field confl
 		)
 		if (other.kind !== 'saved') throw new Error('Expected second saved Document')
 		await Promise.all(other.receipts.map((receipt) => receipt.global()))
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Toggle',
+			assigned: true
+		})
 		second = await createJazzClient(config('second'))
 		expect(second.getSnapshot().user?.accountId).toBe(owner)
 		const secondDb = second.getSnapshot().client?.db
@@ -120,24 +139,59 @@ it('reconciles independent native organization and preferences, same-field confl
 		await secondDb.one(app.libraryDocuments.where({ id: other.operationId }), {
 			tier: ReadTier.Remote
 		})
+		await secondDb.all(app.tags.where({ libraryId: owner }), { tier: ReadTier.Remote })
+		await secondDb.all(app.documentTags.where({ libraryId: owner }), { tier: ReadTier.Remote })
 		await Promise.all([firstDb.disconnect(), secondDb.disconnect()])
-		async function organize(
-			db: Db,
-			ownerId: string,
-			request: import('../../capture/organization.js').OrganizationRequest
-		) {
-			const result = await toPromise(
-				createActor(createLibraryRecords(db, ownerId, () => true).articles.organization.machine, {
-					input: request
-				}).start()
-			)
-			expect(result.kind).toBe('saved')
-		}
+
 		await organize(firstDb, owner, { id: saved.operationId, field: 'status', value: 'later' })
 		await organize(firstDb, owner, { id: saved.operationId, field: 'favorite', value: true })
 		await organize(secondDb, owner, { id: saved.operationId, field: 'trashed', value: true })
 		await organize(firstDb, owner, { id: other.operationId, field: 'status', value: 'later' })
 		await organize(secondDb, owner, { id: other.operationId, field: 'status', value: 'archive' })
+
+		// Same unseen key/name and membership created independently on disconnected replicas.
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Straße',
+			assigned: true
+		})
+		await organize(secondDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'STRASSE',
+			assigned: true
+		})
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Red',
+			assigned: true
+		})
+		await organize(secondDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Blue',
+			assigned: true
+		})
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Toggle',
+			assigned: false
+		})
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Toggle',
+			assigned: true
+		})
+		await organize(secondDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: 'Toggle',
+			assigned: false
+		})
 
 		async function preference(
 			db: Db,
@@ -237,6 +291,18 @@ it('reconciles independent native organization and preferences, same-field confl
 			isFavorite: false,
 			trashed: true
 		})
+
+		const shared = await tagIdentity(owner, saved.operationId, 'Straße')
+		for (const db of [reopenedFirst, reopenedSecond]) {
+			expect(
+				await db.one(app.documentTags.where({ id: shared.membershipId }), {
+					tier: ReadTier.LocalFirst
+				})
+			).toMatchObject({ assigned: true })
+			expect(
+				await db.all(app.tags.where({ libraryId: owner }), { tier: ReadTier.LocalFirst })
+			).toHaveLength(3)
+		}
 		authority = await startAuthority(directory, port)
 		for (const db of [reopenedFirst, reopenedSecond])
 			releases.push(
@@ -312,6 +378,62 @@ it('reconciles independent native organization and preferences, same-field confl
 				{ timeout: 10_000 }
 			)
 			.toEqual({ converged: true, valid: true })
+
+		await expect
+			.poll(
+				async () => {
+					const a = await reopenedFirst.all(
+						app.tags.where({ libraryId: owner }).orderBy('id', 'asc'),
+						{ tier: ReadTier.Remote }
+					)
+					const b = await reopenedSecond.all(
+						app.tags.where({ libraryId: owner }).orderBy('id', 'asc'),
+						{ tier: ReadTier.Remote }
+					)
+					const am = await reopenedFirst.all(
+						app.documentTags.where({ libraryId: owner }).orderBy('id', 'asc'),
+						{ tier: ReadTier.Remote }
+					)
+					const bm = await reopenedSecond.all(
+						app.documentTags.where({ libraryId: owner }).orderBy('id', 'asc'),
+						{ tier: ReadTier.Remote }
+					)
+					return {
+						tags: a.map((row) => ({ id: row.id, name: row.name })),
+						otherTags: b.map((row) => ({ id: row.id, name: row.name })),
+						count: a.length,
+						memberships: am.length,
+						same: JSON.stringify(am) === JSON.stringify(bm),
+						shared: am.find((row) => row.id === shared.membershipId)?.assigned,
+						independent: am
+							.filter(
+								(row) =>
+									row.tagId !== shared.tagId &&
+									a.find((tag) => tag.id === row.tagId)?.key !== 'cf-1.1.2:toggle'
+							)
+							.every((row) => row.assigned)
+					}
+				},
+				{ timeout: 10_000 }
+			)
+			.toMatchObject({ count: 4, memberships: 4, same: true, shared: true, independent: true })
+		const aTags = await reopenedFirst.all(
+			app.tags.where({ libraryId: owner }).orderBy('id', 'asc'),
+			{ tier: ReadTier.Remote }
+		)
+		const bTags = await reopenedSecond.all(
+			app.tags.where({ libraryId: owner }).orderBy('id', 'asc'),
+			{ tier: ReadTier.Remote }
+		)
+		expect(aTags.map((row) => ({ id: row.id, name: row.name }))).toEqual(
+			bTags.map((row) => ({ id: row.id, name: row.name }))
+		)
+		expect(['Straße', 'STRASSE']).toContain(aTags.find((row) => row.id === shared.tagId)?.name)
+		expect(
+			await reopenedFirst.all(app.tagOperations.where({ libraryId: owner }), {
+				tier: ReadTier.Remote
+			})
+		).toEqual([])
 
 		for (const db of [reopenedFirst, reopenedSecond])
 			await expect

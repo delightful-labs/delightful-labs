@@ -1,38 +1,23 @@
 import { documentRecord } from './document-record.js'
 import { z } from 'zod'
-import { tagOperationSchema, tagRequestSchema, tagKey } from '../../capture/tags.js'
-import type { TagOperation } from '../../capture/tags.js'
+import { nativeTagSchema } from '../../capture/tags.js'
+import type { NativeTag } from '../../capture/tags.js'
 import { createOrganizationDomain } from '../../machines/storage/organization-domain.js'
 import type { OrganizationFacts } from '../../machines/storage/organization-domain.js'
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { organizationRequestSchema } from '../../capture/organization.js'
-import { causalHeads } from '../../capture/causal.js'
 import { createOrganizationInitialization } from './organization-initialization.js'
 import {
 	createOrganizationMachine,
+	prepareOrganizationDraft,
 	type OrganizationDraft
 } from '../../machines/storage/organize.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
 import type { TransactionResource } from './transaction.js'
 import { app } from './jazz.generated.js'
 import { documentsQuery } from './queries.js'
-const tagHistorySchema = z.array(tagOperationSchema)
-/** Data projection only: observed spelling is reused without renaming the shared tag. */
-function tagAssignmentValues(draft: OrganizationDraft, libraryId: string, parents: string[]) {
-	const request = tagRequestSchema.parse(draft)
-	const known = draft.operations
-		.filter((operation) => operation.field === 'tag')
-		.sort((a, b) => a.id.localeCompare(b.id))[0]
-	return {
-		libraryId,
-		parents: JSON.stringify(parents),
-		key: tagKey(request.value),
-		name: known?.name ?? request.value,
-		assigned: request.assigned
-	}
-}
 export function createOrganizationRecords(
 	db: Pick<Db, 'one' | 'all' | 'beginTransaction' | 'subscribe'>,
 	libraryId: string,
@@ -44,25 +29,22 @@ export function createOrganizationRecords(
 		operationId: string
 	): Promise<OrganizationFacts> => {
 		const request = organizationRequestSchema.parse(input)
-		const draft = { ...request, operations: input.operations }
+		const draft = input
 		const document = await resource.tx.one(documentsQuery.where({ id: request.id, libraryId }), {
 			tier: ReadTier.LocalFirst
 		})
-		const parents = causalHeads(
-			draft.operations.filter((row) => row.documentId === request.id)
-		).map((row) => row.id)
-		return { draft, operationId, document, parents }
+		return { draft, operationId, document, tag: null }
 	}
 
 	const insertTag = (resource: TransactionResource, facts: OrganizationFacts) => {
-		resource.tx.insert(
-			app.tagOperations,
-			{
-				documentId: facts.draft.id,
-				...tagAssignmentValues(facts.draft, libraryId, facts.parents)
-			},
-			{ id: facts.operationId }
-		)
+		const draft = facts.draft
+		if (draft.field !== 'tag') throw new Error('Missing tag identity')
+		resource.tx.upsert(app.documentTags, draft.membershipId, {
+			libraryId,
+			documentId: draft.id,
+			tagId: draft.tagId,
+			assigned: draft.assigned
+		})
 	}
 	const insertOrganization = (resource: TransactionResource, facts: OrganizationFacts) => {
 		const document = documentRecord(facts.document, libraryId)
@@ -79,6 +61,23 @@ export function createOrganizationRecords(
 			spawn(
 				createOrganizationDomain({
 					read: readLocal,
+					readTag: async (resource, facts) => {
+						if (facts.draft.field !== 'tag') throw new Error('Missing tag identity')
+						const tag = await resource.tx.one(
+							app.tags.where({ id: facts.draft.tagId, libraryId }),
+							{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
+						)
+						return { ...facts, tag }
+					},
+					insertVocabulary: (resource, facts) => {
+						const draft = facts.draft
+						if (draft.field !== 'tag') throw new Error('Missing tag identity')
+						resource.tx.upsert(app.tags, draft.tagId, {
+							libraryId,
+							key: draft.key,
+							name: draft.value
+						})
+					},
 					insertOrganization,
 					insertTag,
 					receipt: transactionReceipt
@@ -93,20 +92,14 @@ export function createOrganizationRecords(
 		machine: createOrganizationMachine(
 			(spawn, input) => spawn(stage, { input }),
 			isCurrent,
-			async (request) => {
-				const tag = tagRequestSchema.parse(request)
-				const rows = await db.all(app.tagOperations.where({ libraryId, key: tagKey(tag.value) }), {
-					tier: ReadTier.LocalFirst
-				})
-				return tagHistorySchema.parse(rows)
-			}
+			(request) => prepareOrganizationDraft(libraryId, organizationRequestSchema.parse(request))
 		),
-		subscribeTags: (next: (rows: TagOperation[]) => void, error: () => void) =>
+		subscribeTags: (next: (rows: NativeTag[]) => void, error: () => void) =>
 			db.subscribe(
-				app.tagOperations.where({ libraryId }),
+				app.tags.where({ libraryId }).include({ memberships: true }),
 				{
 					onUpdate: (rows) => {
-						const parsed = tagHistorySchema.safeParse(rows)
+						const parsed = z.array(nativeTagSchema).safeParse(rows)
 						if (!parsed.success) {
 							error()
 							return

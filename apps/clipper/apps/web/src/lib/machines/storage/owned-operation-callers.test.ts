@@ -7,7 +7,11 @@ import type {
 } from 'delightful-local-first/workspace/creation/contracts'
 import { createSaveRecordMachine } from './save.js'
 import { createSaveArticleMachine } from './save-article.js'
-import { createOrganizationMachine, type OrganizationDraft } from './organize.js'
+import {
+	createOrganizationMachine,
+	prepareOrganizationDraft,
+	type OrganizationDraft
+} from './organize.js'
 import { createFakeDataMachine } from '../../samples/machine.js'
 import type { FakeDataPlan } from '../../samples/plan.js'
 import { prepareSave } from '../../storage/prepare.js'
@@ -185,8 +189,13 @@ it.each(['ensure', 'attach', 'content'] as const)(
 	}
 )
 
-it('passes the admitted tag identity and history to the actual write child', async () => {
-	const history: OrganizationDraft['operations'] = []
+it('passes the admitted tag association identity to the actual write child', async () => {
+	const draft = await prepareOrganizationDraft('library', {
+		id: 'article',
+		field: 'tag',
+		value: 'Work',
+		assigned: true
+	})
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
 		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
@@ -200,7 +209,7 @@ it('passes the admitted tag identity and history to the actual write child', asy
 		createOrganizationMachine(
 			(spawn, input) => spawn(stage.logic, { input }),
 			() => true,
-			async () => history
+			async () => draft
 		),
 		{ input: { id: 'article', field: 'tag', value: 'Work', assigned: true } }
 	).start()
@@ -216,7 +225,7 @@ it('passes the admitted tag identity and history to the actual write child', asy
 		value: 'Work',
 		assigned: true
 	})
-	expect(attempt.draft.operations).toBe(history)
+	expect(attempt.draft).toBe(draft)
 	expect(result.kind).toBe('saved')
 })
 
@@ -250,8 +259,8 @@ it('passes the prepared sample plan and library identity to the actual seed chil
 	expect(stage.inputs[0]!.attempt.draft).toBe(samplePlan)
 })
 
-it('drains tag history through shutdown without admitting a write', async () => {
-	const history = Promise.withResolvers<OrganizationDraft['operations']>()
+it('drains tag preparation through shutdown without admitting a write', async () => {
+	const history = Promise.withResolvers<OrganizationDraft>()
 	const read = vi.fn(() => history.promise)
 	const stage = vi.fn(() => {
 		throw new Error('Write must not be admitted')
@@ -266,12 +275,21 @@ it('drains tag history through shutdown without admitting a write', async () => 
 	actor.send({ type: 'SHUTDOWN' })
 	expect(actor.getSnapshot().status).toBe('active')
 	expect(stage).not.toHaveBeenCalled()
-	history.resolve([])
+	history.resolve(
+		await prepareOrganizationDraft('library', {
+			id: 'article',
+			field: 'tag',
+			value: 'Work',
+			assigned: true
+		})
+	)
 	expect(await toPromise(actor)).toMatchObject({ kind: 'interrupted' })
 	expect(stage).not.toHaveBeenCalled()
 })
 it('admits a scalar write without observing any operation history', async () => {
-	const read = vi.fn(async () => [])
+	const read = vi.fn((request: import('../../capture/organization.js').OrganizationRequest) =>
+		prepareOrganizationDraft('library', request)
+	)
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
 		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
@@ -292,11 +310,10 @@ it('admits a scalar write without observing any operation history', async () => 
 		}
 	).start()
 	expect((await toPromise(actor)).kind).toBe('saved')
-	expect(read).not.toHaveBeenCalled()
+	expect(read).toHaveBeenCalledOnce()
 	expect(stage.inputs).toHaveLength(1)
 	expect(stage.inputs[0]?.attempt.draft).toMatchObject({
 		field: 'favorite',
-		value: true,
-		operations: []
+		value: true
 	})
 })

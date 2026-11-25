@@ -1,5 +1,9 @@
 # R12 native organization
 
+The subsequent [native tag batch](native-tags.md) is now implemented and qualified.
+Statements below about retaining the tag-history workflow describe this earlier
+organization batch at `7bf0e781`; current tag commands use native membership rows.
+
 Status: implementation and scoped qualification complete. The user continued the authorized
 implementation-and-test sequence on 2026-11-25. The completed preference batch
 remains in the same worktree, with its own qualification record.

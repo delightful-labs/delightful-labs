@@ -1,19 +1,18 @@
 import { types, setup, createCallbackLogic, matchesState } from 'xstate'
 import type { CaptureDocument, LibraryArticle } from '../../contracts/articles.js'
-import type { TagOperation } from '../../capture/tags.js'
+import type { NativeTag } from '../../capture/tags.js'
 import { projectLibraryArticles } from '../../capture/library-articles.js'
-import { projectTags } from '../../capture/tags.js'
-import { createArticleTargetLookup } from '../../capture/causal.js'
+import { projectNativeTags } from '../../capture/tags.js'
 type Subscribe<T> = (next: (rows: T[]) => void, error: () => void) => () => void
 type Input = { next: (rows: LibraryArticle[]) => void; error: () => void }
 type Capability = {
 	isCurrent: () => boolean
 	articles: Subscribe<CaptureDocument>
-	tags?: Subscribe<TagOperation>
+	tags?: Subscribe<NativeTag>
 }
 type Context = {
 	articles: CaptureDocument[]
-	tags: TagOperation[]
+	tags: NativeTag[]
 	callbacks: Input | undefined
 }
 const subscription = createCallbackLogic(() => {})
@@ -36,7 +35,7 @@ const model = setup({
 		input: types<Input>(),
 		events: {
 			ARTICLES: types<{ rows: CaptureDocument[] }>(),
-			TAGS: types<{ rows: TagOperation[] }>(),
+			TAGS: types<{ rows: NativeTag[] }>(),
 			ERROR: types<{}>(),
 			STOP: types<{}>()
 		},
@@ -122,11 +121,10 @@ const model = setup({
 								0: (args, enq) => {
 									if (args.guards.current()) {
 										const { context } = args
-										const targets = createArticleTargetLookup(context.articles)
 										const rows = projectLibraryArticles(context.articles)
 										enq.sendTo('output', {
 											type: 'ROWS',
-											rows: projectTags(rows, context.tags, context.articles, targets)
+											rows: projectNativeTags(rows, context.tags)
 										})
 									}
 									return { target: 'idle' }
@@ -161,7 +159,7 @@ export function createArticleCollectionMachine(cap: Capability) {
 				)
 			),
 			tags: createCallbackLogic(({ sendBack }) =>
-				(cap.tags ?? emptySubscription<TagOperation>)(
+				(cap.tags ?? emptySubscription<NativeTag>)(
 					(rows) => sendBack({ type: 'TAGS', rows }),
 					() => sendBack({ type: 'ERROR' })
 				)

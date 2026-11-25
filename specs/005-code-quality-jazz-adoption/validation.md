@@ -1,5 +1,9 @@
 # R17 validation details
 
+The subsequent [native tag qualification](native-tags.md#qualification) passed
+all current suites, including all 71 web cases and the extended two-restart
+production tag scenario. No historical annotation exclusion applies.
+
 ## Subsequent qualification — 2026-11-25
 
 The [native organization batch](native-organization.md) removes the duplicate

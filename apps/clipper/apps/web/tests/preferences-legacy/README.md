@@ -13,3 +13,7 @@ local import, history preservation, old-schema writes and repeated disk reopen.
 The organization upgrade test shares these same bindings: this exact baseline
 predates both native-field migrations. No second approximate schema fixture is
 needed to qualify organization history and document-state preservation.
+
+The tag upgrade test also reuses this exact baseline to qualify old assignment
+history, removed vocabulary and local-only edits through the additive native tag
+tables. The three generated files remain unchanged.

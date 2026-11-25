@@ -11,11 +11,19 @@ import {
 } from 'xstate'
 
 import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
-import type { TagOperation } from '../../capture/tags.js'
+import { tagIdentity } from '../../capture/tags.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 import type { SaveResult, SyncReceipt } from '../../contracts/storage.js'
-export type OrganizationHistory = TagOperation
-export type OrganizationDraft = OrganizationRequest & { operations: OrganizationHistory[] }
+export type OrganizationDraft =
+	| Exclude<OrganizationRequest, { field: 'tag' }>
+	| (Extract<OrganizationRequest, { field: 'tag' }> & Awaited<ReturnType<typeof tagIdentity>>)
+export async function prepareOrganizationDraft(
+	libraryId: string,
+	request: OrganizationRequest
+): Promise<OrganizationDraft> {
+	if (request.field !== 'tag') return request
+	return { ...request, ...(await tagIdentity(libraryId, request.id, request.value)) }
+}
 export type OrganizationStageResult = WorkspaceCreationResult<OrganizationDraft, SyncReceipt>
 export type OrganizationStage = (
 	spawn: import('../children.js').ChildSpawner,
@@ -38,10 +46,10 @@ function required<T>(v: T | undefined): T {
 export function createOrganizationMachine(
 	stage: OrganizationStage,
 	isCurrent: () => boolean,
-	observeTags: (request: OrganizationRequest) => Promise<OrganizationHistory[]> = async () => []
+	prepare: (request: OrganizationRequest) => Promise<OrganizationDraft>
 ) {
-	const tagHistory = createAsyncLogic({
-		run: ({ input }: { input: OrganizationRequest }) => observeTags(input)
+	const preparation = createAsyncLogic({
+		run: ({ input }: { input: OrganizationRequest }) => prepare(input)
 	})
 	const operation = createOwnedOperation<
 		Parameters<OrganizationStage>[1],
@@ -50,7 +58,7 @@ export function createOrganizationMachine(
 	>()
 	type Context = {
 		request: OrganizationRequest | undefined
-		operations: OrganizationHistory[]
+		draft: OrganizationDraft | undefined
 		operationId: string
 		result: SaveResult | undefined
 	}
@@ -65,36 +73,35 @@ export function createOrganizationMachine(
 			tags: types<string>(),
 			children: {
 				identity: types<import('xstate').ActorRefFrom<typeof identityLogic>>(),
-				tagHistory: types<import('xstate').ActorRefFrom<typeof tagHistory>>(),
+				preparation: types<import('xstate').ActorRefFrom<typeof preparation>>(),
 				stage: types<import('xstate').ActorRefFrom<typeof operation>>()
 			}
 		},
-		actors: { tagHistory, identity: identityLogic, operation },
+		actors: { preparation, identity: identityLogic, operation },
 		guards: {
-			tagRequest: ({ context }) => context.request?.field === 'tag',
 			stale: () => !isCurrent(),
 			stopping: ({ value }: { value: import('xstate').StateValue }) =>
 				matchesState({ working: { control: 'stopping' } }, value)
 		}
 	})
 
-	type HistoryArgs = {
+	type PreparationArgs = {
 		value: StateValue
 		guards: { stopping: (args: { value: StateValue }) => boolean; stale: () => boolean }
 	}
-	const historyTransitions = {
+	const preparationTransitions = {
 		input: ({ context }: { context: Context }) => required(context.request),
 		onDone: (
-			args: HistoryArgs & { event: { output: OrganizationHistory[] } }
+			args: PreparationArgs & { event: { output: OrganizationDraft } }
 		):
 			| { target: '#organization-save.interrupted' }
-			| { target: 'writing'; context: { operations: OrganizationHistory[] } } => {
+			| { target: 'writing'; context: { draft: OrganizationDraft } } => {
 			if (args.guards.stopping(args) || args.guards.stale())
 				return { target: '#organization-save.interrupted' }
-			return { target: 'writing', context: { operations: args.event.output } }
+			return { target: 'writing', context: { draft: args.event.output } }
 		},
 		onError: (
-			args: HistoryArgs
+			args: PreparationArgs
 		): { target: '#organization-save.interrupted' | '#organization-save.failed' } => {
 			if (args.guards.stopping(args) || args.guards.stale())
 				return { target: '#organization-save.interrupted' }
@@ -107,7 +114,7 @@ export function createOrganizationMachine(
 		initial: 'identifying',
 		context: ({ input }) => ({
 			request: { ...input },
-			operations: [],
+			draft: undefined,
 			operationId: '',
 			result: undefined
 		}),
@@ -144,18 +151,9 @@ export function createOrganizationMachine(
 						states: { active: { on: { SHUTDOWN: { target: 'stopping' } } }, stopping: {} }
 					},
 					work: {
-						initial: 'observing',
+						initial: 'preparing',
 						states: {
-							observing: {
-								type: 'choice',
-								choice: (args) => {
-									if (args.guards.tagRequest(args)) {
-										return { target: 'observingTags' }
-									}
-									return { target: 'writing' }
-								}
-							},
-							observingTags: { invoke: { src: 'tagHistory', ...historyTransitions } },
+							preparing: { invoke: { src: 'preparation', ...preparationTransitions } },
 							writing: {
 								invoke: {
 									id: 'stage',
@@ -168,7 +166,7 @@ export function createOrganizationMachine(
 												operationId: context.operationId,
 												workspaceId: context.operationId,
 												membershipId: context.operationId,
-												draft: { ...required(context.request), operations: context.operations }
+												draft: required(context.draft)
 											}
 										}
 									}),
@@ -218,7 +216,7 @@ export function createOrganizationMachine(
 			saved: {
 				type: 'final',
 				entry: () => {
-					return { context: { request: undefined, operations: [] } }
+					return { context: { request: undefined, draft: undefined } }
 				}
 			},
 			unknown: {
@@ -228,7 +226,7 @@ export function createOrganizationMachine(
 						context: {
 							result: { kind: 'unknown', operationId: args.context.operationId },
 							request: undefined,
-							operations: []
+							draft: undefined
 						}
 					}
 				}
@@ -240,7 +238,7 @@ export function createOrganizationMachine(
 						context: {
 							result: { kind: 'interrupted', operationId: args.context.operationId },
 							request: undefined,
-							operations: []
+							draft: undefined
 						}
 					}
 				}
@@ -252,7 +250,7 @@ export function createOrganizationMachine(
 						context: {
 							result: { kind: 'failed', operationId: args.context.operationId },
 							request: undefined,
-							operations: []
+							draft: undefined
 						}
 					}
 				}

@@ -143,54 +143,6 @@ it('organizes a legacy document through its native reference without altering th
 	expect(await a.db.one(app.articles.where({ id }))).toEqual(before)
 })
 
-it('persists canonical tag memberships and independent Trash, enforcing private immutable history', async () => {
-	const a = await owner('tag-owner'),
-		b = await owner('tag-foreign')
-	const change = async (request: OrganizationRequest) => {
-		const result = await toPromise(
-			createActor(a.records.articles.organization.machine, { input: request }).start()
-		)
-		expect(result.kind).toBe('saved')
-		if (result.kind !== 'saved') throw new Error('Expected saved change')
-		await Promise.all(result.receipts.map((receipt) => receipt.global()))
-	}
-	await change({ id: a.documentId, field: 'tag', value: 'Straße', assigned: true })
-	await change({ id: a.documentId, field: 'tag', value: 'STRASSE', assigned: false })
-	await change({ id: a.documentId, field: 'trashed', value: true })
-	const tags = await a.db.all(app.tagOperations.where({ libraryId: a.id }))
-	expect(tags).toHaveLength(2)
-	expect(new Set(tags.map((tag) => tag.key)).size).toBe(1)
-	const removed = tags.find((tag) => !tag.assigned)!
-	expect(JSON.parse(removed.parents)).toContain(tags.find((tag) => tag.assigned)?.id)
-	expect(await b.db.all(app.tagOperations.where({ libraryId: a.id }))).toEqual([])
-	await expect(
-		a.db.update(app.tagOperations, removed.id, { assigned: true }).wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(a.db.delete(app.tagOperations, removed.id).wait({ tier: 'global' })).rejects.toThrow(
-		/denied|rejected/i
-	)
-	await expect(
-		b.db
-			.insert(app.tagOperations, {
-				libraryId: b.id,
-				documentId: a.documentId,
-
-				key: removed.key,
-				name: removed.name,
-				assigned: true,
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await change({ id: a.documentId, field: 'trashed', value: false })
-	expect(await a.db.all(app.organizationOperations.where({ libraryId: a.id }))).toEqual([])
-	expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toMatchObject({
-		readingStatus: 'inbox',
-		isFavorite: false,
-		trashed: false
-	})
-})
-
 async function initialize(a: Awaited<ReturnType<typeof owner>>) {
 	const id = crypto.randomUUID()
 	const result = await toPromise(

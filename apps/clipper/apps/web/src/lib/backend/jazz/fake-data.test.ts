@@ -45,7 +45,9 @@ it('seeds complete private native records and independent metadata once, includi
 		new Set(['inbox', 'later', 'archive'])
 	)
 	expect(await db.all(app.articles.where({ libraryId: id }))).toHaveLength(24)
-	expect(await db.all(app.tagOperations.where({ libraryId: id }))).toHaveLength(24)
+	expect(await db.all(app.documentTags.where({ libraryId: id }))).toHaveLength(24)
+	expect((await db.all(app.tags.where({ libraryId: id }))).length).toBeGreaterThan(0)
+	expect(await db.all(app.tagOperations.where({ libraryId: id }))).toEqual([])
 	expect(await db.all(app.organizationOperations.where({ libraryId: id }))).toHaveLength(0)
 	const first = articles[0]
 	if (!first) throw new Error('Missing seeded article')

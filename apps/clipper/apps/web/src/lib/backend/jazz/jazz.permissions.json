@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "694db60cd0fd007b10e83ef0a6fd4e756e074a3a6beeb15484b631ddb0f7aebe"
+    "sha256": "3ebf9b1688bdb7e5e5a888c5d4ff351b50849f90c6a43dad95bea4c2509c4680"
   },
   "tables": {
     "articleImages": {
@@ -120,6 +120,35 @@
           "allOf": [
             "exists libraries(id = this.libraryId, ownerId = session.user)",
             "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+          ]
+        }
+      },
+      "delete": "false"
+    },
+    "documentTags": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists libraries(id = this.libraryId, ownerId = session.user)",
+              "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+            ]
+          },
+          "exists tags(id = this.tagId, libraryId = this.libraryId)"
+        ]
+      },
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": {
+          "allOf": [
+            {
+              "allOf": [
+                "exists libraries(id = this.libraryId, ownerId = session.user)",
+                "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+              ]
+            },
+            "exists tags(id = this.tagId, libraryId = this.libraryId)"
           ]
         }
       },
@@ -445,6 +474,12 @@
         ]
       },
       "update": "false",
+      "delete": "false"
+    },
+    "tags": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "update": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "delete": "false"
     }
   }

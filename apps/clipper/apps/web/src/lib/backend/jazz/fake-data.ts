@@ -52,7 +52,9 @@ export function createFakeDataRecords(db: FakeDataDb, libraryId: string, isCurre
 						{ id }
 					)
 					const { id: tagId, ...tag } = item.tag
-					tx.insert(app.tagOperations, tag, { id: tagId })
+					tx.upsert(app.tags, tagId, tag)
+					const { id: membershipId, ...membership } = item.membership
+					tx.upsert(app.documentTags, membershipId, membership)
 				}
 				return draft.length
 			},

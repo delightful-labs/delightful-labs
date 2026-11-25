@@ -2,6 +2,9 @@ import { createAsyncLogic, setup, types } from 'xstate'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { z } from 'zod'
+import { tagOperationSchema, type TagOperation } from '../../capture/legacy-tags.js'
+import { tagSchema, tagMembershipSchema } from '../../capture/tags.js'
+import { prepareLegacyTags } from './tag-import.js'
 import { app } from './jazz.generated.js'
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import type { TransactionDomainInput } from '../../machines/storage/domain-transaction.js'
@@ -23,6 +26,10 @@ const documentsSchema = z.array(nativeOrganizationSchema.extend({ id: lowercaseU
 type Context = TransactionDomainInput<Draft> & {
 	documents: z.infer<typeof documentsSchema>
 	patches: ReturnType<typeof missingLegacyOrganization>
+	tags: z.infer<typeof tagSchema>[]
+	memberships: z.infer<typeof tagMembershipSchema>[]
+	history: TagOperation[]
+	tagPatches: Awaited<ReturnType<typeof prepareLegacyTags>>
 }
 
 /** Finite import only. DLF retains transaction custody through actual local settlement. */
@@ -54,6 +61,36 @@ export function createOrganizationInitialization(
 						)
 					)
 			}),
+			nativeTags: createAsyncLogic({
+				run: async ({ input }: { input: TransactionResource }) => {
+					const [tags, memberships] = await Promise.all([
+						input.tx.all(app.tags.where({ libraryId }), {
+							tier: ReadTier.LocalFirst,
+							firstLoadRemoteWaitMs: 0
+						}),
+						input.tx.all(app.documentTags.where({ libraryId }), {
+							tier: ReadTier.LocalFirst,
+							firstLoadRemoteWaitMs: 0
+						})
+					])
+					return {
+						tags: z.array(tagSchema).parse(tags),
+						memberships: z.array(tagMembershipSchema).parse(memberships)
+					}
+				}
+			}),
+			tagHistory: createAsyncLogic({
+				run: async () =>
+					z.array(tagOperationSchema).parse(
+						await db.all(app.tagOperations.where({ libraryId }), {
+							tier: ReadTier.LocalFirst,
+							firstLoadRemoteWaitMs: 0
+						})
+					)
+			}),
+			tagIdentities: createAsyncLogic({
+				run: ({ input }: { input: TagOperation[] }) => prepareLegacyTags(libraryId, input)
+			}),
 			history: createAsyncLogic({
 				run: async () =>
 					organizationHistorySchema.parse(
@@ -66,7 +103,15 @@ export function createOrganizationInitialization(
 		}
 	}).createMachine({
 		id: 'organization-initialization-domain',
-		context: ({ input }) => ({ ...input, documents: [], patches: [] }),
+		context: ({ input }) => ({
+			...input,
+			documents: [],
+			patches: [],
+			tags: [],
+			memberships: [],
+			history: [],
+			tagPatches: { tags: [], memberships: [] }
+		}),
 		initial: 'readingDocuments',
 		output: ({ context }) => transactionReceipt(context.resource),
 		states: {
@@ -76,12 +121,13 @@ export function createOrganizationInitialization(
 					input: ({ context }) => context.resource,
 					onDone: ({ context, event }) => {
 						if (context.attempt.draft.libraryId !== libraryId) return { target: 'unavailable' }
-						const documents = event.output.filter((row) =>
+						const documents = event.output
+						const incomplete = documents.some((row) =>
 							Object.values(row).some((value) => value === null)
 						)
-						return documents.length
+						return incomplete
 							? { target: 'readingHistory', context: { documents } }
-							: { target: 'current' }
+							: { target: 'readingNativeTags', context: { documents } }
 					}
 				}
 			},
@@ -90,8 +136,41 @@ export function createOrganizationInitialization(
 					src: 'history',
 					onDone: ({ context, event }) => {
 						const patches = missingLegacyOrganization(context.documents, event.output)
-						return patches.length
-							? { target: 'prepared', context: { patches } }
+						return { target: 'readingNativeTags', context: { patches } }
+					}
+				}
+			},
+			readingNativeTags: {
+				invoke: {
+					src: 'nativeTags',
+					input: ({ context }) => context.resource,
+					onDone: ({ event }) => ({ target: 'readingTagHistory', context: event.output })
+				}
+			},
+			readingTagHistory: {
+				invoke: {
+					src: 'tagHistory',
+					onDone: ({ event }) => ({
+						target: 'preparingTagIdentities',
+						context: { history: event.output }
+					})
+				}
+			},
+			preparingTagIdentities: {
+				invoke: {
+					src: 'tagIdentities',
+					input: ({ context }) => context.history,
+					onDone: ({ context, event }) => {
+						const tags = event.output.tags.filter(
+							(row) => !context.tags.some((known) => known.id === row.id)
+						)
+						const memberships = event.output.memberships.filter(
+							(row) =>
+								context.documents.some((document) => document.id === row.documentId) &&
+								!context.memberships.some((known) => known.id === row.id)
+						)
+						return tags.length || memberships.length || context.patches.length
+							? { target: 'prepared', context: { tagPatches: { tags, memberships } } }
 							: { target: 'current' }
 					}
 				}
@@ -106,6 +185,10 @@ export function createOrganizationInitialization(
 					enq(() => {
 						for (const { id, patch } of context.patches)
 							context.resource.tx.update(app.libraryDocuments, id, patch)
+						for (const { id, ...tag } of context.tagPatches.tags)
+							context.resource.tx.upsert(app.tags, id, tag)
+						for (const { id, ...membership } of context.tagPatches.memberships)
+							context.resource.tx.upsert(app.documentTags, id, membership)
 					})
 					enq.sendTo(self, { type: 'STAGED' })
 				},

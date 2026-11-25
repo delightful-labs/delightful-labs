@@ -16,6 +16,12 @@ clients do not append or subscribe to organization history. Updated clients are
 required for native edits; no dual-write compatibility is selected. See the
 [native organization contract and qualification](../../../../specs/005-code-quality-jazz-adoption/native-organization.md).
 
+The subsequent [native tag replacement](../../../../specs/005-code-quality-jazz-adoption/native-tags.md)
+uses persistent vocabulary and membership rows. Organization commands retain
+their existing owner/receipts, with association identity preparation replacing
+tag-history observation. The transaction chart owns vocabulary read/creation
+and membership staging. Retained tag history participates only in finite import.
+
 The earlier sections below are implementation history, not current conflict rules.
 
 PR #13 merged at `2cd8731`; the user verified extension sign-in and saving into the web library. This batch adds Inbox (default), Later, Archive and an independent favorite flag. Bulk actions, tags, Trash, search, images and annotations remain excluded.
