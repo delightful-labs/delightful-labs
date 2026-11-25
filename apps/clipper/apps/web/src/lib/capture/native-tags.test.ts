@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { articleId } from './source.js'
-import { tagIdentity, projectNativeTags, tagSelectionChange } from './tags.js'
-import { projectLibraryArticles } from './library-articles.js'
+import { tagIdentity, tagSelectionChange } from './tags.js'
+import { emptyCollectionProjection, projectCollection } from './collection-projection.js'
 import { fixtureDocument } from './fixtures.test-support.js'
 it('retains article identity and separates versioned tag scopes with Unicode equivalence', async () => {
 	const library = '00000000-0000-4000-8000-000000000001',
@@ -24,8 +24,7 @@ it('retains article identity and separates versioned tag scopes with Unicode equ
 	)
 })
 it('joins current memberships while retaining removed vocabulary and computing canonical form diffs', () => {
-	const row = projectLibraryArticles([fixtureDocument()])[0]
-	if (!row) throw new Error('Missing fixture document')
+	const row = fixtureDocument()
 	const tag = {
 		id: 'tag',
 		libraryId: 'library',
@@ -35,13 +34,14 @@ it('joins current memberships while retaining removed vocabulary and computing c
 			{ id: 'membership', libraryId: 'library', documentId: row.id, tagId: 'tag', assigned: false }
 		]
 	}
-	const removed = projectNativeTags([row], [tag])[0]
+	const removed = projectCollection([row], [tag], emptyCollectionProjection()).rows[0]
 	expect(removed?.tags).toEqual([])
 	expect(removed?.tagVocabulary).toEqual([{ key: tag.key, name: tag.name }])
-	const assigned = projectNativeTags(
+	const assigned = projectCollection(
 		[row],
-		[{ ...tag, memberships: [{ ...tag.memberships[0]!, assigned: true }] }]
-	)[0]
+		[{ ...tag, memberships: [{ ...tag.memberships[0]!, assigned: true }] }],
+		emptyCollectionProjection()
+	).rows[0]
 	expect(assigned?.tags).toEqual(removed?.tagVocabulary)
 	expect(tagSelectionChange(assigned?.tags ?? [], ['STRASSE'])).toEqual({ kind: 'unchanged' })
 	expect(tagSelectionChange(assigned?.tags ?? [], [])).toEqual({

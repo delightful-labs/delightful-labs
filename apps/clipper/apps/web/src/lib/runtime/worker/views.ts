@@ -4,7 +4,11 @@ import type { LibraryArticle } from '../../contracts/articles.js'
 import type { SnapshotFrom } from 'xstate'
 import { selectIdentityCommandScope, type workerHostMachine } from './host-machine.js'
 import { selectApplicationView } from '../../machines/runtime/application-readiness.js'
-import { selectLibraryView } from '../../machines/capture/library.js'
+import {
+	selectLibraryView,
+	selectLibraryRow,
+	selectLibraryBindingData
+} from '../../machines/capture/library.js'
 import { selectTagFormView } from '../../machines/capture/tag-form.js'
 import { normalizedSource } from '../../capture/source.js'
 function rowView({ tagVocabulary: _vocabulary, ...row }: LibraryArticle) {
@@ -23,10 +27,10 @@ function readerRevision(reader: object | undefined) {
 function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>) {
 	const application = snapshot.children.application?.getSnapshot()
 	const library = snapshot.context.library?.getSnapshot()
-	const view = selectLibraryView(library)
-	const rows = view.rows.slice(0, snapshot.context.limit).map(rowView)
-	const context = library?.context
-	const tagArticle = context?.rows.find((row) => row.id === snapshot.context.tagArticleId)
+	const view = selectLibraryView(library, true, snapshot.context.limit)
+	const rows = view.rows.map(rowView)
+	const context = selectLibraryBindingData(library).active ? library?.context : undefined
+	const tagArticle = selectLibraryRow(library, snapshot.context.tagArticleId)
 	const content = context?.reader
 	const currentDocument = content?.kind === 'available' ? content.document : undefined
 	const currentProgress = currentDocument
@@ -45,7 +49,7 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 					asset: content.asset
 				}
 			: content
-	const article = context?.rows.find((row) => row.id === context.readerId)
+	const article = selectLibraryRow(library, context?.readerId ?? '')
 	let sourceUrl: string | undefined
 	try {
 		if (content?.kind === 'available' && content.source)
@@ -66,8 +70,8 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 					scope: snapshot.context.scope,
 					accountScope: selectIdentityCommandScope(snapshot),
 					rows,
-					total: view.rows.length,
-					hasMore: rows.length < view.rows.length,
+					total: view.total,
+					hasMore: rows.length < view.total,
 					listMessage: view.listMessage,
 					view: {
 						...view,

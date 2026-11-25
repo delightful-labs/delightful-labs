@@ -1,3 +1,9 @@
+import {
+	emptyLibraryIndex,
+	reconcileLibraryIndex,
+	indexedRow,
+	type LibraryIndex
+} from '../../capture/library-index.js'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
 import { identityLogic } from '../identity.js'
 import { ORGANIZATION_IMPORT_NOT_NEEDED } from '../../capture/native-organization.js'
@@ -88,6 +94,7 @@ type Context = {
 	readerGeneration: number
 	reader: ReadResult | undefined
 	rows: LibraryArticle[]
+	rowIndex: LibraryIndex
 	listFailed: boolean
 	sync: Record<string, 'pending' | 'accepted' | 'rejected'>
 	failure: string
@@ -263,6 +270,7 @@ export const libraryMachine = setup({
 			return {
 				context: {
 					rows: event.rows,
+					rowIndex: reconcileLibraryIndex(context.rowIndex, event.rows),
 					background: Object.fromEntries(
 						Object.entries(context.background).filter(
 							([id, message]) =>
@@ -304,6 +312,7 @@ export const libraryMachine = setup({
 		readerGeneration: 0,
 		reader: undefined,
 		rows: [],
+		rowIndex: emptyLibraryIndex(),
 		listFailed: false,
 		sync: {},
 		failure: '',
@@ -1083,6 +1092,7 @@ export const libraryMachine = setup({
 									const patch = {
 										reader: undefined,
 										rows: [],
+										rowIndex: emptyLibraryIndex(),
 										query: '',
 										selectedTags: [],
 										url: '',
@@ -1496,6 +1506,7 @@ export const libraryMachine = setup({
 						organizationOperations: {},
 						reader: undefined,
 						rows: [],
+						rowIndex: emptyLibraryIndex(),
 						selectedTags: [],
 						query: '',
 						sync: {},
@@ -1559,50 +1570,88 @@ export function selectLibraryReaderView(snapshot: LibrarySnapshot | undefined) {
 export function selectLibraryCaptureView(snapshot: LibrarySnapshot | undefined) {
 	const visible = visibleLibrary(snapshot)
 	const c = snapshot?.context
-	const captured =
-		visible && c?.captureId ? c.rows.find((row) => row.id === c.captureId) : undefined
+	const captured = visible && c?.captureId ? indexedRow(c.rows, c.rowIndex, c.captureId) : undefined
 	return {
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		canOrganize:
 			visible &&
 			!!c?.capability?.spawnOrganization &&
 			!snapshot?.matches({ running: { organization: 'writing' } }),
-		message: selectCaptureFeedback(snapshot).message
+		message: selectCaptureFeedback(snapshot).message,
+		status: selectCaptureFeedback(snapshot).status
 	}
 }
-type RowView = { rows: LibraryArticle[]; readable: Record<string, boolean> }
-const rowViews = new WeakMap<LibraryArticle[], { inputs: readonly unknown[]; view: RowView }>()
-function selectRows(
-	c: Context,
-	resultIds: string[] | undefined,
-	progress: ReturnType<typeof selectReaderExperience>['progress']
-): RowView {
-	const inputs = [c.view, c.favorites, c.selectedTags, c.query, resultIds, progress]
-	const cached = rowViews.get(c.rows)
-	if (cached?.inputs.every((value, i) => value === inputs[i])) return cached.view
-	const matches = c.rows.filter(
+type Membership = { ids: string[] }
+const memberships = new WeakMap<LibraryIndex, { inputs: readonly unknown[]; value: Membership }>()
+const rowViews = new WeakMap<
+	Membership,
+	{
+		source: LibraryArticle[]
+		progress: Record<string, number>
+		limit: number
+		rows: LibraryArticle[]
+	}
+>()
+const rowProgressViews = new WeakMap<LibraryArticle, { progress: number; view: LibraryArticle }>()
+function selectMembership(c: Context, resultIds: string[] | undefined): Membership {
+	const inputs = [c.view, c.favorites, c.selectedTags, c.query, resultIds]
+	const cached = memberships.get(c.rowIndex)
+	if (cached?.inputs.every((value, i) => value === inputs[i])) return cached.value
+	const matches = c.rowIndex.metadata.filter(
 		(row) => matchesLibraryFilter(row, c.view, c.favorites) && matchesTags(row, c.selectedTags)
 	)
-	const byId = new Map(matches.map((row) => [row.id, row]))
-	const filtered = c.query.trim()
-		? (resultIds?.flatMap((id) => {
-				const row = byId.get(id)
-				return row ? [row] : []
-			}) ?? [])
-		: matches
-	const view = {
-		rows: filtered.map((row) => ({
-			...row,
-			readingProgress: documentReadingProgress(row, progress)
-		})),
-		readable: Object.fromEntries(c.rows.map((row) => [row.id, !!row.readable]))
+	const ids = c.query.trim()
+		? (() => {
+				const allowed = new Set(matches.map((row) => row.id))
+				return resultIds?.filter((id) => allowed.has(id)) ?? []
+			})()
+		: matches.map((row) => row.id)
+	const value = { ids }
+	memberships.set(c.rowIndex, { inputs, value })
+	return value
+}
+function selectRows(
+	c: Context,
+	membership: Membership,
+	progress: Record<string, number>,
+	limit: number
+) {
+	const cached = rowViews.get(membership)
+	if (cached?.source === c.rows && cached.progress === progress && cached.limit === limit)
+		return cached.rows
+	const rows = membership.ids.slice(0, limit).flatMap((id) => {
+		const row = indexedRow(c.rows, c.rowIndex, id)
+		if (!row) return []
+		const value = documentReadingProgress(row, progress)
+		if (value === row.readingProgress) return [row]
+		const cached = rowProgressViews.get(row)
+		if (cached?.progress === value) return [cached.view]
+		const view = { ...row, readingProgress: value }
+		rowProgressViews.set(row, { progress: value, view })
+		return [view]
+	})
+	rowViews.set(membership, { source: c.rows, progress, limit, rows })
+	return rows
+}
+export function selectLibraryRow(snapshot: LibrarySnapshot | undefined, id: string) {
+	return snapshot && visibleLibrary(snapshot)
+		? indexedRow(snapshot.context.rows, snapshot.context.rowIndex, id)
+		: undefined
+}
+export function selectLibraryBindingData(snapshot: LibrarySnapshot | undefined) {
+	return {
+		active: visibleLibrary(snapshot),
+		documentId:
+			snapshot && visibleLibrary(snapshot) && snapshot.context.reader?.kind === 'available'
+				? snapshot.context.reader.document.id
+				: undefined,
+		tags: snapshot && visibleLibrary(snapshot) ? snapshot.context.rowIndex.tags : {}
 	}
-	rowViews.set(c.rows, { inputs, view })
-	return view
 }
 export function selectLibraryView(
 	snapshot: SnapshotFrom<typeof libraryMachine> | undefined,
-	_gatewayEnabled = true
+	_gatewayEnabled = true,
+	limit = Infinity
 ) {
 	const c = snapshot?.context
 	const visible =
@@ -1614,12 +1663,14 @@ export function selectLibraryView(
 	const capture = selectCaptureFeedback(snapshot)
 	const search = selectSearchView(visible ? snapshot.children.search?.getSnapshot() : undefined)
 	const resultIds = search.query === c?.query ? search.ids : undefined
-	const captured = visible ? c.rows.find((row) => row.id === c.captureId) : undefined
+	const captured = visible ? indexedRow(c.rows, c.rowIndex, c.captureId) : undefined
 
 	const readerExperience = selectLibraryReaderExperience(snapshot)
-	const { rows, readable } = visible
-		? selectRows(c, resultIds, readerExperience.progress)
-		: { rows: [], readable: {} }
+	const membership = visible ? selectMembership(c, resultIds) : undefined
+	const rows =
+		visible && membership ? selectRows(c, membership, readerExperience.progress, limit) : []
+	const readable = visible ? c.rowIndex.readable : {}
+	const total = membership?.ids.length ?? 0
 
 	return {
 		imageViews: visible ? (snapshot?.children.images?.getSnapshot().context.views ?? {}) : {},
@@ -1628,6 +1679,7 @@ export function selectLibraryView(
 			visible ? snapshot?.children.annotations?.getSnapshot() : undefined
 		),
 		rows,
+		total,
 		search,
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		tags: visible ? (c.rows[0]?.tagVocabulary ?? []) : [],
@@ -1648,7 +1700,7 @@ export function selectLibraryView(
 				? ({ text: t('library.list_failed'), variant: 'error' } satisfies WorkflowMessage)
 				: undefined,
 		emptyMessage:
-			visible && !rows.length && (!c.query.trim() || resultIds !== undefined)
+			visible && !total && (!c.query.trim() || resultIds !== undefined)
 				? {
 						text: t(c.rows.length ? 'library.filtered_empty' : 'library.empty'),
 						variant: 'info'

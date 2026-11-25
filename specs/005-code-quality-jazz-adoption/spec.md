@@ -3,7 +3,7 @@
 **Created**: 2026-11-24  
 **Branch**: `spec/code-quality-jazz-adoption`  
 **Review baseline**: `origin/main` at `455b1ca4dec38b6413d191e8596117538ce958b4`  
-**Status**: Investigation scoped; R17, R03 and selected native preference, organization, tag and resume models implemented and qualified; remaining work pending
+**Status**: Investigation scoped; R17, R03, selected native preference, organization, tag and resume models, and R02 projections implemented and qualified; remaining work pending
 
 The [investigation decisions](investigation.md) scope R09, R12, and R13 using
 installed beta.1 contracts and disposable native probes. The owner clarified
@@ -57,26 +57,26 @@ Priority 1 is an initial implementation candidate. Priority 2 is subsequent
 consolidation. Investigation items require a recorded decision before adoption;
 they are not confirmed bugs or preselected migrations.
 
-| ID | Priority | Work | Completion condition |
-| --- | --- | --- | --- |
-| R01 | 1 | Compose Dialog event callbacks | Caller callbacks and native dismissal both work |
-| R02 | 1 | Bound Clipper progress-driven projection work | Progress changes avoid full-library recomputation |
-| R03 | 1 | Retire obsolete note revision runtime | One active note-content implementation; historical data accounted for |
-| R04 | 2 | Consolidate Finance transaction lifecycles | Shared ownership implementation with financial behavior preserved |
-| R05 | 2 | Give overview filters one owner | Explicit initialization and user-command flow |
-| R06 | 2 | Share native file-input behavior | Repeated synchronization/reset/URL behavior has a small DUI owner |
-| R07 | 2 | Share money-formatting internals | Both public formatters delegate to one exact implementation |
-| R08 | 2 | Publish Clipper web/extension boundaries | Production extension code uses supported shared exports |
-| R09 | Scoped | Simplify structured position storage | Native JSON location; retain current progress transform; skip parent-array migrations for histories selected for removal |
-| R10 | 2 | Consolidate canonical field contracts | Shared enums/validators; generated database types consumed |
-| R11 | 2 | Make invariant enforcement consistent | Field invariants mapped to input, transform, and policy enforcement |
-| R12 | Scoped | Replace incidental causal conflict machinery | Native preferences, organization, and tag memberships; documented changed conflict rules |
-| R13 | Deferred additions | Review schema indexes | No blanket indexes; focused workload benchmark before production changes |
-| R14 | 2 | Consolidate transfer mutation execution branches | One typed execution boundary for create/link/unlink/delete |
-| R15 | 2 | Share nested editor operation lifetimes | Link/unlink/delete reuse active/replacing/closing coordination |
-| R16 | 2 | Share issued-transfer-write settlement | One identify/track/local-wait actor; parent retains phase recovery |
-| R17 | 1 | Align Clipper account storage with Finance | Both use DLF's IndexedDB owner; retire superseded Clipper storage RPC |
-| R18 | 2 | Share native worker-host lifetimes | Common Worker/port/request/close lifecycle with typed app bindings |
+| ID  | Priority           | Work                                             | Completion condition                                                                                                     |
+| --- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| R01 | 1                  | Compose Dialog event callbacks                   | Caller callbacks and native dismissal both work                                                                          |
+| R02 | 1                  | Bound Clipper progress-driven projection work    | Progress changes avoid full-library recomputation                                                                        |
+| R03 | 1                  | Retire obsolete note revision runtime            | One active note-content implementation; historical data accounted for                                                    |
+| R04 | 2                  | Consolidate Finance transaction lifecycles       | Shared ownership implementation with financial behavior preserved                                                        |
+| R05 | 2                  | Give overview filters one owner                  | Explicit initialization and user-command flow                                                                            |
+| R06 | 2                  | Share native file-input behavior                 | Repeated synchronization/reset/URL behavior has a small DUI owner                                                        |
+| R07 | 2                  | Share money-formatting internals                 | Both public formatters delegate to one exact implementation                                                              |
+| R08 | 2                  | Publish Clipper web/extension boundaries         | Production extension code uses supported shared exports                                                                  |
+| R09 | Scoped             | Simplify structured position storage             | Native JSON location; retain current progress transform; skip parent-array migrations for histories selected for removal |
+| R10 | 2                  | Consolidate canonical field contracts            | Shared enums/validators; generated database types consumed                                                               |
+| R11 | 2                  | Make invariant enforcement consistent            | Field invariants mapped to input, transform, and policy enforcement                                                      |
+| R12 | Scoped             | Replace incidental causal conflict machinery     | Native preferences, organization, and tag memberships; documented changed conflict rules                                 |
+| R13 | Deferred additions | Review schema indexes                            | No blanket indexes; focused workload benchmark before production changes                                                 |
+| R14 | 2                  | Consolidate transfer mutation execution branches | One typed execution boundary for create/link/unlink/delete                                                               |
+| R15 | 2                  | Share nested editor operation lifetimes          | Link/unlink/delete reuse active/replacing/closing coordination                                                           |
+| R16 | 2                  | Share issued-transfer-write settlement           | One identify/track/local-wait actor; parent retains phase recovery                                                       |
+| R17 | 1                  | Align Clipper account storage with Finance       | Both use DLF's IndexedDB owner; retire superseded Clipper storage RPC                                                    |
+| R18 | 2                  | Share native worker-host lifetimes               | Common Worker/port/request/close lifecycle with typed app bindings                                                       |
 
 ## Requirements and acceptance criteria
 
@@ -98,6 +98,10 @@ Acceptance:
 - Native-support and fallback paths preserve reopening and focus behavior.
 
 ### R02 — Separate library membership from reader progress
+
+The [implementation and measurement record](library-projections.md) records the
+completed projection work, before/after evidence, remaining full-snapshot costs
+and qualification.
 
 **Evidence**: `apps/clipper/apps/web/src/lib/machines/capture/library.ts`,
 `selectRows`, caches against progress as well as filter inputs. Progress changes
@@ -482,11 +486,13 @@ investigation, before later actor consolidation and independent polish.
    model, then implement the R12/R09 preference, organization, tag and resume-location
    batches in [the investigation's order](investigation.md#resulting-implementation-scope).
    Preferences, organization, native tag vocabulary/membership and native JSON
-   resume location are completed. Projection measurement and optimization is next.
+   resume location are completed. R02 projection measurement and optimization is
+   also completed; the focused R13 query/index benchmark is next.
    Coordinate effective-state backfill and old-client cutover before adopting new
    authorities. Do not independently migrate parent arrays selected for retirement.
-5. Measure and implement R02 against the resulting subscriptions/projections.
-   Benchmark R13 against the final query shapes; no index change is a valid result.
+5. Measure and implement R02 against the resulting subscriptions/projections
+   ([completed and qualified](library-projections.md)). Next, benchmark R13 against
+   the final query shapes; no index change is a valid result.
 6. Implement R04 with Local First and Finance consumers together, then assess
    bank/transfer adoption. R14–R16 consolidate transfer execution/editor lifetimes
    after shared transaction ownership; keep multi-write recovery app-owned.

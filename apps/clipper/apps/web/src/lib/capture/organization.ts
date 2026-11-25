@@ -19,7 +19,11 @@ export const organizationRequestSchema = z.discriminatedUnion('field', [
 	tagRequestSchema
 ])
 export type OrganizationRequest = z.infer<typeof organizationRequestSchema>
-export function matchesLibraryFilter(row: LibraryArticle, view: LibraryView, favorites: boolean) {
+export function matchesLibraryFilter(
+	row: Pick<LibraryArticle, 'status' | 'favorite' | 'trashed'>,
+	view: LibraryView,
+	favorites: boolean
+) {
 	return (
 		(view === 'trash'
 			? row.trashed === true

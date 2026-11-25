@@ -1,8 +1,11 @@
 import { types, setup, createCallbackLogic, matchesState } from 'xstate'
 import type { CaptureDocument, LibraryArticle } from '../../contracts/articles.js'
 import type { NativeTag } from '../../capture/tags.js'
-import { projectLibraryArticles } from '../../capture/library-articles.js'
-import { projectNativeTags } from '../../capture/tags.js'
+import {
+	emptyCollectionProjection,
+	projectCollection,
+	type CollectionProjection
+} from '../../capture/collection-projection.js'
 type Subscribe<T> = (next: (rows: T[]) => void, error: () => void) => () => void
 type Input = { next: (rows: LibraryArticle[]) => void; error: () => void }
 type Capability = {
@@ -14,6 +17,7 @@ type Context = {
 	articles: CaptureDocument[]
 	tags: NativeTag[]
 	callbacks: Input | undefined
+	projection: CollectionProjection
 }
 const subscription = createCallbackLogic(() => {})
 const output = createCallbackLogic<
@@ -51,7 +55,12 @@ const model = setup({
 }).createMachine({
 	id: 'article-collection',
 	initial: 'observing',
-	context: ({ input }) => ({ articles: [], tags: [], callbacks: input }),
+	context: ({ input }) => ({
+		articles: [],
+		tags: [],
+		callbacks: input,
+		projection: emptyCollectionProjection()
+	}),
 	invoke: {
 		id: 'output',
 		src: 'output',
@@ -121,11 +130,17 @@ const model = setup({
 								0: (args, enq) => {
 									if (args.guards.current()) {
 										const { context } = args
-										const rows = projectLibraryArticles(context.articles)
-										enq.sendTo('output', {
-											type: 'ROWS',
-											rows: projectNativeTags(rows, context.tags)
-										})
+										const projection = projectCollection(
+											context.articles,
+											context.tags,
+											context.projection
+										)
+										if (
+											context.projection.tags === undefined ||
+											projection.rows !== context.projection.rows
+										)
+											enq.sendTo('output', { type: 'ROWS', rows: projection.rows })
+										return { target: 'idle', context: { projection } }
 									}
 									return { target: 'idle' }
 								}
@@ -139,12 +154,26 @@ const model = setup({
 			type: 'final',
 			entry: (args, enq) => {
 				if (args.guards.current()) enq.sendTo('output', { type: 'ERROR' })
-				return { context: { articles: [], tags: [], callbacks: undefined } }
+				return {
+					context: {
+						articles: [],
+						tags: [],
+						callbacks: undefined,
+						projection: emptyCollectionProjection()
+					}
+				}
 			}
 		},
 		closed: {
 			type: 'final',
-			entry: () => ({ context: { articles: [], tags: [], callbacks: undefined } })
+			entry: () => ({
+				context: {
+					articles: [],
+					tags: [],
+					callbacks: undefined,
+					projection: emptyCollectionProjection()
+				}
+			})
 		}
 	}
 })

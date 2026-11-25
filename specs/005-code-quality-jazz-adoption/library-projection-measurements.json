@@ -1,0 +1,133 @@
+{
+	"baselineCommit": "59a26703",
+	"environment": {
+		"node": "24.22.2",
+		"pnpm": "10.28.0",
+		"jazz": "2.0.0-beta.1",
+		"xstate": "6.0.0-beta.1"
+	},
+	"before": [
+		{
+			"size": 100,
+			"kind": "live",
+			"steps": 20,
+			"setupMs": 14.914792000000034,
+			"updateMedianMs": 0.37504100000001017,
+			"updateMaxMs": 1.2900830000000383,
+			"projectionMs": 4.464042000000006,
+			"filterCalls": 2000,
+			"excerptCalls": 0,
+			"changedRows": 0,
+			"tagMapVersions": 20,
+			"messages": 20,
+			"jsonBytes": 638300
+		},
+		{
+			"size": 100,
+			"kind": "collection",
+			"steps": 5,
+			"setupMs": 5.5011670000000095,
+			"updateMedianMs": 1.216624999999965,
+			"updateMaxMs": 3.251082999999994,
+			"projectionMs": 0.756958999999938,
+			"filterCalls": 500,
+			"excerptCalls": 500,
+			"changedRows": 500,
+			"tagMapVersions": 10,
+			"messages": 10,
+			"jsonBytes": 319028
+		},
+		{
+			"size": 10000,
+			"kind": "live",
+			"steps": 20,
+			"setupMs": 130.051625,
+			"updateMedianMs": 14.993249999999989,
+			"updateMaxMs": 24.31570899999997,
+			"projectionMs": 121.68508400000007,
+			"filterCalls": 200000,
+			"excerptCalls": 0,
+			"changedRows": 0,
+			"tagMapVersions": 20,
+			"messages": 20,
+			"jsonBytes": 638340
+		},
+		{
+			"size": 10000,
+			"kind": "collection",
+			"steps": 5,
+			"setupMs": 122.8025419999999,
+			"updateMedianMs": 86.72066700000005,
+			"updateMaxMs": 94.429167,
+			"projectionMs": 47.144457999999304,
+			"filterCalls": 50000,
+			"excerptCalls": 50000,
+			"changedRows": 50000,
+			"tagMapVersions": 10,
+			"messages": 10,
+			"jsonBytes": 319048
+		}
+	],
+	"after": [
+		{
+			"size": 100,
+			"kind": "live",
+			"steps": 20,
+			"setupMs": 14.783375000000035,
+			"updateMedianMs": 0.28108300000002373,
+			"updateMaxMs": 1.5992500000000405,
+			"projectionMs": 2.394292000000064,
+			"filterCalls": 0,
+			"excerptCalls": 0,
+			"changedRows": 0,
+			"tagMapVersions": 0,
+			"messages": 20,
+			"jsonBytes": 638540
+		},
+		{
+			"size": 100,
+			"kind": "collection",
+			"steps": 5,
+			"setupMs": 5.331416999999988,
+			"updateMedianMs": 0.44837499999999864,
+			"updateMaxMs": 0.502666999999974,
+			"projectionMs": 0.5363749999998504,
+			"filterCalls": 0,
+			"excerptCalls": 0,
+			"changedRows": 5,
+			"tagMapVersions": 0,
+			"messages": 10,
+			"jsonBytes": 319148
+		},
+		{
+			"size": 10000,
+			"kind": "live",
+			"steps": 20,
+			"setupMs": 115.08770799999996,
+			"updateMedianMs": 7.612999999999943,
+			"updateMaxMs": 12.531375000000025,
+			"projectionMs": 20.25374799999986,
+			"filterCalls": 0,
+			"excerptCalls": 0,
+			"changedRows": 0,
+			"tagMapVersions": 0,
+			"messages": 20,
+			"jsonBytes": 638620
+		},
+		{
+			"size": 10000,
+			"kind": "collection",
+			"steps": 5,
+			"setupMs": 124.12716599999999,
+			"updateMedianMs": 3.2603330000000597,
+			"updateMaxMs": 4.046958000000018,
+			"projectionMs": 0.5553740000000289,
+			"filterCalls": 0,
+			"excerptCalls": 0,
+			"changedRows": 5,
+			"tagMapVersions": 0,
+			"messages": 10,
+			"jsonBytes": 319188
+		}
+	]
+}

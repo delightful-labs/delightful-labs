@@ -26,7 +26,7 @@ export const tagRequestSchema = z.object({
 	value: tagNameSchema,
 	assigned: z.boolean()
 })
-export function matchesTags(row: LibraryArticle, keys: readonly string[]) {
+export function matchesTags(row: Pick<LibraryArticle, 'tags'>, keys: readonly string[]) {
 	return keys.every((key) => row.tags?.some((tag) => tag.key === key))
 }
 
@@ -79,14 +79,12 @@ export async function tagIdentity(libraryId: string, documentId: string, name: s
 	const membershipId = await scopedId(['clipper.document-tag.1', libraryId, documentId, key])
 	return { key, tagId, membershipId }
 }
-/** Native rows already contain resolved membership and spelling; only join DTOs. */
-export function projectNativeTags(
-	rows: LibraryArticle[],
-	tags: readonly NativeTag[]
-): LibraryArticle[] {
+/** Native tags are indexed once for each actual vocabulary/membership observation. */
+export function indexNativeTags(tags: readonly NativeTag[]) {
 	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key))
-	const tagVocabulary = ordered.map(({ key, name }) => ({ key, name }))
+	const vocabulary = ordered.map(({ key, name }) => ({ key, name }))
 	const assigned = new Map<string, Tag[]>()
+	const empty: Tag[] = []
 	for (const tag of ordered)
 		for (const membership of tag.memberships) {
 			if (!membership.assigned) continue
@@ -94,5 +92,5 @@ export function projectNativeTags(
 			values.push({ key: tag.key, name: tag.name })
 			assigned.set(membership.documentId, values)
 		}
-	return rows.map((row) => ({ ...row, tags: assigned.get(row.id) ?? [], tagVocabulary }))
+	return { vocabulary, assigned, empty }
 }

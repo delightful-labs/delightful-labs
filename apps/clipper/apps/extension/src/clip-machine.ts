@@ -18,7 +18,10 @@ import { captureSchema, sourceSchema, matchingContent } from './protocol.js'
 import type { Capture, Source } from './protocol.js'
 import type { ArticleContent } from '../../web/src/lib/contracts/articles.js'
 import type { LibraryEvent } from '../../web/src/lib/contracts/library.js'
-import { libraryMachine, selectLibraryView } from '../../web/src/lib/machines/capture/library.js'
+import {
+	libraryMachine,
+	selectLibraryCaptureView
+} from '../../web/src/lib/machines/capture/library.js'
 import { t } from '../../web/src/lib/localization/index.js'
 import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
 type Library = ActorRefFrom<typeof libraryMachine>
@@ -324,7 +327,7 @@ export function createClipMachine() {
 										target: 'clearing',
 										context: {
 											documentId: event.snapshot.context.captureId,
-											message: selectLibraryView(event.snapshot).captureMessage
+											message: selectLibraryCaptureView(event.snapshot).status
 										}
 									}
 								}
@@ -370,7 +373,7 @@ export function createClipMachine() {
 					LIBRARY: (args) => {
 						const { event } = args
 						if (!(args.context.documentId === event.snapshot.context.captureId)) return
-						return { context: { message: selectLibraryView(event.snapshot).captureMessage } }
+						return { context: { message: selectLibraryCaptureView(event.snapshot).status } }
 					}
 				},
 				entry: () => {

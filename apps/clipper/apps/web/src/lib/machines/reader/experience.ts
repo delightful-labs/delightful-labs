@@ -1296,15 +1296,22 @@ export const readerExperienceMachine = model.createMachine({
 		}
 	}
 })
+const readerDocuments = new WeakMap<
+	readonly ReaderDocumentState[],
+	ReturnType<typeof projectReaderState>
+>()
+const emptyReaderDocuments: ReaderDocumentState[] = []
 function projectReaderExperience(
 	snapshot: SnapshotFrom<typeof readerExperienceMachine> | undefined
 ) {
 	const current = snapshot?.context.capability?.isCurrent() === true
-	const state = projectReaderState(
-		current ? snapshot.context.preferences : defaultPreferences,
-		current ? snapshot.context.documents : []
-	)
-	const preferences = { ...state.preferences }
+	const documents = current ? snapshot.context.documents : emptyReaderDocuments
+	let state = readerDocuments.get(documents)
+	if (!state) {
+		state = projectReaderState(defaultPreferences, documents)
+		readerDocuments.set(documents, state)
+	}
+	const preferences = { ...(current ? snapshot.context.preferences : defaultPreferences) }
 	for (const change of current ? snapshot.context.drafts : [])
 		if (change.field !== 'position') Object.assign(preferences, { [change.field]: change.value })
 	return {

@@ -1,3 +1,4 @@
+import { selectLibraryBindingData } from '../../machines/capture/library.js'
 import { createCallbackLogic } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import {
@@ -41,18 +42,7 @@ export function sameApplicationBinding(
 	)
 }
 export function libraryBindingFacts(library: Library) {
-	const snapshot = library.getSnapshot()
-	return {
-		library,
-		active:
-			snapshot.matches({ running: { control: 'active' } }) &&
-			snapshot.context.capability?.isCurrent() === true,
-		documentId:
-			snapshot.context.reader?.kind === 'available'
-				? snapshot.context.reader.document.id
-				: undefined,
-		tags: Object.fromEntries(snapshot.context.rows.map((row) => [row.id, row.tags]))
-	}
+	return { library, ...selectLibraryBindingData(library.getSnapshot()) }
 }
 /** Native subscriptions only. The host selects the binding and consumes these
  * facts; publication never adopts resources or scans reader internals. */
