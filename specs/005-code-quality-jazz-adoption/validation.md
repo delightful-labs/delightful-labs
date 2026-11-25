@@ -1,5 +1,9 @@
 # R17 validation details
 
+The subsequent [native resume qualification](native-resume.md#contracts-and-qualification)
+passed all current suites with 1,023 unit tests and all 71 web cases. The selected
+native-model replacements are complete, with no current test exclusion.
+
 The subsequent [native tag qualification](native-tags.md#qualification) passed
 all current suites, including all 71 web cases and the extended two-restart
 production tag scenario. No historical annotation exclusion applies.

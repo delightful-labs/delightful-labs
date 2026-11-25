@@ -5,7 +5,7 @@ import { openAddLink } from '../add-link.js'
 import { readingControls, closeReadingControls, visibleReadingParagraph } from '../reader-ui.js'
 import { tagIdentity } from '../../src/lib/capture/tags.js'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
-import { resumeObservationsSchema } from '../../src/lib/reader/schema.js'
+import { storedResumePositionSchema } from '../../src/lib/reader/schema.js'
 import { diagnosticText } from '../../src/lib/diagnostics/machines.js'
 import { test, expect, chromium, firefox, webkit } from '@playwright/test'
 import type { Page, BrowserContext } from '@playwright/test'
@@ -566,7 +566,10 @@ test('production shell survives abrupt application worker termination and a full
 					app.libraryDocuments.where({ id: documentId }).include({ attachment: { site: true } })
 				)
 				return document
-					? { ...document, resumePosition: resumeObservationsSchema.parse(document.resumePosition) }
+					? {
+							...document,
+							resumePosition: storedResumePositionSchema.parse(document.resumeLocation)
+						}
 					: document
 			})
 			.toMatchObject({

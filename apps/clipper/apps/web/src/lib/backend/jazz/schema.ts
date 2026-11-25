@@ -1,3 +1,4 @@
+import { encodedResumePositionSchema } from '../../reader/schema.js'
 import { preferenceSchemas } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
 import { nativeRangeSchema } from '../../annotations/schema.js'
@@ -149,6 +150,7 @@ export const schema = s.defineSchema({
 			sourceUrl: s.string().optional(),
 			readingProgress: s.array(s.string()).merge('g-set').transform('readingProgress', s.float()),
 			resumePosition: s.array(s.string()).merge('g-set'),
+			resumeLocation: s.json(encodedResumePositionSchema.nullable()).optional().default(null),
 			status: s.enum(...nativeEnumValues(documentStatusSchema.options)),
 			favorite: s.boolean(),
 			previousStatus: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).optional(),

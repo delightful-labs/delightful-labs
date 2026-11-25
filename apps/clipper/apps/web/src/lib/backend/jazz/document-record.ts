@@ -3,13 +3,13 @@ import {
 	nativeOrganizationRowSchema,
 	organizationFromNative
 } from '../../capture/native-organization.js'
-import { resumeObservationsSchema } from '../../reader/schema.js'
+import { storedResumePositionSchema } from '../../reader/schema.js'
 import { documentFieldsSchema, documentSchema } from '../../capture/document-schema.js'
 import { captureDocumentSchema } from '../../capture/capture-document-schema.js'
 import { lowercaseUuidSchema } from '../../validation/values.js'
-const nativeDocumentSchema = documentFieldsSchema.extend({
+const nativeDocumentSchema = documentFieldsSchema.omit({ resumePosition: true }).extend({
 	...nativeOrganizationRowSchema.shape,
-	resumePosition: resumeObservationsSchema,
+	resumeLocation: storedResumePositionSchema,
 	libraryId: lowercaseUuidSchema,
 	attachmentId: lowercaseUuidSchema.nullable()
 })
@@ -31,6 +31,7 @@ export function documentRecord(value: unknown, libraryId: string) {
 	)
 		throw new Error('invalidRecord')
 	const {
+		resumeLocation,
 		libraryId: _library,
 		attachmentId,
 		previousStatus: _previousStatus,
@@ -44,6 +45,7 @@ export function documentRecord(value: unknown, libraryId: string) {
 	const organization = organizationFromNative(parsed.data)
 	return documentSchema.parse({
 		...fields,
+		resumePosition: resumeLocation,
 		favorite: organization.favorite,
 		status: organization.trashed ? 'trashed' : organization.status,
 		...(organization.trashed ? { previousStatus: organization.status } : {})

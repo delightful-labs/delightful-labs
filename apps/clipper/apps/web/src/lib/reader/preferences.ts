@@ -43,5 +43,3 @@ export function preferencesFromNative(row: NativePreferences): ReaderPreferences
 export function nativePreferencesComplete(row: NativePreferences) {
 	return Object.values(row).every((value) => value !== null)
 }
-
-export const PREFERENCE_IMPORT_NOT_NEEDED = 'Reader preferences already current'

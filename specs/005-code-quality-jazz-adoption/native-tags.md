@@ -1,5 +1,9 @@
 # Native tag vocabulary and membership
 
+The subsequent [native resume batch](native-resume.md) is now complete and
+qualified. The sequencing statements below describe this tag batch at
+`e8c86e75`; current next work is R02 projection measurement and optimization.
+
 Status: implemented and qualified on 2026-11-25, following commit `7bf0e781`. Scoped user
 authorization includes implementation and tests. No deployment or data disposal.
 

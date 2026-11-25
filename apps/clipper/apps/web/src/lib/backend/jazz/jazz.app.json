@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "3e705c365184893f26966244b1f79e3aaa07437cb52a68590031f3ab6f23fca8"
+    "sha256": "8dba97e84bfef2895f5504042e99cf7495e0d16cacf99dab26eea6a151a63a40"
   },
   "tables": {
     "articleImages": {
@@ -235,6 +235,33 @@
         "sourceUrl": "string?",
         "readingProgress": { "array": "string", "merge": "g-set", "transform": "readingProgress" },
         "resumePosition": { "array": "string", "merge": "g-set" },
+        "resumeLocation": {
+          "json": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "interactedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "offset": { "maximum": 10000000, "minimum": 0, "type": "integer" },
+                  "prefix": { "maxLength": 48, "type": "string" },
+                  "quote": { "maxLength": 160, "minLength": 1, "type": "string" },
+                  "suffix": { "maxLength": 48, "type": "string" },
+                  "version": { "const": 1, "type": "number" }
+                },
+                "required": ["version", "offset", "quote", "prefix", "suffix", "interactedAt"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ]
+          },
+          "optional": true,
+          "default": null
+        },
         "status": { "enum": ["inbox", "later", "archive", "trashed"] },
         "favorite": "boolean",
         "previousStatus": { "enum": ["inbox", "later", "archive"], "optional": true },
@@ -1937,6 +1964,446 @@
           }
         }
       }
+    },
+    "dc62ea661245": {
+      "tables": {
+        "articleImages": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "articleId": { "type": "uuid", "references": "articles" },
+            "sourceUrl": "string",
+            "status": "string",
+            "assetId": { "type": "uuid", "optional": true, "references": "assets" },
+            "retryable": "boolean"
+          }
+        },
+        "articles": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "operationId": { "type": "uuid", "references": "storageOperations" },
+            "title": "string",
+            "excerpt": "string?",
+            "author": "string?",
+            "publishedAt": "string?",
+            "language": "string?",
+            "siteId": { "type": "uuid", "optional": true, "references": "sites" },
+            "source": {
+              "json": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "canonicalUrl": {
+                        "anyOf": [
+                          { "format": "uri", "maxLength": 8192, "type": "string" },
+                          { "type": "null" }
+                        ]
+                      },
+                      "resolvedUrl": { "format": "uri", "maxLength": 8192, "type": "string" }
+                    },
+                    "required": ["resolvedUrl", "canonicalUrl"],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "optional": true
+            },
+            "html": "string",
+            "text": "string"
+          }
+        },
+        "assets": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "operationId": { "type": "uuid", "references": "storageOperations" },
+            "mediaType": "string",
+            "payload": "bytes"
+          }
+        },
+        "better_auth_account": {
+          "columns": {
+            "accountId": "string",
+            "providerId": "string",
+            "userId": { "type": "uuid", "references": "better_auth_user" },
+            "accessToken": "string?",
+            "refreshToken": "string?",
+            "idToken": "string?",
+            "accessTokenExpiresAt": "timestamp?",
+            "refreshTokenExpiresAt": "timestamp?",
+            "scope": "string?",
+            "password": "string?",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp"
+          }
+        },
+        "better_auth_atprotoSession": {
+          "columns": {
+            "did": "string",
+            "sessionData": "string",
+            "userId": { "type": "uuid", "optional": true, "references": "better_auth_user" },
+            "handle": "string",
+            "pdsUrl": "string",
+            "updatedAt": "timestamp"
+          }
+        },
+        "better_auth_atprotoState": {
+          "columns": { "stateKey": "string", "stateData": "string", "expiresAt": "timestamp" }
+        },
+        "better_auth_session": {
+          "columns": {
+            "expiresAt": "timestamp",
+            "token": "string",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp",
+            "ipAddress": "string?",
+            "userAgent": "string?",
+            "userId": { "type": "uuid", "references": "better_auth_user" }
+          }
+        },
+        "better_auth_user": {
+          "columns": {
+            "name": "string",
+            "email": "string",
+            "emailVerified": "boolean",
+            "image": "string?",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp",
+            "atprotoDid": "string?",
+            "atprotoHandle": "string?"
+          }
+        },
+        "better_auth_verification": {
+          "columns": {
+            "identifier": "string",
+            "value": "string",
+            "expiresAt": "timestamp",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp"
+          }
+        },
+        "documentCaptures": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "operationId": "uuid?",
+            "failure": "string?"
+          }
+        },
+        "documentTags": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "tagId": { "type": "uuid", "references": "tags" },
+            "assigned": "boolean"
+          }
+        },
+        "highlightAnchors": {
+          "columns": {
+            "highlightId": { "type": "uuid", "references": "highlights" },
+            "kind": { "enum": ["source", "reader"] },
+            "normalizationVersion": "string",
+            "textHash": "string",
+            "textLengthCodePoints": "int?",
+            "sourceDate": "timestamp?",
+            "range": {
+              "json": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "additionalProperties": false,
+                "properties": {
+                  "after": { "type": "string" },
+                  "before": { "type": "string" },
+                  "end": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" },
+                  "matched": { "type": "string" },
+                  "start": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" },
+                  "version": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" }
+                },
+                "required": ["before", "matched", "after"],
+                "type": "object"
+              }
+            },
+            "sourceCodePointPosition": {
+              "json": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "end": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" },
+                      "start": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" }
+                    },
+                    "required": ["start", "end"],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "optional": true
+            }
+          }
+        },
+        "highlights": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "source": "string"
+          }
+        },
+        "libraries": {
+          "columns": {
+            "ownerId": "uuid",
+            "bootstrapVersion": "string",
+            "readerTheme": {
+              "enum": ["system", "light", "dark"],
+              "optional": true,
+              "default": null
+            },
+            "readerFont": { "enum": ["serif", "sans"], "optional": true, "default": null },
+            "readerSize": { "type": "int", "optional": true, "default": null },
+            "readerSpacing": { "type": "float", "optional": true, "default": null },
+            "readerWidth": { "type": "int", "optional": true, "default": null }
+          }
+        },
+        "libraryDocuments": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "sourceUrl": "string?",
+            "readingProgress": { "array": "string", "merge": "g-set" },
+            "resumePosition": { "array": "string", "merge": "g-set" },
+            "status": { "enum": ["inbox", "later", "archive", "trashed"] },
+            "favorite": "boolean",
+            "previousStatus": { "enum": ["inbox", "later", "archive"], "optional": true },
+            "readingStatus": {
+              "enum": ["inbox", "later", "archive"],
+              "optional": true,
+              "default": null
+            },
+            "isFavorite": { "type": "boolean", "optional": true, "default": null },
+            "trashed": { "type": "boolean", "optional": true, "default": null },
+            "attachmentId": { "type": "uuid", "optional": true, "references": "articles" }
+          }
+        },
+        "noteRevisions": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "noteId": { "type": "uuid", "references": "notes" },
+            "text": "string",
+            "parents": "string",
+            "editedAt": "string"
+          }
+        },
+        "notes": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "source": "string?",
+            "highlightId": { "type": "uuid", "optional": true, "references": "highlights" },
+            "text": { "type": "string", "default": "", "merge": "text" }
+          }
+        },
+        "organizationOperations": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "field": "string",
+            "value": "string",
+            "parents": "string"
+          }
+        },
+        "publications": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "highlightId": { "type": "uuid", "optional": true, "references": "highlights" },
+            "noteId": { "type": "uuid", "optional": true, "references": "notes" },
+            "publishingDid": "string",
+            "lifecycle": {
+              "json": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": { "state": { "const": "private", "type": "string" } },
+                    "required": ["state"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": { "state": { "const": "requested", "type": "string" } },
+                    "required": ["state"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "record": {
+                        "oneOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "$type": { "const": "at.margin.note", "type": "string" },
+                              "createdAt": {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              "modifiedAt": {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              "motivation": { "const": "highlighting", "type": "string" },
+                              "target": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "selector": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "exact": { "minLength": 1, "type": "string" },
+                                      "prefix": { "type": "string" },
+                                      "suffix": { "type": "string" },
+                                      "type": { "const": "TextQuoteSelector", "type": "string" }
+                                    },
+                                    "required": ["type", "exact"],
+                                    "type": "object"
+                                  },
+                                  "source": { "format": "uri", "type": "string" }
+                                },
+                                "required": ["source", "selector"],
+                                "type": "object"
+                              }
+                            },
+                            "required": ["$type", "createdAt", "motivation", "target"],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "$type": { "const": "at.margin.note", "type": "string" },
+                              "body": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "format": { "const": "text/plain", "type": "string" },
+                                  "value": { "type": "string" }
+                                },
+                                "required": ["value", "format"],
+                                "type": "object"
+                              },
+                              "createdAt": {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              "modifiedAt": {
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                "type": "string"
+                              },
+                              "motivation": { "const": "commenting", "type": "string" },
+                              "target": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "selector": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "exact": { "minLength": 1, "type": "string" },
+                                      "prefix": { "type": "string" },
+                                      "suffix": { "type": "string" },
+                                      "type": { "const": "TextQuoteSelector", "type": "string" }
+                                    },
+                                    "required": ["type", "exact"],
+                                    "type": "object"
+                                  },
+                                  "source": { "format": "uri", "type": "string" }
+                                },
+                                "required": ["source"],
+                                "type": "object"
+                              }
+                            },
+                            "required": ["$type", "createdAt", "motivation", "target", "body"],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "state": { "const": "issued", "type": "string" },
+                      "uri": { "maxLength": 8192, "type": "string" }
+                    },
+                    "required": ["state", "uri", "record"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "state": { "const": "published", "type": "string" },
+                      "uri": { "maxLength": 8192, "type": "string" }
+                    },
+                    "required": ["state", "uri"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cid": { "type": "string" },
+                      "state": { "const": "unpublishing", "type": "string" },
+                      "uri": { "maxLength": 8192, "type": "string" }
+                    },
+                    "required": ["state", "uri", "cid"],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "state": { "const": "unpublished", "type": "string" },
+                      "uri": { "maxLength": 8192, "type": "string" }
+                    },
+                    "required": ["state", "uri"],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "readerOperations": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "field": "string",
+            "value": "string",
+            "parents": "string"
+          }
+        },
+        "sites": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "origin": "string",
+            "name": "string?",
+            "faviconId": { "type": "uuid", "optional": true, "references": "assets" }
+          }
+        },
+        "storageOperations": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "payloadHash": "string"
+          }
+        },
+        "tagOperations": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "documentId": { "type": "uuid", "references": "libraryDocuments" },
+            "key": "string",
+            "name": "string",
+            "assigned": "boolean",
+            "parents": "string"
+          }
+        },
+        "tags": {
+          "columns": {
+            "libraryId": { "type": "uuid", "references": "libraries" },
+            "key": "string",
+            "name": "string"
+          }
+        }
+      }
     }
   },
   "migrations": [
@@ -1976,7 +2443,42 @@
         }
       }
     },
-    { "from": "8067d60d8d74", "createTables": ["documentTags", "tags"] }
+    { "from": "8067d60d8d74", "to": "dc62ea661245", "createTables": ["documentTags", "tags"] },
+    {
+      "from": "dc62ea661245",
+      "migrate": {
+        "libraryDocuments": {
+          "resumeLocation": {
+            "add": {
+              "json": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "interactedAt": {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      "offset": { "maximum": 10000000, "minimum": 0, "type": "integer" },
+                      "prefix": { "maxLength": 48, "type": "string" },
+                      "quote": { "maxLength": 160, "minLength": 1, "type": "string" },
+                      "suffix": { "maxLength": 48, "type": "string" },
+                      "version": { "const": 1, "type": "number" }
+                    },
+                    "required": ["version", "offset", "quote", "prefix", "suffix", "interactedAt"],
+                    "type": "object"
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "default": null
+          }
+        }
+      }
+    }
   ],
   "transforms": { "readingProgress": { "stored": { "array": "string" }, "view": "float" } }
 }

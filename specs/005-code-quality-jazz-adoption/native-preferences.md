@@ -1,5 +1,10 @@
 # R10/R11/R12 reader-preference replacement
 
+The subsequent [native resume batch](native-resume.md) extends this same finite
+initialization owner into `backend/jazz/reader-initialization.ts`, importing
+preferences and missing resume locations in one owned transaction. The
+preference conflict, partial-history and preservation contracts below remain.
+
 Status: native implementation and scoped qualification complete.
 Baseline: R03 commit `a5bcd96a`. The user authorized the local R03 commit and the
 next implementation batch including tests on 2026-11-24.

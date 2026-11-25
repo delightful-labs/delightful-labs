@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util'
+import { encodeResumePosition } from '../../reader/schema.js'
 import { expect, it } from 'vitest'
 import { createServer } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -134,7 +136,7 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 		const query = app.libraryDocuments.where({ id: saved.operationId })
 		expect(await secondDb.one(query, { tier: ReadTier.Remote })).toMatchObject({
 			readingProgress: 0,
-			resumePosition: []
+			resumeLocation: null
 		})
 		await secondDb.one(app.libraryDocuments.where({ id: other.operationId }), {
 			tier: ReadTier.Remote
@@ -435,13 +437,44 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 			})
 		).toEqual([])
 
+		await expect
+			.poll(
+				async () => {
+					const a = await reopenedFirst.one(query, { tier: ReadTier.Remote })
+					const b = await reopenedSecond.one(query, { tier: ReadTier.Remote })
+					return {
+						firstProgress: a?.readingProgress,
+						secondProgress: b?.readingProgress,
+						same: isDeepStrictEqual(a?.resumeLocation, b?.resumeLocation),
+						valid: (
+							[
+								{
+									version: 1,
+									offset: 20,
+									quote: 'Reading',
+									prefix: '',
+									suffix: '',
+									interactedAt: later
+								},
+								{
+									version: 1,
+									offset: 80,
+									quote: 'Reading',
+									prefix: '',
+									suffix: '',
+									interactedAt: earlier
+								}
+							] satisfies import('../../reader/schema.js').ResumePosition[]
+						).some((candidate) =>
+							isDeepStrictEqual(a?.resumeLocation, encodeResumePosition(candidate))
+						)
+					}
+				},
+				{ timeout: 10_000 }
+			)
+			.toEqual({ firstProgress: 0.8, secondProgress: 0.8, same: true, valid: true })
 		for (const db of [reopenedFirst, reopenedSecond])
-			await expect
-				.poll(() => readPosition(db, owner, saved.operationId), { timeout: 10_000 })
-				.toMatchObject({
-					readingProgress: 0.8,
-					resumePosition: { offset: 20, interactedAt: later }
-				})
+			expect((await db.one(query, { tier: ReadTier.Remote }))?.resumePosition).toEqual([])
 	} finally {
 		for (const release of releases) release()
 		await Promise.all([first?.close({ timeoutMs: 0 }), second?.close({ timeoutMs: 0 })])

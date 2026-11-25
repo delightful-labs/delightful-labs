@@ -56,7 +56,8 @@ function fixture(
 ) {
 	let current = true
 	const writes: ReaderChange[] = [],
-		dispose = vi.fn()
+		dispose = vi.fn(),
+		observations = vi.fn()
 	const received: { change: ReaderChange; operationId: string }[] = []
 	const stage = createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>(
 		{
@@ -116,6 +117,7 @@ function fixture(
 			: {}),
 		isCurrent: () => current,
 		subscribe: (next) => {
+			observations()
 			next({ ...defaultPreferences })
 			return dispose
 		},
@@ -138,7 +140,7 @@ function fixture(
 		},
 		...(clock ? { clock } : {})
 	}).start()
-	return { actor, writes, received, dispose, expire: () => (current = false) }
+	return { actor, writes, received, dispose, observations, expire: () => (current = false) }
 }
 afterEach(() => {
 	closeViewportDOMs()
@@ -856,7 +858,7 @@ it('queues a replacement surface while the old viewport closes and releases each
 })
 
 it.each(['read', 'local'])(
-	'retains the preference initialization child through shutdown during %s',
+	'retains the reader initialization child through shutdown during %s',
 	async (stage) => {
 		const entered = Promise.withResolvers<void>(),
 			release = Promise.withResolvers<void>()
@@ -884,7 +886,7 @@ it.each(['read', 'local'])(
 		}
 	}
 )
-it('waits for local preference initialization without gating readiness on the authority receipt', async () => {
+it('waits for local reader initialization without gating readiness on the authority receipt', async () => {
 	const entered = Promise.withResolvers<void>(),
 		release = Promise.withResolvers<void>(),
 		authority = Promise.withResolvers<void>()
@@ -909,6 +911,30 @@ it('waits for local preference initialization without gating readiness on the au
 	} finally {
 		release.resolve()
 		authority.resolve()
+		f.actor.stop()
+	}
+})
+
+it('refuses stale initialization completion before opening native observations', async () => {
+	const entered = Promise.withResolvers<void>(),
+		release = Promise.withResolvers<void>()
+	const f = fixture(undefined, undefined, undefined, {
+		local: async () => {
+			entered.resolve()
+			await release.promise
+		}
+	})
+	try {
+		await entered.promise
+		f.expire()
+		release.resolve()
+		await waitFor(f.actor, (snapshot) => snapshot.matches({ active: { data: 'failed' } }))
+		expect(f.observations).not.toHaveBeenCalled()
+		expect(f.writes).toEqual([])
+		f.actor.send({ type: 'SHUTDOWN' })
+		await toPromise(f.actor)
+	} finally {
+		release.resolve()
 		f.actor.stop()
 	}
 })

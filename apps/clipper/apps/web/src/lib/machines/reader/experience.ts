@@ -15,12 +15,13 @@ import type { ReaderCapability, ReaderStageResult } from '../../contracts/reader
 import type { ReaderChange, ReadingMeasurement, ReaderDocumentState } from '../../reader/schema.js'
 import {
 	canQueueReaderChange,
+	READER_IMPORT_NOT_NEEDED,
 	mergeReadingProgress,
 	reconcilePositionProgress,
 	projectReaderState,
 	readerChangeKey
 } from '../../reader/schema.js'
-import { defaultPreferences, PREFERENCE_IMPORT_NOT_NEEDED } from '../../reader/preferences.js'
+import { defaultPreferences } from '../../reader/preferences.js'
 import type { ReaderPreferences } from '../../reader/preferences.js'
 import { readingMeasurementSchema, positionFromMeasurement } from '../../reader/schema.js'
 import type { ViewportElements } from '../../reader/viewport.js'
@@ -153,10 +154,7 @@ function remainingDrafts(
 	)
 }
 type ReaderWriteInput = { change: ReaderChange; operationId: string }
-const initializePreferences = createOwnedOperation<
-	string,
-	ReaderStageResult<{ libraryId: string }>
->()
+const initializeReader = createOwnedOperation<string, ReaderStageResult<{ libraryId: string }>>()
 const writeOperation = createOwnedOperation<ReaderWriteInput, ReaderStageResult>()
 const model = setup({
 	schemas: {
@@ -200,8 +198,8 @@ const model = setup({
 			fullscreenExit: types<import('xstate').ActorRefFrom<typeof fullscreenExit>>(),
 			fullscreenObservation: types<import('xstate').ActorRefFrom<typeof fullscreenObservation>>(),
 			writeOperation: types<import('xstate').ActorRefFrom<typeof writeOperation>>(),
-			initializePreferences: types<import('xstate').ActorRefFrom<typeof initializePreferences>>(),
-			preferenceIdentity: types<import('xstate').ActorRefFrom<typeof identityLogic>>()
+			initializeReader: types<import('xstate').ActorRefFrom<typeof initializeReader>>(),
+			readerIdentity: types<import('xstate').ActorRefFrom<typeof identityLogic>>()
 		}
 	},
 	states: {
@@ -220,8 +218,8 @@ const model = setup({
 					id: 'reader-experience.active.data',
 					states: {
 						preparing: {},
-						identifyingPreferences: {},
-						initializingPreferences: { schemas: { input: types<{ operationId: string }>() } },
+						identifyingReader: {},
+						initializingReader: { schemas: { input: types<{ operationId: string }>() } },
 						observing: {
 							id: 'reader-experience.active.data.observing',
 							states: {
@@ -335,8 +333,8 @@ const model = setup({
 		fullscreenExit,
 		fullscreenObservation,
 		writeOperation,
-		initializePreferences,
-		preferenceIdentity: identityLogic
+		initializeReader,
+		readerIdentity: identityLogic
 	},
 	guards: {
 		viewportUnavailable: ({ value }: { value: import('xstate').StateValue }) =>
@@ -470,7 +468,7 @@ export const readerExperienceMachine = model.createMachine({
 						!args.context.pendingAttachment &&
 						args.context.retiringSurfaces.length === 0 &&
 						!matchesState({ active: { writer: 'writing' } }, args.value) &&
-						!matchesState({ active: { data: 'initializingPreferences' } }, args.value) &&
+						!matchesState({ active: { data: 'initializingReader' } }, args.value) &&
 						matchesState({ active: { focus: 'normal' } }, args.value) &&
 						matchesState({ active: { viewport: 'detached' } }, args.value)
 					)
@@ -496,25 +494,25 @@ export const readerExperienceMachine = model.createMachine({
 						preparing: {
 							type: 'choice',
 							choice: ({ context }) => ({
-								target: context.capability?.spawnInitialize ? 'identifyingPreferences' : 'observing'
+								target: context.capability?.spawnInitialize ? 'identifyingReader' : 'observing'
 							})
 						},
-						identifyingPreferences: {
+						identifyingReader: {
 							invoke: {
-								id: 'preferenceIdentity',
-								src: 'preferenceIdentity',
+								id: 'readerIdentity',
+								src: 'readerIdentity',
 								onDone: ({ event }) => ({
-									target: 'initializingPreferences',
+									target: 'initializingReader',
 									input: { operationId: event.output }
 								}),
 								onError: { target: 'failed' }
 							},
 							on: { SHUTDOWN: { target: 'closed' } }
 						},
-						initializingPreferences: {
+						initializingReader: {
 							invoke: {
-								id: 'initializePreferences',
-								src: 'initializePreferences',
+								id: 'initializeReader',
+								src: 'initializeReader',
 								input: ({ context, input }) => ({
 									operationId: input.operationId,
 									input: input.operationId,
@@ -534,11 +532,12 @@ export const readerExperienceMachine = model.createMachine({
 										})
 									if (matchesState({ active: { control: 'closing' } }, value))
 										return { target: 'closed' }
+									if (!context.capability?.isCurrent()) return { target: 'failed' }
 									if (
 										result.kind === 'completed' &&
 										(result.output.outcome === 'succeeded' ||
 											(result.output.outcome === 'blocked' &&
-												result.output.reason === PREFERENCE_IMPORT_NOT_NEEDED))
+												result.output.reason === READER_IMPORT_NOT_NEEDED))
 									)
 										return {
 											target: 'observing',
@@ -551,7 +550,7 @@ export const readerExperienceMachine = model.createMachine({
 								},
 								onError: { target: 'failed' }
 							},
-							on: { SHUTDOWN: (_, enq) => enq.sendTo('initializePreferences', { type: 'DRAIN' }) }
+							on: { SHUTDOWN: (_, enq) => enq.sendTo('initializeReader', { type: 'DRAIN' }) }
 						},
 						observing: {
 							initial: 'loading',

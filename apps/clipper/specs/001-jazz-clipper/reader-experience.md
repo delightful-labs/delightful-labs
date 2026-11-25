@@ -1,5 +1,22 @@
 # Reader experience
 
+## Native resume location (2026-11-25)
+
+The [native JSON resume record](../../../../specs/005-code-quality-jazz-adoption/native-resume.md)
+supersedes the historical timestamp/key winner and growing observation array.
+Current resume state lives in nullable native `resumeLocation` JSON; public DTOs
+retain `resumePosition` with `interactedAt: Date`. Jazz resolves whole-anchor
+conflicts. Resume may move backward while the existing native progress merge
+retains the maximum. Remote updates do not scroll an attached reader, and failed
+reanchoring retains evidence until actual user interaction.
+
+The reader's finite initialization now imports both preferences and effective
+locally known legacy locations before native observations and viewport readiness.
+Old arrays remain stored, but normal writes and live queries use native JSON.
+Updated clients are required for edits after cutover. Scope replacement refuses
+late initialization before subscribing. Implementation and qualification are
+complete in the record above; the older sections retain implementation history.
+
 This authorized batch follows merged Clipper PR #16 (`b21691f`). It adds positions/progress, shared theme/typography, contents, footnote popovers, distraction-free reading and explicit end-of-article Archive. Images and annotations remain excluded. The user approved the first 17 proposed reader labels/errors; those entries are now in the catalog. The user then explicitly approved the revised generic failure template, Sync action label and actionable unconfirmed-save message with “add them”; those shared entries are also in the catalog.
 
 

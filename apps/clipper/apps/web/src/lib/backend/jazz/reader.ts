@@ -6,18 +6,21 @@ import { createReaderDomain } from '../../machines/storage/reader-domain.js'
 import {
 	readerChangeSchema,
 	readerDocumentStateSchema,
-	encodeResumeObservations,
-	resumeObservationsSchema
+	encodeResumePosition,
+	storedResumePositionSchema
 } from '../../reader/schema.js'
 import type { ReaderChange } from '../../reader/schema.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
 import { app } from './jazz.generated.js'
-import { createPreferenceInitialization } from './reader-preferences.js'
+import { createReaderInitialization } from './reader-initialization.js'
 import { nativePreferencesSchema, preferencesFromNative } from '../../reader/preferences.js'
 import type { ReaderCapability, ReaderStageSpawner } from '../../contracts/reader.js'
-const nativeReaderDocumentStateSchema = readerDocumentStateSchema.extend({
-	resumePosition: resumeObservationsSchema
-})
+const nativeReaderDocumentStateSchema = readerDocumentStateSchema
+	.omit({ resumePosition: true })
+	.extend({
+		resumeLocation: storedResumePositionSchema
+	})
+	.transform(({ resumeLocation, ...row }) => ({ ...row, resumePosition: resumeLocation }))
 export function createReaderRecords(
 	db: Pick<Db, 'one' | 'all' | 'beginTransaction' | 'subscribe'>,
 	libraryId: string,
@@ -34,7 +37,9 @@ export function createReaderRecords(
 								tier: ReadTier.LocalFirst
 							}),
 							resource.tx.one(
-								app.libraryDocuments.where({ id: draft.documentId ?? libraryId, libraryId }),
+								app.libraryDocuments
+									.where({ id: draft.documentId ?? libraryId, libraryId })
+									.select('id'),
 								{ tier: ReadTier.LocalFirst }
 							)
 						])
@@ -51,7 +56,7 @@ export function createReaderRecords(
 						const { progress, ...resumePosition } = draft.value
 						resource.tx.update(app.libraryDocuments, draft.documentId, {
 							readingProgress: progress,
-							resumePosition: encodeResumeObservations(resumePosition)
+							resumeLocation: encodeResumePosition(resumePosition)
 						})
 					},
 					updatePreference: (resource, { draft }) => {
@@ -75,7 +80,7 @@ export function createReaderRecords(
 		transactionLifecycle(db, isCurrent)
 	)
 
-	const initialize = createPreferenceInitialization(db, libraryId, isCurrent)
+	const initialize = createReaderInitialization(db, libraryId, isCurrent)
 	return {
 		stage,
 		initialize,
@@ -108,7 +113,7 @@ export function createReaderRecords(
 				db.subscribe(
 					app.libraryDocuments
 						.where({ libraryId })
-						.select('id', 'readingProgress', 'resumePosition'),
+						.select('id', 'readingProgress', 'resumeLocation'),
 					{
 						onUpdate: (rows) => {
 							const parsed = z.array(nativeReaderDocumentStateSchema).safeParse(rows)

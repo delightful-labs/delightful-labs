@@ -17,3 +17,7 @@ needed to qualify organization history and document-state preservation.
 The tag upgrade test also reuses this exact baseline to qualify old assignment
 history, removed vocabulary and local-only edits through the additive native tag
 tables. The three generated files remain unchanged.
+
+The resume upgrade test uses these bindings for the original growing position
+array. It qualifies effective local-only import, a backward native edit, queued
+old-schema writes and repeated offline disk reopen without regenerating the fixture.
