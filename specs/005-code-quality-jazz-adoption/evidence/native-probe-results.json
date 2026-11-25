@@ -1,0 +1,58 @@
+{
+  "recordedAt": "2026-11-24",
+  "baseline": "455b1ca4dec38b6413d191e8596117538ce958b4",
+  "sdk": "2.0.0-beta.1",
+  "node": "v24.22.2",
+  "engine": "Node native, disposable memory store",
+  "method": {
+    "rowsPerTable": 5000,
+    "scopes": 100,
+    "matchesPerScope": 50,
+    "limit": 20,
+    "warmQueries": 60,
+    "design": "one process, default table first; then indexOnly(scope)+compositeIndex(scope,bookedOn); backend authority; no browser, permissions cost, or network measurement"
+  },
+  "indexSample": {
+    "default": {
+      "seedMs": 223.20058299999997,
+      "firstQueryMs": 167.99583299999995,
+      "warmP50Ms": 2.504709000000048,
+      "warmP95Ms": 3.803209000000038
+    },
+    "explicit": {
+      "seedMs": 249.48187500000006,
+      "firstQueryMs": 185.01483300000007,
+      "warmP50Ms": 3.0078330000001188,
+      "warmP95Ms": 3.129666000000043
+    },
+    "bothReturned": 20,
+    "bothCorrectlySorted": true
+  },
+  "representation": {
+    "uuidArrayRoundTrip": true,
+    "stringGrowOnlyAfterWritingEmpty": [
+      "a",
+      "b"
+    ],
+    "numericGrowOnlyAfterTwoWrites": [
+      0.2,
+      0.7
+    ],
+    "jsonGrowOnlyAfterTwoWrites": [
+      {
+        "offset": 20,
+        "at": "2026-11-24T12:00:00Z"
+      },
+      {
+        "offset": 5,
+        "at": "2026-11-24T13:00:00Z"
+      }
+    ]
+  },
+  "limits": [
+    "Not evidence of offline conflict equivalence or migration safety.",
+    "No query plan inspected; timing cannot prove index selection.",
+    "Index variants differ in both single-column index selection and composite index; not an isolated composite-index experiment.",
+    "First array-kind runtime attempt used parent cwd and hit bindings freshness check; executing in the matching schema directory passed."
+  ]
+}

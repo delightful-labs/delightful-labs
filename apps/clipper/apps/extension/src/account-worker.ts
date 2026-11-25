@@ -5,7 +5,6 @@ import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
 import type { accountInput } from '../../web/src/lib/backend/jazz/account.js'
 import { serveApplicationWorker } from '../../web/src/lib/runtime/worker/serve-application.js'
 import { selectIdentityCommandScope } from '../../web/src/lib/runtime/worker/host-machine.js'
-import { extensionAccountStorageKey } from './account-storage.js'
 import { extensionLibrary } from './library.js'
 import { createSignInMachine, connectionObservation, signInView } from './signin-machine.js'
 import { connectMessageSchema } from './protocol.js'
@@ -38,7 +37,6 @@ export function serveExtensionAccount(options: {
 		const pending = new Map<string, { resolve: () => void; reject: (error: Error) => void }>()
 		serveApplicationWorker({
 			account: (config) => options.account(config, extensionLibrary),
-			storageKey: extensionAccountStorageKey,
 			attach: (host) => {
 				const owner = () => host.getSnapshot().children.application
 				const connection = createActor(

@@ -54,15 +54,30 @@ surface drains and checks detached transaction custody before invoking DLF's
 `sessionCloseMachine`; account-store and broker receipts follow successful native
 session close. Direct/forced stop and unclean domain output never authorize that
 close protocol. The extension offscreen owner also uses the shared runtime and
-waits for clean domain and session completion before reload. Storage keys and
-backends are unchanged. Current evidence lives in Finance's
+waits for clean domain and session completion before reload. That cleanup
+originally left storage keys and backends unchanged. Current evidence lives in
+Finance's
 [native-library cleanup record](../../../finance/specs/013-local-first-startup/native-library-cleanup-review.md).
 
 ## Native compatibility adapters
 
-localStorage and Chromium's SharedWorker constructor require a Window bridge. The account-storage port performs getItem/setItem on one fixed worker-selected key. The broker port constructs the SDK's exact resolved URL/name and transfers its native port; it also reads/writes the SDK's existing generation keys. No account policy, WASM initialization, database operation, broker admission or generation selection executes in those adapters. Window online/offline events are forwarded as native facts because dedicated-worker connectivity transitions are unreliable in Chromium. Worker charts own the resulting status, admission and retry decisions.
+The account selection now uses DLF's public IndexedDB AccountStore directly in
+web/popup workers and the extension offscreen host. All hosts use the same
+Clipper endpoint-registry/environment binding. Jazz owns the opaque selection
+representation; DLF owns bounded admission, atomic transactions, settlement and
+close. The SDK closes before the store; the offscreen closure chart also awaits
+that store receipt before reload. The superseded account-storage MessagePort,
+localStorage writer and Web Lock custody owner have been removed. The R17
+[implementation record](../../../../specs/005-code-quality-jazz-adoption/implementation.md)
+tracks cutover policy and qualification.
 
-The existing account selection key and physical database namespaces are preserved. `accountStoreUpdateMachine` holds the same Web Lock as the existing SDK store, invokes the SDK transform in the worker, awaits its write acknowledgment, and releases the lock before settling. Failure does not replay an update. Identity data and storage replies stay off the render channel.
+Chromium's SharedWorker constructor still requires a Window bridge. The broker
+port constructs the SDK's exact resolved URL/name and transfers its native port;
+it also reads/writes the SDK's existing generation keys. No account policy, WASM
+initialization, database operation, broker admission or generation selection runs
+in that adapter. Window online/offline events are forwarded as native facts
+because dedicated-worker connectivity transitions are unreliable in Chromium.
+Worker charts own the resulting status, admission and retry decisions.
 
 The pinned Jazz patch admits dedicated-worker browser runtimes and accepts the explicit native broker host. Host functions are stripped from broker messages and `Db.getConfig()` clones. Existing Window SDK clients remain supported. The DLF patch exports its existing presentation-only recovery component and fixes its generated declaration's type-name collision; identity/recovery behavior is reused unchanged. Original vendor archives are unchanged and verified.
 

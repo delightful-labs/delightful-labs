@@ -1,0 +1,39 @@
+# R17 validation details
+
+## Pre-existing annotation failure
+
+The unchanged web test `annotations.spec.ts`, “saves a Unicode highlight and note
+across reload, then removes without offering restore,” fails after removing an
+attached note and adding another. The second “note synced” assertion at line 89
+times out; the page reports “Reading changes could not be saved.”
+
+This happens both with the R17 change and on unchanged `main` at
+`455b1ca4dec38b6413d191e8596117538ce958b4`. The baseline used a separate detached
+worktree, its own frozen/offline install, an isolated native browser profile and
+a new disposable authority. Node 24.22.2 and pnpm 10.28.0 were used for both.
+
+Baseline command, from that worktree's `apps/clipper`:
+
+```sh
+pnpm exec playwright test apps/web/tests/annotations.spec.ts \
+  -g 'saves a Unicode highlight' --max-failures=1 --global-timeout=60000
+```
+
+Both runs reach the same source line and missing-text assertion. No annotation
+model, note workflow, editor, schema, permission or assertion is changed in R17.
+The original all-web command stopped at this spec; subsequent cases in its
+restarted test worker could not seed their new authority and were interrupted.
+All remaining cases subsequently passed against a fresh per-suite backend:
+three annotation cases plus 45 cases across discovery, excerpts, filter popovers,
+images, note drafts, organization, reader, startup and workspace startup. Together
+with the 22 account cases, that is 70 passing web end-to-end cases and the one
+baseline failure. This includes partial replicas, an unanswered authority,
+subsequent permission rejection and concurrent workspace initialization.
+
+This is a separate note remove/re-add issue, not a reason to reintroduce the
+superseded account-storage protocol or weaken assertions. It remains open for
+annotation-specific investigation. Raw temporary logs for this session:
+`/private/tmp/clipper-account-store-e2e.log` and
+`/private/tmp/clipper-account-store-main-annotation.log`. Remaining-suite output
+is in `/private/tmp/clipper-account-store-remaining-e2e.log`. The temporary baseline
+worktree was removed after preserving the result.

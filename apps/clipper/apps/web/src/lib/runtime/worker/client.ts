@@ -8,8 +8,6 @@ import type { EventPayload } from '../../machines/events.js'
 import { types, createActor, createCallbackLogic, setup } from 'xstate'
 
 import { serveBrokerHost } from './broker-channel.js'
-import { isAccountStorageKey } from './storage-channel.js'
-import { createScopedStorageHost } from './scoped-storage-channel.js'
 import { serveReaderSurface } from '../../reader/surface-host.js'
 import type { RuntimeCommand, LibraryIntent } from './protocol.js'
 import type { RuntimeView, LibraryRender } from './views.js'
@@ -24,7 +22,6 @@ export type WorkerReply =
 	| RuntimeView
 	| { type: 'CLOSED' }
 	| { type: 'FAILED'; issue?: WorkerCloseIssue }
-	| { type: 'STORAGE_NAMESPACE'; key: string }
 	| { type: 'RECOVERY'; scope: string; view: RecoveryPhraseView; available: boolean }
 export type Input = {
 	createWorker?: () => { worker: Worker; release: () => void }
@@ -48,11 +45,8 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 	const worker =
 		native?.worker ??
 		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
-	const storage = new MessageChannel(),
-		storageControl = new MessageChannel(),
-		broker = new MessageChannel(),
+	const broker = new MessageChannel(),
 		brokerControl = new MessageChannel()
-	const storageScope = crypto.randomUUID()
 	const brokerScope = crypto.randomUUID()
 	const releaseBroker = serveBrokerHost(broker.port1, brokerControl.port1, brokerScope, {
 		origin: window.location.origin,
@@ -65,10 +59,6 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 	const connectivity = () => worker.postMessage({ type: 'CONNECTIVITY', online: navigator.onLine })
 	window.addEventListener('online', connectivity)
 	window.addEventListener('offline', connectivity)
-	const storageHost = createScopedStorageHost(storage.port1, storageControl.port1, storageScope, {
-		getItem: (key) => localStorage.getItem(key),
-		setItem: (key, value) => localStorage.setItem(key, value)
-	})
 	let recoveryAttached = true
 	worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
 		if (data.type === 'RELOAD') {
@@ -77,9 +67,6 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 			return
 		}
 		switch (data.type) {
-			case 'STORAGE_NAMESPACE':
-				if (isAccountStorageKey(data.key)) storageHost.bind(data.key)
-				break
 			case 'RECEIVED':
 				sendBack({ type: 'RECEIVED', requestId: data.requestId })
 				break
@@ -123,14 +110,11 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 			online: navigator.onLine,
 			appId: input.appId,
 			serverUrl: input.serverUrl,
-			storage: storage.port2,
-			storageControl: storageControl.port2,
-			storageScope,
 			broker: broker.port2,
 			brokerControl: brokerControl.port2,
 			brokerScope
 		},
-		[storage.port2, storageControl.port2, broker.port2, brokerControl.port2]
+		[broker.port2, brokerControl.port2]
 	)
 	return () => {
 		window.removeEventListener('online', connectivity)
@@ -138,9 +122,6 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 		worker.onmessage = null
 		worker.onerror = null
 		worker.onmessageerror = null
-		storageHost.dispose()
-		storage.port1.close()
-		storageControl.port1.close()
 		releaseBroker()
 		worker.terminate()
 		native?.release()

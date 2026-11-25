@@ -61,7 +61,7 @@ type Input = AccountInput & {
 	scope: string
 	callbackAttempt?: string | null | undefined
 	authReturned?: () => void
-	closeAccountStore?: () => Promise<WorkerHostClosed>
+	closeAccountStore?: () => Promise<void>
 	closeBroker?: () => Promise<WorkerHostClosed>
 	closePolicy?: Partial<typeof REALM_CLOSE_POLICY>
 }
@@ -138,6 +138,7 @@ const actors = {
 	tagForm: tagFormMachine,
 	close: sessionCloseMachine,
 	custody: createAsyncLogic({ run: async () => !hasDetachedTransactions() }),
+	closeAccountStore: createAsyncLogic<void, () => Promise<void>>({ run: ({ input }) => input() }),
 	closeTransport: createAsyncLogic<WorkerHostClosed, () => Promise<WorkerHostClosed>>({
 		run: ({ input }) => input()
 	})
@@ -186,7 +187,7 @@ export const workerHostMachine = setup({
 			application: types<import('xstate').ActorRefFrom<(typeof actors)['application']>>(),
 			custody: types<import('xstate').ActorRefFrom<(typeof actors)['custody']>>(),
 			tagForm: types<import('xstate').ActorRefFrom<(typeof actors)['tagForm']>>(),
-			closeAccountStore: types<import('xstate').ActorRefFrom<typeof actors.closeTransport>>(),
+			closeAccountStore: types<import('xstate').ActorRefFrom<typeof actors.closeAccountStore>>(),
 			closeBroker: types<import('xstate').ActorRefFrom<typeof actors.closeTransport>>(),
 			bindingIdentity: types<ActorRefFrom<typeof bindingIdentity>>(),
 			bindingObservation: types<ActorRefFrom<typeof bindingObservation>>(),
@@ -726,7 +727,7 @@ export const workerHostMachine = setup({
 		closingAccountStore: {
 			invoke: {
 				id: 'closeAccountStore',
-				src: 'closeTransport',
+				src: 'closeAccountStore',
 				input: ({ context }) => required(context.input.closeAccountStore),
 				onDone: (args) => ({ target: args.guards.hasBroker(args) ? 'closingBroker' : 'closed' }),
 				onError: {

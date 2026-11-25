@@ -1,0 +1,48 @@
+{
+  "sdk": "2.0.0-beta.1",
+  "node": "v24.22.2",
+  "scratchDirectory": "/var/folders/qb/xn1lqlhn4234zgfwy1r17cdc0000gp/T/delightful-schema-investigation-p4ugtS",
+  "rowsPerTable": 5000,
+  "scopes": 100,
+  "warmQueries": 60,
+  "plain": {
+    "seedMs": 220.48233299999998,
+    "firstMs": 178.39158299999997,
+    "warmP50Ms": 2.5040839999999207,
+    "warmP95Ms": 3.793542000000002,
+    "rows": 20,
+    "sorted": true
+  },
+  "indexed": {
+    "seedMs": 246.96695799999998,
+    "firstMs": 176.72337500000003,
+    "warmP50Ms": 3.006167000000005,
+    "warmP95Ms": 3.0888749999999163,
+    "rows": 20,
+    "sorted": true
+  },
+  "representation": {
+    "uuidArrayRoundTrip": true,
+    "growOnlyAfterClear": [
+      "a",
+      "b"
+    ],
+    "typedArrays": {
+      "id": "2d979d5e-ce68-401c-a3e1-cd961899f4d1",
+      "progress": [
+        0.2,
+        0.7
+      ],
+      "resume": [
+        {
+          "offset": 20,
+          "at": "2026-11-24T12:00:00Z"
+        },
+        {
+          "offset": 5,
+          "at": "2026-11-24T13:00:00Z"
+        }
+      ]
+    }
+  }
+}
