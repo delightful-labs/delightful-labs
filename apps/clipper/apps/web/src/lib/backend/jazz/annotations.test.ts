@@ -475,3 +475,51 @@ it('admits preview only after recovery for the current A → B → A document ge
 		subscription.unsubscribe()
 	}
 })
+
+it('reads and edits native text while retaining immutable legacy revisions', async () => {
+	const a = await owner('native-note-legacy-history')
+	const created = await mutate(a, { type: 'ADD_NOTE', documentId: a.documentId })
+	const legacyId = crypto.randomUUID()
+	const legacy = {
+		libraryId: a.libraryId,
+		noteId: created.prepared.id,
+		text: 'Retained legacy text',
+		parents: '[]',
+		editedAt: '2026-11-06T12:00:00.000Z'
+	}
+	await a.db.insert(app.noteRevisions, legacy, { id: legacyId }).wait({ tier: 'global' })
+	const observations: Partial<import('../../annotations/schema.js').AnnotationRows>[] = []
+	let failed = false
+	const stop = a.records.annotations.observe(
+		a.documentId,
+		(rows) => observations.push(rows),
+		() => {
+			failed = true
+		}
+	)
+	try {
+		await expect.poll(() => observations.flatMap((rows) => rows.notes ?? []).at(-1)?.text).toBe('')
+		await mutate(a, {
+			type: 'EDIT_NOTE',
+			documentId: a.documentId,
+			id: created.prepared.id,
+			text: 'Current native text',
+			editedFrom: ''
+		})
+		await expect
+			.poll(() => observations.flatMap((rows) => rows.notes ?? []).at(-1)?.text)
+			.toBe('Current native text')
+		expect(failed).toBe(false)
+		expect(await a.db.one(app.noteRevisions.where({ id: legacyId }))).toMatchObject(legacy)
+		await expect(
+			a.db.update(app.noteRevisions, legacyId, { text: 'overwrite' }).wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			a.db.delete(app.noteRevisions, legacyId).wait({ tier: 'global' })
+		).rejects.toThrow()
+		const other = await owner('native-note-foreign-history')
+		expect(await other.db.all(app.noteRevisions.where({ libraryId: a.libraryId }))).toEqual([])
+	} finally {
+		stop()
+	}
+})

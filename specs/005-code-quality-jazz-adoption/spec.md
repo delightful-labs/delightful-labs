@@ -3,7 +3,7 @@
 **Created**: 2026-11-24  
 **Branch**: `spec/code-quality-jazz-adoption`  
 **Review baseline**: `origin/main` at `455b1ca4dec38b6413d191e8596117538ce958b4`  
-**Status**: Investigation scoped; R17 implemented and qualified; remaining work pending
+**Status**: Investigation scoped; R17 and R03 implemented and qualified; remaining work pending
 
 The [investigation decisions](investigation.md) scope R09, R12, and R13 using
 installed beta.1 contracts and disposable native probes. The owner clarified
@@ -122,6 +122,9 @@ Acceptance:
   or a numeric budget until that evidence exists.
 
 ### R03 — Establish one active note-content implementation
+
+The [consumer trace and implementation record](native-notes.md) records retirement
+of the unused runtime, preservation of stored history, and qualification.
 
 **Evidence**: `apps/clipper/apps/web/src/lib/backend/jazz/annotations.ts` uses
 native mergeable `notes.text` with `editedFrom`. `backend/jazz/notes.ts` exposes
@@ -456,25 +459,31 @@ command schema, SDK facade, or additional session/workspace supervisor is added.
 
 ## Implementation sequence
 
-1. Recheck baseline and consumer references; record actor/resource designs for
-   workflow changes and preserve the current working tree and user environments.
-2. Implement R01 as a focused component fix.
-3. Address R02 with instrumentation and bounded projection changes.
-4. Trace R03 consumers and historical data; remove confirmed obsolete runtime.
-5. Complete R10's contract inventory and R11's enforcement map before changing
-   persisted representations. Apply the R09/R12 investigation scope in focused
-   preference, organization, tag, and progress/location batches; coordinate the
-   effective-state migration and old-client cutover across those batches.
-6. Implement R04 with Local First and Finance consumers in the same review scope.
-   Expand its inventory to bank mapping/transfer transactions where appropriate;
-   R14–R16 then consolidate transfer execution and editor nesting according to
-   the actor review. Do not force distinct multi-write recovery into one atomic
-   transaction abstraction.
-7. Complete R05–R08 in separate focused batches, coordinating any shared package
-   exports with the existing workspace extraction work.
-8. Benchmark R13 against actual final query shapes before choosing any production
-   index change, then verify consumer/package boundaries and regenerate affected
-   artifacts. No index change is a valid measured outcome.
+The initial inventory's priority numbers are not an instruction to implement
+small fixes before the larger changes that replace their code. The current
+execution order starts with R17, then the native-model cleanup scoped by the
+investigation, before later actor consolidation and independent polish.
+
+1. Recheck baseline and consumer references; record actor/resource designs and
+   preserve the current working tree and user environments.
+2. Adopt the existing shared AccountStore in Clipper (R17, completed).
+3. Retire the unused note-revision runtime (R03); keep live drafts and stored
+   history. This is the first native-model cleanup prerequisite.
+4. Complete R10's contract inventory and R11's enforcement map for each affected
+   model, then implement the R12/R09 preference, organization, tag and resume-location
+   batches in [the investigation's order](investigation.md#resulting-implementation-scope).
+   Coordinate effective-state backfill and old-client cutover before adopting new
+   authorities. Do not independently migrate parent arrays selected for retirement.
+5. Measure and implement R02 against the resulting subscriptions/projections.
+   Benchmark R13 against the final query shapes; no index change is a valid result.
+6. Implement R04 with Local First and Finance consumers together, then assess
+   bank/transfer adoption. R14–R16 consolidate transfer execution/editor lifetimes
+   after shared transaction ownership; keep multi-write recovery app-owned.
+7. Inventory R18 after R17's storage RPC removal and R04's ownership convergence;
+   extract only responsibilities with real consumers in both apps.
+8. Complete independent R01/R05–R08 in focused batches, coordinating public
+   exports with the existing workspace extraction. Avoid rewriting code a prior
+   batch has selected for replacement.
 
 An investigation may finish with justified retention or deferral. Mark that
 decision explicitly; do not present an unimplemented migration as completed.

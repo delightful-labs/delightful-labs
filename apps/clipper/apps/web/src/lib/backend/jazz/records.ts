@@ -3,7 +3,6 @@ import { createAnnotationRecords } from './annotations.js'
 import { newDocumentValues } from './document-values.js'
 import { captureDocumentRecord, documentRecord } from './document-record.js'
 import { createImageRecords } from './images.js'
-import { createNoteRecords } from './notes.js'
 import {
 	createContentIntentDomain,
 	createContentPublicationDomain
@@ -150,7 +149,6 @@ export function createLibraryRecords(
 		reader: createReaderRecords(db, libraryId, isCurrent),
 		annotations: createAnnotationRecords(db, libraryId, isCurrent),
 		publicationCleanup: createPublicationCleanupRecords(db, libraryId, isCurrent),
-		notes: createNoteRecords(db, libraryId, isCurrent),
 		images: createImageRecords(db, libraryId, isCurrent),
 		fakeData: createFakeDataRecords(db, libraryId, isCurrent),
 		searchDocuments: async (
