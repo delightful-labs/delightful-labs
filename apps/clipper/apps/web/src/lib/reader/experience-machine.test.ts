@@ -2,13 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor, SimulatedClock } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { readerExperienceMachine, selectReaderExperience } from '../machines/reader/experience.js'
-import type {
-	ReaderChange,
-	ReaderOperation,
-	ReadingPosition,
-	ReadingMeasurement
-} from './schema.js'
-import { readerOperationSchema } from './schema.js'
+import type { ReaderChange, ReadingPosition, ReadingMeasurement } from './schema.js'
+import { defaultPreferences } from './preferences.js'
 import type { SyncReceipt } from '../contracts/storage.js'
 import type { ReaderCapability } from '../contracts/reader.js'
 import {
@@ -53,17 +48,22 @@ function serveViewportPeer(
 		)
 	}
 }
-function fixture(local = async () => {}, global = async () => {}, clock?: SimulatedClock) {
+function fixture(
+	local = async () => {},
+	global = async () => {},
+	clock?: SimulatedClock,
+	initialization?: { read?: () => Promise<void>; local: () => Promise<void> }
+) {
 	let current = true
 	const writes: ReaderChange[] = [],
 		dispose = vi.fn()
-	const received: { change: ReaderChange; operationId: string; observed: ReaderOperation[] }[] = []
-	const stage = (observed: ReaderOperation[]) =>
-		createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>({
+	const received: { change: ReaderChange; operationId: string }[] = []
+	const stage = createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>(
+		{
 			retainDetached: vi.fn(),
 			open: () => ({}),
 			readLocal: async (_resource, attempt) => {
-				received.push({ change: attempt.draft, operationId: attempt.operationId, observed })
+				received.push({ change: attempt.draft, operationId: attempt.operationId })
 				return null
 			},
 			assess: () => ({ outcome: 'eligible' }),
@@ -74,19 +74,57 @@ function fixture(local = async () => {}, global = async () => {}, clock?: Simula
 			commit: () => ({}),
 			persistLocal: local,
 			rollback: () => true
-		})
+		}
+	)
+	const initialize = createWorkspaceCreationTransaction<
+		{ libraryId: string },
+		object,
+		null,
+		SyncReceipt,
+		object
+	>({
+		retainDetached: vi.fn(),
+		open: () => ({}),
+		readLocal: async () => {
+			await initialization?.read?.()
+			return null
+		},
+		assess: () => ({ outcome: 'eligible' }),
+		stage: () => ({ global }),
+		commit: () => ({}),
+		persistLocal: () => initialization?.local(),
+		rollback: () => true
+	})
 	const capability: ReaderCapability = {
+		...(initialization
+			? {
+					spawnInitialize: (
+						spawn: import('../contracts/reader.js').ReaderStageSpawner,
+						operationId: string
+					) =>
+						spawn(initialize, {
+							input: {
+								attempt: {
+									operationId,
+									workspaceId: operationId,
+									membershipId: operationId,
+									draft: { libraryId }
+								}
+							}
+						})
+				}
+			: {}),
 		isCurrent: () => current,
 		subscribe: (next) => {
-			next([])
+			next({ ...defaultPreferences })
 			return dispose
 		},
 		subscribeDocuments: (next) => {
 			next([{ id: documentId, readingProgress: 0, resumePosition: null }])
 			return () => {}
 		},
-		spawnWrite: (spawn, draft, operationId, observed) =>
-			spawn(stage(observed), {
+		spawnWrite: (spawn, draft, operationId) =>
+			spawn(stage, {
 				input: {
 					attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
 				}
@@ -271,41 +309,28 @@ it('retains the last confirmed position write through overdue detach and discard
 		channel.port2.close()
 	}
 })
-it('passes exact issued changes and per-write observed rows to native children while draining queued edits', async () => {
+it('passes exact issued changes to native children while draining queued edits', async () => {
 	const entered = Promise.withResolvers<void>()
 	const release = Promise.withResolvers<void>()
 	const { actor, received } = fixture(async () => {
 		entered.resolve()
 		await release.promise
 	})
-	const row = (value: string) =>
-		readerOperationSchema.parse({
-			id: crypto.randomUUID(),
-			libraryId,
-			documentId: null,
-			field: 'size',
-			value,
-			parents: '[]'
-		})
-	const firstRows = [row('20')],
-		nextRows = [row('22')]
 	const first: ReaderChange = { field: 'theme', documentId: null, value: 'dark' }
 	const next: ReaderChange = { field: 'size', documentId: null, value: 28 }
-	actor.send({ type: 'ROWS', rows: firstRows })
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 20 } })
 	actor.send({ type: 'CHANGE', change: first })
 	await entered.promise
 	actor.send({ type: 'CHANGE', change: next })
-	actor.send({ type: 'ROWS', rows: nextRows })
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 22 } })
 	actor.send({ type: 'SHUTDOWN' })
 	actor.send({ type: 'SHUTDOWN' })
 	expect(received).toHaveLength(1)
 	expect(received[0]!.change).toBe(first)
-	expect(received[0]!.observed).toBe(firstRows)
 	release.resolve()
 	await toPromise(actor)
 	expect(received).toHaveLength(2)
 	expect(received[1]!.change).toBe(next)
-	expect(received[1]!.observed).toBe(nextRows)
 	expect(new Set(received.map((input) => input.operationId)).size).toBe(2)
 	for (const input of received) expect(input.operationId).toMatch(/^[0-9a-f-]{36}$/)
 })
@@ -314,19 +339,7 @@ it('saves independent desired fields and rejects invalid commands while retainin
 	actor.send({ type: 'CHANGE', change: { field: 'size', documentId: null, value: 24 } })
 	await waitFor(actor, (snapshot) => snapshot.matches({ active: { writer: 'idle' } }))
 	expect(writes).toEqual([{ field: 'size', documentId: null, value: 24 }])
-	actor.send({
-		type: 'ROWS',
-		rows: [
-			readerOperationSchema.parse({
-				id: crypto.randomUUID(),
-				libraryId,
-				documentId: null,
-				field: 'size',
-				value: '24',
-				parents: '[]'
-			})
-		]
-	})
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 24 } })
 	expect(selectReaderExperience(actor.getSnapshot()).preferences.size).toBe(24)
 	actor.send({ type: 'CHANGE', change: { field: 'size', documentId: null, value: 99 } })
 	expect(writes).toHaveLength(1)
@@ -368,7 +381,7 @@ it('drains an issued native write, flushes accepted queued work and immediately 
 	held.resolve()
 	await toPromise(actor)
 	expect(writes.map((write) => write.field)).toEqual(['theme', 'size'])
-	expect(actor.getSnapshot().context.rows).toEqual([])
+	expect(actor.getSnapshot().context.preferences).toEqual(defaultPreferences)
 	expect(actor.getSnapshot().context.capability).toBeUndefined()
 })
 it('does not replay an uncertain write or admit automatic position writes until the reader is reopened', async () => {
@@ -839,5 +852,63 @@ it('queues a replacement surface while the old viewport closes and releases each
 		a.port2.close()
 		b.port1.close()
 		b.port2.close()
+	}
+})
+
+it.each(['read', 'local'])(
+	'retains the preference initialization child through shutdown during %s',
+	async (stage) => {
+		const entered = Promise.withResolvers<void>(),
+			release = Promise.withResolvers<void>()
+		const held = async () => {
+			entered.resolve()
+			await release.promise
+		}
+		const f = fixture(undefined, undefined, undefined, {
+			...(stage === 'read' ? { read: held } : {}),
+			local: stage === 'local' ? held : async () => {}
+		})
+		try {
+			await entered.promise
+			expect(selectReaderExperience(f.actor.getSnapshot()).ready).toBe(false)
+			f.actor.send({ type: 'SHUTDOWN' })
+			f.actor.send({ type: 'SHUTDOWN' })
+			expect(f.actor.getSnapshot().status).toBe('active')
+			release.resolve()
+			await toPromise(f.actor)
+			expect(f.actor.getSnapshot().status).toBe('done')
+			expect(f.writes).toEqual([])
+		} finally {
+			release.resolve()
+			f.actor.stop()
+		}
+	}
+)
+it('waits for local preference initialization without gating readiness on the authority receipt', async () => {
+	const entered = Promise.withResolvers<void>(),
+		release = Promise.withResolvers<void>(),
+		authority = Promise.withResolvers<void>()
+	const f = fixture(undefined, () => authority.promise, undefined, {
+		local: async () => {
+			entered.resolve()
+			await release.promise
+		}
+	})
+	try {
+		await entered.promise
+		expect(selectReaderExperience(f.actor.getSnapshot()).ready).toBe(false)
+		f.actor.send({ type: 'CHANGE', change: { documentId: null, field: 'theme', value: 'dark' } })
+		expect(f.writes).toEqual([])
+		release.resolve()
+		await waitFor(f.actor, (snapshot) => selectReaderExperience(snapshot).ready)
+		expect(selectReaderExperience(f.actor.getSnapshot()).preferences).toEqual(defaultPreferences)
+		authority.reject(new Error('Denied import'))
+		await waitFor(f.actor, (snapshot) => Object.values(snapshot.context.sync).includes('rejected'))
+		f.actor.send({ type: 'SHUTDOWN' })
+		await toPromise(f.actor)
+	} finally {
+		release.resolve()
+		authority.resolve()
+		f.actor.stop()
 	}
 })

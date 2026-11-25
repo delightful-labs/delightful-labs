@@ -1,3 +1,4 @@
+import { documentIsTrashed } from '../../capture/native-organization.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { createAsyncLogic, setup, types } from 'xstate'
@@ -67,7 +68,7 @@ export function createHighlightPreview(
 				return {
 					highlight: highlightRowSchema.parse(row),
 					owned: row.library?.ownerId === scope.accountId,
-					active: row.document?.libraryId === scope.libraryId && row.document.status !== 'trashed',
+					active: row.document?.libraryId === scope.libraryId && !documentIsTrashed(row.document),
 					addressed: (row.library?.publications ?? [])
 						.map(publicationFromRow)
 						.some(

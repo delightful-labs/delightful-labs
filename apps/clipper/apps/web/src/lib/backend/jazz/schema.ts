@@ -1,3 +1,4 @@
+import { preferenceSchemas } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
 import { nativeRangeSchema } from '../../annotations/schema.js'
 import { publicationLifecycleSchema } from '../../annotations/publication.js'
@@ -139,6 +140,12 @@ export const schema = s.defineSchema({
 			status: s.enum(...nativeEnumValues(documentStatusSchema.options)),
 			favorite: s.boolean(),
 			previousStatus: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).optional(),
+			readingStatus: s
+				.enum(...nativeEnumValues(documentReadingStatusSchema.options))
+				.optional()
+				.default(null),
+			isFavorite: s.boolean().optional().default(null),
+			trashed: s.boolean().optional().default(null),
 			attachmentId: s.uuid().optional()
 		},
 		{
@@ -192,7 +199,21 @@ export const schema = s.defineSchema({
 		}
 	),
 	libraries: s.table(
-		{ ownerId: s.uuid(), bootstrapVersion: s.string() },
+		{
+			ownerId: s.uuid(),
+			bootstrapVersion: s.string(),
+			readerTheme: s
+				.enum(...nativeEnumValues(preferenceSchemas.theme.options))
+				.optional()
+				.default(null),
+			readerFont: s
+				.enum(...nativeEnumValues(preferenceSchemas.font.options))
+				.optional()
+				.default(null),
+			readerSize: s.int().optional().default(null),
+			readerSpacing: s.float().optional().default(null),
+			readerWidth: s.int().optional().default(null)
+		},
 		{ publications: s.reverse('publications', 'library') }
 	),
 	storageOperations: s.table(

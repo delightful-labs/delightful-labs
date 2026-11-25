@@ -60,6 +60,7 @@ export default defineConfig(({ command, mode }) => {
 				'delightful-local-first/worker/request/workflow',
 				'delightful-local-first/worker/browser-job',
 				'delightful-local-first/worker/channel/workflow',
+				'delightful-local-first/worker/host-close',
 				'delightful-local-first/worker/effect-drain/workflow'
 			]
 		},

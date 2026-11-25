@@ -7,12 +7,9 @@ import type { OrganizationFacts } from '../../machines/storage/organization-doma
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
-import {
-	organizationOperationSchema,
-	organizationHeads,
-	organizationRequestSchema
-} from '../../capture/organization.js'
-import type { OrganizationOperation } from '../../capture/organization.js'
+import { organizationRequestSchema } from '../../capture/organization.js'
+import { causalHeads } from '../../capture/causal.js'
+import { createOrganizationInitialization } from './organization-initialization.js'
 import {
 	createOrganizationMachine,
 	type OrganizationDraft
@@ -22,7 +19,6 @@ import type { TransactionResource } from './transaction.js'
 import { app } from './jazz.generated.js'
 import { documentsQuery } from './queries.js'
 const tagHistorySchema = z.array(tagOperationSchema)
-const organizationHistorySchema = z.array(organizationOperationSchema)
 /** Data projection only: observed spelling is reused without renaming the shared tag. */
 function tagAssignmentValues(draft: OrganizationDraft, libraryId: string, parents: string[]) {
 	const request = tagRequestSchema.parse(draft)
@@ -52,7 +48,7 @@ export function createOrganizationRecords(
 		const document = await resource.tx.one(documentsQuery.where({ id: request.id, libraryId }), {
 			tier: ReadTier.LocalFirst
 		})
-		const parents = organizationHeads(
+		const parents = causalHeads(
 			draft.operations.filter((row) => row.documentId === request.id)
 		).map((row) => row.id)
 		return { draft, operationId, document, parents }
@@ -72,40 +68,11 @@ export function createOrganizationRecords(
 		const document = documentRecord(facts.document, libraryId)
 		const change = facts.draft
 		if (change.field === 'favorite')
-			resource.tx.update(app.libraryDocuments, document.id, { favorite: change.value })
+			resource.tx.update(app.libraryDocuments, document.id, { isFavorite: change.value })
 		else if (change.field === 'status')
-			resource.tx.update(
-				app.libraryDocuments,
-				document.id,
-				document.status === 'trashed' ? { previousStatus: change.value } : { status: change.value }
-			)
+			resource.tx.update(app.libraryDocuments, document.id, { readingStatus: change.value })
 		else if (change.field === 'trashed')
-			resource.tx.update(
-				app.libraryDocuments,
-				document.id,
-				change.value
-					? {
-							status: 'trashed',
-							previousStatus:
-								document.status === 'trashed' ? document.previousStatus : document.status
-						}
-					: {
-							status: document.status === 'trashed' ? document.previousStatus : document.status,
-							previousStatus: null
-						}
-			)
-		resource.tx.insert(
-			app.organizationOperations,
-			{
-				libraryId,
-				field: facts.draft.field,
-				value: String(facts.draft.value),
-				parents: JSON.stringify(facts.parents),
-
-				documentId: facts.draft.id
-			},
-			{ id: facts.operationId }
-		)
+			resource.tx.update(app.libraryDocuments, document.id, { trashed: change.value })
 	}
 	const stage = createDomainTransaction<OrganizationDraft>(
 		(spawn, input) =>
@@ -122,16 +89,10 @@ export function createOrganizationRecords(
 	)
 
 	return {
+		initialize: createOrganizationInitialization(db, libraryId, isCurrent),
 		machine: createOrganizationMachine(
 			(spawn, input) => spawn(stage, { input }),
 			isCurrent,
-			async (request) => {
-				const rows = await db.all(
-					app.organizationOperations.where({ libraryId, field: request.field }),
-					{ tier: ReadTier.LocalFirst }
-				)
-				return organizationHistorySchema.parse(rows)
-			},
 			async (request) => {
 				const tag = tagRequestSchema.parse(request)
 				const rows = await db.all(app.tagOperations.where({ libraryId, key: tagKey(tag.value) }), {
@@ -146,22 +107,6 @@ export function createOrganizationRecords(
 				{
 					onUpdate: (rows) => {
 						const parsed = tagHistorySchema.safeParse(rows)
-						if (!parsed.success) {
-							error()
-							return
-						}
-						next(parsed.data)
-					},
-					onError: error
-				},
-				{ tier: ReadTier.LocalFirst }
-			),
-		subscribe: (next: (rows: OrganizationOperation[]) => void, error: () => void) =>
-			db.subscribe(
-				app.organizationOperations.where({ libraryId }),
-				{
-					onUpdate: (rows) => {
-						const parsed = organizationHistorySchema.safeParse(rows)
 						if (!parsed.success) {
 							error()
 							return

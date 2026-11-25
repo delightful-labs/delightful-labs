@@ -1,18 +1,16 @@
 import { z } from 'zod'
-import { resumeObservationsSchema } from '../../reader/schema.js'
 import {
-	documentFieldsSchema,
-	documentSchema,
-	documentReadingStatusSchema,
-	documentStatusSchema
-} from '../../capture/document-schema.js'
+	nativeOrganizationRowSchema,
+	organizationFromNative
+} from '../../capture/native-organization.js'
+import { resumeObservationsSchema } from '../../reader/schema.js'
+import { documentFieldsSchema, documentSchema } from '../../capture/document-schema.js'
 import { captureDocumentSchema } from '../../capture/capture-document-schema.js'
 import { lowercaseUuidSchema } from '../../validation/values.js'
 const nativeDocumentSchema = documentFieldsSchema.extend({
+	...nativeOrganizationRowSchema.shape,
 	resumePosition: resumeObservationsSchema,
 	libraryId: lowercaseUuidSchema,
-	status: documentStatusSchema,
-	previousStatus: documentReadingStatusSchema.nullish(),
 	attachmentId: lowercaseUuidSchema.nullable()
 })
 const captureFields = captureDocumentSchema.options[0]
@@ -32,13 +30,23 @@ export function documentRecord(value: unknown, libraryId: string) {
 		parsed.data.library.id !== libraryId
 	)
 		throw new Error('invalidRecord')
-	const { libraryId: _library, attachmentId, previousStatus, status, ...fields } = parsed.data
+	const {
+		libraryId: _library,
+		attachmentId,
+		previousStatus: _previousStatus,
+		status: _status,
+		readingStatus: _readingStatus,
+		isFavorite: _isFavorite,
+		trashed: _trashed,
+		...fields
+	} = parsed.data
 	if (attachmentId !== null && fields.attachment === null) throw new Error('incompleteRecord')
-	if (status !== 'trashed' && previousStatus != null) throw new Error('invalidRecord')
+	const organization = organizationFromNative(parsed.data)
 	return documentSchema.parse({
 		...fields,
-		status,
-		...(status === 'trashed' ? { previousStatus } : {})
+		favorite: organization.favorite,
+		status: organization.trashed ? 'trashed' : organization.status,
+		...(organization.trashed ? { previousStatus: organization.status } : {})
 	})
 }
 export function captureDocumentRecord(value: unknown, libraryId: string) {

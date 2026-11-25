@@ -1,8 +1,33 @@
 import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema'
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
+import { preferenceLimits } from '../../reader/preferences.js'
 
-const { definePermissions, exists, session, anyOf, allOf } = schema
+const { definePermissions, exists, session, anyOf, allOf, gte, lte } = schema
+
+const validPreferences = allOf(
+	anyOf(
+		{ readerSize: null },
+		allOf(
+			{ readerSize: gte(preferenceLimits.size.minimum) },
+			{ readerSize: lte(preferenceLimits.size.maximum) }
+		)
+	),
+	anyOf(
+		{ readerSpacing: null },
+		allOf(
+			{ readerSpacing: gte(preferenceLimits.spacing.minimum) },
+			{ readerSpacing: lte(preferenceLimits.spacing.maximum) }
+		)
+	),
+	anyOf(
+		{ readerWidth: null },
+		allOf(
+			{ readerWidth: gte(preferenceLimits.width.minimum) },
+			{ readerWidth: lte(preferenceLimits.width.maximum) }
+		)
+	)
+)
 
 const ownerIsMe = { ownerId: session.user }
 
@@ -127,8 +152,14 @@ export const permissions = definePermissions({
 	},
 	libraries: {
 		read: ownerIsMe,
-		insert: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
-		update: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+		insert: allOf(
+			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+			validPreferences
+		),
+		update: allOf(
+			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+			validPreferences
+		),
 		delete: false
 	},
 	libraryDocuments: {

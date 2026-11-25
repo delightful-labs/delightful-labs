@@ -185,7 +185,7 @@ it.each(['ensure', 'attach', 'content'] as const)(
 	}
 )
 
-it('passes the admitted organization identity and history to the actual write child', async () => {
+it('passes the admitted tag identity and history to the actual write child', async () => {
 	const history: OrganizationDraft['operations'] = []
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
@@ -202,7 +202,7 @@ it('passes the admitted organization identity and history to the actual write ch
 			() => true,
 			async () => history
 		),
-		{ input: { id: 'article', field: 'status', value: 'later' } }
+		{ input: { id: 'article', field: 'tag', value: 'Work', assigned: true } }
 	).start()
 	const result = await toPromise(actor)
 	expect(stage.inputs).toHaveLength(1)
@@ -210,7 +210,12 @@ it('passes the admitted organization identity and history to the actual write ch
 	expect(attempt.operationId).toBe(result.operationId)
 	expect(attempt.workspaceId).toBe(result.operationId)
 	expect(attempt.membershipId).toBe(result.operationId)
-	expect(attempt.draft).toMatchObject({ id: 'article', field: 'status', value: 'later' })
+	expect(attempt.draft).toMatchObject({
+		id: 'article',
+		field: 'tag',
+		value: 'Work',
+		assigned: true
+	})
 	expect(attempt.draft.operations).toBe(history)
 	expect(result.kind).toBe('saved')
 })
@@ -245,33 +250,53 @@ it('passes the prepared sample plan and library identity to the actual seed chil
 	expect(stage.inputs[0]!.attempt.draft).toBe(samplePlan)
 })
 
-it.each(['tag', 'property'] as const)(
-	'drains the selected %s history read through shutdown without admitting a write',
-	async (kind) => {
-		const history = Promise.withResolvers<OrganizationDraft['operations']>()
-		const read = vi.fn(() => history.promise),
-			other = vi.fn(async () => [])
-		const stage = vi.fn(() => {
-			throw new Error('Write must not be admitted')
-		})
-		const request: OrganizationDraft =
-			kind === 'tag'
-				? { id: 'article', field: 'tag', value: 'Work', assigned: true, operations: [] }
-				: { id: 'article', field: 'favorite', value: true, operations: [] }
-		const logic = createOrganizationMachine(
-			stage,
+it('drains tag history through shutdown without admitting a write', async () => {
+	const history = Promise.withResolvers<OrganizationDraft['operations']>()
+	const read = vi.fn(() => history.promise)
+	const stage = vi.fn(() => {
+		throw new Error('Write must not be admitted')
+	})
+	const actor = createActor(
+		createOrganizationMachine(stage, () => true, read),
+		{
+			input: { id: 'article', field: 'tag', value: 'Work', assigned: true }
+		}
+	).start()
+	await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+	actor.send({ type: 'SHUTDOWN' })
+	expect(actor.getSnapshot().status).toBe('active')
+	expect(stage).not.toHaveBeenCalled()
+	history.resolve([])
+	expect(await toPromise(actor)).toMatchObject({ kind: 'interrupted' })
+	expect(stage).not.toHaveBeenCalled()
+})
+it('admits a scalar write without observing any operation history', async () => {
+	const read = vi.fn(async () => [])
+	const receipt = { global: vi.fn(async () => {}) }
+	const stage = operation<
+		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
+		WorkspaceCreationResult<OrganizationDraft, typeof receipt>
+	>((input) => ({
+		attempt: input.attempt,
+		outcome: 'succeeded',
+		settlement: { kind: 'locallyPersisted', workspace: receipt }
+	}))
+	const actor = createActor(
+		createOrganizationMachine(
+			(spawn, input) => spawn(stage.logic, { input }),
 			() => true,
-			kind === 'tag' ? other : read,
-			kind === 'tag' ? read : other
-		)
-		const actor = createActor(logic, { input: request }).start()
-		await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
-		actor.send({ type: 'SHUTDOWN' })
-		expect(actor.getSnapshot().status).toBe('active')
-		expect(stage).not.toHaveBeenCalled()
-		history.resolve([])
-		expect(await toPromise(actor)).toMatchObject({ kind: 'interrupted' })
-		expect(other).not.toHaveBeenCalled()
-		expect(stage).not.toHaveBeenCalled()
-	}
-)
+			read
+		),
+		{
+			input: { id: 'article', field: 'favorite', value: true }
+		}
+	).start()
+	expect((await toPromise(actor)).kind).toBe('saved')
+	expect(read).not.toHaveBeenCalled()
+	expect(stage.inputs).toHaveLength(1)
+	expect(stage.inputs[0]?.attempt.draft).toMatchObject({
+		field: 'favorite',
+		value: true,
+		operations: []
+	})
+})

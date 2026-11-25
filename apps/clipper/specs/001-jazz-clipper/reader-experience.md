@@ -2,6 +2,21 @@
 
 This authorized batch follows merged Clipper PR #16 (`b21691f`). It adds positions/progress, shared theme/typography, contents, footnote popovers, distraction-free reading and explicit end-of-article Archive. Images and annotations remain excluded. The user approved the first 17 proposed reader labels/errors; those entries are now in the catalog. The user then explicitly approved the revised generic failure template, Sync action label and actionable unconfirmed-save message with “add them”; those shared entries are also in the catalog.
 
+
+## Native preference fields (2026-11-24)
+
+Reader theme, font, size, spacing and width now use independent typed columns on
+the library. Current readers observe that row, and a new preference command
+updates one field without creating or projecting `readerOperations`. Native
+Jazz resolution owns new same-field conflicts; old UUID tie-breaking remains
+only in the finite legacy-import boundary. The write queue, local/global receipt
+handling, viewport and shutdown owners remain in place.
+
+The additive migration retains old rows and initializes only locally observed
+legacy values for still-null native fields. It leaves unknown defaults unpersisted
+and preserves already selected native fields. See the
+[contract, cutover and qualification record](../../../../specs/005-code-quality-jazz-adoption/native-preferences.md).
+
 ## Code syntax highlighting
 
 The user explicitly requested Dave Rupert's CSS-based highlighting library. The identified package is `microlighter@2.2.0`, pinned as the requested dependency. Its GitHub theme colors code and inherits DUI's selected color scheme. No catalog wording or database migration is added.

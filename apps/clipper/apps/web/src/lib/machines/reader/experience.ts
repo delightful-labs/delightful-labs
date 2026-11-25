@@ -12,12 +12,7 @@ import {
 } from 'xstate'
 
 import type { ReaderCapability, ReaderStageResult } from '../../contracts/reader.js'
-import type {
-	ReaderChange,
-	ReaderOperation,
-	ReadingMeasurement,
-	ReaderDocumentState
-} from '../../reader/schema.js'
+import type { ReaderChange, ReadingMeasurement, ReaderDocumentState } from '../../reader/schema.js'
 import {
 	canQueueReaderChange,
 	mergeReadingProgress,
@@ -25,6 +20,8 @@ import {
 	projectReaderState,
 	readerChangeKey
 } from '../../reader/schema.js'
+import { defaultPreferences, PREFERENCE_IMPORT_NOT_NEEDED } from '../../reader/preferences.js'
+import type { ReaderPreferences } from '../../reader/preferences.js'
 import { readingMeasurementSchema, positionFromMeasurement } from '../../reader/schema.js'
 import type { ViewportElements } from '../../reader/viewport.js'
 import { surfaceViewportMachine as viewportMachine } from '../../reader/surface-viewport.js'
@@ -47,7 +44,7 @@ export type ReaderExperienceEvent =
 	| { type: 'MEASURE'; position: ReadingMeasurement; surfaceId: string }
 	| { type: 'VIEWPORT_FAILED'; surfaceId: string; reason?: 'failed' | 'overdue' }
 	| { type: 'CHANGE'; change: ReaderChange }
-	| { type: 'ROWS'; rows: ReaderOperation[] }
+	| { type: 'PREFERENCES'; preferences: ReaderPreferences }
 	| { type: 'DOCUMENTS'; rows: ReaderDocumentState[] }
 	| ({ type: 'ATTACH' } & ViewportElements & { documentId: string })
 	| ({ type: 'ATTACH_SURFACE'; sources: string[] } & Attachment)
@@ -64,7 +61,7 @@ export type ReaderExperienceEvent =
 	  }
 	| SyncReport
 type Context = Input & {
-	rows: ReaderOperation[]
+	preferences: ReaderPreferences
 	documents: ReaderDocumentState[]
 	queue: ReaderChange[]
 	drafts: ReaderChange[]
@@ -84,7 +81,7 @@ const attachmentIdentity = createCallbackLogic<never>(({ sendBack }) => {
 const observation = createCallbackLogic<ReaderExperienceEvent, ReaderCapability | undefined>(
 	({ input, sendBack }) =>
 		input?.subscribe(
-			(rows) => sendBack({ type: 'ROWS', rows }),
+			(preferences) => sendBack({ type: 'PREFERENCES', preferences }),
 			() => sendBack({ type: 'OBSERVATION_FAILED' })
 		)
 )
@@ -142,10 +139,10 @@ function replaceDesired(queue: ReaderChange[], change: ReaderChange) {
 }
 function remainingDrafts(
 	drafts: ReaderChange[],
-	rows: ReaderOperation[],
+	preferences: ReaderPreferences,
 	documents: ReaderDocumentState[]
 ) {
-	const state = projectReaderState(rows, documents)
+	const state = projectReaderState(preferences, documents)
 	return drafts.filter(
 		(change) =>
 			JSON.stringify(
@@ -155,7 +152,11 @@ function remainingDrafts(
 			) !== JSON.stringify(change.value)
 	)
 }
-type ReaderWriteInput = { change: ReaderChange; operationId: string; observed: ReaderOperation[] }
+type ReaderWriteInput = { change: ReaderChange; operationId: string }
+const initializePreferences = createOwnedOperation<
+	string,
+	ReaderStageResult<{ libraryId: string }>
+>()
 const writeOperation = createOwnedOperation<ReaderWriteInput, ReaderStageResult>()
 const model = setup({
 	schemas: {
@@ -172,7 +173,7 @@ const model = setup({
 			MEASURE: types<EventPayload<ReaderExperienceEvent, 'MEASURE'>>(),
 			VIEWPORT_FAILED: types<EventPayload<ReaderExperienceEvent, 'VIEWPORT_FAILED'>>(),
 			CHANGE: types<EventPayload<ReaderExperienceEvent, 'CHANGE'>>(),
-			ROWS: types<EventPayload<ReaderExperienceEvent, 'ROWS'>>(),
+			PREFERENCES: types<EventPayload<ReaderExperienceEvent, 'PREFERENCES'>>(),
 			DOCUMENTS: types<EventPayload<ReaderExperienceEvent, 'DOCUMENTS'>>(),
 			ATTACH: types<EventPayload<ReaderExperienceEvent, 'ATTACH'>>(),
 			ATTACH_SURFACE: types<EventPayload<ReaderExperienceEvent, 'ATTACH_SURFACE'>>(),
@@ -198,7 +199,9 @@ const model = setup({
 			fullscreenEntry: types<import('xstate').ActorRefFrom<typeof fullscreenEntry>>(),
 			fullscreenExit: types<import('xstate').ActorRefFrom<typeof fullscreenExit>>(),
 			fullscreenObservation: types<import('xstate').ActorRefFrom<typeof fullscreenObservation>>(),
-			writeOperation: types<import('xstate').ActorRefFrom<typeof writeOperation>>()
+			writeOperation: types<import('xstate').ActorRefFrom<typeof writeOperation>>(),
+			initializePreferences: types<import('xstate').ActorRefFrom<typeof initializePreferences>>(),
+			preferenceIdentity: types<import('xstate').ActorRefFrom<typeof identityLogic>>()
 		}
 	},
 	states: {
@@ -216,12 +219,15 @@ const model = setup({
 				data: {
 					id: 'reader-experience.active.data',
 					states: {
+						preparing: {},
+						identifyingPreferences: {},
+						initializingPreferences: { schemas: { input: types<{ operationId: string }>() } },
 						observing: {
 							id: 'reader-experience.active.data.observing',
 							states: {
 								loading: { id: 'reader-experience.active.data.observing.loading' },
 								awaitingDocuments: {},
-								awaitingRows: {},
+								awaitingPreferences: {},
 								ready: { id: 'reader-experience.active.data.observing.ready' }
 							}
 						},
@@ -328,7 +334,9 @@ const model = setup({
 		fullscreenEntry,
 		fullscreenExit,
 		fullscreenObservation,
-		writeOperation
+		writeOperation,
+		initializePreferences,
+		preferenceIdentity: identityLogic
 	},
 	guards: {
 		viewportUnavailable: ({ value }: { value: import('xstate').StateValue }) =>
@@ -352,15 +360,15 @@ const model = setup({
 		queued: ({ context }: { context: Context }) => context.queue.length > 0
 	},
 	actions: {
-		updateRows: ({ context, event }: { context: Context; event: ReaderExperienceEvent }) =>
-			event.type === 'ROWS'
+		updatePreferences: ({ context, event }: { context: Context; event: ReaderExperienceEvent }) =>
+			event.type === 'PREFERENCES'
 				? {
 						context: {
-							rows: event.rows,
-							drafts: remainingDrafts(context.drafts, event.rows, context.documents),
+							preferences: event.preferences,
+							drafts: remainingDrafts(context.drafts, event.preferences, context.documents),
 							progress: mergeReadingProgress(
 								context.progress,
-								projectReaderState(event.rows, context.documents).progress
+								projectReaderState(event.preferences, context.documents).progress
 							)
 						}
 					}
@@ -370,10 +378,10 @@ const model = setup({
 				? {
 						context: {
 							documents: event.rows,
-							drafts: remainingDrafts(context.drafts, context.rows, event.rows),
+							drafts: remainingDrafts(context.drafts, context.preferences, event.rows),
 							progress: mergeReadingProgress(
 								context.progress,
-								projectReaderState(context.rows, event.rows).progress
+								projectReaderState(context.preferences, event.rows).progress
 							)
 						}
 					}
@@ -402,7 +410,7 @@ export const readerExperienceMachine = model.createMachine({
 	on: { ATTACH_SURFACE: ({ event }, enq) => enq(() => event.surface.lifecycle?.released()) },
 	context: ({ input }) => ({
 		...input,
-		rows: [],
+		preferences: { ...defaultPreferences },
 		documents: [],
 		queue: [],
 		drafts: [],
@@ -462,6 +470,7 @@ export const readerExperienceMachine = model.createMachine({
 						!args.context.pendingAttachment &&
 						args.context.retiringSurfaces.length === 0 &&
 						!matchesState({ active: { writer: 'writing' } }, args.value) &&
+						!matchesState({ active: { data: 'initializingPreferences' } }, args.value) &&
 						matchesState({ active: { focus: 'normal' } }, args.value) &&
 						matchesState({ active: { viewport: 'detached' } }, args.value)
 					)
@@ -482,8 +491,68 @@ export const readerExperienceMachine = model.createMachine({
 					states: { accepting: { on: { SHUTDOWN: { target: 'closing' } } }, closing: {} }
 				},
 				data: {
-					initial: 'observing',
+					initial: 'preparing',
 					states: {
+						preparing: {
+							type: 'choice',
+							choice: ({ context }) => ({
+								target: context.capability?.spawnInitialize ? 'identifyingPreferences' : 'observing'
+							})
+						},
+						identifyingPreferences: {
+							invoke: {
+								id: 'preferenceIdentity',
+								src: 'preferenceIdentity',
+								onDone: ({ event }) => ({
+									target: 'initializingPreferences',
+									input: { operationId: event.output }
+								}),
+								onError: { target: 'failed' }
+							},
+							on: { SHUTDOWN: { target: 'closed' } }
+						},
+						initializingPreferences: {
+							invoke: {
+								id: 'initializePreferences',
+								src: 'initializePreferences',
+								input: ({ context, input }) => ({
+									operationId: input.operationId,
+									input: input.operationId,
+									spawn: (spawn, operationId) =>
+										required(context.capability?.spawnInitialize)(spawn, operationId)
+								}),
+								onDone: ({ context, event, value }, enq) => {
+									const result = event.output
+									if (
+										result.kind === 'completed' &&
+										result.output.settlement.kind === 'locallyPersisted'
+									)
+										enq.sendTo('receipts', {
+											type: 'WATCH',
+											id: result.operationId,
+											receipts: [result.output.settlement.workspace]
+										})
+									if (matchesState({ active: { control: 'closing' } }, value))
+										return { target: 'closed' }
+									if (
+										result.kind === 'completed' &&
+										(result.output.outcome === 'succeeded' ||
+											(result.output.outcome === 'blocked' &&
+												result.output.reason === PREFERENCE_IMPORT_NOT_NEEDED))
+									)
+										return {
+											target: 'observing',
+											context:
+												result.output.settlement.kind === 'locallyPersisted'
+													? { sync: { ...context.sync, [result.operationId]: 'pending' } }
+													: {}
+										}
+									return { target: 'failed' }
+								},
+								onError: { target: 'failed' }
+							},
+							on: { SHUTDOWN: (_, enq) => enq.sendTo('initializePreferences', { type: 'DRAIN' }) }
+						},
 						observing: {
 							initial: 'loading',
 							invoke: [
@@ -505,9 +574,9 @@ export const readerExperienceMachine = model.createMachine({
 									if (!args.guards.current(args)) return
 									return { context: args.actions.updateDocuments(args).context }
 								},
-								ROWS: (args) => {
+								PREFERENCES: (args) => {
 									if (!args.guards.current(args)) return
-									return { context: args.actions.updateRows(args).context }
+									return { context: args.actions.updatePreferences(args).context }
 								},
 								OBSERVATION_FAILED: { target: 'failed' },
 								SHUTDOWN: { target: 'closed' }
@@ -515,17 +584,17 @@ export const readerExperienceMachine = model.createMachine({
 							states: {
 								loading: {
 									on: {
-										ROWS: (args) =>
+										PREFERENCES: (args) =>
 											args.guards.current(args)
 												? {
 														target: 'awaitingDocuments',
-														context: args.actions.updateRows(args).context
+														context: args.actions.updatePreferences(args).context
 													}
 												: undefined,
 										DOCUMENTS: (args) =>
 											args.guards.current(args)
 												? {
-														target: 'awaitingRows',
+														target: 'awaitingPreferences',
 														context: args.actions.updateDocuments(args).context
 													}
 												: undefined
@@ -539,11 +608,11 @@ export const readerExperienceMachine = model.createMachine({
 												: undefined
 									}
 								},
-								awaitingRows: {
+								awaitingPreferences: {
 									on: {
-										ROWS: (args) =>
+										PREFERENCES: (args) =>
 											args.guards.current(args)
-												? { target: 'ready', context: args.actions.updateRows(args).context }
+												? { target: 'ready', context: args.actions.updatePreferences(args).context }
 												: undefined
 									}
 								},
@@ -868,7 +937,7 @@ export const readerExperienceMachine = model.createMachine({
 									surfaceId: required(context.attachment).id,
 									replyTimeoutMs: context.viewportReplyTimeoutMs ?? READER_REPLY_TIMEOUT_MS,
 									now: context.now ?? monotonicNow,
-									position: projectReaderState(context.rows, context.documents).positions[
+									position: projectReaderState(context.preferences, context.documents).positions[
 										required(context.attachment).documentId
 									]
 								}),
@@ -1128,8 +1197,7 @@ export const readerExperienceMachine = model.createMachine({
 									target: 'writing',
 									input: {
 										change: required(context.queue[0]),
-										operationId: event.output,
-										observed: context.rows
+										operationId: event.output
 									},
 									context: {
 										operationId: event.output,
@@ -1147,12 +1215,7 @@ export const readerExperienceMachine = model.createMachine({
 									operationId: input.operationId,
 									input,
 									spawn: (spawn, input) =>
-										required(context.capability).spawnWrite(
-											spawn,
-											input.change,
-											input.operationId,
-											input.observed
-										)
+										required(context.capability).spawnWrite(spawn, input.change, input.operationId)
 								}),
 								onDone: (args, enq) => {
 									const operation = args.event.output
@@ -1217,7 +1280,7 @@ export const readerExperienceMachine = model.createMachine({
 			entry: () => {
 				return {
 					context: {
-						rows: [],
+						preferences: { ...defaultPreferences },
 						documents: [],
 						queue: [],
 						drafts: [],
@@ -1239,7 +1302,7 @@ function projectReaderExperience(
 ) {
 	const current = snapshot?.context.capability?.isCurrent() === true
 	const state = projectReaderState(
-		current ? snapshot.context.rows : [],
+		current ? snapshot.context.preferences : defaultPreferences,
 		current ? snapshot.context.documents : []
 	)
 	const preferences = { ...state.preferences }

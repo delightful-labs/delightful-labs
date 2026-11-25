@@ -11,6 +11,9 @@ export function newDocumentValues(id: string, libraryId: string, sourceUrl: stri
 		resumePosition: encodeResumeObservations(document.resumePosition),
 		status: document.status,
 		favorite: document.favorite,
+		readingStatus: document.status === 'trashed' ? document.previousStatus : document.status,
+		isFavorite: document.favorite,
+		trashed: document.status === 'trashed',
 		attachmentId: null
 	}
 }
@@ -23,6 +26,9 @@ export function documentValues(document: CaptureDocument) {
 		resumePosition: encodeResumeObservations(document.resumePosition),
 		status: document.status,
 		favorite: document.favorite,
+		readingStatus: document.status === 'trashed' ? document.previousStatus : document.status,
+		isFavorite: document.favorite,
+		trashed: document.status === 'trashed',
 		previousStatus: document.status === 'trashed' ? document.previousStatus : null,
 		attachmentId: document.attachment?.id ?? null
 	}

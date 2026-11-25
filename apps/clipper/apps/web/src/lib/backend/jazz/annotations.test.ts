@@ -259,9 +259,7 @@ it('refuses foreign parents, duplicate notes, oversized edits and edits in Trash
 	await expect(
 		b.db.update(app.notes, id, { text: 'foreign' }).wait({ tier: 'global' })
 	).rejects.toThrow()
-	await a.db
-		.update(app.libraryDocuments, a.documentId, { status: 'trashed', previousStatus: 'inbox' })
-		.wait({ tier: 'global' })
+	await a.db.update(app.libraryDocuments, a.documentId, { trashed: true }).wait({ tier: 'global' })
 	expect(
 		(
 			await mutate(a, {

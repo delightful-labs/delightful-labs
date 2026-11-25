@@ -1,5 +1,14 @@
 # R17 validation details
 
+## Subsequent qualification — 2026-11-25
+
+The [native organization batch](native-organization.md) removes the duplicate
+filtered pending-extraction query and shares the complete captured-document
+observation. On its final source, all four unchanged annotation browser cases
+pass, including the remove/re-add case below. The current batch therefore has
+71 qualified unique web cases. The following unchanged-main reproduction is
+retained as historical evidence; it is no longer a current test exclusion.
+
 ## Pre-existing annotation failure
 
 The unchanged web test `annotations.spec.ts`, “saves a Unicode highlight and note

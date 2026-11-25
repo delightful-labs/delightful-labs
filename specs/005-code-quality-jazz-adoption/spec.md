@@ -3,7 +3,7 @@
 **Created**: 2026-11-24  
 **Branch**: `spec/code-quality-jazz-adoption`  
 **Review baseline**: `origin/main` at `455b1ca4dec38b6413d191e8596117538ce958b4`  
-**Status**: Investigation scoped; R17 and R03 implemented and qualified; remaining work pending
+**Status**: Investigation scoped; R17, R03, native reader preferences and native organization implemented and qualified; remaining work pending
 
 The [investigation decisions](investigation.md) scope R09, R12, and R13 using
 installed beta.1 contracts and disposable native probes. The owner clarified
@@ -331,6 +331,12 @@ Acceptance:
 
 ### R12 — Qualify native replacements for causal operation systems
 
+The reader-preference batch is implemented and qualified with scoped R10/R11 contracts;
+see [native preference implementation and qualification](native-preferences.md).
+The organization batch is also implemented and qualified; see
+[native organization and query-composition qualification](native-organization.md).
+Tags and resume position remain separate subsequent batches.
+
 **Investigation decision**: see [replacement scope](investigation.md#r12--replace-custom-mechanisms-where-their-policy-is-incidental).
 Replace custom preference and organization histories with native typed fields,
 and tag assignment history with native vocabulary/membership rows. Preserve
@@ -467,11 +473,12 @@ investigation, before later actor consolidation and independent polish.
 1. Recheck baseline and consumer references; record actor/resource designs and
    preserve the current working tree and user environments.
 2. Adopt the existing shared AccountStore in Clipper (R17, completed).
-3. Retire the unused note-revision runtime (R03); keep live drafts and stored
+3. Retire the unused note-revision runtime (R03, completed); keep live drafts and stored
    history. This is the first native-model cleanup prerequisite.
 4. Complete R10's contract inventory and R11's enforcement map for each affected
    model, then implement the R12/R09 preference, organization, tag and resume-location
    batches in [the investigation's order](investigation.md#resulting-implementation-scope).
+   Preferences and organization are completed; tag vocabulary/membership is next.
    Coordinate effective-state backfill and old-client cutover before adopting new
    authorities. Do not independently migrate parent arrays selected for retirement.
 5. Measure and implement R02 against the resulting subscriptions/projections.

@@ -29,11 +29,11 @@ let reading: ReturnType<typeof observeReading> | undefined
 function observeReading() {
 	const records = currentLibraryRecords()
 	const ready = Promise.withResolvers<void>()
-	let rows: import('../src/lib/reader/schema.js').ReaderOperation[] | undefined
+	let preferences: import('../src/lib/reader/preferences.js').ReaderPreferences | undefined
 	let documents: import('../src/lib/reader/schema.js').ReaderDocumentState[] | undefined
 	let failed = false
 	const updated = () => {
-		if (rows && documents) ready.resolve()
+		if (preferences && documents) ready.resolve()
 	}
 	const unavailable = () => {
 		failed = true
@@ -41,7 +41,7 @@ function observeReading() {
 	}
 	const releases = [
 		records.reader.capability.subscribe((next) => {
-			rows = next
+			preferences = next
 			updated()
 		}, unavailable),
 		records.reader.capability.subscribeDocuments((next) => {
@@ -57,9 +57,9 @@ function observeReading() {
 		{ once: true }
 	)
 	return ready.promise.then(() => () => {
-		if (failed || !rows || !documents || !records.isCurrent())
+		if (failed || !preferences || !documents || !records.isCurrent())
 			throw new Error('Reading fixture unavailable')
-		return projectReaderState(rows, documents)
+		return projectReaderState(preferences, documents)
 	})
 }
 export async function readingState() {

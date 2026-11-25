@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { tagNameSchema, tagKey, tagComparisonKey, projectTags, tagOperationSchema } from './tags.js'
 import type { TagOperation } from './tags.js'
-import { projectOrganization, matchesLibraryFilter } from './organization.js'
+import { matchesLibraryFilter } from './organization.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 const article = crypto.randomUUID(),
 	libraryId = crypto.randomUUID()
@@ -56,29 +56,13 @@ it('validates tag identity, desired membership and exactly one native parent', (
 	expect(tagOperationSchema.safeParse({ ...raw, key: 'wrong' }).success).toBe(false)
 	expect(tagOperationSchema.safeParse({ ...raw, documentId: null }).success).toBe(false)
 })
-it('Trash is independent and restores previous organization without content replacement', () => {
-	const status = {
-		id: crypto.randomUUID(),
-		libraryId,
-		documentId: article,
-		field: 'status' as const,
-		value: 'later',
-		parents: []
-	}
-	const favorite = { ...status, id: crypto.randomUUID(), field: 'favorite' as const, value: 'true' }
-	const trash = { ...status, id: crypto.randomUUID(), field: 'trashed' as const, value: 'true' }
-	const trashed = projectOrganization([row], [status, favorite, trash])[0]!
+it('Trash filters retain the independent reading status and favorite fields', () => {
+	const trashed: LibraryArticle = { ...row, status: 'later', favorite: true, trashed: true }
 	expect(matchesLibraryFilter(trashed, 'all', false)).toBe(false)
 	expect(matchesLibraryFilter(trashed, 'trash', true)).toBe(true)
-	const restore = { ...trash, id: crypto.randomUUID(), value: 'false', parents: [trash.id] }
-	const restored = projectOrganization([row], [status, favorite, trash, restore])[0]!
-	expect(restored).toMatchObject({
-		id: article,
-		status: 'later',
-		favorite: true,
-		trashed: false,
-		readable: false
-	})
+	const restored = { ...trashed, trashed: false }
+	expect(matchesLibraryFilter(restored, 'later', true)).toBe(true)
+	expect(matchesLibraryFilter(restored, 'trash', true)).toBe(false)
 })
 
 it('shares draft comparison and durable key folding without validating incomplete drafts', () => {

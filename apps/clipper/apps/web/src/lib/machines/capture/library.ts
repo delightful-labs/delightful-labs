@@ -1,3 +1,7 @@
+import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
+import { identityLogic } from '../identity.js'
+import { ORGANIZATION_IMPORT_NOT_NEEDED } from '../../capture/native-organization.js'
+import type { OrganizationInitializationResult } from '../../contracts/library.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
 import { publicationCleanupMachine } from '../../annotations/publication-cleanup.js'
@@ -64,6 +68,7 @@ type LibraryInput = LibraryCapability & {
 	reportDisposalFailure?: (error: unknown) => void
 }
 type Context = {
+	initializationId: string
 	fakeDataRef: FakeDataRef | undefined
 	organizationRef: SaveRef | undefined
 	organizationRequest: OrganizationRequest | undefined
@@ -120,7 +125,10 @@ function organizationStatuses(context: Context, documentId: string) {
 		.filter(([, id]) => id === documentId)
 		.map(([operationId]) => context.sync[operationId])
 }
+const initialization = createOwnedOperation<string, OrganizationInitializationResult>()
 const actors = {
+	initialization,
+	initializationIdentity: identityLogic,
 	annotations: annotationsMachine,
 	publicationCleanup: publicationCleanupMachine,
 	readerExperience: readerExperienceMachine,
@@ -207,6 +215,8 @@ export const libraryMachine = setup({
 		meta: types<Meta>(),
 		tags: types<string>(),
 		children: {
+			initialization: types<import('xstate').ActorRefFrom<typeof initialization>>(),
+			initializationIdentity: types<import('xstate').ActorRefFrom<typeof identityLogic>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
 			publicationCleanup: types<import('xstate').ActorRefFrom<typeof publicationCleanupMachine>>(),
 			readerExperience: types<import('xstate').ActorRefFrom<(typeof actors)['readerExperience']>>(),
@@ -275,6 +285,7 @@ export const libraryMachine = setup({
 	initial: 'running',
 	context: ({ input }) => ({
 		capability: input,
+		initializationId: '',
 		fakeDataRef: undefined,
 		organizationRef: undefined,
 		organizationRequest: undefined,
@@ -304,11 +315,6 @@ export const libraryMachine = setup({
 		running: {
 			type: 'parallel',
 			invoke: [
-				{
-					id: 'collection',
-					src: 'collection',
-					input: ({ context }: { context: Context }) => context.capability
-				},
 				{
 					id: 'worker',
 					src: 'worker',
@@ -380,7 +386,11 @@ export const libraryMachine = setup({
 									articleId: context.reader.attachment.id,
 									sources: event.event.sources
 								})
-						} else if (event.event.type !== 'ATTACH' && event.event.type !== 'DOCUMENTS')
+						} else if (
+							event.event.type !== 'ATTACH' &&
+							event.event.type !== 'DOCUMENTS' &&
+							event.event.type !== 'PREFERENCES'
+						)
 							enq.sendTo('images', event.event)
 						return {}
 					}
@@ -561,7 +571,14 @@ export const libraryMachine = setup({
 					)
 						return
 					enq.raise({ type: 'CAPTURE_UPDATED' })
-					return { context: { sync: { ...context.sync, [event.id]: event.status } } }
+					return {
+						context: {
+							sync: { ...context.sync, [event.id]: event.status },
+							...(event.id === context.initializationId && event.status === 'rejected'
+								? { listFailed: true }
+								: {})
+						}
+					}
 				}
 			},
 			states: {
@@ -710,6 +727,7 @@ export const libraryMachine = setup({
 									!!context.capability?.isCurrent() &&
 									!matchesState({ running: { organization: 'writing' } }, args.value) &&
 									!!context.capability?.spawnOrganization &&
+									matchesState({ running: { collectionLifecycle: 'active' } }, args.value) &&
 									canRequestOrganization(context.rows, event.request)
 								)
 							)
@@ -946,26 +964,112 @@ export const libraryMachine = setup({
 					}
 				},
 				collectionLifecycle: {
-					initial: 'active',
+					id: 'library-collection-lifecycle',
+					initial: 'preparing',
 					states: {
+						preparing: {
+							type: 'choice',
+							choice: ({ context }) => ({
+								target: context.capability?.spawnOrganizationInitialization
+									? 'identifying'
+									: 'active'
+							})
+						},
+						identifying: {
+							invoke: {
+								id: 'initializationIdentity',
+								src: 'initializationIdentity',
+								onDone: ({ event }) => ({
+									target: 'initializing',
+									context: { initializationId: event.output }
+								}),
+								onError: { target: 'failed', context: { listFailed: true } }
+							},
+							on: { SHUTDOWN: { target: 'released' } }
+						},
+						initializing: {
+							invoke: {
+								id: 'initialization',
+								src: 'initialization',
+								input: ({ context }) => ({
+									operationId: context.initializationId,
+									input: context.initializationId,
+									spawn: (spawn, operationId) =>
+										required(context.capability?.spawnOrganizationInitialization)(
+											spawn,
+											operationId
+										)
+								}),
+								onDone: ({ context, event, value }, enq) => {
+									if (matchesState({ running: { control: 'closing' } }, value))
+										return { target: 'released' }
+									if (!context.capability?.isCurrent())
+										return { target: 'failed', context: { listFailed: true } }
+									const result = event.output
+									if (
+										result.kind !== 'completed' ||
+										((result.output.outcome !== 'succeeded' ||
+											result.output.settlement.kind !== 'locallyPersisted') &&
+											!(
+												result.output.outcome === 'blocked' &&
+												result.output.reason === ORGANIZATION_IMPORT_NOT_NEEDED
+											))
+									)
+										return { target: 'failed', context: { listFailed: true } }
+									if (result.output.settlement.kind === 'locallyPersisted') {
+										enq.sendTo('receipts', {
+											type: 'WATCH',
+											id: result.operationId,
+											receipts: [result.output.settlement.workspace]
+										})
+										return {
+											target: 'active',
+											context: { sync: { ...context.sync, [result.operationId]: 'pending' } }
+										}
+									}
+									return { target: 'active' }
+								},
+								onError: ({ value }) =>
+									matchesState({ running: { control: 'closing' } }, value)
+										? { target: 'released' }
+										: { target: 'failed', context: { listFailed: true } }
+							},
+							on: { SHUTDOWN: (_, enq) => enq.sendTo('initialization', { type: 'DRAIN' }) }
+						},
 						active: {
-							on: {
-								SHUTDOWN: (_args, enq) => {
-									enq.sendTo('collection', { type: 'RELEASE' })
-									return { target: 'releasing' }
+							initial: 'observing',
+							invoke: {
+								id: 'collection',
+								src: 'collection',
+								input: ({ context }) => context.capability
+							},
+							states: {
+								observing: {
+									on: {
+										SHUTDOWN: (_, enq) => {
+											enq.sendTo('collection', { type: 'RELEASE' })
+											return { target: 'releasing' }
+										}
+									}
+								},
+								releasing: {
+									on: {
+										COLLECTION_RELEASED: ({ context, event }) => {
+											if (event.input !== context.capability) return
+											return {
+												target:
+													event.outcome === 'released'
+														? '#library-collection-released'
+														: '#library-collection-unresolved'
+											}
+										}
+									}
 								}
 							}
 						},
-						releasing: {
-							on: {
-								COLLECTION_RELEASED: ({ context, event }) => {
-									if (event.input !== context.capability) return
-									return { target: event.outcome === 'released' ? 'released' : 'unresolved' }
-								}
-							}
-						},
-						released: {},
-						unresolved: {}
+						failed: { on: { SHUTDOWN: { target: 'released' } } },
+						released: { id: 'library-collection-released' },
+						unresolved: { id: 'library-collection-unresolved' }
 					}
 				},
 				control: {

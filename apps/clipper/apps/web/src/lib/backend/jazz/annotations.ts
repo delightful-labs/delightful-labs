@@ -1,3 +1,4 @@
+import { documentIsTrashed } from '../../capture/native-organization.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { z } from 'zod'
@@ -86,7 +87,7 @@ export function createAnnotationRecords(
 							existing = existingResult.value
 						return {
 							draft,
-							documentAvailable: !!document && document.status !== 'trashed',
+							documentAvailable: !!document && !documentIsTrashed(document),
 							documentReadable: !!document?.attachmentId,
 							highlightAvailable:
 								!!highlight && !highlight.$deletedAt && highlight.documentId === command.documentId,

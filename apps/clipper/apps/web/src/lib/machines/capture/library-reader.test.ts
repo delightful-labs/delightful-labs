@@ -1,3 +1,4 @@
+import { defaultPreferences } from '../../reader/preferences.js'
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
@@ -40,7 +41,7 @@ it('keeps the main library alive until its reader write drains and rejects new r
 			reader: {
 				isCurrent: () => true,
 				subscribe: (next) => {
-					next([])
+					next({ ...defaultPreferences })
 					return dispose
 				},
 				subscribeDocuments: (next) => {

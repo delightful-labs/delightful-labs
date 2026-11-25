@@ -1,23 +1,11 @@
 import { z } from 'zod'
 import { lowercaseUuidSchema } from '../validation/values.js'
-import { causalHeads, causalParentsSchema } from '../capture/causal.js'
 
-export const preferenceSchemas = {
-	theme: z.enum(['system', 'light', 'dark']),
-	font: z.enum(['serif', 'sans']),
-	size: z.number().int().min(16).max(32),
-	spacing: z.number().min(1.3).max(2),
-	width: z.number().int().min(40).max(100)
-}
-export const preferencesSchema = z.object(preferenceSchemas)
-export type ReaderPreferences = z.infer<typeof preferencesSchema>
-export const defaultPreferences: ReaderPreferences = {
-	theme: 'system',
-	font: 'serif',
-	size: 20,
-	spacing: 1.6,
-	width: 65
-}
+import { defaultPreferences, preferenceSchemas } from './preferences.js'
+import type { ReaderPreferences } from './preferences.js'
+export { defaultPreferences, preferenceSchemas, preferencesSchema } from './preferences.js'
+export type { ReaderPreferences } from './preferences.js'
+
 export const readingProgressSchema = z.number().min(0).max(1)
 export function advanceReadingProgress(current: number, observed: number) {
 	return Math.max(readingProgressSchema.parse(current), readingProgressSchema.parse(observed))
@@ -76,13 +64,6 @@ export function encodeResumeObservations(value: ResumePosition | null) {
 		? []
 		: [JSON.stringify(encodeResumePosition(resumePositionSchema.parse(value)))]
 }
-export function encodeReaderValue(change: ReaderChange) {
-	return JSON.stringify(
-		change.field === 'position'
-			? { ...encodeResumePosition(change.value), progress: change.value.progress }
-			: change.value
-	)
-}
 const preferenceChangeSchema = z.object({ documentId: z.null() })
 export const readerPreferenceChangeSchema = z.discriminatedUnion('field', [
 	preferenceChangeSchema.extend({ field: z.literal('theme'), value: preferenceSchemas.theme }),
@@ -100,35 +81,6 @@ export type ReaderChange = z.infer<typeof readerChangeSchema>
 export function isValidReaderChange(value: unknown): value is ReaderChange {
 	return readerChangeSchema.safeParse(value).success
 }
-const encodedValue = z
-	.string()
-	.max(4096)
-	.transform((value, context): unknown => {
-		try {
-			return JSON.parse(value)
-		} catch {
-			context.addIssue({ code: 'custom', message: 'Invalid reading value' })
-			return z.NEVER
-		}
-	})
-export const readerOperationSchema = z
-	.object({
-		id: lowercaseUuidSchema,
-		libraryId: lowercaseUuidSchema,
-		field: z.string(),
-		value: encodedValue,
-		parents: causalParentsSchema
-	})
-	.transform((row, context) => {
-		const change = readerPreferenceChangeSchema.safeParse({ ...row, documentId: null })
-		if (!change.success) {
-			context.addIssue({ code: 'custom', message: 'Invalid reading operation' })
-			return z.NEVER
-		}
-		return { id: row.id, libraryId: row.libraryId, parents: row.parents, ...change.data }
-	})
-export type ReaderOperation = z.infer<typeof readerOperationSchema>
-export const readerHistorySchema = z.array(readerOperationSchema)
 export function canQueueReaderChange(
 	queue: readonly ReaderChange[],
 	change: unknown
@@ -184,22 +136,9 @@ export const readerDocumentStateSchema = z.object({
 })
 export type ReaderDocumentState = z.infer<typeof readerDocumentStateSchema>
 export function projectReaderState(
-	operations: readonly ReaderOperation[],
+	preferences: ReaderPreferences = defaultPreferences,
 	documents: readonly ReaderDocumentState[] = []
 ) {
-	const preferences = { ...defaultPreferences }
-	for (const field of [
-		'theme',
-		'font',
-		'size',
-		'spacing',
-		'width'
-	] satisfies (keyof ReaderPreferences)[]) {
-		const value = causalHeads(
-			operations.filter((row) => row.documentId === null && row.field === field)
-		).at(-1)?.value
-		if (value !== undefined) Object.assign(preferences, { [field]: value })
-	}
 	const positions: Record<string, ReadingPosition> = {},
 		progress: Record<string, number> = {}
 	for (const document of documents) {

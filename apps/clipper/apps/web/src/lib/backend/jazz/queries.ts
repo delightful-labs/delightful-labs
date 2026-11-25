@@ -12,7 +12,3 @@ export const articlesQuery = app.articles.include({ site: { favicon: true } })
 export const capturedDocumentsQuery = app.documentCaptures
 	.include({ document: documentsQuery.requireIncludes() })
 	.requireIncludes()
-
-export const pendingCapturedDocumentsQuery = app.documentCaptures
-	.include({ document: documentsQuery.where({ attachmentId: null }).requireIncludes() })
-	.requireIncludes()

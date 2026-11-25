@@ -1,5 +1,23 @@
 # Bounded library organization
 
+## Native authority replacement (2026-11-25)
+
+The current implementation replaces the historical causal overlay described
+below. Independent native `readingStatus`, `isFavorite` and `trashed` columns
+own current organization. Each command updates one field; Trash/restore preserves
+status, favorite, tags, content and progress. The public Document shape remains
+derived at one record boundary, and native annotation/publication eligibility
+uses the same Trash rule.
+
+The library owns a finite local import before collection observation, reusing
+DLF transaction and issued-operation lifetimes. Old rows/columns remain stored;
+only locally known effective heads populate still-null successor fields. New
+clients do not append or subscribe to organization history. Updated clients are
+required for native edits; no dual-write compatibility is selected. See the
+[native organization contract and qualification](../../../../specs/005-code-quality-jazz-adoption/native-organization.md).
+
+The earlier sections below are implementation history, not current conflict rules.
+
 PR #13 merged at `2cd8731`; the user verified extension sign-in and saving into the web library. This batch adds Inbox (default), Later, Archive and an independent favorite flag. Bulk actions, tags, Trash, search, images and annotations remain excluded.
 
 ## Ownership and states before I/O

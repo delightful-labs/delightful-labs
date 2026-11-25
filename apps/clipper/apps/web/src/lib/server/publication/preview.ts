@@ -1,3 +1,4 @@
+import { documentIsTrashed } from '../../capture/native-organization.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { createAsyncLogic, setup, types } from 'xstate'
@@ -40,7 +41,7 @@ export function createDocumentNotePreview(db: Pick<Db, 'one'>) {
 			note: annotationNoteRowSchema.parse(row),
 			ownerId: row.library?.ownerId,
 			document: row.document
-				? { libraryId: row.document.libraryId, status: row.document.status }
+				? { libraryId: row.document.libraryId, trashed: documentIsTrashed(row.document) }
 				: undefined,
 			publications: (row.library?.publications ?? []).map(publicationFromRow)
 		}
@@ -100,7 +101,7 @@ export function createDocumentNotePreview(db: Pick<Db, 'one'>) {
 				facts.note.libraryId === context.binding.libraryId &&
 				facts.note.highlightId === null &&
 				facts.document?.libraryId === context.binding.libraryId &&
-				facts.document.status !== 'trashed' &&
+				!facts.document.trashed &&
 				!facts.publications.some(
 					(publication) =>
 						publication.publishingDid === context.binding.publishingDid &&

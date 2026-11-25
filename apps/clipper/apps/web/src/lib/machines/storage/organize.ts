@@ -12,9 +12,9 @@ import {
 
 import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
 import type { TagOperation } from '../../capture/tags.js'
-import type { OrganizationRequest, OrganizationOperation } from '../../capture/organization.js'
+import type { OrganizationRequest } from '../../capture/organization.js'
 import type { SaveResult, SyncReceipt } from '../../contracts/storage.js'
-export type OrganizationHistory = OrganizationOperation | TagOperation
+export type OrganizationHistory = TagOperation
 export type OrganizationDraft = OrganizationRequest & { operations: OrganizationHistory[] }
 export type OrganizationStageResult = WorkspaceCreationResult<OrganizationDraft, SyncReceipt>
 export type OrganizationStage = (
@@ -38,12 +38,8 @@ function required<T>(v: T | undefined): T {
 export function createOrganizationMachine(
 	stage: OrganizationStage,
 	isCurrent: () => boolean,
-	observe: (request: OrganizationRequest) => Promise<OrganizationHistory[]> = async () => [],
 	observeTags: (request: OrganizationRequest) => Promise<OrganizationHistory[]> = async () => []
 ) {
-	const history = createAsyncLogic({
-		run: ({ input }: { input: OrganizationRequest }) => observe(input)
-	})
 	const tagHistory = createAsyncLogic({
 		run: ({ input }: { input: OrganizationRequest }) => observeTags(input)
 	})
@@ -69,12 +65,11 @@ export function createOrganizationMachine(
 			tags: types<string>(),
 			children: {
 				identity: types<import('xstate').ActorRefFrom<typeof identityLogic>>(),
-				history: types<import('xstate').ActorRefFrom<typeof history>>(),
 				tagHistory: types<import('xstate').ActorRefFrom<typeof tagHistory>>(),
 				stage: types<import('xstate').ActorRefFrom<typeof operation>>()
 			}
 		},
-		actors: { history, tagHistory, identity: identityLogic, operation },
+		actors: { tagHistory, identity: identityLogic, operation },
 		guards: {
 			tagRequest: ({ context }) => context.request?.field === 'tag',
 			stale: () => !isCurrent(),
@@ -127,7 +122,8 @@ export function createOrganizationMachine(
 					onDone: ({ event, value }) => ({
 						target: matchesState({ identifying: 'stopping' }, value) ? 'interrupted' : 'admitting',
 						context: { operationId: event.output }
-					})
+					}),
+					onError: { target: 'failed' }
 				},
 				on: { SHUTDOWN: { target: '.stopping' } }
 			},
@@ -156,11 +152,10 @@ export function createOrganizationMachine(
 									if (args.guards.tagRequest(args)) {
 										return { target: 'observingTags' }
 									}
-									return { target: 'observingProperty' }
+									return { target: 'writing' }
 								}
 							},
 							observingTags: { invoke: { src: 'tagHistory', ...historyTransitions } },
-							observingProperty: { invoke: { src: 'history', ...historyTransitions } },
 							writing: {
 								invoke: {
 									id: 'stage',

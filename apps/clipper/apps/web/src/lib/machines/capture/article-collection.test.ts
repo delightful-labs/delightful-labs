@@ -61,7 +61,6 @@ it('lists only saved Documents with joined metadata and numeric progress in crea
 	expect(f.releaseTags).toHaveBeenCalledOnce()
 	expect(f.actor.getSnapshot().context).toEqual({
 		articles: [],
-		organization: [],
 		tags: [],
 		callbacks: undefined
 	})
@@ -103,7 +102,7 @@ it('releases an acquired subscription when another subscription fails to open', 
 		createArticleCollectionMachine({
 			isCurrent: () => true,
 			articles: () => release,
-			organization: () => {
+			tags: () => {
 				throw new Error('Subscription failed')
 			}
 		}),

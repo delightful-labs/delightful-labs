@@ -141,7 +141,7 @@ it('snapshots the desired scalar before asynchronous transaction work', async ()
 	expect(observed).toEqual(['later'])
 })
 it.each(['shutdown', 'scope', 'failure'] as const)(
-	'drains immutable history observation on %s before admitting a transaction',
+	'drains tag history observation on %s before admitting a transaction',
 	async (mode) => {
 		const observation = Promise.withResolvers<never[]>(),
 			entered = Promise.withResolvers<void>()
@@ -172,7 +172,7 @@ it.each(['shutdown', 'scope', 'failure'] as const)(
 					return observation.promise
 				}
 			),
-			{ input: request }
+			{ input: { id: request.id, field: 'tag', value: 'Reading', assigned: true } }
 		).start()
 		await entered.promise
 		if (mode === 'scope') current = false

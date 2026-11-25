@@ -57,6 +57,17 @@ export function createLibraryCapability(
 			observe: records.observeSearch,
 			open: openSearchWorker
 		},
+		spawnOrganizationInitialization: (spawn, operationId) =>
+			spawn(records.articles.organization.initialize, {
+				input: {
+					attempt: {
+						operationId,
+						workspaceId: operationId,
+						membershipId: operationId,
+						draft: { libraryId: _libraryId }
+					}
+				}
+			}),
 		spawnOrganization: (spawn, request) =>
 			spawn(records.articles.organization.machine, { input: request }),
 		isCurrent: records.isCurrent,
