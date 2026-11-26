@@ -1,0 +1,2118 @@
+{
+	"node": "v24.22.2",
+	"baseline": "780e7ece",
+	"method": "separate native SQLite authority stores; full unchanged app permissions; local-first and remote request-scoped reads; alternating variant order; no browser replica or network timing",
+	"results": [
+		{
+			"pass": 0,
+			"size": 1000,
+			"project": "finance",
+			"variant": "default",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 142.360708,
+			"seedMs": 271.1539170000001,
+			"storeBytes": 2154690,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 166,
+					"firstRemoteMs": 7.591166000000044,
+					"local-first": {
+						"p50Ms": 0.37154099999997925,
+						"p95Ms": 0.598165999999992,
+						"maxMs": 0.7479170000000295
+					},
+					"remote": {
+						"p50Ms": 2.8300830000000587,
+						"p95Ms": 3.062750000000051,
+						"maxMs": 31.611999999999966
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 4.648374999999987,
+					"local-first": {
+						"p50Ms": 0.3924580000000333,
+						"p95Ms": 0.489791000000082,
+						"maxMs": 0.7480420000000549
+					},
+					"remote": {
+						"p50Ms": 3.406624999999849,
+						"p95Ms": 3.547958000000108,
+						"maxMs": 12.917124999999942
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 2.797833999999966,
+					"local-first": {
+						"p50Ms": 0.5258329999999205,
+						"p95Ms": 0.5962919999999485,
+						"maxMs": 0.7274579999998423
+					},
+					"remote": {
+						"p50Ms": 2.4360830000000533,
+						"p95Ms": 4.125041999999894,
+						"maxMs": 14.479332999999997
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 200,
+					"firstRemoteMs": 6.455000000000155,
+					"local-first": {
+						"p50Ms": 1.1947920000000067,
+						"p95Ms": 1.5467909999999847,
+						"maxMs": 2.498499999999922
+					},
+					"remote": {
+						"p50Ms": 3.4665420000001177,
+						"p95Ms": 4.811916999999994,
+						"maxMs": 34.07691600000021
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 6.260583999999881
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.2462499999999181,
+						"p95Ms": 1.8034580000000915,
+						"maxMs": 1.8034580000000915
+					},
+					"global": {
+						"p50Ms": 2.6917909999999665,
+						"p95Ms": 3.671875,
+						"maxMs": 3.671875
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.0319160000001375,
+						"p95Ms": 1.0898749999998927,
+						"maxMs": 1.0898749999998927
+					},
+					"global": {
+						"p50Ms": 2.1515830000000733,
+						"p95Ms": 2.165790999999899,
+						"maxMs": 2.165790999999899
+					}
+				}
+			},
+			"reopenMs": 58.907208999999966,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 166,
+					"remoteMs": 15.292332999999871
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 2.4960000000000946
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 2.8265000000001237
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 36,
+					"confirmedRows": 201,
+					"remoteMs": 6.868791999999985
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 1000,
+			"project": "finance",
+			"variant": "composite",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 132.8316249999998,
+			"seedMs": 314.0062079999998,
+			"storeBytes": 2949314,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 166,
+					"firstRemoteMs": 5.384207999999944,
+					"local-first": {
+						"p50Ms": 0.31208299999980227,
+						"p95Ms": 0.40000000000009095,
+						"maxMs": 0.43741700000009587
+					},
+					"remote": {
+						"p50Ms": 2.7770000000000437,
+						"p95Ms": 4.055791000000227,
+						"maxMs": 28.542500000000018
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 3.9948340000000826,
+					"local-first": {
+						"p50Ms": 0.2708340000003773,
+						"p95Ms": 0.3077499999999418,
+						"maxMs": 0.34966700000040873
+					},
+					"remote": {
+						"p50Ms": 1.9992499999998472,
+						"p95Ms": 3.303542000000107,
+						"maxMs": 8.406124999999975
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.93033400000013,
+					"local-first": {
+						"p50Ms": 0.4254579999997077,
+						"p95Ms": 0.45637500000020736,
+						"maxMs": 0.46937500000012733
+					},
+					"remote": {
+						"p50Ms": 3.289291999999932,
+						"p95Ms": 3.6686249999997926,
+						"maxMs": 11.47137500000008
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 200,
+					"firstRemoteMs": 6.787457999999788,
+					"local-first": {
+						"p50Ms": 1.1557080000002316,
+						"p95Ms": 1.528165999999601,
+						"maxMs": 1.5871659999997974
+					},
+					"remote": {
+						"p50Ms": 3.3646669999998267,
+						"p95Ms": 4.657582999999704,
+						"maxMs": 32.17224999999962
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 4.672583999999915
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.1840839999999844,
+						"p95Ms": 1.5582500000000437,
+						"maxMs": 1.5582500000000437
+					},
+					"global": {
+						"p50Ms": 2.841917000000194,
+						"p95Ms": 3.7552499999997053,
+						"maxMs": 3.7552499999997053
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.0310829999998532,
+						"p95Ms": 1.0860829999996895,
+						"maxMs": 1.0860829999996895
+					},
+					"global": {
+						"p50Ms": 2.2262500000001637,
+						"p95Ms": 3.804540999999972,
+						"maxMs": 3.804540999999972
+					}
+				}
+			},
+			"reopenMs": 58.73195799999985,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 166,
+					"remoteMs": 15.617040999999972
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 3.437083000000257
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 4.0490420000000995
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 36,
+					"confirmedRows": 201,
+					"remoteMs": 5.777291999999761
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 1000,
+			"project": "clipper",
+			"variant": "default",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 94.25345900000002,
+			"seedMs": 317.14395799999966,
+			"storeBytes": 2277570,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 9,
+					"firstRemoteMs": 4.936958999999661,
+					"local-first": {
+						"p50Ms": 0.2575409999999465,
+						"p95Ms": 0.40912500000013097,
+						"maxMs": 0.5226250000000618
+					},
+					"remote": {
+						"p50Ms": 3.1480000000001382,
+						"p95Ms": 3.2422919999999067,
+						"maxMs": 5.930332999999791
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 25,
+					"firstRemoteMs": 4.719000000000051,
+					"local-first": {
+						"p50Ms": 0.6185829999999441,
+						"p95Ms": 1.0202079999999114,
+						"maxMs": 1.4141660000004777
+					},
+					"remote": {
+						"p50Ms": 3.5237499999993815,
+						"p95Ms": 4.030917000000045,
+						"maxMs": 9.946291000000201
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 500,
+					"firstRemoteMs": 13.700291000000107,
+					"local-first": {
+						"p50Ms": 2.8159169999998994,
+						"p95Ms": 3.5200000000004366,
+						"maxMs": 3.722165999999561
+					},
+					"remote": {
+						"p50Ms": 6.703582999999526,
+						"p95Ms": 6.878750000000764,
+						"maxMs": 98.0382499999996
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 11.116791999999805
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.9065000000000509,
+						"p95Ms": 1.5258749999993597,
+						"maxMs": 1.5258749999993597
+					},
+					"global": {
+						"p50Ms": 2.0196249999999054,
+						"p95Ms": 3.023540999999568,
+						"maxMs": 3.023540999999568
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.8118340000000899,
+						"p95Ms": 1.0487919999995938,
+						"maxMs": 1.0487919999995938
+					},
+					"global": {
+						"p50Ms": 1.7678750000004584,
+						"p95Ms": 2.1104999999997744,
+						"maxMs": 2.1104999999997744
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.4267090000003009,
+						"p95Ms": 1.4917500000001382,
+						"maxMs": 1.4917500000001382
+					},
+					"global": {
+						"p50Ms": 3.078417000000627,
+						"p95Ms": 3.158374999999978,
+						"maxMs": 3.158374999999978
+					}
+				}
+			},
+			"reopenMs": 36.53137499999957,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 9,
+					"remoteMs": 4.957250000000386
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 5.963749999999891
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 600,
+					"remoteMs": 21.94195899999977
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 1000,
+			"project": "clipper",
+			"variant": "composite",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 90.2002910000001,
+			"seedMs": 355.8207919999995,
+			"storeBytes": 2629826,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 9,
+					"firstRemoteMs": 2.8158329999996567,
+					"local-first": {
+						"p50Ms": 0.15345800000068266,
+						"p95Ms": 0.2718749999994543,
+						"maxMs": 0.2912080000005517
+					},
+					"remote": {
+						"p50Ms": 2.9793750000008004,
+						"p95Ms": 3.0353750000003856,
+						"maxMs": 5.825790999999299
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 25,
+					"firstRemoteMs": 4.5077919999994265,
+					"local-first": {
+						"p50Ms": 0.46858400000019174,
+						"p95Ms": 0.5424169999996593,
+						"maxMs": 0.6078750000006039
+					},
+					"remote": {
+						"p50Ms": 3.378208000000086,
+						"p95Ms": 4.331167000000278,
+						"maxMs": 8.459875000000466
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 500,
+					"firstRemoteMs": 17.097540999999183,
+					"local-first": {
+						"p50Ms": 2.797667000000729,
+						"p95Ms": 3.4399579999999332,
+						"maxMs": 3.5043750000004366
+					},
+					"remote": {
+						"p50Ms": 6.895333000000392,
+						"p95Ms": 8.595083000000159,
+						"maxMs": 101.91100000000006
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 9.901041000000077
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.862875000000713,
+						"p95Ms": 1.273707999999715,
+						"maxMs": 1.273707999999715
+					},
+					"global": {
+						"p50Ms": 1.9521669999994629,
+						"p95Ms": 2.849250000000211,
+						"maxMs": 2.849250000000211
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.765041999999994,
+						"p95Ms": 0.8889580000004571,
+						"maxMs": 0.8889580000004571
+					},
+					"global": {
+						"p50Ms": 1.713790999999219,
+						"p95Ms": 2.152458999999908,
+						"maxMs": 2.152458999999908
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.414958000000297,
+						"p95Ms": 1.4749590000001263,
+						"maxMs": 1.4749590000001263
+					},
+					"global": {
+						"p50Ms": 3.0759170000001177,
+						"p95Ms": 4.508958000000348,
+						"maxMs": 4.508958000000348
+					}
+				}
+			},
+			"reopenMs": 35.906042000000525,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 9,
+					"remoteMs": 3.7764170000000377
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 5.923416000000543
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 600,
+					"remoteMs": 23.715916999999536
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 10000,
+			"project": "finance",
+			"variant": "default",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 126.9178750000001,
+			"seedMs": 3001.751292,
+			"storeBytes": 8413378,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 500,
+					"firstRemoteMs": 11.72362499999872,
+					"local-first": {
+						"p50Ms": 1.9402090000003227,
+						"p95Ms": 2.1758330000011483,
+						"maxMs": 2.371166999999332
+					},
+					"remote": {
+						"p50Ms": 7.646542000000409,
+						"p95Ms": 8.054458000000523,
+						"maxMs": 141.84558300000026
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 5.648665999999139,
+					"local-first": {
+						"p50Ms": 1.450582999999824,
+						"p95Ms": 1.6082079999996495,
+						"maxMs": 2.158292000000074
+					},
+					"remote": {
+						"p50Ms": 3.2594590000007884,
+						"p95Ms": 17.643958000000566,
+						"maxMs": 69.34150000000045
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.7914590000000317,
+					"local-first": {
+						"p50Ms": 1.5389999999988504,
+						"p95Ms": 1.6645000000007713,
+						"maxMs": 1.7073749999999563
+					},
+					"remote": {
+						"p50Ms": 4.700874999998632,
+						"p95Ms": 10.23162500000035,
+						"maxMs": 86.01933300000019
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 2000,
+					"firstRemoteMs": 34.53283400000146,
+					"local-first": {
+						"p50Ms": 9.70995800000128,
+						"p95Ms": 11.193542000000889,
+						"maxMs": 11.792916999998852
+					},
+					"remote": {
+						"p50Ms": 18.953625000000102,
+						"p95Ms": 20.428459000000657,
+						"maxMs": 340.3356249999997
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 16.28937500000029
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.2532909999990807,
+						"p95Ms": 1.5529160000005504,
+						"maxMs": 1.5529160000005504
+					},
+					"global": {
+						"p50Ms": 2.704749999998967,
+						"p95Ms": 3.4001659999994445,
+						"maxMs": 3.4001659999994445
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.0545829999991838,
+						"p95Ms": 1.2458329999990383,
+						"maxMs": 1.2458329999990383
+					},
+					"global": {
+						"p50Ms": 2.1617499999993015,
+						"p95Ms": 2.4553329999998823,
+						"maxMs": 2.4553329999998823
+					}
+				}
+			},
+			"reopenMs": 59.60608400000092,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 500,
+					"remoteMs": 17.820999999999913
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 5.327957999999853
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 2.3882919999996375
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 41,
+					"confirmedRows": 2001,
+					"remoteMs": 50.48458400000163
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 10000,
+			"project": "finance",
+			"variant": "composite",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 130.2743329999994,
+			"seedMs": 3616.3680829999994,
+			"storeBytes": 15458498,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 500,
+					"firstRemoteMs": 10.209249999999884,
+					"local-first": {
+						"p50Ms": 0.5850829999981215,
+						"p95Ms": 0.8148750000000291,
+						"maxMs": 1.1485829999983252
+					},
+					"remote": {
+						"p50Ms": 4.983958000000712,
+						"p95Ms": 6.9644160000025295,
+						"maxMs": 113.00337500000023
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 2.264374999998836,
+					"local-first": {
+						"p50Ms": 0.21616599999833852,
+						"p95Ms": 0.2642919999998412,
+						"maxMs": 0.28379100000165636
+					},
+					"remote": {
+						"p50Ms": 2.719333999997616,
+						"p95Ms": 3.1150829999969574,
+						"maxMs": 33.955584000003
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.2913340000013704,
+					"local-first": {
+						"p50Ms": 0.3257080000003043,
+						"p95Ms": 0.35050000000046566,
+						"maxMs": 0.35720800000126474
+					},
+					"remote": {
+						"p50Ms": 2.891250000000582,
+						"p95Ms": 4.196667000000161,
+						"maxMs": 34.578958000001876
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 2000,
+					"firstRemoteMs": 30.67487500000061,
+					"local-first": {
+						"p50Ms": 8.67570799999885,
+						"p95Ms": 9.848708000001352,
+						"maxMs": 10.146875000002183
+					},
+					"remote": {
+						"p50Ms": 17.660083999999188,
+						"p95Ms": 18.717874999998457,
+						"maxMs": 309.7117920000019
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 13.05133399999977
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.3990410000005795,
+						"p95Ms": 2.178750000002765,
+						"maxMs": 2.178750000002765
+					},
+					"global": {
+						"p50Ms": 3.2492500000007567,
+						"p95Ms": 4.973709000001691,
+						"maxMs": 4.973709000001691
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.1521250000005239,
+						"p95Ms": 1.5783330000012938,
+						"maxMs": 1.5783330000012938
+					},
+					"global": {
+						"p50Ms": 2.487333999997645,
+						"p95Ms": 3.3317500000011933,
+						"maxMs": 3.3317500000011933
+					}
+				}
+			},
+			"reopenMs": 61.99841700000252,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 500,
+					"remoteMs": 18.710124999997788
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 3.7753330000014103
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 2.7562920000018494
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 41,
+					"confirmedRows": 2001,
+					"remoteMs": 51.31941600000209
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 10000,
+			"project": "clipper",
+			"variant": "default",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 87.24250000000029,
+			"seedMs": 5197.993917,
+			"storeBytes": 11309250,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 20,
+					"firstRemoteMs": 5.53516700000182,
+					"local-first": {
+						"p50Ms": 0.3262089999989257,
+						"p95Ms": 0.4080839999987802,
+						"maxMs": 0.40987500000119326
+					},
+					"remote": {
+						"p50Ms": 3.4853750000002037,
+						"p95Ms": 3.62066699999923,
+						"maxMs": 16.148958999998285
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 100,
+					"firstRemoteMs": 7.298291999999492,
+					"local-first": {
+						"p50Ms": 1.734375,
+						"p95Ms": 2.2898329999989073,
+						"maxMs": 3.6170419999980368
+					},
+					"remote": {
+						"p50Ms": 3.8847080000014103,
+						"p95Ms": 5.262833000000683,
+						"maxMs": 52.12404199999946
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 5000,
+					"firstRemoteMs": 108.40224999999919,
+					"local-first": {
+						"p50Ms": 31.857124999998632,
+						"p95Ms": 32.44041700000162,
+						"maxMs": 32.4574999999968
+					},
+					"remote": {
+						"p50Ms": 60.1732090000005,
+						"p95Ms": 63.84704200000124,
+						"maxMs": 1020.731791000002
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 65.21591699999772
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.9059589999997115,
+						"p95Ms": 2.3503750000018044,
+						"maxMs": 2.3503750000018044
+					},
+					"global": {
+						"p50Ms": 2.0518339999980526,
+						"p95Ms": 5.44195899999977,
+						"maxMs": 5.44195899999977
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.9088330000013229,
+						"p95Ms": 0.9994590000023891,
+						"maxMs": 0.9994590000023891
+					},
+					"global": {
+						"p50Ms": 1.8104160000002594,
+						"p95Ms": 2.0794170000008307,
+						"maxMs": 2.0794170000008307
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.660250000000815,
+						"p95Ms": 1.7803339999991294,
+						"maxMs": 1.7803339999991294
+					},
+					"global": {
+						"p50Ms": 3.3586250000007567,
+						"p95Ms": 6.037499999998545,
+						"maxMs": 6.037499999998545
+					}
+				}
+			},
+			"reopenMs": 37.96391700000095,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 20,
+					"remoteMs": 3.3988749999989523
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 6.346874999999272
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 5100,
+					"remoteMs": 193.3679579999989
+				}
+			]
+		},
+		{
+			"pass": 0,
+			"size": 10000,
+			"project": "clipper",
+			"variant": "composite",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 85.9162499999984,
+			"seedMs": 5677.402584000003,
+			"storeBytes": 14209218,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 20,
+					"firstRemoteMs": 5.11320899999555,
+					"local-first": {
+						"p50Ms": 0.21616699999867706,
+						"p95Ms": 0.257791999996698,
+						"maxMs": 0.364000000001397
+					},
+					"remote": {
+						"p50Ms": 3.043791999996756,
+						"p95Ms": 3.2521669999987353,
+						"maxMs": 11.918499999999767
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 100,
+					"firstRemoteMs": 4.929207999994105,
+					"local-first": {
+						"p50Ms": 1.164334000000963,
+						"p95Ms": 1.4798339999979362,
+						"maxMs": 1.504000000000815
+					},
+					"remote": {
+						"p50Ms": 3.166708999997354,
+						"p95Ms": 4.525166999999783,
+						"maxMs": 23.546833000000333
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 5000,
+					"firstRemoteMs": 112.12924999999814,
+					"local-first": {
+						"p50Ms": 32.74762500000361,
+						"p95Ms": 33.03766600000381,
+						"maxMs": 33.77533300000505
+					},
+					"remote": {
+						"p50Ms": 63.435333000001265,
+						"p95Ms": 68.6268329999948,
+						"maxMs": 1084.179584000005
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 68.96199999999953
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.9464170000064769,
+						"p95Ms": 2.4125419999982114,
+						"maxMs": 2.4125419999982114
+					},
+					"global": {
+						"p50Ms": 2.052917000000889,
+						"p95Ms": 5.707625000002736,
+						"maxMs": 5.707625000002736
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.8513749999983702,
+						"p95Ms": 1.0868330000012065,
+						"maxMs": 1.0868330000012065
+					},
+					"global": {
+						"p50Ms": 1.8339579999956186,
+						"p95Ms": 2.4435000000012224,
+						"maxMs": 2.4435000000012224
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.5682919999962905,
+						"p95Ms": 1.6298329999990528,
+						"maxMs": 1.6298329999990528
+					},
+					"global": {
+						"p50Ms": 3.3640830000003916,
+						"p95Ms": 5.04541700000118,
+						"maxMs": 5.04541700000118
+					}
+				}
+			},
+			"reopenMs": 36.15329200000269,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 20,
+					"remoteMs": 3.205500000003667
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 6.0170839999991586
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 5100,
+					"remoteMs": 218.37162499999977
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 1000,
+			"project": "finance",
+			"variant": "composite",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 145.30858299999818,
+			"seedMs": 317.79795799999556,
+			"storeBytes": 2949314,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 166,
+					"firstRemoteMs": 5.569083000002138,
+					"local-first": {
+						"p50Ms": 0.28900000000430737,
+						"p95Ms": 0.43904099999781465,
+						"maxMs": 0.4898749999993015
+					},
+					"remote": {
+						"p50Ms": 2.718833999999333,
+						"p95Ms": 4.001166999994894,
+						"maxMs": 27.82983300000342
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 3.9157500000001164,
+					"local-first": {
+						"p50Ms": 0.25637499999720603,
+						"p95Ms": 0.2823340000031749,
+						"maxMs": 0.3633750000008149
+					},
+					"remote": {
+						"p50Ms": 3.077624999998079,
+						"p95Ms": 3.13916700000118,
+						"maxMs": 9.761916000003112
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.5077500000043074,
+					"local-first": {
+						"p50Ms": 0.30112499999813735,
+						"p95Ms": 0.3408329999947455,
+						"maxMs": 0.36600000000180444
+					},
+					"remote": {
+						"p50Ms": 1.9442920000001322,
+						"p95Ms": 3.2697079999998095,
+						"maxMs": 11.781833999993978
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 200,
+					"firstRemoteMs": 3.710665999999037,
+					"local-first": {
+						"p50Ms": 1.0625419999996666,
+						"p95Ms": 1.351875000000291,
+						"maxMs": 1.3605830000014976
+					},
+					"remote": {
+						"p50Ms": 3.178375000003143,
+						"p95Ms": 4.440792000001238,
+						"maxMs": 34.407500000001164
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 5.156167000001005
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.202000000004773,
+						"p95Ms": 1.7074590000047465,
+						"maxMs": 1.7074590000047465
+					},
+					"global": {
+						"p50Ms": 2.947667000000365,
+						"p95Ms": 4.040875000006054,
+						"maxMs": 4.040875000006054
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.0440420000013546,
+						"p95Ms": 1.1392909999995027,
+						"maxMs": 1.1392909999995027
+					},
+					"global": {
+						"p50Ms": 2.328417000004265,
+						"p95Ms": 4.031917000000249,
+						"maxMs": 4.031917000000249
+					}
+				}
+			},
+			"reopenMs": 62.46791700000176,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 166,
+					"remoteMs": 15.813249999999243
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 3.482457999998587
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 2.713917000000947
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 36,
+					"confirmedRows": 201,
+					"remoteMs": 6.862082999999984
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 1000,
+			"project": "finance",
+			"variant": "default",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 127.53608299999905,
+			"seedMs": 260.6258749999979,
+			"storeBytes": 2154690,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 166,
+					"firstRemoteMs": 4.34912500000064,
+					"local-first": {
+						"p50Ms": 0.33266700000240235,
+						"p95Ms": 0.4134580000027199,
+						"maxMs": 0.47641599999769824
+					},
+					"remote": {
+						"p50Ms": 3.9474579999950947,
+						"p95Ms": 4.541459000000032,
+						"maxMs": 28.219458999999915
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 2.608749999999418,
+					"local-first": {
+						"p50Ms": 0.33079199999338016,
+						"p95Ms": 0.38425000000279397,
+						"maxMs": 0.43991600000299513
+					},
+					"remote": {
+						"p50Ms": 2.0024169999960577,
+						"p95Ms": 3.322583000001032,
+						"maxMs": 15.075166000002355
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.684541000002355,
+					"local-first": {
+						"p50Ms": 0.3995839999988675,
+						"p95Ms": 0.44412500000180444,
+						"maxMs": 0.46537499999976717
+					},
+					"remote": {
+						"p50Ms": 3.3867079999981797,
+						"p95Ms": 3.6996670000007725,
+						"maxMs": 15.041084000004048
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 200,
+					"firstRemoteMs": 5.2855840000047465,
+					"local-first": {
+						"p50Ms": 1.0140419999952428,
+						"p95Ms": 1.1542909999989206,
+						"maxMs": 1.4693330000009155
+					},
+					"remote": {
+						"p50Ms": 3.2905830000017886,
+						"p95Ms": 7.59833300000173,
+						"maxMs": 29.820374999995693
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 4.755417000000307
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.1849590000056196,
+						"p95Ms": 1.511791999997513,
+						"maxMs": 1.511791999997513
+					},
+					"global": {
+						"p50Ms": 2.6767089999993914,
+						"p95Ms": 3.3931250000023283,
+						"maxMs": 3.3931250000023283
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 0.9713750000009895,
+						"p95Ms": 0.9732910000020638,
+						"maxMs": 0.9732910000020638
+					},
+					"global": {
+						"p50Ms": 2.0564999999987776,
+						"p95Ms": 2.116874999999709,
+						"maxMs": 2.116874999999709
+					}
+				}
+			},
+			"reopenMs": 62.41500000000087,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 166,
+					"remoteMs": 14.973832999996375
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 2.325582999998005
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 4.083874999996624
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 36,
+					"confirmedRows": 201,
+					"remoteMs": 7.296375000005355
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 1000,
+			"project": "clipper",
+			"variant": "composite",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 93.24929100000008,
+			"seedMs": 364.7413329999981,
+			"storeBytes": 2613442,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 9,
+					"firstRemoteMs": 2.9307079999998678,
+					"local-first": {
+						"p50Ms": 0.12966600000072503,
+						"p95Ms": 0.22033299999748124,
+						"maxMs": 0.28920900000230176
+					},
+					"remote": {
+						"p50Ms": 2.972249999998894,
+						"p95Ms": 3.0310000000026776,
+						"maxMs": 3.0606670000051963
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 25,
+					"firstRemoteMs": 3.2322090000016033,
+					"local-first": {
+						"p50Ms": 0.46604200000001583,
+						"p95Ms": 0.5599579999980051,
+						"maxMs": 0.6552920000031008
+					},
+					"remote": {
+						"p50Ms": 3.411500000001979,
+						"p95Ms": 3.808832999995502,
+						"maxMs": 8.096790999996301
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 500,
+					"firstRemoteMs": 16.30395899999712,
+					"local-first": {
+						"p50Ms": 2.8466669999979786,
+						"p95Ms": 3.7438750000001164,
+						"maxMs": 3.897333000000799
+					},
+					"remote": {
+						"p50Ms": 6.916958000001614,
+						"p95Ms": 8.386625000006461,
+						"maxMs": 103.33241599999747
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 9.662957999993523
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.8752079999976559,
+						"p95Ms": 1.3237090000038734,
+						"maxMs": 1.3237090000038734
+					},
+					"global": {
+						"p50Ms": 2.039915999994264,
+						"p95Ms": 2.9355839999989257,
+						"maxMs": 2.9355839999989257
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.7451670000009472,
+						"p95Ms": 0.9029579999987618,
+						"maxMs": 0.9029579999987618
+					},
+					"global": {
+						"p50Ms": 1.7434589999975287,
+						"p95Ms": 2.1576660000064294,
+						"maxMs": 2.1576660000064294
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.463041000002704,
+						"p95Ms": 1.577791999996407,
+						"maxMs": 1.577791999996407
+					},
+					"global": {
+						"p50Ms": 3.2704999999987194,
+						"p95Ms": 5.440291999999317,
+						"maxMs": 5.440291999999317
+					}
+				}
+			},
+			"reopenMs": 35.126957999993465,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 9,
+					"remoteMs": 5.105041999995592
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 4.62970900000073
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 600,
+					"remoteMs": 24.88366700000188
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 1000,
+			"project": "clipper",
+			"variant": "default",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 88.45466700000543,
+			"seedMs": 327.4803749999992,
+			"storeBytes": 2277570,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 9,
+					"firstRemoteMs": 4.3747500000026776,
+					"local-first": {
+						"p50Ms": 0.18100000000413274,
+						"p95Ms": 0.2570839999971213,
+						"maxMs": 0.2601670000003651
+					},
+					"remote": {
+						"p50Ms": 3.079458000000159,
+						"p95Ms": 3.173583999996481,
+						"maxMs": 7.621417000002111
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 25,
+					"firstRemoteMs": 2.1494999999995343,
+					"local-first": {
+						"p50Ms": 0.4585000000006403,
+						"p95Ms": 0.5091250000041327,
+						"maxMs": 0.6143750000046566
+					},
+					"remote": {
+						"p50Ms": 3.464417000002868,
+						"p95Ms": 3.5784160000039265,
+						"maxMs": 13.050167000001238
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 500,
+					"firstRemoteMs": 15.893125000002328,
+					"local-first": {
+						"p50Ms": 2.7403749999939464,
+						"p95Ms": 3.471916999995301,
+						"maxMs": 3.4941669999971054
+					},
+					"remote": {
+						"p50Ms": 6.649749999996857,
+						"p95Ms": 8.163040999999794,
+						"maxMs": 98.95724999999948
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 8.938874999999825
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.8605420000021695,
+						"p95Ms": 1.2548750000059954,
+						"maxMs": 1.2548750000059954
+					},
+					"global": {
+						"p50Ms": 1.985791999999492,
+						"p95Ms": 2.6849590000056196,
+						"maxMs": 2.6849590000056196
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.7256249999991269,
+						"p95Ms": 0.8331669999970472,
+						"maxMs": 0.8331669999970472
+					},
+					"global": {
+						"p50Ms": 1.6604579999984708,
+						"p95Ms": 2.033792000001995,
+						"maxMs": 2.033792000001995
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.3237500000032014,
+						"p95Ms": 1.3659580000021379,
+						"maxMs": 1.3659580000021379
+					},
+					"global": {
+						"p50Ms": 2.8592920000010054,
+						"p95Ms": 2.885041999994428,
+						"maxMs": 2.885041999994428
+					}
+				}
+			},
+			"reopenMs": 35.28679099999863,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 9,
+					"remoteMs": 3.6987910000025295
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 5.892166000005091
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 600,
+					"remoteMs": 22.759500000000116
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 10000,
+			"project": "finance",
+			"variant": "composite",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 129.76970900000015,
+			"seedMs": 3679.1540000000023,
+			"storeBytes": 15450306,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 500,
+					"firstRemoteMs": 12.288333000004059,
+					"local-first": {
+						"p50Ms": 0.5845829999962007,
+						"p95Ms": 0.7636249999995925,
+						"maxMs": 0.8262499999982538
+					},
+					"remote": {
+						"p50Ms": 4.945833000005223,
+						"p95Ms": 8.94862500000454,
+						"maxMs": 112.2778330000001
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 2.263874999996915,
+					"local-first": {
+						"p50Ms": 0.21683399999892572,
+						"p95Ms": 0.26879200000257697,
+						"maxMs": 0.326416000003519
+					},
+					"remote": {
+						"p50Ms": 2.7004999999990105,
+						"p95Ms": 2.805207999997947,
+						"maxMs": 35.28491599999688
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 3.2652499999967404,
+					"local-first": {
+						"p50Ms": 0.31716700000106357,
+						"p95Ms": 0.3437919999996666,
+						"maxMs": 0.36862500000279397
+					},
+					"remote": {
+						"p50Ms": 2.8463340000016615,
+						"p95Ms": 4.144459000002826,
+						"maxMs": 34.769124999998894
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 2000,
+					"firstRemoteMs": 31.217499999998836,
+					"local-first": {
+						"p50Ms": 8.841166999998677,
+						"p95Ms": 9.81120799999917,
+						"maxMs": 10.178749999999127
+					},
+					"remote": {
+						"p50Ms": 17.841667000000598,
+						"p95Ms": 20.43366700000479,
+						"maxMs": 312.23008400000253
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 16.740333000001556
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.3002500000002328,
+						"p95Ms": 1.9784999999974389,
+						"maxMs": 1.9784999999974389
+					},
+					"global": {
+						"p50Ms": 3.0459590000027674,
+						"p95Ms": 4.435333000001265,
+						"maxMs": 4.435333000001265
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 1.0167080000028363,
+						"p95Ms": 1.4193339999983436,
+						"maxMs": 1.4193339999983436
+					},
+					"global": {
+						"p50Ms": 2.2038329999995767,
+						"p95Ms": 3.008916999999201,
+						"maxMs": 3.008916999999201
+					}
+				}
+			},
+			"reopenMs": 62.3249580000047,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 500,
+					"remoteMs": 18.887666000002355
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 5.515040999998746
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 5.16425000000163
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 41,
+					"confirmedRows": 2001,
+					"remoteMs": 51.426832999997714
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 10000,
+			"project": "finance",
+			"variant": "default",
+			"sourceHash": "1f6b8ab45ec726ebb097e3761b8465c0fe72d151a01127612cbe3110c40d2c63",
+			"candidates": {
+				"transactions": [["organizationId", "accountId", "source", "bookedOn"]],
+				"simplefinSyncAttempts": [
+					["organizationId", "connectionId", "startedAt"],
+					["organizationId", "connectionId", "finishedAt"]
+				]
+			},
+			"samples": 30,
+			"startupMs": 140.4140000000043,
+			"seedMs": 3018.968249999998,
+			"storeBytes": 8413378,
+			"queries": [
+				{
+					"name": "import-500",
+					"rows": 500,
+					"firstRemoteMs": 13.370124999994005,
+					"local-first": {
+						"p50Ms": 1.887125000001106,
+						"p95Ms": 2.0830409999980475,
+						"maxMs": 2.142707999999402
+					},
+					"remote": {
+						"p50Ms": 7.673833000000741,
+						"p95Ms": 7.987584000002244,
+						"maxMs": 153.94262499999604
+					}
+				},
+				{
+					"name": "history-21",
+					"rows": 21,
+					"firstRemoteMs": 5.5981250000040745,
+					"local-first": {
+						"p50Ms": 1.4826669999965816,
+						"p95Ms": 1.5423749999972642,
+						"maxMs": 1.8764159999991534
+					},
+					"remote": {
+						"p50Ms": 3.2527919999993173,
+						"p95Ms": 18.53141599999799,
+						"maxMs": 71.54466700000194
+					}
+				},
+				{
+					"name": "history-41",
+					"rows": 41,
+					"firstRemoteMs": 5.184041000000434,
+					"local-first": {
+						"p50Ms": 1.5991659999999683,
+						"p95Ms": 1.6262500000011642,
+						"maxMs": 1.6284579999992275
+					},
+					"remote": {
+						"p50Ms": 4.628582999997889,
+						"p95Ms": 19.42016699999658,
+						"maxMs": 71.80945800000336
+					}
+				},
+				{
+					"name": "retention",
+					"rows": 2000,
+					"firstRemoteMs": 33.15287499999977,
+					"local-first": {
+						"p50Ms": 9.839999999996508,
+						"p95Ms": 10.36945900000137,
+						"maxMs": 10.617749999997613
+					},
+					"remote": {
+						"p50Ms": 20.42229199999565,
+						"p95Ms": 77.73708299999998,
+						"maxMs": 288.7050410000011
+					}
+				}
+			],
+			"live": {
+				"notifications": 5,
+				"elapsedMs": 17.642500000001746
+			},
+			"writes20": {
+				"transactions": {
+					"local": {
+						"p50Ms": 1.1286659999968833,
+						"p95Ms": 1.6508329999996931,
+						"maxMs": 1.6508329999996931
+					},
+					"global": {
+						"p50Ms": 2.629833000006329,
+						"p95Ms": 3.7027080000043497,
+						"maxMs": 3.7027080000043497
+					}
+				},
+				"attempts": {
+					"local": {
+						"p50Ms": 0.9471659999981057,
+						"p95Ms": 1.3701249999940046,
+						"maxMs": 1.3701249999940046
+					},
+					"global": {
+						"p50Ms": 2.0837920000049053,
+						"p95Ms": 2.547082999997656,
+						"maxMs": 2.547082999997656
+					}
+				}
+			},
+			"reopenMs": 61.03366699999606,
+			"reopenQueries": [
+				{
+					"name": "import-500",
+					"initialLocalRows": 0,
+					"confirmedRows": 500,
+					"remoteMs": 17.517249999997148
+				},
+				{
+					"name": "history-21",
+					"initialLocalRows": 0,
+					"confirmedRows": 21,
+					"remoteMs": 4.724874999999884
+				},
+				{
+					"name": "history-41",
+					"initialLocalRows": 21,
+					"confirmedRows": 41,
+					"remoteMs": 3.638915999996243
+				},
+				{
+					"name": "retention",
+					"initialLocalRows": 41,
+					"confirmedRows": 2001,
+					"remoteMs": 47.63558300000295
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 10000,
+			"project": "clipper",
+			"variant": "composite",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 87.91829200000211,
+			"seedMs": 5753.4335000000065,
+			"storeBytes": 14233794,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 20,
+					"firstRemoteMs": 2.4992919999931473,
+					"local-first": {
+						"p50Ms": 0.15612500000861473,
+						"p95Ms": 0.22000000000116415,
+						"maxMs": 0.272292000008747
+					},
+					"remote": {
+						"p50Ms": 3.0197080000070855,
+						"p95Ms": 3.237250000005588,
+						"maxMs": 4.713541000004625
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 100,
+					"firstRemoteMs": 6.256832999992184,
+					"local-first": {
+						"p50Ms": 1.1257499999919673,
+						"p95Ms": 1.9723340000055032,
+						"maxMs": 2.4647079999995185
+					},
+					"remote": {
+						"p50Ms": 3.065958999999566,
+						"p95Ms": 4.684792000000016,
+						"maxMs": 21.80891699998756
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 5000,
+					"firstRemoteMs": 112.84729199999128,
+					"local-first": {
+						"p50Ms": 33.14866599999368,
+						"p95Ms": 33.68924999999581,
+						"maxMs": 33.92445899998711
+					},
+					"remote": {
+						"p50Ms": 62.351874999993015,
+						"p95Ms": 66.3269169999985,
+						"maxMs": 1087.8820409999898
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 66.9344160000037
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.9450829999987036,
+						"p95Ms": 2.4547089999978198,
+						"maxMs": 2.4547089999978198
+					},
+					"global": {
+						"p50Ms": 2.141541999997571,
+						"p95Ms": 6.019541999994544,
+						"maxMs": 6.019541999994544
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.8222919999971054,
+						"p95Ms": 1.0682079999969574,
+						"maxMs": 1.0682079999969574
+					},
+					"global": {
+						"p50Ms": 1.8132500000065193,
+						"p95Ms": 2.466832999998587,
+						"maxMs": 2.466832999998587
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.5995830000028946,
+						"p95Ms": 1.6349999999947613,
+						"maxMs": 1.6349999999947613
+					},
+					"global": {
+						"p50Ms": 3.3492499999993015,
+						"p95Ms": 5.0448340000002645,
+						"maxMs": 5.0448340000002645
+					}
+				}
+			},
+			"reopenMs": 35.658500000005006,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 20,
+					"remoteMs": 3.455374999990454
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 6.050707999995211
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 5100,
+					"remoteMs": 223.69766700000037
+				}
+			]
+		},
+		{
+			"pass": 1,
+			"size": 10000,
+			"project": "clipper",
+			"variant": "default",
+			"sourceHash": "a6379831a56213471b331035cc90b3a2c3f4e86701573a655998866ed2e371eb",
+			"candidates": {
+				"notes": [["libraryId", "documentId", "highlightId"]],
+				"highlights": [["libraryId", "documentId"]],
+				"tags": [["libraryId", "key"]]
+			},
+			"samples": 30,
+			"startupMs": 96.08670800000255,
+			"seedMs": 5294.5225409999985,
+			"storeBytes": 11358402,
+			"queries": [
+				{
+					"name": "direct-notes-20",
+					"rows": 20,
+					"firstRemoteMs": 5.762875000000349,
+					"local-first": {
+						"p50Ms": 0.3080420000042068,
+						"p95Ms": 0.4028330000001006,
+						"maxMs": 0.4613329999992857
+					},
+					"remote": {
+						"p50Ms": 3.490250000002561,
+						"p95Ms": 8.346541999999317,
+						"maxMs": 19.507916000002297
+					}
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"rows": 100,
+					"firstRemoteMs": 6.690082999994047,
+					"local-first": {
+						"p50Ms": 1.340542000005371,
+						"p95Ms": 1.7751250000001164,
+						"maxMs": 1.8338329999969574
+					},
+					"remote": {
+						"p50Ms": 4.28416599999764,
+						"p95Ms": 10.912374999999884,
+						"maxMs": 34.33404099999461
+					}
+				},
+				{
+					"name": "tags-with-memberships",
+					"rows": 5000,
+					"firstRemoteMs": 109.37333400000352,
+					"local-first": {
+						"p50Ms": 32.174582999999984,
+						"p95Ms": 32.66458300000522,
+						"maxMs": 33.15824999999313
+					},
+					"remote": {
+						"p50Ms": 61.84529199999815,
+						"p95Ms": 197.93812500000058,
+						"maxMs": 896.1990000000078
+					}
+				}
+			],
+			"live": {
+				"notifications": 7,
+				"elapsedMs": 65.79249999999593
+			},
+			"writes20": {
+				"notes": {
+					"local": {
+						"p50Ms": 0.9645829999935813,
+						"p95Ms": 2.345292000012705,
+						"maxMs": 2.345292000012705
+					},
+					"global": {
+						"p50Ms": 2.0514169999951264,
+						"p95Ms": 5.742417000001296,
+						"maxMs": 5.742417000001296
+					}
+				},
+				"highlights": {
+					"local": {
+						"p50Ms": 0.8245830000087153,
+						"p95Ms": 0.9942909999954281,
+						"maxMs": 0.9942909999954281
+					},
+					"global": {
+						"p50Ms": 1.7452920000068843,
+						"p95Ms": 2.0846659999951953,
+						"maxMs": 2.0846659999951953
+					}
+				},
+				"tags": {
+					"local": {
+						"p50Ms": 1.577833000003011,
+						"p95Ms": 1.6763750000100117,
+						"maxMs": 1.6763750000100117
+					},
+					"global": {
+						"p50Ms": 3.285667000003741,
+						"p95Ms": 5.186375000004773,
+						"maxMs": 5.186375000004773
+					}
+				}
+			},
+			"reopenMs": 35.66579199999978,
+			"reopenQueries": [
+				{
+					"name": "direct-notes-20",
+					"initialLocalRows": 0,
+					"confirmedRows": 20,
+					"remoteMs": 4.981375000003027
+				},
+				{
+					"name": "highlights-100-with-notes",
+					"initialLocalRows": 0,
+					"confirmedRows": 100,
+					"remoteMs": 7.690000000002328
+				},
+				{
+					"name": "tags-with-memberships",
+					"initialLocalRows": 0,
+					"confirmedRows": 5100,
+					"remoteMs": 193.7007500000036
+				}
+			]
+		}
+	],
+	"sdk": "2.0.0-beta.1",
+	"platform": "Darwin/arm64",
+	"harnessSha256": {
+		"index-workloads/bindings.mjs": "a7e36a274d0414ab368d4fbf4b3d24f22418fba89c6e057b133d2f5754c4e447",
+		"index-workloads/fixtures.mjs": "0ed0542ebff6725b0460632bdc77f94cdacc9dbca47b126e9322aa29ce13bc57",
+		"index-workloads/run.mjs": "0f0c192523db6efb0b0ce9a04fdaa3c448c76781cc03648d6dfcfd792903550c"
+	}
+}

@@ -56,7 +56,7 @@ implementation acceptance work, not evidence gaps to conceal with new wrappers.
 | Resume location | Replace grow-only observation log with nullable validated JSON and native conflict resolution | Last location may move backward; no demonstrated requirement for application timestamps to override native conflicts |
 | Legacy note revisions | Remove active runtime under R03 | Notes already use native text merge; keep live draft/recovery contracts |
 | Causal parent arrays | Avoid a standalone migration | Their active consumers disappear with the selected replacements |
-| Index changes | Defer production additions | Small sample shows no clear benefit; major current subscriptions still materialize whole scopes |
+| Index changes | Retain defaults after the R13 benchmark | Native Finance gains are measured; storage/write cost and missing browser qualification defer additions. See [the final record](index-workloads.md) |
 
 ## R09 — Structured field inventory and disposition
 
@@ -205,6 +205,11 @@ native race has been proved safe by a single-client memory probe.
 
 ## R13 — Query/index scope and result
 
+The later [full-policy persistent workload benchmark](index-workloads.md) completes
+this investigation against the final models. It records meaningful native Finance
+read gains alongside storage/write costs and retains current production indexes.
+The following inventory and initial probe remain historical evidence.
+
 Finance's app file contains 29 tables; Clipper's contains 22, including shared
 auth tables. Neither declares explicit `indexes` in its generated app file.
 Installed `schema-dsl/table.d.ts` documents single-column indexing by default;
@@ -243,7 +248,7 @@ permissions, subscriptions, includes, browser persistence, or network cost.
 First-query measurements include startup/compilation work and are not cold-disk
 benchmarks. No production index is selected from this sample.
 
-**Decision**: defer index/schema changes. Keep a focused workload benchmark task
+**Initial decision**: defer index/schema changes. Keep a focused workload benchmark task
 for Finance's bounded history/import queries and Clipper's final annotation/tag
 queries after remodel. Include equality/range/order combinations, multi-user
 permissions, live inserts/deletes/page-boundary changes, persistent storage,
