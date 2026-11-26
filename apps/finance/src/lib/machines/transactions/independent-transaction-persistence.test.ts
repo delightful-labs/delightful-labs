@@ -6,7 +6,7 @@ import {
 	createIndependentTransactionPersistenceMachine,
 	type IndependentTransactionInput
 } from './independent-transaction-persistence.js'
-import { createActor, toPromise, waitFor, createAsyncLogic } from 'xstate'
+import { createActor, toPromise } from 'xstate'
 
 const transactionId = '11111111-1111-4111-8111-111111111111'
 const organizationId = '22222222-2222-4222-8222-222222222222'
@@ -300,14 +300,11 @@ describe('independent transaction interruptions', () => {
 
 	it('drains transaction acquisition after invalidation without staging writes', async () => {
 		const f = fixture()
-		const opened = Promise.withResolvers<typeof f.tx>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { open: createAsyncLogic({ run: () => opened.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'opening' } }))
-		actor.send({ type: 'INVALIDATE' })
-		opened.resolve(f.tx)
+		const actor = f.start()
+		f.beginTransaction.mockImplementation(() => {
+			actor.send({ type: 'INVALIDATE' })
+			return f.tx
+		})
 		await expect(toPromise(actor)).resolves.toMatchObject({
 			outcome: 'scopeChanged',
 			settlement: 'rejected'
@@ -318,14 +315,10 @@ describe('independent transaction interruptions', () => {
 
 	it('rolls back staged writes when cancelled before commit', async () => {
 		const f = fixture()
-		const staged = Promise.withResolvers<void>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { stage: createAsyncLogic({ run: () => staged.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'staging' } }))
-		actor.send({ type: 'CANCEL' })
-		staged.resolve()
+		const actor = f.start()
+		f.insert.mockImplementation(() => {
+			actor.send({ type: 'CANCEL' })
+		})
 		await expect(toPromise(actor)).resolves.toMatchObject({
 			outcome: 'cancelled',
 			settlement: 'rejected'

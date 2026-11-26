@@ -11,7 +11,13 @@ type SyncReceipt = { global: () => Promise<void> }
 
 type Phase = 'open' | 'read' | 'stage' | 'commit' | 'persist'
 function fixture(
-	options: { pause?: Phase; fail?: Phase; blocked?: boolean; rollbackFails?: boolean } = {}
+	options: {
+		pause?: Phase
+		fail?: Phase
+		blocked?: boolean
+		rollbackFails?: boolean
+		forwardDomainInterruption?: boolean
+	} = {}
 ) {
 	const entered = Promise.withResolvers<void>(),
 		release = Promise.withResolvers<void>()
@@ -44,7 +50,7 @@ function fixture(
 	const domain = setup({
 		schemas: {
 			context: types<Input>(),
-			events: { STAGE: types(), STAGED: types() },
+			events: { STAGE: types(), STAGED: types(), CANCEL: types(), SHUTDOWN: types() },
 			input: types<Input>(),
 			output: types<SyncReceipt>(),
 			tags: types<string>(),
@@ -58,6 +64,14 @@ function fixture(
 		actions: {}
 	}).createMachine({
 		context: ({ input }) => input,
+		on: {
+			CANCEL: (_, enq) => {
+				enq(() => trace.push('domain:CANCEL'))
+			},
+			SHUTDOWN: (_, enq) => {
+				enq(() => trace.push('domain:SHUTDOWN'))
+			}
+		},
 		initial: 'reading',
 		output: () => receipt,
 		states: {
@@ -97,7 +111,13 @@ function fixture(
 		trace.push('rollback')
 		return !options.rollbackFails
 	})
-	const logic = createDomainTransaction<Draft, object, object, SyncReceipt>(
+	const logic = createDomainTransaction<
+		Draft,
+		object,
+		object,
+		SyncReceipt,
+		import('xstate').ActorFromLogic<typeof domain>
+	>(
 		(spawn, input) => spawn(domain, { input }),
 		{
 			retainDetached,
@@ -115,7 +135,10 @@ function fixture(
 				await step('persist')
 			},
 			rollback
-		}
+		},
+		options.forwardDomainInterruption
+			? { interruptDomain: (child, event) => child.send(event) }
+			: {}
 	)
 	const attempt = {
 		operationId: 'operation',
@@ -307,4 +330,21 @@ it('matches generated interruption contracts through the real composed transacti
 		failures: { key: 'domain-transaction-interruption' }
 	})
 	assertTestCoverage(coverage, { eventTypes: 1, stateNodes: 1 })
+})
+
+it('forwards interruption only to opted-in domain children and drains their issued read', async () => {
+	const f = fixture({ pause: 'read', forwardDomainInterruption: true })
+	await f.entered.promise
+	f.actor.send({ type: 'CANCEL' })
+	f.actor.send({ type: 'SHUTDOWN' })
+	expect(f.trace).toEqual(['open', 'read', 'domain:CANCEL', 'domain:SHUTDOWN'])
+	expect(f.actor.getSnapshot().status).toBe('active')
+	expect(f.rollback).not.toHaveBeenCalled()
+	f.release.resolve()
+	expect(await f.result).toMatchObject({
+		outcome: 'closed',
+		settlement: { kind: 'notStarted' },
+		rollback: { kind: 'confirmed' }
+	})
+	expect(f.trace).toEqual(['open', 'read', 'domain:CANCEL', 'domain:SHUTDOWN', 'rollback'])
 })

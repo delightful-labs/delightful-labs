@@ -1,7 +1,6 @@
 import type { PaymentMethod } from '#lib/domain/payment-method.js'
 import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transaction-source.js'
 import type { TransactionKind } from '#lib/domain/transaction-kind.js'
-import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
@@ -13,7 +12,10 @@ import type { FormInterruption, FormSettlement } from '#lib/contracts/form-contr
 import { transferEditRequiresUnlink } from '#lib/contracts/transaction-save-contract.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom } from 'xstate'
-import type { EventPayload } from '../../contracts/event-payload.js'
+import {
+	createFinancePersistence,
+	type FinanceDomainInput
+} from '../persistence/domain-transaction.js'
 
 type TransactionDb = Pick<JazzDb, 'beginTransaction'>
 type Transaction = ReturnType<TransactionDb['beginTransaction']>
@@ -57,48 +59,51 @@ function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing transaction resource')
 	return value
 }
-const validate = createAsyncLogic({
-	run: ({ input }: { input: IndependentTransactionInput }) =>
-		Promise.resolve(inputSchema.safeParse(input))
-})
-const open = createAsyncLogic({
-	run: ({ input }: { input: TransactionDb }) => Promise.resolve(input.beginTransaction())
-})
+
+function hasArchivedSelection(
+	values: IndependentTransaction,
+	tags: readonly Tag[],
+	retained: readonly Tag[]
+) {
+	const names = values.tags ?? []
+	const retainedNames = new Set(retained.map((tag) => normalizedName(tag.name)))
+	return names.some(
+		(name) =>
+			!retainedNames.has(normalizedName(name)) &&
+			tags.some(
+				(tag) =>
+					tag.organizationId === values.organizationId &&
+					tag.kind === values.kind &&
+					Boolean(tag.archivedAt) &&
+					normalizedName(tag.name) === normalizedName(name)
+			)
+	)
+}
+function hasAmbiguousSelection(
+	values: IndependentTransaction,
+	tags: readonly Tag[],
+	retained: readonly Tag[]
+) {
+	const names = values.tags ?? []
+	return names.some(
+		(name) =>
+			!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&
+			tags.filter(
+				(tag) =>
+					tag.organizationId === values.organizationId &&
+					tag.kind === values.kind &&
+					!tag.archivedAt &&
+					normalizedName(tag.name) === normalizedName(name)
+			).length > 1
+	)
+}
+
 function planTransaction(
 	values: IndependentTransaction,
 	tags: readonly Tag[],
 	retained: readonly Tag[] = []
 ): Plan {
 	const names = values.tags ?? []
-	const retainedNames = new Set(retained.map((tag) => normalizedName(tag.name)))
-	if (
-		names.some(
-			(name) =>
-				!retainedNames.has(normalizedName(name)) &&
-				tags.some(
-					(tag) =>
-						tag.organizationId === values.organizationId &&
-						tag.kind === values.kind &&
-						Boolean(tag.archivedAt) &&
-						normalizedName(tag.name) === normalizedName(name)
-				)
-		)
-	)
-		throw new Error('An archived transaction tag cannot be selected')
-	if (
-		names.some(
-			(name) =>
-				!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&
-				tags.filter(
-					(tag) =>
-						tag.organizationId === values.organizationId &&
-						tag.kind === values.kind &&
-						!tag.archivedAt &&
-						normalizedName(tag.name) === normalizedName(name)
-				).length > 1
-		)
-	)
-		throw new Error('Ambiguous transaction tag')
 	const active = tags.filter(
 		(tag) =>
 			tag.organizationId === values.organizationId && tag.kind === values.kind && !tag.archivedAt
@@ -260,465 +265,293 @@ const update = createAsyncLogic({
 		return Promise.resolve()
 	}
 })
-const commit = createAsyncLogic({
-	run: ({ input }: { input: Transaction }) => Promise.resolve(input.commit())
-})
-const settle = createAsyncLogic({
-	run: ({ input }: { input: OutputFrom<typeof commit> }) => input.wait({ tier: 'local' })
-})
-const rollback = createAsyncLogic({ run: ({ input }: { input: Transaction }) => input.rollback() })
+
+type DomainInput = FinanceDomainInput<IndependentTransactionInput>
 type Context = {
-	input: IndependentTransactionInput | undefined
+	input: IndependentTransactionInput
+	owner: DomainInput['owner']
+	tx: Transaction
 	transactionId: string
-	values: IndependentTransaction | undefined
-	tx: Transaction | undefined
+	values: IndependentTransaction
 	tags: readonly Tag[]
 	edit: EditSnapshot | undefined
 	moveCheck: Check | undefined
 	plan: Plan | undefined
-	handle: OutputFrom<typeof commit> | undefined
-	settlement: FormSettlement
-	failureReason: 'linkedTransferRequiresUnlink' | undefined
-	result: IndependentTransactionResult | undefined
+	blockedReason: string
 }
-const actors = {
-	validate,
-	open,
-	read,
-	prepare,
-	stage,
-	commit,
-	settle,
-	rollback,
-	readEdit,
-	readMoveCheck,
-	update
+const actors = { read, readEdit, readMoveCheck, prepare, stage, update }
+function retainedTags(context: Context) {
+	return context.tags.filter(
+		(tag) =>
+			tag.organizationId === context.values.organizationId &&
+			tag.kind === context.values.kind &&
+			context.edit?.links.some((link) => link.tagId === tag.id)
+	)
 }
-
-/** Owns the transaction and all tag writes for one caller-identified ledger entry. */
-export function createIndependentTransactionPersistenceMachine(db: TransactionDb) {
-	const events0 = {
-		CANCEL: types<EventPayload<IndependentTransactionEvent, 'CANCEL'>>(),
-		INVALIDATE: types<EventPayload<IndependentTransactionEvent, 'INVALIDATE'>>(),
-		SHUTDOWN: types<EventPayload<IndependentTransactionEvent, 'SHUTDOWN'>>()
-	}
-
-	const model = setup({
-		schemas: {
-			context: types<Context>(),
-			events: events0,
-			input: types<IndependentTransactionInput>(),
-			output: types<IndependentTransactionResult>(),
-			children: {
-				validate: types<import('xstate').ActorRefFrom<(typeof actors)['validate']>>(),
-				open: types<import('xstate').ActorRefFrom<(typeof actors)['open']>>(),
-				read: types<import('xstate').ActorRefFrom<(typeof actors)['read']>>(),
-				prepare: types<import('xstate').ActorRefFrom<(typeof actors)['prepare']>>(),
-				stage: types<import('xstate').ActorRefFrom<(typeof actors)['stage']>>(),
-				commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-				settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
-				rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>(),
-				readEdit: types<import('xstate').ActorRefFrom<(typeof actors)['readEdit']>>(),
-				readMoveCheck: types<import('xstate').ActorRefFrom<(typeof actors)['readMoveCheck']>>(),
-				update: types<import('xstate').ActorRefFrom<(typeof actors)['update']>>()
-			}
-		},
-		actors,
-		guards: {
-			interrupted: (args: { value: import('xstate').StateValue }) =>
-				matchesState({ running: { control: 'interrupted' } }, args.value)
+const domain = setup({
+	schemas: {
+		context: types<Context>(),
+		input: types<DomainInput>(),
+		events: { STAGE: types(), CANCEL: types(), SHUTDOWN: types() },
+		output: types<{ id: string }>(),
+		children: {
+			read: types<import('xstate').ActorRefFrom<typeof read>>(),
+			readEdit: types<import('xstate').ActorRefFrom<typeof readEdit>>(),
+			readMoveCheck: types<import('xstate').ActorRefFrom<typeof readMoveCheck>>(),
+			prepare: types<import('xstate').ActorRefFrom<typeof prepare>>(),
+			stage: types<import('xstate').ActorRefFrom<typeof stage>>(),
+			update: types<import('xstate').ActorRefFrom<typeof update>>()
 		}
-	})
-	const terminal = (outcome: IndependentTransactionResult['outcome']) =>
-		model.createStateConfig({
-			type: 'final',
-			entry: (args: { context: Context }) => {
-				const { context } = args
-				return {
-					context: {
-						result: {
-							outcome,
-							transactionId: context.transactionId,
-							settlement: context.settlement,
-							...(outcome === 'failed' && context.failureReason
-								? { reason: context.failureReason }
-								: {})
+	},
+	actors,
+	guards: {
+		interrupted: ({ value }) => matchesState({ running: { control: 'interrupted' } }, value)
+	}
+}).createMachine({
+	id: 'independent-transaction-domain',
+	context: ({ input }) => ({
+		input: input.attempt.draft,
+		owner: input.owner,
+		tx: input.resource,
+		transactionId: input.attempt.draft.transactionId,
+		values: input.attempt.draft.values,
+		tags: [],
+		edit: undefined,
+		moveCheck: undefined,
+		plan: undefined,
+		blockedReason: 'unavailable'
+	}),
+	initial: 'running',
+	output: ({ context }) => ({ id: context.transactionId }),
+	states: {
+		running: {
+			type: 'parallel',
+			states: {
+				control: {
+					initial: 'active',
+					states: {
+						active: {
+							on: { CANCEL: { target: 'interrupted' }, SHUTDOWN: { target: 'interrupted' } }
 						},
-						input: undefined,
-						values: undefined,
-						tx: undefined,
-						tags: [],
-						edit: undefined,
-						moveCheck: undefined,
-						plan: undefined,
-						handle: undefined
+						interrupted: { on: { CANCEL: {}, SHUTDOWN: {} } }
 					}
-				}
-			}
-		})
-	return model.createMachine({
-		id: 'independent-transaction-persistence',
-		initial: 'running',
-		context: ({ input }) => ({
-			input,
-			transactionId: input.transactionId,
-			values: undefined,
-			tx: undefined,
-			tags: [],
-			edit: undefined,
-			moveCheck: undefined,
-			plan: undefined,
-			handle: undefined,
-			settlement: 'notStarted',
-			failureReason: undefined,
-			result: undefined
-		}),
-		output: ({ context }) => required(context.result),
-		states: {
-			running: {
-				type: 'parallel',
-				states: {
-					control: {
-						initial: 'active',
-						on: {
-							CANCEL: { target: '.interrupted.cancelled' },
-							INVALIDATE: { target: '.interrupted.scopeChanged' },
-							SHUTDOWN: { target: '.interrupted.closed' }
+				},
+				flow: {
+					initial: 'selecting',
+					states: {
+						selecting: {
+							type: 'choice',
+							choice: ({ context }) =>
+								context.input.mode === 'edit'
+									? { target: 'readingEdit' }
+									: context.values.tags?.length
+										? { target: 'reading' }
+										: { target: 'assessingTags' }
 						},
-						states: {
-							active: {},
-							interrupted: {
-								initial: 'cancelled',
-								states: {
-									cancelled: { on: { CANCEL: {} } },
-									scopeChanged: { on: { CANCEL: {}, INVALIDATE: {} } },
-									closed: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: {} } }
-								}
+						assessingTags: {
+							type: 'choice',
+							choice: (args) => {
+								if (
+									args.guards.interrupted(args) ||
+									hasArchivedSelection(
+										args.context.values,
+										args.context.tags,
+										retainedTags(args.context)
+									) ||
+									hasAmbiguousSelection(
+										args.context.values,
+										args.context.tags,
+										retainedTags(args.context)
+									)
+								)
+									return { target: 'blocked' }
+								return { target: 'planning' }
 							}
-						}
-					},
-					flow: {
-						initial: 'validating',
-						states: {
-							validating: {
-								invoke: {
-									src: 'validate',
-									input: ({ context }) => required(context.input),
-									onDone: (args) => {
-										const { event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'finishingFailure' }
-										}
-										if (event.output.success) {
-											return {
-												target: 'opening',
-												context: {
-													values: event.output.success ? event.output.data.values : undefined
-												}
-											}
-										}
-										return { target: 'finishingFailure' }
-									},
-									onError: { target: 'finishingFailure' }
-								}
+						},
+						ready: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, { type: 'PREPARED', assessment: { outcome: 'eligible' } })
 							},
-							opening: {
-								invoke: {
-									src: 'open',
-									input: () => db,
-									onDone: (args) => {
-										const { context, event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack', context: { tx: event.output } }
-										}
-										if (context.input?.mode === 'edit') {
-											return { target: 'readingEdit', context: { tx: event.output } }
-										}
-										if (Boolean(context.values?.tags?.length)) {
-											return { target: 'reading', context: { tx: event.output } }
-										}
-										return { target: 'planning', context: { tx: event.output } }
-									},
-									onError: { target: 'finishingFailure' }
+							on: { STAGE: { target: 'selectingMutation' } }
+						},
+						selectingMutation: {
+							type: 'choice',
+							choice: (args) =>
+								args.guards.interrupted(args)
+									? { target: '#independent-transaction-domain.done' }
+									: args.context.input.mode === 'edit'
+										? { target: 'updating' }
+										: { target: 'staging' }
+						},
+						blocked: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, {
+									type: 'PREPARED',
+									assessment: { outcome: 'blocked', reason: context.blockedReason }
+								})
+							}
+						},
+						readingEdit: {
+							invoke: {
+								src: 'readEdit',
+								input: ({ context }) => ({ tx: required(context.tx), id: context.transactionId }),
+								onDone: (args) => {
+									return { target: 'checkingEdit', context: { edit: args.event.output } }
+								},
+								onError: { target: 'blocked' }
+							}
+						},
+						checkingEdit: {
+							always: (args) => {
+								const { context } = args
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
 								}
-							},
-							readingEdit: {
-								invoke: {
-									src: 'readEdit',
-									input: ({ context }) => ({ tx: required(context.tx), id: context.transactionId }),
-									onDone: (args) => {
-										return { target: 'checkingEdit', context: { edit: args.event.output } }
-									},
-									onError: { target: 'rollingBack' }
+								if (
+									editable(context.edit?.existing, required(context.values)) &&
+									transferEditRequiresUnlink(
+										context.edit?.existing,
+										required(context.values),
+										(context.edit?.transfers.length ?? 0) > 0
+									)
+								) {
+									return {
+										target: 'blocked',
+										context: { blockedReason: 'linkedTransferRequiresUnlink' }
+									}
 								}
-							},
-							checkingEdit: {
-								always: (args) => {
-									const { context } = args
-									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (
-										editable(context.edit?.existing, required(context.values)) &&
-										transferEditRequiresUnlink(
-											context.edit?.existing,
-											required(context.values),
-											(context.edit?.transfers.length ?? 0) > 0
-										)
-									) {
-										return {
-											target: 'rollingBack',
-											context: { failureReason: 'linkedTransferRequiresUnlink' }
-										}
-									}
-									if (editable(context.edit?.existing, required(context.values))) {
-										return { target: 'assessingMove' }
-									}
-									return { target: 'rollingBack' }
+								if (editable(context.edit?.existing, required(context.values))) {
+									return { target: 'assessingMove' }
 								}
-							},
-							assessingMove: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (args.context.input?.moveCheckFromAccountId !== undefined) {
-										return { target: 'readingMoveCheck' }
-									}
+								return { target: 'blocked' }
+							}
+						},
+						assessingMove: {
+							type: 'choice',
+							choice: (args) => {
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
+								}
+								if (args.context.input?.moveCheckFromAccountId !== undefined) {
+									return { target: 'readingMoveCheck' }
+								}
+								return { target: 'reading' }
+							}
+						},
+						readingMoveCheck: {
+							invoke: {
+								src: 'readMoveCheck',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									id: required(required(context.values).checkId ?? undefined)
+								}),
+								onDone: (args) => {
+									return { target: 'checkingMove', context: { moveCheck: args.event.output[0] } }
+								},
+								onError: { target: 'blocked' }
+							}
+						},
+						checkingMove: {
+							type: 'choice',
+							choice: (args) => {
+								const { context } = args
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
+								}
+								if (
+									context.moveCheck !== undefined &&
+									context.moveCheck.id === context.edit?.existing?.checkId &&
+									context.moveCheck.id === context.values?.checkId &&
+									context.moveCheck.organizationId === context.values?.organizationId &&
+									context.moveCheck.accountId === context.input?.moveCheckFromAccountId &&
+									context.moveCheck.accountId === context.edit?.existing?.accountId
+								) {
 									return { target: 'reading' }
 								}
-							},
-							readingMoveCheck: {
-								invoke: {
-									src: 'readMoveCheck',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										id: required(required(context.values).checkId ?? undefined)
-									}),
-									onDone: (args) => {
-										return { target: 'checkingMove', context: { moveCheck: args.event.output[0] } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							checkingMove: {
-								always: (args) => {
-									const { context } = args
+								return { target: 'blocked' }
+							}
+						},
+						reading: {
+							invoke: {
+								src: 'read',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									values: required(context.values)
+								}),
+								onDone: (args) => {
 									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
+										return { target: 'blocked' }
 									}
-									if (
-										context.moveCheck !== undefined &&
-										context.moveCheck.id === context.edit?.existing?.checkId &&
-										context.moveCheck.id === context.values?.checkId &&
-										context.moveCheck.organizationId === context.values?.organizationId &&
-										context.moveCheck.accountId === context.input?.moveCheckFromAccountId &&
-										context.moveCheck.accountId === context.edit?.existing?.accountId
-									) {
-										return { target: 'reading' }
-									}
-									return { target: 'rollingBack' }
-								}
-							},
-							reading: {
-								invoke: {
-									src: 'read',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										values: required(context.values)
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'planning', context: { tags: args.event.output } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							planning: {
-								invoke: {
-									src: 'prepare',
-									input: ({ context }) => ({
-										values: required(context.values),
-										tags: context.tags,
-										edit: context.edit,
-										moveCheck: context.moveCheck
-									}),
-									onDone: (args) => {
-										const { event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										if (args.context.input?.mode === 'edit') {
-											return { target: 'updating', context: { plan: event.output } }
-										}
-										return { target: 'staging', context: { plan: event.output } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							updating: {
-								invoke: {
-									src: 'update',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										plan: required(context.plan),
-										transactionId: context.transactionId,
-										edit: context.edit
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'committing' }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							staging: {
-								invoke: {
-									src: 'stage',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										plan: required(context.plan),
-										transactionId: context.transactionId
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'committing' }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							committing: {
-								entry: () => {
-									return { context: { settlement: 'unknown' } }
+									return { target: 'assessingTags', context: { tags: args.event.output } }
 								},
-								invoke: {
-									src: 'commit',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										return { target: 'settling', context: { handle: args.event.output } }
-									},
-									onError: (args) => {
-										if (args.event.error instanceof PersistedWriteRejectedError) {
-											return { target: 'rollingBack', context: { settlement: 'rejected' } }
-										}
-										return { target: 'rollingBack' }
-									}
-								}
-							},
-							settling: {
-								invoke: {
-									src: 'settle',
-									input: ({ context }) => required(context.handle),
-									onDone: () => {
-										return {
-											target: 'finishingSuccess',
-											context: { settlement: 'locallyPersisted' }
-										}
-									},
-									onError: (args) => {
-										if (args.event.error instanceof PersistedWriteRejectedError) {
-											return { target: 'rollingBack', context: { settlement: 'rejected' } }
-										}
-										return { target: 'rollingBack' }
-									}
-								}
-							},
-							rollingBack: {
-								always: (args) => {
-									if (args.context.tx === undefined) {
-										return { target: 'finishingFailure' }
-									}
-									return { target: 'rollbackTransaction' }
-								}
-							},
-							rollbackTransaction: {
-								invoke: {
-									src: 'rollback',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										const { context } = args
-										return {
-											target: 'finishingFailure',
-											context: {
-												settlement:
-													context.settlement === 'rejected' ||
-													(args.event.output && context.settlement === 'notStarted')
-														? 'rejected'
-														: 'unknown'
-											}
-										}
-									},
-									onError: (args) => {
-										return {
-											target: 'finishingFailure',
-											context: {
-												settlement: args.context.settlement === 'rejected' ? 'rejected' : 'unknown'
-											}
-										}
-									}
-								}
-							},
-							finishingSuccess: {
-								always: (args) => {
-									if (
-										matchesState({ running: { control: { interrupted: 'closed' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.closed' }
-									}
-									if (
-										matchesState(
-											{ running: { control: { interrupted: 'scopeChanged' } } },
-											args.value
-										)
-									) {
-										return { target: '#independent-transaction-persistence.scopeChanged' }
-									}
-									if (
-										matchesState({ running: { control: { interrupted: 'cancelled' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.cancelled' }
-									}
-									return { target: '#independent-transaction-persistence.succeeded' }
-								}
-							},
-							finishingFailure: {
-								always: (args) => {
-									if (
-										matchesState({ running: { control: { interrupted: 'closed' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.closed' }
-									}
-									if (
-										matchesState(
-											{ running: { control: { interrupted: 'scopeChanged' } } },
-											args.value
-										)
-									) {
-										return { target: '#independent-transaction-persistence.scopeChanged' }
-									}
-									if (
-										matchesState({ running: { control: { interrupted: 'cancelled' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.cancelled' }
-									}
-									return { target: '#independent-transaction-persistence.failed' }
-								}
+								onError: { target: 'blocked' }
+							}
+						},
+						planning: {
+							invoke: {
+								src: 'prepare',
+								input: ({ context }) => ({
+									values: required(context.values),
+									tags: context.tags,
+									edit: context.edit,
+									moveCheck: context.moveCheck
+								}),
+								onDone: (args) => ({ target: 'ready', context: { plan: args.event.output } }),
+								onError: { target: 'blocked' }
+							}
+						},
+						updating: {
+							invoke: {
+								src: 'update',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									plan: required(context.plan),
+									transactionId: context.transactionId,
+									edit: context.edit
+								}),
+								onDone: { target: '#independent-transaction-domain.done' }
+							}
+						},
+						staging: {
+							invoke: {
+								src: 'stage',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									plan: required(context.plan),
+									transactionId: context.transactionId
+								}),
+								onDone: { target: '#independent-transaction-domain.done' }
 							}
 						}
 					}
 				}
-			},
-			succeeded: terminal('succeeded'),
-			failed: terminal('failed'),
-			cancelled: terminal('cancelled'),
-			scopeChanged: terminal('scopeChanged'),
-			closed: terminal('closed')
-		}
+			}
+		},
+		done: { type: 'final' }
+	}
+})
+export function createIndependentTransactionPersistenceMachine(db: TransactionDb) {
+	return createFinancePersistence(db, {
+		parse: (input: IndependentTransactionInput) => inputSchema.parse(input),
+		identity: (input) => ({
+			operationId: input.transactionId,
+			workspaceId: input.values.organizationId
+		}),
+		spawnDomain: (spawn, input) => spawn(domain, { input }),
+		finish: (input, completion): IndependentTransactionResult =>
+			completion.outcome === 'failed'
+				? {
+						outcome: 'failed',
+						transactionId: input.transactionId,
+						settlement: completion.settlement,
+						...(completion.reason === 'linkedTransferRequiresUnlink'
+							? { reason: completion.reason }
+							: {})
+					}
+				: {
+						outcome: completion.outcome,
+						transactionId: input.transactionId,
+						settlement: completion.settlement
+					}
 	})
 }

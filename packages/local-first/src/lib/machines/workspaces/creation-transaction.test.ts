@@ -58,7 +58,8 @@ function fixture(authority?: NonNullable<Capability['authority']>) {
 		stage: vi.fn<Capability['stage']>(() => workspace),
 		commit: vi.fn<Capability['commit']>(() => write),
 		persistLocal: vi.fn<NonNullable<Capability['persistLocal']>>(() => undefined),
-		rollback: vi.fn<Capability['rollback']>(() => true)
+		rollback: vi.fn<Capability['rollback']>(() => true),
+		isRejected: vi.fn<NonNullable<Capability['isRejected']>>(() => false)
 	}
 	const { persistLocal, ...common } = capability
 	const actor = createActor(
@@ -162,6 +163,7 @@ describe('private workspace creation transaction ownership', () => {
 			attempt: f.attempt,
 			outcome: 'blocked',
 			reason: 'conflict',
+			rollback: { kind: 'confirmed' },
 			settlement: { kind: 'notStarted' }
 		})
 		expect(f.capability.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
@@ -181,6 +183,7 @@ describe('private workspace creation transaction ownership', () => {
 				attempt: f.attempt,
 				outcome: 'failed',
 				error,
+				...(step === 'open' ? {} : { rollback: { kind: 'confirmed' } }),
 				settlement: { kind: 'notStarted' }
 			})
 			expect(f.capability.rollback).toHaveBeenCalledTimes(step === 'open' ? 0 : 1)
@@ -200,6 +203,7 @@ describe('private workspace creation transaction ownership', () => {
 				attempt: f.attempt,
 				outcome: 'failed',
 				error,
+				rollback: { kind: 'confirmed' },
 				settlement: { kind: 'unresolved', error }
 			})
 			expect(f.capability.commit).toHaveBeenCalledTimes(1)
@@ -243,6 +247,7 @@ describe('private workspace creation transaction ownership', () => {
 				expect(await f.done()).toEqual({
 					attempt: f.attempt,
 					outcome,
+					rollback: { kind: 'confirmed' },
 					settlement: { kind: 'notStarted' }
 				})
 				expect(f.capability.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
@@ -292,6 +297,7 @@ describe('private workspace creation transaction ownership', () => {
 		expect(await f.done()).toEqual({
 			attempt: f.attempt,
 			outcome: 'closed',
+			rollback: { kind: 'confirmed' },
 			settlement: { kind: 'notStarted' }
 		})
 	})
@@ -406,4 +412,41 @@ it('retains creation custody when the owner crashes after acquisition', async ()
 	if (!receipt) throw new Error('Missing custody')
 	expect(await receipt.acquisition).toBe(f.transaction)
 	expect(f.capability.rollback).not.toHaveBeenCalled()
+})
+
+describe('native rejection and rollback evidence', () => {
+	for (const phase of ['commit', 'persistLocal'] satisfies ('commit' | 'persistLocal')[])
+		for (const cleanup of [true, false])
+			it(`preserves explicit ${phase} rejection when rollback returns ${cleanup}`, async () => {
+				const f = fixture(),
+					error = new Error('known rejection')
+				f.capability[phase].mockImplementation(() => {
+					throw error
+				})
+				f.capability.isRejected.mockImplementation((value) => value === error)
+				f.capability.rollback.mockReturnValue(cleanup)
+				f.start()
+				const result = await f.done()
+				expect(result).toMatchObject({
+					outcome: 'failed',
+					settlement: { kind: 'rejected', error },
+					rollback: { kind: cleanup ? 'confirmed' : 'unconfirmed' }
+				})
+				expect(f.capability.commit).toHaveBeenCalledOnce()
+				expect(f.capability.retainDetached).toHaveBeenCalledTimes(cleanup ? 0 : 1)
+			})
+	it('keeps the blocked reason alongside failed cleanup evidence', async () => {
+		const f = fixture(),
+			error = new Error('rollback failed')
+		f.capability.assess.mockReturnValue({ outcome: 'blocked', reason: 'domain-refusal' })
+		f.capability.rollback.mockRejectedValue(error)
+		f.start()
+		expect(await f.done()).toMatchObject({
+			outcome: 'failed',
+			reason: 'domain-refusal',
+			settlement: { kind: 'unresolved', error },
+			rollback: { kind: 'unconfirmed', error }
+		})
+		expect(f.capability.retainDetached).toHaveBeenCalledOnce()
+	})
 })

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transaction } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import { createCheckCreationMachine, type CheckCreationInput } from './check-create-persistence.js'
-import { createActor, toPromise, waitFor, createAsyncLogic } from 'xstate'
+import { createActor, toPromise } from 'xstate'
 
 const input: CheckCreationInput = {
 	id: '11111111-1111-4111-8111-111111111111',
@@ -51,7 +51,7 @@ describe('Check creation persistence', () => {
 		const settled = Promise.withResolvers<void>()
 		f.wait.mockReturnValue(settled.promise)
 		const actor = f.start()
-		await waitFor(actor, () => f.wait.mock.calls.length === 1)
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(f.insert).toHaveBeenCalledExactlyOnceWith(
 			app.checks,
@@ -72,8 +72,8 @@ describe('Check creation persistence', () => {
 			settlement: 'locallyPersisted'
 		})
 		expect(f.rollback).not.toHaveBeenCalled()
-		expect(actor.getSnapshot().context.tx).toBeUndefined()
-		expect(actor.getSnapshot().context.handle).toBeUndefined()
+		expect(actor.getSnapshot().context.record.request).toBeUndefined()
+		expect(actor.getSnapshot().children).toEqual({})
 	})
 
 	it.each([
@@ -111,7 +111,7 @@ describe('Check creation persistence', () => {
 		})
 		f.rollback.mockReturnValue(cleaned.promise)
 		const actor = f.start()
-		await waitFor(actor, () => f.rollback.mock.calls.length === 1)
+		await vi.waitFor(() => expect(f.rollback).toHaveBeenCalledOnce())
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(f.commit).not.toHaveBeenCalled()
 		cleaned.resolve(true)
@@ -174,15 +174,11 @@ describe('Check creation interruptions', () => {
 
 	it('drains acquisition but stages nothing when scope changes before staging', async () => {
 		const f = fixture()
-		const opened = Promise.withResolvers<typeof f.tx>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { open: createAsyncLogic({ run: () => opened.promise }) } })
-		)
-		await waitFor(actor, (s) => s.matches({ running: { flow: 'opening' } }))
-		actor.send({ type: 'INVALIDATE' })
-		expect(actor.getSnapshot().status).toBe('active')
-		opened.resolve(f.tx)
+		const actor = f.start()
+		f.beginTransaction.mockImplementation(() => {
+			actor.send({ type: 'INVALIDATE' })
+			return f.tx
+		})
 		await expect(toPromise(actor)).resolves.toMatchObject({
 			outcome: 'scopeChanged',
 			settlement: 'rejected'
@@ -193,15 +189,10 @@ describe('Check creation interruptions', () => {
 
 	it('rolls back after an issued stage settles instead of committing on cancellation', async () => {
 		const f = fixture()
-		const staged = Promise.withResolvers<void>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { stage: createAsyncLogic({ run: () => staged.promise }) } })
-		)
-		await waitFor(actor, (s) => s.matches({ running: { flow: 'staging' } }))
-		actor.send({ type: 'CANCEL' })
-		expect(f.rollback).not.toHaveBeenCalled()
-		staged.resolve()
+		const actor = f.start()
+		f.insert.mockImplementation(() => {
+			actor.send({ type: 'CANCEL' })
+		})
 		await expect(toPromise(actor)).resolves.toMatchObject({
 			outcome: 'cancelled',
 			settlement: 'rejected'
@@ -221,7 +212,7 @@ describe('Check creation interruptions', () => {
 			const settled = Promise.withResolvers<void>()
 			f.wait.mockReturnValue(settled.promise)
 			const actor = f.start()
-			await waitFor(actor, () => f.wait.mock.calls.length === 1)
+			await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 			actor.send({ type })
 			expect(actor.getSnapshot().status).toBe('active')
 			settled.resolve()
@@ -239,7 +230,7 @@ describe('Check creation interruptions', () => {
 		const settled = Promise.withResolvers<void>()
 		f.wait.mockReturnValue(settled.promise)
 		const actor = f.start()
-		await waitFor(actor, () => f.wait.mock.calls.length === 1)
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		actor.send({ type: 'CANCEL' })
 		actor.send({ type: 'INVALIDATE' })
 		actor.send({ type: 'SHUTDOWN' })

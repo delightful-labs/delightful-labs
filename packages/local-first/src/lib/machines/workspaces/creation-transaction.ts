@@ -10,6 +10,7 @@ import {
 } from './transaction-custody.js'
 import type {
 	WorkspaceCreationAssessment,
+	TransactionRollbackEvidence,
 	WorkspaceCreationAttempt,
 	WorkspaceCreationEvent,
 	WorkspaceCreationOutcome,
@@ -31,6 +32,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 		custody: Custody
 		attempt: Attempt
 		result: Outcome | undefined
+		rollback: TransactionRollbackEvidence | undefined
 		resources: {
 			transaction: Transaction | undefined
 			workspace: Workspace | undefined
@@ -152,6 +154,17 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 		error,
 		settlement: unresolved ? { kind: 'unresolved', error } : { kind: 'notStarted' }
 	})
+	const failedWrite = (error: unknown): Outcome =>
+		capability.isRejected?.(error)
+			? { outcome: 'failed', error, settlement: { kind: 'rejected', error } }
+			: fail(error, true)
+	const failedRollback = (result: Outcome | undefined, error: unknown): Outcome => {
+		if (result?.settlement.kind === 'rejected') return result
+		return {
+			...fail(error, true),
+			...(result?.outcome === 'blocked' ? { reason: result.reason } : {})
+		}
+	}
 	const transactionInput = ({ context }: { context: FullContext }) => ({
 		custody: context.custody,
 		transaction: required(context.resources.transaction),
@@ -202,6 +215,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			),
 			attempt: input.attempt,
 			result: undefined,
+			rollback: undefined,
 			resources: {
 				transaction: undefined,
 				records: undefined,
@@ -210,7 +224,11 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			}
 		}),
 		initial: 'running',
-		output: ({ context }) => ({ ...required(context.result), attempt: context.attempt }),
+		output: ({ context }) => ({
+			...required(context.result),
+			attempt: context.attempt,
+			...(context.rollback ? { rollback: context.rollback } : {})
+		}),
 		states: {
 			running: {
 				type: 'parallel',
@@ -404,7 +422,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 										return {
 											target: 'rollingBack',
 											context: {
-												result: fail(args.event.error, true)
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
 									}
@@ -437,7 +455,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 										return {
 											target: 'rollingBack',
 											context: {
-												result: fail(args.event.error, true)
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
 									}
@@ -490,30 +508,28 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 										transaction: required(context.resources.transaction),
 										custody: context.custody
 									}),
-									onDone: (args, enq) => {
-										const { context, event } = args
-										if (event.output && context.result?.settlement.kind !== 'unresolved') {
-											enq(() => clearTransactionCustody(context.custody))
-											return { target: 'finishing' }
-										}
+									onDone: ({ context, event }, enq) => {
 										if (event.output) {
-											return { target: 'finishing' }
+											if (context.result?.settlement.kind !== 'unresolved')
+												enq(() => clearTransactionCustody(context.custody))
+											return { target: 'finishing', context: { rollback: { kind: 'confirmed' } } }
 										}
+										const error = new Error('Workspace rollback not confirmed')
 										return {
 											target: 'finishing',
 											context: {
-												result: fail(new Error('Workspace rollback not confirmed'), true)
-											} satisfies Partial<FullContext>
+												rollback: { kind: 'unconfirmed', error },
+												result: failedRollback(context.result, error)
+											}
 										}
 									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: fail(args.event.error, true)
-											} satisfies Partial<FullContext>
+									onError: ({ context, event }) => ({
+										target: 'finishing',
+										context: {
+											rollback: { kind: 'unconfirmed', error: event.error },
+											result: failedRollback(context.result, event.error)
 										}
-									}
+									})
 								}
 							},
 							finishing: {

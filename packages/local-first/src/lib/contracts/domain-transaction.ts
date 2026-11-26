@@ -22,14 +22,22 @@ export type TransactionDomainInput<Draft, Resource> = {
 export type TransactionChildSpawner = EnqueueObject<never, never, SystemRegistry, {}>['spawn']
 /** STAGED is private self-coordination; the transaction owner commands only STAGE. */
 export type TransactionDomainChild<Receipt> = ActorInstance<Snapshot<Receipt>, { type: 'STAGE' }>
-export type TransactionDomainSpawner<Draft, Resource, Receipt> = (
-	spawn: TransactionChildSpawner,
-	input: TransactionDomainInput<Draft, Resource>
-) => TransactionDomainChild<Receipt>
+export type TransactionDomainSpawner<
+	Draft,
+	Resource,
+	Receipt,
+	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>
+> = (spawn: TransactionChildSpawner, input: TransactionDomainInput<Draft, Resource>) => Child
 export type DomainTransactionLifecycle<Resource, Write> = {
 	retainDetached: RetainDetachedTransaction<Resource, Write>
 	open: () => Resource | PromiseLike<Resource>
 	commit: (resource: Resource) => Write | PromiseLike<Write>
 	persistLocal: (write: Write) => void | PromiseLike<void>
 	rollback: (resource: Resource) => boolean | PromiseLike<boolean>
+	isRejected?: (error: unknown) => boolean
+}
+
+/** Optional forwarding for domain charts with explicit interruption/drain states. */
+export type DomainTransactionOptions<Child> = {
+	interruptDomain?: (child: Child, event: { type: 'CANCEL' | 'SHUTDOWN' }) => void
 }

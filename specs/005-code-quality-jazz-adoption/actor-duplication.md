@@ -11,7 +11,9 @@ Prefer existing shared actors before creating another lifecycle implementation.
 
 ## A1 / R04 — Financial transaction ownership
 
-Confirmed examples under `apps/finance/src/lib/machines`:
+The following evidence describes the review baseline under
+`apps/finance/src/lib/machines`. The [implementation record](transaction-ownership.md)
+tracks the completed first pair and pending bank/transfer adoption:
 
 - `transactions/check-create-persistence.ts`, committing/settling/rollingBack
   beginning around line 227.

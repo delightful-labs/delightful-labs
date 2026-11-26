@@ -11,13 +11,16 @@ detached custody.
 Import `createDomainTransaction` from `delightful-local-first/transactions/workflow`
 and its types from `delightful-local-first/transactions/contracts`.
 
-The factory has four type parameters: `Draft`, `Resource`, `Write`, `Receipt`.
+The factory has four primary type parameters: `Draft`, `Resource`, `Write`, `Receipt`.
+An optional fifth concrete child type supports typed domain interruption forwarding.
 Consumers supply:
 
 - A typed domain spawn capability receiving the acquired resource, original
   attempt and preparation-report port, and returning the actual domain child.
 - A lifecycle capability with `open`, `commit`, `persistLocal`, `rollback` and
   `retainDetached`. These remain native leaves of the existing transaction owner.
+- An optional lifecycle `isRejected(error)` predicate classifies explicit native
+  commit/local-receipt rejection. Without it, existing unresolved behavior is preserved.
 
 The operation input contains `attempt`. Its output preserves that original
 attempt and the existing settlement union, with the consumer's receipt replacing
@@ -26,6 +29,12 @@ attempt contract, including its stable operation/workspace/membership identities
 this extraction does not migrate identities or change legacy workspace APIs.
 A receipt must be an actual value, not `undefined`; it represents staged output,
 not remote acceptance.
+
+Results optionally carry `rollback` evidence (`confirmed` or `unconfirmed` with
+the error). This distinguishes no acquisition from confirmed cleanup without
+changing the settlement variants. Unknown commit/receipt failures stay unresolved
+even after confirmed rollback; known rejection stays rejected if rollback fails.
+A blocked reason survives unconfirmed cleanup as a failed result reason.
 
 ## Ownership and protocol
 
@@ -44,6 +53,13 @@ request and reply messages are private to the controller. The domain receives a
 `PREPARED` report capability and accepts `STAGE`; it must perform the selected
 mutation before it completes with a receipt. Existing consumer charts may use
 self-only `STAGED` acknowledgment to preserve queued-effect ordering.
+
+An optional third argument, `{ interruptDomain(child, event) }`, forwards CANCEL/
+SHUTDOWN to a concrete child that supports them. It is a command forwarding leaf,
+not a second transaction owner. Existing STAGE-only children are unchanged and
+receive no new commands. The controller retains the typed forwarding port only
+while that domain is owned. Consumers can drain an issued read and stop before
+their next domain step; DLF still chooses rollback/commit/settlement.
 
 The controller spawns the selected domain after native acquisition and read
 admission. Its `reading` state waits for preparation assessment; `awaitingStage`
@@ -108,3 +124,25 @@ a thrown mutation must prevent acknowledgement and receipt/commit. The package
 consumer checks that a private-acknowledgement child composes with the bridge and
 that application code cannot send that acknowledgement. Transaction settlement
 and custody remain unchanged.
+
+## Finance adoption on the current beta contracts
+
+The R04 first-consumer batch composes Finance Check and independent-transaction
+persistence with this public owner on XState `6.0.0-beta.1`, Jazz `2.0.0-beta.1`
+and Node `24.22.2`. The earlier alpha qualification above remains historical.
+Finance retains canonical validation, interruption priority, financial eligibility
+and mutations; DLF owns the sole acquisition/commit/receipt/rollback lifetime.
+
+The additive rejection predicate, rollback evidence and typed interruption hook
+are qualified by 1,368 shared unit/model cases, strict types, package/publint,
+packed consumer checks and 60 account-store cases. Existing STAGE-only consumers
+remain valid without interruption forwarding. Finance's 1,852 unit/native cases,
+270 production browser cases, nine presentation cases, 69 native worker-binding
+cases, 19 PWA/cold-start cases and seven stalled-connection/startup cases pass. Clipper's full static/unit/component/build,
+browser, worker/handover, packaged-extension and two-build production-offline
+campaigns also pass against the shared package.
+
+See the [ownership and qualification record](../../../specs/005-code-quality-jazz-adoption/transaction-ownership.md)
+for actor ownership, native evidence, remaining bank mapping adoption and the
+issued-write tracking contract needed before transfer adoption. Partial multi-write
+recovery remains Finance-owned.

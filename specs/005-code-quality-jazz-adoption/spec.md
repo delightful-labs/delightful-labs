@@ -3,7 +3,7 @@
 **Created**: 2026-11-24  
 **Branch**: `spec/code-quality-jazz-adoption`  
 **Review baseline**: `origin/main` at `455b1ca4dec38b6413d191e8596117538ce958b4`  
-**Status**: Investigation scoped; R17, R03, selected native preference, organization, tag and resume models, and R02 projections implemented and qualified; remaining work pending
+**Status**: Investigation scoped; R17, R03, selected native preference, organization, tag and resume models, and R02 projections implemented and qualified; R13 benchmark complete with indexes retained; R04 first-consumer batch implemented and qualified; remaining work pending
 
 The [investigation decisions](investigation.md) scope R09, R12, and R13 using
 installed beta.1 contracts and disposable native probes. The owner clarified
@@ -154,7 +154,13 @@ Acceptance:
 
 ### R04 — Share Finance transaction ownership
 
-**Evidence**: Finance's `machines/transactions/check-create-persistence.ts` and
+**Implementation**: the [transaction ownership record](transaction-ownership.md)
+records the actor tree, narrow shared-contract extensions, native tests and
+completed consumer qualification. Check and independent-transaction persistence now use
+the shared owner. Bank mapping adoption is pending; transfer adoption first needs
+R16 to preserve separate issued-write identification, tracking and receipt steps.
+
+**Review-baseline evidence**: Finance's `machines/transactions/check-create-persistence.ts` and
 `independent-transaction-persistence.ts` separately implement commit, settlement,
 rejection classification, rollback, and interruption handling. Local First
 already exposes a domain transaction workflow.
@@ -378,10 +384,13 @@ Acceptance:
 ### R13 — Align native indexes with measured queries
 
 **Investigation decision**: see [query inventory and measurements](investigation.md#r13--queryindex-scope-and-result).
-No production index addition is justified by the initial and replayed 5,000-row
+The [final workload benchmark](index-workloads.md) is complete with production
+indexes retained: it records native read gains, storage/write costs, full-policy
+checks and the remaining qualification required for any future index addition.
+No production index addition was justified by the initial and replayed 5,000-row
 native samples. The apps do not declare explicit indexes, but that does not
-establish absence of default/relationship indexes. Retain a focused benchmark
-for actual Finance bounded-history/import and final Clipper query workloads;
+establish absence of default/relationship indexes. The focused benchmark now covers
+actual Finance bounded-history/import and final Clipper query workloads;
 reduce legacy histories and full projection work before indexing them.
 
 **Evidence**: The reviewed Finance and Clipper schema definitions contain no
@@ -487,15 +496,18 @@ investigation, before later actor consolidation and independent polish.
    batches in [the investigation's order](investigation.md#resulting-implementation-scope).
    Preferences, organization, native tag vocabulary/membership and native JSON
    resume location are completed. R02 projection measurement and optimization is
-   also completed; the focused R13 query/index benchmark is next.
+   also completed. The focused R13 query/index benchmark is complete with current
+   indexes retained. R04's first Check/independent-transaction batch is implemented
+   and qualified; bank mapping adoption remains next.
    Coordinate effective-state backfill and old-client cutover before adopting new
    authorities. Do not independently migrate parent arrays selected for retirement.
 5. Measure and implement R02 against the resulting subscriptions/projections
-   ([completed and qualified](library-projections.md)). Next, benchmark R13 against
-   the final query shapes; no index change is a valid result.
-6. Implement R04 with Local First and Finance consumers together, then assess
-   bank/transfer adoption. R14–R16 consolidate transfer execution/editor lifetimes
-   after shared transaction ownership; keep multi-write recovery app-owned.
+   ([completed and qualified](library-projections.md)). R13 against the final query
+   shapes is [complete with justified index retention](index-workloads.md).
+6. Finish R04 bank mapping adoption after the first Check/independent-transaction
+   batch ([ownership record](transaction-ownership.md)). Implement R16 issued-write
+   ownership before transfer adoption, then R14/R15 execution/editor lifetimes;
+   keep partial multi-write recovery app-owned.
 7. Inventory R18 after R17's storage RPC removal and R04's ownership convergence;
    extract only responsibilities with real consumers in both apps.
 8. Complete independent R01/R05–R08 in focused batches, coordinating public

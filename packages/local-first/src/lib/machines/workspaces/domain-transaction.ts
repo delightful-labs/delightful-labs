@@ -10,6 +10,7 @@ import type {
 import type {
 	DomainTransactionLifecycle,
 	TransactionDomainChild,
+	DomainTransactionOptions,
 	TransactionDomainSpawner
 } from '../../contracts/domain-transaction.js'
 
@@ -54,14 +55,22 @@ function requestStage<Receipt>(owner: { send: (event: StageRequest<Receipt>) => 
 /** DLF alone acquires, commits, drains and rolls back the transaction. The invoked
  * domain chart owns facts, guards and mutations; messages cross the callback API
  * without storing domain state on an imperative transaction handle. */
-function createDomainTransactionController<Draft, Resource, Write, Receipt>(
-	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt>,
-	lifecycle: DomainTransactionLifecycle<Resource, Write>
+function createDomainTransactionController<
+	Draft,
+	Resource,
+	Write,
+	Receipt,
+	Child extends TransactionDomainChild<Receipt>
+>(
+	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
+	lifecycle: DomainTransactionLifecycle<Resource, Write>,
+	options: DomainTransactionOptions<Child>
 ) {
 	type Attempt = WorkspaceCreationAttempt<Draft>
 	type Context = {
 		domain: TransactionDomainChild<Receipt> | undefined
 		record: {
+			interrupt: ((event: { type: 'CANCEL' | 'SHUTDOWN' }) => void) | undefined
 			attempt: Attempt
 			resource: Resource | undefined
 			readReply: Reply<WorkspaceCreationAssessment> | undefined
@@ -153,6 +162,7 @@ function createDomainTransactionController<Draft, Resource, Write, Receipt>(
 		context: ({ input }) => ({
 			domain: undefined,
 			record: {
+				interrupt: undefined,
 				attempt: input.attempt,
 				resource: undefined,
 				readReply: undefined,
@@ -168,9 +178,13 @@ function createDomainTransactionController<Draft, Resource, Write, Receipt>(
 				on: {
 					CANCEL: (args, enq) => {
 						enq.sendTo('transaction', { type: 'CANCEL' })
+						const interrupt = args.context.record.interrupt
+						if (interrupt) enq(() => interrupt({ type: 'CANCEL' }))
 					},
 					SHUTDOWN: (args, enq) => {
 						enq.sendTo('transaction', { type: 'SHUTDOWN' })
+						const interrupt = args.context.record.interrupt
+						if (interrupt) enq(() => interrupt({ type: 'SHUTDOWN' }))
 					}
 				},
 				states: {
@@ -189,7 +203,21 @@ function createDomainTransactionController<Draft, Resource, Write, Receipt>(
 									target: '#domain-transaction.completed',
 									context: args.actions.finish(args, { result: args.event.output }).context
 								}
-							}
+							},
+							onError: ({ context, event }) => ({
+								target: '#domain-transaction.completed',
+								context: {
+									record: {
+										...context.record,
+										result: {
+											outcome: 'failed',
+											error: event.error,
+											settlement: { kind: 'unresolved', error: event.error },
+											attempt: context.record.attempt
+										}
+									}
+								}
+							})
 						}
 					},
 					domain: {
@@ -216,13 +244,39 @@ function createDomainTransactionController<Draft, Resource, Write, Receipt>(
 									enq.subscribeTo(domain, {
 										done: (receipt) => ({ type: 'DOMAIN_DONE', receipt: required(receipt) })
 									})
-									return { context: { domain } }
+									const interrupt = options.interruptDomain
+									return {
+										context: {
+											domain,
+											record: {
+												...args.context.record,
+												interrupt: interrupt
+													? (event: { type: 'CANCEL' | 'SHUTDOWN' }) => interrupt(domain, event)
+													: undefined
+											}
+										}
+									}
 								},
 								exit: ({ context }, enq) => {
 									enq.stop(context.domain)
-									return { context: { domain: undefined } }
+									return {
+										context: {
+											domain: undefined,
+											record: { ...context.record, interrupt: undefined }
+										}
+									}
 								},
 								onError: (args, enq) => {
+									const domain = args.context.domain,
+										event = args.event
+									if (
+										!domain ||
+										!('actorId' in event) ||
+										!('sessionId' in event) ||
+										event.actorId !== domain.id ||
+										event.sessionId !== domain.sessionId
+									)
+										return
 									if (args.guards.reading(args)) enq(args.actions.rejectRead, args, args.event)
 									else enq(args.actions.rejectStage, args, args.event)
 									return { target: 'failed' }
@@ -272,17 +326,25 @@ function createDomainTransactionController<Draft, Resource, Write, Receipt>(
 
 /** Expose only lifecycle commands to application actors. Read/stage protocol
  * events remain private to the invoked controller and its domain child. */
-export function createDomainTransaction<Draft, Resource, Write, Receipt>(
-	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt>,
-	lifecycle: DomainTransactionLifecycle<Resource, Write>
+export function createDomainTransaction<
+	Draft,
+	Resource,
+	Write,
+	Receipt,
+	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>
+>(
+	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
+	lifecycle: DomainTransactionLifecycle<Resource, Write>,
+	options: DomainTransactionOptions<Child> = {}
 ) {
 	type Input = { attempt: WorkspaceCreationAttempt<Draft> }
 	type Result = WorkspaceCreationResult<Draft, Receipt>
 	type Context = { record: Input & { result: Result | undefined } }
 	const actors = {
-		workflow: createDomainTransactionController<Draft, Resource, Write, Receipt>(
+		workflow: createDomainTransactionController<Draft, Resource, Write, Receipt, Child>(
 			spawnDomain,
-			lifecycle
+			lifecycle,
+			options
 		)
 	}
 	return setup({
