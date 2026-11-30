@@ -1,8 +1,18 @@
 import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema'
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
+import { preferenceLimits } from '../../reader/preferences.js'
 
-const { definePermissions, exists, session, anyOf, allOf } = schema
+const { definePermissions, exists, session, anyOf, allOf, gte, lte } = schema
+
+const validPreferences = allOf(
+	{ readerSize: gte(preferenceLimits.size.minimum) },
+	{ readerSize: lte(preferenceLimits.size.maximum) },
+	{ readerSpacing: gte(preferenceLimits.spacing.minimum) },
+	{ readerSpacing: lte(preferenceLimits.spacing.maximum) },
+	{ readerWidth: gte(preferenceLimits.width.minimum) },
+	{ readerWidth: lte(preferenceLimits.width.maximum) }
+)
 
 const ownerIsMe = { ownerId: session.user }
 
@@ -33,19 +43,8 @@ const ownedHighlight = (highlightId: s.Uuid) =>
 const validLibraryDocument = (libraryId: s.Uuid, attachmentId: s.Uuid) =>
 	allOf(
 		isMyLibrary(libraryId),
-		anyOf(
-			allOf(
-				{ status: 'trashed' },
-				anyOf(
-					{ previousStatus: 'inbox' },
-					{ previousStatus: 'later' },
-					{ previousStatus: 'archive' }
-				)
-			),
-			allOf(anyOf({ status: 'inbox' }, { status: 'later' }, { status: 'archive' }), {
-				previousStatus: null
-			})
-		),
+		{ readingProgress: gte(0) },
+		{ readingProgress: lte(1) },
 		anyOf({ attachmentId: null }, articleMatches(attachmentId, libraryId))
 	)
 
@@ -127,8 +126,14 @@ export const permissions = definePermissions({
 	},
 	libraries: {
 		read: ownerIsMe,
-		insert: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
-		update: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+		insert: allOf(
+			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+			validPreferences
+		),
+		update: allOf(
+			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+			validPreferences
+		),
 		delete: false
 	},
 	libraryDocuments: {
@@ -140,60 +145,15 @@ export const permissions = definePermissions({
 			validLibraryDocument(libraryDocument.libraryId, libraryDocument.attachmentId),
 		delete: false
 	},
-	noteRevisions: {
-		read: (noteRevision) => isMyLibrary(noteRevision.libraryId),
-		insert: (noteRevision) =>
-			allOf(
-				isMyLibrary(noteRevision.libraryId),
-				noteRevision.note.where({ libraryId: noteRevision.libraryId })
-			),
-		update: false,
-		delete: false
-	},
 	notes: {
 		read: (note) => isMyLibrary(note.libraryId),
 		insert: (note) => validNoteParent(note.libraryId, note.documentId, note.highlightId),
 		update: (note) => validNoteParent(note.libraryId, note.documentId, note.highlightId),
 		delete: (note) => validNoteParent(note.libraryId, note.documentId, note.highlightId)
 	},
-	organizationOperations: {
-		read: (organizationOperation) => isMyLibrary(organizationOperation.libraryId),
-		insert: (organizationOperation) =>
-			allOf(
-				ownedDocument(organizationOperation.libraryId, organizationOperation.documentId),
-				anyOf(
-					allOf(
-						{ field: 'status' },
-						anyOf({ value: 'inbox' }, { value: 'later' }, { value: 'archive' })
-					),
-					allOf(
-						anyOf({ field: 'favorite' }, { field: 'trashed' }),
-						anyOf({ value: 'true' }, { value: 'false' })
-					)
-				)
-			),
-		update: false,
-		delete: false
-	},
 	publications: {
 		read: (publicationLink) => isMyLibrary(publicationLink.libraryId),
 		insert: false,
-		update: false,
-		delete: false
-	},
-	readerOperations: {
-		read: (readerOperation) => isMyLibrary(readerOperation.libraryId),
-		insert: (readerOperation) =>
-			allOf(
-				isMyLibrary(readerOperation.libraryId),
-				anyOf(
-					{ field: 'theme' },
-					{ field: 'font' },
-					{ field: 'size' },
-					{ field: 'spacing' },
-					{ field: 'width' }
-				)
-			),
 		update: false,
 		delete: false
 	},
@@ -210,10 +170,26 @@ export const permissions = definePermissions({
 		update: false,
 		delete: false
 	},
-	tagOperations: {
-		read: (tagOperation) => isMyLibrary(tagOperation.libraryId),
-		insert: (tagOperation) => ownedDocument(tagOperation.libraryId, tagOperation.documentId),
-		update: false,
+	tags: {
+		read: (tag) => isMyLibrary(tag.libraryId),
+		insert: (tag) => isMyLibrary(tag.libraryId),
+		updateIf: (tag) => isMyLibrary(tag.libraryId),
+		updateTo: (tag) => isMyLibrary(tag.libraryId),
+		delete: false
+	},
+	documentTags: {
+		read: (membership) => isMyLibrary(membership.libraryId),
+		insert: (membership) =>
+			allOf(
+				ownedDocument(membership.libraryId, membership.documentId),
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+			),
+		updateIf: (membership) => isMyLibrary(membership.libraryId),
+		updateTo: (membership) =>
+			allOf(
+				ownedDocument(membership.libraryId, membership.documentId),
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+			),
 		delete: false
 	}
 })

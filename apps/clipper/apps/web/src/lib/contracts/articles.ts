@@ -51,7 +51,7 @@ export type LibraryArticle = Pick<Document, 'id' | 'readingProgress'> & {
 	trashed?: boolean
 	tags?: import('../capture/tags.js').Tag[]
 	tagVocabulary?: import('../capture/tags.js').Tag[]
-	status?: 'inbox' | 'later' | 'archive'
+	status?: z.output<typeof import('../capture/document-schema.js').documentReadingStatusSchema>
 	favorite?: boolean
 	title: string
 	url: string | null

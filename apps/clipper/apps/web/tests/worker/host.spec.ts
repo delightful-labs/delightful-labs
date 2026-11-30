@@ -233,26 +233,3 @@ test('the Window fixture drains the IndexedDB store and refuses later writes wit
 	})
 	expect(result).toEqual({ retained: true, issued: false, refused: true })
 })
-
-test('uses a fresh IndexedDB selection without reading or changing either legacy selection format', async ({
-	page
-}) => {
-	await page.route('**/worker-fixture', (route) =>
-		route.fulfill({
-			contentType: 'text/html',
-			body: '<!doctype html><html><body>Worker fixture</body></html>'
-		})
-	)
-	await page.goto('/worker-fixture')
-	await page.evaluate(async () => {
-		const path = '/tests/worker/legacy-selection-driver.ts'
-		await (await import(/* @vite-ignore */ path)).seedLegacySelection()
-	})
-	const result = await page.evaluate(async () => {
-		const hostPath = '/tests/worker/host-driver.ts'
-		await (await import(/* @vite-ignore */ hostPath)).qualifyApplicationHost()
-		const legacyPath = '/tests/worker/legacy-selection-driver.ts'
-		return (await import(/* @vite-ignore */ legacyPath)).inspectCutover()
-	})
-	expect(result).toEqual({ freshIdentity: true, legacyReads: 0, legacyUntouched: true })
-})

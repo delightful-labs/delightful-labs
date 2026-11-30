@@ -5,7 +5,6 @@ import type { QueueOpen, QueueReport } from './article-worker.js'
 import type { ReadCapabilities, ReadReport, SyncReport } from './storage.js'
 export type SaveRef = ActorInstance<Snapshot<ArticleSaveResult>, { type: 'SHUTDOWN' }>
 export type SaveSpawner = import('../machines/children.js').ChildSpawner
-export type OrganizationSpawner = import('../machines/children.js').ChildSpawner
 export type FakeDataRef = ActorInstance<
 	Snapshot<import('../samples/machine.js').FakeDataOutcome>,
 	{ type: 'SHUTDOWN' }
@@ -18,7 +17,7 @@ export type LibraryCapability = {
 	reader?: import('./reader.js').ReaderCapability
 	spawnFakeData?: (spawn: FakeDataSpawner) => FakeDataRef
 	search?: import('./search.js').SearchCapability
-	spawnOrganization?: (spawn: OrganizationSpawner, request: OrganizationRequest) => SaveRef
+	spawnOrganization?: (spawn: SaveSpawner, request: OrganizationRequest) => SaveRef
 	libraryId: string
 	isCurrent: () => boolean
 	spawnSave: (spawn: SaveSpawner, request: SaveArticleRequest) => SaveRef

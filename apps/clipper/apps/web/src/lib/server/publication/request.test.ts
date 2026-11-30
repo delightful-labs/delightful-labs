@@ -167,8 +167,8 @@ it('refuses foreign sources/libraries, attached notes and unavailable public roo
 	}
 	await a.owner.backend
 		.update(app.libraryDocuments, a.owner.documentId, {
-			status: 'trashed',
-			previousStatus: 'inbox'
+			status: 'inbox',
+			trashed: true
 		})
 		.wait({ tier: 'global' })
 	expect((await handlePreviewRequest(a.auth, scope, request(a), origin)).status).toBe(409)

@@ -1,5 +1,15 @@
 # Article notes — implementation started
 
+**Reading-position correction (owner decision, 2026-11-30):** Implement the
+[single saved position plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30):
+one current native progress value with its matching JSON resume anchor, replaced
+on backward as well as forward reading using native Jazz conflict resolution.
+Remove collection/history/max-selection and custom position ordering. Historical
+furthest-progress/string-set qualification below is superseded and does not
+qualify this replacement. The working branch implements the correction with
+fresh unit/native, web and production offline qualification in the
+[cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md). No Clipper data migration is required.
+
 ## Historical isolated Jazz alpha.66 schema qualification — 2026-11-17
 
 Active Clipper remains on alpha.60. The Finance worker-upgrade branch now has an

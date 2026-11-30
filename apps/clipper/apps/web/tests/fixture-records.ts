@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../src/lib/contracts/account.js'
 import { ReadTier } from 'jazz-tools'
 import { app } from '../src/lib/backend/jazz/jazz.generated.js'
 import { createJazzClient } from 'jazz-tools/client'
@@ -12,7 +13,7 @@ const session = await createJazzClient({
 	serverUrl,
 	store: account.store,
 	client: () => import('jazz-tools/local-first'),
-	env: 'clipper',
+	env: CLIPPER_ENVIRONMENT,
 	initial: 'device',
 	runtimeSources: jazzRuntimeSources
 }).catch(async (error) => {

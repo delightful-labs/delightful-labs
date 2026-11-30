@@ -40,7 +40,7 @@ export function createDocumentNotePreview(db: Pick<Db, 'one'>) {
 			note: annotationNoteRowSchema.parse(row),
 			ownerId: row.library?.ownerId,
 			document: row.document
-				? { libraryId: row.document.libraryId, status: row.document.status }
+				? { libraryId: row.document.libraryId, trashed: row.document.trashed }
 				: undefined,
 			publications: (row.library?.publications ?? []).map(publicationFromRow)
 		}
@@ -100,7 +100,7 @@ export function createDocumentNotePreview(db: Pick<Db, 'one'>) {
 				facts.note.libraryId === context.binding.libraryId &&
 				facts.note.highlightId === null &&
 				facts.document?.libraryId === context.binding.libraryId &&
-				facts.document.status !== 'trashed' &&
+				!facts.document.trashed &&
 				!facts.publications.some(
 					(publication) =>
 						publication.publishingDid === context.binding.publishingDid &&

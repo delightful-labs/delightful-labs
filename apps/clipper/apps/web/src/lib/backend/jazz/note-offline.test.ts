@@ -10,7 +10,7 @@ import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import type { AnnotationMutation } from '../../annotations/schema.js'
 
-it('reopens native note text and retained legacy history without a sync server', async () => {
+it('reopens native note text without a sync server', async () => {
 	const dataPath = await mkdtemp(join(tmpdir(), 'clipper-note-offline-'))
 	let identity: string | null = null
 	const config = {
@@ -79,15 +79,6 @@ it('reopens native note text and retained legacy history without a sync server',
 			text: 'Offline native note 😀',
 			editedFrom: ''
 		})
-		const legacy = {
-			libraryId,
-			noteId: created.id,
-			text: 'Preserved older revision',
-			parents: '[]',
-			editedAt: '2026-11-06T12:00:00.000Z'
-		}
-		const legacyId = crypto.randomUUID()
-		await db.insert(app.noteRevisions, legacy, { id: legacyId }).wait({ tier: 'local' })
 		await session.close({ timeoutMs: 0 })
 		session = await createJazzClient(config)
 		const reopenedDb = session.getSnapshot().client?.db
@@ -101,9 +92,6 @@ it('reopens native note text and retained legacy history without a sync server',
 			documentId: article.operationId,
 			text: 'Offline native note 😀'
 		})
-		expect(
-			await reopenedDb.one(app.noteRevisions.where({ id: legacyId }), { tier: ReadTier.LocalFirst })
-		).toMatchObject(legacy)
 	} finally {
 		await session?.close({ timeoutMs: 0 })
 		await rm(dataPath, { recursive: true, force: true })

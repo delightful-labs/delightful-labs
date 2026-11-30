@@ -211,7 +211,7 @@ test('uses shared reader controls, keyboard contents/footnotes, persistent focus
 		'archive'
 	)
 })
-test('keeps a text anchor through typography, viewport resizing, navigation and reload while progress remains furthest reached', async ({
+test('keeps a text anchor through typography, viewport resizing, navigation and reload with progress matching the latest position', async ({
 	page
 }) => {
 	const id = await seed(page)
@@ -236,7 +236,9 @@ test('keeps a text anchor through typography, viewport resizing, navigation and 
 	await expect
 		.poll(async () => (await state(page)).preferences)
 		.toMatchObject({ theme: 'dark', font: 'sans', size: 32, spacing: 2, width: 40 })
-	const furthest = Math.max(...Object.values((await state(page)).progress))
+	const previousProgress = (await state(page)).progress[id]
+	if (previousProgress === undefined) throw new Error('Missing saved progress')
+	expect(previousProgress).toBeGreaterThan(0)
 	await closeSeedReplica(page)
 	await page.reload()
 	await expect.poll(() => visibleParagraph(page)).toBe(paragraph)
@@ -245,10 +247,16 @@ test('keeps a text anchor through typography, viewport resizing, navigation and 
 	await expect
 		.poll(async () => Number(await visibleParagraph(page)))
 		.toBeLessThan(Number(paragraph))
+	await expect.poll(async () => (await state(page)).progress[id]).toBeLessThan(previousProgress)
 	await controls(page)
 	await page.getByRole('link', { name: 'Open library', exact: true }).click()
 	const row = page.locator(`[data-article-id="${id}"]`)
-	await expect(row.getByText(`${Math.round(furthest * 100)}% read`, { exact: true })).toBeVisible()
+	const savedProgress = (await state(page)).progress[id]
+	if (savedProgress === undefined) throw new Error('Missing saved progress')
+	expect(savedProgress).toBeLessThan(previousProgress)
+	await expect(
+		row.getByText(`${Math.round(savedProgress * 100)}% read`, { exact: true })
+	).toBeVisible()
 	await row.getByRole('link').click()
 	await expect
 		.poll(async () => Number(await visibleParagraph(page)))
@@ -338,7 +346,7 @@ test('retains offline reading settings and location through a complete browser r
 		await rm(directory, { recursive: true, force: true })
 	}
 })
-test('shows live progress before a debounced save and keeps the furthest progress while scrolling back', async ({
+test('shows live progress before a debounced save and updates progress while scrolling back', async ({
 	page
 }) => {
 	const id = await seed(page)
@@ -364,13 +372,14 @@ test('shows live progress before a debounced save and keeps the furthest progres
 	await page.mouse.wheel(0, -3000)
 	await expect.poll(() => visibleParagraph(page)).not.toBe(String(paragraph))
 	expect(Number(await visibleParagraph(page))).toBeLessThan(paragraph)
-	await expect(indicator).toHaveText(`${progress}% read`)
+	await expect.poll(percent).toBeLessThan(progress)
+	const current = await percent()
 	await expect
 		.poll(async () => {
 			const observed = (await state(page)).progress[id]
 			return observed === undefined ? undefined : Math.round(observed * 100)
 		})
-		.toBe(progress)
+		.toBe(current)
 })
 test('updates progress for a short article when a reading gesture cannot scroll it', async ({
 	page

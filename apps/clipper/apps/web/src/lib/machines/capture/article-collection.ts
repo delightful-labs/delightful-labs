@@ -1,24 +1,23 @@
 import { types, setup, createCallbackLogic, matchesState } from 'xstate'
 import type { CaptureDocument, LibraryArticle } from '../../contracts/articles.js'
-import type { OrganizationOperation } from '../../capture/organization.js'
-import type { TagOperation } from '../../capture/tags.js'
-import { projectLibraryArticles } from '../../capture/library-articles.js'
-import { projectOrganization } from '../../capture/organization.js'
-import { projectTags } from '../../capture/tags.js'
-import { createArticleTargetLookup } from '../../capture/causal.js'
+import type { NativeTag } from '../../capture/tags.js'
+import {
+	emptyCollectionProjection,
+	projectCollection,
+	type CollectionProjection
+} from '../../capture/collection-projection.js'
 type Subscribe<T> = (next: (rows: T[]) => void, error: () => void) => () => void
 type Input = { next: (rows: LibraryArticle[]) => void; error: () => void }
 type Capability = {
 	isCurrent: () => boolean
 	articles: Subscribe<CaptureDocument>
-	organization?: Subscribe<OrganizationOperation>
-	tags?: Subscribe<TagOperation>
+	tags?: Subscribe<NativeTag>
 }
 type Context = {
 	articles: CaptureDocument[]
-	organization: OrganizationOperation[]
-	tags: TagOperation[]
+	tags: NativeTag[]
 	callbacks: Input | undefined
+	projection: CollectionProjection
 }
 const subscription = createCallbackLogic(() => {})
 const output = createCallbackLogic<
@@ -40,25 +39,28 @@ const model = setup({
 		input: types<Input>(),
 		events: {
 			ARTICLES: types<{ rows: CaptureDocument[] }>(),
-			ORGANIZATION: types<{ rows: OrganizationOperation[] }>(),
-			TAGS: types<{ rows: TagOperation[] }>(),
+			TAGS: types<{ rows: NativeTag[] }>(),
 			ERROR: types<{}>(),
 			STOP: types<{}>()
 		},
 		internalEvents: { UPDATED: types<{}>() },
 		children: {
 			articles: types<import('xstate').ActorRefFrom<typeof subscription>>(),
-			organization: types<import('xstate').ActorRefFrom<typeof subscription>>(),
 			tags: types<import('xstate').ActorRefFrom<typeof subscription>>(),
 			output: types<import('xstate').ActorRefFrom<typeof output>>()
 		}
 	},
-	actors: { articles: subscription, organization: subscription, tags: subscription, output },
+	actors: { articles: subscription, tags: subscription, output },
 	guards: { current: (): boolean => false }
 }).createMachine({
 	id: 'article-collection',
 	initial: 'observing',
-	context: ({ input }) => ({ articles: [], organization: [], tags: [], callbacks: input }),
+	context: ({ input }) => ({
+		articles: [],
+		tags: [],
+		callbacks: input,
+		projection: emptyCollectionProjection()
+	}),
 	invoke: {
 		id: 'output',
 		src: 'output',
@@ -72,7 +74,6 @@ const model = setup({
 			type: 'parallel',
 			invoke: [
 				{ id: 'articles', src: 'articles', onError: { target: 'failed' } },
-				{ id: 'organization', src: 'organization', onError: { target: 'failed' } },
 				{ id: 'tags', src: 'tags', onError: { target: 'failed' } }
 			],
 			on: { ERROR: { target: 'failed' }, STOP: { target: 'closed' } },
@@ -82,17 +83,6 @@ const model = setup({
 					states: {
 						pending: {
 							on: { ARTICLES: (args) => (args.guards.current() ? { target: 'ready' } : undefined) }
-						},
-						ready: {}
-					}
-				},
-				organization: {
-					initial: 'pending',
-					states: {
-						pending: {
-							on: {
-								ORGANIZATION: (args) => (args.guards.current() ? { target: 'ready' } : undefined)
-							}
 						},
 						ready: {}
 					}
@@ -113,11 +103,6 @@ const model = setup({
 							enq.raise({ type: 'UPDATED' })
 							return { context: { articles: args.event.rows } }
 						},
-						ORGANIZATION: (args, enq) => {
-							if (!args.guards.current()) return
-							enq.raise({ type: 'UPDATED' })
-							return { context: { organization: args.event.rows } }
-						},
 						TAGS: (args, enq) => {
 							if (!args.guards.current()) return
 							enq.raise({ type: 'UPDATED' })
@@ -133,7 +118,6 @@ const model = setup({
 								UPDATED: (args) => {
 									if (
 										!matchesState({ observing: { articles: 'ready' } }, args.value) ||
-										!matchesState({ observing: { organization: 'ready' } }, args.value) ||
 										!matchesState({ observing: { tags: 'ready' } }, args.value)
 									)
 										return
@@ -146,18 +130,17 @@ const model = setup({
 								0: (args, enq) => {
 									if (args.guards.current()) {
 										const { context } = args
-										const targets = createArticleTargetLookup(context.articles)
-										const rows = projectLibraryArticles(context.articles)
-										const organized = projectOrganization(
-											rows,
-											context.organization,
+										const projection = projectCollection(
 											context.articles,
-											targets
+											context.tags,
+											context.projection
 										)
-										enq.sendTo('output', {
-											type: 'ROWS',
-											rows: projectTags(organized, context.tags, context.articles, targets)
-										})
+										if (
+											context.projection.tags === undefined ||
+											projection.rows !== context.projection.rows
+										)
+											enq.sendTo('output', { type: 'ROWS', rows: projection.rows })
+										return { target: 'idle', context: { projection } }
 									}
 									return { target: 'idle' }
 								}
@@ -171,12 +154,26 @@ const model = setup({
 			type: 'final',
 			entry: (args, enq) => {
 				if (args.guards.current()) enq.sendTo('output', { type: 'ERROR' })
-				return { context: { articles: [], organization: [], tags: [], callbacks: undefined } }
+				return {
+					context: {
+						articles: [],
+						tags: [],
+						callbacks: undefined,
+						projection: emptyCollectionProjection()
+					}
+				}
 			}
 		},
 		closed: {
 			type: 'final',
-			entry: () => ({ context: { articles: [], organization: [], tags: [], callbacks: undefined } })
+			entry: () => ({
+				context: {
+					articles: [],
+					tags: [],
+					callbacks: undefined,
+					projection: emptyCollectionProjection()
+				}
+			})
 		}
 	}
 })
@@ -190,14 +187,8 @@ export function createArticleCollectionMachine(cap: Capability) {
 					() => sendBack({ type: 'ERROR' })
 				)
 			),
-			organization: createCallbackLogic(({ sendBack }) =>
-				(cap.organization ?? emptySubscription<OrganizationOperation>)(
-					(rows) => sendBack({ type: 'ORGANIZATION', rows }),
-					() => sendBack({ type: 'ERROR' })
-				)
-			),
 			tags: createCallbackLogic(({ sendBack }) =>
-				(cap.tags ?? emptySubscription<TagOperation>)(
+				(cap.tags ?? emptySubscription<NativeTag>)(
 					(rows) => sendBack({ type: 'TAGS', rows }),
 					() => sendBack({ type: 'ERROR' })
 				)

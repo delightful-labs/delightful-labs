@@ -6,7 +6,6 @@ import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
-import { organizationOperationSchema, projectOrganization } from '../../capture/organization.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
@@ -36,78 +35,66 @@ async function owner(name: string) {
 	await Promise.all(result.receipts.map((r) => r.global()))
 	return { db, id, records, documentId: result.operationId }
 }
-it('persists desired values in native transactions, preserves other fields, and denies foreign reads/writes and edits to history', async () => {
+it('writes independent native fields, projects one authority for collection and direct readers, and denies foreign writes', async () => {
 	const a = await owner('organization-owner'),
 		b = await owner('organization-foreign')
+	const before = await a.db.one(app.libraryDocuments.where({ id: a.documentId }))
 	const change = async (request: OrganizationRequest) => {
 		const result = await toPromise(
 			createActor(a.records.articles.organization.machine, { input: request }).start()
 		)
-		expect(result.kind).toBe('saved')
-		if (result.kind !== 'saved') throw new Error('Expected persisted organization')
-		await Promise.all(result.receipts.map((r) => r.global()))
+		if (result.kind !== 'saved') throw new Error('Expected native write')
+		await Promise.all(result.receipts.map((receipt) => receipt.global()))
 	}
 	await change({ id: a.documentId, field: 'favorite', value: true })
 	await change({ id: a.documentId, field: 'status', value: 'later' })
+	await change({ id: a.documentId, field: 'trashed', value: true })
 	await change({ id: a.documentId, field: 'status', value: 'archive' })
-	const rows = await a.db.all(app.organizationOperations.where({ libraryId: a.id }))
-	expect(rows).toHaveLength(3)
-	const projected = projectOrganization(
-		[
-			{
-				readingProgress: 0,
-				id: a.documentId,
-				title: 'article',
-				url: null,
-				readable: false,
-				createdAt: '',
-				failure: null
-			}
-		],
-		rows.map((r) => organizationOperationSchema.parse(r))
+	expect(
+		await a.records.readCapabilities.document(a.documentId, new AbortController().signal)
+	).toMatchObject({ status: 'archive', trashed: true, favorite: true })
+	await change({ id: a.documentId, field: 'trashed', value: false })
+	expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toMatchObject({
+		status: 'archive',
+		favorite: true,
+		trashed: false,
+		attachmentId: before?.attachmentId,
+		readingProgress: before?.readingProgress
+	})
+	const direct = await a.records.readCapabilities.document(
+		a.documentId,
+		new AbortController().signal
 	)
-	expect(projected[0]).toMatchObject({ status: 'archive', favorite: true })
-	expect(await b.db.all(app.organizationOperations.where({ libraryId: a.id }))).toEqual([])
-	const first = rows[0]
-	if (!first) throw new Error('Expected operation')
+	expect(direct).toMatchObject({ status: 'archive', favorite: true })
+	const observed = Promise.withResolvers<import('../../contracts/articles.js').LibraryArticle[]>()
+	const release = a.records.articles.subscribe(
+		(rows) => observed.resolve(rows),
+		() => observed.reject(new Error('Native observation failed'))
+	)
+	try {
+		expect(await observed.promise).toEqual([
+			expect.objectContaining({
+				id: a.documentId,
+				status: direct?.status,
+				favorite: direct?.favorite,
+				trashed: false
+			})
+		])
+	} finally {
+		release()
+	}
+	expect(await b.db.all(app.libraryDocuments.where({ libraryId: a.id }))).toEqual([])
 	await expect(
 		b.db
-			.insert(app.organizationOperations, {
-				libraryId: a.id,
-				documentId: a.documentId,
-
-				field: 'favorite',
-				value: 'false',
-				parents: '[]'
+			.update(app.libraryDocuments, a.documentId, {
+				status: 'inbox',
+				favorite: false,
+				trashed: true
 			})
 			.wait({ tier: 'global' })
 	).rejects.toThrow(/denied|rejected/i)
 	await expect(
-		a.db.update(app.organizationOperations, first.id, { value: 'false' }).wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(
-		a.db
-			.insert(app.organizationOperations, {
-				libraryId: a.id,
-				documentId: b.documentId,
-
-				field: 'status',
-				value: 'later',
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(
-		a.db
-			.insert(app.organizationOperations, {
-				libraryId: a.id,
-				documentId: a.documentId,
-
-				field: 'status',
-				value: 'trash',
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
+		a.db.update(app.libraryDocuments, a.documentId, { libraryId: b.id }).wait({ tier: 'global' })
 	).rejects.toThrow(/denied|rejected/i)
 })
 it('blocks missing parents without issuing an operation', async () => {
@@ -118,16 +105,15 @@ it('blocks missing parents without issuing an operation', async () => {
 		}).start()
 	)
 	expect(result.kind).toBe('failed')
-	expect(await a.db.all(app.organizationOperations.where({ libraryId: a.id }))).toEqual([])
 })
-it('organizes a legacy document through its native reference without altering the saved snapshot', async () => {
+it('organizes a document through its native reference without altering the saved snapshot', async () => {
 	const a = await owner('organization-legacy')
 	const id = crypto.randomUUID()
 	const input = {
 		operationId: id,
-		title: 'Legacy document',
-		text: 'Immutable legacy text',
-		bytes: new TextEncoder().encode('Immutable legacy text'),
+		title: 'Saved document',
+		text: 'Immutable saved text',
+		bytes: new TextEncoder().encode('Immutable saved text'),
 		mediaType: 'text/plain'
 	} satisfies SaveRequest
 	const saved = await toPromise(createActor(a.records.saveMachine, { input }).start())
@@ -142,68 +128,8 @@ it('organizes a legacy document through its native reference without altering th
 	expect(result.kind).toBe('saved')
 	if (result.kind !== 'saved') throw new Error('Expected organization')
 	await Promise.all(result.receipts.map((r) => r.global()))
-	expect(await a.db.all(app.organizationOperations.where({ libraryId: a.id }))).toEqual([
-		expect.objectContaining({ documentId: id, field: 'status', value: 'archive' })
-	])
+	expect(await a.db.one(app.libraryDocuments.where({ id }))).toMatchObject({
+		status: 'archive'
+	})
 	expect(await a.db.one(app.articles.where({ id }))).toEqual(before)
-	const row = await a.db.one(app.organizationOperations.where({ libraryId: a.id }))
-	expect(organizationOperationSchema.parse(row)).toMatchObject({ documentId: id, value: 'archive' })
-})
-
-it('persists canonical tag memberships and independent Trash, enforcing private immutable history', async () => {
-	const a = await owner('tag-owner'),
-		b = await owner('tag-foreign')
-	const change = async (request: OrganizationRequest) => {
-		const result = await toPromise(
-			createActor(a.records.articles.organization.machine, { input: request }).start()
-		)
-		expect(result.kind).toBe('saved')
-		if (result.kind !== 'saved') throw new Error('Expected saved change')
-		await Promise.all(result.receipts.map((receipt) => receipt.global()))
-	}
-	await change({ id: a.documentId, field: 'tag', value: 'Straße', assigned: true })
-	await change({ id: a.documentId, field: 'tag', value: 'STRASSE', assigned: false })
-	await change({ id: a.documentId, field: 'trashed', value: true })
-	const tags = await a.db.all(app.tagOperations.where({ libraryId: a.id }))
-	expect(tags).toHaveLength(2)
-	expect(new Set(tags.map((tag) => tag.key)).size).toBe(1)
-	const removed = tags.find((tag) => !tag.assigned)!
-	expect(JSON.parse(removed.parents)).toContain(tags.find((tag) => tag.assigned)?.id)
-	expect(await b.db.all(app.tagOperations.where({ libraryId: a.id }))).toEqual([])
-	await expect(
-		a.db.update(app.tagOperations, removed.id, { assigned: true }).wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(a.db.delete(app.tagOperations, removed.id).wait({ tier: 'global' })).rejects.toThrow(
-		/denied|rejected/i
-	)
-	await expect(
-		b.db
-			.insert(app.tagOperations, {
-				libraryId: b.id,
-				documentId: a.documentId,
-
-				key: removed.key,
-				name: removed.name,
-				assigned: true,
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await change({ id: a.documentId, field: 'trashed', value: false })
-	const rows = await a.db.all(app.organizationOperations.where({ libraryId: a.id }))
-	const projected = projectOrganization(
-		[
-			{
-				readingProgress: 0,
-				id: a.documentId,
-				title: 'URL',
-				url: null,
-				readable: false,
-				createdAt: '',
-				failure: null
-			}
-		],
-		rows.map((row) => organizationOperationSchema.parse(row))
-	)
-	expect(projected[0]?.trashed).toBe(false)
 })

@@ -1,113 +1,84 @@
-# Duplication review: reduced implementation scope
+# Monorepo duplication cleanup
 
-The original review branch bundled 36,591 added lines across unrelated refactors,
-schema conversions, migration snapshots, copied test backends and investigation
-tools. The owner rejected that scope on November 30. This revision retains three
-code-removal changes. The prior implementation and research remain traceable at
-commit `868994ec`; they are not accepted or completed work in this revision.
+The full R01–R18 cleanup remains authorized. Complete the work by removing
+superseded implementations and using native Svelte, XState and Jazz capabilities.
+Do not defer implementation merely to reduce the diff. Stop for the owner's
+decision when a design is uncertain or would require substantial new code.
 
-## Included changes
+## Clipper reset decision
 
-### R17: reuse the existing account store
+On November 30 the owner confirmed that older Clipper clients need no support,
+there is no production Clipper data, and all Clipper data may be reset. Finance
+data and its compatibility requirements remain protected.
 
-Clipper's web and extension workers use Local First's existing IndexedDB account
-store, the same implementation Finance uses. A small Clipper binding owns the
-database name and endpoint/environment key. Remove the custom localStorage
-channel, scoped store, write custody and their superseded test fixtures.
+Replace custom preference, organization and tag histories with native fields and
+membership rows. On November 30 the owner also rejected furthest-ever progress
+and approved one current saved reading position. Use one native scalar progress
+and its matching validated native JSON resume anchor, saved together; both may
+move backward. Use native Jazz conflict resolution. Remove measurement sets,
+maximum transforms/accumulators, decimal-string codecs and application timestamp
+winner selection. No integer/string history workaround, migration, backfill or
+old-client compatibility is needed. See the [canonical position plan](../../apps/clipper/specs/001-jazz-clipper/data-model.md#single-saved-reading-position-owner-decision-2026-11-30).
+Remove the four legacy history tables and Clipper migration/snapshot chain.
 
-The existing application/session owner still owns startup and shutdown. The
-extension closes its session before awaiting account-store closure; failure must
-not acknowledge closure. Web local-first startup and extension confirmed-sign-in
-admission remain distinct. No storage fallback, dual writes or legacy selection
-import is added. Existing profiles may need recovery/sign-in once; their stored
-account data is not deleted.
+The working branch now implements single-position storage and removes the
+reader’s separate maximum accumulator. Pending position drafts provide live
+feedback until native observation confirms the save. The existing transaction
+owner still saves progress and resume anchor together.
 
-### R03: remove the unused note-revision workflow
+The existing reader/library actors continue to own observation, admission,
+mutation, local settlement and shutdown. They start observing native state
+directly, without initialization/import stages. Each selected write still uses
+the existing transaction owner and access checks. Independent status, favorite
+and Trash fields use Jazz's native conflict resolution. UI/domain contracts
+receive the same state directly, without reconstructing causal heads.
 
-The reader already uses native Jazz annotation text. Remove the unused custom
-note persistence chart, revision mutation/eligibility helpers and their redundant
-validators. Preserve historical schema declarations and rows. Verify native note
-editing, removal/re-add, permissions and offline settlement through the active
-annotation path. This requires no schema migration or generated binding change.
+## Completion ledger
 
-### R04: share the first pair of financial transaction lifecycles
+R03 and R17 are implemented and qualified; R04's first Check/independent
+transaction consumers are implemented. All other original review items remain
+active work, including remaining financial ownership, repeated nested transfer
+actors, shared native resources, canonical fields, filtering, package exports,
+projections and measured indexing decisions. The previous broad implementation
+and research remain available at commit `868994ec`; reuse only the portions
+that remove repeated work, with fresh verification of the final implementation.
 
-Check saves and independent-transaction saves invoke the existing Local First
-domain transaction owner. One Finance adapter owns input validation, financial
-result mapping and interruption priority (`CANCEL < INVALIDATE < SHUTDOWN`). Its
-domain children own financial reads, eligibility and selected atomic writes.
+Record completed batches and their affected checks below. Earlier results apply
+only to the already-qualified `cd06e4a3` tree until the new tree is verified.
 
-Local First owns acquisition, staging admission, commit, local receipt, rollback
-and detached native custody. Add only the compatible rejection predicate,
-rollback evidence and typed domain-interruption hook needed by these consumers.
-Existing STAGE-only consumers keep their protocol. Unknown writes remain unknown;
-neither actor cancellation nor rollback proves an issued write failed. Retained
-receipts follow the admitted database lifetime; no automatic replay is added.
+## November 30 refactor batch
 
-The adapter's running state has parallel control and flow regions. Flow validates,
-operates and selects the terminal outcome; control records cancellation, scope
-replacement or shutdown while issued work drains. Four explicit final outcomes
-share one pure result construction that clears the request. There is no new
-Worker host, registry, supervisor or backend abstraction.
+- R09/R12: native Clipper preferences, status/favorite/Trash, tag vocabulary and
+  memberships, and one JSON resume anchor replace the legacy history tables and
+  import stages. Reading progress is one native float, with native 0–1 policy
+  bounds. The progress transform, codecs and maximum accumulator are removed.
+- R07: the nonnegative numeric money formatter delegates to the existing exact
+  bigint formatter. Both public APIs and validation remain; 20 runtime lines
+  are removed, with currency/locale/precision boundary coverage.
+- R14: one finite transfer execution child selects create/link/unlink/delete.
+  The workspace parent retains admission, queue, scope invalidation, result
+  delivery and drain. Shutdown is forwarded to the selected child; completion
+  or failure returns to the existing parent outcome path. This removes 117 net
+  runtime lines without changing the financial persistence implementations.
 
-## Remaining review work
+Fresh checks: Clipper web/extension types and lint, 1,000 unit/native tests,
+34 component tests, 71 web browser scenarios and 12 production offline scenarios
+pass. Finance types, all 1,863 unit/native tests (including 42 money cases and
+66 focused transfer cases), and 12 transfer browser scenarios pass. Root
+workspace guidance and injected dependency checks pass. Clipper’s 31 Worker
+scenarios, 6 native handovers and 12 packaged-extension scenarios also pass;
+Finance’s 69 native Worker-binding cases and test types pass. Clipper formatting
+and generated-schema freshness pass, as does formatting for all changed Finance
+files. Both Clipper production shell builds, the packaged extension build and
+the Finance production browser-test build pass. No dependency upgrade, new SDK
+patch or production cutover is part of this batch.
 
-These items need a smaller design and measurable simplification before another
-implementation. They are not included merely because the earlier branch tested
-them. Do not copy generated SDK backends or accumulate unreleased migration
-snapshots to implement a refactor.
-
-| Item                                            | Disposition                                                                                             |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| R01 dialog events                               | Deferred; keep separate from persistence work.                                                          |
-| R02 library projections                         | Deferred; demonstrate reduced repeated computation with a focused change.                               |
-| R03 note revisions                              | Included: delete the unused active runtime.                                                             |
-| R04 financial ownership                         | Included for Check and independent transactions only; bank and transfer adoption deferred.              |
-| R05 overview filters                            | Deferred; one owner is the goal, without another synchronization layer.                                 |
-| R06 native UI resources                         | Deferred; prove reuse saves complexity across the actual consumers.                                     |
-| R07 money formatting                            | Deferred; consolidate existing implementations without changing public behavior.                        |
-| R08 Clipper exports                             | Deferred; use a focused package-boundary change.                                                        |
-| R09 native schema fields                        | Deferred; specify data compatibility and total migration cost first.                                    |
-| R10 canonical validators/types                  | Deferred; compose existing contracts without a validation framework.                                    |
-| R11 native enforcement                          | Deferred; separate correctness/behavior changes from refactoring.                                       |
-| R12 native preferences/organization/tags/resume | Deferred; replacement must remove custom work rather than maintain two models and conversion workflows. |
-| R13 indexes                                     | Retain current indexes; no speculative additions or committed benchmark framework.                      |
-| R14 transfer execution                          | Deferred until the shared transaction boundary is accepted.                                             |
-| R15 editor attachment                           | Deferred with transfer execution.                                                                       |
-| R16 issued-write observation                    | Deferred; preserve the existing exact-write settlement behavior.                                        |
-| R17 account store                               | Included: consume the existing shared implementation.                                                   |
-| R18 Worker host                                 | Removed; the proposed shared host added more infrastructure than it eliminated.                         |
-
-## Verification for this revision
-
-Run against the reduced tree, rather than citing the superseded broad campaign:
-
-- Rebuild shared packages and check injected consumer links.
-- Run Local First checks, unit/model tests, public/packed consumers and native
-  IndexedDB account-store tests.
-- Run Finance checks and unit/native tests, including transaction-local eligibility,
-  interruptions, known rejection, unresolved receipts and rollback failure.
-- Run Clipper checks, unit/component tests, production build, Worker/handover and
-  extension tests; exercise account restart and annotation offline persistence.
-- Check root guidance, tooling, whitespace and the final diff against main.
-
-Fresh November 30 results for the reduced implementation:
-
-| Area        | Result                                                                                                                                                                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local First | Full `pnpm verify`: checks, 1,368 unit/model cases, public/packed consumers, 60 native IndexedDB cases and Storybook build passed.                                                                                                          |
-| Finance     | Types/generated freshness, all 1,852 unit/native cases, 55 affected browser scenarios, 69 Worker-binding cases, production build, 19 PWA cases and 7 stalled/offline startup cases passed.                                                  |
-| Clipper     | Full `pnpm verify`: checks, 997 unit/native cases, 34 component cases and production build passed. All 71 web scenarios, 32 Worker cases, 6 native handovers, 12 packaged-extension cases and 12 two-build production-offline cases passed. |
-| Workspace   | Shared builds, injected links, all six guidance contexts, 23 tooling cases and whitespace checks passed.                                                                                                                                    |
-
-The first cold Clipper account scenario caught a late Vite discovery of
-`delightful-local-first/worker/host-close`. One explicit prebundle entry fixes the
-reload; the unchanged scenario passed with an empty optimizer cache, then all 71
-web cases passed. No assertion or timeout was changed. The first campaign was
-interrupted after the initial failure caused authority-restart cascading failures.
-
-Finance's whole-project format check flags six unchanged/generated files; all
-changed Finance files pass. No unrelated formatting or ignore rule is added.
-The earlier known intermittent annotation remove/re-add failure was reproduced
-on unchanged main; its cause is unconfirmed and this revision does not claim to
-fix it.
+Remaining work stays active: R01 Dialog callbacks; remaining R04 financial
+transaction ownership; R05 overview filters; R06 native file resources; R08
+Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
+operation lifetimes; R16 issued-write settlement; and R18 shared worker resources.
+R02 projection caching is covered by the current Clipper tests; R13 adds no
+speculative indexes. R03 legacy note-revision schema removal is included in the
+native reset. Previously completed R17 and R04 Check/independent transaction
+adoption remain in place. None of the remaining work is marked complete by the
+qualification above.

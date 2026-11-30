@@ -25,13 +25,6 @@ export function fixtureDocument(overrides: Partial<CaptureDocument> = {}): Captu
 		failure: null,
 		createdAt: new Date('2026-11-04T00:00:00Z')
 	}
-	if (overrides.status === 'trashed')
-		return {
-			...base,
-			...overrides,
-			status: 'trashed',
-			previousStatus: overrides.previousStatus ?? 'inbox'
-		}
 	return { ...base, ...overrides, status: overrides.status ?? 'inbox' }
 }
 

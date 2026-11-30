@@ -5,7 +5,7 @@ const registry = 'https://clipper.example/jazz/apps/b54cd3a7-9ad8-5a96-8df5-756e
 it('binds the shared store to the SDK endpoint registry and Clipper environment', () => {
 	expect(clipperAccountStoreBinding(configuration)).toEqual({
 		databaseName: 'delightful-clipper-account-selection',
-		key: JSON.stringify([registry, 'clipper'])
+		key: JSON.stringify([registry, 'clipper-native-1'])
 	})
 })
 it('converges equivalent endpoint spellings across Window and worker hosts', () => {
@@ -22,7 +22,7 @@ it('preserves the native registry distinction for a repeated trailing separator'
 	expect(clipperAccountStoreBinding({ serverUrl: 'https://clipper.example/jazz///' }).key).toBe(
 		JSON.stringify([
 			'https://clipper.example/jazz///apps/b54cd3a7-9ad8-5a96-8df5-756ec042801d/accounts',
-			'clipper'
+			'clipper-native-1'
 		])
 	)
 })

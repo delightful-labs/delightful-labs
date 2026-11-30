@@ -1,3 +1,16 @@
+# Single saved reading position — owner decision 2026-11-30
+
+The [current position plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30)
+supersedes historical maximum-progress and position-history work below. Those
+checked tasks and test counts record the old implementation only.
+
+- [x] Replace progress observation sets/transforms with one native scalar; keep one matching native JSON resume anchor and save both together.
+- [x] Remove maximum accumulation from reader state, pending writes and live/library projections; backward reading replaces current progress.
+- [x] Remove resume observation history and application timestamp/operation-ID conflict ordering; use native Jazz resolution.
+- [x] Replace maximum-retention assertions with backward-save, matching resume/progress, debounce and final-flush coverage.
+- [x] Qualify native device convergence and full offline restart/reconnect, plus remote updates that leave an open reader in place.
+- [x] Run affected type, lint, unit/native and browser/offline checks. No legacy conversion or old-client compatibility is required.
+
 # Document and attachment model — implementation and qualification
 
 The [accepted model](data-model.md#accepted-document-model-2026-11-12) supersedes

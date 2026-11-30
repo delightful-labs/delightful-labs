@@ -6,16 +6,26 @@ and [contract research](../../../../specs/003-shared-workspaces/research.md) cov
 Clipper's automatic hidden workspace and shared Local First lifecycle. This is
 design work; it does not mark workspace adoption implemented.
 
-**Document model implementation (2026-11-12):** [Document model](data-model.md#accepted-document-model-2026-11-12) is authoritative. Document owns saved-item state, sourceUrl and a Jazz attachment relationship. Article owns its metadata/content and relates to reusable Site/favicon records. Attachments share optional CaptureSource (resolvedUrl, canonicalUrl); URLs are capture evidence, not identity. ReadingPosition.interactedAt is a Date. Progress is required and initialized to 0. Jazz owns creation metadata. Trash retains previousStatus. Development data is disposable; historical schema migrations/snapshots and legacy conversion are unnecessary. The runtime now follows these relationships. Native offline replicas prove furthest-progress reconciliation independently of the latest resume location; qualification is recorded in tasks.md. PDF/EPUB ingestion remains deferred.
+**Document model implementation (2026-11-12):** [Document model](data-model.md#accepted-document-model-2026-11-12) is authoritative. Document owns saved-item state, sourceUrl and a Jazz attachment relationship. Article owns its metadata/content and relates to reusable Site/favicon records. Attachments share optional CaptureSource (resolvedUrl, canonicalUrl); URLs are capture evidence, not identity. ReadingPosition.interactedAt is a Date. Progress is required and initialized to 0. Jazz owns creation metadata. Trash retains previousStatus. Development data is disposable; historical schema migrations/snapshots and legacy conversion are unnecessary. The runtime now follows these relationships. The earlier offline qualification covered a now-superseded progress history; the November 30 single-position implementation supersedes it, with fresh qualification recorded in tasks.md. PDF/EPUB ingestion remains deferred.
 
 **AT Protocol status (2026-11-10):** [Merged implementation, accepted publication decisions and remaining work](atproto.md). This checkpoint supersedes historical JWT/Neon, alpha.59 and Netlify-only AT Protocol notes below; it does not mark annotation/publication requirements implemented.
 
 **Baseline**: `main` (implementation through feature branches/PRs) · **Updated**: 2026-11-05 · **Spec**: [spec.md](spec.md)
 **Status**: Foundation, URL-first capture, saved reader/offline shell and Chromium direct extension clipping are implemented. PR #13 is merged and user-verified. Basic organization is merged in PR #14 and DUI radio/list refinements in PR #15 (`72b6fc9`). The merged PR #16 search/article-tags/Trash batch is described in [search-tags-trash.md](search-tags-trash.md), including approved action/noun composition and silent search preparation; see [library-organization.md](library-organization.md) for the state/resource model and the handoff for qualification. Reader experience is merged in PR #17 (`89ad4e7`); the bounded image batch follows [offline-images.md](offline-images.md), reusing native byte assets and the existing authenticated public-source gateway. Full runtime/release qualification remains open; see [tasks.md](tasks.md) and [implementation-handoff.md](implementation-handoff.md) for delivered evidence and the next-thread entry point.
 
-## Document-owned reading progress
+## Document-owned reading position
 
-The implementation follows the [cleanup plan](data-model.md#reading-progress-cleanup-plan-implementation-deferred) across creation, native persistence, worker observation and rendering. Every creation writes numeric progress 0; attachment/retry preserve it. The reader worker computes progress once from viewport measurements. Native set merges preserve the furthest observation across independent offline replicas; resume location independently selects the latest interaction Date with a deterministic tie break. Preference operations contain settings only. DLF retains transaction and settlement ownership. Qualification is recorded in tasks.md.
+Follow the [November 30 owner decision](data-model.md#single-saved-reading-position-owner-decision-2026-11-30):
+one native scalar progress and one matching native JSON resume anchor, replaced
+together on save. Backward reading can decrease progress. Use native Jazz conflict
+resolution; remove observation sets, historical maxima, string codecs and custom
+position winner selection from schema, reader state and projections. Keep creation
+at 0/null, attachment/retry preservation, debounce, offline persistence, DLF
+transaction/settlement ownership and restoration without moving an open reader.
+Clipper data may be reset; no conversion or old-client compatibility is needed.
+The working branch implements this change. Replacement actor/native tests, all
+71 web scenarios and all 12 production offline scenarios pass; see the
+[cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md) for the current batch.
 
 ## Summary
 

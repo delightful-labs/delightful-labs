@@ -3,95 +3,85 @@ import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import { createReaderDomain } from '../../machines/storage/reader-domain.js'
-import { causalHeads } from '../../capture/causal.js'
 import {
 	readerChangeSchema,
-	readerHistorySchema,
-	sameReaderField,
 	readerDocumentStateSchema,
-	encodeReaderValue,
-	encodeResumeObservations,
-	resumeObservationsSchema
+	encodeResumePosition,
+	storedResumePositionSchema
 } from '../../reader/schema.js'
-import type { ReaderChange, ReaderOperation } from '../../reader/schema.js'
+import type { ReaderChange } from '../../reader/schema.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
 import { app } from './jazz.generated.js'
+import { nativePreferencesSchema, preferencesFromNative } from '../../reader/preferences.js'
 import type { ReaderCapability, ReaderStageSpawner } from '../../contracts/reader.js'
 const nativeReaderDocumentStateSchema = readerDocumentStateSchema.extend({
-	resumePosition: resumeObservationsSchema
+	resumePosition: storedResumePositionSchema
 })
 export function createReaderRecords(
 	db: Pick<Db, 'one' | 'all' | 'beginTransaction' | 'subscribe'>,
 	libraryId: string,
 	isCurrent: () => boolean
 ) {
-	const stage = (observed: ReaderOperation[]) =>
-		createDomainTransaction<ReaderChange>(
-			(spawn, input) =>
-				spawn(
-					createReaderDomain({
-						read: async (resource, input, operationId) => {
-							const draft = readerChangeSchema.parse(input)
-							const [library, document] = await Promise.allSettled([
-								resource.tx.one(app.libraries.where({ id: libraryId }), {
-									tier: ReadTier.LocalFirst
-								}),
-								resource.tx.one(
-									app.libraryDocuments.where({ id: draft.documentId ?? libraryId, libraryId }),
-									{ tier: ReadTier.LocalFirst }
-								)
-							])
-							if (library.status === 'rejected') throw library.reason
-							if (document.status === 'rejected') throw document.reason
-							return {
-								draft,
-								operationId,
-								library: library.value,
-								document: document.value,
-								parents: causalHeads(observed.filter((row) => sameReaderField(row, draft))).map(
-									(row) => row.id
-								)
-							}
-						},
-						updatePosition: (resource, { draft }) => {
-							if (draft.field !== 'position') throw new Error('Invalid position mutation')
-							const { progress, ...resumePosition } = draft.value
-							resource.tx.update(app.libraryDocuments, draft.documentId, {
-								readingProgress: progress,
-								resumePosition: encodeResumeObservations(resumePosition)
-							})
-						},
-						insertPreference: (resource, { draft, operationId, parents }) => {
-							if (draft.field === 'position') throw new Error('Invalid preference mutation')
-							resource.tx.insert(
-								app.readerOperations,
-								{
-									libraryId,
-									field: draft.field,
-									value: encodeReaderValue(draft),
-									parents: JSON.stringify(parents)
-								},
-								{ id: operationId }
+	const stage = createDomainTransaction<ReaderChange>(
+		(spawn, input) =>
+			spawn(
+				createReaderDomain({
+					read: async (resource, input) => {
+						const draft = readerChangeSchema.parse(input)
+						const [library, document] = await Promise.allSettled([
+							resource.tx.one(app.libraries.where({ id: libraryId }), {
+								tier: ReadTier.LocalFirst
+							}),
+							resource.tx.one(
+								app.libraryDocuments
+									.where({ id: draft.documentId ?? libraryId, libraryId })
+									.select('id'),
+								{ tier: ReadTier.LocalFirst }
 							)
-						},
-						receipt: transactionReceipt
-					}),
-					{ input }
-				),
-			transactionLifecycle(db, isCurrent)
-		)
+						])
+						if (library.status === 'rejected') throw library.reason
+						if (document.status === 'rejected') throw document.reason
+						return {
+							draft,
+							library: library.value,
+							document: document.value
+						}
+					},
+					updatePosition: (resource, { draft }) => {
+						if (draft.field !== 'position') throw new Error('Invalid position mutation')
+						const { progress, ...resumePosition } = draft.value
+						resource.tx.update(app.libraryDocuments, draft.documentId, {
+							readingProgress: progress,
+							resumePosition: encodeResumePosition(resumePosition)
+						})
+					},
+					updatePreference: (resource, { draft }) => {
+						if (draft.field === 'position') throw new Error('Invalid preference mutation')
+						const patch =
+							draft.field === 'theme'
+								? { readerTheme: draft.value }
+								: draft.field === 'font'
+									? { readerFont: draft.value }
+									: draft.field === 'size'
+										? { readerSize: draft.value }
+										: draft.field === 'spacing'
+											? { readerSpacing: draft.value }
+											: { readerWidth: draft.value }
+						resource.tx.update(app.libraries, libraryId, patch)
+					},
+					receipt: transactionReceipt
+				}),
+				{ input }
+			),
+		transactionLifecycle(db, isCurrent)
+	)
 
 	return {
 		stage,
 		capability: {
 			isCurrent,
-			spawnWrite: (
-				spawn: ReaderStageSpawner,
-				change: ReaderChange,
-				operationId: string,
-				observed: ReaderOperation[]
-			) => {
-				return spawn(stage(observed), {
+			spawnWrite: (spawn: ReaderStageSpawner, change: ReaderChange, operationId: string) => {
+				return spawn(stage, {
 					input: {
 						attempt: {
 							operationId,
@@ -120,17 +110,19 @@ export function createReaderRecords(
 					},
 					{ tier: ReadTier.LocalFirst }
 				),
-			subscribe: (next: (rows: ReaderOperation[]) => void, error: () => void) =>
+			subscribe: (next, error) =>
 				db.subscribe(
-					app.readerOperations.where({ libraryId }),
+					app.libraries
+						.where({ id: libraryId })
+						.select('readerTheme', 'readerFont', 'readerSize', 'readerSpacing', 'readerWidth'),
 					{
 						onUpdate: (rows) => {
-							const parsed = readerHistorySchema.safeParse(rows)
+							const parsed = nativePreferencesSchema.safeParse(rows[0])
 							if (!parsed.success) {
 								error()
 								return
 							}
-							next(parsed.data)
+							next(preferencesFromNative(parsed.data))
 						},
 						onError: error
 					},

@@ -1,3 +1,6 @@
+/** Fresh schema namespace: the owner approved resetting all Clipper data. */
+export const CLIPPER_ENVIRONMENT = 'clipper-native-1'
+
 import type { LibraryCapability } from './library.js'
 import type {
 	SessionRuntimeConnection,

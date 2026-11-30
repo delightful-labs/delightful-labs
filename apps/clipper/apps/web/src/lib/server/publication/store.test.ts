@@ -168,7 +168,7 @@ it('refuses foreign roots, attached Notes, wrong publishers, wrong owners and Tr
 		).outcome
 	).toBe('blocked')
 	await a.backend
-		.update(app.libraryDocuments, a.documentId, { status: 'trashed', previousStatus: 'inbox' })
+		.update(app.libraryDocuments, a.documentId, { status: 'inbox', trashed: true })
 		.wait({ tier: 'global' })
 	expect((await stage(a.store, requested(a))).outcome).toBe('blocked')
 	expect(await a.backend.all(app.publications.where({ libraryId: a.libraryId }))).toEqual([])

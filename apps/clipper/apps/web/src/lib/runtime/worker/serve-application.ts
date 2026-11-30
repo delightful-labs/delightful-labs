@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../contracts/account.js'
 import type { AccountCapabilities } from '../../contracts/account.js'
 import { imageUrlSchema } from '../../images/schema.js'
 import { bindWorkerConnectivity } from '../../offline/connectivity.js'
@@ -101,7 +102,7 @@ export function serveApplicationWorker(options: {
 		const accountStore = createClipperAccountStore({ serverUrl })
 		const input = options.account({
 			serverUrl,
-			env: 'clipper',
+			env: CLIPPER_ENVIRONMENT,
 			onNewerBuild: () => host?.send({ type: 'NEWER_BUILD', build: self.location.href }),
 			store: accountStore,
 			runtimeSources: { browserWorkerHost: broker }

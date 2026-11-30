@@ -5,7 +5,12 @@ import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
-import { readerHistorySchema, projectReaderState } from '../../reader/schema.js'
+import { projectReaderState } from '../../reader/schema.js'
+import {
+	nativePreferencesSchema,
+	preferencesFromNative,
+	defaultPreferences
+} from '../../reader/preferences.js'
 import type { ReaderChange, ReaderDocumentState, ReadingPosition } from '../../reader/schema.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
@@ -44,11 +49,8 @@ async function owner(name: string) {
 }
 async function change(account: Awaited<ReturnType<typeof owner>>, draft: ReaderChange) {
 	const operationId = crypto.randomUUID()
-	const observed = readerHistorySchema.parse(
-		await account.db.all(app.readerOperations.where({ libraryId: account.id }))
-	)
 	const result = await toPromise(
-		createActor(account.records.reader.stage(observed), {
+		createActor(account.records.reader.stage, {
 			input: {
 				attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
 			}
@@ -59,13 +61,13 @@ async function change(account: Awaited<ReturnType<typeof owner>>, draft: ReaderC
 	await result.settlement.workspace.global()
 	return operationId
 }
-it('persists independent reading fields and causally ordered positions with private immutable native history', async () => {
+it('updates one native preference field without creating history and retains document progress', async () => {
 	const a = await owner('reader-owner'),
 		b = await owner('reader-foreign')
-	const first = await change(a, { documentId: null, field: 'theme', value: 'dark' })
+	await change(a, { documentId: null, field: 'theme', value: 'dark' })
 	await change(a, { documentId: null, field: 'size', value: 24 })
 	await change(a, { documentId: null, field: 'theme', value: 'light' })
-	const pos = {
+	const pos: ReadingPosition = {
 		version: 1,
 		offset: 5,
 		quote: 'able',
@@ -73,59 +75,61 @@ it('persists independent reading fields and causally ordered positions with priv
 		suffix: ' content',
 		progress: 0.5,
 		interactedAt: new Date()
-	} satisfies ReadingPosition
+	}
 	await change(a, { documentId: a.documentId, field: 'position', value: pos })
-	const rows = await a.db.all(app.readerOperations.where({ libraryId: a.id }))
+	const row = nativePreferencesSchema.parse(await a.db.one(app.libraries.where({ id: a.id })))
+	expect(row).toEqual({
+		readerTheme: 'light',
+		readerFont: defaultPreferences.font,
+		readerSize: 24,
+		readerSpacing: defaultPreferences.spacing,
+		readerWidth: defaultPreferences.width
+	})
 	const observed = Promise.withResolvers<ReaderDocumentState[]>()
 	const release = a.records.reader.capability.subscribeDocuments(observed.resolve, () =>
 		observed.reject(new Error('Reading observation failed'))
 	)
-	let state: ReturnType<typeof projectReaderState>
 	try {
-		state = projectReaderState(readerHistorySchema.parse(rows), await observed.promise)
+		const state = projectReaderState(preferencesFromNative(row), await observed.promise)
+		expect(state.preferences).toEqual({ ...defaultPreferences, theme: 'light', size: 24 })
+		expect(state.positions[a.documentId]).toEqual(pos)
 	} finally {
 		release()
 	}
-	expect(state.preferences).toMatchObject({ theme: 'light', size: 24 })
-	expect(state.positions[a.documentId]).toEqual(pos)
-	expect(rows.find((row) => row.field === 'theme' && row.value === '"light"')?.parents).toBe(
-		JSON.stringify([first])
-	)
-	expect(await b.db.all(app.readerOperations.where({ libraryId: a.id }))).toEqual([])
+	expect(await b.db.one(app.libraries.where({ id: a.id }))).toBeNull()
 	await expect(
-		a.db.update(app.readerOperations, first, { value: '"system"' }).wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(a.db.delete(app.readerOperations, first).wait({ tier: 'global' })).rejects.toThrow(
-		/denied|rejected/i
-	)
-	await expect(
-		b.db
-			.insert(app.readerOperations, {
-				libraryId: b.id,
-
-				field: 'position',
-				value: JSON.stringify(pos),
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
-	await expect(
-		b.db
-			.insert(app.readerOperations, {
-				libraryId: a.id,
-
-				field: 'theme',
-				value: '"dark"',
-				parents: '[]'
-			})
-			.wait({ tier: 'global' })
-	).rejects.toThrow(/denied|rejected/i)
+		b.db.update(app.libraries, a.id, { readerSize: 30 }).wait({ tier: 'global' })
+	).rejects.toThrow()
 })
+
+it('enforces native preference bounds in the actual server policy', async () => {
+	const a = await owner('reader-preference-policy')
+	for (const patch of [
+		{ readerSize: 15 },
+		{ readerSize: 33 },
+		{ readerSpacing: 1.2 },
+		{ readerSpacing: 2.1 },
+		{ readerWidth: 39 },
+		{ readerWidth: 101 }
+	])
+		await expect(a.db.update(app.libraries, a.id, patch).wait({ tier: 'global' })).rejects.toThrow(
+			/denied|rejected/i
+		)
+	await a.db
+		.update(app.libraries, a.id, { readerSize: 16, readerSpacing: 1.3, readerWidth: 100 })
+		.wait({ tier: 'global' })
+	expect(await a.db.one(app.libraries.where({ id: a.id }))).toMatchObject({
+		readerSize: 16,
+		readerSpacing: 1.3,
+		readerWidth: 100
+	})
+})
+
 it('blocks missing reading parents and rejects invalid commands before staging any row', async () => {
 	const a = await owner('reader-missing'),
 		operationId = crypto.randomUUID()
 	const result = await toPromise(
-		createActor(a.records.reader.stage([]), {
+		createActor(a.records.reader.stage, {
 			input: {
 				attempt: {
 					operationId,
@@ -149,25 +153,19 @@ it('blocks missing reading parents and rejects invalid commands before staging a
 		}).start()
 	)
 	expect(result?.settlement.kind).not.toBe('locallyPersisted')
-	expect(await a.db.all(app.readerOperations.where({ libraryId: a.id }))).toEqual([])
 })
-it('rejects an invalid observed batch without publishing partial reading state', async () => {
-	const a = await owner('reader-invalid-observation'),
+it('observes native preference defaults and subsequent edits', async () => {
+	const a = await owner('reader-native-observation'),
 		next = vi.fn(),
 		error = vi.fn()
 	const dispose = a.records.reader.capability.subscribe(next, error)
-	await expect.poll(() => next.mock.calls.length).toBeGreaterThan(0)
-	const before = next.mock.calls.length
-	await a.db
-		.insert(app.readerOperations, {
-			libraryId: a.id,
-
-			field: 'size',
-			value: '"invalid"',
-			parents: '[]'
-		})
-		.wait({ tier: 'global' })
-	await expect.poll(() => error.mock.calls.length).toBeGreaterThan(0)
-	expect(next.mock.calls.length).toBe(before)
-	dispose()
+	try {
+		await expect.poll(() => next.mock.calls.length).toBeGreaterThan(0)
+		expect(next.mock.lastCall?.[0]).toEqual(defaultPreferences)
+		await change(a, { documentId: null, field: 'width', value: 88 })
+		await expect.poll(() => next.mock.lastCall?.[0]).toEqual({ ...defaultPreferences, width: 88 })
+		expect(error).not.toHaveBeenCalled()
+	} finally {
+		dispose()
+	}
 })

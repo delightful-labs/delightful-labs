@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../contracts/account.js'
 import { accountRegistryUrl } from 'jazz-tools'
 import { z } from 'zod'
 import { createIndexedDbAccountStore } from 'delightful-local-first/backend/jazz/account-store/indexeddb'
@@ -25,7 +26,7 @@ export function clipperAccountStoreBinding(input: ClipperAccountStoreConfigurati
 	}
 	return {
 		databaseName: 'delightful-clipper-account-selection',
-		key: JSON.stringify([registry, parsed.data.environment ?? 'clipper'])
+		key: JSON.stringify([registry, parsed.data.environment ?? CLIPPER_ENVIRONMENT])
 	}
 }
 

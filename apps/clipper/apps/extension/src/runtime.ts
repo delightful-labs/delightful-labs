@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../web/src/lib/contracts/account.js'
 import type { AccountCapabilities } from '../../web/src/lib/contracts/account.js'
 import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
 import {
@@ -32,7 +33,7 @@ async function command(message: unknown) {
 }
 const accountStore = createClipperAccountStore({ serverUrl: __CLIPPER_SERVER__ })
 const native = existingAccountInput(
-	{ serverUrl: __CLIPPER_SERVER__, env: 'clipper', store: accountStore },
+	{ serverUrl: __CLIPPER_SERVER__, env: CLIPPER_ENVIRONMENT, store: accountStore },
 	extensionLibrary
 )
 const session = createActor(createSessionRuntimeMachine<AccountCapabilities>(), {

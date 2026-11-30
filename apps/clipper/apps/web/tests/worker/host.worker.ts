@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../src/lib/contracts/account.js'
 /// <reference lib="webworker" />
 import { createActor, toPromise } from 'xstate'
 import { createLibraryRecords } from '../../src/lib/backend/jazz/records.js'
@@ -18,7 +19,7 @@ self.onmessage = async ({ data }) => {
 		const session = await createJazzClient({
 			client: () => import('jazz-tools/local-first'),
 			serverUrl: data.serverUrl,
-			env: 'clipper',
+			env: CLIPPER_ENVIRONMENT,
 			initial: 'device',
 			store,
 			runtimeSources: { ...jazzRuntimeSources, browserWorkerHost: brokerHost }

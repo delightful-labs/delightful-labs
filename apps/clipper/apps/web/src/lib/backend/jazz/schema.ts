@@ -1,10 +1,12 @@
+import { encodedResumePositionSchema } from '../../reader/schema.js'
+import { preferenceSchemas, defaultPreferences } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
 import { nativeRangeSchema } from '../../annotations/schema.js'
 import { publicationLifecycleSchema } from '../../annotations/publication.js'
 import { z } from 'zod'
 import { tables as authTables } from './auth-schema.js'
 import { captureSourceSchema } from '../../capture/article-schema.js'
-import { documentReadingStatusSchema, documentStatusSchema } from '../../capture/document-schema.js'
+import { documentReadingStatusSchema } from '../../capture/document-schema.js'
 
 function nativeEnumValues<Value extends string>(values: Value[]): [Value, ...Value[]] {
 	const [first, ...rest] = values
@@ -72,16 +74,6 @@ export const schema = s.defineSchema({
 		},
 		{ highlight: s.rel('highlights', 'highlightId') }
 	),
-	noteRevisions: s.table(
-		{
-			libraryId: s.uuid(),
-			noteId: s.uuid(),
-			text: s.string(),
-			parents: s.string(),
-			editedAt: s.string()
-		},
-		{ library: s.rel('libraries', 'libraryId'), note: s.rel('notes', 'noteId') }
-	),
 	articleImages: s.table(
 		{
 			libraryId: s.uuid(),
@@ -97,48 +89,27 @@ export const schema = s.defineSchema({
 			asset: s.rel('assets', 'assetId')
 		}
 	),
-	readerOperations: s.table(
-		{ libraryId: s.uuid(), field: s.string(), value: s.string(), parents: s.string() },
-		{ library: s.rel('libraries', 'libraryId') }
+	tags: s.table(
+		{ libraryId: s.uuid(), key: s.string(), name: s.string() },
+		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
 	),
-	tagOperations: s.table(
-		{
-			libraryId: s.uuid(),
-
-			documentId: s.uuid(),
-			key: s.string(),
-			name: s.string(),
-			assigned: s.boolean(),
-			parents: s.string()
-		},
+	documentTags: s.table(
+		{ libraryId: s.uuid(), documentId: s.uuid(), tagId: s.uuid(), assigned: s.boolean() },
 		{
 			library: s.rel('libraries', 'libraryId'),
-			document: s.rel('libraryDocuments', 'documentId')
-		}
-	),
-	organizationOperations: s.table(
-		{
-			libraryId: s.uuid(),
-
-			documentId: s.uuid(),
-			field: s.string(),
-			value: s.string(),
-			parents: s.string()
-		},
-		{
-			library: s.rel('libraries', 'libraryId'),
-			document: s.rel('libraryDocuments', 'documentId')
+			document: s.rel('libraryDocuments', 'documentId'),
+			tag: s.rel('tags', 'tagId')
 		}
 	),
 	libraryDocuments: s.table(
 		{
 			libraryId: s.uuid(),
 			sourceUrl: s.string().optional(),
-			readingProgress: s.array(s.string()).merge('g-set').transform('readingProgress', s.float()),
-			resumePosition: s.array(s.string()).merge('g-set'),
-			status: s.enum(...nativeEnumValues(documentStatusSchema.options)),
-			favorite: s.boolean(),
-			previousStatus: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).optional(),
+			readingProgress: s.float(),
+			resumePosition: s.json(encodedResumePositionSchema.nullable()).optional().default(null),
+			status: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).default('inbox'),
+			favorite: s.boolean().default(false),
+			trashed: s.boolean().default(false),
 			attachmentId: s.uuid().optional()
 		},
 		{
@@ -192,7 +163,19 @@ export const schema = s.defineSchema({
 		}
 	),
 	libraries: s.table(
-		{ ownerId: s.uuid(), bootstrapVersion: s.string() },
+		{
+			ownerId: s.uuid(),
+			bootstrapVersion: s.string(),
+			readerTheme: s
+				.enum(...nativeEnumValues(preferenceSchemas.theme.options))
+				.default(defaultPreferences.theme),
+			readerFont: s
+				.enum(...nativeEnumValues(preferenceSchemas.font.options))
+				.default(defaultPreferences.font),
+			readerSize: s.int().default(defaultPreferences.size),
+			readerSpacing: s.float().default(defaultPreferences.spacing),
+			readerWidth: s.int().default(defaultPreferences.width)
+		},
 		{ publications: s.reverse('publications', 'library') }
 	),
 	storageOperations: s.table(
