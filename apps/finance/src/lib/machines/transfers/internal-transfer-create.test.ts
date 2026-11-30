@@ -88,7 +88,7 @@ function fixture(
 		return { id: options?.id ?? '' } as never
 	})
 	const rollback = vi.spyOn(tx, 'rollback').mockResolvedValue(true)
-	const wait = vi.fn(async () => undefined)
+	const wait = vi.fn(async (): Promise<void> => {})
 	const commit = vi.fn(() => ({ txId: Promise.resolve('paired-create-transaction'), wait }))
 	const beginTransaction = vi.fn(() => ({
 		one: tx.one.bind(tx),
@@ -231,4 +231,40 @@ describe('internal transfer create machine', () => {
 		expect(done.output).toMatchObject({ outcome: 'incompatible', settlement: 'notStarted' })
 		expect(f.inserted).toHaveLength(0)
 	})
+})
+
+it('drains local persistence after the create tracking callback throws', async () => {
+	const f = fixture(),
+		local = Promise.withResolvers<void>(),
+		error = new Error('tracking callback failed')
+	f.trackWrite.mockImplementation(() => {
+		throw error
+	})
+	f.wait.mockImplementation(() => local.promise)
+	await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+	expect(f.actor.getSnapshot().status).toBe('active')
+	f.actor.send({ type: 'SHUTDOWN' })
+	local.resolve()
+	const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+	expect(done.output).toEqual({ outcome: 'unavailable', settlement: 'locallyPersisted', error })
+	expect(f.commit).toHaveBeenCalledOnce()
+	expect(f.rollback).not.toHaveBeenCalled()
+})
+
+it('drains every selected create snapshot read before rolling back a rejected peer', async () => {
+	const f = fixture(),
+		pending = Promise.withResolvers<unknown[]>(),
+		error = new Error('membership read failed')
+	f.one.mockReset().mockRejectedValueOnce(error).mockResolvedValue(null)
+	f.all.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValue([])
+	await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(2))
+	expect(f.one).toHaveBeenCalledTimes(3)
+	expect(f.actor.getSnapshot().status).toBe('active')
+	expect(f.rollback).not.toHaveBeenCalled()
+	pending.resolve([])
+	const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+	expect(done.output).toMatchObject({ outcome: 'unavailable', settlement: 'notStarted', error })
+	expect(f.rollback).toHaveBeenCalledOnce()
+	expect(f.commit).not.toHaveBeenCalled()
+	expect(f.inserted).toEqual([])
 })

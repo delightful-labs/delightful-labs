@@ -1,0 +1,107 @@
+{
+  "completedAt": "2026-11-26",
+  "node": "24.22.2",
+  "pnpm": "10.28.0",
+  "jazz": "2.0.0-beta.1",
+  "xstate": "6.0.0-beta.1",
+  "baselineRevision": "7c1764885908de09e4ccac95002a934a142a4160",
+  "branch": "feat/clipper-indexeddb-account-store",
+  "uncommitted": true,
+  "changedSourceFingerprintSha256": "1ab9368c475bc68ee4cf3cd8c859942dfffdb0035a1c0728483e22ddd2ee1847",
+  "fingerprintMethod": "Sorted changed/new apps/packages files and pnpm-lock.yaml, excluding Markdown; path + NUL + bytes (or <deleted>) + NUL; base revision supplies unchanged files.",
+  "ui": {
+    "commands": [
+      "pnpm lint",
+      "pnpm check",
+      "pnpm test:unit --run",
+      "pnpm build",
+      "pnpm exec playwright test",
+      "pnpm test:storybook"
+    ],
+    "unitModelPassed": 131,
+    "nativeBrowserPassed": 35,
+    "storybookPassed": 195,
+    "existingPlatformSkips": 13
+  },
+  "localFirst": {
+    "commands": ["pnpm verify"],
+    "unitModelPassed": 1405,
+    "indexedDbBrowserPassed": 60,
+    "packedConsumers": "passed",
+    "storyBookBuild": "passed"
+  },
+  "finance": {
+    "commands": [
+      "pnpm format:check",
+      "pnpm check",
+      "pnpm check:tests",
+      "pnpm check:e2e",
+      "pnpm test:unit --run",
+      "pnpm test:worker-bindings",
+      "pnpm jazz:check",
+      "FINANCE_E2E_PREBUILT=true FINANCE_E2E_PORT=5190 pnpm test:e2e",
+      "FINANCE_E2E_PORT=5192 pnpm exec playwright test tests/transaction-polish.e2e.ts tests/features/workspace-alpha59-restore.e2e.ts --max-failures=1",
+      "FINANCE_E2E_PORT=5192 pnpm exec playwright test --config tests/config/playwright.form-presentation.config.ts",
+      "FINANCE_PREVIEW=true FINANCE_EPHEMERAL_JAZZ=true PUBLIC_JAZZ_SERVER_URL=same-origin pnpm build",
+      "FINANCE_EPHEMERAL_JAZZ=true PUBLIC_JAZZ_SERVER_URL=same-origin pnpm test:pwa",
+      "FINANCE_EPHEMERAL_JAZZ=true pnpm test:startup"
+    ],
+    "unitNativePassed": 1932,
+    "workerBindingPassed": 69,
+    "broadCampaign": {
+      "passed": 268,
+      "failed": 3,
+      "reason": "Nameless profile fixture used a now-invalid empty string; two historical target-name expectations omitted intentional normalization."
+    },
+    "correctedAffectedCampaignPassed": 10,
+    "uniqueApplicationScenariosQualified": 271,
+    "presentationPassed": 9,
+    "pwaColdStartWorkerPassed": 19,
+    "startupPassed": 7,
+    "qualificationNote": "Aggregate scenario qualification, not a second single all-green broad run. All three failures passed after explicit fixture/expectation corrections; product source was unchanged."
+  },
+  "clipper": {
+    "commands": [
+      "pnpm verify",
+      "pnpm test:e2e",
+      "pnpm test:worker",
+      "pnpm test:extension",
+      "pnpm test:fake-data",
+      "pnpm test:offline"
+    ],
+    "unitNativePassed": 1031,
+    "componentPassed": 34,
+    "packedExports": 22,
+    "webPassed": 71,
+    "workerBrowserPassed": 32,
+    "nativeHandoverPassed": 6,
+    "extensionPassed": 12,
+    "fakeDataPassed": 2,
+    "productionOfflinePassed": 12,
+    "knownBaselineLimitation": "Intermittent note remove/re-add save failure, already reproduced on main; initial campaign observed it, fresh targeted/four-case and final uninstrumented full campaign passed. No claim of root-cause repair or assertion relaxation."
+  },
+  "workspace": {
+    "commands": [
+      "pnpm build:libraries",
+      "pnpm monorepo:check-links",
+      "pnpm monorepo:check-guidance",
+      "pnpm monorepo:test-tooling",
+      "git diff --check"
+    ],
+    "toolingPassed": 23,
+    "guidanceContexts": 6,
+    "protectedListenerPids": {
+      "5173": 84804,
+      "5186": 86721,
+      "5188": 8023
+    }
+  },
+  "scope": {
+    "publicationOrDeployment": false,
+    "newThirdPartyDependencies": false,
+    "destructiveDataCutover": false,
+    "legacyArchiveFixturesModified": false,
+    "temporaryAnnotationDiagnosticsRemain": false
+  },
+  "logs": "Per-command raw logs are in /private/tmp/overnight-*.log in the review environment; this record and the combined review retain portable summaries."
+}

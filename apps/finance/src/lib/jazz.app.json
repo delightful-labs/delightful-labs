@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "d5d73598201427c7e6c77115fb5c6d2a646ebf829c3ee45efba7fb8e9c35ce7d"
+    "sha256": "6385531c54ad6fb0ec34c6aafd313b1b2d46bb31969aea2d99e651ed31cc5e88"
   },
   "tables": {
     "accountMemberships": {
@@ -103,7 +103,7 @@
     "categories": {
       "columns": {
         "organizationId": "uuid",
-        "name": "string",
+        "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["expense", "income"] },
         "isSystem": "boolean",
         "archivedAt": "timestamp?"
@@ -202,9 +202,9 @@
     },
     "organizations": {
       "columns": {
-        "name": "string",
+        "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["personal", "business"] },
-        "defaultCurrency": "string",
+        "defaultCurrency": { "type": "string", "transform": "accountCurrency" },
         "ownerId": "uuid",
         "restoreOperationId": "uuid?"
       },
@@ -225,8 +225,8 @@
       "columns": {
         "userId": "uuid",
         "initialWorkspaceId": "uuid?",
-        "displayName": "string?",
-        "avatarData": "bytes?",
+        "displayName": { "type": "string", "optional": true, "transform": "entityName" },
+        "avatarData": { "type": "bytes", "optional": true, "transform": "profileAvatar" },
         "avatarMimeType": { "enum": ["image/png", "image/jpeg", "image/webp"], "optional": true }
       },
       "relations": { "memberships": { "reverse": "organizationMembers", "relation": "profile" } }
@@ -349,7 +349,7 @@
     "tags": {
       "columns": {
         "organizationId": "uuid",
-        "name": "string",
+        "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["expense", "income"] },
         "categoryId": "uuid?",
         "archivedAt": "timestamp?"
@@ -721,7 +721,9 @@
     "checkNumber": { "stored": "string", "view": "string" },
     "currency": { "stored": "string", "view": "string" },
     "dateOnly": { "stored": "string", "view": "string" },
+    "entityName": { "stored": "string", "view": "string" },
     "externalId": { "stored": "string", "view": "string" },
+    "profileAvatar": { "stored": "bytes", "view": "bytes" },
     "syncCount": { "stored": "int", "view": "int" }
   }
 }

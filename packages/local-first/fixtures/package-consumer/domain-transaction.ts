@@ -83,3 +83,58 @@ if (
 	resource.writes.join() !== 'consumer'
 )
 	throw new Error('Public domain transaction failed')
+
+const metadataError = new Error('Packed observer metadata failure')
+const observer = setup({
+	schemas: {
+		input: types<{ write: object }>(),
+		output:
+			types<import('delightful-local-first/transactions/contracts').TransactionWriteObservation>(),
+		events: { CANCEL: types(), SHUTDOWN: types() }
+	}
+}).createMachine({
+	initial: 'done',
+	output: () => ({
+		tracking: { kind: 'failed', error: metadataError },
+		settlement: { kind: 'locallyPersisted' }
+	}),
+	states: { done: { type: 'final' } }
+})
+let fallbackCalls = 0
+const observedResource: Resource = { writes: [] }
+const observed = createActor(
+	createDomainTransaction<Draft, Resource, object, Receipt>(
+		(spawn, input) => spawn(domain, { input }),
+		{
+			open: () => observedResource,
+			commit: () => ({}),
+			persistLocal: () => {
+				fallbackCalls += 1
+			},
+			rollback: () => true,
+			retainDetached: () => {
+				throw new Error('Unexpected observer custody')
+			}
+		},
+		{ observeWrite: (spawn, input) => spawn(observer, { input }) }
+	),
+	{
+		input: {
+			attempt: {
+				operationId: 'observer-operation',
+				workspaceId: 'workspace',
+				membershipId: 'membership',
+				draft: { name: 'observed' }
+			}
+		}
+	}
+).start()
+const observedResult = await toPromise(observed)
+if (
+	observedResult.outcome !== 'succeeded' ||
+	observedResult.settlement.kind !== 'locallyPersisted' ||
+	observedResult.observation?.error !== metadataError ||
+	fallbackCalls !== 0 ||
+	observedResource.writes.join() !== 'observed'
+)
+	throw new Error('Public owned write observation failed')

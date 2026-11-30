@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte'
 	import { m } from '#lib/paraglide/messages.js'
-	import { todayDateOnly } from '#lib/domain/date-only.js'
+	import { dateOnlyRange } from '#lib/domain/date-only.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import DateRangeFilter from './DateRangeFilter.svelte'
 	import { Heading, InputText, Select } from 'delightful-ui'
@@ -42,9 +42,7 @@
 				end={value.end}
 				{onchange}
 				onpreset={(days) => {
-					const date = new Date()
-					date.setDate(date.getDate() - (days - 1))
-					onchange({ start: todayDateOnly(date), end: todayDateOnly() })
+					onchange(dateOnlyRange(days))
 				}}
 			/>
 			<Select

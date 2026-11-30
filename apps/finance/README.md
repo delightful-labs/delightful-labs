@@ -12,11 +12,11 @@ The `Conventional PR title` GitHub Actions check validates titles when a PR is o
 
 ## Development
 
-Use Node 24 and pnpm 10.22.0. `pnpm check` checks application and service-worker types;
+Use Node 24.22.2 and pnpm 10.28.0. `pnpm check` checks application and service-worker types;
 `pnpm build` produces the production app and native service worker.
 
 `pnpm dev` serves the app at `http://localhost:5173`, binding to the network, and serves Jazz at
-`/jazz` on that same origin. Its alpha.60 SQLite store is `.jazz/alpha60/finance`. An occupied
+`/jazz` on that same origin. The current Jazz 2.0.0-beta.1 runtime retains the qualified SQLite path `.jazz/alpha60/finance`. An occupied
 port causes startup to fail. Keep the same browser profile and hostname: `localhost` and
 `127.0.0.1` have separate browser storage.
 
@@ -186,7 +186,6 @@ Failure screenshots and a machine-readable duration report are written to `test-
 CI also retains failure traces. For local traces, pass `--trace retain-on-failure`; local
 development runs leave tracing off by default. Override concurrency with `--workers`. Use `pnpm test:pwa`, `pnpm test:startup`, and the CI feature-flag
 matrix for the separate production and flag-dependent environments.
-
 
 The general browser CI projects share one immutable `vite.e2e.config.ts` build
 per commit. `FINANCE_E2E_PREBUILT=true` selects preview-only startup after that

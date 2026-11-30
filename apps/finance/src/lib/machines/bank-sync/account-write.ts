@@ -3,7 +3,10 @@ import { app } from '#lib/queries.js'
 import type { appAccountSchema } from '#lib/validation/accounts.js'
 import { createAuthorizationMachine } from './authorization.js'
 import { required } from './identity.js'
-import { accountWriteTransaction, type MappingInterruption } from './account-write-transaction.js'
+import {
+	createAccountWriteTransaction,
+	type MappingInterruption
+} from './account-write-transaction.js'
 import {
 	credentialAuthorization,
 	type Dependencies,
@@ -58,7 +61,7 @@ export function createAccountWriteMachine(dependencies: Dependencies) {
 			run: async (_: { input: AccountWrite }): Promise<string> => crypto.randomUUID()
 		}),
 		authorize: createAuthorizationMachine(dependencies),
-		transaction: accountWriteTransaction
+		transaction: createAccountWriteTransaction(db)
 	}
 	const events0 = {
 		WRITE: types<EventPayload<{ type: 'WRITE' } | MappingInterruption, 'WRITE'>>(),
@@ -284,7 +287,6 @@ export function createAccountWriteMachine(dependencies: Dependencies) {
 					id: 'transaction',
 					src: 'transaction',
 					input: ({ context }) => ({
-						db,
 						request: context.request,
 						linkId: required(context.linkId)
 					}),

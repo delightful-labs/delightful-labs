@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte'
+	import { objectUrl } from '../../native/object-url.svelte.js'
+	import Icon from '../Icon.svelte'
 	import Button from '../Button.svelte'
 	import Dialog from '../Dialog.svelte'
 	import ImageIcon from 'tdesign-icons-svg/src/image.svg?component'
@@ -44,7 +46,8 @@
 		onpreviewerror?: (url: string) => void
 	} = $props()
 	let open = $state(false)
-	let localPreview = $state<string>()
+	const ownedPreview = objectUrl(() => file)
+	const localPreview = $derived(ownedPreview())
 	let failedLocalPreview = $state<string>()
 	const imageUrl = $derived(localPreview ?? preview)
 	const imageFailed = $derived(
@@ -53,13 +56,6 @@
 	function close() {
 		open = false
 	}
-	$effect(() => {
-		const url = file ? URL.createObjectURL(file) : undefined
-		localPreview = url
-		return () => {
-			if (url) URL.revokeObjectURL(url)
-		}
-	})
 </script>
 
 {#snippet image(large = false)}
@@ -83,7 +79,7 @@
 		{#if imageState?.status === 'uploading'}
 			<LoadingSpinner text={imageState.label ?? name} />
 		{:else if imageState?.status === 'error' || imageFailed}
-			<ImageIcon width="24" height="24" aria-hidden="true" />
+			<Icon icon={ImageIcon} width="24" height="24" />
 			<span role="alert">{imageState?.label ?? name}</span>
 		{:else if imageUrl}
 			{@render image()}

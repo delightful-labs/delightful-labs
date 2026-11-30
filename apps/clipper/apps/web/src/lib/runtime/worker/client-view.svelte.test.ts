@@ -70,7 +70,7 @@ function fixture() {
 	})
 	cleanups.push(() => {
 		app.close()
-		worker.onmessage?.({ data: { type: 'CLOSED' } })
+		worker.onmessage?.(new MessageEvent('message', { data: { type: 'CLOSED' } }))
 	})
 	const initial = render()
 	const binding = app.library(initial)
@@ -138,9 +138,11 @@ it('renders receipt-based suppression until the actual client receives its recei
 	expect(value()).toBe('false')
 	const message = commandSchema.parse(f.worker.postMessage.mock.lastCall?.[0])
 	if (message.type !== 'LIBRARY') throw new Error('Missing library command')
-	f.worker.onmessage?.({
-		data: { type: 'RECEIVED', scope: f.initial.scope, requestId: message.requestId }
-	})
+	f.worker.onmessage?.(
+		new MessageEvent('message', {
+			data: { type: 'RECEIVED', scope: f.initial.scope, requestId: message.requestId }
+		})
+	)
 	flushSync()
 	expect(value()).toBe('true')
 	await mounted.detach()
@@ -180,7 +182,7 @@ it('isolates A → B → A mounts and leaves shutdown with the application owner
 	await current.detach()
 	f.app.close()
 	expect(f.worker.terminate).not.toHaveBeenCalled()
-	f.worker.onmessage?.({ data: { type: 'CLOSED' } })
+	f.worker.onmessage?.(new MessageEvent('message', { data: { type: 'CLOSED' } }))
 	expect(f.worker.terminate).toHaveBeenCalledTimes(1)
 })
 
@@ -235,9 +237,11 @@ it('hands pending annotations from scoped transport receipts to worker durabilit
 	})
 	const message = commandSchema.parse(f.worker.postMessage.mock.lastCall?.[0])
 	if (message.type !== 'LIBRARY') throw new Error('Missing annotation command')
-	f.worker.onmessage?.({
-		data: { type: 'RECEIVED', scope: f.initial.scope, requestId: message.requestId }
-	})
+	f.worker.onmessage?.(
+		new MessageEvent('message', {
+			data: { type: 'RECEIVED', scope: f.initial.scope, requestId: message.requestId }
+		})
+	)
 	expect(f.client.getView().view.annotations.pending).toBe(true)
 	expect(f.client.getView().view.annotations.message?.text).toBe('Saving')
 	f.binding.update(initial)
@@ -260,9 +264,11 @@ it('replays pending admission and receipt changes that occurred with no rendered
 	expect(pending).toHaveBeenCalledOnce()
 	expect(pending.mock.lastCall?.[0].view.canOrganize).toBe(false)
 	waiting.unsubscribe()
-	f.worker.onmessage?.({
-		data: { type: 'RECEIVED', scope: f.initial.scope, requestId: received.requestId }
-	})
+	f.worker.onmessage?.(
+		new MessageEvent('message', {
+			data: { type: 'RECEIVED', scope: f.initial.scope, requestId: received.requestId }
+		})
+	)
 	const settled = vi.fn<(value: LibraryRender) => void>()
 	const resumed = f.client.subscribe(settled)
 	expect(settled).toHaveBeenCalledOnce()

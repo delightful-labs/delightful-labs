@@ -18,7 +18,7 @@
 		"format": "oxfmt .",
 		"format:check": "oxfmt --check .",
 		"verify:vendor": "node tooling/verify-vendor.mjs --installed",
-		"verify": "pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm test:unit && pnpm build",
+		"verify": "pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm check:shared-exports && pnpm test:unit && pnpm build",
 		"test:unit": "pnpm --filter @delightful-clipper/web build:parser-worker:dev && vitest run && pnpm test:components",
 		"test:components": "vitest run --config apps/web/vitest.components.config.ts",
 		"test:e2e": "node tooling/test-browser.mjs",
@@ -28,7 +28,8 @@
 		"test:extension": "node --experimental-strip-types apps/extension/tooling/test-build.ts && playwright test --config playwright.extension.config.ts",
 		"test:worker": "playwright test --config playwright.worker.config.ts && pnpm test:handover",
 		"test:handover": "pnpm --filter @delightful-clipper/web exec vitest run --config vitest.handover.config.ts",
-		"test:fake-data": "playwright test --config playwright.fake-data.config.ts"
+		"test:fake-data": "playwright test --config playwright.fake-data.config.ts",
+		"check:shared-exports": "node --experimental-strip-types apps/web/tooling/check-shared-exports.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.64.0",

@@ -1,3 +1,9 @@
+import { createApplicationWorkerHost } from 'delightful-local-first/worker/application-host/workflow'
+import type {
+	ApplicationHostCustody,
+	ApplicationHostAcquisition,
+	ApplicationWorkerHostInput
+} from 'delightful-local-first/worker/application-host/contracts'
 import { writable } from 'svelte/store'
 import { reloadWindowForJazzBuild } from 'delightful-local-first/backend/jazz/worker-broker'
 import { readingProgressSchema } from '../../reader/schema.js'
@@ -5,7 +11,7 @@ import { REALM_CLOSE_POLICY } from './close-policy.js'
 import type { WorkerCloseIssue } from './close-policy.js'
 import type { SimulatedClock } from 'xstate'
 import type { EventPayload } from '../../machines/events.js'
-import { types, createActor, createCallbackLogic, setup } from 'xstate'
+import { types, createActor, setup } from 'xstate'
 
 import { serveBrokerHost } from './broker-channel.js'
 import { serveReaderSurface } from '../../reader/surface-host.js'
@@ -24,7 +30,10 @@ export type WorkerReply =
 	| { type: 'FAILED'; issue?: WorkerCloseIssue }
 	| { type: 'RECOVERY'; scope: string; view: RecoveryPhraseView; available: boolean }
 export type Input = {
-	createWorker?: () => { worker: Worker; release: () => void }
+	createWorker?: (acquisition: ApplicationHostAcquisition) => {
+		worker: Worker
+		release: () => void
+	}
 	appId: string
 	serverUrl: string
 	publish: (view: RuntimeView) => void
@@ -40,96 +49,99 @@ type Event =
 	| { type: 'UI_DETACHED' }
 	| { type: 'SHUTDOWN' | 'CLOSED' }
 	| { type: 'FAILED'; issue?: WorkerCloseIssue }
-const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }) => {
-	const native = input.createWorker?.()
-	const worker =
-		native?.worker ??
-		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
-	const broker = new MessageChannel(),
-		brokerControl = new MessageChannel()
-	const brokerScope = crypto.randomUUID()
-	const releaseBroker = serveBrokerHost(broker.port1, brokerControl.port1, brokerScope, {
-		origin: window.location.origin,
-		storage: {
-			getItem: (key) => localStorage.getItem(key),
-			setItem: (key, value) => localStorage.setItem(key, value)
+type ClientInput = Input & { retainDetached: (receipt: ApplicationHostCustody) => void }
+const resource = createApplicationWorkerHost<RuntimeCommand, WorkerReply>()
+function nativeHost(
+	input: ClientInput,
+	report: (event: Event) => void
+): ApplicationWorkerHostInput<RuntimeCommand, WorkerReply> {
+	return {
+		open: (acquisition) =>
+			input.createWorker?.(acquisition) ?? {
+				worker: new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
+			},
+		configure: ({ channel, own, post }) => {
+			const broker = channel(),
+				brokerControl = channel(),
+				brokerScope = crypto.randomUUID()
+			const releaseBroker = serveBrokerHost(broker.port1, brokerControl.port1, brokerScope, {
+				origin: window.location.origin,
+				storage: {
+					getItem: (key) => localStorage.getItem(key),
+					setItem: (key, value) => localStorage.setItem(key, value)
+				},
+				open: (url, name) => new SharedWorker(url, { type: 'module', name })
+			})
+			own(releaseBroker)
+			const connectivity = () => post({ type: 'CONNECTIVITY', online: navigator.onLine })
+			window.addEventListener('online', connectivity)
+			own(() => window.removeEventListener('online', connectivity))
+			window.addEventListener('offline', connectivity)
+			own(() => window.removeEventListener('offline', connectivity))
+			return {
+				message: {
+					type: 'INITIALIZE',
+					callbackAttempt: new URL(window.location.href).searchParams.get('atproto_attempt'),
+					online: navigator.onLine,
+					appId: input.appId,
+					serverUrl: input.serverUrl,
+					broker: broker.port2,
+					brokerControl: brokerControl.port2,
+					brokerScope
+				},
+				transfers: [broker.port2, brokerControl.port2]
+			}
 		},
-		open: (url, name) => new SharedWorker(url, { type: 'module', name })
-	})
-	const connectivity = () => worker.postMessage({ type: 'CONNECTIVITY', online: navigator.onLine })
-	window.addEventListener('online', connectivity)
-	window.addEventListener('offline', connectivity)
-	let recoveryAttached = true
-	worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-		if (data.type === 'RELOAD') {
-			if (reloadWindowForJazzBuild(data.build)) sendBack({ type: 'CLOSED' })
-			else sendBack({ type: 'FAILED' })
-			return
-		}
-		switch (data.type) {
-			case 'RECEIVED':
-				sendBack({ type: 'RECEIVED', requestId: data.requestId })
-				break
-			case 'VIEW':
-				sendBack({ type: 'VIEW', view: data })
-				break
-			case 'RECOVERY':
-				if (recoveryAttached) input.recovery(data.view, data.available, data.scope)
-				break
-			case 'AUTH_RETURNED': {
+		classify: ({ data }) =>
+			data.type === 'CLOSED'
+				? { kind: 'closed' }
+				: data.type === 'NAVIGATE' || data.type === 'RELOAD'
+					? { kind: 'control' }
+					: { kind: 'message' },
+		message: ({ data }) => {
+			if (data.type === 'RELOAD') {
+				if (reloadWindowForJazzBuild(data.build)) return { kind: 'closed' }
+				report({ type: 'FAILED' })
+				return
+			}
+			if (data.type === 'RECEIVED') {
+				report({ type: 'RECEIVED', requestId: data.requestId })
+				return
+			}
+			if (data.type === 'VIEW') {
+				report({ type: 'VIEW', view: data })
+				return
+			}
+			if (data.type === 'RECOVERY') {
+				input.recovery(data.view, data.available, data.scope)
+				return
+			}
+			if (data.type === 'AUTH_RETURNED') {
 				const url = new URL(window.location.href)
 				url.searchParams.delete('atproto_attempt')
 				window.history.replaceState(window.history.state, '', url)
-				break
+				return
 			}
-			case 'NAVIGATE':
+			if (data.type === 'NAVIGATE') {
 				window.location.assign(data.url)
-				sendBack({ type: 'CLOSED' })
-				break
-			case 'CLOSED':
-				sendBack({ type: 'CLOSED' })
-				break
-			case 'FAILED':
-				sendBack({ type: 'FAILED', ...(data.issue ? { issue: data.issue } : {}) })
-		}
-	}
-	worker.onerror = () => sendBack({ type: 'FAILED' })
-	worker.onmessageerror = () => sendBack({ type: 'FAILED' })
-	receive((event) => {
-		if (event.type === 'SEND') worker.postMessage(event.message, event.transfers ?? [])
-		if (event.type === 'UI_DETACHED') recoveryAttached = false
-		if (event.type === 'SHUTDOWN') {
-			recoveryAttached = false
-			worker.postMessage({ type: 'SHUTDOWN' })
-		}
-	})
-	worker.postMessage(
-		{
-			type: 'INITIALIZE',
-			callbackAttempt: new URL(window.location.href).searchParams.get('atproto_attempt'),
-			online: navigator.onLine,
-			appId: input.appId,
-			serverUrl: input.serverUrl,
-			broker: broker.port2,
-			brokerControl: brokerControl.port2,
-			brokerScope
+				return { kind: 'closed' }
+			}
+			if (data.type === 'FAILED')
+				report({ type: 'FAILED', ...(data.issue ? { issue: data.issue } : {}) })
 		},
-		[broker.port2, brokerControl.port2]
-	)
-	return () => {
-		window.removeEventListener('online', connectivity)
-		window.removeEventListener('offline', connectivity)
-		worker.onmessage = null
-		worker.onerror = null
-		worker.onmessageerror = null
-		releaseBroker()
-		worker.terminate()
-		native?.release()
+		postClose: (worker) => worker.postMessage({ type: 'SHUTDOWN' }),
+		failed: (reason) =>
+			report({
+				type: 'FAILED',
+				...(reason === 'release' ? { issue: { stage: 'realm', reason: 'failed' } } : {})
+			}),
+		closed: () => report({ type: 'CLOSED' }),
+		retainDetached: input.retainDetached
 	}
-})
+}
 /** UI-native transport lifetime only. It never retries commands or terminates a
  * worker before the domain owner acknowledges that all issued work has drained. */
-type ClientContext = Input & {
+type ClientContext = ClientInput & {
 	pending: string[]
 	annotationPending: { id: string; scope: string }[]
 }
@@ -145,7 +157,7 @@ const clientMachine = setup({
 			CLOSED: types<EventPayload<Event, 'CLOSED'>>(),
 			FAILED: types<EventPayload<Event, 'FAILED'>>()
 		},
-		input: types<Input>(),
+		input: types<ClientInput>(),
 		tags: types<string>(),
 		children: { resource: types<import('xstate').ActorRefFrom<typeof resource>>() }
 	},
@@ -157,7 +169,9 @@ const clientMachine = setup({
 	invoke: {
 		id: 'resource',
 		src: 'resource',
-		input: ({ context }: { context: ClientContext }) => context
+		input: ({ context, self }) => nativeHost(context, (event) => self.send(event)),
+		onDone: ({ event }) =>
+			event.output.outcome === 'unavailable' ? { target: '.unavailable' } : undefined
 	},
 	states: {
 		attached: {
@@ -233,7 +247,7 @@ const clientMachine = setup({
 		},
 		failed: {
 			entry: (args, enq) => {
-				enq.sendTo('resource', { type: 'UI_DETACHED' })
+				enq.sendTo('resource', { type: 'DETACH' })
 			},
 			on: {
 				CLOSED: { target: 'closed' },
@@ -243,6 +257,7 @@ const clientMachine = setup({
 				}
 			}
 		},
+		unavailable: { on: { SHUTDOWN: { target: 'closed' } } },
 		closed: { type: 'final' }
 	}
 })
@@ -257,8 +272,14 @@ export type LibraryClient = {
 	attach: (elements: ViewportElements, documentId: string) => () => void
 }
 export function openApplicationClient(input: Input) {
+	const custody = new Set<ApplicationHostCustody>()
 	const actor = createActor(clientMachine, {
-		input,
+		input: {
+			...input,
+			retainDetached: (receipt) => {
+				custody.add(receipt)
+			}
+		},
 		...(input.clock ? { clock: input.clock } : {})
 	}).start()
 	const post = (message: RuntimeCommand, transfers?: Transferable[]) => {

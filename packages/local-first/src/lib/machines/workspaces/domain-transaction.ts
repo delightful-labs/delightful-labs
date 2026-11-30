@@ -9,6 +9,9 @@ import type {
 } from '../../contracts/workspace-creation.js'
 import type {
 	DomainTransactionLifecycle,
+	DomainTransactionResult,
+	TransactionWriteObservation,
+	TransactionWriteObserverChild,
 	TransactionDomainChild,
 	DomainTransactionOptions,
 	TransactionDomainSpawner
@@ -21,14 +24,16 @@ type ReadRequest<Resource> = {
 	reply: Reply<WorkspaceCreationAssessment>
 }
 type StageRequest<Receipt> = { type: 'STAGE'; reply: Reply<Receipt> }
+type ObserveRequest<Write> = { type: 'OBSERVE_WRITE'; write: Write; reply: Reply<void> }
 type Prepared = { type: 'PREPARED'; assessment: WorkspaceCreationAssessment }
-type Event<Resource, Receipt> =
+type Event<Resource, Receipt, Write> =
+	| ObserveRequest<Write>
 	| ReadRequest<Resource>
 	| StageRequest<Receipt>
 	| Prepared
 	| { type: 'CANCEL' | 'SHUTDOWN' }
-type TransactionPort<Resource, Receipt> = {
-	send: (event: ReadRequest<Resource> | StageRequest<Receipt>) => void
+type TransactionPort<Resource, Receipt, Write = never> = {
+	send: (event: ReadRequest<Resource> | StageRequest<Receipt> | ObserveRequest<Write>) => void
 }
 function required<Value>(value: Value | undefined): Value {
 	if (value === undefined) throw new Error('Missing transaction domain resource')
@@ -52,6 +57,15 @@ function requestStage<Receipt>(owner: { send: (event: StageRequest<Receipt>) => 
 	)
 }
 
+function requestObservation<Write>(
+	owner: { send: (event: ObserveRequest<Write>) => void },
+	write: Write
+) {
+	return new Promise<void>((resolve, reject) =>
+		owner.send({ type: 'OBSERVE_WRITE', write, reply: { resolve, reject } })
+	)
+}
+
 /** DLF alone acquires, commits, drains and rolls back the transaction. The invoked
  * domain chart owns facts, guards and mutations; messages cross the callback API
  * without storing domain state on an imperative transaction handle. */
@@ -64,22 +78,27 @@ function createDomainTransactionController<
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
 	lifecycle: DomainTransactionLifecycle<Resource, Write>,
-	options: DomainTransactionOptions<Child>
+	options: DomainTransactionOptions<Child, Draft, Write, Receipt>
 ) {
 	type Attempt = WorkspaceCreationAttempt<Draft>
 	type Context = {
 		domain: TransactionDomainChild<Receipt> | undefined
+		observer: TransactionWriteObserverChild | undefined
 		record: {
 			interrupt: ((event: { type: 'CANCEL' | 'SHUTDOWN' }) => void) | undefined
 			attempt: Attempt
 			resource: Resource | undefined
 			readReply: Reply<WorkspaceCreationAssessment> | undefined
 			stageReply: Reply<Receipt> | undefined
-			result: WorkspaceCreationResult<Draft, Receipt> | undefined
+			stagedReceipt: Receipt | undefined
+			observedWrite: Write | undefined
+			writeReply: Reply<void> | undefined
+			observation: { error: unknown } | undefined
+			result: DomainTransactionResult<Draft, Receipt> | undefined
 		}
 	}
 	const transaction = createWorkspaceCreationTransaction<
-		{ request: Draft; domain: TransactionPort<Resource, Receipt> },
+		{ request: Draft; domain: TransactionPort<Resource, Receipt, Write> },
 		Resource,
 		WorkspaceCreationAssessment,
 		Receipt,
@@ -88,22 +107,28 @@ function createDomainTransactionController<
 		...lifecycle,
 		readLocal: (resource, attempt) => requestRead(attempt.draft.domain, resource),
 		assess: (assessment) => assessment,
-		stage: (_resource, attempt) => requestStage(attempt.draft.domain)
+		stage: (_resource, attempt) => requestStage(attempt.draft.domain),
+		persistLocal: (write, attempt) =>
+			options.observeWrite
+				? requestObservation(attempt.draft.domain, write)
+				: lifecycle.persistLocal(write)
 	})
 	const actors = { transaction }
 	return setup({
 		schemas: {
 			context: types<Context>(),
 			events: {
-				STAGE: types<EventPayload<Event<Resource, Receipt>, 'STAGE'>>(),
-				PREPARED: types<EventPayload<Event<Resource, Receipt>, 'PREPARED'>>(),
-				SHUTDOWN: types<EventPayload<Event<Resource, Receipt>, 'SHUTDOWN'>>(),
-				CANCEL: types<EventPayload<Event<Resource, Receipt>, 'CANCEL'>>(),
-				READ: types<EventPayload<Event<Resource, Receipt>, 'READ'>>(),
-				DOMAIN_DONE: types<{ receipt: Receipt }>()
+				STAGE: types<EventPayload<Event<Resource, Receipt, Write>, 'STAGE'>>(),
+				PREPARED: types<EventPayload<Event<Resource, Receipt, Write>, 'PREPARED'>>(),
+				SHUTDOWN: types<EventPayload<Event<Resource, Receipt, Write>, 'SHUTDOWN'>>(),
+				CANCEL: types<EventPayload<Event<Resource, Receipt, Write>, 'CANCEL'>>(),
+				READ: types<EventPayload<Event<Resource, Receipt, Write>, 'READ'>>(),
+				DOMAIN_DONE: types<{ receipt: Receipt }>(),
+				OBSERVE_WRITE: types<EventPayload<Event<Resource, Receipt, Write>, 'OBSERVE_WRITE'>>(),
+				WRITE_OBSERVED: types<{ observation: TransactionWriteObservation }>()
 			},
 			input: types<{ attempt: Attempt }>(),
-			output: types<WorkspaceCreationResult<Draft, Receipt>>(),
+			output: types<DomainTransactionResult<Draft, Receipt>>(),
 			tags: types<string>(),
 			children: {
 				transaction: types<import('xstate').ActorRefFrom<typeof transaction>>()
@@ -144,7 +169,7 @@ function createDomainTransactionController<
 				args: { context: Context },
 				params: {
 					result: WorkspaceCreationResult<
-						{ request: Draft; domain: TransactionPort<Resource, Receipt> },
+						{ request: Draft; domain: TransactionPort<Resource, Receipt, Write> },
 						Receipt
 					>
 				}
@@ -152,7 +177,13 @@ function createDomainTransactionController<
 				context: {
 					record: {
 						...args.context.record,
-						result: { ...params.result, attempt: args.context.record.attempt }
+						result: {
+							...params.result,
+							attempt: args.context.record.attempt,
+							...(args.context.record.observation
+								? { observation: args.context.record.observation }
+								: {})
+						}
 					}
 				}
 			})
@@ -161,12 +192,17 @@ function createDomainTransactionController<
 		id: 'domain-transaction',
 		context: ({ input }) => ({
 			domain: undefined,
+			observer: undefined,
 			record: {
 				interrupt: undefined,
 				attempt: input.attempt,
 				resource: undefined,
 				readReply: undefined,
 				stageReply: undefined,
+				stagedReceipt: undefined,
+				observedWrite: undefined,
+				writeReply: undefined,
+				observation: undefined,
 				result: undefined
 			}
 		}),
@@ -220,6 +256,84 @@ function createDomainTransactionController<
 							})
 						}
 					},
+
+					observation: {
+						initial: 'waiting',
+						states: {
+							waiting: {
+								on: {
+									OBSERVE_WRITE: ({ context, event }) => ({
+										target: 'observing',
+										context: {
+											record: {
+												...context.record,
+												observedWrite: event.write,
+												writeReply: event.reply
+											}
+										}
+									})
+								}
+							},
+							observing: {
+								entry: ({ context }, enq) => {
+									const observer = required(options.observeWrite)(enq.spawn, {
+										attempt: context.record.attempt,
+										write: required(context.record.observedWrite),
+										receipt: required(context.record.stagedReceipt)
+									})
+									enq.subscribeTo(observer, {
+										done: (observation) => ({
+											type: 'WRITE_OBSERVED',
+											observation: required(observation)
+										})
+									})
+									return { context: { observer } }
+								},
+								exit: ({ context }, enq) => {
+									enq.stop(context.observer)
+									return { context: { observer: undefined } }
+								},
+								on: {
+									WRITE_OBSERVED: ({ context, event }, enq) => {
+										const observation = event.observation
+										if (observation.settlement.kind === 'locallyPersisted')
+											enq(() => required(context.record.writeReply).resolve())
+										else {
+											const error = observation.settlement.error
+											enq(() => required(context.record.writeReply).reject(error))
+										}
+										return {
+											target: 'done',
+											context: {
+												record: {
+													...context.record,
+													observation:
+														observation.tracking.kind === 'failed'
+															? { error: observation.tracking.error }
+															: undefined
+												}
+											}
+										}
+									}
+								},
+								onError: ({ context, event }, enq) => {
+									const observer = context.observer
+									if (
+										!observer ||
+										!('actorId' in event) ||
+										!('sessionId' in event) ||
+										event.actorId !== observer.id ||
+										event.sessionId !== observer.sessionId
+									)
+										return
+									enq(() => required(context.record.writeReply).reject(event.error))
+									return { target: 'done' }
+								}
+							},
+							done: {}
+						}
+					},
+
 					domain: {
 						initial: 'waiting',
 						states: {
@@ -284,7 +398,12 @@ function createDomainTransactionController<
 								on: {
 									DOMAIN_DONE: (args, enq) => {
 										enq(args.actions.reportStaged, args, args.event)
-										return { target: 'staged' }
+										return {
+											target: 'staged',
+											context: {
+												record: { ...args.context.record, stagedReceipt: args.event.receipt }
+											}
+										}
 									}
 								},
 								initial: 'reading',
@@ -335,10 +454,10 @@ export function createDomainTransaction<
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
 	lifecycle: DomainTransactionLifecycle<Resource, Write>,
-	options: DomainTransactionOptions<Child> = {}
+	options: DomainTransactionOptions<Child, Draft, Write, Receipt> = {}
 ) {
 	type Input = { attempt: WorkspaceCreationAttempt<Draft> }
-	type Result = WorkspaceCreationResult<Draft, Receipt>
+	type Result = DomainTransactionResult<Draft, Receipt>
 	type Context = { record: Input & { result: Result | undefined } }
 	const actors = {
 		workflow: createDomainTransactionController<Draft, Resource, Write, Receipt, Child>(

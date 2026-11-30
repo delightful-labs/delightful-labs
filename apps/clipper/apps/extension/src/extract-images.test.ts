@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { extractRenderedSource } from './extract.js'
-import { imageSources } from '../../web/src/lib/images/schema.js'
+import { imageSources } from '@delightful-clipper/web/contracts/images'
 it('retains rendered image sources/alt text and replaces untrusted markers before native declaration', () => {
 	const paragraph =
 		'<p>' + 'Readable rendered article context with reliable source evidence. '.repeat(35) + '</p>'

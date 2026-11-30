@@ -1,9 +1,10 @@
 # Monorepo duplication, library practices, and Jazz schema adoption
 
 **Created**: 2026-11-24  
-**Branch**: `spec/code-quality-jazz-adoption`  
+**Review checkout branch**: `feat/clipper-indexeddb-account-store`
+
 **Review baseline**: `origin/main` at `455b1ca4dec38b6413d191e8596117538ce958b4`  
-**Status**: Investigation scoped; R17, R03, selected native preference, organization, tag and resume models, and R02 projections implemented and qualified; R13 benchmark complete with indexes retained; R04 first-consumer batch implemented and qualified; remaining work pending
+**Status**: All scoped work and qualification complete; ready for combined owner review. See [the combined review](overnight-review.md).
 
 The [investigation decisions](investigation.md) scope R09, R12, and R13 using
 installed beta.1 contracts and disposable native probes. The owner clarified
@@ -82,6 +83,8 @@ they are not confirmed bugs or preselected migrations.
 
 ### R01 — Preserve Dialog caller event handlers
 
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
+
 **Evidence**: `packages/ui/src/lib/Components/Dialog.svelte` spreads attributes
 before assigning internal `onclick` and `ontouchend` handlers. The public native
 attribute type admits caller callbacks that those assignments overwrite.
@@ -157,8 +160,10 @@ Acceptance:
 **Implementation**: the [transaction ownership record](transaction-ownership.md)
 records the actor tree, narrow shared-contract extensions, native tests and
 completed consumer qualification. Check and independent-transaction persistence now use
-the shared owner. Bank mapping adoption is pending; transfer adoption first needs
-R16 to preserve separate issued-write identification, tracking and receipt steps.
+the shared owner. Bank mapping adoption is also
+[implemented and qualified](bank-mapping-ownership.md). Transfer create/link now use
+the same owner with R16 issued-write observation; unlink/delete retain their
+explicit multi-write recovery. See [the combined implementation](overnight-review.md).
 
 **Review-baseline evidence**: Finance's `machines/transactions/check-create-persistence.ts` and
 `independent-transaction-persistence.ts` separately implement commit, settlement,
@@ -183,6 +188,8 @@ Acceptance:
 
 ### R05 — Make overview filter commands explicit
 
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
+
 **Evidence**: `apps/finance/src/lib/components/reports/ExpenseOverview.svelte`
 copies filter props into local state in one effect, then publishes that state in
 another. `routes/+page.svelte` persists and forwards those publications.
@@ -205,6 +212,8 @@ Acceptance:
 
 ### R06 — Reuse DUI file-input native integration
 
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
+
 **Evidence**: `packages/ui/src/lib/Components/Inputs/AvatarFilePicker.svelte` and
 `InputImage.svelte` repeat `DataTransfer` synchronization and canceled-reset
 handling. `InputImage.svelte` and `AvatarImageTile.svelte` repeat object-URL
@@ -224,6 +233,8 @@ Acceptance:
 
 ### R07 — Consolidate exact money formatting
 
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
+
 **Evidence**: `apps/finance/src/lib/domain/money.ts`, `formatMoney` and
 `formatSignedMoney`, repeat precision lookup, whole/fraction decomposition,
 localized digit formatting, currency substitution, and part assembly.
@@ -242,6 +253,8 @@ Acceptance:
   unsafe floating-point conversion.
 
 ### R08 — Define Clipper shared exports for the extension
+
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
 
 **Evidence**: `apps/clipper/apps/extension/src/SignIn.svelte`, `protocol.ts`,
 `account-worker.ts`, and other production modules import private `web/src` files.
@@ -294,6 +307,8 @@ Acceptance:
 
 ### R10 — Share field definitions and use generated database types
 
+Implemented in the overnight review tree; see [canonical contract/enforcement map](canonical-contracts.md).
+
 **Evidence**: Finance's `schema/accounts.ts`, `schema/categories.ts`,
 `schema/transactions.ts`, and `schema/identity.ts` overlap with Zod definitions
 under `validation/`. Some reuse enum constants; others repeat literal lists.
@@ -316,6 +331,8 @@ Acceptance:
 - Regenerate committed Jazz artifacts and verify freshness after schema changes.
 
 ### R11 — Map and consistently enforce invariants
+
+Implemented in the overnight review tree; see [canonical contract/enforcement map](canonical-contracts.md).
 
 **Evidence**: Finance account names use a named transform backed by a canonical
 Zod validator in `jazz.computed.ts`. Category names use plain `s.string()` while
@@ -413,6 +430,9 @@ Acceptance:
 
 ### R14 — Consolidate transfer mutation execution branches
 
+Implementation is complete in the overnight review tree; final browser/shared
+consumer qualification is tracked in [the combined review](overnight-review.md).
+
 Follow [A2 in the actor review](actor-duplication.md#a2--r14--four-transfer-mutation-execution-branches).
 Create one Finance-owned typed invocation boundary for the repeated create/link/
 unlink/delete execution scaffolding. Keep admission, queue policy, scope drains,
@@ -425,6 +445,9 @@ and unresolved-drain handling without duplicate result delivery.
 
 ### R15 — Share nested transaction-editor operation lifetimes
 
+Implementation is complete in the overnight review tree; final browser/shared
+consumer qualification is tracked in [the combined review](overnight-review.md).
+
 Follow [A3 in the actor review](actor-duplication.md#a3--r15--nested-transfer-lifecycles-inside-transaction-editing).
 Extract the repeated active/replacing/closing execution lifecycle for link,
 unlink, and deletion. Return typed operation results and interruption intent;
@@ -436,6 +459,9 @@ A activation after A → B → A, failed children cannot strand a drain, and det
 operations do not publish obsolete feedback or lose their settlement evidence.
 
 ### R16 — Share issued-transfer-write identification and settlement
+
+Implementation is complete in the overnight review tree; final browser/shared
+consumer qualification is tracked in [the combined review](overnight-review.md).
 
 Follow [A4 in the actor review](actor-duplication.md#a4--r16--issued-write-identification-tracking-and-local-settlement).
 Extract the repeated identify/track/local-wait sequence around exact issued
@@ -466,6 +492,8 @@ sign-in once for legacy accounts, and add no import/fallback/dual writes. Remove
 obsolete RPC/lock/custody consumers only after tracing all references.
 
 ### R18 — Share native worker-host lifetime and request plumbing
+
+Implemented in the overnight review tree; see [combined implementation and qualification](overnight-review.md).
 
 Follow [the host alignment decision](cross-app-alignment.md#priority-2--r18--align-native-worker-host-lifetimes).
 After R17, inventory the remaining duplicated Worker, MessagePort, listener,
@@ -498,14 +526,14 @@ investigation, before later actor consolidation and independent polish.
    resume location are completed. R02 projection measurement and optimization is
    also completed. The focused R13 query/index benchmark is complete with current
    indexes retained. R04's first Check/independent-transaction batch is implemented
-   and qualified; bank mapping adoption remains next.
+   and qualified, and [bank mapping adoption](bank-mapping-ownership.md) is complete.
    Coordinate effective-state backfill and old-client cutover before adopting new
    authorities. Do not independently migrate parent arrays selected for retirement.
 5. Measure and implement R02 against the resulting subscriptions/projections
    ([completed and qualified](library-projections.md)). R13 against the final query
    shapes is [complete with justified index retention](index-workloads.md).
-6. Finish R04 bank mapping adoption after the first Check/independent-transaction
-   batch ([ownership record](transaction-ownership.md)). Implement R16 issued-write
+6. R04's first Check/independent-transaction and bank mapping batches are qualified
+   ([ownership record](transaction-ownership.md)). Next, implement R16 issued-write
    ownership before transfer adoption, then R14/R15 execution/editor lifetimes;
    keep partial multi-write recovery app-owned.
 7. Inventory R18 after R17's storage RPC removal and R04's ownership convergence;

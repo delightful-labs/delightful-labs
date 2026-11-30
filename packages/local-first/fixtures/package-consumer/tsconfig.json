@@ -47,7 +47,8 @@
 		"./workspace-initialization.ts",
 		"./workspace-authority-transaction.ts",
 		"./bound-observation.ts",
-		"./workspace-resource.ts"
+		"./workspace-resource.ts",
+		"./application-worker-host.ts"
 	],
 	"exclude": []
 }

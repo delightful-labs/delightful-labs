@@ -1,0 +1,10 @@
+{
+  "baseline": "HEAD:apps/finance/src/lib/jazz.app.json",
+  "sdk": "2.0.0-beta.1",
+  "method": "Compare normalized app JSON excluding generated hashes/named transform metadata; normalize scalar and optional scalar shorthand.",
+  "storedDeclarationsUnchanged": true,
+  "baselineSha256": "fb49c0727d54cd1c9eadfedeefdcd9270b099e2d671cd00c5c07c5b6d704aa24",
+  "currentSha256": "fb49c0727d54cd1c9eadfedeefdcd9270b099e2d671cd00c5c07c5b6d704aa24",
+  "limits": "Stored-declaration comparison, not production deployment or exhaustive replica/history proof. Native policy, old-client read, transform and backup tests qualify behavior separately.",
+  "baselineRevision": "7c1764885908de09e4ccac95002a934a142a4160"
+}

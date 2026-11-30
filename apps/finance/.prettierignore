@@ -14,3 +14,12 @@ archive/
 **/jazz.app.json
 **/jazz.permissions.json
 **/migrations/snapshots/**
+
+# The compiler owns generated inlang metadata and guides, not application source.
+project.inlang/README.md
+project.inlang/.meta.json
+project.inlang/.lix/
+
+# Frozen migration provenance keeps its original serialized source formatting.
+src/lib/server/fixtures/pre-auth.generated.ts
+src/lib/server/fixtures/pre-auth.permissions.json

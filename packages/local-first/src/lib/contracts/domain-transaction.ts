@@ -9,7 +9,8 @@ import type { RetainDetachedTransaction } from './transaction-custody.js'
 /** Preserve existing workspace attempt identity while exposing domain-neutral composition. */
 export type TransactionAttempt<Draft> = WorkspaceCreationAttempt<Draft>
 export type TransactionAssessment = WorkspaceCreationAssessment
-export type DomainTransactionResult<Draft, Receipt> = WorkspaceCreationResult<Draft, Receipt>
+export type DomainTransactionResult<Draft, Receipt> = WorkspaceCreationResult<Draft, Receipt> &
+	Readonly<{ observation?: Readonly<{ error: unknown }> }>
 export type TransactionPreparedPort = {
 	send: (event: { type: 'PREPARED'; assessment: TransactionAssessment }) => void
 }
@@ -31,6 +32,8 @@ export type TransactionDomainSpawner<
 export type DomainTransactionLifecycle<Resource, Write> = {
 	retainDetached: RetainDetachedTransaction<Resource, Write>
 	open: () => Resource | PromiseLike<Resource>
+	/** Retain issued native work when this backend cannot safely roll it back. */
+	cleanupAfterIssue?: 'retain'
 	commit: (resource: Resource) => Write | PromiseLike<Write>
 	persistLocal: (write: Write) => void | PromiseLike<void>
 	rollback: (resource: Resource) => boolean | PromiseLike<boolean>
@@ -38,6 +41,19 @@ export type DomainTransactionLifecycle<Resource, Write> = {
 }
 
 /** Optional forwarding for domain charts with explicit interruption/drain states. */
-export type DomainTransactionOptions<Child> = {
+export type TransactionWriteObservation = {
+	settlement: { kind: 'locallyPersisted' } | { kind: 'unresolved'; error: unknown }
+	tracking: { kind: 'tracked' } | { kind: 'failed'; error: unknown }
+}
+export type TransactionWriteObserverChild = ActorInstance<
+	Snapshot<TransactionWriteObservation>,
+	{ type: 'CANCEL' | 'SHUTDOWN' }
+>
+export type TransactionWriteObserverSpawner<Draft, Write, Receipt = unknown> = (
+	spawn: TransactionChildSpawner,
+	input: { attempt: TransactionAttempt<Draft>; write: Write; receipt: Receipt }
+) => TransactionWriteObserverChild
+export type DomainTransactionOptions<Child, Draft = unknown, Write = unknown, Receipt = unknown> = {
 	interruptDomain?: (child: Child, event: { type: 'CANCEL' | 'SHUTDOWN' }) => void
+	observeWrite?: TransactionWriteObserverSpawner<Draft, Write, Receipt>
 }

@@ -70,9 +70,11 @@ test(
 		await page.getByRole('button', { name: 'Remove receipt.png', exact: true }).press('Enter')
 		await expect.poll(() => attachmentState(page, transactionId)).toHaveLength(0)
 		if (!fileId || !attached) throw new Error('Uploaded file was not found')
-		const retained = await financeFixture(page, 'transaction-attachments.e2e:104', fileId)
-		// Unlinked contents are deliberately hidden by Finance's file policy.
-		expect(retained).toBeNull()
+		// Removal confirms local persistence first. Observe authoritative policy
+		// after synchronization rather than treating a cached local read as authority.
+		await expect
+			.poll(() => financeFixture(page, 'transaction-attachments.e2e:104', fileId))
+			.toBeNull()
 		// Reattaching the original reference proves removal retained the same file
 		// and bytes, without relying on a mismatched cross-transaction reference.
 		const reattached = await financeFixture(page, 'transaction-attachments.e2e:118', {

@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { openApplicationClient, type WorkerReply } from '../../web/src/lib/runtime/worker/client.js'
+import { openApplicationClient, type WorkerReply } from '@delightful-clipper/web/worker/client'
 import { accountWorker } from './account-client.js'
 import { extensionOrigin } from '../../../tooling/extension-identity.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
-function fixture(onClosed = vi.fn()) {
+function fixture(onClosed = vi.fn(), failBootstrap = false) {
 	let receive: Worker['onmessage'] = null
 	let fail: Worker['onerror'] = null
 	const postMessage = vi.fn<Worker['postMessage']>()
@@ -38,12 +38,16 @@ function fixture(onClosed = vi.fn()) {
 	vi.stubGlobal('navigator', { onLine: true })
 	vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 	const worker = new Worker('test-only-worker')
-	const adapter = accountWorker(worker, () => {}, onClosed)
+	if (failBootstrap)
+		postMessage.mockImplementationOnce(() => {
+			throw new Error('Private bootstrap unavailable')
+		})
 	const failed = vi.fn()
 	const client = openApplicationClient({
 		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid',
-		createWorker: () => adapter,
+		createWorker: (acquisition) =>
+			accountWorker(acquisition.worker(worker), () => {}, onClosed, acquisition),
 		publish: () => {},
 		recovery: () => {},
 		failed
@@ -95,4 +99,15 @@ it('accepts a worker-initiated clean shutdown without a preceding UI close reque
 	emit({ type: 'CLOSED' })
 	expect(terminate).toHaveBeenCalledOnce()
 	expect(onClosed).toHaveBeenCalledOnce()
+})
+
+it('releases a partially acquired native adapter without closing sign-in as though restoration completed', () => {
+	const onClosed = vi.fn(),
+		f = fixture(onClosed, true)
+	expect(f.failed).toHaveBeenCalledOnce()
+	expect(f.terminate).toHaveBeenCalledOnce()
+	expect(onClosed).not.toHaveBeenCalled()
+	f.client.close()
+	expect(f.terminate).toHaveBeenCalledOnce()
+	expect(onClosed).not.toHaveBeenCalled()
 })

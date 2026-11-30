@@ -4,12 +4,12 @@ import { expect, it, vi } from 'vitest'
 import { createActor, waitFor } from 'xstate'
 import type { Capture } from './protocol.js'
 import { createRuntimeMachine } from './runtime-machine.js'
-import { libraryMachine } from '../../web/src/lib/machines/capture/library.js'
+import { libraryMachine } from '@delightful-clipper/web/workflow/library'
 import {
 	controlledSave,
 	testLibraryCapability
 } from '../../web/src/lib/machines/capture/library.test-support.js'
-import type { ArticleSaveResult } from '../../web/src/lib/contracts/articles.js'
+import type { ArticleSaveResult } from '@delightful-clipper/web/contracts/articles'
 const id = '77777777-7777-4777-8777-777777777777'
 const next = '88888888-8888-4888-8888-888888888888'
 const capture = {

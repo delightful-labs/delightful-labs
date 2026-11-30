@@ -1,7 +1,8 @@
+import { dateOnlyText as checkDateText } from './values.js'
+export { dateOnlyText as checkDateText } from './values.js'
 import { z } from 'zod'
 
 export const checkNumberText = z.string().trim().min(1)
-export const checkDateText = z.iso.date()
 
 export const appCheckSchema = z.strictObject({
 	organizationId: z.uuid(),

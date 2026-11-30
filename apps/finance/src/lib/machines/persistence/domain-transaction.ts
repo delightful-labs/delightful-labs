@@ -9,7 +9,7 @@ import type {
 	TransactionDomainInput,
 	DomainTransactionLifecycle
 } from 'delightful-local-first/transactions/contracts'
-import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
+import { retainFinanceTransaction } from './native-custody.js'
 import type { FormInterruption, FormSettlement } from '../../contracts/form-contract.js'
 export type FinanceTransactionDb = Pick<Db, 'beginTransaction'>
 export type FinanceTransaction = ReturnType<FinanceTransactionDb['beginTransaction']>
@@ -22,23 +22,48 @@ export type FinancePersistenceCompletion = {
 	reason?: string
 }
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
-const detached = new WeakMap<object, Set<DetachedTransaction<FinanceTransaction, Write>>>()
-/** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
-function lifecycle(
-	db: FinanceTransactionDb
-): DomainTransactionLifecycle<FinanceTransaction, Write> {
+type NativeTransaction<Write> = {
+	commit(): Write
+	rollback(): boolean | PromiseLike<boolean>
+}
+/** The native leaves are shared; charts still own all ordering and outcomes. */
+export function createFinanceTransactionLifecycle<Resource extends NativeTransaction<Write>, Write>(
+	db: { beginTransaction(): Resource },
+	persistLocal: (write: Write) => void | PromiseLike<void>
+): DomainTransactionLifecycle<Resource, Write> {
 	return {
 		open: () => db.beginTransaction(),
 		commit: (tx) => tx.commit(),
-		persistLocal: (write) => write.wait({ tier: 'local' }),
 		rollback: (tx) => tx.rollback(),
+		persistLocal,
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,
-		retainDetached: (receipt) => {
-			const retained = detached.get(db) ?? new Set()
-			retained.add(receipt)
-			detached.set(db, retained)
-		}
+		retainDetached: (receipt) => retainFinanceTransaction(db, receipt)
 	}
+}
+export function financeTransactionLifecycle(
+	db: FinanceTransactionDb
+): DomainTransactionLifecycle<FinanceTransaction, Write> {
+	return createFinanceTransactionLifecycle(db, (write: Write) => write.wait({ tier: 'local' }))
+}
+/** Metadata and native failures stay separate until the app selects its recovery result. */
+export function financeTransactionError<Draft, Receipt>(
+	result: DomainTransactionResult<Draft, Receipt>
+): unknown {
+	const native =
+		result.settlement.kind === 'unresolved' || result.settlement.kind === 'rejected'
+			? result.settlement.error
+			: result.outcome === 'failed'
+				? result.error
+				: undefined
+	if (!result.observation) return native
+	return result.outcome === 'failed' ||
+		result.settlement.kind === 'unresolved' ||
+		result.settlement.kind === 'rejected'
+		? new AggregateError(
+				[result.observation.error, native],
+				'Write tracking and native settlement failed'
+			)
+		: result.observation.error
 }
 export function financialCompletion<Draft>(
 	result: DomainTransactionResult<Draft, FinanceReceipt>
@@ -89,7 +114,9 @@ export function createFinancePersistence<Draft, Result, Child extends Domain>(
 		Write,
 		FinanceReceipt,
 		Child
-	>(options.spawnDomain, lifecycle(db), { interruptDomain: (child, event) => child.send(event) })
+	>(options.spawnDomain, financeTransactionLifecycle(db), {
+		interruptDomain: (child, event) => child.send(event)
+	})
 	const validate = createAsyncLogic({
 		run: ({ input }: { input: Draft }) => Promise.resolve(options.parse(input))
 	})

@@ -13,7 +13,9 @@ Prefer existing shared actors before creating another lifecycle implementation.
 
 The following evidence describes the review baseline under
 `apps/finance/src/lib/machines`. The [implementation record](transaction-ownership.md)
-tracks the completed first pair and pending bank/transfer adoption:
+tracks the completed first pair; [bank mapping](bank-mapping-ownership.md) is also
+qualified. Transfer create/link and R14–R16 are now implemented; see the
+[combined review](overnight-review.md). Baseline evidence:
 
 - `transactions/check-create-persistence.ts`, committing/settling/rollingBack
   beginning around line 227.
@@ -157,4 +159,7 @@ calculations; reserve actors for independent responsibilities and lifetimes.
 The proposed boundaries follow [XState v6 invocation ownership](https://stately.ai/docs/xstate/v6/invoke)
 and the pinned installed documentation. Leaving an invoking state stops its child,
 so graceful-drain states must continue owning the invocation until the existing
-operation reports its actual terminal result. No implementation pass is claimed.
+operation reports its actual terminal result. The overnight implementation now shares the A2 execution, A3 attachment and A4
+issued-write owners. A1 transfer create/link use the existing DLF transaction
+owner; unlink/delete retain explicit multi-write recovery. Current qualification
+and remaining browser gates are recorded in [the combined review](overnight-review.md).

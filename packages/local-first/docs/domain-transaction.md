@@ -34,7 +34,9 @@ Results optionally carry `rollback` evidence (`confirmed` or `unconfirmed` with
 the error). This distinguishes no acquisition from confirmed cleanup without
 changing the settlement variants. Unknown commit/receipt failures stay unresolved
 even after confirmed rollback; known rejection stays rejected if rollback fails.
-A blocked reason survives unconfirmed cleanup as a failed result reason.
+A blocked reason survives unconfirmed cleanup as a failed result reason. Original
+read/stage/commit/receipt errors survive cleanup failure; the separate rollback
+evidence carries the cleanup error.
 
 ## Ownership and protocol
 
@@ -146,3 +148,46 @@ See the [ownership and qualification record](../../../specs/005-code-quality-jaz
 for actor ownership, native evidence, remaining bank mapping adoption and the
 issued-write tracking contract needed before transfer adoption. Partial multi-write
 recovery remains Finance-owned.
+
+Finance's bank mapping follow-up uses the same native owner with bank-specific
+unchanged/rolledBack/unresolved result adaptation. Its required original-error
+preservation correction is qualified by eight added phase/cleanup cases and the
+complete 1,376-case shared suite. See the
+[bank ownership record](../../../specs/005-code-quality-jazz-adoption/bank-mapping-ownership.md)
+for native policy evidence and final consumer qualification.
+
+## Owned issued-write observers
+
+`DomainTransactionOptions.observeWrite` optionally spawns a state-owned observer
+for the exact committed handle, staged receipt and original attempt. Use it when observation has
+its own identification, reporting and local-wait states. Do not manually start
+an actor from `persistLocal`. Without this option, the existing native persistence
+leaf remains the path used by default consumers.
+
+The observer returns `TransactionWriteObservation`: tracking evidence and local
+settlement are independent. Confirmed local durability completes the native
+transaction normally; failed metadata reporting appears separately in the domain
+result's optional `observation.error`. Unresolved native settlement still follows
+the original rejection/rollback/custody policy. A crashed observer rejects the
+pending persistence request instead of stranding the native owner. The observer
+owns its issued native observations through shutdown/forced stop as required by
+its host integration; the generic owner does not infer native cancellation.
+
+The workspace persistence capability receives `(write, attempt)` so the domain
+controller can route its private observation request through the admitted owner.
+Existing one-argument implementations remain valid and can ignore the additional
+identity. Domain lifecycle leaves retain their existing one-argument contract.
+The public packed consumer covers this observer path, while its original
+STAGE-only and private-acknowledgement checks remain in place.
+
+Native write failures optionally carry their actual `phase` (`commit` or
+`localPersistence`). Cleanup failure preserves that phase alongside the original
+error. Consumers need not infer a native failure stage from missing metadata or
+private child paths; no phase is invented for pre-commit cleanup uncertainty.
+
+Backends whose issued work cannot safely be rolled back may select the immutable
+`cleanupAfterIssue: 'retain'` lifecycle policy. Commit and local receipt errors
+then finish with their actual settlement evidence and hand off exact native
+custody. Read/stage errors and pre-issue interruption still roll back. Omission
+preserves the existing rollback cleanup policy; confirmed cleanup never proves
+an uncertain commit did not persist.

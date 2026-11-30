@@ -27,7 +27,12 @@ import {
 	selectWorkspaceBackup,
 	type BackupObservation
 } from '../machines/workspaces/workspace-backup.js'
-import { encodeAttachmentBytes, financeBackupProfile, readFinanceMetadata } from './workspace.js'
+import {
+	decodeFinanceBackup,
+	encodeAttachmentBytes,
+	financeBackupProfile,
+	readFinanceMetadata
+} from './workspace.js'
 import {
 	createActor,
 	toPromise,
@@ -645,6 +650,38 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			financeBackupProfile.validate(mutate({ ciphertext: { kind: 'text', value: 'secret' } }))
 		).toBe(false)
 	})
+	it('preflights canonical restore fields while preserving faithful historical archive export', async () => {
+		const g = await seed(),
+			h = capture(g)
+		await toPromise(h.actor)
+		const file = h.files[0]
+		if (!file) throw new Error('Missing canonical restore fixture')
+		const payload = await open(file)
+		const change = (id: string, field: string, value: string): ArchivePayload => ({
+			...payload,
+			records: payload.records.map((row) =>
+				row.id === id
+					? { ...row, fields: { ...row.fields, [field]: { kind: 'text', value } } }
+					: row
+			)
+		})
+		const legacy = change(g.expenseCategory, 'name', '  Historical category  ')
+		expect(financeBackupProfile.validate(legacy)).toBe(true)
+		expect(
+			decodeFinanceBackup(legacy).categories.find((row) => row.id === g.expenseCategory)?.name
+		).toBe('Historical category')
+		expect(legacy.records.find((row) => row.id === g.expenseCategory)?.fields.name).toEqual({
+			kind: 'text',
+			value: '  Historical category  '
+		})
+		const blank = change(g.expenseCategory, 'name', '  ')
+		expect(financeBackupProfile.validate(blank)).toBe(true)
+		expect(() => decodeFinanceBackup(blank)).toThrow()
+		const unsupported = change(g.organization, 'defaultCurrency', 'EUR')
+		expect(financeBackupProfile.validate(unsupported)).toBe(true)
+		expect(() => decodeFinanceBackup(unsupported)).toThrow()
+	})
+
 	it('models password validation, cancellation, shutdown and scope invalidation without retaining secrets', async () => {
 		const g = await seed(),
 			started = Promise.withResolvers<void>(),

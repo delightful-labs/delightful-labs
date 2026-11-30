@@ -1,10 +1,18 @@
 <script lang="ts">
-	import Application from '../../web/src/lib/integrations/Application.svelte'
+	import Application from '@delightful-clipper/web/application'
+	import type { Input } from '@delightful-clipper/web/worker/client'
 	import { accountWorker } from './account-client.js'
-	import { t } from '../../web/src/lib/localization/index.js'
+	import { t } from '@delightful-clipper/web/localization'
 	import Settings from './Settings.svelte'
-	const createWorker = () =>
-		accountWorker(new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' }))
+	const createWorker: NonNullable<Input['createWorker']> = (acquisition) =>
+		accountWorker(
+			acquisition.worker(
+				new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' })
+			),
+			undefined,
+			undefined,
+			acquisition
+		)
 	const appId = __CLIPPER_APP_ID__
 	const serverUrl = __CLIPPER_SERVER__
 </script>

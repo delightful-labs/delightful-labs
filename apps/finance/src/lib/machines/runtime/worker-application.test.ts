@@ -3984,3 +3984,139 @@ describe('newer Jazz build handover', () => {
 		}
 	})
 })
+
+describe('single overview filter owner', () => {
+	const initial = {
+		start: '2026-11-01',
+		end: '2026-11-26',
+		categoryId: '',
+		currency: 'USD',
+		query: ''
+	}
+	it('initializes once without resetting a requested page, merges edits and ignores repeated initialization', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			f.select(a, 1)
+			await vi.waitFor(() => expect(f.view().selection.activation).toBeDefined())
+			const scope = f.view()
+			f.actor.send({
+				type: 'SET_OVERVIEW_FILTERS',
+				filters: { query: 'premature' },
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({
+				type: 'SET_LEDGER_PAGE',
+				page: 2,
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: initial,
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+			expect(f.view().overviewFilters).toEqual(initial)
+			for (const filters of [{ query: 'rent' }, { currency: 'TZS' }])
+				f.actor.send({
+					type: 'SET_OVERVIEW_FILTERS',
+					filters,
+					sessionRevision: scope.sessionRevision,
+					selection: scope.selection
+				})
+			expect(f.view().overviewFilters).toEqual({ ...initial, query: 'rent', currency: 'TZS' })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(1)
+			f.actor.send({
+				type: 'SET_LEDGER_PAGE',
+				page: 2,
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({
+				type: 'SET_OVERVIEW_FILTERS',
+				filters: { query: 'rent' },
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: initial,
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			expect(f.view().overviewFilters).toEqual({ ...initial, query: 'rent', currency: 'TZS' })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses stale initialization and edits through A to B to A and a replaced session revision', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([
+				{ id: a, name: 'A' },
+				{ id: b, name: 'B' }
+			])
+			f.select(a, 1)
+			await vi.waitFor(() => expect(f.view().selection.activation).toBeDefined())
+			const old = f.view()
+			f.select(b, 2)
+			await vi.waitFor(() => expect(f.view().selection.activation).toBeDefined())
+			for (const type of ['INITIALIZE_OVERVIEW_FILTERS', 'SET_OVERVIEW_FILTERS']) {
+				if (type === 'INITIALIZE_OVERVIEW_FILTERS')
+					f.actor.send({
+						type,
+						filters: initial,
+						sessionRevision: old.sessionRevision,
+						selection: old.selection
+					})
+				else
+					f.actor.send({
+						type: 'SET_OVERVIEW_FILTERS',
+						filters: initial,
+						sessionRevision: old.sessionRevision,
+						selection: old.selection
+					})
+			}
+			expect(f.view().overviewFilters).toBeNull()
+			f.select(a, 3)
+			await vi.waitFor(() => expect(f.view().selection.activation).toBeDefined())
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: initial,
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			const current = f.view()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: initial,
+				sessionRevision: current.sessionRevision + 1,
+				selection: current.selection
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: initial,
+				sessionRevision: current.sessionRevision,
+				selection: current.selection
+			})
+			f.actor.send({
+				type: 'SET_OVERVIEW_FILTERS',
+				filters: { query: 'stale' },
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toEqual(initial)
+		} finally {
+			f.stop()
+		}
+	})
+})

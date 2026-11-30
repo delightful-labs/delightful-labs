@@ -35,7 +35,7 @@ export const operation104 = async (fileId: string) => {
 	const { getCurrentJazzSession }: typeof import('../session.js') = await import('../session.js')
 	const db = getCurrentJazzSession()?.getSnapshot().client?.db
 	if (!db) throw new Error('Missing database')
-	return db.one(app.files.where({ id: fileId }), { tier: 'local-first' })
+	return db.one(app.files.where({ id: fileId }), { tier: 'remote' })
 }
 
 export const operation118 = async ({

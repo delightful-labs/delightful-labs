@@ -1,21 +1,22 @@
+import { dateOnlyText } from './values.js'
+export { dateOnlyText } from './values.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
 import { appTagSchema } from './tags.js'
-import { checkNumberText } from './checks.js'
-import { parseAmountMinor } from '../domain/money.js'
+import { appCheckSchema } from './checks.js'
+import { parseAmountMinor, MAX_AMOUNT_MINOR } from '../domain/money.js'
 import type { Account, Category, TransactionRow } from '../queries.js'
 
 export { checkNumberText } from './checks.js'
 
-export const amountMinorValue = z.number().int().nonnegative()
+export const amountMinorValue = z.number().int().nonnegative().max(MAX_AMOUNT_MINOR)
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
 export const currencyText = z
 	.string()
 	.regex(/^[A-Z]{3}$/)
 	.refine((currency) => supportedCurrencies.has(currency))
-export const dateOnlyText = z.iso.date()
 export const externalIdText = z.string().trim().min(1)
 
 /** Direction-neutral persisted payment/check reference contract for independent checks. */
@@ -78,12 +79,12 @@ export const independentTransactionSchema = z.union([
 	otherPayment.extend(independentTransactionShape)
 ])
 
-const checkValues = z.strictObject({
-	checkNumber: checkNumberText,
-	checkDate: dateOnlyText,
-	payerName: z.string().optional(),
-	bankName: z.string().optional(),
-	memoOnCheck: z.string().optional()
+const checkValues = appCheckSchema.pick({
+	checkNumber: true,
+	checkDate: true,
+	payerName: true,
+	bankName: true,
+	memoOnCheck: true
 })
 
 type TransactionFormOptions = {

@@ -530,7 +530,12 @@ export function createFinanceWorkerMachine({
 					sessionRevision: number
 					accountId: string
 				}>(),
-				SET_OVERVIEW_FILTERS: types<WorkerCommandScope & { filters: TransactionListFilters }>(),
+				INITIALIZE_OVERVIEW_FILTERS: types<
+					WorkerCommandScope & { filters: TransactionListFilters }
+				>(),
+				SET_OVERVIEW_FILTERS: types<
+					WorkerCommandScope & { filters: Partial<TransactionListFilters> }
+				>(),
 				SET_ACCOUNT_DELETE_GRANT: types<
 					WorkerCommandScope & { accountId: string; userId: string; canDelete: boolean }
 				>(),
@@ -1227,8 +1232,13 @@ export function createFinanceWorkerMachine({
 						if (context.route) return
 						return { context: { ledgerFilters: event.filters, ledgerPage: 1 } }
 					},
+					INITIALIZE_OVERVIEW_FILTERS: ({ context, event }) => {
+						if (!sameFinancialCommandScope(context, event) || context.overviewFilters !== undefined)
+							return
+						return { context: { overviewFilters: event.filters } }
+					},
 					SET_OVERVIEW_FILTERS: ({ context, event }, enq) => {
-						if (!sameFinancialCommandScope(context, event)) return
+						if (!sameFinancialCommandScope(context, event) || !context.overviewFilters) return
 						if (
 							context.overviewFilters &&
 							Object.entries(event.filters).every(
@@ -1245,7 +1255,12 @@ export function createFinanceWorkerMachine({
 									{ page: null }
 								)
 							})
-						return { context: { overviewFilters: event.filters, ledgerPage: 1 } }
+						return {
+							context: {
+								overviewFilters: { ...context.overviewFilters, ...event.filters },
+								ledgerPage: 1
+							}
+						}
 					},
 					SET_ACCOUNT_DELETE_GRANT: ({ context, event }, enq) => {
 						if (
@@ -2226,6 +2241,7 @@ export function selectFinanceWorkerView(
 				}
 			: null,
 		accountAccess: group?.accountAccess ?? null,
+		overviewFilters: snapshot.status === 'active' ? (context.overviewFilters ?? null) : null,
 		overview: selectWorkerOverview(
 			context.facts,
 			context.overviewFilters,

@@ -1,11 +1,11 @@
 # R04 shared financial transaction ownership
 
-Status: first Finance consumer batch implemented and qualified. Bank mapping
-adoption remains pending. The actor tree below was recorded before implementation.
-The user authorized continuing
-implementation through tests. R13's completed research remains uncommitted and
-is preserved alongside this batch. No commit, production schema, SDK/dependency,
-copy or deployment change is selected by this continuation.
+Status: first Finance consumer batch implemented, qualified and committed as
+`7c176488`; R13 research is committed as `ab01525f`. Bank mapping adoption is
+also qualified in the [bank follow-up](bank-mapping-ownership.md). The actor
+tree below was recorded before the first implementation. The user authorized
+continuing implementation through tests. The first batch includes no production
+schema, SDK/dependency, copy or deployment change.
 
 ## Actor tree and ownership
 
@@ -91,7 +91,8 @@ review. The expanded actor review's remaining adopters were traced:
   those in a bank domain child and map unchanged/rolledBack/unresolved through
   a bank-specific adapter; the form adapter must not convert unchanged to failure.
   The shared owner, rollback evidence and interruption hook now support that
-  adoption without another native transaction chart. This adoption is pending.
+  adoption without another native transaction chart. See the [bank follow-up](bank-mapping-ownership.md)
+  for its implementation and qualification.
 - Transfer create/link additionally identify each exact issued write, report its
   native transaction ID through trackWrite, then await local durability. Those
   are separate fallible steps, not a persistence leaf to combine in one promise.
@@ -158,7 +159,19 @@ Reproduction commands from their owning directories:
 - Clipper: `pnpm verify`, `pnpm test:e2e`, `pnpm test:worker`,
   `pnpm test:extension`, `pnpm test:fake-data`, then `pnpm test:offline`.
 
-The bank-specific adopter is the next R04 batch. R16 must precede transfer
-transaction adoption so issued-write identification/tracking remains explicit;
+The bank-specific adopter is implemented in the linked follow-up; consumer
+qualification is complete in the [bank record](bank-mapping-ownership.md). R16
+must precede transfer transaction adoption so issued-write identification/tracking remains explicit;
 R14/R15 then consolidate transfer execution/editor lifetimes. This batch is
 complete without claiming those remaining items are complete.
+
+## Overnight completion of remaining adoption
+
+Bank mapping, transfer create/link, typed transfer execution and editor attachments
+are now implemented. R16 observes exact issued writes under the shared native
+owner. A narrow observer capability and immutable retain-after-issue policy
+preserve financial custody without copying a second transaction lifecycle.
+Unlink/delete intentionally retain their multi-write recovery charts while sharing
+every issued-write observation. Earlier "remaining adopter" notes above describe
+the original first-consumer batch. The [combined review](overnight-review.md)
+owns the final actor tree, qualification and retained decisions.

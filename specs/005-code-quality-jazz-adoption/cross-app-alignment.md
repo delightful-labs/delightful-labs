@@ -171,3 +171,13 @@ still calls them current. Version-qualified records remain historical evidence.
 
 The outcome should be smaller app-specific bindings to shared implementations,
 not two matching-looking copies or an expanding generic application framework.
+
+## Implemented alignment
+
+R17 uses the same IndexedDB account-store owner as Finance. R18 now gives both
+apps the same typed native application Worker host; app commands, domain drains,
+localization and endpoint identities remain distinct. R08 exposes the canonical
+Clipper contracts to the extension through explicit packed-tested public exports.
+The current beta.1/v6 path in Local First's next-app guide is updated accordingly.
+The [combined review](overnight-review.md) records final native/browser evidence
+and justified retained domain/presentation boundaries.

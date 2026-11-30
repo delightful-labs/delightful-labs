@@ -17,6 +17,17 @@ pass, including the remove/re-add case below. The current batch therefore has
 71 qualified unique web cases. The following unchanged-main reproduction is
 retained as historical evidence; it is no longer a current test exclusion.
 
+## Overnight follow-up — 2026-11-26
+
+The combined R18/shared-UI campaign observed the same intermittent second-note
+failure again. This matches the unchanged-main reproduction below. A fresh
+traced case and all four annotation cases passed, then all four passed again in
+the final uninstrumented per-spec campaign. Temporary sanitized diagnostics were
+removed and no annotation workflow, schema, permission or assertion was changed.
+This is retained as a known intermittent baseline limitation, not a newly fixed
+bug or a reason to weaken coverage. The [combined review](overnight-review.md)
+records final campaign totals and the separate scoped improvements.
+
 ## Pre-existing annotation failure
 
 The unchanged web test `annotations.spec.ts`, “saves a Unicode highlight and note

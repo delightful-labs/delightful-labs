@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { normalizedSource } from '../../web/src/lib/capture/source.js'
-import { articleContentSchema } from '../../web/src/lib/contracts/articles.js'
+import { normalizedSource } from '@delightful-clipper/web/capture/source'
+import { articleContentSchema } from '@delightful-clipper/web/contracts/articles'
 export const sourceUrlSchema = z
 	.string()
 	.max(8192)
