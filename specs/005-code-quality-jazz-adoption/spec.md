@@ -149,3 +149,48 @@ cold offline browser restart. The production browser-test build, changed-file
 formatting, workspace guidance and whitespace checks pass. The transfer batch
 is qualified for review. Remaining R04 transfer transaction ownership is
 still active; R16 does not claim to complete that migration.
+
+## Transfer creation and linking — R04 ownership
+
+Replace the private create/link transaction lifecycles with the existing DLF
+domain-transaction owner. Each admitted request binds its database and operation
+identity for one finite child. Finance keeps validation/ID allocation, related
+transaction-local reads, eligibility and selected writes. Its domain child reports
+PREPARED, waits for STAGE and returns the affected IDs. DLF owns acquisition,
+commit, local persistence, pre-commit rollback and detached native receipt custody.
+Related reads must all settle before failure cleanup can release the transaction.
+
+CANCEL, scope invalidation and SHUTDOWN drain outstanding reads/staging; shutdown
+takes precedence. Before issue they prevent commit and await rollback. After
+issue, keep waiting for local persistence and retain the successful transfer
+result if it succeeds. Preserve transfers' existing no-rollback-after-issue rule
+with an optional shared lifecycle policy; defaults for other consumers stay as
+they are. Unknown/rejected writes and unconfirmed cleanup remain unresolved.
+Remove the unused link failure-phase field, without adding shared phase metadata.
+Keep unlink/delete ordering and recoverable partial-completion behavior intact.
+
+Qualify existing transfer eligibility, stage/commit/read failures, interruption
+races, native Worker bindings, browser create/link flows and cold offline restart;
+run shared-owner coverage and consumer checks for the small lifecycle extension.
+
+This create/link batch is implemented and qualified: runtime +556/−694 (net
+−138), tests/fixtures +97/−4. The existing lifecycle adapter accepts the minimal
+native transaction contract, and both operations reuse the same related-read
+drain and error selection helpers. No observer, write-ID bridge, dependency or
+SDK patch was added. Unlink/delete implementation remains unchanged.
+
+Fresh qualification passes: DLF full verification (1,375 unit/model cases,
+60 native IndexedDB cases, public/packed consumers, types/lint/format and
+Storybook); Finance all 1,883 unit/native cases, 69 native Worker-binding cases,
+app/test types, 12 transfer browser scenarios and saved-transfer recovery after
+a complete cold offline browser restart; Clipper all 1,000 unit/native and
+34 component cases, web/extension types and four native offline/unanswered
+startup, convergence and late-rejection browser scenarios. Production browser-test
+build, changed-file formatting, workspace guidance, injected dependency and
+whitespace checks pass. Latest main remains `455b1ca4` and is included in this
+branch. The preceding bank and obsolete-tracking commits are pushed through
+`2d961412`; this create/link batch is qualified for review.
+
+Remaining R04 consumers include workspace-integrity repair, sample-data creation
+and bank-log retention. Their existing financial eligibility, access and recovery
+rules remain in force; this batch does not claim those migrations are complete.

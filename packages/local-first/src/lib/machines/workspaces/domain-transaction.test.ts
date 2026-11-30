@@ -17,6 +17,7 @@ function fixture(
 		blocked?: boolean
 		rollbackFails?: boolean
 		forwardDomainInterruption?: boolean
+		cleanupAfterIssue?: 'retain'
 	} = {}
 ) {
 	const entered = Promise.withResolvers<void>(),
@@ -121,6 +122,7 @@ function fixture(
 		(spawn, input) => spawn(domain, { input }),
 		{
 			retainDetached,
+			...(options.cleanupAfterIssue ? { cleanupAfterIssue: options.cleanupAfterIssue } : {}),
 			open: async () => {
 				await step('open')
 				return resource
@@ -225,6 +227,29 @@ for (const phase of ['commit', 'persist'] as const) {
 it('retains an unresolved outcome when rollback is not confirmed', async () => {
 	const f = fixture({ blocked: true, rollbackFails: true })
 	expect((await f.result).settlement.kind).toBe('unresolved')
+})
+
+it.each(['commit', 'persist'] satisfies Phase[])(
+	'retains uncertain %s receipts without rollback when the consumer requires it',
+	async (phase) => {
+		const f = fixture({ fail: phase, cleanupAfterIssue: 'retain' })
+		const result = await f.result
+		expect(result.settlement).toEqual({ kind: 'unresolved', error: expect.any(Error) })
+		expect(result.rollback).toBeUndefined()
+		expect(f.rollback).not.toHaveBeenCalled()
+		expect(f.retainDetached).toHaveBeenCalledOnce()
+		const custody = f.retainDetached.mock.calls[0]![0]
+		expect(custody.acquisition).toBeInstanceOf(Promise)
+		expect(custody.commit).toBeInstanceOf(Promise)
+		expect(f.trace.filter((item) => item === 'stage')).toHaveLength(1)
+	}
+)
+
+it('still rolls back a pre-issue failure when issued receipts must be retained', async () => {
+	const f = fixture({ fail: 'stage', cleanupAfterIssue: 'retain' })
+	expect((await f.result).settlement.kind).toBe('notStarted')
+	expect(f.rollback).toHaveBeenCalledOnce()
+	expect(f.retainDetached).not.toHaveBeenCalled()
 })
 
 it('hands issued native work to detached custody when the public owner is force-stopped', async () => {

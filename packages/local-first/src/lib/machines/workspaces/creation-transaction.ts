@@ -421,7 +421,8 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									},
 									onError: (args) => {
 										return {
-											target: 'rollingBack',
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
 											context: {
 												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
@@ -454,7 +455,8 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									},
 									onError: (args) => {
 										return {
-											target: 'rollingBack',
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
 											context: {
 												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>

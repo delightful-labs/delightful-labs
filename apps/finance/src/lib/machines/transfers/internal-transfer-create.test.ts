@@ -124,6 +124,7 @@ function fixture(
 		beginTransaction,
 		one,
 		all,
+		insert,
 		inserted,
 		rollback,
 		wait,
@@ -132,6 +133,76 @@ function fixture(
 }
 
 describe('internal transfer create machine', () => {
+	it.each(['read', 'stage', 'commit', 'local'] satisfies string[])(
+		'reports a %s failure without replaying the operation',
+		async (phase) => {
+			const f = fixture(),
+				error = new Error('storage unavailable')
+			if (phase === 'read') f.one.mockReset().mockRejectedValueOnce(error)
+			if (phase === 'stage')
+				f.insert.mockImplementationOnce(() => {
+					throw error
+				})
+			if (phase === 'commit')
+				f.commit.mockImplementationOnce(() => {
+					throw error
+				})
+			if (phase === 'local') f.wait.mockRejectedValueOnce(error)
+			const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			const issued = phase === 'commit' || phase === 'local'
+			expect(done.output).toEqual({
+				outcome: 'unavailable',
+				settlement: issued ? 'unresolved' : 'notStarted',
+				error
+			})
+			expect(f.beginTransaction).toHaveBeenCalledOnce()
+			expect(f.commit).toHaveBeenCalledTimes(issued ? 1 : 0)
+			expect(f.rollback).toHaveBeenCalledTimes(issued ? 0 : 1)
+		}
+	)
+
+	it('waits for every related read before rolling back a failed snapshot', async () => {
+		const f = fixture(),
+			pending = Promise.withResolvers<null>(),
+			error = new Error('first read failed')
+		f.one
+			.mockReset()
+			.mockRejectedValueOnce(error)
+			.mockReturnValueOnce(pending.promise)
+			.mockResolvedValueOnce(null)
+		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(2))
+		expect(f.actor.getSnapshot().status).toBe('active')
+		expect(f.rollback).not.toHaveBeenCalled()
+		pending.resolve(null)
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toEqual({ outcome: 'unavailable', settlement: 'notStarted', error })
+		expect(f.rollback).toHaveBeenCalledOnce()
+		expect(f.commit).not.toHaveBeenCalled()
+	})
+
+	it.each(['CANCEL', 'INVALIDATE', 'SHUTDOWN'] satisfies ('CANCEL' | 'INVALIDATE' | 'SHUTDOWN')[])(
+		'drains a pending read before handling %s and prevents commit',
+		async (type) => {
+			const f = fixture(),
+				pending = Promise.withResolvers<null>()
+			f.one.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValue(null)
+			await vi.waitFor(() => expect(f.one).toHaveBeenCalledTimes(3))
+			f.actor.send({ type })
+			expect(f.actor.getSnapshot().status).toBe('active')
+			expect(f.rollback).not.toHaveBeenCalled()
+			pending.resolve(null)
+			const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(done.output).toEqual({
+				outcome:
+					type === 'SHUTDOWN' ? 'closed' : type === 'INVALIDATE' ? 'scopeChanged' : 'cancelled',
+				settlement: 'notStarted'
+			})
+			expect(f.rollback).toHaveBeenCalledOnce()
+			expect(f.commit).not.toHaveBeenCalled()
+			expect(f.inserted).toHaveLength(0)
+		}
+	)
+
 	it('creates both ordinary transactions and their transfer in one local transaction', async () => {
 		const f = fixture()
 		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')

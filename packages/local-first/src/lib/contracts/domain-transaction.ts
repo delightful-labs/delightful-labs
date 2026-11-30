@@ -35,6 +35,8 @@ export type DomainTransactionLifecycle<Resource, Write> = {
 	persistLocal: (write: Write) => void | PromiseLike<void>
 	rollback: (resource: Resource) => boolean | PromiseLike<boolean>
 	isRejected?: (error: unknown) => boolean
+	/** Retain uncertain issued writes instead of attempting local rollback. */
+	cleanupAfterIssue?: 'retain'
 }
 
 /** Optional forwarding for domain charts with explicit interruption/drain states. */

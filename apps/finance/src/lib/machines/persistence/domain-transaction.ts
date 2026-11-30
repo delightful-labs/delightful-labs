@@ -22,15 +22,19 @@ export type FinancePersistenceCompletion = {
 	reason?: string
 }
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
-const detached = new WeakMap<object, Set<DetachedTransaction<FinanceTransaction, Write>>>()
+const detached = new WeakMap<object, Set<DetachedTransaction<unknown, unknown>>>()
 /** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
-export function financeTransactionLifecycle(
-	db: FinanceTransactionDb
-): DomainTransactionLifecycle<FinanceTransaction, Write> {
+export function createFinanceTransactionLifecycle<
+	Resource extends { commit(): Receipt; rollback(): Promise<boolean> },
+	Receipt
+>(
+	db: { beginTransaction(): Resource },
+	persistLocal: (write: Receipt) => void | PromiseLike<void>
+): DomainTransactionLifecycle<Resource, Receipt> {
 	return {
 		open: () => db.beginTransaction(),
 		commit: (tx) => tx.commit(),
-		persistLocal: (write) => write.wait({ tier: 'local' }),
+		persistLocal,
 		rollback: (tx) => tx.rollback(),
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,
 		retainDetached: (receipt) => {
@@ -39,6 +43,17 @@ export function financeTransactionLifecycle(
 			detached.set(db, retained)
 		}
 	}
+}
+export function financeTransactionLifecycle(db: FinanceTransactionDb) {
+	return createFinanceTransactionLifecycle(db, (write: Write) => write.wait({ tier: 'local' }))
+}
+export function financeTransactionError<Draft, Receipt>(
+	result: DomainTransactionResult<Draft, Receipt>
+): unknown {
+	if (result.settlement.kind === 'unresolved' || result.settlement.kind === 'rejected')
+		return result.settlement.error
+	if (result.rollback?.kind === 'unconfirmed') return result.rollback.error
+	return result.outcome === 'failed' ? result.error : undefined
 }
 export function financialCompletion<Draft>(
 	result: DomainTransactionResult<Draft, FinanceReceipt>

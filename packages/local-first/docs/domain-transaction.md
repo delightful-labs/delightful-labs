@@ -21,6 +21,9 @@ Consumers supply:
   `retainDetached`. These remain native leaves of the existing transaction owner.
 - An optional lifecycle `isRejected(error)` predicate classifies explicit native
   commit/local-receipt rejection. Without it, existing unresolved behavior is preserved.
+- An optional `cleanupAfterIssue: 'retain'` preserves uncertain issued receipts
+  without attempting rollback after commit or local-persistence failure. Pre-commit
+  cleanup and the default behavior for other consumers are unchanged.
 
 The operation input contains `attempt`. Its output preserves that original
 attempt and the existing settlement union, with the consumer's receipt replacing

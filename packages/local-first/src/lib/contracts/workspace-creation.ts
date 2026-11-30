@@ -58,6 +58,8 @@ export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, 
 		rollback: (transaction: Transaction) => Leaf<boolean>
 		/** Classify explicit native rejection; unknown issue/settlement remains unresolved. */
 		isRejected?: (error: unknown) => boolean
+		/** Retain uncertain issued writes instead of attempting local rollback. */
+		cleanupAfterIssue?: 'retain'
 	}> &
 		(
 			| Readonly<{

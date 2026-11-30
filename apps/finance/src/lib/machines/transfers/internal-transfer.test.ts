@@ -369,7 +369,6 @@ describe('internal transfer link machine', () => {
 		expect(done.output).toEqual({
 			outcome: 'unavailable',
 			settlement: 'unresolved',
-			phase: 'localSettlement',
 			error
 		})
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -384,9 +383,7 @@ describe('internal transfer link machine', () => {
 			.mockResolvedValueOnce(income)
 			.mockResolvedValueOnce(membership)
 		const actor = f.actor()
-		await vi.waitFor(() =>
-			expect(actor.getSnapshot().matches({ running: { work: 'reading' } })).toBe(true)
-		)
+		await vi.waitFor(() => expect(f.one).toHaveBeenCalledTimes(3))
 		actor.send({ type: 'CANCEL' })
 		expect(f.rollback).not.toHaveBeenCalled()
 		pending.resolve(expense)
