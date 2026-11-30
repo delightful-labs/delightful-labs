@@ -424,6 +424,13 @@ CSS anchor positioning places the panel below the invoking button with a 4px gap
 
 Initialize dialogOpen as a Svelte boolean state. Dialog uses native modal behavior and callbacks; triggers and close controls belong to the caller. Required headings accept caller-translated strings or snippets. Locale objects and UIProvider have been removed.
 
+Caller `onclick` and `ontouchend` handlers execute once before fallback backdrop
+handling. `preventDefault()` suppresses that fallback; content and padding do not
+light-dismiss. The fallback uses `requestClose()` or a cancelable `cancel` event,
+so `oncancel` can prevent closure. With native `closedby` support, pointer dismissal
+and event ordering remain browser-owned; use `oncancel` to guard close requests
+across both paths. See the [HTML dialog contract](https://html.spec.whatwg.org/dev/interactive-elements.html#the-dialog-element).
+
 ## LoadingSpinner
 
 ```svelte

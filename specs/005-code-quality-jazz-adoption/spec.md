@@ -73,7 +73,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: R01 Dialog callbacks; remaining R04 financial
+Remaining work stays active: remaining R04 financial
 transaction ownership; R05 overview filters; R06 native file resources; R08
 Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
 operation lifetimes; and R18 shared worker resources. R16 is completed by the
@@ -278,3 +278,57 @@ Fresh qualification passes: 241 focused workspace/persistence/sample cases, all
 unanswered-connection and later-server-rejection scenarios. Both production test
 builds, changed-file formatting, workspace guidance, injected dependency and
 whitespace checks pass. Latest main remains `455b1ca4` and is included.
+
+## Dialog callback composition — R01
+
+Compose caller click/touch callbacks before DUI's fallback backdrop handler,
+exactly once per native event. Synchronous `preventDefault()` suppresses the
+fallback. Content and padding are inside the dialog; an outside fallback request
+uses native `requestClose()` or a cancelable `cancel` event, so `oncancel` can
+prevent dismissal. Native `closedby` implementations keep ownership of their
+pointer dismissal and event ordering; callers guard close requests with
+`oncancel` across both paths. Preserve existing focus return, immediate reopening,
+controlled `open`, before-toggle, toggle and close handling.
+
+Use a query-gated showcase fixture with existing example labels and non-announcing
+test outputs; change no product copy or catalog. Qualify callback counts/order,
+click/touch prevention, cancellation, content/padding, closedby opt-in, native and
+fallback paths, existing Dialog behavior, types, unit/browser and package checks.
+
+R01 qualification also exposed a pre-existing ESLint `no-undef` false positive
+for Button's DOM `FocusOptions` type. Follow typescript-eslint's guidance: the
+component type checker owns script names/types; keep JavaScript-file `no-undef`
+enabled. No Button implementation or dependency change is needed.
+
+R01 is implemented and qualified. Dialog itself is +29/−7 (net +22); the
+query-gated showcase fixture loader adds nine lines and the lint configuration
+adds two. Tests/fixtures add 217 lines. This is a callback-correctness fix, rather
+than a code-removal batch. No application labels, catalogs, library exports,
+dependencies or SDK patches changed.
+
+Fresh qualification passes: DUI types, full lint/format, 131 unit cases,
+34 native application browser cases and 12 Drawer/dialog-trigger Storybook
+browser cases, production build/package/publint; DLF full verification with
+1,375 unit/model and 60 native IndexedDB cases, public/packed consumers,
+types/lint/format and Storybook. The seven new Dialog cases cover native APIs
+and emulated absence of `closedBy`/`requestClose`, without claiming legacy-engine
+certification. Finance types and three production image-editing/permission browser
+scenarios pass; Clipper web/extension types and three account/recovery, mobile
+drawer and Add Link modal browser scenarios pass. Shared builds, injected
+dependency/workspace-guidance and whitespace checks pass.
+
+## Bank-log retention ownership decision
+
+The installed Jazz 2.0.0-beta.1 public write handle supports `timeoutMs` and a
+typed `WriteWaitTimeoutError`; a timeout ends waiting without canceling the write.
+Its public one-shot query options expose read tier/first-load waiting, without
+a query deadline or cancellation signal. Retention's per-read deadlines,
+authority/local identity matching and final access recheck therefore do not map
+directly to the current shared transaction owner's contract. A full migration
+would need additional shared controls; it is not marked implemented.
+
+The owner was asked whether to retain this domain-specific Finance owner and
+replace the confirmation timer with the native write-wait timeout (recommended),
+or extend the shared owner. This decision is pending. Retention source/behavior
+is unchanged while independent R01 is qualified. The prior sample/repair and
+transfer-owner changes are committed and pushed through `177586a9` on PR #57.

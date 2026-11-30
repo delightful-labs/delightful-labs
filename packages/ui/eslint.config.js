@@ -25,6 +25,8 @@ export default [
 		files: ['**/*.svelte'],
 		plugins: { '@typescript-eslint': tsPlugin },
 		rules: {
+			// svelte-check owns names and DOM types in component scripts.
+			'no-undef': 'off',
 			'no-unused-vars': 'off',
 			'@typescript-eslint/no-unused-vars': 'error'
 		},
