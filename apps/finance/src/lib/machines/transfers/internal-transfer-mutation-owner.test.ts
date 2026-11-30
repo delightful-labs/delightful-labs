@@ -41,8 +41,7 @@ function linkRequest(
 			organizationId,
 			identityId,
 			expenseTransactionId,
-			incomeTransactionId,
-			trackWrite: vi.fn()
+			incomeTransactionId
 		},
 		recipient: { send: (event) => responses.push(event) }
 	}
@@ -64,7 +63,6 @@ function deleteRequest(
 			transferId: '77777777-7777-4777-8777-777777777777',
 			expenseTransactionId,
 			incomeTransactionId,
-			trackWrite: vi.fn(),
 			choice: { kind: 'both' }
 		},
 		recipient: { send: (event) => responses.push(event) }
@@ -88,7 +86,6 @@ function deletionDatabase(read: () => Promise<null>) {
 	const one = vi.fn(async () => read())
 	const all = vi.fn(async () => [])
 	const transaction = vi.fn<InternalTransferDeleteInput['db']['transaction']>(async () => ({
-		txId: Promise.resolve('delete-write'),
 		wait: vi.fn(async () => {})
 	}))
 	const db = { one, all, transaction } satisfies InternalTransferDeleteInput['db']

@@ -76,7 +76,8 @@ patch or production cutover is part of this batch.
 Remaining work stays active: R01 Dialog callbacks; remaining R04 financial
 transaction ownership; R05 overview filters; R06 native file resources; R08
 Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
-operation lifetimes; R16 issued-write settlement; and R18 shared worker resources.
+operation lifetimes; and R18 shared worker resources. R16 is completed by the
+obsolete-tracking removal recorded below.
 R02 projection caching is covered by the current Clipper tests; R13 adds no
 speculative indexes. R03 legacy note-revision schema removal is included in the
 native reset. Previously completed R17 and R04 Check/independent transaction
@@ -114,12 +115,37 @@ startup, convergence and late-rejection browser scenarios. Shared package builds
 injected dependency checks, workspace guidance and whitespace checks pass.
 
 The preceding native Clipper/Finance cleanup was committed/pushed as `98f793fd`.
-The bank batch is qualified for this review cycle.
+The bank batch was committed as `d1eb38fe`.
 
-R16 investigation: production `worker-financial-controls.ts` constructs the
-transaction editor with an undefined tracking callback and creates transfer-entry
-options without one. The remaining tracking callbacks are test fixtures. Before
-adding a shared observation hook, remove this obsolete metadata/identification
-path and qualify native local settlement and existing phase recovery directly.
+R16 investigation found that production `worker-financial-controls.ts` supplied
+no transfer-tracking callback; the remaining callbacks were test fixtures. That
+allowed removal of the obsolete metadata/identification path without adding a
+shared observation hook, as qualified below.
 This finding does not remove native write receipts, local waits, unknown-outcome
 handling or staged unlink/delete recovery.
+
+## Remove obsolete transfer tracking — R16
+
+Production Finance supplies no transfer-tracking callback. Remove that optional
+hook, its UI/entry relays, the unused transaction-ID field and the identification
+actors/states. After an issued native write, transition directly to its existing
+local wait. Keep the native receipt through settlement; cancellation/shutdown still
+drain the local wait. Preserve unlink/delete ordering, partial completion and
+recovery outcomes. No shared observer API, metadata workflow or replacement
+callback is added. Existing actor types may reference their actual actor sources
+directly instead of repeating inline type maps.
+
+R16 is implemented: runtime/TypeScript +41/−410 (net −369),
+tests/fixtures +87/−68. No replacement framework or dependency was introduced.
+Tests leave unused SDK write IDs pending and still require local settlement.
+Six added cancellation/shutdown cases prove create/link drain through the native
+receipt and unlink stops at recoverable marker persistence without deleting early.
+All existing transfer cases remain; only obsolete callback assertions were removed.
+
+Fresh qualification passes: 199 focused transfer/editor/Worker cases, all 1,875
+Finance unit/native tests, app and test types, 12 transfer browser scenarios,
+69 native Worker-binding cases, and saved-transfer restoration after a complete
+cold offline browser restart. The production browser-test build, changed-file
+formatting, workspace guidance and whitespace checks pass. The transfer batch
+is qualified for review. Remaining R04 transfer transaction ownership is
+still active; R16 does not claim to complete that migration.

@@ -80,7 +80,7 @@ function fixture() {
 			if (event.type === 'TRANSFER_MUTATION_REQUEST') requests.push(event.request)
 		}
 	}
-	const workflow = createTransactionEditMachine(options, db, vi.fn(), gateway)
+	const workflow = createTransactionEditMachine(options, db, gateway)
 	const actor = createActor(workflow.logic, { input: facts }).start()
 	actors.push(actor)
 	return { actor, facts, requests, workflow, capturedScope, captureScope }

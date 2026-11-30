@@ -3903,8 +3903,7 @@ describe('production shared workspace leases', () => {
 					organizationId: a,
 					identityId: userId,
 					expenseTransactionId: crypto.randomUUID(),
-					incomeTransactionId: crypto.randomUUID(),
-					trackWrite: () => {}
+					incomeTransactionId: crypto.randomUUID()
 				},
 				recipient: { send: (event) => responses.push(event) }
 			}

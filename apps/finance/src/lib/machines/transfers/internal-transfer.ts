@@ -14,7 +14,6 @@ import type { OutputFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 type LocalWrite = {
-	txId: Promise<string>
 	wait(options: { tier: 'local' }): Promise<void>
 }
 type JazzTransaction = ReturnType<JazzDb['beginTransaction']>
@@ -22,7 +21,6 @@ type Tx = Pick<JazzTransaction, 'one' | 'all' | 'insert' | 'update' | 'delete' |
 	commit(): LocalWrite
 }
 type Db = { beginTransaction(): Tx }
-type TransferWrite = LocalWrite & { txId: Promise<string> }
 type TransferReadDb = Pick<JazzDb, 'one' | 'all'>
 type TransferEndpointRequest = {
 	db: TransferReadDb
@@ -33,28 +31,21 @@ type TransferEndpointRequest = {
 	incomeTransactionId: string
 }
 type UnlinkDb = TransferReadDb & {
-	transaction(callback: (tx: Pick<JazzTransaction, 'update'>) => void): Promise<TransferWrite>
-	delete(table: typeof app.internalTransfers, id: string): TransferWrite
+	transaction(callback: (tx: Pick<JazzTransaction, 'update'>) => void): Promise<LocalWrite>
+	delete(table: typeof app.internalTransfers, id: string): LocalWrite
 }
 type DeleteDb = TransferReadDb & {
 	transaction(
 		callback: (tx: Pick<JazzTransaction, 'update' | 'delete'>) => void
-	): Promise<TransferWrite>
+	): Promise<LocalWrite>
 }
 type Grant = { accountId: string; access: 'read' | 'write'; canDelete: boolean }
-export type TransferWriteTracking = {
-	transactionId: string
-	operation: 'create' | 'link' | 'unlink' | 'delete'
-	transferId: string
-}
-type TrackTransferWrite = (write: TransferWriteTracking) => void
 export type InternalTransferLinkInput = {
 	db: Db
 	organizationId: string
 	identityId: string
 	expenseTransactionId: string
 	incomeTransactionId: string
-	trackWrite?: TrackTransferWrite | undefined
 }
 export type InternalTransferLinkEvent = { type: 'CANCEL' } | { type: 'SHUTDOWN' }
 export type InternalTransferLinkResult =
@@ -140,9 +131,6 @@ const transactionActors = createJazzTransactionActors(
 	(write: ReturnType<Tx['commit']>) => write.wait({ tier: 'local' })
 )
 const { open, commit, settle, rollback } = transactionActors
-const identifyTransferWrite = createAsyncLogic({
-	run: ({ input }: { input: TransferWrite }) => input.txId
-})
 const read = createAsyncLogic({
 	run: async ({
 		input
@@ -243,13 +231,11 @@ const stage = createAsyncLogic({
 
 export type InternalTransferUnlinkInput = Omit<TransferEndpointRequest, 'db'> & {
 	db: UnlinkDb
-	trackWrite?: TrackTransferWrite | undefined
 }
 export type InternalTransferDeleteChoice =
 	{ kind: 'both' } | { kind: 'selected'; transactionId: string }
 export type InternalTransferDeleteInput = Omit<TransferEndpointRequest, 'db'> & {
 	db: DeleteDb
-	trackWrite?: TrackTransferWrite | undefined
 	choice: InternalTransferDeleteChoice
 }
 type UnlinkRecords = {
@@ -275,7 +261,7 @@ type UnlinkContext = {
 	request: InternalTransferUnlinkInput
 	records: UnlinkRecords | undefined
 	assessment: UnlinkAssessment | undefined
-	write: TransferWrite | undefined
+	write: LocalWrite | undefined
 	result: InternalTransferUnlinkResult | undefined
 }
 type EligibleUnlink = Extract<UnlinkAssessment, { outcome: 'eligible' }>
@@ -363,7 +349,7 @@ const clearUnlinkMarkers = createAsyncLogic({
 		input
 	}: {
 		input: { request: InternalTransferUnlinkInput; assessment: EligibleUnlink }
-	}): Promise<TransferWrite> => {
+	}): Promise<LocalWrite> => {
 		return input.request.db.transaction((tx) => {
 			tx.update(app.transactions, input.assessment.expense.id, { internalTransferId: null })
 			tx.update(app.transactions, input.assessment.income.id, { internalTransferId: null })
@@ -375,11 +361,11 @@ const deleteUnlinkRelationship = createAsyncLogic({
 		input
 	}: {
 		input: { request: InternalTransferUnlinkInput; assessment: EligibleUnlink }
-	}): Promise<TransferWrite> =>
+	}): Promise<LocalWrite> =>
 		Promise.resolve(input.request.db.delete(app.internalTransfers, input.assessment.transfer.id))
 })
 const settleUnlinkWrite = createAsyncLogic({
-	run: ({ input }: { input: TransferWrite }) => input.wait({ tier: 'local' })
+	run: ({ input }: { input: LocalWrite }) => input.wait({ tier: 'local' })
 })
 
 type EligibleDelete = Extract<DeleteAssessment, { outcome: 'eligible' }>
@@ -403,7 +389,7 @@ const deleteTransferBundle = createAsyncLogic({
 		input
 	}: {
 		input: { request: InternalTransferDeleteInput; assessment: EligibleDelete }
-	}): Promise<TransferWrite> =>
+	}): Promise<LocalWrite> =>
 		input.request.db.transaction((tx) => {
 			tx.delete(app.internalTransfers, input.assessment.transfer.id)
 			for (const transactionId of input.assessment.transactionIds)
@@ -423,68 +409,16 @@ export const internalTransferUnlinkMachine = setup({
 		input: types<InternalTransferUnlinkInput>(),
 		output: types<InternalTransferUnlinkResult>(),
 		children: {
-			read: types<
-				import('xstate').ActorRefFrom<
-					{
-						read: typeof readUnlink
-						clearMarkers: typeof clearUnlinkMarkers
-						deleteRelationship: typeof deleteUnlinkRelationship
-						identifyTransferWrite: typeof identifyTransferWrite
-						settleWrite: typeof settleUnlinkWrite
-					}['read']
-				>
-			>(),
-			clearMarkers: types<
-				import('xstate').ActorRefFrom<
-					{
-						read: typeof readUnlink
-						clearMarkers: typeof clearUnlinkMarkers
-						deleteRelationship: typeof deleteUnlinkRelationship
-						identifyTransferWrite: typeof identifyTransferWrite
-						settleWrite: typeof settleUnlinkWrite
-					}['clearMarkers']
-				>
-			>(),
-			deleteRelationship: types<
-				import('xstate').ActorRefFrom<
-					{
-						read: typeof readUnlink
-						clearMarkers: typeof clearUnlinkMarkers
-						deleteRelationship: typeof deleteUnlinkRelationship
-						identifyTransferWrite: typeof identifyTransferWrite
-						settleWrite: typeof settleUnlinkWrite
-					}['deleteRelationship']
-				>
-			>(),
-			identifyTransferWrite: types<
-				import('xstate').ActorRefFrom<
-					{
-						read: typeof readUnlink
-						clearMarkers: typeof clearUnlinkMarkers
-						deleteRelationship: typeof deleteUnlinkRelationship
-						identifyTransferWrite: typeof identifyTransferWrite
-						settleWrite: typeof settleUnlinkWrite
-					}['identifyTransferWrite']
-				>
-			>(),
-			settleWrite: types<
-				import('xstate').ActorRefFrom<
-					{
-						read: typeof readUnlink
-						clearMarkers: typeof clearUnlinkMarkers
-						deleteRelationship: typeof deleteUnlinkRelationship
-						identifyTransferWrite: typeof identifyTransferWrite
-						settleWrite: typeof settleUnlinkWrite
-					}['settleWrite']
-				>
-			>()
+			read: types<import('xstate').ActorRefFrom<typeof readUnlink>>(),
+			clearMarkers: types<import('xstate').ActorRefFrom<typeof clearUnlinkMarkers>>(),
+			deleteRelationship: types<import('xstate').ActorRefFrom<typeof deleteUnlinkRelationship>>(),
+			settleWrite: types<import('xstate').ActorRefFrom<typeof settleUnlinkWrite>>()
 		}
 	},
 	actors: {
 		read: readUnlink,
 		clearMarkers: clearUnlinkMarkers,
 		deleteRelationship: deleteUnlinkRelationship,
-		identifyTransferWrite,
 		settleWrite: settleUnlinkWrite
 	},
 	guards: {
@@ -611,37 +545,7 @@ export const internalTransferUnlinkMachine = setup({
 									assessment: eligibleUnlink(context.assessment)
 								}),
 								onDone: (args) => {
-									return { target: 'identifyingClearWrite', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'recoveryRequired',
-												transferId: eligibleUnlink(args.context.assessment).transfer.id,
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						identifyingClearWrite: {
-							invoke: {
-								src: 'identifyTransferWrite',
-								input: ({ context }) => required(context.write),
-								onDone: (args, enq) => {
-									const { context } = args
-									enq(() =>
-										context.request.trackWrite?.({
-											transactionId: args.event.output,
-											operation: 'unlink',
-											transferId: eligibleUnlink(context.assessment).transfer.id
-										})
-									)
-									return { target: 'settlingClearWrite' }
+									return { target: 'settlingClearWrite', context: { write: args.event.output } }
 								},
 								onError: (args) => {
 									return {
@@ -716,37 +620,7 @@ export const internalTransferUnlinkMachine = setup({
 									assessment: eligibleUnlink(context.assessment)
 								}),
 								onDone: (args) => {
-									return { target: 'identifyingDeleteWrite', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'recoveryRequired',
-												transferId: eligibleUnlink(args.context.assessment).transfer.id,
-												settlement: 'locallyPersisted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						identifyingDeleteWrite: {
-							invoke: {
-								src: 'identifyTransferWrite',
-								input: ({ context }) => required(context.write),
-								onDone: (args, enq) => {
-									const { context } = args
-									enq(() =>
-										context.request.trackWrite?.({
-											transactionId: args.event.output,
-											operation: 'unlink',
-											transferId: eligibleUnlink(context.assessment).transfer.id
-										})
-									)
-									return { target: 'settlingDeleteWrite' }
+									return { target: 'settlingDeleteWrite', context: { write: args.event.output } }
 								},
 								onError: (args) => {
 									return {
@@ -808,13 +682,12 @@ type DeleteContext = {
 	records: UnlinkRecords | undefined
 	pairState: 'linked' | 'pending' | undefined
 	assessment: DeleteAssessment | undefined
-	write: TransferWrite | undefined
+	write: LocalWrite | undefined
 	result: InternalTransferDeleteResult | undefined
 }
 const deleteActors = {
 	read: readUnlink,
 	clearMarkers: clearDeleteMarkers,
-	identifyTransferWrite,
 	settleWrite: settleUnlinkWrite,
 	deleteBundle: deleteTransferBundle
 }
@@ -870,8 +743,6 @@ export const internalTransferDeleteMachine = setup({
 		children: {
 			read: types<import('xstate').ActorRefFrom<(typeof deleteActors)['read']>>(),
 			clearMarkers: types<import('xstate').ActorRefFrom<(typeof deleteActors)['clearMarkers']>>(),
-			identifyTransferWrite:
-				types<import('xstate').ActorRefFrom<(typeof deleteActors)['identifyTransferWrite']>>(),
 			settleWrite: types<import('xstate').ActorRefFrom<(typeof deleteActors)['settleWrite']>>(),
 			deleteBundle: types<import('xstate').ActorRefFrom<(typeof deleteActors)['deleteBundle']>>()
 		}
@@ -1195,38 +1066,7 @@ export const internalTransferDeleteMachine = setup({
 									assessment: eligibleUnlink(context.assessment)
 								}),
 								onDone: (args) => {
-									return { target: 'identifyingClearWrite', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									const { context } = args
-									return {
-										target: 'finishing',
-										context: {
-											result: deleteRecovery(
-												context,
-												'clearingMarkers',
-												'unresolved',
-												args.event.error
-											)
-										}
-									}
-								}
-							}
-						},
-						identifyingClearWrite: {
-							invoke: {
-								src: 'identifyTransferWrite',
-								input: ({ context }) => required(context.write),
-								onDone: (args, enq) => {
-									const { context } = args
-									enq(() =>
-										context.request.trackWrite?.({
-											transactionId: args.event.output,
-											operation: 'delete',
-											transferId: eligibleDelete(context.assessment).transfer.id
-										})
-									)
-									return { target: 'settlingClearWrite' }
+									return { target: 'settlingClearWrite', context: { write: args.event.output } }
 								},
 								onError: (args) => {
 									const { context } = args
@@ -1295,38 +1135,7 @@ export const internalTransferDeleteMachine = setup({
 									assessment: eligibleDelete(context.assessment)
 								}),
 								onDone: (args) => {
-									return { target: 'identifyingDeleteWrite', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									const { context } = args
-									return {
-										target: 'finishing',
-										context: {
-											result: deleteRecovery(
-												context,
-												'deletingRecords',
-												'locallyPersisted',
-												args.event.error
-											)
-										}
-									}
-								}
-							}
-						},
-						identifyingDeleteWrite: {
-							invoke: {
-								src: 'identifyTransferWrite',
-								input: ({ context }) => required(context.write),
-								onDone: (args, enq) => {
-									const { context } = args
-									enq(() =>
-										context.request.trackWrite?.({
-											transactionId: args.event.output,
-											operation: 'delete',
-											transferId: eligibleDelete(context.assessment).transfer.id
-										})
-									)
-									return { target: 'settlingDeleteWrite' }
+									return { target: 'settlingDeleteWrite', context: { write: args.event.output } }
 								},
 								onError: (args) => {
 									const { context } = args
@@ -1411,100 +1220,15 @@ export const internalTransferLinkMachine = setup({
 		input: types<InternalTransferLinkInput>(),
 		output: types<InternalTransferLinkResult>(),
 		children: {
-			open: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['open']
-				>
-			>(),
-			read: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['read']
-				>
-			>(),
-			stage: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['stage']
-				>
-			>(),
-			commit: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['commit']
-				>
-			>(),
-			settle: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['settle']
-				>
-			>(),
-			rollback: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['rollback']
-				>
-			>(),
-			identifyTransferWrite: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-						identifyTransferWrite: typeof identifyTransferWrite
-					}['identifyTransferWrite']
-				>
-			>()
+			open: types<import('xstate').ActorRefFrom<typeof open>>(),
+			read: types<import('xstate').ActorRefFrom<typeof read>>(),
+			stage: types<import('xstate').ActorRefFrom<typeof stage>>(),
+			commit: types<import('xstate').ActorRefFrom<typeof commit>>(),
+			settle: types<import('xstate').ActorRefFrom<typeof settle>>(),
+			rollback: types<import('xstate').ActorRefFrom<typeof rollback>>()
 		}
 	},
-	actors: { open, read, stage, commit, settle, rollback, identifyTransferWrite },
+	actors: { open, read, stage, commit, settle, rollback },
 	guards: {
 		closing: (args: { value: import('xstate').StateValue }) =>
 			matchesState({ running: { control: 'closing' } }, args.value),
@@ -1700,42 +1424,12 @@ export const internalTransferLinkMachine = setup({
 						checkingAfterCommit: {
 							always: () => {
 								return {
-									target: 'identifyingWrite',
+									target: 'settling',
 									context: {
 										result: {
 											outcome: 'unavailable',
 											settlement: 'unresolved',
 											error: undefined
-										}
-									}
-								}
-							}
-						},
-						identifyingWrite: {
-							invoke: {
-								src: 'identifyTransferWrite',
-								input: ({ context }) => required(context.write),
-								onDone: (args, enq) => {
-									const { context } = args
-									enq(() =>
-										context.request.trackWrite?.({
-											transactionId: args.event.output,
-											operation: 'link',
-											transferId: required(context.transferId)
-										})
-									)
-									return { target: 'settling' }
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'unavailable',
-												settlement: 'unresolved',
-												phase: 'commit',
-												error: args.event.error
-											}
 										}
 									}
 								}

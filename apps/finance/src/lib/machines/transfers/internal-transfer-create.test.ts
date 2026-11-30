@@ -88,8 +88,9 @@ function fixture(
 		return { id: options?.id ?? '' } as never
 	})
 	const rollback = vi.spyOn(tx, 'rollback').mockResolvedValue(true)
-	const wait = vi.fn(async () => undefined)
-	const commit = vi.fn(() => ({ txId: Promise.resolve('paired-create-transaction'), wait }))
+	const wait = vi.fn(async (): Promise<void> => undefined)
+	// An unused SDK write ID may remain pending; native local settlement is sufficient.
+	const commit = vi.fn(() => ({ txId: new Promise<string>(() => {}), wait }))
 	const beginTransaction = vi.fn(() => ({
 		one: tx.one.bind(tx),
 		all: tx.all.bind(tx),
@@ -97,7 +98,6 @@ function fixture(
 		commit,
 		rollback: tx.rollback.bind(tx)
 	}))
-	const trackWrite = vi.fn()
 	const ids = [expenseTransactionId, incomeTransactionId, transferId]
 	vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
 		const id = ids.shift()
@@ -115,8 +115,7 @@ function fixture(
 			incomeAmountMinor: options.incomeAmountMinor ?? 100,
 			expenseCurrency: options.submittedExpenseCurrency ?? options.expenseCurrency ?? 'USD',
 			incomeCurrency: options.submittedIncomeCurrency ?? options.incomeCurrency ?? 'USD',
-			bookedOn: '2026-10-25',
-			trackWrite
+			bookedOn: '2026-10-25'
 		}
 	})
 	actors.push(actor)
@@ -128,8 +127,7 @@ function fixture(
 		inserted,
 		rollback,
 		wait,
-		commit,
-		trackWrite
+		commit
 	}
 }
 
@@ -188,11 +186,6 @@ describe('internal transfer create machine', () => {
 			})
 		])
 		expect(f.commit).toHaveBeenCalledOnce()
-		expect(f.trackWrite).toHaveBeenCalledWith({
-			transactionId: 'paired-create-transaction',
-			operation: 'create',
-			transferId
-		})
 		expect(f.wait).toHaveBeenCalledOnce()
 		expect(f.rollback).not.toHaveBeenCalled()
 	})
@@ -232,3 +225,26 @@ describe('internal transfer create machine', () => {
 		expect(f.inserted).toHaveLength(0)
 	})
 })
+
+it.each(['CANCEL', 'SHUTDOWN'] satisfies ('CANCEL' | 'SHUTDOWN')[])(
+	'drains an issued create write through local settlement after %s without awaiting metadata',
+	async (type) => {
+		const f = fixture(),
+			pending = Promise.withResolvers<void>()
+		f.wait.mockImplementation(() => pending.promise)
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+		f.actor.send({ type })
+		expect(f.actor.getSnapshot().status).toBe('active')
+		expect(f.rollback).not.toHaveBeenCalled()
+		pending.resolve()
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toMatchObject({
+			outcome: 'succeeded',
+			settlement: 'locallyPersisted',
+			transferId
+		})
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
+		expect(f.rollback).not.toHaveBeenCalled()
+	}
+)

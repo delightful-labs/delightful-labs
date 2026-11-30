@@ -12,8 +12,7 @@ import {
 	internalTransferUnlinkMachine,
 	type InternalTransferDeleteInput,
 	type InternalTransferDeleteChoice,
-	type InternalTransferUnlinkInput,
-	type TransferWriteTracking
+	type InternalTransferUnlinkInput
 } from './internal-transfer.js'
 import { createActor, waitFor } from 'xstate'
 
@@ -106,15 +105,14 @@ function fixture(
 	const wait = vi.fn(async () => {
 		writeOrder.push('local')
 	})
-	const commit = vi.fn(() => ({ txId: Promise.resolve('link-transaction'), wait }))
+	// Keep metadata pending to prove the flows await local receipts directly.
+	const commit = vi.fn(() => ({ txId: new Promise<string>(() => {}), wait }))
 	const unlinkWait = vi.fn(async () => {
 		writeOrder.push('local')
 	})
-	let unlinkTransactionSequence = 0
 	const unlinkWrite = () => {
-		unlinkTransactionSequence += 1
 		return {
-			txId: Promise.resolve(`unlink-transaction-${unlinkTransactionSequence}`),
+			txId: new Promise<string>(() => {}),
 			wait: unlinkWait
 		}
 	}
@@ -157,9 +155,6 @@ function fixture(
 		rollback: tx.rollback.bind(tx)
 	}))
 	const db = { beginTransaction }
-	const trackWrite = vi.fn((_write: TransferWriteTracking) => {
-		writeOrder.push('tracked')
-	})
 	const actor = () => {
 		const instance = createActor(internalTransferLinkMachine, {
 			input: {
@@ -167,8 +162,7 @@ function fixture(
 				identityId,
 				organizationId,
 				expenseTransactionId: expenseId,
-				incomeTransactionId: incomeId,
-				trackWrite
+				incomeTransactionId: incomeId
 			}
 		})
 		actors.push(instance)
@@ -183,7 +177,6 @@ function fixture(
 				transferId,
 				expenseTransactionId: expenseId,
 				incomeTransactionId: incomeId,
-				trackWrite,
 				...request
 			}
 		})
@@ -202,7 +195,6 @@ function fixture(
 				transferId,
 				expenseTransactionId: expenseId,
 				incomeTransactionId: incomeId,
-				trackWrite,
 				choice,
 				...request
 			}
@@ -221,7 +213,6 @@ function fixture(
 		wait,
 		commit,
 		unlinkWait,
-		trackWrite,
 		writeOrder,
 		unlinkOne,
 		unlinkAll,
@@ -272,15 +263,33 @@ describe('internal transfer link machine', () => {
 		})
 		expect(f.commit).toHaveBeenCalledOnce()
 		expect(f.wait).toHaveBeenCalledOnce()
-		expect(f.trackWrite).toHaveBeenCalledWith({
-			transactionId: 'link-transaction',
-			operation: 'link',
-			transferId
-		})
-		expect(f.writeOrder).toEqual(['tracked', 'local'])
+		expect(f.writeOrder).toEqual(['local'])
 		expect(f.rollback).not.toHaveBeenCalled()
 	})
 
+	it.each(['CANCEL', 'SHUTDOWN'] satisfies ('CANCEL' | 'SHUTDOWN')[])(
+		'drains an issued link write after %s without awaiting metadata',
+		async (type) => {
+			const f = fixture(),
+				pending = Promise.withResolvers<void>()
+			f.wait.mockImplementation(() => pending.promise)
+			const actor = f.actor()
+			await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+			actor.send({ type })
+			expect(actor.getSnapshot().status).toBe('active')
+			expect(f.rollback).not.toHaveBeenCalled()
+			pending.resolve()
+			const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
+			expect(done.output).toEqual({
+				outcome: 'succeeded',
+				settlement: 'locallyPersisted',
+				transferId
+			})
+			expect(f.commit).toHaveBeenCalledOnce()
+			expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
+			expect(f.rollback).not.toHaveBeenCalled()
+		}
+	)
 	it('does not stage a relationship for a mismatched amount', async () => {
 		const f = fixture({
 			income: transaction(incomeId, 'income', incomeAccountId, { amountMinor: 4501 })
@@ -431,19 +440,31 @@ describe('internal transfer unlink machine', () => {
 		expect(f.unlinkDelete).toHaveBeenCalledOnce()
 		expect(f.unlinkWait).toHaveBeenCalledTimes(2)
 		expect(f.unlinkWait).toHaveBeenCalledWith({ tier: 'local' })
-		expect(f.trackWrite).toHaveBeenNthCalledWith(1, {
-			transactionId: 'unlink-transaction-1',
-			operation: 'unlink',
-			transferId
-		})
-		expect(f.trackWrite).toHaveBeenNthCalledWith(2, {
-			transactionId: 'unlink-transaction-2',
-			operation: 'unlink',
-			transferId
-		})
-		expect(f.writeOrder).toEqual(['tracked', 'local', 'tracked', 'local'])
+		expect(f.writeOrder).toEqual(['local', 'local'])
 	})
 
+	it.each(['CANCEL', 'SHUTDOWN'] satisfies ('CANCEL' | 'SHUTDOWN')[])(
+		'retains ordered unlink recovery when %s arrives before marker persistence',
+		async (type) => {
+			const f = linkedFixture(),
+				pending = Promise.withResolvers<void>()
+			f.unlinkWait.mockImplementationOnce(() => pending.promise)
+			const actor = f.unlinkActor()
+			await vi.waitFor(() => expect(f.unlinkWait).toHaveBeenCalledOnce())
+			expect(f.unlinkDelete).not.toHaveBeenCalled()
+			actor.send({ type })
+			expect(actor.getSnapshot().status).toBe('active')
+			pending.resolve()
+			const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
+			expect(done.output).toEqual({
+				outcome: 'recoveryRequired',
+				settlement: 'locallyPersisted',
+				transferId
+			})
+			expect(f.unlinkDelete).not.toHaveBeenCalled()
+			expect(f.unlinkTransaction).toHaveBeenCalledOnce()
+		}
+	)
 	it('unlinks legacy transfers when Jazz defaults absent side amounts to zero', async () => {
 		const f = linkedFixture()
 		f.unlinkOne
@@ -632,17 +653,7 @@ describe('internal transfer delete machine', () => {
 		expect(f.remove).toHaveBeenCalledWith(app.internalTransfers, transferId)
 		expect(f.remove).toHaveBeenCalledWith(app.transactions, expenseId)
 		expect(f.remove).toHaveBeenCalledWith(app.transactions, incomeId)
-		expect(f.trackWrite).toHaveBeenNthCalledWith(1, {
-			transactionId: 'unlink-transaction-1',
-			operation: 'delete',
-			transferId
-		})
-		expect(f.trackWrite).toHaveBeenNthCalledWith(2, {
-			transactionId: 'unlink-transaction-2',
-			operation: 'delete',
-			transferId
-		})
-		expect(f.writeOrder).toEqual(['tracked', 'local', 'tracked', 'local'])
+		expect(f.writeOrder).toEqual(['local', 'local'])
 	})
 
 	it('deletes only the selected endpoint and retains the now-unlinked counterpart', async () => {
@@ -816,7 +827,6 @@ describe('internal transfer delete machine', () => {
 		const f = linkedFixture()
 		const error = new Error('local delete unavailable')
 		f.deleteTransaction.mockResolvedValueOnce({
-			txId: Promise.resolve('clear-markers'),
 			wait: f.unlinkWait
 		})
 		f.deleteTransaction.mockRejectedValueOnce(error)

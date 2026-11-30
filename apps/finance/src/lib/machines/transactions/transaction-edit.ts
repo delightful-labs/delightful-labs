@@ -36,8 +36,7 @@ import {
 	type InternalTransferUnlinkResult,
 	type InternalTransferDeleteChoice,
 	type InternalTransferDeleteInput,
-	type InternalTransferDeleteResult,
-	type TransferWriteTracking
+	type InternalTransferDeleteResult
 } from '../transfers/internal-transfer.js'
 import {
 	type TransferMutationGateway,
@@ -109,7 +108,6 @@ function deleteResult(result: TransferMutationResult): InternalTransferDeleteRes
 export function createTransactionEditMachine(
 	options: TransactionEditOptions,
 	db: Pick<JazzDb, 'all' | 'one' | 'beginTransaction' | 'transaction' | 'delete'>,
-	trackTransferWrite: ((write: TransferWriteTracking) => void) | undefined,
 	mutationGateway: TransferMutationGateway
 ) {
 	const formMachine = createScopedFormMachine(options)
@@ -883,9 +881,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -1039,9 +1035,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -1114,9 +1108,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -1167,8 +1159,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1325,8 +1316,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1401,8 +1391,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1455,8 +1444,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}
@@ -1649,8 +1637,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}
@@ -1732,8 +1719,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}

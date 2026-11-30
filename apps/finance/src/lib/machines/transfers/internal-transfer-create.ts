@@ -21,12 +21,11 @@ import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 type JazzTransaction = ReturnType<JazzDb['beginTransaction']>
-type LocalWrite = { txId: Promise<string>; wait(options: { tier: 'local' }): Promise<void> }
+type LocalWrite = { wait(options: { tier: 'local' }): Promise<void> }
 type Transaction = Pick<JazzTransaction, 'one' | 'all' | 'insert' | 'rollback'> & {
 	commit(): LocalWrite
 }
 type Db = { beginTransaction(): Transaction }
-type TrackedWrite = LocalWrite & { txId: Promise<string> }
 type Grant = Pick<AccountMembership, 'accountId' | 'access'>
 export type InternalTransferCreateInput = {
 	db: Db
@@ -39,9 +38,6 @@ export type InternalTransferCreateInput = {
 	expenseCurrency: string
 	incomeCurrency: string
 	bookedOn: string
-	trackWrite?:
-		| ((write: { transactionId: string; operation: 'create'; transferId: string }) => void)
-		| undefined
 }
 type Identifiers = {
 	expenseTransactionId: string
@@ -94,7 +90,6 @@ type Context = {
 	records: Records | undefined
 	assessment: Assessment | undefined
 	result: Result | undefined
-	transactionId: string | undefined
 }
 
 function required<T>(value: T | undefined): T {
@@ -143,7 +138,6 @@ const transactionActors = createJazzTransactionActors(
 	(write: LocalWrite) => write.wait({ tier: 'local' })
 )
 const { open, commit, settle, rollback } = transactionActors
-const identifyWrite = createAsyncLogic({ run: ({ input }: { input: TrackedWrite }) => input.txId })
 const read = createAsyncLogic({
 	run: async ({ input }: { input: { tx: Transaction; request: InternalTransferCreateInput } }) => {
 		const { tx, request } = input
@@ -312,7 +306,7 @@ const stage = createAsyncLogic({
 })
 
 export function createInternalTransferCreateMachine() {
-	const actors = { validate, allocate, open, read, stage, commit, identifyWrite, settle, rollback }
+	const actors = { validate, allocate, open, read, stage, commit, settle, rollback }
 	const events0 = {
 		CANCEL: types<EventPayload<InternalTransferCreateEvent, 'CANCEL'>>(),
 		INVALIDATE: types<EventPayload<InternalTransferCreateEvent, 'INVALIDATE'>>(),
@@ -332,7 +326,6 @@ export function createInternalTransferCreateMachine() {
 				read: types<import('xstate').ActorRefFrom<(typeof actors)['read']>>(),
 				stage: types<import('xstate').ActorRefFrom<(typeof actors)['stage']>>(),
 				commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-				identifyWrite: types<import('xstate').ActorRefFrom<(typeof actors)['identifyWrite']>>(),
 				settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
 				rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>()
 			}
@@ -356,8 +349,7 @@ export function createInternalTransferCreateMachine() {
 			write: undefined,
 			records: undefined,
 			assessment: undefined,
-			result: undefined,
-			transactionId: undefined
+			result: undefined
 		}),
 		initial: 'running',
 		output: ({ context }) => required(context.result),
@@ -626,41 +618,8 @@ export function createInternalTransferCreateMachine() {
 								}
 							},
 							settling: {
-								initial: 'identifying',
+								initial: 'waiting',
 								states: {
-									identifying: {
-										invoke: {
-											src: 'identifyWrite',
-											input: ({ context }) => required(context.write),
-											onDone: (args, enq) => {
-												let context = args.context
-												const { event } = args
-												let patch = {}
-												patch = { ...patch, transactionId: event.output }
-												context = { ...args.context, ...patch }
-												enq(() =>
-													context.request.trackWrite?.({
-														transactionId: event.output,
-														operation: 'create',
-														transferId: required(context.identifiers).transferId
-													})
-												)
-												return { target: 'waiting', context: patch }
-											},
-											onError: (args) => {
-												return {
-													target: '#internal-transfer-create.terminal',
-													context: {
-														result: {
-															outcome: 'unavailable',
-															settlement: 'unresolved',
-															error: args.event.error
-														}
-													}
-												}
-											}
-										}
-									},
 									waiting: {
 										invoke: {
 											src: 'settle',
