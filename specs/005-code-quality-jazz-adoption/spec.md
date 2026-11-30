@@ -82,3 +82,44 @@ speculative indexes. R03 legacy note-revision schema removal is included in the
 native reset. Previously completed R17 and R04 Check/independent transaction
 adoption remain in place. None of the remaining work is marked complete by the
 qualification above.
+
+## Bank mapping transaction owner — R04 batch
+
+The existing DLF domain-transaction controller acquires and retains the native
+transaction, commands preparation/staging, commits, waits for local durability,
+and rolls back/drains. Finance reuses its existing lifecycle adapter. The bank
+domain actor keeps transaction-local provider/destination reads, mapping and
+account eligibility, create/remap selection and the staged account/link writes.
+Its input remains the admitted bank request plus link identity; PREPARED reports
+eligibility, STAGE authorizes the selected writes, and terminal output identifies
+the link. CANCEL/SHUTDOWN retain pending reads and staging before the shared owner
+can finish cleanup; shutdown takes precedence over cancellation. The bank adapter
+maps shared outcomes to the existing succeeded/unchanged/cancelled/closed/failed
+result and settlement contract. A thrown commit or lost local acknowledgement
+remains unresolved even if later cleanup confirms rollback. Reuse the shared
+owner's detached-receipt custody; add no observer framework or Local First API.
+
+The integration exposed a shared-owner error precedence defect: failed cleanup
+replaced the original unresolved-write error. Preserve that original error and
+keep cleanup evidence in the existing rollback field, without a new API.
+
+This bank batch is implemented: runtime +226/−389 (net
+−163), tests/fixtures +157/−45. No Local First API or dependency was added.
+Fresh qualification passes: DLF full verification (1,372 unit/model cases,
+public/packed consumers, 60 native IndexedDB cases, types/lint/format and
+Storybook); Finance 342 focused bank/persistence and all 1,869 unit/native cases,
+all 20 bank browser scenarios, types and changed-file formatting; Clipper all
+1,000 unit/native and 34 component cases, types and four native offline/unanswered
+startup, convergence and late-rejection browser scenarios. Shared package builds,
+injected dependency checks, workspace guidance and whitespace checks pass.
+
+The preceding native Clipper/Finance cleanup was committed/pushed as `98f793fd`.
+The bank batch is qualified for this review cycle.
+
+R16 investigation: production `worker-financial-controls.ts` constructs the
+transaction editor with an undefined tracking callback and creates transfer-entry
+options without one. The remaining tracking callbacks are test fixtures. Before
+adding a shared observation hook, remove this obsolete metadata/identification
+path and qualify native local settlement and existing phase recovery directly.
+This finding does not remove native write receipts, local waits, unknown-outcome
+handling or staged unlink/delete recovery.

@@ -450,3 +450,30 @@ describe('native rejection and rollback evidence', () => {
 		expect(f.capability.retainDetached).toHaveBeenCalledOnce()
 	})
 })
+
+describe('uncertain write error and rollback evidence', () => {
+	for (const phase of ['commit', 'persistLocal'] satisfies ('commit' | 'persistLocal')[])
+		for (const cleanup of ['false', 'reject'])
+			it(`preserves the ${phase} failure when rollback ${cleanup}`, async () => {
+				const f = fixture(),
+					error = new Error('original write failure'),
+					cleanupError = new Error('cleanup failure')
+				f.capability[phase].mockImplementation(() => {
+					throw error
+				})
+				if (cleanup === 'reject') f.capability.rollback.mockRejectedValue(cleanupError)
+				else f.capability.rollback.mockReturnValue(false)
+				f.start()
+				const result = await f.done()
+				expect(result).toMatchObject({
+					outcome: 'failed',
+					error,
+					settlement: { kind: 'unresolved', error },
+					rollback: { kind: 'unconfirmed' }
+				})
+				if (cleanup === 'reject')
+					expect(result?.rollback).toEqual({ kind: 'unconfirmed', error: cleanupError })
+				expect(f.capability.retainDetached).toHaveBeenCalledOnce()
+				expect(f.capability.commit).toHaveBeenCalledOnce()
+			})
+})

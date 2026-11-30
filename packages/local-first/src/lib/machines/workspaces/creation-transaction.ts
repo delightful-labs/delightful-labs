@@ -159,7 +159,8 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			? { outcome: 'failed', error, settlement: { kind: 'rejected', error } }
 			: fail(error, true)
 	const failedRollback = (result: Outcome | undefined, error: unknown): Outcome => {
-		if (result?.settlement.kind === 'rejected') return result
+		if (result?.settlement.kind === 'rejected' || result?.settlement.kind === 'unresolved')
+			return result
 		return {
 			...fail(error, true),
 			...(result?.outcome === 'blocked' ? { reason: result.reason } : {})

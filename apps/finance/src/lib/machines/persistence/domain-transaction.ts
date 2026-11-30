@@ -24,7 +24,7 @@ export type FinancePersistenceCompletion = {
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
 const detached = new WeakMap<object, Set<DetachedTransaction<FinanceTransaction, Write>>>()
 /** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
-function lifecycle(
+export function financeTransactionLifecycle(
 	db: FinanceTransactionDb
 ): DomainTransactionLifecycle<FinanceTransaction, Write> {
 	return {
@@ -89,7 +89,9 @@ export function createFinancePersistence<Draft, Result, Child extends Domain>(
 		Write,
 		FinanceReceipt,
 		Child
-	>(options.spawnDomain, lifecycle(db), { interruptDomain: (child, event) => child.send(event) })
+	>(options.spawnDomain, financeTransactionLifecycle(db), {
+		interruptDomain: (child, event) => child.send(event)
+	})
 	const validate = createAsyncLogic({
 		run: ({ input }: { input: Draft }) => Promise.resolve(options.parse(input))
 	})
