@@ -23,6 +23,14 @@ export type FinancePersistenceCompletion = {
 }
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
 const detached = new WeakMap<object, Set<DetachedTransaction<unknown, unknown>>>()
+export function retainFinanceTransaction(
+	db: object,
+	receipt: DetachedTransaction<unknown, unknown>
+) {
+	const retained = detached.get(db) ?? new Set()
+	retained.add(receipt)
+	detached.set(db, retained)
+}
 /** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
 export function createFinanceTransactionLifecycle<
 	Resource extends { commit(): Receipt; rollback(): Promise<boolean> },
@@ -37,11 +45,7 @@ export function createFinanceTransactionLifecycle<
 		persistLocal,
 		rollback: (tx) => tx.rollback(),
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,
-		retainDetached: (receipt) => {
-			const retained = detached.get(db) ?? new Set()
-			retained.add(receipt)
-			detached.set(db, retained)
-		}
+		retainDetached: (receipt) => retainFinanceTransaction(db, receipt)
 	}
 }
 export function financeTransactionLifecycle(db: FinanceTransactionDb) {

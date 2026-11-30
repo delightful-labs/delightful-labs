@@ -1,9 +1,15 @@
 import { ReadTier, type Db } from 'jazz-tools'
 import { app } from '../../queries.js'
 import type { FakeDataPlan } from '../../domain/fake-data.js'
-import { createJazzTransactionActors } from '../persistence/jazz-transaction-actors.js'
+import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import {
+	retainFinanceTransaction,
+	financeTransactionError
+} from '../persistence/domain-transaction.js'
+import { relatedRead, snapshotValue } from '../persistence/related-snapshot.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
-import type { OutputFrom } from 'xstate'
+import type { ActorRefFrom, OutputFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type FakeDataDb = Pick<Db, 'all' | 'beginSerializableTransaction'>
@@ -21,10 +27,6 @@ function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing fake-data resource')
 	return value
 }
-const transactionActors = createJazzTransactionActors(
-	(db: FakeDataDb) => db.beginSerializableTransaction(),
-	(write: ReturnType<Transaction['commit']>) => write.wait()
-)
 const readLocal = createAsyncLogic({
 	run: async ({ input }: { input: Input }) => {
 		const [accounts, transactions] = await Promise.all([
@@ -34,28 +36,31 @@ const readLocal = createAsyncLogic({
 		return accounts.length > 0 || transactions.length > 0
 	}
 })
-const readAuthority = createAsyncLogic({
-	run: async ({ input }: { input: Input }) => {
-		const [accounts, transactions, organizations, categories] = await Promise.all([
-			input.db.all(app.accounts.limit(1), { tier: ReadTier.Remote }),
-			input.db.all(app.transactions.limit(1), { tier: ReadTier.Remote }),
-			input.db.all(app.organizations.where({ id: input.organizationId }), {
-				tier: ReadTier.Remote
-			}),
-			input.db.all(
+async function readSnapshot(reader: Pick<Db, 'all'>, scope: Input, tier: ReadTier) {
+	const results = await Promise.allSettled([
+		relatedRead(() => reader.all(app.accounts.limit(1), { tier })),
+		relatedRead(() => reader.all(app.transactions.limit(1), { tier })),
+		relatedRead(() => reader.all(app.organizations.where({ id: scope.organizationId }), { tier })),
+		relatedRead(() =>
+			reader.all(
 				app.categories.where({
-					organizationId: input.organizationId,
+					organizationId: scope.organizationId,
 					archivedAt: { isNull: true }
 				}),
-				{ tier: ReadTier.Remote }
+				{ tier }
 			)
-		])
-		return {
-			hasData: accounts.length > 0 || transactions.length > 0,
-			organization: organizations[0],
-			categories
-		}
+		)
+	])
+	const accounts = snapshotValue(results[0]),
+		transactions = snapshotValue(results[1])
+	return {
+		hasData: accounts.length > 0 || transactions.length > 0,
+		organization: snapshotValue(results[2])[0],
+		categories: snapshotValue(results[3])
 	}
+}
+const readAuthority = createAsyncLogic({
+	run: ({ input }: { input: Input }) => readSnapshot(input.db, input, ReadTier.Remote)
 })
 const prepare = createAsyncLogic({
 	run: async ({
@@ -67,41 +72,73 @@ const prepare = createAsyncLogic({
 		return prepareFakeData(input.scope.organizationId, input.records.categories)
 	}
 })
-const recheck = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; scope: Input } }) => {
-		const [accounts, transactions, organizations, categories] = await Promise.all([
-			input.tx.all(app.accounts.limit(1)),
-			input.tx.all(app.transactions.limit(1)),
-			input.tx.all(app.organizations.where({ id: input.scope.organizationId })),
-			input.tx.all(
-				app.categories.where({
-					organizationId: input.scope.organizationId,
-					archivedAt: { isNull: true }
-				})
+type Draft = { scope: Input; plan: FakeDataPlan }
+type Receipt = { accountCount: number; transactionCount: number }
+type Write = ReturnType<Transaction['commit']>
+const transaction = createWorkspaceCreationTransaction<
+	Draft,
+	Transaction,
+	Awaited<ReturnType<typeof readSnapshot>>,
+	Receipt,
+	Write
+>({
+	open: ({ draft }) => draft.scope.db.beginSerializableTransaction(),
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(draft.scope.db, receipt),
+	commit: (tx) => tx.commit(),
+	rollback: (tx) => tx.rollback(),
+	readLocal: (tx, attempt) => readSnapshot(tx, attempt.draft.scope, ReadTier.LocalFirst),
+	assess: (records, attempt) => {
+		if (records.hasData || records.organization?.ownerId !== attempt.draft.scope.userId)
+			return { outcome: 'blocked', reason: 'skipped' }
+		if (
+			!attempt.draft.plan.transactions.every((transaction) =>
+				records.categories.some(
+					(category) =>
+						category.id === transaction.values.categoryId &&
+						category.kind === transaction.values.kind
+				)
 			)
-		])
-		return {
-			hasData: accounts.length > 0 || transactions.length > 0,
-			organization: organizations[0],
-			categories
-		}
-	}
+		)
+			return { outcome: 'blocked', reason: 'categoriesChanged' }
+		return { outcome: 'eligible' }
+	},
+	stage: async (tx, attempt) => {
+		const { plan } = attempt.draft
+		for (const account of plan.accounts) tx.insert(app.accounts, account.values, { id: account.id })
+		for (const transaction of plan.transactions)
+			tx.insert(app.transactions, transaction.values, { id: transaction.id })
+		return { accountCount: plan.accounts.length, transactionCount: plan.transactions.length }
+	},
+	// Preserve this operation's conservative unknown-failure/cleanup contract.
+	authority: { confirm: (write) => write.wait(), isRejected: () => false }
 })
-const stage = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; plan: FakeDataPlan } }) => {
-		for (const account of input.plan.accounts)
-			input.tx.insert(app.accounts, account.values, { id: account.id })
-		for (const transaction of input.plan.transactions)
-			input.tx.insert(app.transactions, transaction.values, { id: transaction.id })
-		return Promise.resolve()
+function completion(result: WorkspaceCreationResult<Draft, Receipt>): FakeDataResult {
+	const settlement: Settlement =
+		result.settlement.kind === 'authorityAccepted'
+			? 'confirmed'
+			: result.settlement.kind !== 'notStarted' || result.rollback?.kind === 'unconfirmed'
+				? 'unresolved'
+				: 'notStarted'
+	if (result.outcome === 'cancelled' || result.outcome === 'closed')
+		return { outcome: result.outcome, settlement }
+	if (result.settlement.kind === 'authorityAccepted')
+		return { outcome: 'seeded', settlement: 'confirmed', ...result.settlement.workspace }
+	if (result.outcome === 'blocked' && result.reason === 'skipped' && settlement === 'notStarted')
+		return { outcome: 'skipped', settlement }
+	return {
+		outcome: 'failed',
+		settlement: settlement === 'confirmed' ? 'unresolved' : settlement,
+		error:
+			result.outcome === 'blocked' && result.reason === 'categoriesChanged'
+				? new Error('Fake-data categories changed')
+				: financeTransactionError(result)
 	}
-})
-const actors = { ...transactionActors, readLocal, readAuthority, prepare, recheck, stage }
+}
+const actors = { readLocal, readAuthority, prepare, transaction }
 type Context = Input & {
-	tx: Transaction | undefined
 	records: OutputFrom<typeof readAuthority> | undefined
 	plan: FakeDataPlan | undefined
-	write: OutputFrom<typeof transactionActors.commit> | undefined
+	operationId: string
 	result: FakeDataResult | undefined
 }
 const events0 = {
@@ -120,12 +157,7 @@ export const fakeDataSetup = setup({
 			readLocal: types<import('xstate').ActorRefFrom<(typeof actors)['readLocal']>>(),
 			readAuthority: types<import('xstate').ActorRefFrom<(typeof actors)['readAuthority']>>(),
 			prepare: types<import('xstate').ActorRefFrom<(typeof actors)['prepare']>>(),
-			recheck: types<import('xstate').ActorRefFrom<(typeof actors)['recheck']>>(),
-			stage: types<import('xstate').ActorRefFrom<(typeof actors)['stage']>>(),
-			open: types<import('xstate').ActorRefFrom<(typeof actors)['open']>>(),
-			commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-			settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
-			rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>()
+			transaction: types<ActorRefFrom<typeof transaction>>()
 		}
 	},
 	actors,
@@ -140,24 +172,15 @@ export const fakeDataSetup = setup({
 		categoriesReady: ({ context }: { context: Context }) =>
 			['income', 'expense'].every((kind) =>
 				context.records?.categories.some((category) => category.kind === kind)
-			),
-		planStillValid: ({ context }: { context: Context }) =>
-			required(context.plan).transactions.every((transaction) =>
-				context.records?.categories.some(
-					(category) =>
-						category.id === transaction.values.categoryId &&
-						category.kind === transaction.values.kind
-				)
 			)
 	}
 }).createMachine({
 	id: 'fake-data-setup',
-	context: ({ input }) => ({
+	context: ({ input, self }) => ({
 		...input,
-		tx: undefined,
+		operationId: required(self.sessionId),
 		records: undefined,
 		plan: undefined,
-		write: undefined,
 		result: undefined
 	}),
 	initial: 'running',
@@ -231,7 +254,8 @@ export const fakeDataSetup = setup({
 							}
 						},
 						assessing: {
-							always: (args) => {
+							type: 'choice',
+							choice: (args) => {
 								if (
 									matchesState({ running: { control: 'closing' } }, args.value) ||
 									matchesState({ running: { control: 'cancelling' } }, args.value)
@@ -271,7 +295,7 @@ export const fakeDataSetup = setup({
 									) {
 										return { target: 'finishing' }
 									}
-									return { target: 'opening', context: { plan: args.event.output } }
+									return { target: 'operating', context: { plan: args.event.output } }
 								},
 								onError: (args) => {
 									return {
@@ -287,203 +311,42 @@ export const fakeDataSetup = setup({
 								}
 							}
 						},
-						opening: {
+						operating: {
 							invoke: {
-								src: 'open',
-								input: ({ context }) => context.db,
-								onDone: (args) => {
-									const { event } = args
-									if (
-										matchesState({ running: { control: 'closing' } }, args.value) ||
-										matchesState({ running: { control: 'cancelling' } }, args.value)
-									) {
-										return { target: 'rollingBack', context: { tx: event.output } }
-									}
-									return { target: 'rechecking', context: { tx: event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						rechecking: {
-							invoke: {
-								src: 'recheck',
-								input: ({ context }) => ({ tx: required(context.tx), scope: context }),
-								onDone: (args) => {
-									return { target: 'assessingTransaction', context: { records: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						assessingTransaction: {
-							always: (args) => {
-								if (
-									matchesState({ running: { control: 'closing' } }, args.value) ||
-									matchesState({ running: { control: 'cancelling' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								if (args.guards.hasData(args)) {
-									return {
-										target: 'rollingBack',
-										context: { result: { outcome: 'skipped', settlement: 'notStarted' } }
-									}
-								}
-								if (!args.guards.owned(args)) {
-									return {
-										target: 'rollingBack',
-										context: { result: { outcome: 'skipped', settlement: 'notStarted' } }
-									}
-								}
-								if (args.guards.planStillValid(args)) {
-									return { target: 'staging' }
-								}
-								return {
-									target: 'rollingBack',
-									context: {
-										result: {
-											outcome: 'failed',
-											settlement: 'notStarted',
-											error: new Error('Fake-data categories changed')
-										}
-									}
-								}
-							}
-						},
-						staging: {
-							invoke: {
-								src: 'stage',
+								id: 'transaction',
+								src: 'transaction',
 								input: ({ context }) => ({
-									tx: required(context.tx),
-									plan: required(context.plan)
+									attempt: {
+										operationId: context.operationId,
+										membershipId: context.operationId,
+										workspaceId: context.organizationId,
+										draft: {
+											scope: {
+												db: context.db,
+												organizationId: context.organizationId,
+												userId: context.userId
+											},
+											plan: required(context.plan)
+										}
+									}
 								}),
-								onDone: (args) => {
-									if (
-										matchesState({ running: { control: 'closing' } }, args.value) ||
-										matchesState({ running: { control: 'cancelling' } }, args.value)
-									) {
-										return { target: 'rollingBack' }
+								onDone: ({ event }) => ({
+									target: 'finishing',
+									context: { result: completion(event.output) }
+								}),
+								onError: ({ event }) => ({
+									target: 'finishing',
+									context: {
+										result: { outcome: 'failed', settlement: 'unresolved', error: event.error }
 									}
-									return { target: 'committing' }
+								})
+							},
+							on: {
+								CANCEL: (_, enq) => {
+									enq.sendTo('transaction', { type: 'CANCEL' })
 								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						committing: {
-							invoke: {
-								src: 'commit',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									return { target: 'settling', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						settling: {
-							invoke: {
-								src: 'settle',
-								input: ({ context }) => required(context.write),
-								onDone: (args) => {
-									const { context } = args
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'seeded',
-												settlement: 'confirmed',
-												accountCount: required(context.plan).accounts.length,
-												transactionCount: required(context.plan).transactions.length
-											}
-										}
-									}
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						rollingBack: {
-							invoke: {
-								src: 'rollback',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									if (args.event.output) {
-										return { target: 'finishing' }
-									}
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: new Error('Fake-data rollback was not confirmed')
-											}
-										}
-									}
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
+								SHUTDOWN: (_, enq) => {
+									enq.sendTo('transaction', { type: 'SHUTDOWN' })
 								}
 							}
 						},
@@ -494,7 +357,8 @@ export const fakeDataSetup = setup({
 							always: { target: 'finishing' }
 						},
 						finishing: {
-							always: (args) => {
+							type: 'choice',
+							choice: (args) => {
 								const { context } = args
 								if (matchesState({ running: { control: 'closing' } }, args.value)) {
 									return { target: '#fake-data-setup.closed' }
@@ -518,19 +382,19 @@ export const fakeDataSetup = setup({
 		succeeded: {
 			type: 'final',
 			entry: () => {
-				return { context: { tx: undefined, plan: undefined, records: undefined, write: undefined } }
+				return { context: { plan: undefined, records: undefined } }
 			}
 		},
 		skipped: {
 			type: 'final',
 			entry: () => {
-				return { context: { tx: undefined, plan: undefined, records: undefined, write: undefined } }
+				return { context: { plan: undefined, records: undefined } }
 			}
 		},
 		failed: {
 			type: 'final',
 			entry: () => {
-				return { context: { tx: undefined, plan: undefined, records: undefined, write: undefined } }
+				return { context: { plan: undefined, records: undefined } }
 			}
 		},
 		cancelled: {
@@ -538,10 +402,8 @@ export const fakeDataSetup = setup({
 			entry: (args) => {
 				return {
 					context: {
-						tx: undefined,
 						plan: undefined,
 						records: undefined,
-						write: undefined,
 						result: {
 							outcome: 'cancelled',
 							settlement: args.context.result?.settlement ?? 'notStarted'
@@ -555,10 +417,8 @@ export const fakeDataSetup = setup({
 			entry: (args) => {
 				return {
 					context: {
-						tx: undefined,
 						plan: undefined,
 						records: undefined,
-						write: undefined,
 						result: {
 							outcome: 'closed',
 							settlement: args.context.result?.settlement ?? 'notStarted'

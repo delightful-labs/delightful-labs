@@ -191,6 +191,90 @@ whitespace checks pass. Latest main remains `455b1ca4` and is included in this
 branch. The preceding bank and obsolete-tracking commits are pushed through
 `2d961412`; this create/link batch is qualified for review.
 
-Remaining R04 consumers include workspace-integrity repair, sample-data creation
-and bank-log retention. Their existing financial eligibility, access and recovery
+The remaining recorded R04 consumer is bank-log retention. Sample-data creation
+and workspace-integrity repair are completed by the batches below. Existing access and recovery
 rules remain in force; this batch does not claim those migrations are complete.
+
+## Remaining transaction-owner investigation and sample creation — R04
+
+Create/link ownership is committed as `d6733b9e`. Workspace-integrity repair previously had
+different cleanup choices for a thrown commit and a failed local wait. The owner
+has now approved aligning both with transfers: retain uncertain issued writes
+without rollback after commit or local-persistence failure. Log retention carries authority-snapshot
+matching and read deadlines, so retain those domain stages when replacing its
+transaction owner. Its settlement deadline may finish while a native receipt is
+still pending; the replacement must preserve that bounded result and retain the
+issued receipt through existing custody, without treating timeout as rollback.
+
+Sample creation can use the existing explicit-transaction owner directly: local
+data check → authority snapshot → owner/category eligibility → plan preparation →
+one serializable transaction → local recheck/eligibility → selected inserts →
+authority confirmation or rollback. The sample parent keeps preflight admission,
+plan preparation, cancellation/shutdown precedence and public counts/results. Its
+finite transaction child binds the admitted database and plan; related recheck
+reads drain together, and interrupted staging prevents commit. An issued commit
+still drains through the authority receipt and reports confirmed settlement on
+success, including interrupted results. Preserve current conservative unknown
+failure classification and cleanup. Retain uncertain native receipts against the
+original database lifetime. Add no shared-library API or new coordinator.
+
+Qualify sample-generation and native concurrent-insert tests, cancellation/read/
+stage/commit/authority/rollback failures, feature-flag browser flows and broader
+Finance checks. Shared-package behavior is unchanged by this consumer migration.
+
+Sample creation is implemented and qualified: runtime +139/−275 (net −136),
+tests/fixtures +60/−15. The existing explicit-transaction owner is invoked directly;
+no additional domain coordinator or shared-library API was needed. The Finance
+receipt-retention leaf is shared against the original database rather than an
+ephemeral transaction adapter. Native serializable isolation, one 123-row atomic
+insert, authoritative confirmation, owner/emptiness/category rechecks and public
+results remain covered, including competing native seed attempts.
+
+Fresh qualification passes: 145 focused sample/persistence/transfer cases, all
+1,887 Finance unit/native cases, app/test types, 69 native Worker-binding cases,
+three sample-data/developer-menu flag browser scenarios, all 12 production transfer
+browser scenarios and saved-transfer recovery after a complete cold offline
+browser restart. Production browser-test build, changed-file formatting, workspace
+guidance, injected dependencies and whitespace checks pass. Latest main remains
+`455b1ca4` and is included. This sample batch is qualified for review.
+
+## Workspace-integrity transaction ownership — R04
+
+Reuse the existing explicit-transaction owner for one admitted user/workspace/
+database/expected-plan binding. It owns acquisition → related local snapshot →
+assessment → selected profile-link update → commit/local wait, pre-commit rollback
+and detached custody. Evaluate the existing effect-free integrity assessment chart
+with XState's public `initialTransition`; preserve its complete/partial/unavailable/
+conflict decisions and verify the expected membership/profile pair before staging.
+Translate terminal assessment reason codes back into the existing public result;
+add no duplicate eligibility rules or shared-library API.
+
+CANCEL/SHUTDOWN wait for outstanding reads/staging, prevent an unissued commit and
+drain cleanup. Shutdown keeps precedence. An issued commit still drains the local
+receipt; interrupted output retains actual settlement. The owner approved keeping
+both commit exceptions and local-wait failures unresolved without rollback or
+replay. Unconfirmed pre-commit cleanup also remains unresolved. Use the existing
+database-lifetime receipt custody. The Finance adapter keeps only admission input,
+interruption forwarding and public result mapping.
+
+Qualify every terminal assessment mapping, the unchanged expected-plan/access
+checks, synchronous/asynchronous read failures with sibling reads pending,
+staging/commit/local-wait failures and cancellation/shutdown races. Run native
+workspace/Worker and production workspace browser regressions, types, formatting
+and cold offline restoration for the affected Finance runtime.
+
+Workspace repair is implemented and qualified: its controller shrank from 540 to
+184 lines, runtime +131/−487 (net −356), tests/fixtures +66/−6. The unchanged
+canonical assessment chart is evaluated through the installed XState public pure
+API. No new observer, coordinator, shared-library API, dependency or SDK patch
+was needed. The approved no-rollback rule applies to issued commit/local-wait
+failures, while pre-commit rollback, access/plan checks and interruption precedence
+remain covered. This repair batch and the sample batch are qualified for review;
+together they remove 492 net runtime lines (+270/−762).
+
+Fresh qualification passes: 241 focused workspace/persistence/sample cases, all
+1,893 Finance unit/native cases, app/test types, 69 native Worker-binding cases,
+21 production workspace browser scenarios and three production cold-offline,
+unanswered-connection and later-server-rejection scenarios. Both production test
+builds, changed-file formatting, workspace guidance, injected dependency and
+whitespace checks pass. Latest main remains `455b1ca4` and is included.
