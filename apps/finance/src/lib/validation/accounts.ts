@@ -1,4 +1,3 @@
-import { entityNameText } from './values.js'
 import { ACCOUNT_KIND } from '#lib/domain/account-kind.js'
 import { ACCOUNT_CURRENCY } from '#lib/domain/account-currency.js'
 import { z } from 'zod'
@@ -8,8 +7,8 @@ export type AccountCurrency = z.output<typeof accountCurrencySchema>
 
 export const appAccountSchema = z.strictObject({
 	organizationId: z.uuid(),
-	name: entityNameText,
-	kind: z.enum(ACCOUNT_KIND),
+	name: z.string().trim().min(1),
+	kind: z.enum([ACCOUNT_KIND.CASH, ACCOUNT_KIND.BANK, ACCOUNT_KIND.CARD]),
 	currency: accountCurrencySchema.default('USD'),
 	archivedAt: z.date().nullable().default(null)
 })

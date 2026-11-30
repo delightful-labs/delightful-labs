@@ -1,4 +1,4 @@
-import type { LibraryFactory } from '@delightful-clipper/web/jazz/account'
+import type { LibraryFactory } from '../../web/src/lib/backend/jazz/account.js'
 /** The web app owns URL fetching; a trusted extension clip supplies its already-rendered content. */
 export const extensionLibrary: LibraryFactory = (records) => ({
 	libraryId: records.articles.libraryId,

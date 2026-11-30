@@ -55,13 +55,7 @@ function overview(transactions: TransactionRow[], transfers: WorkerTransferRecor
 	return render(ExpenseOverview, {
 		props: {
 			data,
-			filters: {
-				start: '2026-09-24',
-				end: '2026-10-23',
-				query: '',
-				categoryId: '',
-				currency: 'USD'
-			},
+			scope: 'org',
 			onfilterschange: () => {},
 			onPage: () => {},
 			pageHref: (page: number) => `/?page=${page}`

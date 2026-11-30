@@ -1,33 +1,8 @@
 import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema'
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
-import { preferenceLimits } from '../../reader/preferences.js'
 
-const { definePermissions, exists, session, anyOf, allOf, gte, lte } = schema
-
-const validPreferences = allOf(
-	anyOf(
-		{ readerSize: null },
-		allOf(
-			{ readerSize: gte(preferenceLimits.size.minimum) },
-			{ readerSize: lte(preferenceLimits.size.maximum) }
-		)
-	),
-	anyOf(
-		{ readerSpacing: null },
-		allOf(
-			{ readerSpacing: gte(preferenceLimits.spacing.minimum) },
-			{ readerSpacing: lte(preferenceLimits.spacing.maximum) }
-		)
-	),
-	anyOf(
-		{ readerWidth: null },
-		allOf(
-			{ readerWidth: gte(preferenceLimits.width.minimum) },
-			{ readerWidth: lte(preferenceLimits.width.maximum) }
-		)
-	)
-)
+const { definePermissions, exists, session, anyOf, allOf } = schema
 
 const ownerIsMe = { ownerId: session.user }
 
@@ -152,14 +127,8 @@ export const permissions = definePermissions({
 	},
 	libraries: {
 		read: ownerIsMe,
-		insert: allOf(
-			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
-			validPreferences
-		),
-		update: allOf(
-			{ id: session.user, ownerId: session.user, bootstrapVersion: '1' },
-			validPreferences
-		),
+		insert: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
+		update: { id: session.user, ownerId: session.user, bootstrapVersion: '1' },
 		delete: false
 	},
 	libraryDocuments: {
@@ -239,28 +208,6 @@ export const permissions = definePermissions({
 		read: (storageOperation) => isMyLibrary(storageOperation.libraryId),
 		insert: (storageOperation) => isMyLibrary(storageOperation.libraryId),
 		update: false,
-		delete: false
-	},
-	tags: {
-		read: (tag) => isMyLibrary(tag.libraryId),
-		insert: (tag) => isMyLibrary(tag.libraryId),
-		updateIf: (tag) => isMyLibrary(tag.libraryId),
-		updateTo: (tag) => isMyLibrary(tag.libraryId),
-		delete: false
-	},
-	documentTags: {
-		read: (membership) => isMyLibrary(membership.libraryId),
-		insert: (membership) =>
-			allOf(
-				ownedDocument(membership.libraryId, membership.documentId),
-				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
-			),
-		updateIf: (membership) => isMyLibrary(membership.libraryId),
-		updateTo: (membership) =>
-			allOf(
-				ownedDocument(membership.libraryId, membership.documentId),
-				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
-			),
 		delete: false
 	},
 	tagOperations: {

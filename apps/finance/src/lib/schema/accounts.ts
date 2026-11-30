@@ -1,13 +1,14 @@
-import { ACCOUNT_MEMBERSHIP_ACCESS } from '../domain/account-access.js'
 import { schema as s } from 'jazz-tools'
-import { ACCOUNT_KIND } from '../domain/account-kind.js'
+import { appAccountSchema } from '../validation/accounts.js'
+
+const accountTypes = appAccountSchema.shape.kind.enum
 
 export const accountsSchema = {
 	accounts: s.table(
 		{
 			organizationId: s.uuid(),
 			name: s.string().transform('accountName', s.string()),
-			kind: s.enum(ACCOUNT_KIND.CASH, ACCOUNT_KIND.BANK, ACCOUNT_KIND.CARD),
+			kind: s.enum(accountTypes.cash, accountTypes.bank, accountTypes.card),
 			currency: s.string().transform('accountCurrency', s.string()),
 			archivedAt: s.timestamp().optional()
 		},
@@ -22,7 +23,7 @@ export const accountsSchema = {
 			organizationId: s.uuid(),
 			userId: s.uuid(),
 			accountId: s.uuid(),
-			access: s.enum(ACCOUNT_MEMBERSHIP_ACCESS.READ, ACCOUNT_MEMBERSHIP_ACCESS.WRITE),
+			access: s.enum('read', 'write'),
 			canDelete: s.boolean()
 		},
 		{

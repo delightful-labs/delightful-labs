@@ -1,5 +1,3 @@
-import { encodedResumePositionSchema } from '../../reader/schema.js'
-import { preferenceSchemas } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
 import { nativeRangeSchema } from '../../annotations/schema.js'
 import { publicationLifecycleSchema } from '../../annotations/publication.js'
@@ -103,18 +101,6 @@ export const schema = s.defineSchema({
 		{ libraryId: s.uuid(), field: s.string(), value: s.string(), parents: s.string() },
 		{ library: s.rel('libraries', 'libraryId') }
 	),
-	tags: s.table(
-		{ libraryId: s.uuid(), key: s.string(), name: s.string() },
-		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
-	),
-	documentTags: s.table(
-		{ libraryId: s.uuid(), documentId: s.uuid(), tagId: s.uuid(), assigned: s.boolean() },
-		{
-			library: s.rel('libraries', 'libraryId'),
-			document: s.rel('libraryDocuments', 'documentId'),
-			tag: s.rel('tags', 'tagId')
-		}
-	),
 	tagOperations: s.table(
 		{
 			libraryId: s.uuid(),
@@ -150,16 +136,9 @@ export const schema = s.defineSchema({
 			sourceUrl: s.string().optional(),
 			readingProgress: s.array(s.string()).merge('g-set').transform('readingProgress', s.float()),
 			resumePosition: s.array(s.string()).merge('g-set'),
-			resumeLocation: s.json(encodedResumePositionSchema.nullable()).optional().default(null),
 			status: s.enum(...nativeEnumValues(documentStatusSchema.options)),
 			favorite: s.boolean(),
 			previousStatus: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).optional(),
-			readingStatus: s
-				.enum(...nativeEnumValues(documentReadingStatusSchema.options))
-				.optional()
-				.default(null),
-			isFavorite: s.boolean().optional().default(null),
-			trashed: s.boolean().optional().default(null),
 			attachmentId: s.uuid().optional()
 		},
 		{
@@ -213,21 +192,7 @@ export const schema = s.defineSchema({
 		}
 	),
 	libraries: s.table(
-		{
-			ownerId: s.uuid(),
-			bootstrapVersion: s.string(),
-			readerTheme: s
-				.enum(...nativeEnumValues(preferenceSchemas.theme.options))
-				.optional()
-				.default(null),
-			readerFont: s
-				.enum(...nativeEnumValues(preferenceSchemas.font.options))
-				.optional()
-				.default(null),
-			readerSize: s.int().optional().default(null),
-			readerSpacing: s.float().optional().default(null),
-			readerWidth: s.int().optional().default(null)
-		},
+		{ ownerId: s.uuid(), bootstrapVersion: s.string() },
 		{ publications: s.reverse('publications', 'library') }
 	),
 	storageOperations: s.table(

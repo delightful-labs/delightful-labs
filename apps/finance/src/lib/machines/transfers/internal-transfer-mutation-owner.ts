@@ -17,7 +17,12 @@ import type {
 	InternalTransferDeleteInput,
 	InternalTransferDeleteResult
 } from './internal-transfer.js'
-import { createTransferMutationExecution } from './transfer-mutation-execution.js'
+import { createInternalTransferCreateMachine } from './internal-transfer-create.js'
+import {
+	internalTransferDeleteMachine,
+	internalTransferLinkMachine,
+	internalTransferUnlinkMachine
+} from './internal-transfer.js'
 import { setup, types, matchesState } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
@@ -94,6 +99,38 @@ function required<Value>(value: Value | undefined): Value {
 	return value
 }
 
+function createRequest(
+	request: TransferMutationRequest | undefined
+): Extract<TransferMutationRequest, { operation: 'create' }> {
+	const value = required(request)
+	if (value.operation !== 'create') throw new Error('Unexpected transfer mutation request')
+	return value
+}
+
+function linkRequest(
+	request: TransferMutationRequest | undefined
+): Extract<TransferMutationRequest, { operation: 'link' }> {
+	const value = required(request)
+	if (value.operation !== 'link') throw new Error('Unexpected transfer mutation request')
+	return value
+}
+
+function unlinkRequest(
+	request: TransferMutationRequest | undefined
+): Extract<TransferMutationRequest, { operation: 'unlink' }> {
+	const value = required(request)
+	if (value.operation !== 'unlink') throw new Error('Unexpected transfer mutation request')
+	return value
+}
+
+function deleteRequest(
+	request: TransferMutationRequest | undefined
+): Extract<TransferMutationRequest, { operation: 'delete' }> {
+	const value = required(request)
+	if (value.operation !== 'delete') throw new Error('Unexpected transfer deletion request')
+	return value
+}
+
 export function rejectedTransferMutation(request: TransferMutationRequest): TransferMutationResult {
 	if (request.operation === 'create')
 		return { operation: 'create', result: { outcome: 'scopeChanged', settlement: 'notStarted' } }
@@ -143,7 +180,12 @@ function retainScopeResult(
 const sameScope = sameTransferMutationScope
 
 export function createInternalTransferMutationOwner() {
-	const actors = { execute: createTransferMutationExecution() }
+	const actors = {
+		create: createInternalTransferCreateMachine(),
+		link: internalTransferLinkMachine,
+		unlink: internalTransferUnlinkMachine,
+		delete: internalTransferDeleteMachine
+	}
 	const patchFinishFailure = ({ context }: { context: Context }): Partial<Context> => {
 		const request = required(context.request)
 		return {
@@ -225,7 +267,16 @@ export function createInternalTransferMutationOwner() {
 	}
 	type NativeEvent0 =
 		| import('xstate').InferEvents<typeof events0>
-		| import('xstate').DoneActorEvent<import('xstate').OutputFrom<typeof actors.execute>>
+		| import('xstate').DoneActorEvent<
+				| import('xstate').OutputFrom<(typeof actors)['create']>
+				| import('xstate').OutputFrom<(typeof actors)['link']>
+				| import('xstate').OutputFrom<(typeof actors)['unlink']>
+				| import('xstate').OutputFrom<(typeof actors)['delete']>
+				| import('xstate').OutputFrom<(typeof actors)['create']>
+				| import('xstate').OutputFrom<(typeof actors)['link']>
+				| import('xstate').OutputFrom<(typeof actors)['unlink']>
+				| import('xstate').OutputFrom<(typeof actors)['delete']>
+		  >
 		| import('xstate').ErrorActorEvent
 	const machine = setup({
 		schemas: {
@@ -234,7 +285,14 @@ export function createInternalTransferMutationOwner() {
 			input: types<undefined>(),
 			output: types<TransferMutationOwnerOutput>(),
 			children: {
-				execution: types<import('xstate').ActorRefFrom<typeof actors.execute>>()
+				create: types<import('xstate').ActorRefFrom<(typeof actors)['create']>>(),
+				link: types<import('xstate').ActorRefFrom<(typeof actors)['link']>>(),
+				unlink: types<import('xstate').ActorRefFrom<(typeof actors)['unlink']>>(),
+				delete: types<import('xstate').ActorRefFrom<(typeof actors)['delete']>>(),
+				createOperation: types<import('xstate').ActorRefFrom<(typeof actors)['create']>>(),
+				linkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['link']>>(),
+				unlinkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['unlink']>>(),
+				deleteOperation: types<import('xstate').ActorRefFrom<(typeof actors)['delete']>>()
 			}
 		},
 		actors,
@@ -270,6 +328,10 @@ export function createInternalTransferMutationOwner() {
 				context.scope !== undefined && context.scopeResult?.settlement === 'unresolved',
 			recoveryRequiredResult: ({ context }: { context: Context }) =>
 				context.scopeResult?.outcome === 'recoveryRequired',
+			creating: ({ context }: { context: Context }) => context.request?.operation === 'create',
+			linking: ({ context }: { context: Context }) => context.request?.operation === 'link',
+			unlinking: ({ context }: { context: Context }) => context.request?.operation === 'unlink',
+			deleting: ({ context }: { context: Context }) => context.request?.operation === 'delete',
 			cancelsCurrent: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 				event.type === 'CANCEL_TRANSFER_MUTATION' && context.request?.requestId === event.requestId
 		},
@@ -358,7 +420,12 @@ export function createInternalTransferMutationOwner() {
 							const patchRememberDrainResult22 = patchRememberDrain(args)
 							{
 								const children = args.children
-								for (const actor of [children.execution])
+								for (const actor of [
+									children.createOperation,
+									children.linkOperation,
+									children.unlinkOperation,
+									children.deleteOperation
+								])
 									if (actor?.getSnapshot().status === 'active')
 										enq.sendTo(actor, { type: 'SHUTDOWN' })
 							}
@@ -393,7 +460,12 @@ export function createInternalTransferMutationOwner() {
 											const patchRememberDrainResult21 = patchRememberDrain(args)
 											{
 												const children = args.children
-												for (const actor of [children.execution])
+												for (const actor of [
+													children.createOperation,
+													children.linkOperation,
+													children.unlinkOperation,
+													children.deleteOperation
+												])
 													if (actor?.getSnapshot().status === 'active')
 														enq.sendTo(actor, { type: 'SHUTDOWN' })
 											}
@@ -437,7 +509,12 @@ export function createInternalTransferMutationOwner() {
 								entry: (args, enq) => {
 									{
 										const children = args.children
-										for (const actor of [children.execution])
+										for (const actor of [
+											children.createOperation,
+											children.linkOperation,
+											children.unlinkOperation,
+											children.deleteOperation
+										])
 											if (actor?.getSnapshot().status === 'active')
 												enq.sendTo(actor, { type: 'SHUTDOWN' })
 									}
@@ -477,7 +554,7 @@ export function createInternalTransferMutationOwner() {
 													context.scopeResult?.settlement !== 'unresolved'
 												: event.request.scope === undefined)
 										) {
-											return { target: 'executing', context: { request: event.request } }
+											return { target: 'dispatching', context: { request: event.request } }
 										}
 										enq(args.actions.rejectRequest, args)
 										return {}
@@ -492,16 +569,43 @@ export function createInternalTransferMutationOwner() {
 									}
 								}
 							},
-							executing: {
+							dispatching: {
+								always: (args) => {
+									if (args.guards.creating(args)) {
+										return { target: 'creating' }
+									}
+									if (args.guards.linking(args)) {
+										return { target: 'linking' }
+									}
+									if (args.guards.unlinking(args)) {
+										return { target: 'unlinking' }
+									}
+									if (args.guards.deleting(args)) {
+										return { target: 'deleting' }
+									}
+									return { target: 'finishing', context: patchFinishFailure(args) }
+								}
+							},
+							creating: {
 								invoke: {
-									id: 'execution',
-									src: 'execute',
-									input: ({ context }) => required(context.request),
-									onDone: ({ event }) => ({
-										target: 'finishing',
-										context: { result: event.output }
-									}),
-									onError: (args) => ({ target: 'finishing', context: patchFinishFailure(args) })
+									id: 'createOperation',
+									src: 'create',
+									input: ({ context }) => createRequest(context.request).input,
+									onDone: (args) => {
+										return {
+											target: 'finishing',
+											context: {
+												result: {
+													type: 'TRANSFER_MUTATION_RESULT',
+													requestId: required(args.context.request).requestId,
+													result: { operation: 'create', result: args.event.output }
+												}
+											}
+										}
+									},
+									onError: (args) => {
+										return { target: 'finishing', context: patchFinishFailure(args) }
+									}
 								},
 								on: {
 									REQUEST_TRANSFER_MUTATION: (args, enq) => {
@@ -522,7 +626,7 @@ export function createInternalTransferMutationOwner() {
 									},
 									CANCEL_TRANSFER_MUTATION: (args, enq) => {
 										if (args.guards.cancelsCurrent(args)) {
-											enq.sendTo('execution', { type: 'SHUTDOWN' })
+											enq.sendTo('createOperation', { type: 'SHUTDOWN' })
 											return {}
 										}
 										enq(args.actions.cancelQueued, args)
@@ -530,7 +634,169 @@ export function createInternalTransferMutationOwner() {
 									},
 									TRANSFER_SCOPE_CHANGED: (args, enq) => {
 										if (!args.guards.legacyMode(args)) return
-										enq.sendTo('execution', { type: 'SHUTDOWN' })
+										enq.sendTo('createOperation', { type: 'SHUTDOWN' })
+										enq(args.actions.rejectQueue, args)
+										return { context: { ...patchSetWorkspace(args), queue: [] } }
+									}
+								}
+							},
+							linking: {
+								invoke: {
+									id: 'linkOperation',
+									src: 'link',
+									input: ({ context }) => linkRequest(context.request).input,
+									onDone: (args) => {
+										return {
+											target: 'finishing',
+											context: {
+												result: {
+													type: 'TRANSFER_MUTATION_RESULT',
+													requestId: required(args.context.request).requestId,
+													result: { operation: 'link', result: args.event.output }
+												}
+											}
+										}
+									},
+									onError: (args) => {
+										return { target: 'finishing', context: patchFinishFailure(args) }
+									}
+								},
+								on: {
+									REQUEST_TRANSFER_MUTATION: (args, enq) => {
+										const { context, event } = args
+										if (
+											matchesState({ running: { control: 'active' } }, args.value) &&
+											event.type === 'REQUEST_TRANSFER_MUTATION' &&
+											event.request.workspaceId === context.workspaceId &&
+											(context.scope
+												? sameScope(event.request.scope, context.scope) &&
+													context.scopeResult?.settlement !== 'unresolved'
+												: event.request.scope === undefined)
+										) {
+											return { context: patchQueueRequest(args) }
+										}
+										enq(args.actions.rejectRequest, args)
+										return {}
+									},
+									CANCEL_TRANSFER_MUTATION: (args, enq) => {
+										if (args.guards.cancelsCurrent(args)) {
+											enq.sendTo('linkOperation', { type: 'SHUTDOWN' })
+											return {}
+										}
+										enq(args.actions.cancelQueued, args)
+										return { context: patchRemoveCancelled(args) }
+									},
+									TRANSFER_SCOPE_CHANGED: (args, enq) => {
+										if (!args.guards.legacyMode(args)) return
+										enq.sendTo('linkOperation', { type: 'SHUTDOWN' })
+										enq(args.actions.rejectQueue, args)
+										return { context: { ...patchSetWorkspace(args), queue: [] } }
+									}
+								}
+							},
+							unlinking: {
+								invoke: {
+									id: 'unlinkOperation',
+									src: 'unlink',
+									input: ({ context }) => unlinkRequest(context.request).input,
+									onDone: (args) => {
+										return {
+											target: 'finishing',
+											context: {
+												result: {
+													type: 'TRANSFER_MUTATION_RESULT',
+													requestId: required(args.context.request).requestId,
+													result: { operation: 'unlink', result: args.event.output }
+												}
+											}
+										}
+									},
+									onError: (args) => {
+										return { target: 'finishing', context: patchFinishFailure(args) }
+									}
+								},
+								on: {
+									REQUEST_TRANSFER_MUTATION: (args, enq) => {
+										const { context, event } = args
+										if (
+											matchesState({ running: { control: 'active' } }, args.value) &&
+											event.type === 'REQUEST_TRANSFER_MUTATION' &&
+											event.request.workspaceId === context.workspaceId &&
+											(context.scope
+												? sameScope(event.request.scope, context.scope) &&
+													context.scopeResult?.settlement !== 'unresolved'
+												: event.request.scope === undefined)
+										) {
+											return { context: patchQueueRequest(args) }
+										}
+										enq(args.actions.rejectRequest, args)
+										return {}
+									},
+									CANCEL_TRANSFER_MUTATION: (args, enq) => {
+										if (args.guards.cancelsCurrent(args)) {
+											enq.sendTo('unlinkOperation', { type: 'SHUTDOWN' })
+											return {}
+										}
+										enq(args.actions.cancelQueued, args)
+										return { context: patchRemoveCancelled(args) }
+									},
+									TRANSFER_SCOPE_CHANGED: (args, enq) => {
+										if (!args.guards.legacyMode(args)) return
+										enq.sendTo('unlinkOperation', { type: 'SHUTDOWN' })
+										enq(args.actions.rejectQueue, args)
+										return { context: { ...patchSetWorkspace(args), queue: [] } }
+									}
+								}
+							},
+							deleting: {
+								invoke: {
+									id: 'deleteOperation',
+									src: 'delete',
+									input: ({ context }) => deleteRequest(context.request).input,
+									onDone: (args) => {
+										return {
+											target: 'finishing',
+											context: {
+												result: {
+													type: 'TRANSFER_MUTATION_RESULT',
+													requestId: required(args.context.request).requestId,
+													result: { operation: 'delete', result: args.event.output }
+												}
+											}
+										}
+									},
+									onError: (args) => {
+										return { target: 'finishing', context: patchFinishFailure(args) }
+									}
+								},
+								on: {
+									REQUEST_TRANSFER_MUTATION: (args, enq) => {
+										const { context, event } = args
+										if (
+											matchesState({ running: { control: 'active' } }, args.value) &&
+											event.type === 'REQUEST_TRANSFER_MUTATION' &&
+											event.request.workspaceId === context.workspaceId &&
+											(context.scope
+												? sameScope(event.request.scope, context.scope) &&
+													context.scopeResult?.settlement !== 'unresolved'
+												: event.request.scope === undefined)
+										) {
+											return { context: patchQueueRequest(args) }
+										}
+										enq(args.actions.rejectRequest, args)
+										return {}
+									},
+									CANCEL_TRANSFER_MUTATION: (args, enq) => {
+										if (args.guards.cancelsCurrent(args)) {
+											enq.sendTo('deleteOperation', { type: 'SHUTDOWN' })
+											return {}
+										}
+										enq(args.actions.cancelQueued, args)
+										return { context: patchRemoveCancelled(args) }
+									},
+									TRANSFER_SCOPE_CHANGED: (args, enq) => {
+										if (!args.guards.legacyMode(args)) return
+										enq.sendTo('deleteOperation', { type: 'SHUTDOWN' })
 										enq(args.actions.rejectQueue, args)
 										return { context: { ...patchSetWorkspace(args), queue: [] } }
 									}
@@ -574,7 +840,7 @@ export function createInternalTransferMutationOwner() {
 											? sameScope(context.queue[0].scope, context.scope)
 											: context.queue[0].scope === undefined)
 									) {
-										return { target: 'executing', context: patchStartNext(args) }
+										return { target: 'dispatching', context: patchStartNext(args) }
 									}
 									return { target: 'idle', context: { request: undefined, result: undefined } }
 								},

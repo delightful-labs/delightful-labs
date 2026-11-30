@@ -46,7 +46,7 @@ for (const version of [1, 2]) {
 	if (!sourceOwner || sourceOwner.kind !== 'text') throw new Error('Missing synthetic source owner')
 
 	test(
-		`restores an actual alpha.59 v${version} Finance archive into alpha.60 with canonical names and unchanged financial graph and bytes`,
+		`restores an actual alpha.59 v${version} Finance archive into alpha.60 without losing its graph or bytes`,
 		{ tag: ['@workspaces', '@backup'] },
 		async ({ page }) => {
 			test.setTimeout(120_000)
@@ -121,13 +121,8 @@ for (const version of [1, 2]) {
 								(value) => value
 							)
 						)
-					// A restore is a new application write: normalize the known legacy tag label.
-					// Keep the historical archive/expected source unchanged and compare every other field exactly.
-					if (type === 'tags') expect(expected.map((row) => row.name)).toEqual(['  exact tag  '])
-					const targetExpected =
-						type === 'tags' ? expected.map((row) => ({ ...row, name: 'exact tag' })) : expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
-						sorted(targetExpected)
+						sorted(expected)
 					)
 				}
 				expect(actual.attachment).toEqual([...Buffer.from(source.attachments[0]!.data, 'base64')])

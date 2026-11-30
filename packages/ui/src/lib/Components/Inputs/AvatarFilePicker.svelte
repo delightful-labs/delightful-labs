@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { fileInput as bindFileInput } from '../../native/file-input.svelte.js'
-	import AddIcon from 'tdesign-icons-svg/src/add.svg?component'
+	import { untrack } from 'svelte'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import Icon from '../Icon.svelte'
 	import AvatarTile from './AvatarTile.svelte'
@@ -23,10 +22,31 @@
 		uploadLabel: string
 	} = $props()
 
-	bindFileInput({
-		input: () => input,
-		files: () => files,
-		reset: () => onfileschange([])
+	$effect(() => {
+		const selected = files
+		const node = input
+		if (!node) return
+		untrack(() => {
+			if (
+				node.files?.length === selected.length &&
+				selected.every((file, index) => node.files?.[index] === file)
+			)
+				return
+			const transfer = new DataTransfer()
+			selected.forEach((file) => transfer.items.add(file))
+			node.files = transfer.files
+		})
+	})
+	$effect(() => {
+		attributes.form
+		const form = input?.form
+		function reset(event: Event) {
+			queueMicrotask(() => {
+				if (!event.defaultPrevented) onfileschange([])
+			})
+		}
+		form?.addEventListener('reset', reset)
+		return () => form?.removeEventListener('reset', reset)
 	})
 </script>
 
@@ -49,7 +69,7 @@
 {:else}
 	<AvatarTile {shape} picker>
 		{@render fileInput()}
-		<Icon icon={AddIcon} width="24" height="24" />
+		<Icon width="24" height="24"><path d="M12 5v14M5 12h14" /></Icon>
 		<span>{uploadLabel}</span>
 	</AvatarTile>
 {/if}

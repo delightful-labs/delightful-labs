@@ -297,7 +297,7 @@ it('rejects input/proof and ineligible sources before restoring any provider ses
 			(await handlePublicationPublish(a.auth, scope, request(a, changes), origin)).status
 		).toBe(status)
 	await a.owner.backend
-		.update(app.libraryDocuments, a.owner.documentId, { trashed: true })
+		.update(app.libraryDocuments, a.owner.documentId, { status: 'trashed' })
 		.wait({ tier: 'global' })
 	expect((await handlePublicationPublish(a.auth, scope, request(a), origin)).status).toBe(409)
 	expect(restore).not.toHaveBeenCalled()

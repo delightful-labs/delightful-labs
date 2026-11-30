@@ -14,7 +14,7 @@ class NativeWorker {
 		NativeWorker.latest = this
 	}
 	emit(data: WorkerReply) {
-		this.onmessage?.(new MessageEvent('message', { data }))
+		this.onmessage?.({ data })
 	}
 }
 const view: RuntimeView = {
@@ -155,62 +155,6 @@ it('reports a silent Worker close as overdue, keeps native custody and accepts i
 	clock.increment(5)
 	expect(failed).toHaveBeenCalledExactlyOnceWith({ stage: 'realm', reason: 'overdue' })
 	expect(worker.terminate).not.toHaveBeenCalled()
-	worker.emit({ type: 'CLOSED' })
-	expect(worker.terminate).toHaveBeenCalledOnce()
-})
-
-it('can close a failed Worker construction after the shared owner releases partial acquisition', () => {
-	vi.stubGlobal('Worker', function () {
-		throw new Error('Native Worker unavailable')
-	})
-	vi.stubGlobal(
-		'window',
-		Object.assign(new EventTarget(), {
-			location: { href: 'https://example.invalid/', origin: 'https://example.invalid' }
-		})
-	)
-	vi.stubGlobal('navigator', { onLine: true })
-	const clock = new SimulatedClock(),
-		failed = vi.fn()
-	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
-		serverUrl: 'https://example.invalid/jazz',
-		publish: vi.fn(),
-		recovery: vi.fn(),
-		failed,
-		clock,
-		closeTimeoutMs: 5
-	})
-	expect(failed).toHaveBeenCalledOnce()
-	client.close()
-	clock.increment(6)
-	expect(failed).toHaveBeenCalledOnce()
-})
-it('reports native disposal failure separately from a genuine domain-close receipt', () => {
-	vi.stubGlobal('Worker', NativeWorker)
-	vi.stubGlobal(
-		'window',
-		Object.assign(new EventTarget(), {
-			location: { href: 'https://example.invalid/', origin: 'https://example.invalid' }
-		})
-	)
-	vi.stubGlobal('navigator', { onLine: true })
-	const failed = vi.fn()
-	openApplicationClient({
-		appId: crypto.randomUUID(),
-		serverUrl: 'https://example.invalid/jazz',
-		publish: vi.fn(),
-		recovery: vi.fn(),
-		failed
-	})
-	const worker = NativeWorker.latest
-	if (!worker) throw new Error('Missing native Worker')
-	worker.terminate.mockImplementation(() => {
-		throw new Error('Native termination failed')
-	})
-	worker.emit({ type: 'CLOSED' })
-	expect(worker.terminate).toHaveBeenCalledOnce()
-	expect(failed).toHaveBeenCalledExactlyOnceWith({ stage: 'realm', reason: 'failed' })
 	worker.emit({ type: 'CLOSED' })
 	expect(worker.terminate).toHaveBeenCalledOnce()
 })

@@ -51,10 +51,10 @@ export function createFakeDataRecords(db: FakeDataDb, libraryId: string, isCurre
 						{ libraryId, documentId: id, operationId: item.content.intent.id, failure: null },
 						{ id }
 					)
+					for (const { id: propertyId, ...property } of item.properties)
+						tx.insert(app.organizationOperations, property, { id: propertyId })
 					const { id: tagId, ...tag } = item.tag
-					tx.upsert(app.tags, tagId, tag)
-					const { id: membershipId, ...membership } = item.membership
-					tx.upsert(app.documentTags, membershipId, membership)
+					tx.insert(app.tagOperations, tag, { id: tagId })
 				}
 				return draft.length
 			},

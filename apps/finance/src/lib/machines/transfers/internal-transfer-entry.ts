@@ -160,12 +160,6 @@ function createPersistence(dependencies: Dependencies) {
 										result.outcome === 'scopeChanged'
 									)
 										return { outcome: result.outcome, settlement: mapSettlement(result.settlement) }
-									if (result.settlement === 'locallyPersisted')
-										return {
-											outcome: 'failed',
-											code: 'operationFailed',
-											settlement: 'locallyPersisted'
-										}
 									if (result.settlement === 'unresolved')
 										return { outcome: 'failed', code: 'operationFailed', settlement: 'unknown' }
 									return { outcome: 'unavailable', reason: 'unavailable', settlement: 'notStarted' }

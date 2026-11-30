@@ -3,9 +3,8 @@ import { expectLibrarySynced, readRecoveryPhrase, restoreAccount } from '../acco
 import { closeLibraryPopovers, openLibrarySearch, openLibraryFilters } from '../library-popovers.js'
 import { openAddLink } from '../add-link.js'
 import { readingControls, closeReadingControls, visibleReadingParagraph } from '../reader-ui.js'
-import { tagIdentity } from '../../src/lib/capture/tags.js'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
-import { storedResumePositionSchema } from '../../src/lib/reader/schema.js'
+import { resumeObservationsSchema } from '../../src/lib/reader/schema.js'
 import { diagnosticText } from '../../src/lib/diagnostics/machines.js'
 import { test, expect, chromium, firefox, webkit } from '@playwright/test'
 import type { Page, BrowserContext } from '@playwright/test'
@@ -360,7 +359,7 @@ test('production shell survives abrupt application worker termination and a full
 		context = await chromium.launchPersistentContext(profile, { headless: true })
 		observe(context, 'source-reopened')
 		await context.setOffline(true)
-		let reopened = await context.newPage()
+		const reopened = await context.newPage()
 		await clearHttpCache(reopened)
 		const offlineStarted = performance.now()
 		const response = await reopened.goto('http://127.0.0.1:5190' + readerPath)
@@ -417,7 +416,7 @@ test('production shell survives abrupt application worker termination and a full
 
 		await readingControls(reopened)
 		await reopened.getByRole('link', { name: 'Open library', exact: true }).click()
-		let offlineRow = reopened
+		const offlineRow = reopened
 			.getByRole('region', { name: 'Saved articles' })
 			.locator('[data-article-id]')
 		await expect(offlineRow).toHaveCount(1)
@@ -433,16 +432,6 @@ test('production shell survives abrupt application worker termination and a full
 		const offlineTags = reopened.getByRole('dialog', { name: 'tags', exact: true })
 		await expect(
 			offlineTags.getByRole('button', { name: 'Remove RestartOnlyTag', exact: true })
-		).toBeVisible()
-
-		await offlineTags.getByRole('button', { name: 'Remove RestartOnlyTag', exact: true }).click()
-		await expect(
-			offlineTags.getByRole('button', { name: 'Remove RestartOnlyTag', exact: true })
-		).toHaveCount(0)
-		await offlineTags.locator('input[type="text"]').fill('OfflineOnlyTag')
-		await offlineTags.getByRole('button', { name: 'Add tag', exact: true }).click()
-		await expect(
-			offlineTags.getByRole('button', { name: 'Remove OfflineOnlyTag', exact: true })
 		).toBeVisible()
 		await offlineTags.getByRole('button', { name: 'Close', exact: true }).click()
 		await expect(
@@ -460,13 +449,13 @@ test('production shell survives abrupt application worker termination and a full
 		await openLibrarySearch(reopened)
 		const search = reopened.getByRole('searchbox', { name: 'Search articles', exact: true })
 		await openLibrarySearch(reopened)
-		await search.fill('OFFLINEONLYTAGS shel')
+		await search.fill('RESTARTONLYTAGS shel')
 		await expect(offlineRow).toBeVisible()
 		await openLibrarySearch(reopened)
 		await search.fill('no-such-keyword')
 		await expect(offlineRow).toHaveCount(0)
 		await openLibrarySearch(reopened)
-		await search.fill('OFFLINEONLYTAGS shel')
+		await search.fill('RESTARTONLYTAGS shel')
 		await expect(offlineRow).toBeVisible()
 		await closeLibraryPopovers(reopened)
 		await (
@@ -489,36 +478,6 @@ test('production shell survives abrupt application worker termination and a full
 		await openLibraryFilters(reopened)
 		await reopened.getByRole('radio', { name: 'Archive', exact: true }).check()
 		await expect(offlineRow).toBeVisible()
-
-		// Retain the offline removal/addition through another complete browser process restart.
-		await context.close()
-		context = await chromium.launchPersistentContext(profile, { headless: true })
-		observe(context, 'source-reopened-again')
-		await context.setOffline(true)
-		reopened = await context.newPage()
-		await clearHttpCache(reopened)
-		const secondRestart = await reopened.goto('http://127.0.0.1:5190')
-		expect(secondRestart?.fromServiceWorker()).toBe(true)
-		await ready(reopened)
-		await openLibraryFilters(reopened)
-		await reopened.getByRole('radio', { name: 'Archive', exact: true }).check()
-		offlineRow = reopened
-			.getByRole('region', { name: 'Saved articles' })
-			.locator('[data-article-id]')
-		await expect(offlineRow).toHaveCount(1)
-		await (
-			await openArticleActions(offlineRow)
-		)
-			.getByRole('button', { name: 'tags', exact: true })
-			.click()
-		const restartedTags = reopened.getByRole('dialog', { name: 'tags', exact: true })
-		await expect(
-			restartedTags.getByRole('button', { name: 'Remove OfflineOnlyTag', exact: true })
-		).toBeVisible()
-		await expect(
-			restartedTags.getByRole('button', { name: 'Remove RestartOnlyTag', exact: true })
-		).toHaveCount(0)
-		await restartedTags.getByRole('button', { name: 'Close', exact: true }).click()
 		await context.setOffline(false)
 		await expect(reopened.getByText('online', { exact: true })).toBeVisible()
 		await ui.start()
@@ -540,20 +499,6 @@ test('production shell survives abrupt application worker termination and a full
 				exact: true
 			})
 		).toHaveAttribute('aria-pressed', 'true')
-
-		await (
-			await openArticleActions(syncedOrganization)
-		)
-			.getByRole('button', { name: 'tags', exact: true })
-			.click()
-		const syncedTags = restored.getByRole('dialog', { name: 'tags', exact: true })
-		await expect(
-			syncedTags.getByRole('button', { name: 'Remove OfflineOnlyTag', exact: true })
-		).toBeVisible()
-		await expect(
-			syncedTags.getByRole('button', { name: 'Remove RestartOnlyTag', exact: true })
-		).toHaveCount(0)
-		await syncedTags.getByRole('button', { name: 'Close', exact: true }).click()
 		await restored
 			.getByRole('region', { name: 'Saved articles' })
 			.getByRole('link', { name: 'Completely offline article', exact: true })
@@ -566,10 +511,7 @@ test('production shell survives abrupt application worker termination and a full
 					app.libraryDocuments.where({ id: documentId }).include({ attachment: { site: true } })
 				)
 				return document
-					? {
-							...document,
-							resumePosition: storedResumePositionSchema.parse(document.resumeLocation)
-						}
+					? { ...document, resumePosition: resumeObservationsSchema.parse(document.resumePosition) }
 					: document
 			})
 			.toMatchObject({
@@ -583,31 +525,6 @@ test('production shell survives abrupt application worker termination and a full
 					site: { name: savedMetadata.siteName }
 				}
 			})
-
-		const document = await authority.backend.db.one(app.libraryDocuments.where({ id: documentId }))
-		if (!document) throw new Error('Missing reconciled Document')
-		const removedTag = await tagIdentity(document.libraryId, documentId, 'RestartOnlyTag')
-		const addedTag = await tagIdentity(document.libraryId, documentId, 'OfflineOnlyTag')
-		await expect
-			.poll(() =>
-				authority.backend.db.one(app.documentTags.where({ id: removedTag.membershipId }), {
-					tier: 'remote'
-				})
-			)
-			.toMatchObject({ assigned: false })
-		await expect
-			.poll(() =>
-				authority.backend.db.one(app.documentTags.where({ id: addedTag.membershipId }), {
-					tier: 'remote'
-				})
-			)
-			.toMatchObject({ assigned: true })
-		expect(
-			await authority.backend.db.all(app.tags.where({ libraryId: document.libraryId }))
-		).toHaveLength(2)
-		expect(
-			await authority.backend.db.all(app.tagOperations.where({ libraryId: document.libraryId }))
-		).toEqual([])
 		const savedDocument = await authority.backend.db.one(
 			app.libraryDocuments.where({ id: documentId }).include({ attachment: true })
 		)

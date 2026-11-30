@@ -16,8 +16,7 @@
 		"jazz-tools": "2.0.0-beta.1",
 		"svelte": "5.57.2",
 		"xstate": "6.0.0-beta.1",
-		"zod": "4.6.7",
-		"@delightful-clipper/web": "workspace:*"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "7.2.0",

@@ -20,24 +20,7 @@ export default [
 	...svelte.configs['flat/recommended'],
 	prettier,
 	...svelte.configs['flat/prettier'],
-	{
-		languageOptions: {
-			globals: { ...globals.browser, ...globals.node, FocusOptions: 'readonly' }
-		}
-	},
-	{
-		files: ['**/*.ts'],
-		languageOptions: { parser: tsParser },
-		plugins: { '@typescript-eslint': tsPlugin },
-		rules: {
-			'no-undef': 'off',
-			'no-unused-vars': 'off',
-			'@typescript-eslint/no-unused-vars': [
-				'error',
-				{ argsIgnorePattern: '^_' }
-			]
-		}
-	},
+	{ languageOptions: { globals: { ...globals.browser, ...globals.node } } },
 	{
 		files: ['**/*.svelte'],
 		plugins: { '@typescript-eslint': tsPlugin },

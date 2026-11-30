@@ -68,7 +68,7 @@ representation; DLF owns bounded admission, atomic transactions, settlement and
 close. The SDK closes before the store; the offscreen closure chart also awaits
 that store receipt before reload. The superseded account-storage MessagePort,
 localStorage writer and Web Lock custody owner have been removed. The R17
-[implementation record](../../../../specs/005-code-quality-jazz-adoption/implementation.md)
+[implementation record](../../../../specs/005-code-quality-jazz-adoption/spec.md)
 tracks cutover policy and qualification.
 
 Chromium's SharedWorker constructor still requires a Window bridge. The broker

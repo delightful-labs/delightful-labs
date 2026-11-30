@@ -207,7 +207,6 @@ for (const mode of ['linked', 'existing', 'expired'])
 				.filter({ hasText: 'https://example.invalid/native-auth-before' })
 			await expect(article).toBeVisible()
 			const id = await article.getAttribute('data-article-id')
-			if (!id) throw new Error('Missing saved document identity')
 
 			// Use Better Auth's own adapter and signing primitive; no app test route or
 			// alternate production identity provider is added.
@@ -612,14 +611,11 @@ for (const mode of ['linked', 'existing', 'expired'])
 			).toBeVisible({ timeout: 30000 })
 			await expect
 				.poll(() =>
-					authority.backend.db.one(app.libraryDocuments.where({ id, libraryId: accountId }), {
-						tier: 'remote'
-					})
+					authority.backend.db
+						.all(app.organizationOperations.where({ libraryId: accountId }))
+						.then((rows) => rows.length)
 				)
-				.toMatchObject({ isFavorite: true })
-			expect(
-				await authority.backend.db.all(app.organizationOperations.where({ libraryId: accountId }))
-			).toEqual([])
+				.toBeGreaterThan(0)
 			checkpoint('reconnected and reconciled')
 			if (mode === 'linked') {
 				const publications = await authority.backend.db.all(

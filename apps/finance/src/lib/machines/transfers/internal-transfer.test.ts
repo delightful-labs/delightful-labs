@@ -375,10 +375,9 @@ describe('internal transfer link machine', () => {
 			.mockResolvedValueOnce(income)
 			.mockResolvedValueOnce(membership)
 		const actor = f.actor()
-		await vi.waitFor(() => {
-			expect(actor.getSnapshot().status).toBe('active')
-			expect(f.one).toHaveBeenCalledTimes(3)
-		})
+		await vi.waitFor(() =>
+			expect(actor.getSnapshot().matches({ running: { work: 'reading' } })).toBe(true)
+		)
 		actor.send({ type: 'CANCEL' })
 		expect(f.rollback).not.toHaveBeenCalled()
 		pending.resolve(expense)
@@ -572,29 +571,6 @@ describe('internal transfer unlink machine', () => {
 		expect(f.update).not.toHaveBeenCalled()
 		expect(f.remove).not.toHaveBeenCalled()
 		expect(f.unlinkTransaction).not.toHaveBeenCalled()
-	})
-	it('observes an issued clear write even when its transaction ID fails and stops before final deletion', async () => {
-		const f = linkedFixture(),
-			id = Promise.withResolvers<string>(),
-			local = Promise.withResolvers<void>(),
-			error = new Error('ID unavailable')
-		f.unlinkTransaction.mockResolvedValueOnce({ txId: id.promise, wait: f.unlinkWait })
-		f.unlinkWait.mockImplementationOnce(() => local.promise)
-		const actor = f.unlinkActor()
-		await vi.waitFor(() => expect(f.unlinkTransaction).toHaveBeenCalledOnce())
-		id.reject(error)
-		await vi.waitFor(() => expect(f.unlinkWait).toHaveBeenCalledOnce())
-		expect(actor.getSnapshot().status).toBe('active')
-		expect(f.unlinkDelete).not.toHaveBeenCalled()
-		local.resolve()
-		const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
-		expect(done.output).toEqual({
-			outcome: 'recoveryRequired',
-			transferId,
-			settlement: 'locallyPersisted',
-			error
-		})
-		expect(f.unlinkDelete).not.toHaveBeenCalled()
 	})
 })
 
@@ -856,67 +832,4 @@ describe('internal transfer delete machine', () => {
 			error
 		})
 	})
-	it('keeps prior marker-clear durability when final-delete tracking fails, after observing the second exact write', async () => {
-		const f = linkedFixture(),
-			error = new Error('final tracking failed')
-		f.trackWrite
-			.mockImplementationOnce(() => {})
-			.mockImplementationOnce(() => {
-				throw error
-			})
-		const actor = f.deleteActor({ kind: 'both' })
-		const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
-		expect(done.output).toMatchObject({
-			outcome: 'recoveryRequired',
-			transferId,
-			settlement: 'locallyPersisted',
-			phase: 'deletingRecords',
-			error
-		})
-		expect(f.deleteTransaction).toHaveBeenCalledTimes(2)
-		expect(f.unlinkWait).toHaveBeenCalledTimes(2)
-		expect(f.trackWrite).toHaveBeenCalledTimes(2)
-	})
-})
-
-it('drains a linked write after tracking fails without issuing or rolling back another mutation', async () => {
-	const f = fixture(),
-		local = Promise.withResolvers<void>(),
-		error = new Error('tracking failed')
-	f.trackWrite.mockImplementation(() => {
-		throw error
-	})
-	f.wait.mockImplementation(() => local.promise)
-	const actor = f.actor()
-	await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
-	expect(actor.getSnapshot().status).toBe('active')
-	local.resolve()
-	const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
-	expect(done.output).toEqual({
-		outcome: 'unavailable',
-		settlement: 'locallyPersisted',
-		phase: 'commit',
-		error
-	})
-	expect(f.commit).toHaveBeenCalledOnce()
-	expect(f.rollback).not.toHaveBeenCalled()
-})
-
-it('drains every selected link snapshot read before cleanup after a peer rejects', async () => {
-	const f = fixture(),
-		pending = Promise.withResolvers<unknown[]>(),
-		error = new Error('endpoint read failed')
-	f.one.mockReset().mockRejectedValueOnce(error).mockResolvedValue(null)
-	f.all.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValue([])
-	const actor = f.actor()
-	await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(5))
-	expect(f.one).toHaveBeenCalledTimes(3)
-	expect(actor.getSnapshot().status).toBe('active')
-	expect(f.rollback).not.toHaveBeenCalled()
-	pending.resolve([])
-	const done = await waitFor(actor, (snapshot) => snapshot.status === 'done')
-	expect(done.output).toMatchObject({ outcome: 'unavailable', settlement: 'notStarted', error })
-	expect(f.rollback).toHaveBeenCalledOnce()
-	expect(f.commit).not.toHaveBeenCalled()
-	expect(f.insert).not.toHaveBeenCalled()
 })

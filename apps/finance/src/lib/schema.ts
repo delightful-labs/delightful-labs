@@ -1,4 +1,3 @@
-import { WORKSPACE_KIND } from './domain/workspace-kind.js'
 import { tables as authTables } from 'delightful-local-first/backend/jazz/auth-schema'
 import { schema as s } from 'jazz-tools'
 
@@ -45,7 +44,7 @@ const restoreDefinition = {
 			payloadSha256: s.string(),
 			graphSha256: s.string(),
 			workspaceName: s.string(),
-			workspaceKind: s.enum(WORKSPACE_KIND.PERSONAL, WORKSPACE_KIND.BUSINESS),
+			workspaceKind: s.enum('personal', 'business'),
 			workspaceCurrency: s.string()
 		},
 		{ workspace: s.rel('organizations', 'workspaceId'), sourceFile: s.rel('files', 'sourceFileId') }

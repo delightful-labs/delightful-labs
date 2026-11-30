@@ -1,16 +1,18 @@
 import { z } from 'zod'
+import { resumeObservationsSchema } from '../../reader/schema.js'
 import {
-	nativeOrganizationRowSchema,
-	organizationFromNative
-} from '../../capture/native-organization.js'
-import { storedResumePositionSchema } from '../../reader/schema.js'
-import { documentFieldsSchema, documentSchema } from '../../capture/document-schema.js'
+	documentFieldsSchema,
+	documentSchema,
+	documentReadingStatusSchema,
+	documentStatusSchema
+} from '../../capture/document-schema.js'
 import { captureDocumentSchema } from '../../capture/capture-document-schema.js'
 import { lowercaseUuidSchema } from '../../validation/values.js'
-const nativeDocumentSchema = documentFieldsSchema.omit({ resumePosition: true }).extend({
-	...nativeOrganizationRowSchema.shape,
-	resumeLocation: storedResumePositionSchema,
+const nativeDocumentSchema = documentFieldsSchema.extend({
+	resumePosition: resumeObservationsSchema,
 	libraryId: lowercaseUuidSchema,
+	status: documentStatusSchema,
+	previousStatus: documentReadingStatusSchema.nullish(),
 	attachmentId: lowercaseUuidSchema.nullable()
 })
 const captureFields = captureDocumentSchema.options[0]
@@ -30,25 +32,13 @@ export function documentRecord(value: unknown, libraryId: string) {
 		parsed.data.library.id !== libraryId
 	)
 		throw new Error('invalidRecord')
-	const {
-		resumeLocation,
-		libraryId: _library,
-		attachmentId,
-		previousStatus: _previousStatus,
-		status: _status,
-		readingStatus: _readingStatus,
-		isFavorite: _isFavorite,
-		trashed: _trashed,
-		...fields
-	} = parsed.data
+	const { libraryId: _library, attachmentId, previousStatus, status, ...fields } = parsed.data
 	if (attachmentId !== null && fields.attachment === null) throw new Error('incompleteRecord')
-	const organization = organizationFromNative(parsed.data)
+	if (status !== 'trashed' && previousStatus != null) throw new Error('invalidRecord')
 	return documentSchema.parse({
 		...fields,
-		resumePosition: resumeLocation,
-		favorite: organization.favorite,
-		status: organization.trashed ? 'trashed' : organization.status,
-		...(organization.trashed ? { previousStatus: organization.status } : {})
+		status,
+		...(status === 'trashed' ? { previousStatus } : {})
 	})
 }
 export function captureDocumentRecord(value: unknown, libraryId: string) {

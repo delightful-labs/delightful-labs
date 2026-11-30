@@ -45,13 +45,13 @@ describe('dialog server rendering', () => {
 		expect(body).not.toMatch(/<dialog\b[^>]*\bopen(?:=""|\s|>)/)
 	})
 
-	it('gives demo and callback fixture dialogs distinct heading references and renders snippets', () => {
+	it('gives both demo dialogs distinct heading references and renders snippets', () => {
 		const { body } = render(Demo)
 		const references = [
 			...body.matchAll(/<dialog\b[^>]*aria-labelledby="([^"]+)"/g)
 		].map((match) => match[1])
-		expect(references).toHaveLength(3)
-		expect(new Set(references).size).toBe(3)
+		expect(references).toHaveLength(2)
+		expect(new Set(references).size).toBe(2)
 		for (const reference of references)
 			expect(body).toContain(`id="${reference}"`)
 		expect(body).toContain('Light-dismiss dialog')

@@ -6,12 +6,12 @@ import { extractionReplySchema } from './protocol.js'
 import { expect, it, vi } from 'vitest'
 import { createActor, waitFor, SimulatedClock } from 'xstate'
 import { createClipMachine } from './clip-machine.js'
-import { libraryMachine } from '@delightful-clipper/web/workflow/library'
+import { libraryMachine } from '../../web/src/lib/machines/capture/library.js'
 import {
 	controlledSave,
 	testLibraryCapability
 } from '../../web/src/lib/machines/capture/library.test-support.js'
-import type { ArticleSaveResult } from '@delightful-clipper/web/contracts/articles'
+import type { ArticleSaveResult } from '../../web/src/lib/contracts/articles.js'
 const id = '77777777-7777-4777-8777-777777777777'
 const capture = {
 	version: 1 as const,

@@ -9,7 +9,7 @@ import {
 	trustedSender
 } from './protocol.js'
 import type { Capture, NotificationMessage } from './protocol.js'
-import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
+import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
 export type NotificationDisplay = {
 	capture: Capture
 	message: WorkflowMessage

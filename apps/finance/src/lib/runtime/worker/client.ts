@@ -1,10 +1,3 @@
-import { createActor } from 'xstate'
-import type { ActorFromLogic } from 'xstate'
-import { createApplicationWorkerHost } from 'delightful-local-first/worker/application-host/workflow'
-import type {
-	ApplicationHostCustody,
-	ApplicationHostPostReceipt
-} from 'delightful-local-first/worker/application-host/contracts'
 import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
 import { acceptInspection } from '../../diagnostics/inspector.js'
 import {
@@ -51,7 +44,6 @@ import {
 	financeWorkerCommand,
 	financeWorkerReply,
 	type FinanceWorkerView,
-	type FinanceWorkerCommand,
 	type WorkerCommandScope,
 	type FinanceWorkerConfiguration
 } from '../../contracts/worker-application.js'
@@ -65,16 +57,6 @@ import type {
 // Callers may pass a complete view. Transport only the command's scope fields.
 function commandScope({ sessionRevision, selection }: WorkerCommandScope): WorkerCommandScope {
 	return { sessionRevision, selection }
-}
-
-function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
-	return (
-		current.status === 'ready' &&
-		current.sessionRevision === scope.sessionRevision &&
-		current.selection.revision === scope.selection.revision &&
-		current.selection.workspaceId === scope.selection.workspaceId &&
-		sameWorkerWorkspaceActivation(current.selection, scope.selection)
-	)
 }
 
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
@@ -125,22 +107,10 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		transferEdit: null,
 		transferCreation: null,
 		transfers: null,
-		overviewFilters: null,
 		overview: null,
 		ledger: null
 	}
 }
-
-type NativeCommand =
-	| FinanceWorkerCommand
-	| ReturnType<typeof financeRecoveryRead.parse>
-	| ReturnType<typeof financeRecoveryRetry.parse>
-	| ReturnType<typeof financeIdentityRestore.parse>
-	| ReturnType<typeof financeBackupRequest.parse>
-	| ReturnType<typeof financeWorkspaceRestoreRequest.parse>
-	| ReturnType<typeof financeBankConnectRequest.parse>
-type NativeReply = ReturnType<typeof financeWorkerReply.parse>
-const nativeHost = createApplicationWorkerHost<NativeCommand, NativeReply>()
 
 /** Window owns native transport and rendering only. Domain state stays in the Worker. */
 export function createFinanceWorkerClient(
@@ -155,30 +125,25 @@ export function createFinanceWorkerClient(
 		...configuration,
 		hostId: crypto.randomUUID()
 	})
-	let host: ActorFromLogic<typeof nativeHost> | undefined
-	const custody = new Set<ApplicationHostCustody>()
-	function post(
-		message: NativeCommand,
-		transfers: Transferable[] = []
-	): ApplicationHostPostReceipt {
-		let receipt: ApplicationHostPostReceipt = { kind: 'refused' }
-		if (host?.getSnapshot().status === 'active')
-			host.send({
-				type: 'SEND',
-				message,
-				transfers,
-				settle: (native) => {
-					receipt = native
-				}
-			})
-		return receipt
-	}
+	const worker = createWorker()
+	const data = new MessageChannel(),
+		control = new MessageChannel()
+	const releaseBroker = serveBrowserWorkerHost(data.port1, control.port1, open.hostId, {
+		origin: location.origin,
+		brokerWorkerUrl: new URL(brokerUrl, location.href).href,
+		storage: {
+			getItem: (key) => localStorage.getItem(key),
+			setItem: (key, value) => localStorage.setItem(key, value)
+		},
+		open: (url, name) => new SharedWorker(url, { type: 'module', name })
+	})
 	const imageEditor = writable<{ file: File; port: MessagePort } | null>(null)
 	const observedLocation = writable(new URL(location.href))
 	let revision = 0
 	const state = writable(emptyFinanceView())
+	let transportFailed = false
 	const setFailure = (canRetrySession: boolean) => {
-		host?.send({ type: 'DETACH' })
+		transportFailed = true
 		// Keep receiving control receipts: a data fault never authorizes termination.
 		state.update((view) => ({
 			...emptyFinanceView(view),
@@ -197,24 +162,27 @@ export function createFinanceWorkerClient(
 		}))
 	}
 	const fail = () => setFailure(true)
-	const receive = (event: MessageEvent<NativeReply>) => {
-		const data = event.data
-		if (data.type === 'VIEW') {
-			if (host?.getSnapshot().hasTag('accepts-posts') && data.selection.revision === revision)
-				state.set(data)
+	const receive = (event: MessageEvent<unknown>) => {
+		const decoded = financeWorkerReply.safeParse(event.data)
+		if (!decoded.success) {
+			if (!transportFailed) fail()
 			return
 		}
-		if (data.type === 'INSPECTION') {
-			acceptInspection(data.event)
+		if (decoded.data.type === 'VIEW') {
+			if (!transportFailed && decoded.data.selection.revision === revision) state.set(decoded.data)
 			return
 		}
-		if (data.type === 'WEBAUTHN') {
+		if (decoded.data.type === 'INSPECTION') {
+			acceptInspection(decoded.data.event)
+			return
+		}
+		if (decoded.data.type === 'WEBAUTHN') {
 			const port = event.ports[0]
-			if (port && event.ports.length === 1) void dispatchWindowWebAuthn(port, data)
+			if (port && event.ports.length === 1) void dispatchWindowWebAuthn(port, decoded.data)
 			else fail()
 			return
 		}
-		if (data.type === 'EDIT_IMAGE') {
+		if (decoded.data.type === 'EDIT_IMAGE') {
 			const port = event.ports[0]
 			if (!port || event.ports.length !== 1) {
 				fail()
@@ -225,16 +193,16 @@ export function createFinanceWorkerClient(
 				port.close()
 				return
 			}
-			imageEditor.set({ file: data.file, port })
+			imageEditor.set({ file: decoded.data.file, port })
 			return
 		}
-		if (data.type === 'DOWNLOAD_BACKUP') {
+		if (decoded.data.type === 'DOWNLOAD_BACKUP') {
 			const port = event.ports[0]
-			if (port && event.ports.length === 1) dispatchWindowBackup(port, data.bytes)
+			if (port && event.ports.length === 1) dispatchWindowBackup(port, decoded.data.bytes)
 			else fail()
 			return
 		}
-		if (data.type === 'AUTH_RETURNED') {
+		if (decoded.data.type === 'AUTH_RETURNED') {
 			const url = new URL(location.href)
 			url.searchParams.delete('atproto_attempt')
 			history.replaceState(history.state, '', url)
@@ -242,14 +210,14 @@ export function createFinanceWorkerClient(
 			observeRoute()
 			return
 		}
-		if (data.type === 'PROVIDER_NAVIGATE') {
+		if (decoded.data.type === 'PROVIDER_NAVIGATE') {
 			const port = event.ports[0]
 			if (!port || event.ports.length !== 1) {
 				fail()
 				return
 			}
 			try {
-				window.location.assign(data.url)
+				window.location.assign(decoded.data.url)
 				port.postMessage({ outcome: 'completed' })
 			} catch {
 				port.postMessage({ outcome: 'failed' })
@@ -258,25 +226,32 @@ export function createFinanceWorkerClient(
 			}
 			return
 		}
-		if (data.type === 'RELOAD_PAGE') {
-			if (data.build) {
-				if (!reloadWindowForJazzBuild(data.build)) setFailure(false)
+		if (decoded.data.type === 'RELOAD_PAGE') {
+			if (decoded.data.build) {
+				if (!reloadWindowForJazzBuild(decoded.data.build)) setFailure(false)
 			} else window.location.reload()
 			return
 		}
-		if (data.type === 'NAVIGATE') {
+		if (decoded.data.type === 'NAVIGATE') {
 			const port = event.ports[0]
 			if (port && event.ports.length === 1)
-				void replyWithWindowNavigation(port, data, navigate).finally(observeLocation)
+				void replyWithWindowNavigation(port, decoded.data, navigate).finally(observeLocation)
 			else fail()
 			return
 		}
-		if (data.type === 'FAILED') {
+		if (decoded.data.type === 'FAILED') {
 			fail()
 			return
 		}
-	}
-	const closed = () => {
+		worker.removeEventListener('message', receive)
+		worker.removeEventListener('error', fail)
+		worker.removeEventListener('messageerror', fail)
+		window.removeEventListener('popstate', observeLocation)
+		window.removeEventListener('popstate', observeRoute)
+		window.removeEventListener('online', observeNetwork)
+		window.removeEventListener('offline', observeNetwork)
+		worker.terminate()
+		releaseBroker()
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'closed',
@@ -291,71 +266,29 @@ export function createFinanceWorkerClient(
 			}
 		}))
 	}
-
+	worker.addEventListener('message', receive)
+	worker.addEventListener('error', fail)
+	worker.addEventListener('messageerror', fail)
 	function relativeHref() {
 		return `${location.pathname}${location.search}${location.hash}`
 	}
 	function observeLocation() {
 		observedLocation.set(new URL(location.href))
-		post(financeWorkerCommand.parse({ type: 'OBSERVE_LOCATION', href: relativeHref() }))
+		worker.postMessage(
+			financeWorkerCommand.parse({ type: 'OBSERVE_LOCATION', href: relativeHref() })
+		)
 	}
 	function observeNetwork() {
-		post(financeWorkerCommand.parse({ type: 'OBSERVE_NETWORK', offline: !navigator.onLine }))
+		worker.postMessage(
+			financeWorkerCommand.parse({ type: 'OBSERVE_NETWORK', offline: !navigator.onLine })
+		)
 	}
-	host = createActor(nativeHost, {
-		input: {
-			open: () => ({ worker: createWorker() }),
-			configure: ({ channel, own }) => {
-				const data = channel(),
-					control = channel()
-				const releaseBroker = serveBrowserWorkerHost(data.port1, control.port1, open.hostId, {
-					origin: location.origin,
-					brokerWorkerUrl: new URL(brokerUrl, location.href).href,
-					storage: {
-						getItem: (key) => localStorage.getItem(key),
-						setItem: (key, value) => localStorage.setItem(key, value)
-					},
-					open: (url, name) => new SharedWorker(url, { type: 'module', name })
-				})
-				own(releaseBroker)
-				window.addEventListener('popstate', observeLocation)
-				own(() => window.removeEventListener('popstate', observeLocation))
-				own(() => window.removeEventListener('popstate', observeRoute))
-				window.addEventListener('online', observeNetwork)
-				own(() => window.removeEventListener('online', observeNetwork))
-				window.addEventListener('offline', observeNetwork)
-				own(() => window.removeEventListener('offline', observeNetwork))
-				return { message: open, transfers: [data.port2, control.port2] }
-			},
-			classify: (event) => {
-				const decoded = financeWorkerReply.safeParse(event.data)
-				if (!decoded.success || decoded.data.type === 'FAILED') return { kind: 'failed' }
-				if (decoded.data.type === 'CLOSED') return { kind: 'closed' }
-				const needsPort = [
-					'WEBAUTHN',
-					'EDIT_IMAGE',
-					'DOWNLOAD_BACKUP',
-					'PROVIDER_NAVIGATE',
-					'NAVIGATE'
-				].includes(decoded.data.type)
-				return {
-					kind: decoded.data.type === 'VIEW' ? 'message' : 'control',
-					data: decoded.data,
-					...(needsPort && event.ports.length === 1 ? { acceptedPorts: event.ports } : {})
-				}
-			},
-			message: receive,
-			postClose: (worker) => worker.postMessage({ type: 'CLOSE' }),
-			failed: () => setFailure(true),
-			closed,
-			retainDetached: (receipt) => {
-				custody.add(receipt)
-			}
-		}
-	})
-	host.start()
+	worker.postMessage(open, [data.port2, control.port2])
 	observeLocation()
 	observeNetwork()
+	window.addEventListener('popstate', observeLocation)
+	window.addEventListener('online', observeNetwork)
+	window.addEventListener('offline', observeNetwork)
 	const view: Readable<FinanceWorkerView> = { subscribe: state.subscribe }
 	const recoveryToken = Object.freeze({})
 	function currentRecoveryScope(view: FinanceWorkerView): RecoveryScope {
@@ -399,17 +332,13 @@ export function createFinanceWorkerClient(
 					else reject(new Error('Recovery unavailable'))
 				}
 				try {
-					const receipt = post(
+					worker.postMessage(
 						financeRecoveryRead.parse({
 							type: 'READ_RECOVERY_PHRASE',
 							sessionRevision: scope.generation
 						}),
 						[channel.port2]
 					)
-					if (receipt.kind !== 'posted') {
-						channel.port2.close()
-						failed()
-					}
 				} catch {
 					channel.port2.close()
 					failed()
@@ -445,7 +374,7 @@ export function createFinanceWorkerClient(
 		)
 			state.update((view) => ({ ...view, workspaceNavigation: null }))
 
-		post(command)
+		worker.postMessage(command)
 	}
 
 	return {
@@ -454,7 +383,7 @@ export function createFinanceWorkerClient(
 		location: { subscribe: observedLocation.subscribe },
 		view,
 		signOut: () =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SIGN_OUT',
 					sessionRevision: get(state).sessionRevision
@@ -466,16 +395,19 @@ export function createFinanceWorkerClient(
 				handle,
 				sessionRevision: get(state).sessionRevision
 			})
-			if (command.success) post(command.data)
+			if (command.success) worker.postMessage(command.data)
 		},
-		retryAuth: () => post({ type: 'RETRY_AUTH', sessionRevision: get(state).sessionRevision }),
-		confirmAuth: () => post({ type: 'CONFIRM_AUTH', sessionRevision: get(state).sessionRevision }),
-		cancelAuth: () => post({ type: 'CANCEL_AUTH', sessionRevision: get(state).sessionRevision }),
+		retryAuth: () =>
+			worker.postMessage({ type: 'RETRY_AUTH', sessionRevision: get(state).sessionRevision }),
+		confirmAuth: () =>
+			worker.postMessage({ type: 'CONFIRM_AUTH', sessionRevision: get(state).sessionRevision }),
+		cancelAuth: () =>
+			worker.postMessage({ type: 'CANCEL_AUTH', sessionRevision: get(state).sessionRevision }),
 		observeLocation,
 		observeRoute,
 		navigateWorkspace: (workspaceId: string) => {
 			const current = get(state)
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'NAVIGATE_WORKSPACE',
 					workspaceId,
@@ -493,7 +425,7 @@ export function createFinanceWorkerClient(
 		retryWorkspaceNavigation: () => {
 			const current = get(state)
 			if (current.workspaceNavigation?.canRetry)
-				post(
+				worker.postMessage(
 					financeWorkerCommand.parse({
 						type: 'RETRY_WORKSPACE_NAVIGATION',
 						sessionRevision: current.sessionRevision,
@@ -504,7 +436,7 @@ export function createFinanceWorkerClient(
 		retryRecoveryNavigation: () => {
 			const current = get(state)
 			if (current.identityRestore.canRetryNavigation)
-				post(
+				worker.postMessage(
 					financeRecoveryRetry.parse({
 						type: 'RETRY_RECOVERY_NAVIGATION',
 						sessionRevision: current.sessionRevision
@@ -514,7 +446,7 @@ export function createFinanceWorkerClient(
 		restoreIdentity: (phrase: string) => {
 			const current = get(state)
 			if (!current.identityRestore.canSubmit) return
-			post(
+			worker.postMessage(
 				financeIdentityRestore.parse({
 					type: 'RESTORE_IDENTITY',
 					origin: relativeHref(),
@@ -525,7 +457,7 @@ export function createFinanceWorkerClient(
 		},
 		recovery: { source: recoverySource, capability: recoveryCapability },
 		navigateTransaction: (transactionId: string | null, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'OPEN_TRANSACTION',
 					transactionId,
@@ -539,7 +471,7 @@ export function createFinanceWorkerClient(
 			canDelete: boolean,
 			scope: WorkerCommandScope
 		) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_ACCOUNT_DELETE_GRANT',
 					accountId,
@@ -552,7 +484,7 @@ export function createFinanceWorkerClient(
 		archiveAccount: (accountId: string, scope: WorkerCommandScope) => {
 			const current = get(state)
 			if (current.status !== 'ready') return
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'ARCHIVE_ACCOUNT',
 					sessionRevision: scope.sessionRevision,
@@ -562,7 +494,7 @@ export function createFinanceWorkerClient(
 			)
 		},
 		startBackup: (protection: 'none' | 'password', password: string, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeBackupRequest.parse({
 					type: 'START_BACKUP',
 					protection,
@@ -572,7 +504,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		startWorkspaceRestore: (file: File, password: string, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkspaceRestoreRequest.parse({
 					type: 'START_WORKSPACE_RESTORE',
 					file,
@@ -582,7 +514,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		backupCommand: (command: 'CANCEL' | 'RELOAD', scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'BACKUP_COMMAND',
 					command,
@@ -594,7 +526,7 @@ export function createFinanceWorkerClient(
 			command: WorkspaceRestoreCommand['type'],
 			scope: WorkerCommandScope
 		) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'WORKSPACE_RESTORE_COMMAND',
 					command,
@@ -606,7 +538,7 @@ export function createFinanceWorkerClient(
 			command: WorkerWorkspaceCreationCommand,
 			scope: WorkerCommandScope
 		) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'WORKSPACE_CREATION',
 					command,
@@ -619,7 +551,7 @@ export function createFinanceWorkerClient(
 			command: WorkerFormCommand,
 			scope: WorkerCommandScope
 		) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'PROFILE',
 					form,
@@ -629,7 +561,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		workspaceSettingsCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'WORKSPACE_SETTINGS',
 					command,
@@ -642,7 +574,7 @@ export function createFinanceWorkerClient(
 			command: WorkerFormCommand,
 			scope: WorkerCommandScope
 		) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'CLASSIFICATION',
 					form,
@@ -652,7 +584,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		accountOrderCommand: (command: WorkerAccountOrderCommand, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'ACCOUNT_ORDER',
 					command,
@@ -668,7 +600,7 @@ export function createFinanceWorkerClient(
 				current.status === 'failed'
 			)
 				return
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'ACCOUNT_CREATION',
 					sessionRevision: scope.sessionRevision,
@@ -678,7 +610,7 @@ export function createFinanceWorkerClient(
 			)
 		},
 		addSamples: (kind: TransactionKind, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'ADD_SAMPLES',
 					kind,
@@ -687,11 +619,11 @@ export function createFinanceWorkerClient(
 				})
 			),
 		retrySession: () => {
-			if (!host?.getSnapshot().hasTag('accepts-posts')) window.location.reload()
-			else post(financeWorkerCommand.parse({ type: 'RETRY_SESSION' }))
+			if (transportFailed) window.location.reload()
+			else worker.postMessage(financeWorkerCommand.parse({ type: 'RETRY_SESSION' }))
 		},
 		retryInitialization: (scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'RETRY_INITIALIZATION',
 					sessionRevision: scope.sessionRevision,
@@ -699,7 +631,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		retryIntegrity: (scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'RETRY_INTEGRITY',
 					sessionRevision: scope.sessionRevision,
@@ -707,7 +639,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		dismissMutationNotice: (scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'DISMISS_MUTATION_NOTICE',
 					sessionRevision: scope.sessionRevision,
@@ -715,11 +647,15 @@ export function createFinanceWorkerClient(
 				})
 			),
 		bankCommand: (command: WorkerBankCommand, scope: WorkerCommandScope) =>
-			post(financeWorkerCommand.parse({ type: 'BANK', command, ...commandScope(scope) })),
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'BANK', command, ...commandScope(scope) })
+			),
 		bankHistoryCommand: (command: WorkerBankHistoryCommand, scope: WorkerCommandScope) =>
-			post(financeWorkerCommand.parse({ type: 'BANK_HISTORY', command, ...commandScope(scope) })),
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'BANK_HISTORY', command, ...commandScope(scope) })
+			),
 		connectBank: (token: string, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeBankConnectRequest.parse({
 					type: 'BANK_CONNECT',
 					token,
@@ -728,13 +664,17 @@ export function createFinanceWorkerClient(
 				})
 			),
 		transactionImageCommand: (command: WorkerTransactionImageCommand, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({ type: 'TRANSACTION_IMAGE', command, ...commandScope(scope) })
 			),
 		transferEditCommand: (command: WorkerTransferEditCommand, scope: WorkerCommandScope) =>
-			post(financeWorkerCommand.parse({ type: 'TRANSFER_EDIT', command, ...commandScope(scope) })),
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'TRANSFER_EDIT', command, ...commandScope(scope) })
+			),
 		transferEntryCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) =>
-			post(financeWorkerCommand.parse({ type: 'TRANSFER_ENTRY', command, ...commandScope(scope) })),
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'TRANSFER_ENTRY', command, ...commandScope(scope) })
+			),
 		transactionEditCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) => {
 			const current = get(state)
 			if (
@@ -743,7 +683,7 @@ export function createFinanceWorkerClient(
 				current.status === 'failed'
 			)
 				return
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'TRANSACTION_EDIT',
 					sessionRevision: scope.sessionRevision,
@@ -760,7 +700,7 @@ export function createFinanceWorkerClient(
 				current.status === 'failed'
 			)
 				return
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'TRANSACTION_ENTRY',
 					sessionRevision: scope.sessionRevision,
@@ -770,7 +710,7 @@ export function createFinanceWorkerClient(
 			)
 		},
 		selectAccount: (accountId: string, checked: boolean, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_ACCOUNT_SELECTED',
 					accountId,
@@ -779,7 +719,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		selectAllAccounts: (checked: boolean, scope: WorkerCommandScope) =>
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_ALL_ACCOUNTS_SELECTED',
 					checked,
@@ -787,7 +727,7 @@ export function createFinanceWorkerClient(
 				})
 			),
 		selectLedgerPage: (page: number, scope: WorkerCommandScope) => {
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_LEDGER_PAGE',
 					page,
@@ -796,31 +736,25 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		initializeOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) => {
-			const current = get(state)
-			if (!currentFinancialScope(current, scope) || current.overviewFilters !== null) return
-			return post(
-				financeWorkerCommand.parse({
-					type: 'INITIALIZE_OVERVIEW_FILTERS',
-					filters,
-					...commandScope(scope)
-				})
-			)
-		},
-		setOverviewFilters: (filters: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
-			const current = get(state)
-			if (!currentFinancialScope(current, scope)) return
-			return post(
+		setOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) =>
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_OVERVIEW_FILTERS',
 					filters,
-					...commandScope(scope)
+					sessionRevision: scope.sessionRevision,
+					selection: scope.selection
 				})
-			)
-		},
+			),
 		setLedgerFilters: (change: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
 			const current = get(state)
-			if (!currentFinancialScope(current, scope)) return
+			if (
+				current.status !== 'ready' ||
+				current.sessionRevision !== scope.sessionRevision ||
+				current.selection.revision !== scope.selection.revision ||
+				current.selection.workspaceId !== scope.selection.workspaceId ||
+				!sameWorkerWorkspaceActivation(current.selection, scope.selection)
+			)
+				return
 			if (observedRouteHref !== undefined) {
 				// Query controls are native UI navigation. Read the current URL,
 				// rather than replacing other fields from an older worker DTO.
@@ -835,7 +769,7 @@ export function createFinanceWorkerClient(
 			}
 			// Standalone hosts can select a context without owning a browser route.
 			if (!current.ledger) return
-			post(
+			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_LEDGER_FILTERS',
 					filters: { ...current.ledger.filters, ...change },
@@ -844,14 +778,6 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		close: () => {
-			const snapshot = host?.getSnapshot()
-			if (snapshot?.status === 'done' && snapshot.output.outcome === 'unavailable') {
-				closed()
-				return
-			}
-			host?.send({ type: 'SHUTDOWN' })
-			state.update((view) => (view.status === 'closed' ? view : { ...view, status: 'closing' }))
-		}
+		close: () => worker.postMessage({ type: 'CLOSE' })
 	}
 }

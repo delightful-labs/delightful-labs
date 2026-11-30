@@ -129,7 +129,7 @@ it('creates progress zero on URL-only saves and preserves Document state while a
 	expect(before).toMatchObject({
 		sourceUrl: url,
 		readingProgress: 0,
-		resumeLocation: null,
+		resumePosition: [],
 		attachment: null
 	})
 	await account.db

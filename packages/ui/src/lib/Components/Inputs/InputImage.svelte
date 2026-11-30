@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { fileInput } from '../../native/file-input.svelte.js'
-	import { objectUrl } from '../../native/object-url.svelte.js'
+	import { untrack } from 'svelte'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import InputWrapper from './InputWrapper.svelte'
 	import Button from '../Button.svelte'
@@ -35,16 +34,42 @@
 	}: Props = $props()
 	const inputId = $derived(id ?? generatedId)
 	let input = $state<HTMLInputElement>()
-	const ownedPreview = objectUrl(() => value)
-	const preview = $derived(ownedPreview())
+	let preview = $state<string>()
 	let failedPreview = $state<string>()
 
-	fileInput({
-		input: () => input,
-		files: () => (value ? [value] : []),
-		reset: () => {
-			value = null
+	$effect(() => {
+		const file = value
+		if (!input) return
+		const node = input
+		untrack(() => {
+			if ((node.files?.[0] ?? null) === file) return
+			if (file) {
+				const transfer = new DataTransfer()
+				transfer.items.add(file)
+				node.files = transfer.files
+			} else node.value = ''
+		})
+	})
+
+	$effect(() => {
+		const url = value ? URL.createObjectURL(value) : undefined
+		preview = url
+		return () => {
+			if (url) URL.revokeObjectURL(url)
 		}
+	})
+
+	$effect(() => {
+		// Track the explicit form attribute as well as the mounted input.
+		attributes.form
+		const form = input?.form
+		function reset(event: Event) {
+			queueMicrotask(() => {
+				if (!event.defaultPrevented) value = null
+			})
+		}
+		form?.addEventListener('reset', reset)
+		return () => form?.removeEventListener('reset', reset)
 	})
 
 	function remove() {

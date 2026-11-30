@@ -1,12 +1,12 @@
-import type { EventPayload } from '@delightful-clipper/web/workflow/events'
+import type { EventPayload } from '../../web/src/lib/machines/events.js'
 import { types, createCallbackLogic, setup, createAsyncLogic } from 'xstate'
 
 import { z } from 'zod'
 import { sourceUrlSchema, sameSource } from './protocol.js'
 import { newlyConfirmedConnection } from './connection.js'
 import type { Connection, Authorization } from './connection.js'
-import { t } from '@delightful-clipper/web/localization'
-import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
+import { t } from '../../web/src/lib/localization/index.js'
+import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
 import type { Capture } from './protocol.js'
 const evidenceSchema = z.object({
 	documentId: z.string().min(1).max(128),

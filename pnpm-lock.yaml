@@ -50,9 +50,6 @@ importers:
 
   apps/clipper/apps/extension:
     dependencies:
-      '@delightful-clipper/web':
-        specifier: workspace:*
-        version: link:../web
       '@mozilla/readability':
         specifier: 0.6.0
         version: 0.6.0

@@ -1,10 +1,8 @@
 import { defineConfig } from 'vitest/config'
 import { sveltekit } from '@sveltejs/kit/vite'
 import svg from '@poppanator/sveltekit-svg'
-import { workerRuntimeBuildConfig } from './tooling/jazz-wasm.js'
 
 export default defineConfig(({ mode }) => ({
-	resolve: workerRuntimeBuildConfig().resolve,
 	plugins: [sveltekit(), svg()],
 	ssr: { noExternal: ['delightful-local-first', 'delightful-ui', 'tdesign-icons-svg'] },
 	define: { 'import.meta.env.PUBLIC_SIMPLEFIN_DEMO': JSON.stringify('false') },

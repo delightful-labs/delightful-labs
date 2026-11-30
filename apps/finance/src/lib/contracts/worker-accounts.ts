@@ -1,4 +1,3 @@
-import { ACCOUNT_MEMBERSHIP_ACCESS } from '../domain/account-access.js'
 import { z } from 'zod'
 import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
 import { ACCOUNT_ACCESS } from '../domain/account-access.js'
@@ -18,7 +17,7 @@ export const workerAccountGrant = z.strictObject({
 	organizationId: z.uuid(),
 	accountId: z.uuid(),
 	userId: z.uuid(),
-	access: z.enum(ACCOUNT_MEMBERSHIP_ACCESS),
+	access: z.enum(['read', 'write']),
 	canDelete: z.boolean()
 })
 export const workerAccountArchiveView = z.strictObject({

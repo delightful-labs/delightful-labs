@@ -1,4 +1,4 @@
-import { existingAccountInput } from '@delightful-clipper/web/jazz/account'
+import { existingAccountInput } from '../../web/src/lib/backend/jazz/account.js'
 import { serveExtensionAccount } from './account-worker.js'
 serveExtensionAccount({
 	account: existingAccountInput,

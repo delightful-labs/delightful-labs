@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '#lib/theme.css'
-	import DialogEvents from '../../tests/fixtures/DialogEvents.svelte'
 	import {
 		Button,
 		Icon,
@@ -302,7 +301,6 @@
 		<h2 id="theme-heading">Theme</h2>
 		<a href="#input-heading">Input examples</a>
 	</section>
-	<DialogEvents />
 </main>
 
 <style>

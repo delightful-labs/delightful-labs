@@ -39,16 +39,9 @@ it('seeds complete private native records and independent metadata once, includi
 	expect(await toPromise(seed(db, id))).toBe('seeded')
 	const articles = await db.all(app.libraryDocuments.where({ libraryId: id }))
 	expect(articles).toHaveLength(24)
-	expect(articles.filter((row) => row.trashed)).toHaveLength(2)
-	expect(articles.filter((row) => row.isFavorite)).toHaveLength(6)
-	expect(new Set(articles.map((row) => row.readingStatus))).toEqual(
-		new Set(['inbox', 'later', 'archive'])
-	)
 	expect(await db.all(app.articles.where({ libraryId: id }))).toHaveLength(24)
-	expect(await db.all(app.documentTags.where({ libraryId: id }))).toHaveLength(24)
-	expect((await db.all(app.tags.where({ libraryId: id }))).length).toBeGreaterThan(0)
-	expect(await db.all(app.tagOperations.where({ libraryId: id }))).toEqual([])
-	expect(await db.all(app.organizationOperations.where({ libraryId: id }))).toHaveLength(0)
+	expect(await db.all(app.tagOperations.where({ libraryId: id }))).toHaveLength(24)
+	expect(await db.all(app.organizationOperations.where({ libraryId: id }))).toHaveLength(72)
 	const first = articles[0]
 	if (!first) throw new Error('Missing seeded article')
 	const records = createLibraryRecords(db, id, () => true)

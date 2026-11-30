@@ -1,4 +1,3 @@
-import { WORKSPACE_KIND } from '../domain/workspace-kind.js'
 import { ACCOUNT_ACCESS } from '#lib/domain/account-access.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import { schema as s } from 'jazz-tools'
@@ -12,8 +11,8 @@ export const identitySchema = {
 			userId: s.uuid(),
 			// Initialization provenance only; never active-workspace selection or authority.
 			initialWorkspaceId: s.uuid().optional(),
-			displayName: s.string().transform('entityName', s.string()).optional(),
-			avatarData: s.bytes().transform('profileAvatar', s.bytes()).optional(),
+			displayName: s.string().optional(),
+			avatarData: s.bytes().optional(),
 			avatarMimeType: s
 				.enum(avatarTypes['image/png'], avatarTypes['image/jpeg'], avatarTypes['image/webp'])
 				.optional()
@@ -22,9 +21,9 @@ export const identitySchema = {
 	),
 	organizations: s.table(
 		{
-			name: s.string().transform('entityName', s.string()),
-			kind: s.enum(WORKSPACE_KIND.PERSONAL, WORKSPACE_KIND.BUSINESS),
-			defaultCurrency: s.string().transform('accountCurrency', s.string()),
+			name: s.string(),
+			kind: s.enum('personal', 'business'),
+			defaultCurrency: s.string(),
 			ownerId: s.uuid()
 		},
 		{

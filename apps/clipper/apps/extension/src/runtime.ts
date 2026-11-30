@@ -1,5 +1,5 @@
-import type { AccountCapabilities } from '@delightful-clipper/web/contracts/account'
-import { machineDiagnostics } from '@delightful-clipper/web/diagnostics'
+import type { AccountCapabilities } from '../../web/src/lib/contracts/account.js'
+import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
 import {
 	createSessionRuntimeMachine,
 	createSessionRuntimeConnection
@@ -11,11 +11,11 @@ import {
 	selectLibraryActor,
 	selectLibraryCommandBinding,
 	selectApplicationView
-} from '@delightful-clipper/web/workflow/application'
-import { workspaceLibraryCommands } from '@delightful-clipper/web/workflow/workspace-library'
-import { existingAccountInput } from '@delightful-clipper/web/jazz/account'
+} from '../../web/src/lib/machines/runtime/application-readiness.js'
+import { workspaceLibraryCommands } from '../../web/src/lib/machines/runtime/workspace-library.js'
+import { existingAccountInput } from '../../web/src/lib/backend/jazz/account.js'
 import { accountCloseMachine } from './account-close-machine.js'
-import { createClipperAccountStore } from '@delightful-clipper/web/jazz/account-store'
+import { createClipperAccountStore } from '../../web/src/lib/runtime/worker/account-store.js'
 import { extensionLibrary } from './library.js'
 import { createRuntimeMachine } from './runtime-machine.js'
 import {

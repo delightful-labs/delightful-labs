@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
-import { tagNameSchema, tagKey, tagComparisonKey } from './tags.js'
-import { legacyTagState, tagOperationSchema, type TagOperation } from './legacy-tags.js'
-import { matchesLibraryFilter } from './organization.js'
+import { tagNameSchema, tagKey, tagComparisonKey, projectTags, tagOperationSchema } from './tags.js'
+import type { TagOperation } from './tags.js'
+import { projectOrganization, matchesLibraryFilter } from './organization.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 const article = crypto.randomUUID(),
 	libraryId = crypto.randomUUID()
@@ -19,6 +19,8 @@ function tag(name: string, assigned = true, parents: string[] = []): TagOperatio
 		id: crypto.randomUUID(),
 		libraryId,
 		documentId: article,
+		field: 'tag',
+		value: name,
 		name,
 		key: tagKey(name),
 		assigned,
@@ -36,18 +38,16 @@ it('version-folds Unicode names while retaining accents and punctuation', () => 
 	expect(tagNameSchema.safeParse('🦊'.repeat(64)).success).toBe(true)
 	expect(tagNameSchema.safeParse('🦊'.repeat(65)).success).toBe(false)
 })
-it('imports concurrent legacy spellings into one vocabulary and keeps independent tag memberships', () => {
+it('merges concurrent spellings into one vocabulary and keeps independent tag memberships', () => {
 	const a = tag('Straße'),
 		b = tag('STRASSE'),
 		c = tag('Reading')
-	const rows = legacyTagState([a, b, c])
-	expect(rows.memberships.filter((row) => row.assigned)).toHaveLength(2)
+	const rows = projectTags([row], [a, b, c])
+	expect(rows[0]?.tags).toHaveLength(2)
 	const remove = tag('strasse', false, [a.id, b.id])
-	const next = legacyTagState([a, b, c, remove])
-	expect(next.memberships.filter((row) => row.assigned).map((t) => t.key)).toEqual([
-		tagKey('Reading')
-	])
-	expect(next.vocabulary).toHaveLength(2)
+	const next = projectTags([row], [a, b, c, remove])
+	expect(next[0]?.tags?.map((t) => t.key)).toEqual([tagKey('Reading')])
+	expect(next[0]?.tagVocabulary).toHaveLength(2)
 })
 it('validates tag identity, desired membership and exactly one native parent', () => {
 	const a = tag('Reading')
@@ -56,13 +56,29 @@ it('validates tag identity, desired membership and exactly one native parent', (
 	expect(tagOperationSchema.safeParse({ ...raw, key: 'wrong' }).success).toBe(false)
 	expect(tagOperationSchema.safeParse({ ...raw, documentId: null }).success).toBe(false)
 })
-it('Trash filters retain the independent reading status and favorite fields', () => {
-	const trashed: LibraryArticle = { ...row, status: 'later', favorite: true, trashed: true }
+it('Trash is independent and restores previous organization without content replacement', () => {
+	const status = {
+		id: crypto.randomUUID(),
+		libraryId,
+		documentId: article,
+		field: 'status' as const,
+		value: 'later',
+		parents: []
+	}
+	const favorite = { ...status, id: crypto.randomUUID(), field: 'favorite' as const, value: 'true' }
+	const trash = { ...status, id: crypto.randomUUID(), field: 'trashed' as const, value: 'true' }
+	const trashed = projectOrganization([row], [status, favorite, trash])[0]!
 	expect(matchesLibraryFilter(trashed, 'all', false)).toBe(false)
 	expect(matchesLibraryFilter(trashed, 'trash', true)).toBe(true)
-	const restored = { ...trashed, trashed: false }
-	expect(matchesLibraryFilter(restored, 'later', true)).toBe(true)
-	expect(matchesLibraryFilter(restored, 'trash', true)).toBe(false)
+	const restore = { ...trash, id: crypto.randomUUID(), value: 'false', parents: [trash.id] }
+	const restored = projectOrganization([row], [status, favorite, trash, restore])[0]!
+	expect(restored).toMatchObject({
+		id: article,
+		status: 'later',
+		favorite: true,
+		trashed: false,
+		readable: false
+	})
 })
 
 it('shares draft comparison and durable key folding without validating incomplete drafts', () => {
@@ -78,13 +94,7 @@ it('keeps tag histories on their owning Document without attachment aliases', ()
 		removed = tag('READING', false, [assigned.id]),
 		retained = tag('Work'),
 		unrelated = { ...tag('Other'), documentId: other.id }
-	const rows = legacyTagState([assigned, removed, retained, unrelated]).memberships.filter(
-		(row) => row.assigned
-	)
-	expect(rows.filter((item) => item.documentId === row.id).map((t) => t.key)).toEqual([
-		tagKey('Work')
-	])
-	expect(rows.filter((item) => item.documentId === other.id).map((t) => t.key)).toEqual([
-		tagKey('Other')
-	])
+	const rows = projectTags([row, other], [assigned, removed, retained, unrelated])
+	expect(rows[0]?.tags?.map((tag) => tag.key)).toEqual([tagKey('Work')])
+	expect(rows[1]?.tags?.map((tag) => tag.key)).toEqual([tagKey('Other')])
 })

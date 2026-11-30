@@ -47,27 +47,21 @@ clearance is required; normal guest recovery need not acquire a network dependen
 
 ## Identity and application lifetime
 
-Finance and Clipper use one application Worker with the shared `session/runtime`
-owner and `createJazzSessionRuntime` from `backend/jazz/session-runtime`. Bind
-app-owned domain capabilities once to the native SDK database. Ordinary local
-readiness remains independent of remote freshness; use `initial: 'local-first'`
-for the existing no-signup local entry contract. Keep native SDK references and
-financial/capture work in the Worker, and publish bounded typed views to Window.
+Create one `createJazzStartupRegistry()` from `backend/jazz/startup` per browser application lifetime.
+Call its `getJazzStartupBinding(config)` with your app's Jazz configuration (`initial: 'local-first'`),
+then attach that owner through `createSessionStartupMachine` from `session/workflow`. Retain the
+registry across layout remounts; attachments get distinct scope tokens. A changed environment needs
+coordinated shutdown. Do not create a second session cache or await remote authentication first.
+The host checks its browser/SSR boundary before asking the registry for a binding.
 
-Use `createIndexedDbAccountStore` from `backend/jazz/account-store/indexeddb` for
-one stable account-selection binding per app/environment/endpoint namespace. Close
-the real SDK session before closing that store. Its native owner acknowledges IDB
-transaction completion, never request success. It does not import legacy Window
-selections or create cross-app account continuity.
-
-Window binds `createApplicationWorkerHost` from `worker/application-host/workflow`
-for application Worker, broker-channel and native listener ownership. See
-[application Worker host](application-worker-host.md) for acquisition, unknown-post
-custody, genuine close receipts and cleanup failure. It has Finance and Clipper
-consumers; it does not own app commands, private request meanings or domain drains.
-The existing startup registry remains a direct-browser integration export for
-consumers that explicitly need that boundary, not a second cache beside a Worker
-session. Do not persist runtime snapshots or equate actor stop with native close.
+The coordinated worker upgrade adds `session/runtime`: an SDK-neutral actor for
+acquisition, observation and graceful close, composed with the existing acquisition
+chart. Native SDK references stay inside adapter closures; consumers receive bounded
+observations and send commands. Its alpha.65 Jazz adapter is currently isolated in
+Finance's [upgrade proof](../../../apps/finance/tests/worker-upgrade/README.md).
+Identity/recovery commands and both apps' adoption remain open, so the active
+alpha.60 integration above remains the current application path. Do not persist
+runtime snapshots or treat actor stop as native close acknowledgement.
 
 Recovery uses `recovery/svelte` or the lower-level `recovery/workflow`; explicit identity restoration
 uses `restoration/workflow` and `backend/jazz/restoration`. `recovery/coordination` adds the existing
@@ -284,17 +278,15 @@ shapes, and single-write/profile form factories require explicit persistence gua
 before updating a pinned consumer. `forms/zod` optionally supplies `zodFormIssues` to the existing
 `validationIssues` callback; core form contracts remain validator-neutral.
 
-## Qualified XState v6 integration
+## XState v6 implementation candidate
 
 The library now pins the published, unpatched `xstate@6.0.0-beta.1` package.
 Consumers do not need an XState patch. See
 [implementation and qualification notes](../specs/003-verified-backup/xstate-v6-implementation.md).
 
-Adopt rebuilt public workspace artifacts across complete connected actor graphs.
-DUI, Local First, Finance and Clipper use the pinned published v6 runtime with
-packed/type/native/browser qualification. Exact campaign results and limits are
-recorded in the active [combined review](../../../specs/005-code-quality-jazz-adoption/overnight-review.md).
-Historical alpha upgrade proofs remain provenance, not current adoption guidance.
+Adopt a rebuilt artifact across complete connected actor graphs. Consumer fixtures
+and native/browser behavior have not yet been qualified on v6. The vendored DUI
+archive still needs alignment with the reviewed v6 DUI build before app rollout.
 
 ## Domain transaction composition
 
@@ -318,9 +310,8 @@ against its actual compatible artifact before adoption.
 `worker/request/workflow` and `worker/request/contracts` define one correlated
 native request with a finite deadline and explicit unknown-effect outcomes.
 See [scoped worker request lifecycle](worker-request.md) for the pinned consumer
-comparison and required independent host-close handshake. Public packed/native
-qualification and current consumer adoption are recorded there; use the streaming
-application host for the distinct Worker/session transport lifetime.
+comparison and required independent host-close handshake. This source review
+unit has not been behaviorally qualified or adopted by a consumer.
 
 The [bounded worker channel](worker-channel.md) composes those request actors under
 one scoped owner. Import `createWorkerChannel` from `worker/channel/workflow` and

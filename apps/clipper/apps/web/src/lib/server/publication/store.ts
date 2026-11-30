@@ -1,4 +1,3 @@
-import { documentIsTrashed } from '../../capture/native-organization.js'
 import { isDeepStrictEqual } from 'node:util'
 import type { MarginRecord } from '../../annotations/margin.js'
 import { highlightRowSchema, READER_TEXT_VERSION } from '../../annotations/schema.js'
@@ -179,7 +178,7 @@ export function createPublicationStore(
 					parentAvailable:
 						!!document &&
 						document.libraryId === scope.libraryId &&
-						!documentIsTrashed(document) &&
+						document.status !== 'trashed' &&
 						(values.highlightId ? !!highlight : !!note && note.highlightId === null),
 					occupied:
 						sourceRows.length > 1 ||

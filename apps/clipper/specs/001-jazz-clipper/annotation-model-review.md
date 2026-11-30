@@ -6,11 +6,10 @@ working implementation section below records the user's subsequent authorization
 the delivered scope and qualification. Earlier review notes retain their original
 design context.
 
-
 2026-11-24 R03 cleanup: the unused note-revision runtime is retired from library
 records. Native Note text remains the sole active content model. Stored
 `noteRevisions`, permissions, snapshots and local draft/recovery contracts are
-retained; see [the implementation and qualification record](../../../../specs/005-code-quality-jazz-adoption/native-notes.md).
+retained; see [the scoped implementation record](../../../../specs/005-code-quality-jazz-adoption/spec.md).
 
 ## Review boundary
 

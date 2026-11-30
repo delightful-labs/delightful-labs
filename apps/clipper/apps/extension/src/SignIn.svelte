@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { Button, StatusMessage, Textarea } from 'delightful-ui'
-	import { openApplicationClient } from '@delightful-clipper/web/worker/client'
-	import { action, t } from '@delightful-clipper/web/localization'
+	import { openApplicationClient } from '../../web/src/lib/runtime/worker/client.js'
+	import { action, t } from '../../web/src/lib/localization/index.js'
 	import { accountWorker, type ConnectionView } from './account-client.js'
 	let view = $state<ConnectionView>({ message: undefined, canRestore: false, canRetry: false })
 	let phrase = $state('')
@@ -11,16 +11,13 @@
 		const client = openApplicationClient({
 			appId: __CLIPPER_APP_ID__,
 			serverUrl: __CLIPPER_SERVER__,
-			createWorker: (acquisition) => {
+			createWorker: () => {
 				native = accountWorker(
-					acquisition.worker(
-						new Worker(new URL('./signin.worker.ts', import.meta.url), { type: 'module' })
-					),
+					new Worker(new URL('./signin.worker.ts', import.meta.url), { type: 'module' }),
 					(next) => {
 						view = next
 					},
-					() => window.close(),
-					acquisition
+					() => window.close()
 				)
 				return native
 			},

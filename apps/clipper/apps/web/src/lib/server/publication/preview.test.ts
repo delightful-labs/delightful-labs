@@ -187,7 +187,8 @@ it('refuses trashed, missing or cross-library documents', async () => {
 	await a.backend.update(app.notes, a.noteId, { documentId: a.documentId }).wait({ tier: 'global' })
 	await a.backend
 		.update(app.libraryDocuments, a.documentId, {
-			trashed: true
+			status: 'trashed',
+			previousStatus: 'inbox'
 		})
 		.wait({ tier: 'global' })
 	expect(await preview(a)).toBeUndefined()

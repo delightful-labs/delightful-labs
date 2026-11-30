@@ -1,7 +1,16 @@
 import { documentReadingStatusSchema } from './document-schema.js'
 import { z } from 'zod'
 import { tagRequestSchema } from './tags.js'
-import type { LibraryArticle } from '../contracts/articles.js'
+import {
+	causalHeads,
+	causalParentsSchema,
+	articleTargets,
+	createArticleTargetLookup,
+	indexCausalHistory
+} from './causal.js'
+import type { ArticleTargetLookup } from './causal.js'
+import { lowercaseUuidSchema } from '../validation/values.js'
+import type { CaptureDocument, LibraryArticle } from '../contracts/articles.js'
 export const articleStatuses = documentReadingStatusSchema.options
 export const libraryViewSchema = z.enum(['all', ...articleStatuses, 'trash'])
 export const libraryViews = libraryViewSchema.options
@@ -19,11 +28,46 @@ export const organizationRequestSchema = z.discriminatedUnion('field', [
 	tagRequestSchema
 ])
 export type OrganizationRequest = z.infer<typeof organizationRequestSchema>
-export function matchesLibraryFilter(
-	row: Pick<LibraryArticle, 'status' | 'favorite' | 'trashed'>,
-	view: LibraryView,
-	favorites: boolean
+export const organizationOperationSchema = z
+	.object({
+		id: lowercaseUuidSchema,
+		libraryId: lowercaseUuidSchema,
+
+		documentId: lowercaseUuidSchema,
+		field: z.enum(['status', 'favorite', 'trashed']),
+		value: z.string().max(7),
+		parents: causalParentsSchema
+	})
+	.refine((r) =>
+		r.field === 'status'
+			? articleStatuses.some((s) => s === r.value)
+			: r.value === 'true' || r.value === 'false'
+	)
+export type OrganizationOperation = z.infer<typeof organizationOperationSchema>
+/** Causally superseded operations never win. Concurrent heads use operation UUID order,
+ * independently for each scalar field. No clocks or toggle replay are involved. */
+export const organizationHeads = causalHeads
+export const organizationTargets = articleTargets
+export function projectOrganization(
+	rows: LibraryArticle[],
+	operations: OrganizationOperation[],
+	articles: Pick<CaptureDocument, 'id'>[] = [],
+	targets: ArticleTargetLookup = createArticleTargetLookup(articles)
 ) {
+	const history = indexCausalHistory(operations, (operation) => operation.field)
+	return rows.map((row) => {
+		const heads = history(targets(row.id))
+		return {
+			...row,
+			status: articleStatusSchema.parse(heads.get('status')?.value ?? row.status ?? 'inbox'),
+			favorite: heads.has('favorite')
+				? heads.get('favorite')?.value === 'true'
+				: row.favorite === true,
+			trashed: heads.has('trashed') ? heads.get('trashed')?.value === 'true' : row.trashed === true
+		}
+	})
+}
+export function matchesLibraryFilter(row: LibraryArticle, view: LibraryView, favorites: boolean) {
 	return (
 		(view === 'trash'
 			? row.trashed === true

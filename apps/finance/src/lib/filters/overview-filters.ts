@@ -1,5 +1,3 @@
-import { dateOnlyRange } from '../domain/date-only.js'
-import type { TransactionListFilters } from './transaction-list-filters.js'
 export type OverviewFilters = {
 	start: string
 	end: string
@@ -36,42 +34,4 @@ export function loadOverviewFilters(key: string): OverviewFilters | null {
 
 export function saveOverviewFilters(key: string, value: OverviewFilters | null) {
 	if (value) sessionStorage.setItem(key, JSON.stringify(value))
-}
-
-export function initialOverviewFilters(
-	stored: OverviewFilters | null,
-	now = new Date()
-): TransactionListFilters {
-	return {
-		...(stored ?? { ...dateOnlyRange(30, now), categoryId: null, currency: 'USD' }),
-		categoryId: stored?.categoryId ?? '',
-		query: ''
-	}
-}
-
-/** Only explicit user changes persist; initialization and query edits do not. */
-export function saveOverviewFilterChange(
-	key: string,
-	change: Partial<TransactionListFilters>,
-	accepted: TransactionListFilters
-) {
-	if (
-		change.start === undefined &&
-		change.end === undefined &&
-		change.categoryId === undefined &&
-		change.currency === undefined
-	)
-		return
-	const previous = loadOverviewFilters(key) ?? {
-		start: accepted.start,
-		end: accepted.end,
-		categoryId: accepted.categoryId || null,
-		currency: accepted.currency
-	}
-	saveOverviewFilters(key, {
-		start: change.start ?? previous.start,
-		end: change.end ?? previous.end,
-		categoryId: change.categoryId === undefined ? previous.categoryId : change.categoryId || null,
-		currency: change.currency ?? previous.currency
-	})
 }

@@ -1,4 +1,3 @@
-import type { ApplicationHostAcquisition } from 'delightful-local-first/worker/application-host/contracts'
 import type { signInView } from './signin-machine.js'
 import type { z } from 'zod'
 import type { connectMessageSchema } from './protocol.js'
@@ -16,15 +15,9 @@ export type AccountWorkerReply =
 export function accountWorker(
 	worker: Worker,
 	render: (view: ConnectionView) => void = () => {},
-	onClosed: () => void = () => {},
-	acquisition?: ApplicationHostAcquisition
+	onClosed: () => void = () => {}
 ) {
 	const channel = new MessageChannel()
-	acquisition?.port(channel.port1)
-	acquisition?.port(channel.port2)
-	acquisition?.own(() => {
-		channel.port1.onmessage = null
-	})
 	channel.port1.onmessage = ({ data }: MessageEvent<AccountWorkerReply>) => {
 		if (data.type === 'CONFIRM') {
 			void confirmConnection(data.accountId, data.requestId).then(

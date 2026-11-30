@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
-import { emptyCollectionProjection } from '../../capture/collection-projection.js'
 import { createArticleCollectionMachine } from './article-collection.js'
 import { fixtureDocument, fixtureAttachment } from '../../capture/fixtures.test-support.js'
 import type { CaptureDocument } from '../../contracts/articles.js'
@@ -62,9 +61,9 @@ it('lists only saved Documents with joined metadata and numeric progress in crea
 	expect(f.releaseTags).toHaveBeenCalledOnce()
 	expect(f.actor.getSnapshot().context).toEqual({
 		articles: [],
+		organization: [],
 		tags: [],
-		callbacks: undefined,
-		projection: emptyCollectionProjection()
+		callbacks: undefined
 	})
 	f.publish([])
 	expect(f.next).toHaveBeenCalledOnce()
@@ -104,7 +103,7 @@ it('releases an acquired subscription when another subscription fails to open', 
 		createArticleCollectionMachine({
 			isCurrent: () => true,
 			articles: () => release,
-			tags: () => {
+			organization: () => {
 				throw new Error('Subscription failed')
 			}
 		}),
@@ -112,19 +111,4 @@ it('releases an acquired subscription when another subscription fails to open', 
 	).start()
 	expect(error).toHaveBeenCalledOnce()
 	expect(release).toHaveBeenCalledOnce()
-})
-
-it('publishes initial empty readiness once and suppresses unchanged native observations', async () => {
-	const f = fixture()
-	try {
-		f.publish([])
-		await vi.waitFor(() => expect(f.next).toHaveBeenCalledExactlyOnceWith([]))
-		f.publish([])
-		await vi.waitFor(() =>
-			expect(f.actor.getSnapshot().matches({ observing: { publication: 'idle' } })).toBe(true)
-		)
-		expect(f.next).toHaveBeenCalledOnce()
-	} finally {
-		f.actor.send({ type: 'STOP' })
-	}
 })

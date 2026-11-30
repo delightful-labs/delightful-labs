@@ -3,11 +3,7 @@ import { createActor, toPromise, waitFor } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { libraryMachine, selectLibraryView } from './library.js'
 import { testLibraryCapability } from './library.test-support.js'
-import {
-	createOrganizationMachine,
-	prepareOrganizationDraft,
-	type OrganizationDraft
-} from '../storage/organize.js'
+import { createOrganizationMachine, type OrganizationDraft } from '../storage/organize.js'
 import type { LibraryArticle } from '../../contracts/articles.js'
 import type { SyncReceipt } from '../../contracts/storage.js'
 const id = crypto.randomUUID()
@@ -52,8 +48,7 @@ function fixture(local = async () => {}, global = async () => {}) {
 	})
 	const machine = createOrganizationMachine(
 		(spawn, input) => spawn(stage, { input }),
-		() => true,
-		(request) => prepareOrganizationDraft('library', request)
+		() => true
 	)
 	const actor = createActor(libraryMachine, {
 		input: testLibraryCapability(candidate, {

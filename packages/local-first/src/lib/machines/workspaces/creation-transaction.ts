@@ -109,13 +109,9 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			}: {
 				input: {
 					write: Write
-					attempt: Attempt
 					custody: Custody
 				}
-			}) =>
-				transactionCall(input.custody, () =>
-					required(capability.persistLocal)(input.write, input.attempt)
-				)
+			}) => transactionCall(input.custody, () => required(capability.persistLocal)(input.write))
 		}),
 		confirmAuthority: createAsyncLogic({
 			run: ({ input }: { input: { write: Write; custody: Custody } }) =>
@@ -153,20 +149,19 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 				matchesState({ running: { control: 'closing' } }, value)
 		}
 	})
-	const fail = (error: unknown, unresolved = false): Extract<Outcome, { outcome: 'failed' }> => ({
+	const fail = (error: unknown, unresolved = false): Outcome => ({
 		outcome: 'failed',
 		error,
 		settlement: unresolved ? { kind: 'unresolved', error } : { kind: 'notStarted' }
 	})
-	const failedWrite = (error: unknown, phase: 'commit' | 'localPersistence'): Outcome =>
+	const failedWrite = (error: unknown): Outcome =>
 		capability.isRejected?.(error)
-			? { outcome: 'failed', phase, error, settlement: { kind: 'rejected', error } }
-			: { ...fail(error, true), phase }
+			? { outcome: 'failed', error, settlement: { kind: 'rejected', error } }
+			: fail(error, true)
 	const failedRollback = (result: Outcome | undefined, error: unknown): Outcome => {
 		if (result?.settlement.kind === 'rejected') return result
 		return {
-			...fail(result?.outcome === 'failed' ? result.error : error, true),
-			...(result?.outcome === 'failed' && result.phase ? { phase: result.phase } : {}),
+			...fail(error, true),
 			...(result?.outcome === 'blocked' ? { reason: result.reason } : {})
 		}
 	}
@@ -425,10 +420,9 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									},
 									onError: (args) => {
 										return {
-											target:
-												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
+											target: 'rollingBack',
 											context: {
-												result: failedWrite(args.event.error, 'commit')
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
 									}
@@ -439,7 +433,6 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									src: actors.persist,
 									input: ({ context }) => ({
 										write: required(context.resources.write),
-										attempt: context.attempt,
 										custody: context.custody
 									}),
 									onDone: (args, enq) => {
@@ -460,10 +453,9 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									},
 									onError: (args) => {
 										return {
-											target:
-												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
+											target: 'rollingBack',
 											context: {
-												result: failedWrite(args.event.error, 'localPersistence')
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
 									}

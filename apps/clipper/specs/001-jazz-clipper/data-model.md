@@ -1,13 +1,5 @@
 # Clipper logical data model
 
-**Native resume update (2026-11-25):** The
-[native resume record](../../../../specs/005-code-quality-jazz-adoption/native-resume.md)
-supersedes the older timestamp/operation-ID selection below. The public Document
-still exposes nullable `resumePosition` and `interactedAt: Date`; storage uses
-validated nullable `resumeLocation` JSON with native whole-anchor conflicts.
-The existing native maximum-progress merge remains independent. Old observation
-arrays are retained for finite import, with updated clients required for edits.
-
 **Annotation design update:** [The current model review](annotation-model-review.md)
 records user-approved local Highlight/Note shapes, native Jazz text/history/ranges
 and deletion, and the reviewed storage layout. It supersedes older annotation

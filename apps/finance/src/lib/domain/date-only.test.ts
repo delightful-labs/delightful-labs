@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { todayDateOnly, dateOnlyRange } from './date-only.js'
+import { todayDateOnly } from './date-only.js'
 
 afterEach(() => vi.useRealTimers())
 
@@ -51,17 +51,3 @@ describe('todayDateOnly', () => {
 		expect(todayDateOnly()).toBe('2026-01-01')
 	})
 })
-
-it.each([
-	{ now: new Date(2026, 0, 2, 0, 1), days: 7, start: '2025-12-27', end: '2026-01-02' },
-	{ now: new Date(2024, 2, 1, 12), days: 2, start: '2024-02-29', end: '2024-03-01' },
-	{ now: new Date(2026, 2, 10, 12), days: 7, start: '2026-03-04', end: '2026-03-10' },
-	{ now: new Date(2026, 10, 4, 12), days: 7, start: '2026-10-29', end: '2026-11-04' }
-])(
-	'uses inclusive local preset bounds across calendar and DST boundaries: $start',
-	({ now, days, start, end }) => {
-		const timestamp = now.getTime()
-		expect(dateOnlyRange(days, now)).toEqual({ start, end })
-		expect(now.getTime()).toBe(timestamp)
-	}
-)

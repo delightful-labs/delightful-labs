@@ -197,20 +197,8 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 		selection: workerSelection
 	}),
 	z.strictObject({
-		type: z.literal('INITIALIZE_OVERVIEW_FILTERS'),
-		filters: workerLedgerFilters,
-		sessionRevision,
-		selection: workerSelection
-	}),
-	z.strictObject({
 		type: z.literal('SET_OVERVIEW_FILTERS'),
-		filters: workerLedgerFilters.partial().transform((change) => ({
-			...(change.start !== undefined ? { start: change.start } : {}),
-			...(change.end !== undefined ? { end: change.end } : {}),
-			...(change.categoryId !== undefined ? { categoryId: change.categoryId } : {}),
-			...(change.currency !== undefined ? { currency: change.currency } : {}),
-			...(change.query !== undefined ? { query: change.query } : {})
-		})),
+		filters: workerLedgerFilters,
 		sessionRevision,
 		selection: workerSelection
 	}),
@@ -513,7 +501,6 @@ export const financeWorkerView = z.strictObject({
 		.strictObject({ form: workerTransferCreationView, accounts: z.array(workerAccount) })
 		.nullable(),
 	ledger: workerLedgerView.nullable(),
-	overviewFilters: workerLedgerFilters.nullable(),
 	overview: workerOverviewView.nullable()
 })
 export const financeWorkerReply = z.discriminatedUnion('type', [

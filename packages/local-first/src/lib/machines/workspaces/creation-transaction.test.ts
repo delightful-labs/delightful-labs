@@ -39,10 +39,7 @@ function deferred<Value>() {
 	})
 	return { promise, resolve, reject }
 }
-function fixture(
-	authority?: NonNullable<Capability['authority']>,
-	cleanupAfterIssue?: Capability['cleanupAfterIssue']
-) {
+function fixture(authority?: NonNullable<Capability['authority']>) {
 	const attempt: WorkspaceCreationAttempt<Draft> = {
 		operationId: 'operation',
 		workspaceId: 'workspace',
@@ -54,7 +51,6 @@ function fixture(
 	const workspace: Workspace = { id: attempt.workspaceId }
 	const write: Write = { token: {} }
 	const capability = {
-		...(cleanupAfterIssue ? { cleanupAfterIssue } : {}),
 		retainDetached: vi.fn<Capability['retainDetached']>(),
 		open: vi.fn<Capability['open']>(() => transaction),
 		readLocal: vi.fn<Capability['readLocal']>(() => records),
@@ -146,7 +142,7 @@ describe('private workspace creation transaction ownership', () => {
 		expect(f.capability.assess).toHaveBeenCalledWith(f.records, f.attempt)
 		expect(f.capability.stage).toHaveBeenCalledWith(f.transaction, f.attempt)
 		expect(f.capability.commit).toHaveBeenCalledExactlyOnceWith(f.transaction)
-		expect(f.capability.persistLocal).toHaveBeenCalledExactlyOnceWith(f.write, f.attempt)
+		expect(f.capability.persistLocal).toHaveBeenCalledExactlyOnceWith(f.write)
 		expect(f.capability.rollback).not.toHaveBeenCalled()
 	})
 	it('does not report persistence before the local durability operation settles', async () => {
@@ -206,7 +202,6 @@ describe('private workspace creation transaction ownership', () => {
 			expect(await f.done()).toEqual({
 				attempt: f.attempt,
 				outcome: 'failed',
-				phase: step === 'commit' ? 'commit' : 'localPersistence',
 				error,
 				rollback: { kind: 'confirmed' },
 				settlement: { kind: 'unresolved', error }
@@ -454,72 +449,4 @@ describe('native rejection and rollback evidence', () => {
 		})
 		expect(f.capability.retainDetached).toHaveBeenCalledOnce()
 	})
-})
-
-describe('original operation failure and cleanup evidence', () => {
-	for (const phase of ['readLocal', 'stage', 'commit', 'persistLocal'] satisfies (
-		| 'readLocal'
-		| 'stage'
-		| 'commit'
-		| 'persistLocal'
-	)[])
-		for (const cleanup of ['false', 'reject'])
-			it(`retains the original ${phase} error when rollback fails by ${cleanup}`, async () => {
-				const f = fixture(),
-					original = new Error('original operation failure'),
-					rollbackError = new Error('cleanup failure')
-				f.capability[phase].mockImplementation(() => {
-					throw original
-				})
-				if (cleanup === 'false') f.capability.rollback.mockReturnValue(false)
-				else f.capability.rollback.mockRejectedValue(rollbackError)
-				f.start()
-				expect(await f.done()).toMatchObject({
-					outcome: 'failed',
-					error: original,
-					settlement: { kind: 'unresolved', error: original },
-					rollback:
-						cleanup === 'reject'
-							? { kind: 'unconfirmed', error: rollbackError }
-							: { kind: 'unconfirmed' }
-				})
-				expect(f.capability.retainDetached).toHaveBeenCalledOnce()
-			})
-})
-
-it.each(['commit', 'persistLocal'] satisfies (keyof Capability)[])(
-	'retains issued work without rollback when the backend selects retention and %s fails',
-	async (step) => {
-		const f = fixture(undefined, 'retain'),
-			error = new Error(step)
-		f.capability[step].mockImplementation(() => {
-			throw error
-		})
-		f.start()
-		expect(await f.done()).toEqual({
-			attempt: f.attempt,
-			outcome: 'failed',
-			error,
-			phase: step === 'commit' ? 'commit' : 'localPersistence',
-			settlement: { kind: 'unresolved', error }
-		})
-		expect(f.capability.rollback).not.toHaveBeenCalled()
-		expect(f.capability.retainDetached).toHaveBeenCalledOnce()
-		const receipt = f.capability.retainDetached.mock.calls[0]?.[0]
-		if (!receipt?.commit) throw new Error('Missing issued-work custody')
-		expect(await receipt.acquisition).toBe(f.transaction)
-		if (step === 'commit') await expect(receipt.commit).rejects.toBe(error)
-		else {
-			expect(await receipt.commit).toBe(f.write)
-			await expect(receipt.pending).rejects.toBe(error)
-		}
-	}
-)
-it('still rolls back a pre-issue refusal when the backend selects post-issue retention', async () => {
-	const f = fixture(undefined, 'retain')
-	f.capability.assess.mockReturnValue({ outcome: 'blocked', reason: 'unavailable' })
-	f.start()
-	expect(await f.done()).toMatchObject({ outcome: 'blocked', settlement: { kind: 'notStarted' } })
-	expect(f.capability.commit).not.toHaveBeenCalled()
-	expect(f.capability.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
 })

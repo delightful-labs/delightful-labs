@@ -2,18 +2,9 @@ import type { OrganizationRequest, LibraryView } from '../capture/organization.j
 import type { ActorInstance, Snapshot } from 'xstate'
 import type { ArticleSaveResult, LibraryArticle, SaveArticleRequest } from './articles.js'
 import type { QueueOpen, QueueReport } from './article-worker.js'
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
-import type { ReadCapabilities, ReadReport, SyncReport, SyncReceipt } from './storage.js'
+import type { ReadCapabilities, ReadReport, SyncReport } from './storage.js'
 export type SaveRef = ActorInstance<Snapshot<ArticleSaveResult>, { type: 'SHUTDOWN' }>
 export type SaveSpawner = import('../machines/children.js').ChildSpawner
-export type OrganizationInitializationResult = WorkspaceCreationResult<
-	{ libraryId: string },
-	SyncReceipt
->
-export type OrganizationInitializationRef = ActorInstance<
-	Snapshot<OrganizationInitializationResult>,
-	{ type: 'SHUTDOWN' | 'CANCEL' }
->
 export type OrganizationSpawner = import('../machines/children.js').ChildSpawner
 export type FakeDataRef = ActorInstance<
 	Snapshot<import('../samples/machine.js').FakeDataOutcome>,
@@ -27,10 +18,6 @@ export type LibraryCapability = {
 	reader?: import('./reader.js').ReaderCapability
 	spawnFakeData?: (spawn: FakeDataSpawner) => FakeDataRef
 	search?: import('./search.js').SearchCapability
-	spawnOrganizationInitialization?: (
-		spawn: OrganizationSpawner,
-		operationId: string
-	) => OrganizationInitializationRef
 	spawnOrganization?: (spawn: OrganizationSpawner, request: OrganizationRequest) => SaveRef
 	libraryId: string
 	isCurrent: () => boolean

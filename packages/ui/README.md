@@ -424,16 +424,6 @@ CSS anchor positioning places the panel below the invoking button with a 4px gap
 
 Initialize dialogOpen as a Svelte boolean state. Dialog uses native modal behavior and callbacks; triggers and close controls belong to the caller. Required headings accept caller-translated strings or snippets. Locale objects and UIProvider have been removed.
 
-Caller `onclick` and `ontouchend` handlers execute once before the component's
-fallback backdrop handling. `preventDefault()` suppresses that fallback. Padding
-and content are inside the dialog and do not light-dismiss it. The fallback uses
-`requestClose()` (or a cancelable `cancel` event on older implementations), so
-`oncancel` can prevent closure. Where native `closedby` is supported, pointer-based
-light-dismiss and event ordering remain browser-owned: use `oncancel` to guard
-close requests across both paths, rather than relying on a later click handler.
-See the [HTML dialog contract](https://html.spec.whatwg.org/dev/interactive-elements.html)
-and [native dialog guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/dialog).
-
 ## LoadingSpinner
 
 ```svelte
@@ -777,13 +767,3 @@ pnpm pack
 Publishing requires explicit authorization. Run `pnpm publish` from the repository root when authorized; the package's `files` field includes `dist`. Do not publish the obsolete `package` directory.
 
 Use https://www.conventionalcommits.org/en/v1.0.0/ for PR titles.
-
-### Native image-input resources
-
-Image, avatar and multiple-image inputs share component-owned native file-list
-synchronization and form reset handling. Reset follows the input's current native
-associated form, respects cancellation, and emits no synthetic input/change event.
-Single-file and multiple-file value/callback contracts remain distinct. Preview
-Blob URLs are owned until replacement or unmount; caller-provided preview and
-download URLs remain caller-owned. These private helpers do not add public props
-or an application workflow owner.

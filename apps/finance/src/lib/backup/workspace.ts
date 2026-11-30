@@ -1,10 +1,3 @@
-import { entityNameText } from '../validation/values.js'
-import { appAccountSchema, accountCurrencySchema } from '../validation/accounts.js'
-import { appWorkspaceSchema } from '../validation/identity.js'
-import { appCategorySchema } from '../validation/categories.js'
-import { checkNumberText } from '../validation/checks.js'
-import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
-import { ACCOUNT_ACCESS, ACCOUNT_MEMBERSHIP_ACCESS } from '../domain/account-access.js'
 import { z } from 'zod'
 import type { QueryBuilder } from 'jazz-tools'
 import type {
@@ -25,7 +18,7 @@ import { syncOutcome, syncSettlement, syncFailureCode } from '../validation/bank
 const id = z.uuid(),
 	text = z.string(),
 	integer = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const kind = appCategorySchema.shape.kind
+const kind = z.enum(['income', 'expense'])
 const counts = {
 	importedCount: integer.nullable(),
 	existingCount: integer.nullable(),
@@ -64,7 +57,7 @@ const rows = {
 	}),
 	organizations: row({
 		name: text.min(1),
-		kind: appWorkspaceSchema.shape.kind,
+		kind: z.enum(['personal', 'business']),
 		defaultCurrency: currencyText,
 		ownerId: id
 	}),
@@ -72,14 +65,14 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		profileId: id.nullable(),
-		role: z.enum(ORGANIZATION_ROLE),
-		accountAccessMode: z.enum(ACCOUNT_ACCESS)
+		role: z.enum(['owner', 'admin', 'member', 'viewer']),
+		accountAccessMode: z.enum(['all', 'selected'])
 	}),
 	profiles: row({ userId: id, displayName: text.nullable() }),
 	accounts: row({
 		organizationId: id,
 		name: text.min(1),
-		kind: appAccountSchema.shape.kind,
+		kind: z.enum(['cash', 'bank', 'card']),
 		currency: currencyText,
 		archivedAt: z.date().nullable()
 	}),
@@ -87,7 +80,7 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		accountId: id,
-		access: z.enum(ACCOUNT_MEMBERSHIP_ACCESS),
+		access: z.enum(['read', 'write']),
 		canDelete: z.boolean()
 	}),
 	categories: row({
@@ -507,30 +500,13 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 	const decode = <Row>(type: RowType, schema: z.ZodType<Row>): Row[] =>
 		(groups.get(type) ?? []).map((record) => schema.parse(plain(record)))
 	return {
-		organizations: decode('organizations', rows.organizations).map((row) => ({
-			...row,
-			name: entityNameText.parse(row.name),
-			defaultCurrency: accountCurrencySchema.parse(row.defaultCurrency)
-		})),
-		accounts: decode('accounts', rows.accounts).map((row) => ({
-			...row,
-			name: entityNameText.parse(row.name),
-			currency: accountCurrencySchema.parse(row.currency)
-		})),
-		categories: decode('categories', rows.categories).map((row) => ({
-			...row,
-			name: entityNameText.parse(row.name)
-		})),
-		tags: decode('tags', rows.tags).map((row) => ({
-			...row,
-			name: entityNameText.parse(row.name)
-		})),
+		organizations: decode('organizations', rows.organizations),
+		accounts: decode('accounts', rows.accounts),
+		categories: decode('categories', rows.categories),
+		tags: decode('tags', rows.tags),
 		transactions: decode('transactions', rows.transactions),
 		transactionTags: decode('transactionTags', rows.transactionTags),
-		checks: decode('checks', rows.checks).map((row) => ({
-			...row,
-			checkNumber: checkNumberText.parse(row.checkNumber)
-		})),
+		checks: decode('checks', rows.checks),
 		internalTransfers: decode('internalTransfers', rows.internalTransfers),
 		transactionBatches: decode('transactionBatches', rows.transactionBatches),
 		batchTemplates: decode('batchTemplates', rows.batchTemplates),

@@ -113,7 +113,7 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: deleteRequest('delete-first', firstDb.db, firstResponses)
 		})
-		await vi.waitFor(() => expect(firstDb.one).toHaveBeenCalled())
+		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'deleting' } }))
 		actor.send({
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('link-second', secondDb.db, secondResponses)
@@ -123,7 +123,7 @@ describe('internal transfer mutation owner', () => {
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
 		firstRead.release()
-		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
+		await waitFor(actor, () => secondDb.beginTransaction.mock.calls.length === 1)
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
 		expect(firstResponses[0]?.result).toEqual({
@@ -153,7 +153,7 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('first', firstDb.db, firstResponses)
 		})
-		await vi.waitFor(() => expect(firstDb.beginTransaction).toHaveBeenCalledOnce())
+		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'linking' } }))
 		actor.send({
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('second', secondDb.db, secondResponses)
@@ -163,7 +163,7 @@ describe('internal transfer mutation owner', () => {
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
 		firstRead.release()
-		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
+		await waitFor(actor, () => secondDb.beginTransaction.mock.calls.length === 1)
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
 		expect(firstResponses).toEqual([
@@ -231,14 +231,14 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('shutdown', db.db, responses)
 		})
-		await vi.waitFor(() => expect(db.beginTransaction).toHaveBeenCalledOnce())
+		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'linking' } }))
 		actor.send({ type: 'SHUTDOWN' })
 
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(responses).toHaveLength(0)
 
 		read.release()
-		await vi.waitFor(() => expect(actor.getSnapshot().status).toBe('done'))
+		await waitFor(parent, (snapshot) => snapshot.children.owner?.getSnapshot().status === 'done')
 		expect(responses).toEqual([
 			{
 				type: 'TRANSFER_MUTATION_RESULT',

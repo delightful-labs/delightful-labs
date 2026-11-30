@@ -1,5 +1,3 @@
-import { entityNameText } from './validation/values.js'
-import { appProfileSchema } from './validation/identity.js'
 import type { AppTransforms } from './jazz.generated.js'
 import { appAccountSchema } from './validation/accounts.js'
 import { checkNumberText, checkDateText } from './validation/checks.js'
@@ -7,11 +5,6 @@ import { amountMinorValue, currencyText, externalIdText } from './validation/tra
 import { syncCount } from './validation/bank-sync-log.js'
 
 export const transforms = {
-	entityName: { from: (value) => value, to: (value) => entityNameText.parse(value) },
-	profileAvatar: {
-		from: (value) => value,
-		to: (value) => appProfileSchema.shape.avatarData.unwrap().unwrap().parse(value)
-	},
 	accountName: {
 		from: (value) => value,
 		to: (value) => appAccountSchema.shape.name.parse(value)

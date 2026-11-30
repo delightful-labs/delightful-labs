@@ -13,6 +13,9 @@
 		"resolveJsonModule": true,
 		"esModuleInterop": true,
 		"types": ["vite/client", "chrome", "node"],
+		"paths": {
+			"$app/env/public": ["./src/environment.ts"]
+		},
 		"lib": ["ES2024", "DOM", "DOM.Iterable"]
 	},
 	"include": ["src/**/*.ts", "src/**/*.svelte", "tests/**/*.ts", "vite.config.ts"]

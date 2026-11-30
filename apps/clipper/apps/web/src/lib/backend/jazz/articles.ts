@@ -22,7 +22,7 @@ import { captureDocumentRecord } from './document-record.js'
 import type { CaptureDocument, ArticleDraft, LibraryArticle } from '../../contracts/articles.js'
 
 import { app } from './jazz.generated.js'
-import { documentsQuery, capturedDocumentsQuery } from './queries.js'
+import { documentsQuery, capturedDocumentsQuery, pendingCapturedDocumentsQuery } from './queries.js'
 /** Reads stay bound to this DB/library; owning actors gate admission and late-result consumption.
  * Native write admission and commit scope protection live in transactionLifecycle. */
 export function createArticleRecords(
@@ -141,6 +141,7 @@ export function createArticleRecords(
 
 	const organization = createOrganizationRecords(db, libraryId, isCurrent)
 	const collection = createArticleCollectionMachine({
+		organization: organization.subscribe,
 		tags: organization.subscribeTags,
 		isCurrent,
 		articles: (next, error) =>
@@ -174,14 +175,11 @@ export function createArticleRecords(
 		}),
 		subscribePending: (next: (rows: CaptureDocument[]) => void, error: () => void) =>
 			db.subscribe(
-				capturedDocumentsQuery.where({ libraryId }),
+				pendingCapturedDocumentsQuery.where({ libraryId }),
 				{
-					onUpdate: (rows) =>
-						next(
-							rows
-								.filter((row) => row.document.attachmentId === null)
-								.map((row) => captureDocumentRecord(row.document, libraryId))
-						),
+					onUpdate: (rows) => {
+						next(rows.map((row) => captureDocumentRecord(row.document, libraryId)))
+					},
 					onError: error
 				},
 				{ tier: ReadTier.LocalFirst }

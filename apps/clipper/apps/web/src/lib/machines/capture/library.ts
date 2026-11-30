@@ -1,13 +1,3 @@
-import {
-	emptyLibraryIndex,
-	reconcileLibraryIndex,
-	indexedRow,
-	type LibraryIndex
-} from '../../capture/library-index.js'
-import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
-import { identityLogic } from '../identity.js'
-import { ORGANIZATION_IMPORT_NOT_NEEDED } from '../../capture/native-organization.js'
-import type { OrganizationInitializationResult } from '../../contracts/library.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
 import { publicationCleanupMachine } from '../../annotations/publication-cleanup.js'
@@ -74,7 +64,6 @@ type LibraryInput = LibraryCapability & {
 	reportDisposalFailure?: (error: unknown) => void
 }
 type Context = {
-	initializationId: string
 	fakeDataRef: FakeDataRef | undefined
 	organizationRef: SaveRef | undefined
 	organizationRequest: OrganizationRequest | undefined
@@ -94,7 +83,6 @@ type Context = {
 	readerGeneration: number
 	reader: ReadResult | undefined
 	rows: LibraryArticle[]
-	rowIndex: LibraryIndex
 	listFailed: boolean
 	sync: Record<string, 'pending' | 'accepted' | 'rejected'>
 	failure: string
@@ -132,10 +120,7 @@ function organizationStatuses(context: Context, documentId: string) {
 		.filter(([, id]) => id === documentId)
 		.map(([operationId]) => context.sync[operationId])
 }
-const initialization = createOwnedOperation<string, OrganizationInitializationResult>()
 const actors = {
-	initialization,
-	initializationIdentity: identityLogic,
 	annotations: annotationsMachine,
 	publicationCleanup: publicationCleanupMachine,
 	readerExperience: readerExperienceMachine,
@@ -222,8 +207,6 @@ export const libraryMachine = setup({
 		meta: types<Meta>(),
 		tags: types<string>(),
 		children: {
-			initialization: types<import('xstate').ActorRefFrom<typeof initialization>>(),
-			initializationIdentity: types<import('xstate').ActorRefFrom<typeof identityLogic>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
 			publicationCleanup: types<import('xstate').ActorRefFrom<typeof publicationCleanupMachine>>(),
 			readerExperience: types<import('xstate').ActorRefFrom<(typeof actors)['readerExperience']>>(),
@@ -270,7 +253,6 @@ export const libraryMachine = setup({
 			return {
 				context: {
 					rows: event.rows,
-					rowIndex: reconcileLibraryIndex(context.rowIndex, event.rows),
 					background: Object.fromEntries(
 						Object.entries(context.background).filter(
 							([id, message]) =>
@@ -293,7 +275,6 @@ export const libraryMachine = setup({
 	initial: 'running',
 	context: ({ input }) => ({
 		capability: input,
-		initializationId: '',
 		fakeDataRef: undefined,
 		organizationRef: undefined,
 		organizationRequest: undefined,
@@ -312,7 +293,6 @@ export const libraryMachine = setup({
 		readerGeneration: 0,
 		reader: undefined,
 		rows: [],
-		rowIndex: emptyLibraryIndex(),
 		listFailed: false,
 		sync: {},
 		failure: '',
@@ -324,6 +304,11 @@ export const libraryMachine = setup({
 		running: {
 			type: 'parallel',
 			invoke: [
+				{
+					id: 'collection',
+					src: 'collection',
+					input: ({ context }: { context: Context }) => context.capability
+				},
 				{
 					id: 'worker',
 					src: 'worker',
@@ -395,11 +380,7 @@ export const libraryMachine = setup({
 									articleId: context.reader.attachment.id,
 									sources: event.event.sources
 								})
-						} else if (
-							event.event.type !== 'ATTACH' &&
-							event.event.type !== 'DOCUMENTS' &&
-							event.event.type !== 'PREFERENCES'
-						)
+						} else if (event.event.type !== 'ATTACH' && event.event.type !== 'DOCUMENTS')
 							enq.sendTo('images', event.event)
 						return {}
 					}
@@ -580,14 +561,7 @@ export const libraryMachine = setup({
 					)
 						return
 					enq.raise({ type: 'CAPTURE_UPDATED' })
-					return {
-						context: {
-							sync: { ...context.sync, [event.id]: event.status },
-							...(event.id === context.initializationId && event.status === 'rejected'
-								? { listFailed: true }
-								: {})
-						}
-					}
+					return { context: { sync: { ...context.sync, [event.id]: event.status } } }
 				}
 			},
 			states: {
@@ -736,7 +710,6 @@ export const libraryMachine = setup({
 									!!context.capability?.isCurrent() &&
 									!matchesState({ running: { organization: 'writing' } }, args.value) &&
 									!!context.capability?.spawnOrganization &&
-									matchesState({ running: { collectionLifecycle: 'active' } }, args.value) &&
 									canRequestOrganization(context.rows, event.request)
 								)
 							)
@@ -973,112 +946,26 @@ export const libraryMachine = setup({
 					}
 				},
 				collectionLifecycle: {
-					id: 'library-collection-lifecycle',
-					initial: 'preparing',
+					initial: 'active',
 					states: {
-						preparing: {
-							type: 'choice',
-							choice: ({ context }) => ({
-								target: context.capability?.spawnOrganizationInitialization
-									? 'identifying'
-									: 'active'
-							})
-						},
-						identifying: {
-							invoke: {
-								id: 'initializationIdentity',
-								src: 'initializationIdentity',
-								onDone: ({ event }) => ({
-									target: 'initializing',
-									context: { initializationId: event.output }
-								}),
-								onError: { target: 'failed', context: { listFailed: true } }
-							},
-							on: { SHUTDOWN: { target: 'released' } }
-						},
-						initializing: {
-							invoke: {
-								id: 'initialization',
-								src: 'initialization',
-								input: ({ context }) => ({
-									operationId: context.initializationId,
-									input: context.initializationId,
-									spawn: (spawn, operationId) =>
-										required(context.capability?.spawnOrganizationInitialization)(
-											spawn,
-											operationId
-										)
-								}),
-								onDone: ({ context, event, value }, enq) => {
-									if (matchesState({ running: { control: 'closing' } }, value))
-										return { target: 'released' }
-									if (!context.capability?.isCurrent())
-										return { target: 'failed', context: { listFailed: true } }
-									const result = event.output
-									if (
-										result.kind !== 'completed' ||
-										((result.output.outcome !== 'succeeded' ||
-											result.output.settlement.kind !== 'locallyPersisted') &&
-											!(
-												result.output.outcome === 'blocked' &&
-												result.output.reason === ORGANIZATION_IMPORT_NOT_NEEDED
-											))
-									)
-										return { target: 'failed', context: { listFailed: true } }
-									if (result.output.settlement.kind === 'locallyPersisted') {
-										enq.sendTo('receipts', {
-											type: 'WATCH',
-											id: result.operationId,
-											receipts: [result.output.settlement.workspace]
-										})
-										return {
-											target: 'active',
-											context: { sync: { ...context.sync, [result.operationId]: 'pending' } }
-										}
-									}
-									return { target: 'active' }
-								},
-								onError: ({ value }) =>
-									matchesState({ running: { control: 'closing' } }, value)
-										? { target: 'released' }
-										: { target: 'failed', context: { listFailed: true } }
-							},
-							on: { SHUTDOWN: (_, enq) => enq.sendTo('initialization', { type: 'DRAIN' }) }
-						},
 						active: {
-							initial: 'observing',
-							invoke: {
-								id: 'collection',
-								src: 'collection',
-								input: ({ context }) => context.capability
-							},
-							states: {
-								observing: {
-									on: {
-										SHUTDOWN: (_, enq) => {
-											enq.sendTo('collection', { type: 'RELEASE' })
-											return { target: 'releasing' }
-										}
-									}
-								},
-								releasing: {
-									on: {
-										COLLECTION_RELEASED: ({ context, event }) => {
-											if (event.input !== context.capability) return
-											return {
-												target:
-													event.outcome === 'released'
-														? '#library-collection-released'
-														: '#library-collection-unresolved'
-											}
-										}
-									}
+							on: {
+								SHUTDOWN: (_args, enq) => {
+									enq.sendTo('collection', { type: 'RELEASE' })
+									return { target: 'releasing' }
 								}
 							}
 						},
-						failed: { on: { SHUTDOWN: { target: 'released' } } },
-						released: { id: 'library-collection-released' },
-						unresolved: { id: 'library-collection-unresolved' }
+						releasing: {
+							on: {
+								COLLECTION_RELEASED: ({ context, event }) => {
+									if (event.input !== context.capability) return
+									return { target: event.outcome === 'released' ? 'released' : 'unresolved' }
+								}
+							}
+						},
+						released: {},
+						unresolved: {}
 					}
 				},
 				control: {
@@ -1092,7 +979,6 @@ export const libraryMachine = setup({
 									const patch = {
 										reader: undefined,
 										rows: [],
-										rowIndex: emptyLibraryIndex(),
 										query: '',
 										selectedTags: [],
 										url: '',
@@ -1506,7 +1392,6 @@ export const libraryMachine = setup({
 						organizationOperations: {},
 						reader: undefined,
 						rows: [],
-						rowIndex: emptyLibraryIndex(),
 						selectedTags: [],
 						query: '',
 						sync: {},
@@ -1570,88 +1455,50 @@ export function selectLibraryReaderView(snapshot: LibrarySnapshot | undefined) {
 export function selectLibraryCaptureView(snapshot: LibrarySnapshot | undefined) {
 	const visible = visibleLibrary(snapshot)
 	const c = snapshot?.context
-	const captured = visible && c?.captureId ? indexedRow(c.rows, c.rowIndex, c.captureId) : undefined
+	const captured =
+		visible && c?.captureId ? c.rows.find((row) => row.id === c.captureId) : undefined
 	return {
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		canOrganize:
 			visible &&
 			!!c?.capability?.spawnOrganization &&
 			!snapshot?.matches({ running: { organization: 'writing' } }),
-		message: selectCaptureFeedback(snapshot).message,
-		status: selectCaptureFeedback(snapshot).status
+		message: selectCaptureFeedback(snapshot).message
 	}
 }
-type Membership = { ids: string[] }
-const memberships = new WeakMap<LibraryIndex, { inputs: readonly unknown[]; value: Membership }>()
-const rowViews = new WeakMap<
-	Membership,
-	{
-		source: LibraryArticle[]
-		progress: Record<string, number>
-		limit: number
-		rows: LibraryArticle[]
-	}
->()
-const rowProgressViews = new WeakMap<LibraryArticle, { progress: number; view: LibraryArticle }>()
-function selectMembership(c: Context, resultIds: string[] | undefined): Membership {
-	const inputs = [c.view, c.favorites, c.selectedTags, c.query, resultIds]
-	const cached = memberships.get(c.rowIndex)
-	if (cached?.inputs.every((value, i) => value === inputs[i])) return cached.value
-	const matches = c.rowIndex.metadata.filter(
-		(row) => matchesLibraryFilter(row, c.view, c.favorites) && matchesTags(row, c.selectedTags)
-	)
-	const ids = c.query.trim()
-		? (() => {
-				const allowed = new Set(matches.map((row) => row.id))
-				return resultIds?.filter((id) => allowed.has(id)) ?? []
-			})()
-		: matches.map((row) => row.id)
-	const value = { ids }
-	memberships.set(c.rowIndex, { inputs, value })
-	return value
-}
+type RowView = { rows: LibraryArticle[]; readable: Record<string, boolean> }
+const rowViews = new WeakMap<LibraryArticle[], { inputs: readonly unknown[]; view: RowView }>()
 function selectRows(
 	c: Context,
-	membership: Membership,
-	progress: Record<string, number>,
-	limit: number
-) {
-	const cached = rowViews.get(membership)
-	if (cached?.source === c.rows && cached.progress === progress && cached.limit === limit)
-		return cached.rows
-	const rows = membership.ids.slice(0, limit).flatMap((id) => {
-		const row = indexedRow(c.rows, c.rowIndex, id)
-		if (!row) return []
-		const value = documentReadingProgress(row, progress)
-		if (value === row.readingProgress) return [row]
-		const cached = rowProgressViews.get(row)
-		if (cached?.progress === value) return [cached.view]
-		const view = { ...row, readingProgress: value }
-		rowProgressViews.set(row, { progress: value, view })
-		return [view]
-	})
-	rowViews.set(membership, { source: c.rows, progress, limit, rows })
-	return rows
-}
-export function selectLibraryRow(snapshot: LibrarySnapshot | undefined, id: string) {
-	return snapshot && visibleLibrary(snapshot)
-		? indexedRow(snapshot.context.rows, snapshot.context.rowIndex, id)
-		: undefined
-}
-export function selectLibraryBindingData(snapshot: LibrarySnapshot | undefined) {
-	return {
-		active: visibleLibrary(snapshot),
-		documentId:
-			snapshot && visibleLibrary(snapshot) && snapshot.context.reader?.kind === 'available'
-				? snapshot.context.reader.document.id
-				: undefined,
-		tags: snapshot && visibleLibrary(snapshot) ? snapshot.context.rowIndex.tags : {}
+	resultIds: string[] | undefined,
+	progress: ReturnType<typeof selectReaderExperience>['progress']
+): RowView {
+	const inputs = [c.view, c.favorites, c.selectedTags, c.query, resultIds, progress]
+	const cached = rowViews.get(c.rows)
+	if (cached?.inputs.every((value, i) => value === inputs[i])) return cached.view
+	const matches = c.rows.filter(
+		(row) => matchesLibraryFilter(row, c.view, c.favorites) && matchesTags(row, c.selectedTags)
+	)
+	const byId = new Map(matches.map((row) => [row.id, row]))
+	const filtered = c.query.trim()
+		? (resultIds?.flatMap((id) => {
+				const row = byId.get(id)
+				return row ? [row] : []
+			}) ?? [])
+		: matches
+	const view = {
+		rows: filtered.map((row) => ({
+			...row,
+			readingProgress: documentReadingProgress(row, progress)
+		})),
+		readable: Object.fromEntries(c.rows.map((row) => [row.id, !!row.readable]))
 	}
+	rowViews.set(c.rows, { inputs, view })
+	return view
 }
 export function selectLibraryView(
 	snapshot: SnapshotFrom<typeof libraryMachine> | undefined,
-	_gatewayEnabled = true,
-	limit = Infinity
+	_gatewayEnabled = true
 ) {
 	const c = snapshot?.context
 	const visible =
@@ -1663,14 +1510,12 @@ export function selectLibraryView(
 	const capture = selectCaptureFeedback(snapshot)
 	const search = selectSearchView(visible ? snapshot.children.search?.getSnapshot() : undefined)
 	const resultIds = search.query === c?.query ? search.ids : undefined
-	const captured = visible ? indexedRow(c.rows, c.rowIndex, c.captureId) : undefined
+	const captured = visible ? c.rows.find((row) => row.id === c.captureId) : undefined
 
 	const readerExperience = selectLibraryReaderExperience(snapshot)
-	const membership = visible ? selectMembership(c, resultIds) : undefined
-	const rows =
-		visible && membership ? selectRows(c, membership, readerExperience.progress, limit) : []
-	const readable = visible ? c.rowIndex.readable : {}
-	const total = membership?.ids.length ?? 0
+	const { rows, readable } = visible
+		? selectRows(c, resultIds, readerExperience.progress)
+		: { rows: [], readable: {} }
 
 	return {
 		imageViews: visible ? (snapshot?.children.images?.getSnapshot().context.views ?? {}) : {},
@@ -1679,7 +1524,6 @@ export function selectLibraryView(
 			visible ? snapshot?.children.annotations?.getSnapshot() : undefined
 		),
 		rows,
-		total,
 		search,
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		tags: visible ? (c.rows[0]?.tagVocabulary ?? []) : [],
@@ -1700,7 +1544,7 @@ export function selectLibraryView(
 				? ({ text: t('library.list_failed'), variant: 'error' } satisfies WorkflowMessage)
 				: undefined,
 		emptyMessage:
-			visible && !total && (!c.query.trim() || resultIds !== undefined)
+			visible && !rows.length && (!c.query.trim() || resultIds !== undefined)
 				? {
 						text: t(c.rows.length ? 'library.filtered_empty' : 'library.empty'),
 						variant: 'info'

@@ -1,17 +1,5 @@
 # Search, article tags and Trash/restore
 
-## Native model replacement (2026-11-25)
-
-The review's [native tag record](../../../../specs/005-code-quality-jazz-adoption/native-tags.md)
-supersedes the historical assignment-history representation below. Native `tags`
-and `documentTags` rows now own shared vocabulary and per-document/key membership.
-Unicode keys, name bounds, AND filters and vocabulary after removal/Trash remain.
-Jazz resolves concurrent membership and first-created spelling edits; the old
-operation-UUID spelling/head policy is used only for finite legacy import. Updated
-clients are required for edits after cutover; retained history is not dual-written.
-Implementation and final qualification are complete in that record. The older sections retain the
-original feature's product/interaction requirements and implementation history.
-
 Authorized together in one feature PR, based on merged PR #15 (`72b6fc9`). The user requested all testing in the same session. The user revised and approved the labels/error approach during review: compose Search articles and Move to Trash from reusable actions/nouns, omit preparation feedback, use the shorter search error and a generic Enter-subject field error. The original six-string proposal is superseded below.
 
 ## Scope and data

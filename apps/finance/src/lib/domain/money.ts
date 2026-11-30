@@ -1,5 +1,3 @@
-export const MAX_AMOUNT_MINOR = Number.MAX_SAFE_INTEGER
-
 export type MoneyParseResult =
 	| { kind: 'valid'; amountMinor: number }
 	| { kind: 'invalid'; reason: 'empty' | 'format' | 'too-large' }
@@ -33,7 +31,7 @@ export function parseAmountMinor(input: string, currency = 'USD'): MoneyParseRes
 	if (match === null) return { kind: 'invalid', reason: 'format' }
 
 	const amountMinor = BigInt(`${match[1]}${(match[2] ?? '').padEnd(fractionDigits, '0')}`)
-	if (amountMinor > BigInt(MAX_AMOUNT_MINOR)) {
+	if (amountMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
 		return { kind: 'invalid', reason: 'too-large' }
 	}
 
@@ -57,14 +55,30 @@ export function formatMoney(amountMinor: number, currency: string, locale = 'en-
 		throw new RangeError('Money must be a non-negative integer amount in minor units.')
 	}
 
-	return formatExactMoney(BigInt(amountMinor), currency, locale)
+	const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency })
+	const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2
+	const scale = 10 ** fractionDigits
+	const whole = Math.floor(amountMinor / scale)
+	const fraction = amountMinor % scale
+	const parts = formatter.formatToParts(whole)
+	if (fractionDigits === 0) return parts.map((part) => part.value).join('')
+
+	const localizedFraction = new Intl.NumberFormat(locale, {
+		useGrouping: false,
+		minimumIntegerDigits: fractionDigits
+	}).format(fraction)
+	return parts
+		.map((part) =>
+			part.type === 'fraction'
+				? localizedFraction
+				: part.type === 'currency'
+					? currencyPartValue(currency, part.value)
+					: part.value
+		)
+		.join('')
 }
 
 export function formatSignedMoney(amountMinor: bigint, currency: string, locale = 'en-US'): string {
-	return formatExactMoney(amountMinor, currency, locale)
-}
-
-function formatExactMoney(amountMinor: bigint, currency: string, locale: string): string {
 	const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency })
 	const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2
 	const scale = 10n ** BigInt(fractionDigits)

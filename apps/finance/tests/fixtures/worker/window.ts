@@ -38,7 +38,6 @@ export function registerFixtureWorker(worker: Worker) {
 		if (value.effect === 'profile-lookup-failed')
 			document.documentElement.dataset.profileLookupFailed = 'true'
 	})
-	return worker
 }
 const host: FixtureHost = {
 	request: <Key extends FixtureOperation>(operation: Key, args: FixtureArguments<Key>) =>

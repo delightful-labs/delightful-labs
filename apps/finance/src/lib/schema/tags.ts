@@ -5,7 +5,7 @@ export const tagsSchema = {
 	tags: s.table(
 		{
 			organizationId: s.uuid(),
-			name: s.string().transform('entityName', s.string()),
+			name: s.string(),
 			kind: s.enum(EXPENSE, INCOME),
 			categoryId: s.uuid().optional(),
 			archivedAt: s.timestamp().optional()

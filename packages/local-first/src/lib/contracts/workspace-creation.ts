@@ -24,7 +24,6 @@ export type WorkspaceCreationOutcome<Workspace> =
 	| Readonly<{ outcome: 'blocked'; reason: string; settlement: { kind: 'notStarted' } }>
 	| Readonly<{
 			outcome: 'failed'
-			phase?: 'commit' | 'localPersistence'
 			error: unknown
 			reason?: string
 			settlement: { kind: 'notStarted' } | { kind: 'unresolved' | 'rejected'; error: unknown }
@@ -55,8 +54,6 @@ export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, 
 			attempt: WorkspaceCreationAttempt<Draft>
 		) => WorkspaceCreationAssessment
 		stage: (transaction: Transaction, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<Workspace>
-		/** Retain issued native work when this backend cannot safely roll it back. */
-		cleanupAfterIssue?: 'retain'
 		commit: (transaction: Transaction) => Leaf<Write>
 		rollback: (transaction: Transaction) => Leaf<boolean>
 		/** Classify explicit native rejection; unknown issue/settlement remains unresolved. */
@@ -65,7 +62,7 @@ export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, 
 		(
 			| Readonly<{
 					/** Confirm local durability; later authority acceptance is a separate observation. */
-					persistLocal: (write: Write, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<void>
+					persistLocal: (write: Write) => Leaf<void>
 					authority?: never
 			  }>
 			| Readonly<{
