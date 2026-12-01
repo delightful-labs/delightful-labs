@@ -39,7 +39,7 @@ Completed batches and their qualification are recorded below. R04's recorded
 consumer inventory is resolved by shared transaction-owner adoption and the
 approved domain-specific bank-log retention owner with native confirmation
 timeout. This does not claim that every Finance transaction uses the shared owner.
-Remaining reviews include shared native resources, Finance canonical fields and
+Remaining reviews include shared Worker resources, Finance canonical fields and
 enforcement, package exports and editor operation lifetimes. The
 previous broad implementation and research remain available at commit `868994ec`;
 reuse only the portions
@@ -75,7 +75,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: R06 native file resources; R08
+Remaining work stays active: R08
 Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
 operation lifetimes; and R18 shared worker resources. R16 is completed by the
 obsolete-tracking removal recorded below.
@@ -410,3 +410,58 @@ preservation, actual edit page reset and search clearing after reload. The
 production test build, workspace guidance, injected dependencies and whitespace
 checks pass. Latest fetched main `455b1ca4` remains included. Other review items
 remain active.
+
+## Native file and preview resources — R06
+
+Use two internal DUI helpers for repeated native file-list synchronization/reset
+and Blob URL acquisition/disposal. A Svelte attachment owns the mounted input's
+native resources; it synchronizes public files without synthetic input/change
+events and observes the input's actual associated form at reset dispatch and
+delivery. Deliver accepted reset after dispatch/default action with a zero-delay
+task, preserving canceled resets and callbacks. Teardown removes its listener and
+cancels outstanding tasks. Single-file replacement, multiple-file accumulation,
+disabled behavior, focus and callback contracts stay with existing components.
+One effect-owned preview helper revokes only URLs it creates on replacement or
+unmount; supplied external preview/download URLs remain caller-owned. Add no
+actor, global registry, generic input framework or public package API.
+
+Investigated native `bind:files` before retaining custom code, using the installed
+Svelte 5.57.2 and a disposable Chromium/Vite fixture with no application adapters.
+After trusted canceled and accepted reset-button clicks, native `input.files`
+was empty while the bound value still exposed the selected file. The fixture
+reported no page errors. The installed reset adapter schedules a microtask from
+document capture; that does not establish post-dispatch delivery. Do not replace
+the existing contracts with this behavior or patch Svelte. Recheck on upgrades.
+See [Svelte file bindings](https://svelte.dev/docs/svelte/bind#input-bind:files)
+and [effect cleanup](https://svelte.dev/docs/svelte/$effect).
+
+Qualify real chooser selection/accumulation, callbacks, parent updates, native
+FormData, canceled/accepted reset, dynamic form association, teardown with reset
+pending, preview replacement/error/revocation and external URL ownership. Run DUI
+native/browser/package checks and affected shared-library/application consumers.
+
+R06 is implemented and qualified: runtime +76/−78 (net −2), ESLint tooling
++10/−3 (net +7), tests/fixtures +146/−4. The two internal helpers replace the
+duplicated effects without adding public exports. The lint change uses the
+existing TypeScript parser for `.svelte.ts` rune modules; component/module type
+checking owns names while JavaScript-file `no-undef` remains enabled. The touched
+picker replaces its handwritten plus path with the existing premade add icon.
+
+Fresh qualification passes: DUI types, full lint/format, 131 unit cases,
+19 image/file-resource Storybook browser scenarios, all 34 application browser
+scenarios, production build, package/publint and test Storybook build. Local First
+full verification passes: 1,375 unit/model cases, 60 native IndexedDB cases,
+public/packed consumers, types/lint/format, package and Storybook build; both
+packed avatar-selection browser cases pass. Finance's nine production avatar/
+attachment scenarios pass, including offline use, another-device recovery,
+replacement, preview/crop, validation and same-file reattachment. Finance app/test,
+Clipper web/extension and website types pass. Shared builds, injected dependency,
+workspace guidance and whitespace checks pass. Latest fetched main `455b1ca4`
+is included; no dependency, SDK patch or catalog changed.
+
+Finance qualification exposed the previously recorded attachment-policy test
+race: a local-first cached read was asserted as authoritative denial after local
+unlink acknowledgement. Its fixture now reads Remote tier and the test polls
+for the same required null result before reattaching the same file and verifying
+the original bytes remotely. No production permission or persistence behavior,
+expected denial or byte-retention assertion was weakened.

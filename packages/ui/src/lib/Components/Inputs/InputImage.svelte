@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { untrack } from 'svelte'
+	import { fileInput } from '../../native/file-input.svelte.js'
+	import { objectUrl } from '../../native/object-url.svelte.js'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import InputWrapper from './InputWrapper.svelte'
 	import Button from '../Button.svelte'
@@ -34,43 +35,8 @@
 	}: Props = $props()
 	const inputId = $derived(id ?? generatedId)
 	let input = $state<HTMLInputElement>()
-	let preview = $state<string>()
+	const preview = objectUrl(() => value)
 	let failedPreview = $state<string>()
-
-	$effect(() => {
-		const file = value
-		if (!input) return
-		const node = input
-		untrack(() => {
-			if ((node.files?.[0] ?? null) === file) return
-			if (file) {
-				const transfer = new DataTransfer()
-				transfer.items.add(file)
-				node.files = transfer.files
-			} else node.value = ''
-		})
-	})
-
-	$effect(() => {
-		const url = value ? URL.createObjectURL(value) : undefined
-		preview = url
-		return () => {
-			if (url) URL.revokeObjectURL(url)
-		}
-	})
-
-	$effect(() => {
-		// Track the explicit form attribute as well as the mounted input.
-		attributes.form
-		const form = input?.form
-		function reset(event: Event) {
-			queueMicrotask(() => {
-				if (!event.defaultPrevented) value = null
-			})
-		}
-		form?.addEventListener('reset', reset)
-		return () => form?.removeEventListener('reset', reset)
-	})
 
 	function remove() {
 		if (disabled || input?.matches(':disabled')) return
@@ -86,6 +52,10 @@
 	<input
 		{...attributes}
 		bind:this={input}
+		{@attach fileInput(
+			() => (value ? [value] : []),
+			() => (value = null)
+		)}
 		id={inputId}
 		type="file"
 		class:selected={value !== null}
@@ -102,9 +72,9 @@
 	/>
 	{#if value}
 		<span class="filename" aria-hidden="true">{value.name}</span>
-		{#if preview && failedPreview !== preview}
+		{#if preview() && failedPreview !== preview()}
 			<img
-				src={preview}
+				src={preview()}
 				alt=""
 				onerror={(event) => {
 					failedPreview = event.currentTarget.getAttribute('src') ?? undefined

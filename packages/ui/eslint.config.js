@@ -22,14 +22,21 @@ export default [
 	...svelte.configs['flat/prettier'],
 	{ languageOptions: { globals: { ...globals.browser, ...globals.node } } },
 	{
-		files: ['**/*.svelte'],
+		files: ['**/*.svelte', '**/*.svelte.ts'],
 		plugins: { '@typescript-eslint': tsPlugin },
 		rules: {
-			// svelte-check owns names and DOM types in component scripts.
+			// svelte-check owns names and DOM types in component scripts/modules.
 			'no-undef': 'off',
 			'no-unused-vars': 'off',
 			'@typescript-eslint/no-unused-vars': 'error'
-		},
+		}
+	},
+	{
+		files: ['**/*.svelte.ts'],
+		languageOptions: { parser: tsParser }
+	},
+	{
+		files: ['**/*.svelte'],
 		languageOptions: {
 			parserOptions: {
 				parser: tsParser
