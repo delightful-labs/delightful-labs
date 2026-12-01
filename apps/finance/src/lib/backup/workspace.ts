@@ -14,11 +14,20 @@ import { parseArchivePayload, payloadLimits } from 'delightful-local-first/backu
 import { app } from '../queries.js'
 import { currencyText, dateOnlyText } from '../validation/transactions.js'
 import { syncOutcome, syncSettlement, syncFailureCode } from '../validation/bank-sync-log.js'
+import { accountGrantAccessSchema, appAccountSchema } from '../validation/accounts.js'
+import { appWorkspaceSchema } from '../validation/identity.js'
+import { ACCOUNT_ACCESS } from '../domain/account-access.js'
+import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
+import { PAYMENT_METHOD } from '../domain/payment-method.js'
+import { TRANSACTION_SOURCE } from '../domain/transaction-source.js'
+import { INCOME, EXPENSE } from '../domain/transaction-kind.js'
+import { entityNameText } from '../validation/values.js'
+import { checkNumberText } from '../validation/checks.js'
 
 const id = z.uuid(),
 	text = z.string(),
 	integer = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const kind = z.enum(['income', 'expense'])
+const kind = z.enum([INCOME, EXPENSE])
 const counts = {
 	importedCount: integer.nullable(),
 	existingCount: integer.nullable(),
@@ -57,7 +66,7 @@ const rows = {
 	}),
 	organizations: row({
 		name: text.min(1),
-		kind: z.enum(['personal', 'business']),
+		kind: appWorkspaceSchema.shape.kind,
 		defaultCurrency: currencyText,
 		ownerId: id
 	}),
@@ -65,14 +74,14 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		profileId: id.nullable(),
-		role: z.enum(['owner', 'admin', 'member', 'viewer']),
-		accountAccessMode: z.enum(['all', 'selected'])
+		role: z.enum(ORGANIZATION_ROLE),
+		accountAccessMode: z.enum(ACCOUNT_ACCESS)
 	}),
 	profiles: row({ userId: id, displayName: text.nullable() }),
 	accounts: row({
 		organizationId: id,
 		name: text.min(1),
-		kind: z.enum(['cash', 'bank', 'card']),
+		kind: appAccountSchema.shape.kind,
 		currency: currencyText,
 		archivedAt: z.date().nullable()
 	}),
@@ -80,7 +89,7 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		accountId: id,
-		access: z.enum(['read', 'write']),
+		access: accountGrantAccessSchema,
 		canDelete: z.boolean()
 	}),
 	categories: row({
@@ -107,11 +116,11 @@ const rows = {
 		bookedOn: dateOnlyText,
 		description: text.nullable(),
 		memo: text.nullable(),
-		paymentMethod: z.enum(['cash', 'check', 'transfer', 'electronic']).nullable(),
+		paymentMethod: z.enum(PAYMENT_METHOD).nullable(),
 		checkId: id.nullable(),
 		checkDetailsId: z.null(),
 		internalTransferId: id.nullable(),
-		source: z.enum(['manual', 'simplefin']),
+		source: z.enum(TRANSACTION_SOURCE),
 		externalId: text.nullable(),
 		batchId: id.nullable()
 	}),
@@ -500,13 +509,25 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 	const decode = <Row>(type: RowType, schema: z.ZodType<Row>): Row[] =>
 		(groups.get(type) ?? []).map((record) => schema.parse(plain(record)))
 	return {
-		organizations: decode('organizations', rows.organizations),
-		accounts: decode('accounts', rows.accounts),
-		categories: decode('categories', rows.categories),
-		tags: decode('tags', rows.tags),
+		organizations: decode(
+			'organizations',
+			rows.organizations.extend({
+				name: entityNameText,
+				defaultCurrency: appWorkspaceSchema.shape.defaultCurrency.removeDefault()
+			})
+		),
+		accounts: decode(
+			'accounts',
+			rows.accounts.extend({
+				name: entityNameText,
+				currency: appAccountSchema.shape.currency.removeDefault()
+			})
+		),
+		categories: decode('categories', rows.categories.extend({ name: entityNameText })),
+		tags: decode('tags', rows.tags.extend({ name: entityNameText })),
 		transactions: decode('transactions', rows.transactions),
 		transactionTags: decode('transactionTags', rows.transactionTags),
-		checks: decode('checks', rows.checks),
+		checks: decode('checks', rows.checks.extend({ checkNumber: checkNumberText })),
 		internalTransfers: decode('internalTransfers', rows.internalTransfers),
 		transactionBatches: decode('transactionBatches', rows.transactionBatches),
 		batchTemplates: decode('batchTemplates', rows.batchTemplates),

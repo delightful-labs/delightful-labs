@@ -57,7 +57,7 @@ export const operation63 = async (
 	const image = await canvas.convertToBlob({ type: 'image/png' })
 	await db
 		.update(app.profiles, profile.id, {
-			displayName: mode === 'nameless' ? '' : 'Polish author',
+			displayName: mode === 'nameless' ? null : 'Polish author',
 			avatarData:
 				mode === 'missing' || mode === 'nameless'
 					? null

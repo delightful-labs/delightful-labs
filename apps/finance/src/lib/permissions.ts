@@ -2,8 +2,26 @@ import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
 
-const { definePermissions, exists, allowedTo, session, anyOf, allOf, ne, typed, from, outer } =
-	schema
+const {
+	definePermissions,
+	exists,
+	allowedTo,
+	session,
+	anyOf,
+	allOf,
+	eq,
+	ne,
+	gte,
+	lte,
+	typed,
+	from,
+	outer
+} = schema
+
+const validAmountMinor = (value: s.ValueHandle<unknown, 'bigint'>) =>
+	allOf(gte(value, 0n), lte(value, BigInt(Number.MAX_SAFE_INTEGER)))
+const validOptionalAmountMinor = (value: s.ValueHandle<unknown, 'bigint'>) =>
+	anyOf(eq(value, null), validAmountMinor(value))
 
 const mine = { userId: session.user }
 
@@ -581,161 +599,166 @@ export const permissions = definePermissions({
 				)
 			),
 		insert: (internalTransfer) =>
-			anyOf(
-				allOf(
-					anyOf(
-						transferEndpointsFinancialsMatch(
-							internalTransfer.expenseTransactionId,
-							internalTransfer.organizationId,
-							internalTransfer.expenseAccountId,
-							internalTransfer.expenseAmountMinor,
-							internalTransfer.expenseCurrency,
-							internalTransfer.id,
-							internalTransfer.amountMinor,
-							internalTransfer.currency,
-							internalTransfer.incomeTransactionId,
-							internalTransfer.incomeAccountId,
-							internalTransfer.incomeAmountMinor,
-							internalTransfer.incomeCurrency
-						),
-						allOf(
-							detachedEndpointFinancialsMatch(
+			allOf(
+				validOptionalAmountMinor(internalTransfer.expenseAmountMinor),
+				validOptionalAmountMinor(internalTransfer.incomeAmountMinor),
+				validOptionalAmountMinor(internalTransfer.amountMinor),
+				anyOf(
+					allOf(
+						anyOf(
+							transferEndpointsFinancialsMatch(
 								internalTransfer.expenseTransactionId,
 								internalTransfer.organizationId,
 								internalTransfer.expenseAccountId,
-								'expense',
 								internalTransfer.expenseAmountMinor,
 								internalTransfer.expenseCurrency,
-								'expense',
+								internalTransfer.id,
 								internalTransfer.amountMinor,
-								internalTransfer.currency
+								internalTransfer.currency,
+								internalTransfer.incomeTransactionId,
+								internalTransfer.incomeAccountId,
+								internalTransfer.incomeAmountMinor,
+								internalTransfer.incomeCurrency
 							),
-							detachedEndpointFinancialsMatch(
-								internalTransfer.incomeTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.incomeAccountId,
-								'income',
-								internalTransfer.incomeAmountMinor,
-								internalTransfer.incomeCurrency,
-								'income',
-								internalTransfer.amountMinor,
-								internalTransfer.currency
+							allOf(
+								detachedEndpointFinancialsMatch(
+									internalTransfer.expenseTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.expenseAccountId,
+									'expense',
+									internalTransfer.expenseAmountMinor,
+									internalTransfer.expenseCurrency,
+									'expense',
+									internalTransfer.amountMinor,
+									internalTransfer.currency
+								),
+								detachedEndpointFinancialsMatch(
+									internalTransfer.incomeTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.incomeAccountId,
+									'income',
+									internalTransfer.incomeAmountMinor,
+									internalTransfer.incomeCurrency,
+									'income',
+									internalTransfer.amountMinor,
+									internalTransfer.currency
+								)
 							)
+						),
+						canWriteBothAccounts(
+							internalTransfer.organizationId,
+							internalTransfer.expenseAccountId,
+							internalTransfer.incomeAccountId
 						)
 					),
-					canWriteBothAccounts(
-						internalTransfer.organizationId,
-						internalTransfer.expenseAccountId,
-						internalTransfer.incomeAccountId
-					)
-				),
-				allOf(
-					ownsIncompleteRestore(internalTransfer.organizationId),
-					anyOf(
-						allOf(
-							{ expenseAmountMinor: ne(null) },
-							{ expenseCurrency: ne(null) },
-							transactionMatchesWithKind(
-								internalTransfer.expenseTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.expenseAccountId,
-								'expense',
-								internalTransfer.id,
-								internalTransfer.expenseAmountMinor,
-								internalTransfer.expenseCurrency
+					allOf(
+						ownsIncompleteRestore(internalTransfer.organizationId),
+						anyOf(
+							allOf(
+								{ expenseAmountMinor: ne(null) },
+								{ expenseCurrency: ne(null) },
+								transactionMatchesWithKind(
+									internalTransfer.expenseTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.expenseAccountId,
+									'expense',
+									internalTransfer.id,
+									internalTransfer.expenseAmountMinor,
+									internalTransfer.expenseCurrency
+								)
+							),
+							allOf(
+								{ expenseAmountMinor: ne(null) },
+								{ expenseCurrency: null },
+								transactionMatchesWithKind(
+									internalTransfer.expenseTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.expenseAccountId,
+									'expense',
+									internalTransfer.id,
+									internalTransfer.expenseAmountMinor,
+									internalTransfer.currency
+								)
+							),
+							allOf(
+								{ expenseAmountMinor: null },
+								{ expenseCurrency: ne(null) },
+								transactionMatchesWithKind(
+									internalTransfer.expenseTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.expenseAccountId,
+									'expense',
+									internalTransfer.id,
+									internalTransfer.amountMinor,
+									internalTransfer.expenseCurrency
+								)
+							),
+							allOf(
+								{ expenseAmountMinor: null },
+								{ expenseCurrency: null },
+								transactionMatchesWithKind(
+									internalTransfer.expenseTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.expenseAccountId,
+									'expense',
+									internalTransfer.id,
+									internalTransfer.amountMinor,
+									internalTransfer.currency
+								)
 							)
 						),
-						allOf(
-							{ expenseAmountMinor: ne(null) },
-							{ expenseCurrency: null },
-							transactionMatchesWithKind(
-								internalTransfer.expenseTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.expenseAccountId,
-								'expense',
-								internalTransfer.id,
-								internalTransfer.expenseAmountMinor,
-								internalTransfer.currency
-							)
-						),
-						allOf(
-							{ expenseAmountMinor: null },
-							{ expenseCurrency: ne(null) },
-							transactionMatchesWithKind(
-								internalTransfer.expenseTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.expenseAccountId,
-								'expense',
-								internalTransfer.id,
-								internalTransfer.amountMinor,
-								internalTransfer.expenseCurrency
-							)
-						),
-						allOf(
-							{ expenseAmountMinor: null },
-							{ expenseCurrency: null },
-							transactionMatchesWithKind(
-								internalTransfer.expenseTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.expenseAccountId,
-								'expense',
-								internalTransfer.id,
-								internalTransfer.amountMinor,
-								internalTransfer.currency
-							)
-						)
-					),
-					anyOf(
-						allOf(
-							{ incomeAmountMinor: ne(null) },
-							{ incomeCurrency: ne(null) },
-							transactionMatchesWithKind(
-								internalTransfer.incomeTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.incomeAccountId,
-								'income',
-								internalTransfer.id,
-								internalTransfer.incomeAmountMinor,
-								internalTransfer.incomeCurrency
-							)
-						),
-						allOf(
-							{ incomeAmountMinor: ne(null) },
-							{ incomeCurrency: null },
-							transactionMatchesWithKind(
-								internalTransfer.incomeTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.incomeAccountId,
-								'income',
-								internalTransfer.id,
-								internalTransfer.incomeAmountMinor,
-								internalTransfer.currency
-							)
-						),
-						allOf(
-							{ incomeAmountMinor: null },
-							{ incomeCurrency: ne(null) },
-							transactionMatchesWithKind(
-								internalTransfer.incomeTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.incomeAccountId,
-								'income',
-								internalTransfer.id,
-								internalTransfer.amountMinor,
-								internalTransfer.incomeCurrency
-							)
-						),
-						allOf(
-							{ incomeAmountMinor: null },
-							{ incomeCurrency: null },
-							transactionMatchesWithKind(
-								internalTransfer.incomeTransactionId,
-								internalTransfer.organizationId,
-								internalTransfer.incomeAccountId,
-								'income',
-								internalTransfer.id,
-								internalTransfer.amountMinor,
-								internalTransfer.currency
+						anyOf(
+							allOf(
+								{ incomeAmountMinor: ne(null) },
+								{ incomeCurrency: ne(null) },
+								transactionMatchesWithKind(
+									internalTransfer.incomeTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.incomeAccountId,
+									'income',
+									internalTransfer.id,
+									internalTransfer.incomeAmountMinor,
+									internalTransfer.incomeCurrency
+								)
+							),
+							allOf(
+								{ incomeAmountMinor: ne(null) },
+								{ incomeCurrency: null },
+								transactionMatchesWithKind(
+									internalTransfer.incomeTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.incomeAccountId,
+									'income',
+									internalTransfer.id,
+									internalTransfer.incomeAmountMinor,
+									internalTransfer.currency
+								)
+							),
+							allOf(
+								{ incomeAmountMinor: null },
+								{ incomeCurrency: ne(null) },
+								transactionMatchesWithKind(
+									internalTransfer.incomeTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.incomeAccountId,
+									'income',
+									internalTransfer.id,
+									internalTransfer.amountMinor,
+									internalTransfer.incomeCurrency
+								)
+							),
+							allOf(
+								{ incomeAmountMinor: null },
+								{ incomeCurrency: null },
+								transactionMatchesWithKind(
+									internalTransfer.incomeTransactionId,
+									internalTransfer.organizationId,
+									internalTransfer.incomeAccountId,
+									'income',
+									internalTransfer.id,
+									internalTransfer.amountMinor,
+									internalTransfer.currency
+								)
 							)
 						)
 					)
@@ -1019,45 +1042,49 @@ export const permissions = definePermissions({
 		read: (transaction) =>
 			canReadAccountOrRestore(transaction.organizationId, transaction.accountId),
 		insert: (transaction) =>
-			anyOf(
-				allOf(
-					transactionWriteReferencesValid(
-						transaction.organizationId,
-						transaction.accountId,
-						transaction.categoryId,
-						transaction.kind,
-						transaction.currency,
-						transaction.checkId
-					),
-					anyOf(
-						{ internalTransferId: null },
-						{ source: 'manual' },
-						transferReferencesTransaction(
-							transaction.internalTransferId,
+			allOf(
+				validAmountMinor(transaction.amountMinor),
+				anyOf(
+					allOf(
+						transactionWriteReferencesValid(
 							transaction.organizationId,
-							transaction.id,
+							transaction.accountId,
+							transaction.categoryId,
+							transaction.kind,
+							transaction.currency,
+							transaction.checkId
+						),
+						anyOf(
+							{ internalTransferId: null },
+							{ source: 'manual' },
+							transferReferencesTransaction(
+								transaction.internalTransferId,
+								transaction.organizationId,
+								transaction.id,
+								transaction.accountId
+							)
+						)
+					),
+					allOf(
+						ownsIncompleteRestore(transaction.organizationId),
+						{ checkDetailsId: null },
+						transaction.account.where({
+							organizationId: transaction.organizationId,
+							currency: transaction.currency
+						}),
+						categoryMatches(transaction.categoryId, transaction.organizationId, transaction.kind),
+						validCheckReference(
+							transaction.checkId,
+							transaction.organizationId,
 							transaction.accountId
 						)
-					)
-				),
-				allOf(
-					ownsIncompleteRestore(transaction.organizationId),
-					{ checkDetailsId: null },
-					transaction.account.where({
-						organizationId: transaction.organizationId,
-						currency: transaction.currency
-					}),
-					categoryMatches(transaction.categoryId, transaction.organizationId, transaction.kind),
-					validCheckReference(
-						transaction.checkId,
-						transaction.organizationId,
-						transaction.accountId
 					)
 				)
 			),
 		updateIf: (transaction) => canWriteAccount(transaction.organizationId, transaction.accountId),
 		updateTo: (transaction, old) =>
 			allOf(
+				validAmountMinor(transaction.amountMinor),
 				transactionWriteReferencesValid(
 					transaction.organizationId,
 					transaction.accountId,

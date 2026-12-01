@@ -27,7 +27,12 @@ import {
 	selectWorkspaceBackup,
 	type BackupObservation
 } from '../machines/workspaces/workspace-backup.js'
-import { encodeAttachmentBytes, financeBackupProfile, readFinanceMetadata } from './workspace.js'
+import {
+	decodeFinanceBackup,
+	encodeAttachmentBytes,
+	financeBackupProfile,
+	readFinanceMetadata
+} from './workspace.js'
 import {
 	createActor,
 	toPromise,
@@ -382,6 +387,41 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it('preflights restored labels without rewriting the accepted source archive', async () => {
+		const graph = await seed(),
+			h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing backup file')
+		const original = await open(file)
+		const source = {
+			...original,
+			records: original.records.map((row) =>
+				row.type === 'tags'
+					? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  exact tag  ' } } }
+					: row
+			)
+		} satisfies ArchivePayload
+		expect(financeBackupProfile.validate(source)).toBe(true)
+		expect(decodeFinanceBackup(source).tags.map((row) => row.name)).toEqual(['exact tag'])
+		for (const type of ['organizations', 'accounts', 'categories', 'tags']) {
+			const invalidSource = {
+				...source,
+				records: source.records.map((row) =>
+					row.type === type
+						? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  ' } } }
+						: row
+				)
+			} satisfies ArchivePayload
+			// Export remains lossless for legacy labels; only the new target write is rejected.
+			expect(financeBackupProfile.validate(invalidSource), type).toBe(true)
+			expect(() => decodeFinanceBackup(invalidSource), type).toThrow()
+		}
+		expect(source.records.find((row) => row.type === 'tags')?.fields.name).toEqual({
+			kind: 'text',
+			value: '  exact tag  '
+		})
+	})
 	it.each([0, 1, 2, 3, 0x7fff, 0x8000, 0x8001, 8 * 1024 * 1024])(
 		'encodes %i attachment bytes exactly, including padding and chunk boundaries',
 		(length) => {

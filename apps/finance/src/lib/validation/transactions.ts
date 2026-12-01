@@ -3,11 +3,13 @@ import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
 import { appTagSchema } from './tags.js'
-import { checkNumberText } from './checks.js'
+import { checkValuesSchema } from './checks.js'
+import { dateOnlyText } from './values.js'
 import { parseAmountMinor } from '../domain/money.js'
 import type { Account, Category, TransactionRow } from '../queries.js'
 
 export { checkNumberText } from './checks.js'
+export { dateOnlyText } from './values.js'
 
 export const amountMinorValue = z.number().int().nonnegative()
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
@@ -15,7 +17,6 @@ export const currencyText = z
 	.string()
 	.regex(/^[A-Z]{3}$/)
 	.refine((currency) => supportedCurrencies.has(currency))
-export const dateOnlyText = z.iso.date()
 export const externalIdText = z.string().trim().min(1)
 
 /** Direction-neutral persisted payment/check reference contract for independent checks. */
@@ -78,14 +79,6 @@ export const independentTransactionSchema = z.union([
 	otherPayment.extend(independentTransactionShape)
 ])
 
-const checkValues = z.strictObject({
-	checkNumber: checkNumberText,
-	checkDate: dateOnlyText,
-	payerName: z.string().optional(),
-	bankName: z.string().optional(),
-	memoOnCheck: z.string().optional()
-})
-
 type TransactionFormOptions = {
 	organizationId: string | null
 	kind: TransactionRow['kind']
@@ -114,12 +107,12 @@ export const transactionSaveSchema = z.union([
 		...independentTransactionShape,
 		paymentMethod: z.literal(PAYMENT_METHOD.CHECK),
 		check: z.discriminatedUnion('kind', [
-			z.strictObject({ kind: z.literal('new'), values: checkValues }),
+			z.strictObject({ kind: z.literal('new'), values: checkValuesSchema }),
 			z.strictObject({
 				kind: z.literal('existing'),
 				id: z.uuid(),
 				// Omission preserves Check metadata; supplied values are an explicit metadata edit.
-				values: checkValues.optional()
+				values: checkValuesSchema.optional()
 			})
 		])
 	}),

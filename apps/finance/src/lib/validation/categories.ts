@@ -1,9 +1,10 @@
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
+import { entityNameText } from './values.js'
 
 export const appCategorySchema = z.strictObject({
 	organizationId: z.uuid(),
-	name: z.string().trim().min(1),
+	name: entityNameText,
 	kind: z.enum([EXPENSE, INCOME]),
 	isSystem: z.boolean().default(false),
 	archivedAt: z.date().nullable().default(null)

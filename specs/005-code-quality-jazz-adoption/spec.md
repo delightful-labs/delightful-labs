@@ -39,8 +39,7 @@ Completed batches and their qualification are recorded below. R04's recorded
 consumer inventory is resolved by shared transaction-owner adoption and the
 approved domain-specific bank-log retention owner with native confirmation
 timeout. This does not claim that every Finance transaction uses the shared owner.
-Remaining reviews include shared Worker resources, Finance canonical fields and
-enforcement and editor operation lifetimes. The
+Remaining reviews cover editor operation lifetimes and shared Worker resources. The
 previous broad implementation and research remain available at commit `868994ec`;
 reuse only the portions
 that remove repeated work, with fresh verification of the final implementation.
@@ -75,8 +74,8 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: remaining R10/R11 Finance contracts/enforcement; R15 editor
-operation lifetimes; and R18 shared worker resources. R16 is completed by the
+Remaining work stays active: R15 editor operation lifetimes and R18 shared Worker
+resources. R10/R11 is completed below. R16 is completed by the
 obsolete-tracking removal recorded below.
 R02 projection caching is covered by the current Clipper tests; R13 adds no
 speculative indexes. R03 legacy note-revision schema removal is included in the
@@ -518,3 +517,50 @@ fresh uninstrumented full campaign passed 12/12. No product fix, deadline change
 weakened assertion or gesture/write replay was introduced. This records passing
 qualification and the unexplained initial failure, not a claim to fix native
 browser intermittency.
+
+## Finance canonical contracts and enforcement — R10/R11
+
+Use the existing generated `RowOf` declarations for stored/query rows. Keep
+runtime Worker/HTTP parsers, textual form adapters and released backup allowlists;
+Jazz does not generate those application contracts. Compose starter categories
+and inline Check metadata from their canonical validators, share entity-name and
+date-only predicates, and reuse existing enum contracts across native schemas,
+Worker grants and backup rows. Add no schema-conversion framework.
+
+On December 1 the owner approved applying ordinary name rules to restored target
+rows: trim surrounding whitespace and reject all-whitespace labels. Existing
+stored rows, source archives and archived source-history bytes stay unchanged.
+The alpha.59 fixtures' tag `  exact tag  ` must become `exact tag` only in the new
+target; every other financial field, reference and attachment keeps its exact
+comparison. Validate affected restore fields during planning, before target
+allocation or staging. Invalid input must not produce a successful restore.
+
+Named native write transforms apply existing category/tag/workspace/profile
+name rules, workspace selectable currencies and avatar byte bounds. Nullable
+profile clearing still works. Identity read transforms preserve legacy values;
+stored column types, optionality and enum order remain unchanged. Keep the frozen
+pre-auth fixture's original schema and bind only its historical transforms.
+
+Client transforms are validation, not authority enforcement. Add native
+nonnegative/safe-integer policy bounds to transaction insert/update and nullable
+legacy transfer amounts, including restore inserts. Prove rejection with a
+client deliberately bypassing the amount transform. Zod 4's existing `.int()`
+already enforces safe integers; do not add a redundant maximum validator.
+
+Fresh qualification passes: app/service-worker and test types; all 1,928
+unit/native cases, including legacy pre-auth migration, historical padded/blank
+name reads, rollback, raw-client amount insert/update denial and optional transfer
+amount denial; all 69 native Worker-binding cases; and 64 affected browser cases.
+Both released alpha.59 backup versions restore with the approved target label,
+unchanged source payload and attachment bytes, and exact remaining graph fields.
+Three production startup cases pass: cold reads/edits and another restart offline
+or with an unanswered connection, reconciliation, and later authority rejection.
+Production browser-test and ordinary startup builds pass. All 29 stored tables
+retain identical normalized column types, optionality, enum order and relations;
+the migration chain is unchanged. Generated-schema freshness, changed-file
+formatting, six-context guidance and whitespace checks pass.
+
+Runtime +279/−221 (net +58); tests/fixtures +441/−5 (net +436); generated
+bindings/schema/policies +209/−159 (net +50). Most policy diff lines are unchanged
+expressions indented within the new native range predicates. No dependency,
+SDK patch, schema conversion framework or production cutover is added.

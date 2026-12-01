@@ -5,7 +5,7 @@ export const categoriesSchema = {
 	categories: s.table(
 		{
 			organizationId: s.uuid(),
-			name: s.string(),
+			name: s.string().transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			isSystem: s.boolean(),
 			archivedAt: s.timestamp().optional()
