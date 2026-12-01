@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "5d28a6c6f5682c0455f7a762668179c53ee2d2febe303c1faac461499b0db0ba"
+    "sha256": "3747b8b8094de98381a40c83146888c4c699b71c980cfe3a96a83daf913a3252"
   },
   "tables": {
     "accountMemberships": {
@@ -322,12 +322,6 @@
         }
       },
       "delete": "false"
-    },
-    "fileParts": {
-      "read": "allowedTo.read(file)",
-      "insert": "allowedTo.insert(file)",
-      "update": "false",
-      "delete": "allowedTo.delete(file)"
     },
     "files": {
       "read": {

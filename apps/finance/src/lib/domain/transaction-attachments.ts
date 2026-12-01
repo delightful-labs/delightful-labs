@@ -31,37 +31,16 @@ export type AttachmentFileContents = {
 	fileName: string
 	mimeType: string
 	sizeBytes: number
-	parts: readonly { partIndex: number; sizeBytes: number; data: Uint8Array | null }[] | null
+	data: Uint8Array | null
 }
-/** Native file assembly shared by saved previews and replacement editing. */
-export function completeAttachmentParts(contents: AttachmentFileContents) {
+/** Native bytes shared by saved previews and replacement editing. */
+export function attachmentFile(contents: AttachmentFileContents): File | undefined {
 	if (
 		!isTransactionAttachmentType(contents.mimeType) ||
 		contents.sizeBytes < 1 ||
-		contents.sizeBytes > MAX_TRANSACTION_ATTACHMENT_BYTES
+		contents.sizeBytes > MAX_TRANSACTION_ATTACHMENT_BYTES ||
+		contents.data?.byteLength !== contents.sizeBytes
 	)
 		return
-	const parts = [...(contents.parts ?? [])].sort((a, b) => a.partIndex - b.partIndex)
-	if (
-		!parts.length ||
-		parts.some(
-			(part, index) =>
-				part.partIndex !== index || !part.data || part.data.byteLength !== part.sizeBytes
-		) ||
-		parts.reduce((sum, part) => sum + part.sizeBytes, 0) !== contents.sizeBytes
-	)
-		return
-	return parts
-}
-export function attachmentFile(contents: AttachmentFileContents): File | undefined {
-	const parts = completeAttachmentParts(contents)
-	if (!parts) return
-	const bytes = new Uint8Array(contents.sizeBytes)
-	let offset = 0
-	for (const part of parts) {
-		if (!part.data) return
-		bytes.set(part.data, offset)
-		offset += part.sizeBytes
-	}
-	return new File([bytes], contents.fileName, { type: contents.mimeType })
+	return new File([new Uint8Array(contents.data)], contents.fileName, { type: contents.mimeType })
 }

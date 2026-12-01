@@ -483,12 +483,6 @@ export const permissions = definePermissions({
 			),
 		delete: false
 	},
-	fileParts: {
-		read: (filePart) => allowedTo.read(filePart.file),
-		insert: (filePart) => allowedTo.insert(filePart.file),
-		update: false,
-		delete: (filePart) => allowedTo.delete(filePart.file)
-	},
 	files: {
 		read: (file) =>
 			anyOf(

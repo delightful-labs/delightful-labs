@@ -9,8 +9,9 @@ app-specific money, access, provider and capture behavior kept in the apps.
 ## Owner decisions and compatibility
 
 - Clipper has no production data. Its data may be reset; no old-client support,
-  backfill, legacy selection import or dual-write path is required. Finance data
-  and compatibility remain protected.
+  backfill, legacy selection import or dual-write path is required. Finance financial
+  rows, identity and access remain protected; the approved native-byte cleanup
+  does not retain legacy attachment layouts.
 - Reading position is one current scalar plus its matching validated native JSON
   resume anchor, saved together. Backward movement is allowed. Remove maximums,
   measurement histories, winner selection and decimal-string codecs; use native
@@ -124,4 +125,7 @@ pass after relocation. No browser/runtime behavior was changed in this maintenan
 pass; prior native/browser qualification remains recorded above.
 
 Jazz beta.7 adoption is tracked in the [SDK upgrade spec](../005-jazz-beta-upgrade/spec.md#beta7-adoption--december-1).
-The attachment-storage simplification identified there is separate follow-up work.
+The [native attachment cleanup](../005-jazz-beta-upgrade/spec.md#native-attachment-bytes-implementation)
+removes manual part storage across upload, replacement, previews and backup/restore.
+The owner selected table removal with native generated history; no permanent legacy
+reader or actual database reset is included.

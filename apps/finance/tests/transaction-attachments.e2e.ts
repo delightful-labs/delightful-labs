@@ -59,7 +59,7 @@ test(
 		expect(download.suggestedFilename()).toBe('receipt.png')
 		const [attached] = await attachmentState(page, transactionId)
 		expect(attached).toMatchObject({ fileName: 'receipt.png', mimeType: 'image/png' })
-		expect(attached?.parts).toBeGreaterThan(0)
+		expect(attached?.bytes.length).toBeGreaterThan(0)
 		const fileId = attached?.fileId
 		if (!fileId || !attached) throw new Error('Uploaded file was not found')
 

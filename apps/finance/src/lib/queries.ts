@@ -31,6 +31,6 @@ export const transactionDetailQuery = app.transactions
 		category: true,
 		tags: { tag: true },
 		check: true,
-		attachments: { file: { parts: true } }
+		attachments: { file: true }
 	})
 export type TransactionDetail = RowOf<typeof transactionDetailQuery>

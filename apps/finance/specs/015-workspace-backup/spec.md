@@ -523,15 +523,15 @@ install a fresh non-null binding or reopen an incomplete workspace.
 
 ## Retained source and subsequent backups
 
-The exact checked portable payload is retained as an immutable document in existing files/fileParts,
+The exact checked portable payload is retained as an immutable document in one native files byte value,
 bound by immutable `restoreOperations.sourceFileId`. It includes original audit, collaborator and
-sanitized bank metadata without making those records live. Parts are at most 256 KiB. The graph stores
+sanitized bank metadata without making those records live. The graph stores
 source metadata; staging borrows bytes from the checked archive rather than expanding them for hashes.
 
 Source access checks actual tenancy, null transaction/account associations, operation binding and phase;
 a pointer alone grants nothing. Only the recovering owner reads it before publication; afterward only
 current owners/admins can. Viewers retain normal attachment access but cannot read this source.
-Mutation, deletion, rebinding and late part insertion are denied. Missing, malformed or hash-mismatched
+Mutation, deletion and rebinding are denied. Missing, malformed or hash-mismatched
 source bytes block comparison/publication and subsequent export.
 
 V2 exports include one inert sourceDocuments reference and its bounded attachment. Its checked payload

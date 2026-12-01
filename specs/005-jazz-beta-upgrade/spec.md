@@ -654,12 +654,21 @@ The matched published WASM grows from 9,206,395 to 18,261,537 bytes
 The production-offline campaign passes with one WASM asset per build; its
 recorded cold offline reader load is 1,157 ms, not a comparative benchmark.
 
-Separate cleanup candidate: Finance manually manages 256 KiB `fileParts` across
-upload, replacement, assembly and backup/restore. Both beta.1 and beta.7 already
-expose transactional streaming byte writes, so the older image-editor plan's
-missing-API rationale is stale. Investigate one native byte value per immutable
-file, preserving legacy attachments, authorization, partial/offline reads, atomic
-replacement and released backups. Clipper already uses native byte-valued assets.
+Attachment cleanup replaces Finance’s manual 256 KiB `fileParts` handling across
+upload, replacement, assembly and backup/restore with one native byte value per
+immutable file, as Clipper uses. Both beta.1 and beta.7 expose transactional
+streaming byte writes; the old missing-API rationale was stale.
+
+The owner clarified on December 1 that preserving existing files and old backup
+compatibility must not drive code bloat. This follow-up may drop old attachment
+layouts and backup-format support instead of retaining permanent dual-read,
+dual-write, legacy decoder or migration-framework code. A small one-time conversion
+may be considered if useful; discuss substantial compatibility work before adding it.
+This scoped decision supersedes the earlier preservation wording for this cleanup.
+Keep authorization, ordinary offline reads, atomic replacement and current-format
+backup/restore correct. Existing financial rows, identity and access rules remain
+protected. Actual reset/deletion of existing stores or backup files needs explicit
+authorization; this decision does not perform either.
 
 Local qualification passes on beta.7:
 
@@ -682,12 +691,46 @@ Local qualification passes on beta.7:
 
 Initial gateway and web-fixture failures exposed their sync-token assumption;
 using the native request proof fixes them. Assertions/timeouts were not weakened.
-Generated schemas, migration files and permissions remain unchanged. No hosted
+That SDK-only upgrade left schemas, migration files and permissions unchanged. No hosted
 snapshot/recovery rehearsal or production deployment was performed; the release
-approval gates above remain. Encryption and attachment storage remain follow-ups.
+approval gates above remain. Encryption remains a separate design; attachment
+qualification is recorded below.
 
 Sources: [official releases](https://github.com/garden-co/jazz/releases),
 [published beta.7](https://www.npmjs.com/package/jazz-tools/v/2.0.0-beta.7),
 [upgrades/storage](https://jazz.tools/docs/operating/backups-and-upgrades),
 [encryption setup](https://jazz.tools/docs/e2ee/getting-started) and
 [limits](https://jazz.tools/docs/e2ee/limits).
+
+### Native attachment bytes implementation
+
+The existing upload, replacement, backup-reader and restore actors retain ownership.
+Upload validates, writes one immutable file, waits for local durability, links it,
+and waits again; uncertain link settlement retains the file. Replacement retains
+its transaction-local read/check/stage/commit/settle/rollback and cancellation drain,
+staging one file value and the existing link atomically. No new workflow owner.
+Backup validates scoped metadata, reads each native byte value, verifies size and
+hash, and emits the existing whole-body archive representation. Restore stages one
+byte value per file in its existing journaled transaction; source payload custody,
+access checks and activation verification remain. Missing legacy bytes are unavailable,
+with no legacy part reader or conversion. Native optional-column schema evolution
+avoids rewriting financial rows. The owner selected full table removal despite
+the generated-history size cost.
+Keep the native drop-table/add-nullable-bytes lens and generated snapshot/history;
+no custom backfill, legacy reader or actual database reset is included. A future
+reset is separate work.
+Tests are authorized by the user's continuing implementation-and-tests instructions.
+
+
+Fresh local qualification: app/service-worker/test types and generated-artifact
+checks; 1,934 unit/native, 69 Worker-binding, 107 native/browser restore, seven
+attachment/editor browser and nine workspace backup/restore UI cases pass.
+The isolated schema campaign passes 200 cases, including historical financial-row
+reopening, cross-version native schema identity and current native-byte restores.
+The archive wire representation already stores whole bodies; this adds no legacy
+format reader. Native part-layout files are not converted. All 444 Markdown link
+checks and six guidance contexts pass. Production build and final formatting pass. No original store or hosted environment is opened.
+
+This batch removes 374 application and 174 test lines. The native migration,
+snapshot and generated artifacts add 3,064 lines; the owner explicitly accepted
+that cost to remove the table. Future database/schema reset is not performed here.

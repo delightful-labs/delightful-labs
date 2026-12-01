@@ -1,118 +1,84 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createJazz, memory } from 'jazz-tools/backend'
 import { app } from '#lib/queries.js'
-import type { TransactionAttachmentInput } from './transaction-attachment-upload.js'
+import permissions from '#lib/jazz.permissions.json' with { type: 'json' }
 import { transactionAttachmentUploadMachine } from './transaction-attachment-upload.js'
-import { createActor, toPromise } from 'xstate'
+import { createActor, createAsyncLogic, toPromise } from 'xstate'
 
+let authority: ReturnType<typeof createJazz>
+beforeEach(async () => {
+	authority = createJazz({ app, permissions, store: memory() })
+	await authority.ready()
+})
+afterEach(async () => authority.close())
 const transaction = {
 	id: '44444444-4444-4444-8444-444444444444',
 	accountId: '11111111-1111-4111-8111-111111111111',
 	organizationId: '22222222-2222-4222-8222-222222222222'
 }
 const file = { name: 'receipt.webp', type: 'image/webp', size: 600 * 1024 }
-const cleanups: (() => void)[] = []
-afterEach(() => {
-	for (const cleanup of cleanups.splice(0)) cleanup()
-	vi.restoreAllMocks()
-})
-
-function start(db: TransactionAttachmentInput['db'], bytes = new Uint8Array(file.size)) {
-	const actor = createActor(transactionAttachmentUploadMachine, {
-		input: { db, transaction, file, bytes }
-	}).start()
-	cleanups.push(() => actor.stop())
-	return actor
-}
+const bytes = Uint8Array.from({ length: file.size }, (_, index) => index % 251)
 
 describe('transaction attachment upload actor', () => {
-	it('stores ordered 256 KiB chunks and links the completed file', async () => {
-		const parts: { index: number; size: number; bytes: Uint8Array }[] = []
-		const insert = vi.fn((_table: unknown, row: { fileName?: string }) => ({
-			wait: async () => ({ id: row.fileName ? 'file-id' : 'link-id' })
-		}))
-		const insertStreaming = vi.fn(
-			async (
-				_table: unknown,
-				row: { partIndex: number; sizeBytes: number; data: ReadableStream<Uint8Array> }
-			) => {
-				parts.push({
-					index: row.partIndex,
-					size: row.sizeBytes,
-					bytes: new Uint8Array(await new Response(row.data).arrayBuffer())
-				})
-				return { value: { id: `part-${row.partIndex}` }, wait: async () => ({}) }
-			}
-		)
-		const db = {
-			all: vi.fn(),
-			insert,
-			insertStreaming,
-			delete: vi.fn()
-		} as unknown as TransactionAttachmentInput['db']
-		const result = await toPromise(start(db))
-		expect(result).toEqual({ outcome: 'attached', fileId: 'file-id' })
-		expect(parts.map(({ index, size }) => ({ index, size }))).toEqual([
-			{ index: 0, size: 256 * 1024 },
-			{ index: 1, size: 256 * 1024 },
-			{ index: 2, size: 88 * 1024 }
-		])
-		expect(parts.flatMap(({ bytes }) => [...bytes])).toEqual(new Array(file.size).fill(0))
-		expect(insert).toHaveBeenNthCalledWith(1, app.files, {
-			transactionId: transaction.id,
-			fileName: file.name,
-			mimeType: file.type,
-			sizeBytes: file.size
-		})
-		expect(insert).toHaveBeenNthCalledWith(
-			2,
-			app.transactionAttachments,
-			expect.objectContaining({ transactionId: transaction.id, fileId: 'file-id' })
-		)
+	it('stores complete native bytes and links the durable file', async () => {
+		const actor = createActor(transactionAttachmentUploadMachine, {
+			input: { db: authority.db, transaction, file, bytes }
+		}).start()
+		try {
+			const result = await toPromise(actor)
+			expect(result.outcome).toBe('attached')
+			const [saved] = await authority.db.all(app.files)
+			expect(saved).toMatchObject({ id: result.fileId, fileName: file.name, sizeBytes: file.size })
+			expect(saved?.data).toEqual(bytes)
+			expect(await authority.db.all(app.transactionAttachments)).toMatchObject([
+				{ transactionId: transaction.id, fileId: result.fileId }
+			])
+		} finally {
+			actor.stop()
+		}
 	})
 
 	it('retains file bytes when relation settlement is uncertain', async () => {
-		const insert = vi
-			.fn()
-			.mockImplementationOnce(() => ({ wait: async () => ({ id: 'file-id' }) }))
-			.mockImplementationOnce(() => ({ wait: async () => Promise.reject(new Error('unknown')) }))
-		const insertStreaming = vi.fn(async () => ({
-			value: { id: 'part-id' },
-			wait: async () => ({})
-		}))
-		const remove = vi.fn()
-		const db = {
-			all: vi.fn(),
-			insert,
-			insertStreaming,
-			delete: remove
-		} as unknown as TransactionAttachmentInput['db']
-		expect(await toPromise(start(db, new Uint8Array([1]))).then(({ outcome }) => outcome)).toBe(
-			'failed'
-		)
-		expect(insertStreaming).toHaveBeenCalledOnce()
-		expect(remove).not.toHaveBeenCalled()
+		const actor = createActor(
+			transactionAttachmentUploadMachine.provide({
+				actors: {
+					linkAttachment: createAsyncLogic({
+						run: async () => {
+							throw new Error('unknown settlement')
+						}
+					})
+				}
+			}),
+			{ input: { db: authority.db, transaction, file, bytes } }
+		).start()
+		try {
+			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
+			const files = await authority.db.all(app.files)
+			expect(files).toHaveLength(1)
+			expect(files[0]?.data).toEqual(bytes)
+		} finally {
+			actor.stop()
+		}
 	})
 
-	it('rediscovers and removes a part after its write reports an uncertain failure', async () => {
-		const insert = vi.fn(() => ({ wait: async () => ({ id: 'file-id' }) }))
-		const insertStreaming = vi.fn(async () => {
-			throw new Error('part settlement uncertain')
-		})
-		const all = vi.fn(async () => [
-			{ id: 'persisted-part', fileId: 'file-id', partIndex: 0, sizeBytes: 1 }
-		])
-		const remove = vi.fn(() => ({ wait: async () => ({}) }))
-		const db = {
-			all,
-			insert,
-			insertStreaming,
-			delete: remove
-		} as unknown as TransactionAttachmentInput['db']
-		expect(await toPromise(start(db, new Uint8Array([1]))).then(({ outcome }) => outcome)).toBe(
-			'failed'
-		)
-		expect(all).toHaveBeenCalledOnce()
-		expect(remove).toHaveBeenNthCalledWith(1, app.fileParts, 'persisted-part')
-		expect(remove).toHaveBeenNthCalledWith(2, app.files, 'file-id')
+	it('does not link a file when its write fails', async () => {
+		const actor = createActor(
+			transactionAttachmentUploadMachine.provide({
+				actors: {
+					registerFile: createAsyncLogic<string>({
+						run: async () => {
+							throw new Error('write failed')
+						}
+					})
+				}
+			}),
+			{ input: { db: authority.db, transaction, file, bytes } }
+		).start()
+		try {
+			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
+			expect(await authority.db.all(app.transactionAttachments)).toEqual([])
+		} finally {
+			actor.stop()
+		}
 	})
 })

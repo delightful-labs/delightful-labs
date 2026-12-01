@@ -143,22 +143,12 @@ it.each(engines)(
 			)
 			const attachment = files.find((item) => item.fileName === 'historical.bin')
 			if (!attachment) throw new Error('Missing restored attachment')
-			const parts = await authority.jazz.db.all(
-				app.fileParts.where({ fileId: attachment.id }).orderBy('partIndex')
-			)
-			expect(new Uint8Array(parts.flatMap((part) => [...(part.data ?? [])]))).toEqual(
-				new Uint8Array([0, 1, 127, 255])
-			)
+			expect(attachment.data).toEqual(new Uint8Array([0, 1, 127, 255]))
 			const sources = await authority.jazz.db.all(app.files.where({ organizationId: workspaceId }))
 			expect(sources).toHaveLength(1)
 			const source = sources[0]
 			if (!source) throw new Error('Missing retained source document')
-			const sourceParts = await authority.jazz.db.all(
-				app.fileParts.where({ fileId: source.id }).orderBy('partIndex')
-			)
-			expect(new Uint8Array(sourceParts.flatMap((part) => [...(part.data ?? [])]))).toEqual(
-				sourcePayload
-			)
+			expect(source.data).toEqual(sourcePayload)
 			await page.evaluate(() => window.financeRestoreUpgradeSession.close())
 			await page.reload()
 			await page.waitForFunction(() => Boolean(window.financeRestoreUpgrade))

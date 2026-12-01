@@ -489,33 +489,24 @@ remote-only download, PDFs, and other file types remain deferred.
 
 ### Data and authorization
 
-Keep `transactionAttachments` as the transaction-to-file association. Add a
-`data: s.bytes()` column to file parts and a reverse file-parts relationship from
-files. Store each image in ordered 256 KiB parts through the installed SDK's
-`insertStreaming` API; retain the selected filename, image MIME type, and stored
-byte size on the file row. Attachment rows inherit read access from their transaction. File rows
-are readable only through an attachment whose transaction is readable, and
-parts only through their file. Inserts require transaction edit access; cleanup
-must not delete a file that is still referenced. Update schema, permissions,
-policy tests, and the additive migration together. Do not enable generic access
-to file tables.
+Keep `transactionAttachments` as the transaction-to-file association and one native
+Jazz byte value per immutable file, alongside filename, MIME type and byte size.
+File reads require a matching readable transaction attachment; inserts require
+transaction edit access. Do not enable generic access to file tables. The current
+[native attachment design](../../../../specs/005-jazz-beta-upgrade/spec.md#native-attachment-bytes-implementation)
+owns SDK storage and migration details.
 
 ### Machine-first workflow
 
 Attachment batch sequence: `readingExisting -> validating -> processing each image
 -> storing each file -> complete`. Validate MIME type, positive size, 10 MiB
 limit, and the five-file limit against a fresh local-first attachment read after
-the transaction save. The per-file upload actor registers metadata, writes
-ordered 256 KiB parts, then creates the relation. It owns cleanup for known or
-discoverable parts if a part write fails. If the relation write's settlement is
-uncertain, retain file data so a committed relation cannot point at deleted
-content. Return a typed attachment failure while preserving the already-saved
-transaction. Removal deletes only the authorized transaction-to-file link and
-retains file rows and parts; physical cleanup is deferred so it cannot race a
-shared reference or recovery requirement. Download/preview reads the complete
-ordered parts and creates a browser Blob; the integration owns and revokes its
-object URL. Component shutdown waits for active local writes to settle before
-releasing the actor.
+the transaction save. The per-file upload actor streams the whole file, waits for
+local durability, then creates the relation. Uncertain relation settlement retains
+the file. Attachment failure preserves the already-saved transaction. Removal deletes
+only the authorized link, retaining immutable file data. Download/preview reads
+native bytes; the integration owns and revokes its object URL. Component shutdown
+drains active local writes before releasing the actor.
 
 The transaction form integration owns its pending File selection and passes it
 to the save owner separately from validated financial values. On create, thread

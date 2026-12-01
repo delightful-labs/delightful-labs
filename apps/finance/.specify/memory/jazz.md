@@ -14,7 +14,7 @@ Finance's [constitution](constitution.md) owns money, tenancy and provider secre
   references must match both. One working foreign-key predicate does not establish
   support for arbitrary sibling comparisons or negative relationship queries.
 - File reads require transaction access and a matching file/transaction attachment.
-  File parts inherit that access. Never replace these checks with parent existence,
+  Native file bytes share that access. Never replace these checks with parent existence,
   broad organization access or an unrelated attachment.
 - Transfers require write access to both endpoint accounts and matching endpoint
   facts. Keep marker immutability, provider provenance and referenced-endpoint

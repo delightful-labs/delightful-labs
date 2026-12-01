@@ -52,13 +52,12 @@ function setup(existingCount: number) {
 		fileId: `file-${index}`
 	}))
 	let fileIndex = 0
-	let partIndex = 0
 	let linkIndex = 0
 	const insert = vi.fn((_table: unknown, row: { fileName?: string }) => ({
 		wait: async () => (row.fileName ? { id: `file-${fileIndex++}` } : { id: `link-${linkIndex++}` })
 	}))
 	const insertStreaming = vi.fn(async () => ({
-		value: { id: `part-${partIndex++}` },
+		value: { id: `file-${fileIndex++}` },
 		wait: async () => ({})
 	}))
 	const db = {
@@ -102,7 +101,7 @@ describe('transaction attachment batch actor', () => {
 			mimeType: 'image/png',
 			quality: 0.85
 		})
-		expect(f.insert).toHaveBeenCalledTimes(4)
+		expect(f.insert).toHaveBeenCalledTimes(2)
 		expect(f.insertStreaming).toHaveBeenCalledTimes(2)
 		expect(image.releaseImageBitmap).toHaveBeenCalledTimes(2)
 		expect(image.releaseImageCanvas).toHaveBeenCalledTimes(2)

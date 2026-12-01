@@ -51,7 +51,7 @@ async function images(page: Page, transactionId: string) {
 }
 async function savedImage(page: Page, transactionId: string) {
 	let image: Awaited<ReturnType<typeof images>>[number] | undefined
-	// A local-first include can expose the link before its file/parts arrive.
+	// A local-first include can expose the link before its file bytes arrive.
 	// Capture the complete snapshot that passed readiness, then compare bytes once.
 	await expect
 		.poll(async () => {

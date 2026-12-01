@@ -9,14 +9,12 @@ export const operation5 = async (transactionId: string) => {
 	return Promise.all(
 		links.map(async ({ id, fileId }) => {
 			const file = await db.one(app.files.where({ id: fileId }), { tier: 'local-first' })
-			const parts = await db.all(app.fileParts.where({ fileId }).orderBy('partIndex'))
 			return {
 				id,
 				fileId,
 				fileName: file?.fileName,
 				mimeType: file?.mimeType,
-				parts: parts.length,
-				bytes: parts.flatMap((part) => [...(part.data ?? [])])
+				bytes: [...(file?.data ?? [])]
 			}
 		})
 	)
@@ -51,8 +49,5 @@ export const operation118 = async ({
 	if (!db) throw new Error('Missing database')
 	await db.insert(app.transactionAttachments, { transactionId, fileId }).wait({ tier: 'global' })
 	const file = await db.one(app.files.where({ id: fileId }), { tier: 'remote' })
-	const parts = await db.all(app.fileParts.where({ fileId }).orderBy('partIndex'), {
-		tier: 'remote'
-	})
-	return { id: file?.id, bytes: parts.flatMap((part) => [...(part.data ?? [])]) }
+	return { id: file?.id, bytes: [...(file?.data ?? [])] }
 }

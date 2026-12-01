@@ -250,18 +250,12 @@ function stage(
 				...(restore?.operationId ? { organizationId: ids.workspace } : {}),
 				fileName: 'exact.bin',
 				mimeType: 'application/octet-stream',
-				sizeBytes: bytes.length
+				sizeBytes: bytes.length,
+				data: bytes
 			},
 			{ id: ids.file }
 		)
 		tx.insert(tables.transactionAttachments, { transactionId, fileId: ids.file })
-		for (let index = 0; index < 2; index++)
-			tx.insert(tables.fileParts, {
-				fileId: ids.file,
-				partIndex: index,
-				sizeBytes: 2,
-				data: bytes.slice(index * 2, index * 2 + 2)
-			})
 	}
 	if (scenario.archive === 'later') tx.update(tables.accounts, ids.accounts[0], { archivedAt })
 }
@@ -291,7 +285,7 @@ function stageTransfer(
 		{ id: ids.transfer }
 	)
 }
-/** One related authoritative query group, including actual file-part bytes. */
+/** One related authoritative query group, including complete native file bytes. */
 function read(db: Db, ids: Ids, tables: typeof app | typeof isolationApp = app) {
 	const options = { tier: 'remote' } satisfies Parameters<Db['all']>[1]
 	return Promise.all([
@@ -302,8 +296,7 @@ function read(db: Db, ids: Ids, tables: typeof app | typeof isolationApp = app) 
 		db.all(tables.transactions.where({ organizationId: ids.workspace }).orderBy('id'), options),
 		db.all(tables.internalTransfers.where({ organizationId: ids.workspace }), options),
 		db.all(tables.files.where({ id: ids.file }), options),
-		db.all(tables.transactionAttachments.where({ fileId: ids.file }), options),
-		db.all(tables.fileParts.where({ fileId: ids.file }).orderBy('partIndex'), options)
+		db.all(tables.transactionAttachments.where({ fileId: ids.file }), options)
 	])
 }
 function expectGraph(
@@ -313,8 +306,7 @@ function expectGraph(
 	actorId = ownerId,
 	published = true
 ) {
-	const [workspaces, members, accounts, categories, transactions, transfers, files, links, parts] =
-		actual
+	const [workspaces, members, accounts, categories, transactions, transfers, files, links] = actual
 	expect(workspaces).toHaveLength(1)
 	expect(workspaces[0]).toMatchObject({
 		id: ids.workspace,
@@ -385,7 +377,6 @@ function expectGraph(
 	)
 	expect(files).toHaveLength(scenario.attachment ? 1 : 0)
 	expect(links).toHaveLength(scenario.attachment ? 1 : 0)
-	expect(parts).toHaveLength(scenario.attachment ? 2 : 0)
 	if (scenario.attachment) {
 		expect(files[0]).toMatchObject({
 			id: ids.file,
@@ -393,11 +384,7 @@ function expectGraph(
 			sizeBytes: bytes.length
 		})
 		expect(links[0]).toMatchObject({ fileId: ids.file, transactionId: ids.transactions[0] })
-		expect(parts.map((part) => [part.fileId, part.partIndex, part.sizeBytes])).toEqual([
-			[ids.file, 0, 2],
-			[ids.file, 1, 2]
-		])
-		expect(new Uint8Array(parts.flatMap((part) => [...(part.data ?? [])]))).toEqual(bytes)
+		expect(files[0]?.data).toEqual(bytes)
 	}
 }
 let original: Ids, originalContents: string
@@ -1431,19 +1418,14 @@ describe('browser replica separation', () => {
 						accountId,
 						fileName: 'second.bin',
 						mimeType: 'application/octet-stream',
-						sizeBytes: 4
+						sizeBytes: 4,
+						data: new Uint8Array([4, 0, 10, 255])
 					},
 					{ id: extra.file }
 				)
 				tx.insert(app.transactionAttachments, {
 					transactionId: extra.transaction,
 					fileId: extra.file
-				})
-				tx.insert(app.fileParts, {
-					fileId: extra.file,
-					partIndex: 0,
-					sizeBytes: 4,
-					data: new Uint8Array([4, 0, 10, 255])
 				})
 				tx.insert(
 					app.profiles,
@@ -1701,7 +1683,6 @@ describe('browser replica separation', () => {
 				identity
 			)
 			expect(noFiles.graph.files).toEqual([])
-			expect(noFiles.graph.parts).toEqual([])
 			const rootOnly = {
 				...payload,
 				records: payload.records.filter((row) => row.type === 'organizations'),
@@ -1712,7 +1693,7 @@ describe('browser replica separation', () => {
 			expect(empty.intent.plan.batches).toEqual([])
 			expect(empty.intent.plan.mappings).toHaveLength(1)
 		})
-		it('chunks original bytes at 256 KiB and rebuilds identical part IDs', async () => {
+		it('retains complete native bytes and rebuilds identical file IDs', async () => {
 			const file = payload.attachments[0]
 			if (!file) throw new Error('Missing source attachment')
 			const bytes = Uint8Array.from({ length: 256 * 1024 + 1 }, (_, index) => index % 256)
@@ -1745,9 +1726,9 @@ describe('browser replica separation', () => {
 			const mapped = first.intent.plan.mappings.find(
 				(row) => row.kind === 'record' && row.type === 'files' && row.sourceId === file.id
 			)
-			const parts = first.graph.parts.filter((part) => part.fileId === mapped?.destinationId)
-			expect(parts.map((part) => part.sizeBytes)).toEqual([256 * 1024, 1])
-			expect(new Uint8Array(parts.flatMap((part) => part.data))).toEqual(bytes)
+			const saved = first.graph.files.find((file) => file.id === mapped?.destinationId)
+			expect(saved?.sizeBytes).toBe(bytes.length)
+			expect(new Uint8Array(saved?.data ?? [])).toEqual(bytes)
 			expect(await recoverySample(retained, appId, identity, first.intent)).toEqual(first)
 		})
 		it('maps the same source UUID separately for different record types', async () => {
@@ -2326,20 +2307,14 @@ describe('browser replica separation', () => {
 				const file = await db.one(app.files.where({ id: sample.graph.source.file.id }), {
 					tier: 'remote'
 				})
-				const parts = await db.all(
-					app.fileParts.where({ fileId: sample.graph.source.file.id }).orderBy('partIndex'),
-					{ tier: 'remote' }
-				)
-				const bytes = new Uint8Array(sample.graph.source.file.sizeBytes)
-				for (const part of parts) {
-					if (!part.data) throw new Error('Missing retained bytes')
-					bytes.set(part.data, part.partIndex * 256 * 1024)
-				}
+				if (!file?.data) throw new Error('Missing retained bytes')
+				const bytes = new Uint8Array(file.data)
 				try {
 					const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
 						.map((byte) => byte.toString(16).padStart(2, '0'))
 						.join('')
-					return { file, hash, payload: api.parseArchivePayload(bytes) }
+					const { data: _data, ...metadata } = file
+					return { file: metadata, hash, payload: api.parseArchivePayload(bytes) }
 				} finally {
 					bytes.fill(0)
 				}
@@ -2869,18 +2844,13 @@ describe('browser replica separation', () => {
 				).toBe('complete')
 				const db = backend
 				if (!db) throw new Error('Missing corruption injector')
-				const part = await db.one(
-					isolationApp.fileParts
-						.where({ fileId: sample.graph.source.file.id })
-						.orderBy('partIndex'),
-					{ tier: 'remote' }
-				)
+				const part = await db.one(isolationApp.files.where({ id: sample.graph.source.file.id }), {
+					tier: 'remote'
+				})
 				if (!part?.data) throw new Error('Missing retained source bytes')
 				const corrupted = part.data.slice()
 				corrupted[0] = corrupted[0] === 0 ? 1 : 0
-				await db
-					.update(isolationApp.fileParts, part.id, { data: corrupted })
-					.wait({ tier: 'global' })
+				await db.update(isolationApp.files, part.id, { data: corrupted }).wait({ tier: 'global' })
 				const captured = await exportRestored(page, sample)
 				expect(captured.result).toMatchObject({
 					outcome: 'failed',
@@ -2978,8 +2948,8 @@ describe('browser replica separation', () => {
 					).toBe(false)
 					const second = await recoverySample(file, core.appId, identity)
 					expect(second.graph.files).toHaveLength(first.graph.files.length)
-					expect(second.graph.parts.map((part) => canonicalRecovery(part.data)).sort()).toEqual(
-						first.graph.parts.map((part) => canonicalRecovery(part.data)).sort()
+					expect(second.graph.files.map((file) => canonicalRecovery(file.data)).sort()).toEqual(
+						first.graph.files.map((file) => canonicalRecovery(file.data)).sort()
 					)
 					expect(second.intent.plan.mappings.some((row) => row.sourceId === document.id)).toBe(
 						false
@@ -3596,7 +3566,7 @@ describe('browser replica separation', () => {
 							api.recoveryQueries(sample.graph, sample.intent.operation.operationId),
 							'remote'
 						)
-						return api.canonicalRecovery(rows.slice(1, 13))
+						return api.canonicalRecovery(rows.slice(1, 12))
 					}, sample)
 					expect(actual).toBe(canonicalRecovery(financeGraphRows(sample.graph)))
 				} finally {
@@ -3702,12 +3672,6 @@ describe('browser replica separation', () => {
 					})
 				).toEqual([])
 				expect(
-					await reader.db.all(
-						isolationApp.fileParts.where({ fileId: sample.graph.source.file.id }),
-						{ tier: 'remote' }
-					)
-				).toEqual([])
-				expect(
 					await outsider.db.all(isolationApp.files.where({ id: sample.graph.source.file.id }), {
 						tier: 'remote'
 					})
@@ -3748,11 +3712,6 @@ describe('browser replica separation', () => {
 					expect(
 						await outsider.db.all(isolationApp.files.where({ id: target }), { tier: 'remote' })
 					).toEqual([])
-					expect(
-						await outsider.db.all(isolationApp.fileParts.where({ fileId: target }), {
-							tier: 'remote'
-						})
-					).toEqual([])
 					await (
 						await outsider.db.transaction((tx) => {
 							tx.update(isolationApp.restoreOperations, operationId, { status: 'active' })
@@ -3767,11 +3726,6 @@ describe('browser replica separation', () => {
 					expect(
 						await outsider.db.all(isolationApp.files.where({ id: target }), { tier: 'remote' })
 					).toEqual([])
-					expect(
-						await outsider.db.all(isolationApp.fileParts.where({ fileId: target }), {
-							tier: 'remote'
-						})
-					).toEqual([])
 				}
 
 				await reader.session.close()
@@ -3785,35 +3739,23 @@ describe('browser replica separation', () => {
 						.wait({ tier: 'global' })
 				}, membershipId)
 				const admin = await makeReader(readerStore)
-				expect(admin.identity).toBe(reader.identity)
-				expect(
-					await admin.db.all(isolationApp.files.where({ id: sample.graph.source.file.id }), {
-						tier: 'remote'
-					})
-				).toEqual([sample.graph.source.file])
-				expect(
-					await admin.db.all(
-						isolationApp.fileParts.where({ fileId: sample.graph.source.file.id }),
-						{ tier: 'remote' }
-					)
-				).toHaveLength(sample.graph.source.parts.length)
-				const firstPart = sample.graph.source.parts[0]
-				if (!firstPart) throw new Error('Missing original source part')
+				const source = await admin.db.one(
+					isolationApp.files.where({ id: sample.graph.source.file.id }),
+					{ tier: 'remote' }
+				)
+				expect(source).toMatchObject(sample.graph.source.file)
+				expect(source?.data?.byteLength).toBe(sample.graph.source.file.sizeBytes)
 				for (const write of [
 					() =>
-						admin.db.update(isolationApp.fileParts, firstPart.id, { data: new Uint8Array([9]) }),
-					() => admin.db.delete(isolationApp.files, sample.graph.source.file.id),
-					() =>
-						admin.db.insert(isolationApp.fileParts, {
-							fileId: sample.graph.source.file.id,
-							partIndex: sample.graph.source.parts.length,
-							sizeBytes: 1,
+						admin.db.update(isolationApp.files, sample.graph.source.file.id, {
 							data: new Uint8Array([9])
-						})
+						}),
+					() => admin.db.delete(isolationApp.files, sample.graph.source.file.id)
 				])
 					await expect(write().wait({ tier: 'global' })).rejects.toBeInstanceOf(
 						PersistedWriteRejectedError
 					)
+
 				await admin.db.all(
 					isolationApp.organizationMembers.where({ organizationId: sample.graph.workspace.id }),
 					{ tier: 'remote' }
@@ -3954,7 +3896,7 @@ describe('browser replica separation', () => {
 			}
 		}, 60_000)
 
-		it('retains a source spanning physical parts with exact UTF-8 contents', async () => {
+		it('retains a large native byte value with exact UTF-8 contents', async () => {
 			const transaction = payload.records.find((row) => row.type === 'transactions')
 			if (!transaction) throw new Error('Missing source transaction')
 			const expanded = {
@@ -3980,8 +3922,7 @@ describe('browser replica separation', () => {
 			try {
 				const identity = await openOwner(page, core.appId, core.url, true),
 					sample = await recoverySample(file, core.appId, identity)
-				expect(sample.graph.source.parts.length).toBeGreaterThan(1)
-				expect(sample.graph.source.parts.every((part) => part.sizeBytes <= 256 * 1024)).toBe(true)
+				expect(sample.graph.source.file.sizeBytes).toBeGreaterThan(256 * 1024)
 				await startOwnedSession(page, sample, core.url, 'new')
 				expect(
 					(
@@ -4230,18 +4171,15 @@ describe('browser replica separation', () => {
 						).toEqual([])
 					if (fault === 'source-conflict') {
 						const part = (
-							await observer.all(
-								isolationApp.fileParts
-									.where({ fileId: sample.graph.source.file.id })
-									.orderBy('partIndex'),
-								{ tier: 'remote' }
-							)
+							await observer.all(isolationApp.files.where({ id: sample.graph.source.file.id }), {
+								tier: 'remote'
+							})
 						)[0]
 						if (!part?.data) throw new Error('Missing original source bytes')
 						const corrupted = new Uint8Array(part.data)
 						corrupted[0] = (corrupted[0] ?? 0) ^ 1
 						await observer
-							.update(isolationApp.fileParts, part.id, { data: corrupted })
+							.update(isolationApp.files, part.id, { data: corrupted })
 							.wait({ tier: 'global' })
 					}
 
@@ -4378,15 +4316,11 @@ describe('browser replica separation', () => {
 					).toEqual([sample.graph.member])
 					const fileIds = sample.graph.files.map((file) => file.id)
 					expect(
-						await observer.all(
-							isolationApp.fileParts
-								.where({ fileId: { in: fileIds } })
-								.orderBy('fileId')
-								.orderBy('partIndex'),
-							{ tier: 'remote' }
-						)
+						await observer.all(isolationApp.files.where({ id: { in: fileIds } }).orderBy('id'), {
+							tier: 'remote'
+						})
 					).toEqual(
-						sample.graph.parts.map((part) => ({ ...part, data: new Uint8Array(part.data) }))
+						sample.graph.files.map((file) => ({ ...file, data: new Uint8Array(file.data) }))
 					)
 					const published = await page.evaluate(async () => {
 						const api = window.financeRestoreRecovery,
@@ -4401,7 +4335,7 @@ describe('browser replica separation', () => {
 							),
 							'remote'
 						)
-						return { rows: api.canonicalRecovery(snapshot.slice(1, 13)), members: snapshot[13] }
+						return { rows: api.canonicalRecovery(snapshot.slice(1, 12)), members: snapshot[12] }
 					})
 					expect(published).toEqual({
 						rows: canonicalRecovery(financeGraphRows(sample.graph)),
