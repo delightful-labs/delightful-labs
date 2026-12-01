@@ -23,17 +23,7 @@ function fixture(bind = true) {
 	let status: SessionStatus = 'ready'
 	const notifications: (() => void)[] = []
 	const unsubscribe = vi.fn()
-	let resolve = (): void => {
-		throw new Error('Deferred not initialized')
-	}
-	let reject = (_error: Error): void => {
-		throw new Error('Deferred not initialized')
-	}
-	const promise = new Promise<void>((done, fail) => {
-		resolve = done
-		reject = fail
-	})
-	const pending = { promise, resolve, reject }
+	const pending = Promise.withResolvers<void>()
 	const capability = {
 		readStatus: vi.fn(() => status),
 		subscribe: vi.fn((notify: () => void) => {

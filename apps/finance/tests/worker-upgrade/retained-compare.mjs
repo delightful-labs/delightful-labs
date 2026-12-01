@@ -17,7 +17,7 @@ await writeFile(keyFile, randomBytes(32), { mode: 0o600 })
 try {
 	for (const destination of destinations) {
 		const results = []
-		for (const version of ['alpha67', 'beta1']) {
+		for (const version of ['alpha67', 'beta7']) {
 			const work = join(scratch, destination + '-' + version)
 			const output = work + '.json'
 			try {

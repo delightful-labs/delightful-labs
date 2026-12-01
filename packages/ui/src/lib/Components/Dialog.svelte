@@ -15,6 +15,8 @@
 		open = $bindable(false),
 		id,
 		'aria-labelledby': labelledBy,
+		onclick,
+		ontouchend,
 		onbeforetoggle,
 		onclose,
 		ontoggle,
@@ -29,13 +31,27 @@
 		'closedBy' in HTMLDialogElement.prototype
 	function closeOnBackdrop(event: MouseEvent | TouchEvent) {
 		if (
-			!supportsClosedBy &&
-			attributes.closedby === 'any' &&
-			dialog?.open &&
-			event.target === dialog
+			supportsClosedBy ||
+			event.defaultPrevented ||
+			dialog?.getAttribute('closedby')?.toLowerCase() !== 'any' ||
+			!dialog?.open ||
+			event.target !== dialog
 		) {
-			dialog.close()
+			return
 		}
+		const point = 'changedTouches' in event ? event.changedTouches[0] : event
+		if (!point) return
+		const bounds = dialog.getBoundingClientRect()
+		if (
+			point.clientX >= bounds.left &&
+			point.clientX <= bounds.right &&
+			point.clientY >= bounds.top &&
+			point.clientY <= bounds.bottom
+		)
+			return
+		if (typeof dialog.requestClose === 'function') dialog.requestClose()
+		else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true })))
+			dialog.close()
 	}
 
 	$effect(() => {
@@ -59,8 +75,14 @@
 	id={dialogId}
 	aria-labelledby={labelledBy ?? headingId}
 	bind:this={dialog}
-	onclick={closeOnBackdrop}
-	ontouchend={closeOnBackdrop}
+	onclick={(event) => {
+		onclick?.(event)
+		closeOnBackdrop(event)
+	}}
+	ontouchend={(event) => {
+		ontouchend?.(event)
+		closeOnBackdrop(event)
+	}}
 	onbeforetoggle={(event) => {
 		// Native closure restores focus before queued close/toggle events arrive.
 		// Synchronize now so an immediate activation can reopen the dialog.

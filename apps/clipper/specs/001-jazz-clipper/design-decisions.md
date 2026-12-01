@@ -96,13 +96,32 @@ Tag keys use trimmed Unicode NFC text plus versioned Unicode default case foldin
 
 ## Positions and progress
 
-Save the first visible reading text position using its representation, normalized code-point position and quote/context, with viewport offset as a secondary aid. Debounce updates by one second and flush on reader departure where the runtime permits; do not rely only on unload. Opening waits for the local saved representation and applies the latest available position once. Later remote updates never scroll an open article.
+**Owner decision (2026-11-30):** Keep one saved reading position per Document.
+This supersedes the earlier furthest-ever progress requirement and all
+collection-based progress/resume reconciliation. The working branch implements
+this decision; qualification is recorded in the [cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md).
 
-Per-device observations use causal knowledge, interaction time and deterministic operation ID to resolve available positions; device clock skew is a known limitation, not a claim of globally exact wall-clock ordering. An unsynced local observation is not discarded just because a remote value arrived later.
+Save the first visible reading text position using its normalized code-point
+offset and quote/context. Display progress from that same measurement as a
+fraction of readable text length, bounded to 0–1; end-of-content is 1. Initialize
+progress to 0 and the resume anchor to null. Save the native scalar progress and
+one native JSON resume anchor together through the existing transaction owner.
+They describe the same current position, not independently selected outcomes.
+Reading backward replaces both; reading to 80% and then saving at 20% means
+20% displayed progress and resumption at 20%.
 
-Display progress as the furthest observed reading position divided by the saved representation's readable text length, clamped to 0–100%; end-of-content reaches 100%. This measures position reached, not verified comprehension, reading time or a separate completed state. Last location may move backward while progress remains furthest reached. Every Document has required progress initialized to 0, including zero-length/link-only entries; progress is never undefined. The Document owns its resume position, whose locator references the attachment representation. Restore by verified locator/context first; if no reliable match exists, open at the beginning without overwriting the saved evidence until a new user interaction.
+Use native Jazz conflict resolution for saves from different devices. Do not
+retain observation sets, per-device position rows, historical maxima, or custom
+interaction-time/operation-ID winner selection. No rounding, string codec or SDK
+float-array workaround is needed for the scalar. Clipper data may be reset;
+no backfill or old-client compatibility is required.
 
-The deferred [reading-progress cleanup plan](data-model.md#reading-progress-cleanup-plan-implementation-deferred) centralizes initialization, updates, reconciliation and projection under the Document/reader owner. It removes consumer defaults and repeated progress-map lookups; this documentation does not implement that refactor.
+Keep the one-second save debounce, local/offline persistence and final departure
+measurement. Opening restores the available saved anchor once; later remote
+updates never scroll an open article. Restore by verified locator/context; if
+there is no reliable match, start at the beginning without overwriting saved
+state until a new user interaction. The [implementation and acceptance plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30)
+owns the remaining cleanup.
 
 ## Highlight deletion and article deletion
 

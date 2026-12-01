@@ -1,12 +1,13 @@
+import { CLIPPER_ENVIRONMENT } from '../contracts/account.js'
 import { createJazzAuthHandlers } from 'delightful-local-first/backend/jazz/auth'
 import { configuredAuth } from './auth/handler.js'
 import { extensionOrigin } from '../../../../../tooling/extension-identity.js'
-import { createJazz, memory, perBranch, remote, sqlite, vercel } from 'jazz-tools/backend'
+import { createJazz, memory, perBranch, remote, files, sqlite, vercel } from 'jazz-tools/backend'
 import { app } from '../backend/jazz/jazz.generated.js'
 import permissions from '../backend/jazz/jazz.permissions.json' with { type: 'json' }
 
 // Jazz owns lazy acquisition, schema publication, sockets, and core lifecycle.
-// The local alpha.60 store has a separate path from the previous SDK's data.
+// Fresh native schema: old clients and stored Clipper data are intentionally reset.
 const store = process.env.VERCEL
 	? vercel({
 			region: 'iad1',
@@ -15,7 +16,9 @@ const store = process.env.VERCEL
 			blobs: 'sqlite',
 			idleMs: 60_000,
 			namespace: ({ environment, branch }) =>
-				environment === 'production' ? 'production' : perBranch(branch)
+				environment === 'production'
+					? `production-${CLIPPER_ENVIRONMENT}`
+					: perBranch(`${CLIPPER_ENVIRONMENT}-${branch}`)
 		})
 	: process.env.CLIPPER_TEST === 'true' && process.env.CLIPPER_TEST_CORE_URL
 		? remote({
@@ -25,7 +28,7 @@ const store = process.env.VERCEL
 			})
 		: process.env.CLIPPER_EPHEMERAL_JAZZ === 'true' || process.env.VITEST
 			? memory()
-			: sqlite({ path: '.jazz/alpha60/clipper.sqlite' })
+			: sqlite({ path: `.jazz/${CLIPPER_ENVIRONMENT}/clipper.sqlite`, blobs: files() })
 
 // Production admission must not trust caller-controlled forwarding headers.
 const publicUrl = process.env.VERCEL

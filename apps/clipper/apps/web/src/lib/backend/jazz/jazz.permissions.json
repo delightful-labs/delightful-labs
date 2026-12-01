@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "d0ce244a9ee3654f6eb35ad619f8869fc88ebe12976b2882fd9b27b5470a5d29"
+    "sha256": "a942dca909d5fc7f23683badcf9785538db0f785bc93706b84a9100a16582a92"
   },
   "tables": {
     "articleImages": {
@@ -125,6 +125,35 @@
       },
       "delete": "false"
     },
+    "documentTags": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists libraries(id = this.libraryId, ownerId = session.user)",
+              "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+            ]
+          },
+          "exists tags(id = this.tagId, libraryId = this.libraryId)"
+        ]
+      },
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": {
+          "allOf": [
+            {
+              "allOf": [
+                "exists libraries(id = this.libraryId, ownerId = session.user)",
+                "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+              ]
+            },
+            "exists tags(id = this.tagId, libraryId = this.libraryId)"
+          ]
+        }
+      },
+      "delete": "false"
+    },
     "highlightAnchors": {
       "read": "exists highlights(id = this.highlightId, libraryId = session.user)",
       "insert": "exists highlights(id = this.highlightId, libraryId = session.user)",
@@ -155,10 +184,34 @@
     "libraries": {
       "read": "ownerId = session.user",
       "insert": {
-        "allOf": ["id = session.user", "ownerId = session.user", "bootstrapVersion = '1'"]
+        "allOf": [
+          { "allOf": ["id = session.user", "ownerId = session.user", "bootstrapVersion = '1'"] },
+          {
+            "allOf": [
+              "readerSize >= 16",
+              "readerSize <= 32",
+              "readerSpacing >= 1.3",
+              "readerSpacing <= 2.0",
+              "readerWidth >= 40",
+              "readerWidth <= 100"
+            ]
+          }
+        ]
       },
       "update": {
-        "allOf": ["id = session.user", "ownerId = session.user", "bootstrapVersion = '1'"]
+        "allOf": [
+          { "allOf": ["id = session.user", "ownerId = session.user", "bootstrapVersion = '1'"] },
+          {
+            "allOf": [
+              "readerSize >= 16",
+              "readerSize <= 32",
+              "readerSpacing >= 1.3",
+              "readerSpacing <= 2.0",
+              "readerWidth >= 40",
+              "readerWidth <= 100"
+            ]
+          }
+        ]
       },
       "delete": "false"
     },
@@ -167,28 +220,8 @@
       "insert": {
         "allOf": [
           "exists libraries(id = this.libraryId, ownerId = session.user)",
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  "status = 'trashed'",
-                  {
-                    "anyOf": [
-                      "previousStatus = 'inbox'",
-                      "previousStatus = 'later'",
-                      "previousStatus = 'archive'"
-                    ]
-                  }
-                ]
-              },
-              {
-                "allOf": [
-                  { "anyOf": ["status = 'inbox'", "status = 'later'", "status = 'archive'"] },
-                  "previousStatus = null"
-                ]
-              }
-            ]
-          },
+          "readingProgress >= 0.0",
+          "readingProgress <= 1.0",
           {
             "anyOf": [
               "attachmentId = null",
@@ -202,28 +235,8 @@
         "new": {
           "allOf": [
             "exists libraries(id = this.libraryId, ownerId = session.user)",
-            {
-              "anyOf": [
-                {
-                  "allOf": [
-                    "status = 'trashed'",
-                    {
-                      "anyOf": [
-                        "previousStatus = 'inbox'",
-                        "previousStatus = 'later'",
-                        "previousStatus = 'archive'"
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "allOf": [
-                    { "anyOf": ["status = 'inbox'", "status = 'later'", "status = 'archive'"] },
-                    "previousStatus = null"
-                  ]
-                }
-              ]
-            },
+            "readingProgress >= 0.0",
+            "readingProgress <= 1.0",
             {
               "anyOf": [
                 "attachmentId = null",
@@ -233,17 +246,6 @@
           ]
         }
       },
-      "delete": "false"
-    },
-    "noteRevisions": {
-      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "insert": {
-        "allOf": [
-          "exists libraries(id = this.libraryId, ownerId = session.user)",
-          "exists notes(id = this.noteId, libraryId = this.libraryId)"
-        ]
-      },
-      "update": "false",
       "delete": "false"
     },
     "notes": {
@@ -297,59 +299,9 @@
         ]
       }
     },
-    "organizationOperations": {
-      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "insert": {
-        "allOf": [
-          {
-            "allOf": [
-              "exists libraries(id = this.libraryId, ownerId = session.user)",
-              "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
-            ]
-          },
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  "field = 'status'",
-                  { "anyOf": ["value = 'inbox'", "value = 'later'", "value = 'archive'"] }
-                ]
-              },
-              {
-                "allOf": [
-                  { "anyOf": ["field = 'favorite'", "field = 'trashed'"] },
-                  { "anyOf": ["value = 'true'", "value = 'false'"] }
-                ]
-              }
-            ]
-          }
-        ]
-      },
-      "update": "false",
-      "delete": "false"
-    },
     "publications": {
       "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "insert": "false",
-      "update": "false",
-      "delete": "false"
-    },
-    "readerOperations": {
-      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "insert": {
-        "allOf": [
-          "exists libraries(id = this.libraryId, ownerId = session.user)",
-          {
-            "anyOf": [
-              "field = 'theme'",
-              "field = 'font'",
-              "field = 'size'",
-              "field = 'spacing'",
-              "field = 'width'"
-            ]
-          }
-        ]
-      },
       "update": "false",
       "delete": "false"
     },
@@ -388,15 +340,10 @@
       "update": "false",
       "delete": "false"
     },
-    "tagOperations": {
+    "tags": {
       "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "insert": {
-        "allOf": [
-          "exists libraries(id = this.libraryId, ownerId = session.user)",
-          "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
-        ]
-      },
-      "update": "false",
+      "insert": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "update": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "delete": "false"
     }
   }

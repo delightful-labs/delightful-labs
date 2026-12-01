@@ -19,14 +19,6 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-function deferred() {
-	let release = () => {}
-	const promise = new Promise<void>((resolve) => {
-		release = resolve
-	})
-	return { promise, release }
-}
-
 function linkRequest(
 	requestId: string,
 	db: InternalTransferLinkInput['db'],
@@ -41,8 +33,7 @@ function linkRequest(
 			organizationId,
 			identityId,
 			expenseTransactionId,
-			incomeTransactionId,
-			trackWrite: vi.fn()
+			incomeTransactionId
 		},
 		recipient: { send: (event) => responses.push(event) }
 	}
@@ -64,7 +55,6 @@ function deleteRequest(
 			transferId: '77777777-7777-4777-8777-777777777777',
 			expenseTransactionId,
 			incomeTransactionId,
-			trackWrite: vi.fn(),
 			choice: { kind: 'both' }
 		},
 		recipient: { send: (event) => responses.push(event) }
@@ -88,7 +78,6 @@ function deletionDatabase(read: () => Promise<null>) {
 	const one = vi.fn(async () => read())
 	const all = vi.fn(async () => [])
 	const transaction = vi.fn<InternalTransferDeleteInput['db']['transaction']>(async () => ({
-		txId: Promise.resolve('delete-write'),
 		wait: vi.fn(async () => {})
 	}))
 	const db = { one, all, transaction } satisfies InternalTransferDeleteInput['db']
@@ -97,7 +86,7 @@ function deletionDatabase(read: () => Promise<null>) {
 
 describe('internal transfer mutation owner', () => {
 	it('dispatches and serializes deletion through the workspace owner', async () => {
-		const firstRead = deferred()
+		const firstRead = Promise.withResolvers<void>()
 		const firstDb = deletionDatabase(async () => {
 			await firstRead.promise
 			return null
@@ -113,7 +102,7 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: deleteRequest('delete-first', firstDb.db, firstResponses)
 		})
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'deleting' } }))
+		await vi.waitFor(() => expect(firstDb.one).toHaveBeenCalled())
 		actor.send({
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('link-second', secondDb.db, secondResponses)
@@ -122,8 +111,8 @@ describe('internal transfer mutation owner', () => {
 		expect(firstDb.beginTransaction).not.toHaveBeenCalled()
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
-		firstRead.release()
-		await waitFor(actor, () => secondDb.beginTransaction.mock.calls.length === 1)
+		firstRead.resolve()
+		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
 		expect(firstResponses[0]?.result).toEqual({
@@ -137,7 +126,7 @@ describe('internal transfer mutation owner', () => {
 	})
 
 	it('serializes workspace mutations and returns each result to its requester', async () => {
-		const firstRead = deferred()
+		const firstRead = Promise.withResolvers<void>()
 		const firstDb = database(async () => {
 			await firstRead.promise
 			return null
@@ -153,7 +142,7 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('first', firstDb.db, firstResponses)
 		})
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'linking' } }))
+		await vi.waitFor(() => expect(firstDb.beginTransaction).toHaveBeenCalledOnce())
 		actor.send({
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('second', secondDb.db, secondResponses)
@@ -162,8 +151,8 @@ describe('internal transfer mutation owner', () => {
 		expect(firstDb.beginTransaction).toHaveBeenCalledOnce()
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
-		firstRead.release()
-		await waitFor(actor, () => secondDb.beginTransaction.mock.calls.length === 1)
+		firstRead.resolve()
+		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
 		expect(firstResponses).toEqual([
@@ -208,7 +197,7 @@ describe('internal transfer mutation owner', () => {
 	})
 
 	it('waits for an active mutation to drain before shutting down', async () => {
-		const read = deferred()
+		const read = Promise.withResolvers<void>()
 		const db = database(async () => {
 			await read.promise
 			return null
@@ -231,14 +220,14 @@ describe('internal transfer mutation owner', () => {
 			type: 'REQUEST_TRANSFER_MUTATION',
 			request: linkRequest('shutdown', db.db, responses)
 		})
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'linking' } }))
+		await vi.waitFor(() => expect(db.beginTransaction).toHaveBeenCalledOnce())
 		actor.send({ type: 'SHUTDOWN' })
 
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(responses).toHaveLength(0)
 
-		read.release()
-		await waitFor(parent, (snapshot) => snapshot.children.owner?.getSnapshot().status === 'done')
+		read.resolve()
+		await vi.waitFor(() => expect(actor.getSnapshot().status).toBe('done'))
 		expect(responses).toEqual([
 			{
 				type: 'TRANSFER_MUTATION_RESULT',

@@ -1,7 +1,8 @@
 import { schema as s } from 'jazz-tools'
-import { appAccountSchema } from '../validation/accounts.js'
+import { accountGrantAccessSchema, appAccountSchema } from '../validation/accounts.js'
 
 const accountTypes = appAccountSchema.shape.kind.enum
+const grantAccess = accountGrantAccessSchema.enum
 
 export const accountsSchema = {
 	accounts: s.table(
@@ -23,7 +24,7 @@ export const accountsSchema = {
 			organizationId: s.uuid(),
 			userId: s.uuid(),
 			accountId: s.uuid(),
-			access: s.enum('read', 'write'),
+			access: s.enum(grantAccess.read, grantAccess.write),
 			canDelete: s.boolean()
 		},
 		{

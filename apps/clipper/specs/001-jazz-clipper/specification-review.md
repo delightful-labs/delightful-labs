@@ -1,7 +1,7 @@
 # MVP specification completion review
 
 **Original review**: 2026-11-02 · **Implementation pointer updated**: 2026-11-04
-**Result**: Product specification complete for the approved reduced scope. The subsequent investigation and implementation have delivered the foundation, web capture/reader/offline shell and Chromium direct clipper. The [handoff](implementation-handoff.md) and [tasks](tasks.md) are authoritative for current evidence; this original review is not a live completion checklist. Full runtime/release qualification is not complete.
+**Result**: Product specification complete for the approved reduced scope. The subsequent investigation and implementation have delivered the foundation, web capture/reader/offline shell and Chromium direct clipper. The [handoff](../../../../docs/architecture/clipper/implementation-handoff.md) and [tasks](tasks.md) are authoritative for current evidence; this original review is not a live completion checklist. Full runtime/release qualification is not complete.
 
 ## Requirement disposition
 

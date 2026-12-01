@@ -100,6 +100,41 @@ describe('canonical transaction normalization', () => {
 		})
 		expect(result).toMatchObject({ kind: 'expense', paymentMethod: 'check' })
 	})
+	it.each([{ kind: 'new' }, { kind: 'existing', id: '55555555-5555-4555-8555-555555555555' }])(
+		'accepts complete Check metadata for a $kind Check',
+		(check) => {
+			const metadata = {
+				checkNumber: '  123  ',
+				checkDate: '2028-02-29',
+				payerName: 'Payer',
+				bankName: '',
+				memoOnCheck: '  Keep this spacing  '
+			}
+			expect(
+				appTransactionSchema.parse({
+					...base,
+					kind: 'expense',
+					source: { source: 'manual' },
+					paymentMethod: 'check',
+					check: { ...check, values: metadata }
+				})
+			).toMatchObject({ check: { ...check, values: { ...metadata, checkNumber: '123' } } })
+		}
+	)
+	it.each([{ organizationId: account.organizationId }, { payerName: null }])(
+		'rejects invalid inline Check metadata %j',
+		(patch) => {
+			expect(
+				appTransactionSchema.safeParse({
+					...base,
+					kind: 'expense',
+					source: { source: 'manual' },
+					paymentMethod: 'check',
+					check: { kind: 'new', values: { checkNumber: '123', checkDate: '2028-02-29', ...patch } }
+				}).success
+			).toBe(false)
+		}
+	)
 	it.each([
 		{ paymentMethod: 'check' },
 		{ paymentMethod: 'cash', checkId: '55555555-5555-4555-8555-555555555555' },

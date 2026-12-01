@@ -51,15 +51,6 @@ function profile(
 ): ArchiveProfileValidator {
 	return { id: 'vector.notes', version: 1, validate }
 }
-function deferred<T>() {
-	let resolve: (value: T) => void = () => {
-		throw new Error('Not initialized')
-	}
-	const promise = new Promise<T>((done) => {
-		resolve = done
-	})
-	return { promise, resolve }
-}
 
 describe('inspection scope and profile validation', () => {
 	it('reports generic integrity separately, with private releasable metadata and no record values', async () => {
@@ -300,7 +291,7 @@ describe('inspection lifecycle', () => {
 		if (acquired) expect(() => acquired.readSummary()).toThrow()
 	})
 	it('aborts a pending file read and drains/clears bytes from a late provider', async () => {
-		const gate = deferred<Uint8Array>(),
+		const gate = Promise.withResolvers<Uint8Array>(),
 			owned = plain()
 		let signal: AbortSignal | undefined
 		const request = prepareArchiveInspection({
@@ -322,7 +313,7 @@ describe('inspection lifecycle', () => {
 		expect(owned.every((byte) => byte === 0)).toBe(true)
 	})
 	it('reports repeated release once and drains the aborted source before failing', async () => {
-		const gate = deferred<Uint8Array>()
+		const gate = Promise.withResolvers<Uint8Array>()
 		const owned = plain()
 		let signal: AbortSignal | undefined
 		let revocations = 0
@@ -352,7 +343,7 @@ describe('inspection lifecycle', () => {
 		expect(owned.every((byte) => byte === 0)).toBe(true)
 	})
 	it('drains an issued envelope digest after inspection request release', async () => {
-		const gate = deferred<ArrayBuffer>()
+		const gate = Promise.withResolvers<ArrayBuffer>()
 		const request = prepareArchiveInspection({ source: source() })
 		const native = vi.spyOn(crypto.subtle, 'digest').mockReturnValueOnce(gate.promise)
 		const actor = createActor(createArchiveInspectionMachine(), { input: { request } })
@@ -373,7 +364,7 @@ describe('inspection lifecycle', () => {
 		}
 	})
 	it('cancels a pending password source without starting cryptography', async () => {
-		const gate = deferred<string>()
+		const gate = Promise.withResolvers<string>()
 		let signal: AbortSignal | undefined
 		const request = prepareArchiveInspection({
 			source: source(encrypted()),
@@ -424,7 +415,7 @@ describe('inspection lifecycle', () => {
 	it.each(['release-and-stop', 'stop'])(
 		'clears a late source after abrupt %s',
 		async (teardown) => {
-			const gate = deferred<Uint8Array>(),
+			const gate = Promise.withResolvers<Uint8Array>(),
 				owned = plain()
 			const read = vi.fn(() => gate.promise)
 			const request = prepareArchiveInspection({ source: { read } })

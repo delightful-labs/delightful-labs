@@ -36,6 +36,10 @@ and domain behavior in the app.
 
 ## Project context
 
+Technical designs, SDK investigations and migration evidence live in the
+[architecture index](docs/architecture/README.md). Keep app-specific business
+requirements with the apps; dated records do not override current shared guidance.
+
 - Website: [apps/website/AGENTS.md](apps/website/AGENTS.md), owner-controlled
   typography/content and its local feature selector.
 - Finance: [apps/finance/AGENTS.md](apps/finance/AGENTS.md), its constitution,

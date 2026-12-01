@@ -34,13 +34,11 @@ export type FinanceRestoreGraph = {
 	transactionTags: RowOf<typeof app.transactionTags>[]
 	batches: RowOf<typeof app.transactionBatches>[]
 	templates: RowOf<typeof app.batchTemplates>[]
-	files: RowOf<typeof app.files>[]
+	files: (Omit<RowOf<typeof app.files>, 'data'> & { data: number[] })[]
 	links: RowOf<typeof app.transactionAttachments>[]
-	parts: { id: string; fileId: string; partIndex: number; sizeBytes: number; data: number[] }[]
 	member: RowOf<typeof app.organizationMembers>
 	source: {
-		file: RowOf<typeof app.files>
-		parts: Omit<RowOf<typeof app.fileParts>, 'data'>[]
+		file: Omit<RowOf<typeof app.files>, 'data'>
 	}
 }
 export type FinanceRestorePlan = { graph: FinanceRestoreGraph; intent: RestoreJournalIntent }
@@ -84,8 +82,7 @@ export const financeGraphRows = (graph: FinanceRestoreGraph) => [
 	graph.transactionTags,
 	graph.transfers,
 	graph.files,
-	graph.links,
-	graph.parts
+	graph.links
 ]
 type Decoded = ReturnType<typeof decodeFinanceBackup>
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
@@ -147,10 +144,6 @@ export function prepareFinanceRestorePlan(
 	return request
 }
 const key = (kind: string, type: string, id: string) => JSON.stringify([kind, type, id])
-const partKey = (id: string, index: number) => key('part', id, String(index))
-export const restorePartBytes = 256 * 1024
-const partBytes = restorePartBytes
-const sourceIdentity = (archiveId: string) => 'payload/' + archiveId
 type Source = { payload: ArchivePayload; sourceSize: number; payloadSha256: string }
 type IdentitySource = { kind: 'record' | 'attachment'; type: string; sourceId: string }
 type IdentityIndex = { sources: IdentitySource[]; physicalNames: string[] }
@@ -179,7 +172,7 @@ function savedIntentMatches(
 			canonicalRecovery(previous.archive.source) === canonicalRecovery(payload.source))
 	)
 }
-function indexIdentities({ payload, sourceSize }: Source, decoded: Decoded): IdentityIndex {
+function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 	const attachments = financialAttachments(payload, decoded)
 	return {
 		sources: [
@@ -194,18 +187,7 @@ function indexIdentities({ payload, sourceSize }: Source, decoded: Decoded): Ide
 				sourceId: file.id
 			}))
 		].sort((a, b) => compare(key(a.kind, a.type, a.sourceId), key(b.kind, b.type, b.sourceId))),
-		physicalNames: [
-			'owner-membership',
-			'source-payload',
-			...Array.from({ length: Math.ceil(sourceSize / partBytes) }, (_, index) =>
-				partKey(sourceIdentity(payload.archiveId), index)
-			),
-			...attachments.flatMap((file) =>
-				Array.from({ length: Math.ceil(file.sizeBytes / partBytes) }, (_, index) =>
-					partKey(file.id, index)
-				)
-			)
-		]
+		physicalNames: ['owner-membership', 'source-payload']
 	}
 }
 function savedMappingsMatch(
@@ -291,8 +273,7 @@ function project(
 	}
 	const root = required(rows.organizations[0])
 	const workspaceId = mapped('organizations', root.id)
-	const sourceId = sourceIdentity(payload.archiveId),
-		sourceFileId = physical('source-payload')
+	const sourceFileId = physical('source-payload')
 	const graph: FinanceRestoreGraph = {
 		source: {
 			file: {
@@ -303,13 +284,7 @@ function project(
 				fileName: 'source-' + payload.archiveId + '.json',
 				mimeType: 'application/json',
 				sizeBytes: sourceSize
-			},
-			parts: Array.from({ length: Math.ceil(sourceSize / partBytes) }, (_, index) => ({
-				id: physical(partKey(sourceId, index)),
-				fileId: sourceFileId,
-				partIndex: index,
-				sizeBytes: Math.min(partBytes, sourceSize - index * partBytes)
-			}))
+			}
 		},
 		workspace: { ...business(root), id: workspaceId, ownerId: binding.identityId },
 		accounts: ordered(
@@ -397,7 +372,11 @@ function project(
 				id: mapped('files', row.id),
 				transactionId: mapped('transactions', row.transactionId),
 				organizationId: optional('organizations', row.organizationId),
-				accountId: optional('accounts', row.accountId)
+				accountId: optional('accounts', row.accountId),
+				data: Array.from(
+					atob(required(payload.attachments.find((file) => file.id === row.id)).data),
+					(char) => char.charCodeAt(0)
+				)
 			}))
 		),
 		links: ordered(
@@ -408,18 +387,6 @@ function project(
 				fileId: mapped('files', row.fileId)
 			}))
 		),
-		parts: financialAttachments(payload, rows)
-			.flatMap((file) => {
-				const raw = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
-				return Array.from({ length: Math.ceil(raw.length / partBytes) }, (_, index) => ({
-					id: physical(partKey(file.id, index)),
-					fileId: mapped('files', file.id),
-					partIndex: index,
-					sizeBytes: Math.min(partBytes, raw.length - index * partBytes),
-					data: [...raw.subarray(index * partBytes, (index + 1) * partBytes)]
-				}))
-			})
-			.sort((a, b) => compare(a.fileId, b.fileId) || a.partIndex - b.partIndex),
 		member: {
 			id: physical('owner-membership'),
 			organizationId: workspaceId,
@@ -442,9 +409,7 @@ function identitiesAreUnique(
 	const destinations = [
 		...mappings.map((row) => row.destinationId),
 		graph.member.id,
-		graph.source.file.id,
-		...graph.parts.map((row) => row.id),
-		...graph.source.parts.map((row) => row.id)
+		graph.source.file.id
 	]
 	return (
 		new Set(destinations).size === destinations.length &&
@@ -616,7 +581,7 @@ const actors = {
 					'financeRestoreGraph',
 					project(input.source.read(), input.decoded.read(), input.ids, input.binding),
 					(graph) => {
-						for (const part of graph.parts) part.data.fill(0)
+						for (const file of graph.files) file.data.fill(0)
 					}
 				)
 			)

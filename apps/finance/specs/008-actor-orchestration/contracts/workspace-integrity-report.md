@@ -6,7 +6,7 @@ are in `src/lib/workspace-integrity-contract.ts`; the resource owner is
 
 ## Local-first capability boundary
 
-[013](../../013-local-first-startup/spec.md), FR-004/006, makes attribution repair independent of
+[013](../../../../../docs/architecture/finance-runtime/spec.md), FR-004/006, makes attribution repair independent of
 ordinary local usability. Integrity reports describe repair progress and settlement, not finance
 or bank authorization. Readiness uses the current initialized session, selected workspace,
 organization membership and credential-management role to accept explicit Sync Now commands. The

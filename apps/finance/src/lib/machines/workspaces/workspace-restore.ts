@@ -39,7 +39,6 @@ import {
 	canonicalRecovery,
 	digestRecovery,
 	financeGraphRows,
-	restorePartBytes,
 	type FinanceRestoreGraph,
 	type FinanceRestorePlan,
 	type FinanceRestorePlanRequest
@@ -652,7 +651,6 @@ export function createFinanceRestoreSession<
 type RecoveryInput = RestoreDestinationInput<Transaction<'mergeable'>>
 export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string) {
 	const workspaceId = graph.workspace.id,
-		files = graph.files.map((file) => file.id),
 		transactions = graph.transactions.map((row) => row.id)
 	return {
 		operation: app.restoreOperations.where({ id: operationId }),
@@ -667,12 +665,7 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		transfers: app.internalTransfers.where({ organizationId: workspaceId }).orderBy('id'),
 		files: app.files.where({ transactionId: { in: transactions } }).orderBy('id'),
 		links: app.transactionAttachments.where({ transactionId: { in: transactions } }).orderBy('id'),
-		parts: app.fileParts
-			.where({ fileId: { in: files } })
-			.orderBy('fileId')
-			.orderBy('partIndex'),
 		source: app.files.where({ id: graph.source.file.id }),
-		sourceParts: app.fileParts.where({ fileId: graph.source.file.id }).orderBy('partIndex'),
 		members: app.organizationMembers.where({ organizationId: workspaceId }).orderBy('id')
 	}
 }
@@ -694,10 +687,8 @@ export function readRecovery(
 		db.all(queries.transfers, { tier }),
 		db.all(queries.files, { tier }),
 		db.all(queries.links, { tier }),
-		db.all(queries.parts, { tier }),
 		db.all(queries.members, { tier }),
-		db.all(queries.source, { tier }),
-		db.all(queries.sourceParts, { tier })
+		db.all(queries.source, { tier })
 	])
 }
 type RecoveryObservation = Awaited<ReturnType<typeof readRecovery>>
@@ -731,21 +722,9 @@ function stageRecovery(
 			{ id: intent.operation.operationId }
 		)
 		const { id: sourceFileId, ...source } = graph.source.file
-		tx.insert(app.files, source, { id: sourceFileId })
 		const bytes = archive.copyPayloadBytes()
 		try {
-			for (const { id, ...part } of graph.source.parts)
-				tx.insert(
-					app.fileParts,
-					{
-						...part,
-						data: bytes.slice(
-							part.partIndex * restorePartBytes,
-							part.partIndex * restorePartBytes + part.sizeBytes
-						)
-					},
-					{ id }
-				)
+			tx.insert(app.files, { ...source, data: bytes }, { id: sourceFileId })
 		} finally {
 			bytes.fill(0)
 		}
@@ -805,10 +784,9 @@ function stageRecovery(
 			},
 			{ id }
 		)
-	for (const { id, ...row } of graph.files) tx.insert(app.files, row, { id })
+	for (const { id, data, ...row } of graph.files)
+		tx.insert(app.files, { ...row, data: new Uint8Array(data) }, { id })
 	for (const { id, ...row } of graph.links) tx.insert(app.transactionAttachments, row, { id })
-	for (const { id, data, ...row } of graph.parts)
-		tx.insert(app.fileParts, { ...row, data: new Uint8Array(data) }, { id })
 }
 /** Native Finance destination; DLF owns the journal, lock and transaction lifetime. */
 export function createFinanceRestoreAdapter(
@@ -850,18 +828,21 @@ export function createFinanceRestoreAdapter(
 		return canonicalRecovery(rest) === canonicalRecovery(control)
 	}
 	const sourceDigests = new WeakMap<RecoveryObservation, string>()
-	const sourceLayout = (observed: RecoveryObservation | undefined) =>
-		observed !== undefined &&
-		canonicalRecovery(observed[14]) === canonicalRecovery([graph.source.file]) &&
-		canonicalRecovery(observed[15].map(({ data: _data, ...part }) => part)) ===
-			canonicalRecovery(graph.source.parts) &&
-		observed[15].every((part) => part.data?.byteLength === part.sizeBytes)
+	const sourceLayout = (observed: RecoveryObservation | undefined) => {
+		const source = observed?.[13][0]
+		if (!source || observed?.[13].length !== 1) return false
+		const { data, ...metadata } = source
+		return (
+			canonicalRecovery(metadata) === canonicalRecovery(graph.source.file) &&
+			data?.byteLength === graph.source.file.sizeBytes
+		)
+	}
 	const matchesGraph = (observed: RecoveryObservation) =>
-		canonicalRecovery(observed.slice(1, 13)) === canonicalRecovery(expectedRows) &&
+		canonicalRecovery(observed.slice(1, 12)) === canonicalRecovery(expectedRows) &&
 		sourceLayout(observed) &&
 		sourceDigests.get(observed) === intent.archive.payloadSha256
 	const noFinancialRows = (observed: RecoveryObservation) =>
-		observed.slice(1, 13).every((rows) => rows.length === 0)
+		observed.slice(1, 12).every((rows) => rows.length === 0)
 	const presence = (
 		observed: RecoveryObservation,
 		input: RecoveryInput
@@ -881,10 +862,10 @@ export function createFinanceRestoreAdapter(
 			if (!matchesGraph(observed)) return 'conflict'
 			if (
 				phase === 'active' &&
-				canonicalRecovery(observed[13]) === canonicalRecovery([graph.member])
+				canonicalRecovery(observed[12]) === canonicalRecovery([graph.member])
 			)
 				return 'match'
-			return phase === 'incomplete' && observed[13].length === 0 ? 'missingOrHidden' : 'conflict'
+			return phase === 'incomplete' && observed[12].length === 0 ? 'missingOrHidden' : 'conflict'
 		}
 		return matchesGraph(observed)
 			? 'match'
@@ -942,12 +923,10 @@ export function createFinanceRestoreAdapter(
 			run: async ({ input: { handle } }) => {
 				const observed = observations.get(handle)
 				if (!observed) throw new Error('Missing source snapshot')
-				const bytes = new Uint8Array(graph.source.file.sizeBytes)
+				const source = observed[13][0]?.data
+				if (!source) throw new Error('Missing source bytes')
+				const bytes = new Uint8Array(source)
 				try {
-					for (const part of observed[15]) {
-						if (!part.data) throw new Error('Missing source bytes')
-						bytes.set(part.data, part.partIndex * restorePartBytes)
-					}
 					const digest = await crypto.subtle.digest('SHA-256', bytes)
 					if (observations.get(handle) === observed)
 						sourceDigests.set(

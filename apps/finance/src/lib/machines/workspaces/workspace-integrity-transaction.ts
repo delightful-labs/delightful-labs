@@ -7,10 +7,16 @@ import {
 	type IntegrityPlan,
 	type IntegrityRecords
 } from './workspace-integrity-assessment.js'
-import { createJazzTransactionActors } from '../persistence/jazz-transaction-actors.js'
-import { setup, types, createAsyncLogic, matchesState } from 'xstate'
-import type { OutputFrom } from 'xstate'
-import type { EventPayload } from '../../contracts/event-payload.js'
+import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import {
+	retainFinanceTransaction,
+	financeTransactionError,
+	type FinanceReceipt
+} from '../persistence/domain-transaction.js'
+import { relatedRead, snapshotValue } from '../persistence/related-snapshot.js'
+import { setup, types, initialTransition } from 'xstate'
+import type { ActorRefFrom } from 'xstate'
 
 export type IntegrityEvent = { type: 'CANCEL' } | { type: 'SHUTDOWN' }
 export type IntegrityResult =
@@ -30,511 +36,149 @@ function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing integrity transaction resource')
 	return value
 }
-const transactionActors = createJazzTransactionActors(
-	(db: Db) => db.beginTransaction(),
-	(write: ReturnType<Transaction['commit']>) => write.wait({ tier: 'local' })
-)
-const { open, commit, settle, rollback } = transactionActors
-const read = createAsyncLogic({
-	run: async ({
-		input
-	}: {
-		input: { tx: Transaction; scope: Input }
-	}): Promise<IntegrityRecords> => {
-		const { tx, scope } = input
-		const [profiles, organizations, memberships] = await Promise.all([
-			tx.all(app.profiles.where({ userId: scope.userId })),
-			tx.all(app.organizations.where({ id: scope.organizationId })),
-			tx.all(
-				app.organizationMembers.where({
-					organizationId: scope.organizationId,
-					userId: scope.userId
-				})
+const transaction = createWorkspaceCreationTransaction<
+	Input,
+	Transaction,
+	IntegrityRecords,
+	FinanceReceipt,
+	ReturnType<Transaction['commit']>
+>({
+	open: ({ draft }) => draft.db.beginTransaction(),
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(draft.db, receipt),
+	readLocal: async (tx, { draft }) => {
+		const results = await Promise.allSettled([
+			relatedRead(() => tx.all(app.profiles.where({ userId: draft.userId }))),
+			relatedRead(() => tx.all(app.organizations.where({ id: draft.organizationId }))),
+			relatedRead(() =>
+				tx.all(
+					app.organizationMembers.where({
+						organizationId: draft.organizationId,
+						userId: draft.userId
+					})
+				)
 			)
 		])
-		return { profiles, organizations, memberships }
-	}
-})
-const linkProfile = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; link: IntegrityPlan['profileLink'] } }) =>
-		input.tx.update(app.organizationMembers, input.link.membershipId, {
-			profileId: input.link.profileId
-		})
-})
-type Context = Input & {
-	tx: Transaction | undefined
-	records: IntegrityRecords | undefined
-	assessment: IntegrityAssessment | undefined
-	plan: IntegrityPlan | undefined
-	write: OutputFrom<typeof commit> | undefined
-	result: IntegrityResult | undefined
-}
-const events0 = {
-	CANCEL: types<EventPayload<IntegrityEvent, 'CANCEL'>>(),
-	SHUTDOWN: types<EventPayload<IntegrityEvent, 'SHUTDOWN'>>()
-}
-
-/** One resource owner: reads/checks/staging/commit are states, never a transaction callback. */
-export const workspaceIntegrityTransaction = setup({
-	schemas: {
-		context: types<Context>(),
-		events: events0,
-		input: types<Input>(),
-		output: types<IntegrityResult>(),
-		children: {
-			open: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['open']
-				>
-			>(),
-			read: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['read']
-				>
-			>(),
-			assess: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['assess']
-				>
-			>(),
-			linkProfile: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['linkProfile']
-				>
-			>(),
-			commit: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['commit']
-				>
-			>(),
-			settle: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['settle']
-				>
-			>(),
-			rollback: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						assess: typeof workspaceIntegrityAssessment
-						linkProfile: typeof linkProfile
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['rollback']
-				>
-			>()
+		return {
+			profiles: snapshotValue(results[0]),
+			organizations: snapshotValue(results[1]),
+			memberships: snapshotValue(results[2])
 		}
 	},
-	actors: {
-		open,
-		read,
-		assess: workspaceIntegrityAssessment,
-		linkProfile,
-		commit,
-		settle,
-		rollback
+	assess: (records, { draft }) => {
+		// This chart has no effects or waiting states; reuse its canonical policy directly.
+		const assessment = required(
+			initialTransition(workspaceIntegrityAssessment, {
+				userId: draft.userId,
+				organizationId: draft.organizationId,
+				profileId: draft.profileId,
+				records
+			})[0].output
+		)
+		if (assessment.outcome !== 'repair')
+			return {
+				outcome: 'blocked',
+				reason: 'reason' in assessment ? assessment.reason : assessment.outcome
+			}
+		const actual = assessment.plan.profileLink,
+			expected = draft.expected.profileLink
+		return actual.membershipId === expected.membershipId && actual.profileId === expected.profileId
+			? { outcome: 'eligible' }
+			: { outcome: 'blocked', reason: 'repairPlanChanged' }
 	},
-	guards: {
-		closing: (args: { value: import('xstate').StateValue }) =>
-			matchesState({ running: { control: 'closing' } }, args.value),
-		cancelling: (args: { value: import('xstate').StateValue }) =>
-			matchesState({ running: { control: 'cancelling' } }, args.value)
+	stage: async (tx, { draft }) => {
+		const link = draft.expected.profileLink
+		await tx.update(app.organizationMembers, link.membershipId, { profileId: link.profileId })
+		return { id: link.membershipId }
+	},
+	commit: (tx) => tx.commit(),
+	persistLocal: (write) => write.wait({ tier: 'local' }),
+	rollback: (tx) => tx.rollback(),
+	cleanupAfterIssue: 'retain'
+})
+function blockedResult(reason: string): IntegrityResult {
+	if (reason === 'complete') return { outcome: 'complete', settlement: 'notStarted' }
+	if (reason === 'partial')
+		return { outcome: 'partial', issues: ['profileLink'], settlement: 'notStarted' }
+	if (reason === 'profileMissing' || reason === 'accessUnavailable')
+		return { outcome: 'unavailable', reason, settlement: 'notStarted' }
+	if (
+		reason === 'profileAmbiguous' ||
+		reason === 'membershipAmbiguous' ||
+		reason === 'repairPlanChanged'
+	)
+		return { outcome: 'conflict', reason, settlement: 'notStarted' }
+	return {
+		outcome: 'failed',
+		settlement: 'notStarted',
+		error: new Error('Expected terminal assessment')
 	}
+}
+function completion(result: WorkspaceCreationResult<Input, FinanceReceipt>): IntegrityResult {
+	const settlement =
+		result.settlement.kind === 'locallyPersisted'
+			? 'locallyPersisted'
+			: result.settlement.kind !== 'notStarted' || result.rollback?.kind === 'unconfirmed'
+				? 'unresolved'
+				: 'notStarted'
+	if (result.outcome === 'cancelled' || result.outcome === 'closed')
+		return { outcome: result.outcome, settlement }
+	if (result.settlement.kind === 'locallyPersisted')
+		return { outcome: 'complete', settlement: 'locallyPersisted' }
+	if (settlement === 'notStarted' && result.outcome === 'blocked')
+		return blockedResult(result.reason)
+	return {
+		outcome: 'failed',
+		settlement: settlement === 'locallyPersisted' ? 'unresolved' : settlement,
+		error: financeTransactionError(result)
+	}
+}
+/** Finance preserves the assessment and result protocol; DLF owns the sole transaction lifetime. */
+export const workspaceIntegrityTransaction = setup({
+	schemas: {
+		input: types<Input>(),
+		context: types<{ request: Input; operationId: string; result: IntegrityResult | undefined }>(),
+		events: { CANCEL: types(), SHUTDOWN: types() },
+		output: types<IntegrityResult>(),
+		children: { transaction: types<ActorRefFrom<typeof transaction>>() }
+	},
+	actors: { transaction }
 }).createMachine({
 	id: 'workspace-integrity-transaction',
-	context: ({ input }) => ({
-		...input,
-		tx: undefined,
-		records: undefined,
-		assessment: undefined,
-		plan: undefined,
-		write: undefined,
+	context: ({ input, self }) => ({
+		request: input,
+		operationId: required(self.sessionId),
 		result: undefined
 	}),
 	initial: 'running',
 	output: ({ context }) => required(context.result),
 	states: {
 		running: {
-			type: 'parallel',
-			states: {
-				control: {
-					initial: 'active',
-					states: {
-						active: { on: { CANCEL: { target: 'cancelling' }, SHUTDOWN: { target: 'closing' } } },
-						cancelling: { on: { CANCEL: {}, SHUTDOWN: { target: 'closing' } } },
-						closing: { on: { CANCEL: {}, SHUTDOWN: {} } }
+			invoke: {
+				id: 'transaction',
+				src: 'transaction',
+				input: ({ context }) => ({
+					attempt: {
+						operationId: context.operationId,
+						membershipId: context.request.expected.profileLink.membershipId,
+						workspaceId: context.request.organizationId,
+						draft: context.request
 					}
+				}),
+				onDone: ({ event }) => ({ target: 'done', context: { result: completion(event.output) } }),
+				onError: ({ event }) => ({
+					target: 'done',
+					context: { result: { outcome: 'failed', settlement: 'unresolved', error: event.error } }
+				})
+			},
+			on: {
+				CANCEL: (_, enq) => {
+					enq.sendTo('transaction', { type: 'CANCEL' })
 				},
-				work: {
-					initial: 'opening',
-					states: {
-						opening: {
-							invoke: {
-								src: 'open',
-								input: ({ context }) => context.db,
-								onDone: (args) => {
-									return { target: 'checkingAfterOpen', context: { tx: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						checkingAfterOpen: {
-							always: (args) => {
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								return { target: 'reading' }
-							}
-						},
-						reading: {
-							invoke: {
-								src: 'read',
-								input: ({ context }) => ({ tx: required(context.tx), scope: context }),
-								onDone: (args) => {
-									return { target: 'checkingAfterRead', context: { records: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						checkingAfterRead: {
-							always: (args) => {
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								return { target: 'assessing' }
-							}
-						},
-						assessing: {
-							invoke: {
-								src: 'assess',
-								input: ({ context }) => ({ ...context, records: required(context.records) }),
-								onDone: (args) => {
-									return { target: 'checkingPlan', context: { assessment: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						checkingPlan: {
-							always: (args) => {
-								const { context } = args
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								if (context.assessment !== undefined && context.assessment.outcome !== 'repair') {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: (({ context }): IntegrityResult => {
-												const assessment = required(context.assessment)
-												if (assessment.outcome === 'repair')
-													throw new Error('Expected terminal assessment')
-												return { ...assessment, settlement: 'notStarted' }
-											})(args)
-										}
-									}
-								}
-								if (
-									context.assessment?.outcome === 'repair' &&
-									context.assessment.plan.profileLink.membershipId ===
-										context.expected.profileLink.membershipId &&
-									context.assessment.plan.profileLink.profileId ===
-										context.expected.profileLink.profileId
-								) {
-									return {
-										target: 'stagingProfileLink',
-										context: (({ context }) => {
-											const assessment = required(context.assessment)
-											if (assessment.outcome !== 'repair')
-												throw new Error('Expected repair payload')
-											return { plan: assessment.plan }
-										})(args)
-									}
-								}
-								return {
-									target: 'rollingBack',
-									context: {
-										result: {
-											outcome: 'conflict',
-											reason: 'repairPlanChanged',
-											settlement: 'notStarted'
-										}
-									}
-								}
-							}
-						},
-						stagingProfileLink: {
-							invoke: {
-								src: 'linkProfile',
-								input: ({ context }) => ({
-									tx: required(context.tx),
-									link: required(context.plan?.profileLink)
-								}),
-								onDone: { target: 'checkingBeforeCommit' },
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'notStarted',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						checkingBeforeCommit: {
-							always: (args) => {
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: 'rollingBack' }
-								}
-								return { target: 'committing' }
-							}
-						},
-						committing: {
-							invoke: {
-								src: 'commit',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									return { target: 'settling', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									return {
-										target: 'rollingBack',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						settling: {
-							invoke: {
-								src: 'settle',
-								input: ({ context }) => required(context.write),
-								onDone: { target: 'classifyingSuccess' },
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						classifyingSuccess: {
-							always: () => {
-								return {
-									target: 'finishing',
-									context: { result: { outcome: 'complete', settlement: 'locallyPersisted' } }
-								}
-							}
-						},
-						rollingBack: {
-							invoke: {
-								src: 'rollback',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									if (args.event.output) {
-										return { target: 'finishing' }
-									}
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: new Error('Integrity rollback was not confirmed')
-											}
-										}
-									}
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											result: {
-												outcome: 'failed',
-												settlement: 'unresolved',
-												error: args.event.error
-											}
-										}
-									}
-								}
-							}
-						},
-						finishing: {
-							entry: () => {
-								return {
-									context: { tx: undefined, write: undefined, records: undefined, plan: undefined }
-								}
-							},
-							always: (args) => {
-								const { context } = args
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: '#workspace-integrity-transaction.closed' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: '#workspace-integrity-transaction.cancelled' }
-								}
-								if (context.result?.outcome === 'complete') {
-									return { target: '#workspace-integrity-transaction.complete' }
-								}
-								if (context.result?.outcome === 'partial') {
-									return { target: '#workspace-integrity-transaction.partial' }
-								}
-								if (context.result?.outcome === 'unavailable') {
-									return { target: '#workspace-integrity-transaction.unavailable' }
-								}
-								if (context.result?.outcome === 'conflict') {
-									return { target: '#workspace-integrity-transaction.conflict' }
-								}
-								if (context.result?.settlement === 'unresolved') {
-									return { target: '#workspace-integrity-transaction.unresolved' }
-								}
-								return { target: '#workspace-integrity-transaction.failed' }
-							}
-						}
-					}
+				SHUTDOWN: (_, enq) => {
+					enq.sendTo('transaction', { type: 'SHUTDOWN' })
 				}
 			}
 		},
-		complete: { type: 'final' },
-		partial: { type: 'final' },
-		unavailable: { type: 'final' },
-		conflict: { type: 'final' },
-		failed: { type: 'final' },
-		unresolved: { type: 'final' },
-		cancelled: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'cancelled',
-							settlement: args.context.result?.settlement ?? 'notStarted'
-						}
-					}
-				}
-			}
-		},
-		closed: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'closed',
-							settlement: args.context.result?.settlement ?? 'notStarted'
-						}
-					}
-				}
-			}
-		}
+		done: { type: 'final' }
 	}
 })

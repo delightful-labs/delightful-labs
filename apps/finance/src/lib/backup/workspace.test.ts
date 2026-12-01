@@ -27,7 +27,12 @@ import {
 	selectWorkspaceBackup,
 	type BackupObservation
 } from '../machines/workspaces/workspace-backup.js'
-import { encodeAttachmentBytes, financeBackupProfile, readFinanceMetadata } from './workspace.js'
+import {
+	decodeFinanceBackup,
+	encodeAttachmentBytes,
+	financeBackupProfile,
+	readFinanceMetadata
+} from './workspace.js'
 import {
 	createActor,
 	toPromise,
@@ -93,7 +98,6 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		transfer: crypto.randomUUID(),
 		batch: crypto.randomUUID(),
 		file: crypto.randomUUID(),
-		part: crypto.randomUUID(),
 		connection: crypto.randomUUID(),
 		attempt: crypto.randomUUID()
 	}
@@ -264,22 +268,12 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 			transactionId: g.expense,
 			fileName: 'receipt.bin',
 			mimeType: 'application/octet-stream',
-			sizeBytes: 8
+			sizeBytes: 8,
+			data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
 		},
 		{ id: g.file }
 	)
 	tx.insert(app.transactionAttachments, { transactionId: g.expense, fileId: g.file })
-	tx.insert(
-		app.fileParts,
-		{ fileId: g.file, partIndex: 0, sizeBytes: 4, data: new Uint8Array([0, 1, 127, 255]) },
-		{ id: g.part }
-	)
-	tx.insert(app.fileParts, {
-		fileId: g.file,
-		partIndex: 1,
-		sizeBytes: 4,
-		data: new Uint8Array([9, 8, 7, 6])
-	})
 	tx.insert(
 		app.simplefinConnections,
 		{
@@ -382,6 +376,41 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it('preflights restored labels without rewriting the accepted source archive', async () => {
+		const graph = await seed(),
+			h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing backup file')
+		const original = await open(file)
+		const source = {
+			...original,
+			records: original.records.map((row) =>
+				row.type === 'tags'
+					? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  exact tag  ' } } }
+					: row
+			)
+		} satisfies ArchivePayload
+		expect(financeBackupProfile.validate(source)).toBe(true)
+		expect(decodeFinanceBackup(source).tags.map((row) => row.name)).toEqual(['exact tag'])
+		for (const type of ['organizations', 'accounts', 'categories', 'tags']) {
+			const invalidSource = {
+				...source,
+				records: source.records.map((row) =>
+					row.type === type
+						? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  ' } } }
+						: row
+				)
+			} satisfies ArchivePayload
+			// Export remains lossless for legacy labels; only the new target write is rejected.
+			expect(financeBackupProfile.validate(invalidSource), type).toBe(true)
+			expect(() => decodeFinanceBackup(invalidSource), type).toThrow()
+		}
+		expect(source.records.find((row) => row.type === 'tags')?.fields.name).toEqual({
+			kind: 'text',
+			value: '  exact tag  '
+		})
+	})
 	it.each([0, 1, 2, 3, 0x7fff, 0x8000, 0x8001, 8 * 1024 * 1024])(
 		'encodes %i attachment bytes exactly, including padding and chunk boundaries',
 		(length) => {
@@ -453,10 +482,8 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 				]),
 				tx = writer.beginTransaction()
 			if (count === 0) {
-				const links = await writer.all(app.transactionAttachments.where({ fileId: g.file })),
-					parts = await writer.all(app.fileParts.where({ fileId: g.file }))
+				const links = await writer.all(app.transactionAttachments.where({ fileId: g.file }))
 				for (const link of links) tx.delete(app.transactionAttachments, link.id)
-				for (const part of parts) tx.delete(app.fileParts, part.id)
 				tx.delete(app.files, g.file)
 				expected.clear()
 			} else {
@@ -468,15 +495,12 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 						transactionId: g.expense,
 						fileName: 'second-receipt.bin',
 						mimeType: 'application/octet-stream',
-						sizeBytes: bytes.length
+						sizeBytes: bytes.length,
+						data: bytes
 					},
 					{ id }
 				)
 				tx.insert(app.transactionAttachments, { transactionId: g.expense, fileId: id })
-				for (let index = 0; index < 2; index++) {
-					const data = bytes.slice(index * 3, index * 3 + 3)
-					tx.insert(app.fileParts, { fileId: id, partIndex: index, sizeBytes: data.length, data })
-				}
 				expected.set(id, bytes)
 			}
 			await tx.commit().wait({ tier: 'global' })
@@ -495,42 +519,35 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			}
 		}
 	)
-	it.each([
-		'missingPart',
-		'wrongSize',
-		'wrongIndex',
-		'wrongBytes',
-		'oversize',
-		'legacyCheck'
-	] satisfies (
-		'missingPart' | 'wrongSize' | 'wrongIndex' | 'wrongBytes' | 'oversize' | 'legacyCheck'
-	)[])('rejects incomplete or unsupported source %s', async (kind) => {
-		const g = await seed()
-		if (kind === 'missingPart') await writer.delete(app.fileParts, g.part).wait({ tier: 'global' })
-		if (kind === 'wrongSize')
-			await writer.update(app.fileParts, g.part, { sizeBytes: 3 }).wait({ tier: 'global' })
-		if (kind === 'wrongIndex')
-			await writer.update(app.fileParts, g.part, { partIndex: 4 }).wait({ tier: 'global' })
-		if (kind === 'wrongBytes')
-			await writer
-				.update(app.fileParts, g.part, { data: new Uint8Array([1, 2, 3]) })
-				.wait({ tier: 'global' })
-		if (kind === 'oversize')
-			await writer
-				.update(app.files, g.file, { sizeBytes: 8 * 1024 * 1024 + 1 })
-				.wait({ tier: 'global' })
-		if (kind === 'legacyCheck')
-			await writer
-				.update(app.transactions, g.expense, { checkDetailsId: crypto.randomUUID() })
-				.wait({ tier: 'global' })
-		const h = capture(g)
-		expect(await toPromise(h.actor)).toMatchObject({
-			outcome: 'failed',
-			archiveProduced: false,
-			handoff: 'notStarted'
-		})
-		expect(h.value.handoff.dispatch).not.toHaveBeenCalled()
-	})
+	it.each(['missingBytes', 'wrongSize', 'wrongBytes', 'oversize', 'legacyCheck'])(
+		'rejects incomplete or unsupported source %s',
+		async (kind) => {
+			const g = await seed()
+			if (kind === 'missingBytes')
+				await writer.update(app.files, g.file, { data: null }).wait({ tier: 'global' })
+			if (kind === 'wrongSize')
+				await writer.update(app.files, g.file, { sizeBytes: 3 }).wait({ tier: 'global' })
+			if (kind === 'wrongBytes')
+				await writer
+					.update(app.files, g.file, { data: new Uint8Array([1, 2, 3]) })
+					.wait({ tier: 'global' })
+			if (kind === 'oversize')
+				await writer
+					.update(app.files, g.file, { sizeBytes: 8 * 1024 * 1024 + 1 })
+					.wait({ tier: 'global' })
+			if (kind === 'legacyCheck')
+				await writer
+					.update(app.transactions, g.expense, { checkDetailsId: crypto.randomUUID() })
+					.wait({ tier: 'global' })
+			const h = capture(g)
+			expect(await toPromise(h.actor)).toMatchObject({
+				outcome: 'failed',
+				archiveProduced: false,
+				handoff: 'notStarted'
+			})
+			expect(h.value.handoff.dispatch).not.toHaveBeenCalled()
+		}
+	)
 
 	it.each([{ records: 5 }, { attachmentBytes: 4 }, { totalAttachmentBytes: 4 }])(
 		'enforces the reduced capture budget %j',

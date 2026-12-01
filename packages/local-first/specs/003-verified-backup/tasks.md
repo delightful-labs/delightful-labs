@@ -167,7 +167,7 @@ Final implementation qualification: **1,097 functional cases** — 927 units, 17
 18 test app-export, 60 native Jazz/Chromium restore, 65 Storybook browser and 10 native private-creation
 cases — plus strict static/package/consumer checks. GitHub CI passed on `d69fe4c`. Three separate
 1/4/8 MiB desktop experiments establish a bounded baseline, not mobile or deployed-Finance support.
-See [restore evidence](restore-completion-design.md), [routing audit](native-event-routing-review.md)
+See [restore evidence](restore-completion-design.md), [routing audit](../../../../docs/architecture/local-first/native-event-routing-review.md)
 and [performance report](test-app-performance.md). Earlier slice notes live in
 [handoff history](handoff-history.md).
 

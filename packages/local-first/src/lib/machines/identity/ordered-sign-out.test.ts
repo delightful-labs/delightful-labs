@@ -51,7 +51,7 @@ it('skips an absent provider and returns a sanitized native rejection', async ()
 it.each(['provider', 'session'] as const)(
 	'retains the original %s call through overdue feedback and repeated shutdown',
 	async (stage) => {
-		const original = deferred(),
+		const original = Promise.withResolvers<void>(),
 			clock = new SimulatedClock(),
 			onOverdue = vi.fn()
 		const provider = vi.fn(() => (stage === 'provider' ? original.promise : Promise.resolve()))
@@ -81,7 +81,7 @@ it.each(['provider', 'session'] as const)(
 	}
 )
 it('refuses native logout after a late provider failure', async () => {
-	const original = deferred(),
+	const original = Promise.withResolvers<void>(),
 		clock = new SimulatedClock(),
 		session = vi.fn(async () => {})
 	const actor = createActor(createOrderedSignOutMachine(), {
@@ -94,7 +94,7 @@ it('refuses native logout after a late provider failure', async () => {
 	expect(session).not.toHaveBeenCalled()
 })
 it('does not surrender a pending effect when an overdue observer throws', async () => {
-	const original = deferred(),
+	const original = Promise.withResolvers<void>(),
 		clock = new SimulatedClock(),
 		session = vi.fn(async () => {})
 	const actor = createActor(createOrderedSignOutMachine(), {
@@ -125,7 +125,7 @@ it('rejects invalid deadline configuration before issuing an identity effect', a
 	expect(session).not.toHaveBeenCalled()
 })
 it('forced disposal cannot emit a successful result or start native logout after a late provider reply', async () => {
-	const original = deferred(),
+	const original = Promise.withResolvers<void>(),
 		session = vi.fn(async () => {}),
 		completed = vi.fn()
 	const actor = createActor(createOrderedSignOutMachine(), {
@@ -140,12 +140,3 @@ it('forced disposal cannot emit a successful result or start native logout after
 	expect(completed).toHaveBeenCalledExactlyOnceWith(undefined)
 	expect(session).not.toHaveBeenCalled()
 })
-
-function deferred() {
-	let resolve!: () => void, reject!: (error: Error) => void
-	const promise = new Promise<void>((accept, refuse) => {
-		resolve = accept
-		reject = refuse
-	})
-	return { promise, resolve, reject }
-}

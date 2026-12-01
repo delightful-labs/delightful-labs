@@ -233,11 +233,11 @@
       "defaultTarget": "apps/clipper/AGENTS.md"
     },
     {
-      "path": "apps/clipper/docs/memory/localization.md",
+      "path": "docs/engineering/localization/clipper.md",
       "sha256": "a51692ceb4ca070b54de45aca6a771830fafdb19a6215c0e7fbbf9f0d3b483d3",
       "kind": "guidance",
       "ruleSet": "a51692ceb4ca070b54de45aca6a771830fafdb19a6215c0e7fbbf9f0d3b483d3",
-      "defaultTarget": "apps/clipper/docs/memory/localization.md"
+      "defaultTarget": "docs/engineering/localization/clipper.md"
     },
     {
       "path": "apps/clipper/docs/memory/worker-runtime.md",
@@ -345,11 +345,11 @@
       "defaultTarget": "apps/finance/.specify/memory/jazz.md"
     },
     {
-      "path": "apps/finance/.specify/memory/localization.md",
+      "path": "docs/engineering/localization/finance.md",
       "sha256": "ab33b9623c572aa1293acdae8acfce5526f222c4fcbb8a18cbd29a6fb1060873",
       "kind": "guidance",
       "ruleSet": "ab33b9623c572aa1293acdae8acfce5526f222c4fcbb8a18cbd29a6fb1060873",
-      "defaultTarget": "apps/finance/.specify/memory/localization.md"
+      "defaultTarget": "docs/engineering/localization/finance.md"
     },
     {
       "path": "apps/finance/.specify/memory/testing.md",
@@ -471,11 +471,11 @@
       "defaultTarget": "packages/local-first/.specify/memory/css.md"
     },
     {
-      "path": "packages/local-first/.specify/memory/localization.md",
+      "path": "docs/engineering/localization/local-first.md",
       "sha256": "eefe6e4f82f7a3f8f83df67380df8fc655c672710a899f7c14090c638ca710e4",
       "kind": "guidance",
       "ruleSet": "eefe6e4f82f7a3f8f83df67380df8fc655c672710a899f7c14090c638ca710e4",
-      "defaultTarget": "packages/local-first/.specify/memory/localization.md"
+      "defaultTarget": "docs/engineering/localization/local-first.md"
     },
     {
       "path": "packages/local-first/.specify/memory/xstate.md",
@@ -506,18 +506,18 @@
       "defaultTarget": "packages/ui/README.md"
     },
     {
-      "path": "packages/ui/docs/xstate-v6-design-review.md",
+      "path": "docs/architecture/ui/xstate-v6-design-review.md",
       "sha256": "6746b7a7728ebde9f35fa092d59245774c481cc1d84f15e9f88104a056b0801b",
       "kind": "guidance",
       "ruleSet": "6746b7a7728ebde9f35fa092d59245774c481cc1d84f15e9f88104a056b0801b",
-      "defaultTarget": "packages/ui/docs/xstate-v6-design-review.md"
+      "defaultTarget": "docs/architecture/ui/xstate-v6-design-review.md"
     },
     {
-      "path": "packages/ui/docs/xstate-v6-migration.md",
+      "path": "docs/architecture/ui/xstate-v6-migration.md",
       "sha256": "6c7c3d97d30d933ff38829fc6d0afc69d43a3c97c89f28736d5bc50760dc3795",
       "kind": "guidance",
       "ruleSet": "6c7c3d97d30d933ff38829fc6d0afc69d43a3c97c89f28736d5bc50760dc3795",
-      "defaultTarget": "packages/ui/docs/xstate-v6-migration.md"
+      "defaultTarget": "docs/architecture/ui/xstate-v6-migration.md"
     }
   ],
   "ruleSets": {

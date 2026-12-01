@@ -46,6 +46,7 @@ export default defineConfig(({ command, mode }) => {
 				'delightful-local-first/backend/jazz/restoration',
 				'delightful-local-first/data/observation-workflow',
 				'delightful-local-first/backend/jazz/session-runtime',
+				'delightful-local-first/backend/jazz/account-store/indexeddb',
 				'delightful-local-first/session/runtime',
 				'delightful-local-first/session/sign-out/workflow',
 				'delightful-local-first/restoration/workflow',
@@ -59,6 +60,7 @@ export default defineConfig(({ command, mode }) => {
 				'delightful-local-first/worker/request/workflow',
 				'delightful-local-first/worker/browser-job',
 				'delightful-local-first/worker/channel/workflow',
+				'delightful-local-first/worker/host-close',
 				'delightful-local-first/worker/effect-drain/workflow'
 			]
 		},

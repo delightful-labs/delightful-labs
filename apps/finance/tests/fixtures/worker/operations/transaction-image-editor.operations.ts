@@ -44,7 +44,7 @@ export const operation88 = async (transactionId: string) => {
 	const db = getCurrentJazzSession()?.getSnapshot().client?.db
 	if (!db) throw new Error('Missing session')
 	const links = await db.all(
-		app.transactionAttachments.where({ transactionId }).include({ file: { parts: true } }),
+		app.transactionAttachments.where({ transactionId }).include({ file: true }),
 		{ tier: 'local-first' }
 	)
 	return links.map((link) => ({
@@ -53,9 +53,7 @@ export const operation88 = async (transactionId: string) => {
 		name: link.file?.fileName,
 		type: link.file?.mimeType,
 		size: link.file?.sizeBytes,
-		bytes: [...(link.file?.parts ?? [])]
-			.sort((a, b) => a.partIndex - b.partIndex)
-			.flatMap(({ data }) => [...(data ?? [])])
+		bytes: [...(link.file?.data ?? [])]
 	}))
 }
 

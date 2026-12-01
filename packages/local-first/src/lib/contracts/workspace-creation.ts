@@ -25,14 +25,18 @@ export type WorkspaceCreationOutcome<Workspace> =
 	| Readonly<{
 			outcome: 'failed'
 			error: unknown
+			reason?: string
 			settlement: { kind: 'notStarted' } | { kind: 'unresolved' | 'rejected'; error: unknown }
 	  }>
 	| Readonly<{
 			outcome: 'cancelled' | 'closed'
 			settlement: WorkspaceCreationSettlement<Workspace>
 	  }>
+export type TransactionRollbackEvidence =
+	| Readonly<{ kind: 'confirmed' }>
+	| Readonly<{ kind: 'unconfirmed'; error: unknown }>
 export type WorkspaceCreationResult<Draft, Workspace> = WorkspaceCreationOutcome<Workspace> &
-	Readonly<{ attempt: WorkspaceCreationAttempt<Draft> }>
+	Readonly<{ attempt: WorkspaceCreationAttempt<Draft>; rollback?: TransactionRollbackEvidence }>
 export type WorkspaceCreationEvent = Readonly<{ type: 'CANCEL' | 'SHUTDOWN' }>
 type Leaf<Value> = Value | PromiseLike<Value>
 /** Each operation is one leaf; business decisions belong in the owning statechart. */
@@ -52,6 +56,10 @@ export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, 
 		stage: (transaction: Transaction, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<Workspace>
 		commit: (transaction: Transaction) => Leaf<Write>
 		rollback: (transaction: Transaction) => Leaf<boolean>
+		/** Classify explicit native rejection; unknown issue/settlement remains unresolved. */
+		isRejected?: (error: unknown) => boolean
+		/** Retain uncertain issued writes instead of attempting local rollback. */
+		cleanupAfterIssue?: 'retain'
 	}> &
 		(
 			| Readonly<{

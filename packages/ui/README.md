@@ -1,6 +1,6 @@
 # Delightful UI
 
-A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](docs/svelte-5-breaking-changes.md) for the current migration reference.
+A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](../../docs/architecture/ui/svelte-5-breaking-changes.md) for the current migration reference.
 
 ## Pull request titles
 
@@ -424,6 +424,13 @@ CSS anchor positioning places the panel below the invoking button with a 4px gap
 
 Initialize dialogOpen as a Svelte boolean state. Dialog uses native modal behavior and callbacks; triggers and close controls belong to the caller. Required headings accept caller-translated strings or snippets. Locale objects and UIProvider have been removed.
 
+Caller `onclick` and `ontouchend` handlers execute once before fallback backdrop
+handling. `preventDefault()` suppresses that fallback; content and padding do not
+light-dismiss. The fallback uses `requestClose()` or a cancelable `cancel` event,
+so `oncancel` can prevent closure. With native `closedby` support, pointer dismissal
+and event ordering remain browser-owned; use `oncancel` to guard close requests
+across both paths. See the [HTML dialog contract](https://html.spec.whatwg.org/dev/interactive-elements.html#the-dialog-element).
+
 ## LoadingSpinner
 
 ```svelte
@@ -480,7 +487,7 @@ standalone screen. LoadingScreen CSS properties customize the standalone present
 
 ## StatusMessage
 
-See the [Finance-driven component specification](docs/finance-component-spec.md) for requirements and proposed follow-up components.
+See the [Finance-driven component specification](../../docs/architecture/ui/finance-component-spec.md) for requirements and proposed follow-up components.
 
 ```svelte
 <StatusMessage variant="loading" text={loadingMessage} />
@@ -716,7 +723,7 @@ Native attributes/events, class and style pass through to the active container; 
 
 Overlay mode slides/fades; inline mode animates its reserved width. Both respect reduced motion, and retain the inert visual panel until exit motion finishes. Inline focus restoration waits for caller-hidden triggers to become visible. Without motion support, visibility changes immediately. Both variants fill the viewport height by default; inline placement sticks to the top during page scrolling. The body scrolls independently beneath the close control. Set `--dui-drawer-height` for a contained layout. Customize `--dui-drawer-width` (default `24rem`), `--dui-drawer-gap` and `--dui-drawer-duration` (default `200ms`). Colors, borders and padding use Dialog tokens; backdrop tokens apply only to overlay mode. No touch/swipe gesture or automatic responsive breakpoint is included.
 
-See the [accessibility specification](docs/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
+See the [accessibility specification](../../docs/architecture/ui/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
 
 ## Storybook
 

@@ -283,13 +283,23 @@ it.each(['scalar', 'tag'])('selects the %s mutation on the Document parent', asy
 	const f = fixture(),
 		draft: OrganizationDraft =
 			kind === 'tag'
-				? { id: 'article', field: 'tag', value: 'Work', assigned: true, operations: [] }
-				: { id: 'article', field: 'favorite', value: true, operations: [] }
+				? {
+						id: 'article',
+						field: 'tag',
+						value: 'Work',
+						assigned: true,
+						key: 'cf-1.1.2:work',
+						tagId: 'tag',
+						membershipId: 'membership'
+					}
+				: { id: 'article', field: 'favorite', value: true }
 	await f.run(
 		(spawn, input) =>
 			spawn(
 				createOrganizationDomain({
-					read: async () => ({ draft, operationId: 'operation', document: {}, parents: [] }),
+					read: async () => ({ draft, operationId: 'operation', document: {}, tag: null }),
+					readTag: async (_, facts) => facts,
+					insertVocabulary: f.leaf('vocabulary'),
 					insertOrganization: f.leaf('scalar'),
 					insertTag: f.leaf('tag'),
 					receipt: () => f.receipt
@@ -298,11 +308,11 @@ it.each(['scalar', 'tag'])('selects the %s mutation on the Document parent', asy
 			),
 		draft
 	)
-	expect(f.order).toEqual([kind])
+	expect(f.order).toEqual(kind === 'tag' ? ['vocabulary', 'tag'] : ['scalar'])
 })
 it('blocks a missing organization parent before issuing any mutation', async () => {
 	const f = fixture(),
-		draft: OrganizationDraft = { id: 'article', field: 'favorite', value: true, operations: [] }
+		draft: OrganizationDraft = { id: 'article', field: 'favorite', value: true }
 	const result = await f.run(
 		(spawn, input) =>
 			spawn(
@@ -311,9 +321,11 @@ it('blocks a missing organization parent before issuing any mutation', async () 
 						draft,
 						operationId: 'operation',
 						document: null,
-						parents: []
+						tag: null
 					}),
 
+					readTag: async (_, facts) => facts,
+					insertVocabulary: f.leaf('vocabulary'),
 					insertOrganization: f.leaf('scalar'),
 					insertTag: f.leaf('tag'),
 					receipt: () => f.receipt

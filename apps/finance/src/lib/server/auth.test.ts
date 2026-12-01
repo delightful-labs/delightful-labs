@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createJazz, memory, sqlite, type Jazz } from 'jazz-tools/backend'
+import { createJazz, memory, files, sqlite, type Jazz } from 'jazz-tools/backend'
 import {
 	createAtprotoAuthServer,
 	createJazzAuthHandlers
@@ -132,7 +132,7 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 	let backend: Jazz = createJazz({
 		app: baseline,
 		permissions: baselinePermissions,
-		store: sqlite({ path: directory })
+		store: sqlite({ path: directory, blobs: files() })
 	})
 	const organizationId = crypto.randomUUID(),
 		ownerId = crypto.randomUUID()
@@ -196,7 +196,7 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 		const appId = backend.appId
 		await backend.close()
 		vi.stubEnv('JAZZ_APP_DIR', fileURLToPath(new URL('../', import.meta.url)))
-		backend = createJazz({ app, permissions, store: sqlite({ path: directory }) })
+		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 		expect(await backend.db.all(app.transactions)).toEqual(before)
 		expect(backend.appId).toBe(appId)
 		expect(await backend.db.one(app.organizations.where({ id: organizationId }))).toMatchObject({
@@ -232,7 +232,7 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 			'=' +
 			encodeURIComponent(session.token + '.' + (await makeSignature(session.token, secret)))
 		await backend.close()
-		backend = createJazz({ app, permissions, store: sqlite({ path: directory }) })
+		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 		const reopened = createAtprotoAuthServer(
 			{ db: () => backend.db, schema: app },
 			{ origin, secret },

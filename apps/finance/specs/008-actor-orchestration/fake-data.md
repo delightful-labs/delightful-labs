@@ -2,7 +2,7 @@
 
 ## Local-first revision pending
 
-This document records the prior seeding design and its historical verification. [013](../013-local-first-startup/spec.md), FR-004, requires optional seeding to run independently of ordinary local readiness, including when remote emptiness confirmation or exclusive acceptance waits indefinitely. T006 owns that pending change. Preserve authoritative emptiness checks, owner authorization, stable IDs, exclusive seed acceptance, and cancellation/resource cleanup; local absence alone must never authorize seeding. Earlier verification below does not establish this new readiness behavior.
+This document records the prior seeding design and its historical verification. [013](../../../../docs/architecture/finance-runtime/spec.md), FR-004, requires optional seeding to run independently of ordinary local readiness, including when remote emptiness confirmation or exclusive acceptance waits indefinitely. T006 owns that pending change. Preserve authoritative emptiness checks, owner authorization, stable IDs, exclusive seed acceptance, and cancellation/resource cleanup; local absence alone must never authorize seeding. Earlier verification below does not establish this new readiness behavior.
 
 ## Requirements and design
 
@@ -47,7 +47,9 @@ This is a resource-owning workflow, not one promise actor or an async transactio
   child, forwards cancellation/shutdown until cleanup finishes, and translates outcomes to the
   initialization contract. Workspace initialization only invokes that adapter and handles its result. Existing actor inspection automatically observes the child.
 - Leaf actors perform one related read set, pure payload/ID preparation, transaction acquisition,
-  unconditional insert staging, commit, confirmation or rollback. Reuse `jazz-transaction-actors`.
+  unconditional insert staging, commit, confirmation or rollback. The later
+  [monorepo cleanup](../../../../specs/005-code-quality-jazz-adoption/spec.md)
+  replaces the leaf-actor factory with existing shared transaction ownership.
 
 The automatic seed actor imports its payload generator on demand. The developer controls load the
 shared English Faker generator during initialization so the explicit 25-transaction action also

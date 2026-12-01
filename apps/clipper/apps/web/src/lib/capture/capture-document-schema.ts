@@ -9,8 +9,5 @@ const captureFields = {
 	failure: z.string().max(100).nullable(),
 	createdAt: z.date()
 }
-export const captureDocumentSchema = z.discriminatedUnion('status', [
-	documentSchema.options[0].extend(captureFields),
-	documentSchema.options[1].extend(captureFields)
-])
+export const captureDocumentSchema = documentSchema.extend(captureFields)
 export type CaptureDocument = z.infer<typeof captureDocumentSchema>

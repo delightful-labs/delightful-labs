@@ -26,13 +26,15 @@ it('creates required zero progress and actual relationships without article meta
 	])
 		expect(documentSchema.safeParse({ ...document, [field]: 'unexpected' }).success).toBe(false)
 })
-it('requires previousStatus exactly in the trashed variant', () => {
-	expect(
-		documentSchema.safeParse({ ...document, status: 'trashed', previousStatus: 'later' }).success
-	).toBe(true)
+it('keeps reading status independent of Trash without a previous-status copy', () => {
+	expect(documentSchema.parse({ ...document, status: 'later', trashed: true })).toMatchObject({
+		status: 'later',
+		trashed: true
+	})
 	expect(documentSchema.safeParse({ ...document, status: 'trashed' }).success).toBe(false)
 	expect(documentSchema.safeParse({ ...document, previousStatus: 'later' }).success).toBe(false)
 })
+
 it.each([undefined, null, NaN, Infinity, -Infinity, -0.01, 1.01])(
 	'rejects invalid progress %s without a fallback',
 	(readingProgress) => {

@@ -14,11 +14,20 @@ import { parseArchivePayload, payloadLimits } from 'delightful-local-first/backu
 import { app } from '../queries.js'
 import { currencyText, dateOnlyText } from '../validation/transactions.js'
 import { syncOutcome, syncSettlement, syncFailureCode } from '../validation/bank-sync-log.js'
+import { accountGrantAccessSchema, appAccountSchema } from '../validation/accounts.js'
+import { appWorkspaceSchema } from '../validation/identity.js'
+import { ACCOUNT_ACCESS } from '../domain/account-access.js'
+import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
+import { PAYMENT_METHOD } from '../domain/payment-method.js'
+import { TRANSACTION_SOURCE } from '../domain/transaction-source.js'
+import { INCOME, EXPENSE } from '../domain/transaction-kind.js'
+import { entityNameText } from '../validation/values.js'
+import { checkNumberText } from '../validation/checks.js'
 
 const id = z.uuid(),
 	text = z.string(),
 	integer = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
-const kind = z.enum(['income', 'expense'])
+const kind = z.enum([INCOME, EXPENSE])
 const counts = {
 	importedCount: integer.nullable(),
 	existingCount: integer.nullable(),
@@ -57,7 +66,7 @@ const rows = {
 	}),
 	organizations: row({
 		name: text.min(1),
-		kind: z.enum(['personal', 'business']),
+		kind: appWorkspaceSchema.shape.kind,
 		defaultCurrency: currencyText,
 		ownerId: id
 	}),
@@ -65,14 +74,14 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		profileId: id.nullable(),
-		role: z.enum(['owner', 'admin', 'member', 'viewer']),
-		accountAccessMode: z.enum(['all', 'selected'])
+		role: z.enum(ORGANIZATION_ROLE),
+		accountAccessMode: z.enum(ACCOUNT_ACCESS)
 	}),
 	profiles: row({ userId: id, displayName: text.nullable() }),
 	accounts: row({
 		organizationId: id,
 		name: text.min(1),
-		kind: z.enum(['cash', 'bank', 'card']),
+		kind: appAccountSchema.shape.kind,
 		currency: currencyText,
 		archivedAt: z.date().nullable()
 	}),
@@ -80,7 +89,7 @@ const rows = {
 		organizationId: id,
 		userId: id,
 		accountId: id,
-		access: z.enum(['read', 'write']),
+		access: accountGrantAccessSchema,
 		canDelete: z.boolean()
 	}),
 	categories: row({
@@ -107,11 +116,11 @@ const rows = {
 		bookedOn: dateOnlyText,
 		description: text.nullable(),
 		memo: text.nullable(),
-		paymentMethod: z.enum(['cash', 'check', 'transfer', 'electronic']).nullable(),
+		paymentMethod: z.enum(PAYMENT_METHOD).nullable(),
 		checkId: id.nullable(),
 		checkDetailsId: z.null(),
 		internalTransferId: id.nullable(),
-		source: z.enum(['manual', 'simplefin']),
+		source: z.enum(TRANSACTION_SOURCE),
 		externalId: text.nullable(),
 		batchId: id.nullable()
 	}),
@@ -500,13 +509,25 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 	const decode = <Row>(type: RowType, schema: z.ZodType<Row>): Row[] =>
 		(groups.get(type) ?? []).map((record) => schema.parse(plain(record)))
 	return {
-		organizations: decode('organizations', rows.organizations),
-		accounts: decode('accounts', rows.accounts),
-		categories: decode('categories', rows.categories),
-		tags: decode('tags', rows.tags),
+		organizations: decode(
+			'organizations',
+			rows.organizations.extend({
+				name: entityNameText,
+				defaultCurrency: appWorkspaceSchema.shape.defaultCurrency.removeDefault()
+			})
+		),
+		accounts: decode(
+			'accounts',
+			rows.accounts.extend({
+				name: entityNameText,
+				currency: appAccountSchema.shape.currency.removeDefault()
+			})
+		),
+		categories: decode('categories', rows.categories.extend({ name: entityNameText })),
+		tags: decode('tags', rows.tags.extend({ name: entityNameText })),
 		transactions: decode('transactions', rows.transactions),
 		transactionTags: decode('transactionTags', rows.transactionTags),
-		checks: decode('checks', rows.checks),
+		checks: decode('checks', rows.checks.extend({ checkNumber: checkNumberText })),
 		internalTransfers: decode('internalTransfers', rows.internalTransfers),
 		transactionBatches: decode('transactionBatches', rows.transactionBatches),
 		batchTemplates: decode('batchTemplates', rows.batchTemplates),
@@ -518,12 +539,9 @@ type PrivateRead = {
 	version: 1 | 2
 	sources: { sourceFileId: string; payloadSha256: string }[]
 	rows: Map<RowType, PlainRow[]>
-	parts: Map<string, { id: string; fileId: string; partIndex: number; sizeBytes: number }[]>
 	attachments: ArchiveAttachment[]
 	bytes: Uint8Array | undefined
 	fileIndex: number
-	partIndex: number
-	offset: number
 }
 const reads = new WeakMap<JazzArchiveReaderInput, PrivateRead>()
 function data(input: JazzArchiveReaderInput) {
@@ -536,12 +554,9 @@ export function beginFinanceRead(input: JazzArchiveReaderInput) {
 		version: 1,
 		sources: [],
 		rows: new Map(),
-		parts: new Map(),
 		attachments: [],
 		bytes: undefined,
-		fileIndex: 0,
-		partIndex: 0,
-		offset: 0
+		fileIndex: 0
 	})
 }
 export function clearFinanceRead(input: JazzArchiveReaderInput) {
@@ -716,12 +731,38 @@ export async function readFinanceFiles(input: JazzArchiveReaderInput) {
 			z.string().parse(row.fileId)
 		)
 	await (ids.length
-		? retain(input, 'files', app.files.where({ id: { in: ids } }).select('*', ...auditColumns))
+		? retain(
+				input,
+				'files',
+				app.files
+					.where({ id: { in: ids } })
+					.select(
+						'id',
+						'transactionId',
+						'accountId',
+						'organizationId',
+						'fileName',
+						'mimeType',
+						'sizeBytes',
+						...auditColumns
+					)
+			)
 		: Promise.resolve(current.rows.set('files', [])))
 	await (current.sources.length
 		? input
 				.all(
-					app.files.where({ id: { in: current.sources.map((row) => row.sourceFileId) } }).limit(2)
+					app.files
+						.where({ id: { in: current.sources.map((row) => row.sourceFileId) } })
+						.select(
+							'id',
+							'transactionId',
+							'accountId',
+							'organizationId',
+							'fileName',
+							'mimeType',
+							'sizeBytes'
+						)
+						.limit(2)
 				)
 				.then((files) => {
 					const target = data(input)
@@ -778,27 +819,6 @@ function financeFiles(input: JazzArchiveReaderInput) {
 		sources = current.rows.get('sourceDocuments') ?? []
 	return sources.length ? [...files, ...sources] : files
 }
-export function readFinanceParts(input: JazzArchiveReaderInput) {
-	const ids = financeFiles(input).map((row) => row.id)
-	if (!ids.length) return Promise.resolve()
-	return input
-		.all(
-			app.fileParts
-				.where({ fileId: { in: ids } })
-				.select('id', 'fileId', 'partIndex', 'sizeBytes')
-				.limit(input.limits.records + 1)
-		)
-		.then((parts) => {
-			if (parts.length > input.limits.records) return invalid()
-			const groups = data(input).parts
-			for (const part of parts) {
-				const list = groups.get(part.fileId) ?? []
-				list.push(part)
-				groups.set(part.fileId, list)
-			}
-			for (const list of groups.values()) list.sort((a, b) => a.partIndex - b.partIndex)
-		})
-}
 /** Checks declarations before allocating any file body. */
 export function prepareFinanceFiles(input: JazzArchiveReaderInput) {
 	const current = data(input),
@@ -829,22 +849,7 @@ export function prepareFinanceFiles(input: JazzArchiveReaderInput) {
 			input.limits.totalAttachmentBytes
 	)
 		return invalid()
-	for (const file of files) {
-		const size = integer.min(1).max(input.limits.attachmentBytes).parse(file.sizeBytes)
-		const parts = current.parts.get(file.id) ?? []
-		if (
-			!parts.length ||
-			parts.some(
-				(part, index) =>
-					part.partIndex !== index ||
-					!Number.isSafeInteger(part.sizeBytes) ||
-					part.sizeBytes <= 0 ||
-					part.sizeBytes > 256 * 1024
-			) ||
-			parts.reduce((sum, part) => sum + part.sizeBytes, 0) !== size
-		)
-			return invalid()
-	}
+	for (const file of files) integer.min(1).max(input.limits.attachmentBytes).parse(file.sizeBytes)
 }
 export function hasFinanceFile(input: JazzArchiveReaderInput) {
 	return data(input).fileIndex < financeFiles(input).length
@@ -855,43 +860,20 @@ function file(input: JazzArchiveReaderInput) {
 	if (!file) return invalid()
 	return file
 }
-export function allocateFinanceFile(input: JazzArchiveReaderInput) {
-	const current = data(input)
-	current.bytes = new Uint8Array(integer.parse(file(input).sizeBytes))
-	current.partIndex = 0
-	current.offset = 0
-}
-export function hasFinancePart(input: JazzArchiveReaderInput) {
-	const current = data(input)
-	return current.partIndex < (current.parts.get(file(input).id)?.length ?? 0)
-}
-export function readFinancePart(input: JazzArchiveReaderInput) {
-	const current = data(input),
-		metadata = current.parts.get(file(input).id)?.[current.partIndex]
-	if (!metadata) return invalid()
+export function readFinanceFile(input: JazzArchiveReaderInput) {
+	const metadata = file(input)
 	return input
-		.all(
-			app.fileParts
-				.where({ id: metadata.id, fileId: metadata.fileId })
-				.select('id', 'data', 'sizeBytes', 'partIndex')
-				.limit(2)
-		)
-		.then((parts) => {
-			const row = parts[0],
-				target = data(input)
+		.all(app.files.where({ id: metadata.id }).select('id', 'data', 'sizeBytes').limit(2))
+		.then((files) => {
+			const row = files[0]
 			if (
-				parts.length !== 1 ||
-				!row ||
-				row.partIndex !== metadata.partIndex ||
+				files.length !== 1 ||
+				!row?.data ||
 				row.sizeBytes !== metadata.sizeBytes ||
-				!row.data ||
-				row.data.byteLength !== metadata.sizeBytes ||
-				!target.bytes
+				row.data.byteLength !== metadata.sizeBytes
 			)
 				return invalid()
-			target.bytes.set(row.data, target.offset)
-			target.offset += metadata.sizeBytes
-			target.partIndex += 1
+			data(input).bytes = new Uint8Array(row.data)
 		})
 }
 /** Pure encoding through APIs available in Node 24 and browsers. Bound spread arguments per chunk. */
@@ -905,7 +887,7 @@ export function hashFinanceFile(input: JazzArchiveReaderInput) {
 	const current = data(input),
 		metadata = file(input),
 		bytes = current.bytes
-	if (!bytes || current.offset !== bytes.length) return invalid()
+	if (!bytes) return invalid()
 	return input.sha256(bytes).then((sha256) => {
 		const target = data(input)
 		if (metadata.payloadSha256 !== undefined && sha256 !== metadata.payloadSha256) return invalid()

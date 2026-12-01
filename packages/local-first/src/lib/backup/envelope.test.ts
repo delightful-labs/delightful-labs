@@ -17,19 +17,6 @@ import { createArchiveEnvelopeMachine } from '../machines/backup/envelope.js'
 import { envelopeData } from './envelope-operation.js'
 
 const utf8 = new TextEncoder()
-function deferred<T>() {
-	let resolve: (value: T | PromiseLike<T>) => void = () => {
-		throw new Error('Uninitialized gate')
-	}
-	let reject: (reason: unknown) => void = () => {
-		throw new Error('Uninitialized gate')
-	}
-	const promise = new Promise<T>((yes, no) => {
-		resolve = yes
-		reject = no
-	})
-	return { promise, resolve, reject }
-}
 const password = ' test-password-é😀 '
 function sample(): ArchivePayload {
 	return {
@@ -441,7 +428,7 @@ describe('operation ownership, interruption and safe snapshots', () => {
 		'drains an in-flight digest before %s completes',
 		async (type) => {
 			const original = crypto.subtle.digest.bind(crypto.subtle)
-			const gate = deferred<ArrayBuffer>()
+			const gate = Promise.withResolvers<ArrayBuffer>()
 			let captured: Uint8Array | undefined
 			vi.spyOn(crypto.subtle, 'digest').mockImplementation((algorithm, input) => {
 				captured =
@@ -637,7 +624,7 @@ describe('operation ownership, interruption and safe snapshots', () => {
 	})
 	it('cleans an explicitly released request even after its actor has stopped', async () => {
 		const original = crypto.subtle.digest.bind(crypto.subtle)
-		const gate = deferred<ArrayBuffer>()
+		const gate = Promise.withResolvers<ArrayBuffer>()
 		let captured: Uint8Array | undefined
 		vi.spyOn(crypto.subtle, 'digest').mockImplementation((_algorithm, input) => {
 			captured =

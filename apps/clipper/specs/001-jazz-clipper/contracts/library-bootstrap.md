@@ -6,7 +6,7 @@
 
 DLF's packaged public session/readiness/recovery/restoration adapters are available and were exercised in an isolated browser and extension fixture. DLF remains the identity/recovery owner. Clipper owns its concrete library schema/policies and data operations; DUI owns generic presentation. Clipper needs one private personal library, no workspace chooser, names, invitations or collaboration UI.
 
-Generic DLF workspace creation remains separately designed foundation work. It is not necessary merely to ensure Clipper's own immutable domain root. See [investigation results](../investigation-results.md) for exact evidence and [implementation handoff](../implementation-handoff.md) for the first batch.
+Generic DLF workspace creation remains separately designed foundation work. It is not necessary merely to ensure Clipper's own immutable domain root. See [investigation results](../../../../../docs/architecture/clipper/investigation-results.md) for exact evidence and [implementation handoff](../../../../../docs/architecture/clipper/implementation-handoff.md) for the first batch.
 
 ## Canonical root contract
 

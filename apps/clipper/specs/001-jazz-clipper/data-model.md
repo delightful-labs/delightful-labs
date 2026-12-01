@@ -16,7 +16,7 @@ Every source-of-truth row carries or inherits an enforced `libraryId`/owner rela
 | Record | Important fields | Relationships / invariants |
 | --- | --- | --- |
 | Library | ID = authenticated account UUID, immutable owner ID and bootstrap format 1 | One canonical root per account; idempotently ensure only this immutable payload. Empty replicas never trigger another identity or random root ID; mutable data/migrations are separate. |
-| Document | Jazz identity, library, sourceUrl?, readingProgress, resumePosition?, status, favorite, attachment? | Saved-item state; library and attachment are Jazz relationships. Progress is required, initially 0, bounded to 0–1. Jazz owns creation metadata. |
+| Document | Jazz identity, library, sourceUrl?, readingProgress, resumePosition?, status, favorite, attachment? | One current saved reading position: a native scalar fraction (initially 0, bounded to 0–1) and its matching optional native JSON anchor. Save them together; no observation history or historical maximum. Library and attachment are Jazz relationships. Jazz owns creation metadata. |
 | Article | title, excerpt?, author?, publishedAt?, language?, site?, source?, html, text | Article attachment with its own content and metadata. Site is a Jazz relationship. |
 | Site | origin, name?, favicon? | Reused within the owning library by normalized origin. Favicon is an Asset relationship. |
 | SourceIdentity | ID, libraryId, normalized accepted URL key, documentId, evidence kind/time, redirect target? | Preserve raw observed aliases separately. Revalidate shortening destinations. Duplicate reconciling must retain annotations and captures. |
@@ -28,7 +28,7 @@ Every source-of-truth row carries or inherits an enforced `libraryId`/owner rela
 | NoteRevision | ID, libraryId, noteId, text, causal parent revision IDs, editedAt | Current immutable full-text conflict storage. Content belongs to an independently identified note; revision IDs and timestamps cannot replace the note's identity. Concurrent heads are retained until explicitly reconciled. |
 | Tag | ID, libraryId, displayName, normalizedKey, deletedAt? | Trim outer whitespace; case-insensitive identity. Proposed Unicode NFC + locale-independent fold/version; implementation must qualify non-ASCII collisions before schema lock. Rename collision fails clearly rather than silently merge. |
 | TagAssignment | ID, tagId, targetType article/highlight, targetId | Unique relation, no inherited parent/child assignment. Global deletion removes/hides assignments including Trash. |
-| ReadingPosition | ID, account/document/representation/device, logical locator, quote/context?, lastInteractionAt, operationId, furthestLocator? | Per-device observations prevent sync write storms. Pick latest observed timestamp with deterministic operation-ID tie-breaker; clocks are imperfect. Apply only when opening, never jump an active article. Owned by the Document; its format-specific locator references the attachment representation. Initially absent. Progress and last location are separate. |
+| ReadingPosition | version, offset, quote, prefix, suffix, interactedAt | One current Document-owned resume anchor, initially absent, with matching scalar progress. Replaced on save using native Jazz conflict resolution. No independent identity, per-device records, observation set or application timestamp ordering. Apply on opening; remote changes never jump an active article. |
 | ReaderPreferences | ID, account, theme Light/Dark/System, fontFamily, fontSize, lineSpacing, readingWidth | Shared preferences with local cached value. No named presets, width matching, custom font upload, or per-device overrides. |
 
 
@@ -107,7 +107,7 @@ the Document's identity and reading state. PDF/EPUB ingestion remains deferred.
 ReadingPosition.interactedAt is a Date in the domain model. Serialization boundaries
 must explicitly encode/decode it when their transport does not preserve Dates.
 
-Saving creates the Document with progress 0 in the same owned transaction; all capture entry points must satisfy this invariant. Jazz `$createdAt` records when the Document was created. Content attachment, failure, retry and re-clipping preserve Document identity and existing progress. Required progress propagates to reader/library render contracts without optional fields or consumer `?? 0` defaults. A missing value on a known Document is an invariant failure, not a display fallback. Resume location may move backward while furthest progress remains unchanged.
+Saving creates the Document with progress 0 and a null resume anchor in the same owned transaction. Jazz `$createdAt` records creation. Content attachment, failure, retry and re-clipping preserve Document identity and its current reading state. Required numeric progress reaches library/reader contracts without consumer defaults. Progress and the anchor represent the same saved position; both may move backward. The November 30 owner decision below supersedes the former independent furthest-progress rule.
 
 A trashed Document requires previousStatus. Non-trashed variants omit it; restore returns to previousStatus and removes the Trash-only field. This union replaces separate logical Trash/status flags while keeping the user's previous reading status recoverable.
 
@@ -118,20 +118,44 @@ removal of historical migrations/snapshots and no legacy conversion. Reset incom
 development databases explicitly; normal startup must not silently erase data. Runtime
 conversion and concurrent offline progress qualification remain unfinished.
 
-### Reading-progress cleanup plan (implementation deferred)
+### Single saved reading position (owner decision 2026-11-30)
 
-The Document model above replaces the current scattered progress handling. This is a specification for subsequent implementation, not a request to restore the discarded progress patch.
+The owner rejected furthest-ever progress and observation histories. Keep the
+existing Document fields as one saved position: native scalar `readingProgress`
+and a single native JSON `resumePosition` anchor. This specification replaces
+the previous cleanup plan. The working branch implements it; qualification is
+recorded in the [cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md).
 
-- **Single state owner:** the worker-owned reader experience machine owns live progress updates and persistence. The persisted Document is the authoritative user record. Retained reader observations may support reconciliation, but must not become a second independently mutable progress authority.
-- **Initialize at creation:** all Document creation paths write required progress 0 in the creating transaction. Article/attachment constructors, collection projections and UI components must not synthesize initial values.
-- **Canonical rules:** keep the bounded progress schema, measurement-to-progress calculation and furthest-progress reconciliation rules in the reader domain. Compose related Zod schemas from that canonical schema. A scrolling measurement and a final detach measurement use the same pure update calculation; their admission, validation, queueing, drain and write settlement remain explicit in the owning statechart. Removing duplicated calculation must not conceal workflow selection inside a helper.
-- **Measurement boundary:** the UI viewport adapter measures DOM geometry and reports a location. The worker owns domain progress calculation and mutation decisions. Resume position remains Document-owned, representation-specific and initially absent; it is not replaced by a numeric percentage.
-- **One stable key:** use Document ID for reading-state ownership and progress updates. Attachment/representation IDs identify content and locators, not substitute user-state owners. Remove the current implicit dependence on article content ID, document ID and snapshot ID being interchangeable.
-- **Ready-to-render projections:** project required numeric progress into each visible Document row and a scalar on the available active-reader view. Remove the worker's one-entry progress-map reconstruction and the corresponding Svelte lookup. Library and reader must consume the same owner's state, including live admitted measurements before persistence settles. Such feedback must not claim local durability or remote acceptance.
-- **Remove consumer policy:** eliminate repeated `?? 0` fallbacks, undefined guards, optional progress props, placeholder row values and progress augmentation in unrelated collection/search/organization layers. `Reader`, `ReaderView`, `ReaderToolbar`, list items and the progress component only pass/render required values. Percentage formatting/localized labels remain presentation. Unknown/unavailable Documents stay explicit unavailable states; missing progress on a known Document is an invariant failure.
-- **Simplify existing code together:** review `reader/schema.ts`, `reader/anchors.ts`, `reader/viewport.ts`, `machines/reader/experience.ts`, `machines/capture/library.ts`, `capture/library-articles.ts`, `contracts/articles.ts`, `runtime/worker/views.ts`, `integrations/Reader.svelte` and reader/list components as one affected flow. Remove redundant progress maps/projections once the Document-backed replacement is qualified; retain observation history needed to preserve offline conflict semantics.
+- **Replace on save:** progress and anchor come from the same measurement and
+  are written together in the existing owned transaction. Reading backward
+  replaces the previous position; no `Math.max` or monotonic merge remains in
+  storage, queued writes, live projections or UI consumers.
+- **Native storage and sync:** use one `s.float()` and one validated nullable
+  `s.json(...)` anchor with native Jazz conflict resolution. Remove grow-only
+  sets, decimal-string codecs, observation sorting, per-device position records
+  and custom timestamp/operation-ID conflict selection. No new SDK patch,
+  dependency or reconciliation actor is required.
+- **Existing ownership:** the worker reader owns measurement admission, live
+  position, debounce, persistence and settlement. Viewport adapters report
+  geometry/location; library and reader project the same current progress.
+  Preserve scope checks, access policies, uncertain-write handling and shutdown.
+- **Creation and content:** initialize progress to 0 and anchor to null for all
+  saves, including URL-only items. Attaching content or retrying capture preserves
+  current reading state. Quote/context restoration remains supported; a percentage
+  alone does not replace the resume anchor.
+- **Reset:** Clipper has no production data and old clients need no support.
+  Remove obsolete schema/codec paths without migration, backfill or dual writes.
+  This authorization does not apply to Finance data.
 
-Acceptance must cover required progress at every creation boundary (including URL-only saves), preservation during attachment/retry, identical library/reader progress, scrolling backward, final-position flush, stale account/attachment events, and permission failures. Prove furthest-progress reconciliation across concurrent offline devices; a local `Math.max` followed by an ordinary field write is not sufficient evidence. Retain local/remote/unknown-write settlement and full browser restart/offline/reconnect qualification. No PDF/EPUB reader or general content-refresh work is added to this cleanup.
+Acceptance must prove that reaching 80%, then saving at 20%, produces 20% in
+both reader and library and resumes at 20% after restart. Cover immediate live
+updates before debounce, final-position flush, attachment/retry preservation,
+invalid input, scope changes and permission failures. Qualify independent offline
+device saves, full process restarts, reconnect and convergence under native Jazz
+conflict resolution without asserting an application-selected maximum or timestamp
+winner. Verify remote updates do not scroll an already-open reader. Replace old
+maximum-retention tests with this behavior; retain local/remote/unknown settlement
+coverage. No PDF/EPUB or content-refresh work is added.
 
 ## AT Protocol identity boundary
 

@@ -1,11 +1,10 @@
 import type { AccountWorkerReply } from './account-client.js'
 import { z } from 'zod'
 import { createActor } from 'xstate'
-import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
-import type { accountInput } from '../../web/src/lib/backend/jazz/account.js'
-import { serveApplicationWorker } from '../../web/src/lib/runtime/worker/serve-application.js'
-import { selectIdentityCommandScope } from '../../web/src/lib/runtime/worker/host-machine.js'
-import { extensionAccountStorageKey } from './account-storage.js'
+import { machineDiagnostics } from '@delightful-clipper/web/diagnostics'
+import type { accountInput } from '@delightful-clipper/web/jazz/account'
+import { serveApplicationWorker } from '@delightful-clipper/web/worker/serve'
+import { selectIdentityCommandScope } from '@delightful-clipper/web/worker/identity-scope'
 import { extensionLibrary } from './library.js'
 import { createSignInMachine, connectionObservation, signInView } from './signin-machine.js'
 import { connectMessageSchema } from './protocol.js'
@@ -38,7 +37,6 @@ export function serveExtensionAccount(options: {
 		const pending = new Map<string, { resolve: () => void; reject: (error: Error) => void }>()
 		serveApplicationWorker({
 			account: (config) => options.account(config, extensionLibrary),
-			storageKey: extensionAccountStorageKey,
 			attach: (host) => {
 				const owner = () => host.getSnapshot().children.application
 				const connection = createActor(

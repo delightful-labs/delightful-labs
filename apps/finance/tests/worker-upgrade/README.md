@@ -7,4 +7,4 @@ Keep that spec authoritative rather than duplicating status here.
 These runners use disposable projects, packed public libraries and independent
 historical inputs. They do not authorize production access or changes to original
 stores. Historical alpha qualification remains in the
-[upgrade investigation](../../specs/013-local-first-startup/worker-jazz-upgrade-plan.md).
+[upgrade investigation](../../../../docs/architecture/finance-runtime/worker-jazz-upgrade-plan.md).

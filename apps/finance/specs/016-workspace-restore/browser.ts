@@ -82,8 +82,7 @@ import {
 	financeGraphRows,
 	type FinanceRestoreGraph,
 	financeRestorePlanningMachine,
-	prepareFinanceRestorePlan,
-	restorePartBytes
+	prepareFinanceRestorePlan
 } from '../../src/lib/machines/workspaces/workspace-restore-plan.js'
 export { canonicalRecovery }
 export type RecoveryGraph = FinanceRestoreGraph
@@ -120,8 +119,7 @@ const recovery = {
 	canonicalRecovery,
 	financeGraphRows,
 	financeRestorePlanningMachine,
-	prepareFinanceRestorePlan,
-	restorePartBytes
+	prepareFinanceRestorePlan
 }
 declare global {
 	interface Window {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	appProfileSchema,
+	workspaceCreationAttemptSchema,
 	profileNameFormSchema,
 	workspaceSettingsFormSchema,
 	workspaceNameFormSchema,
@@ -9,6 +10,42 @@ import {
 	MAX_AVATAR_BYTES,
 	MAX_AVATAR_UPLOAD_BYTES
 } from './identity.js'
+
+describe('starter category validation', () => {
+	const attempt = {
+		organizationId: crypto.randomUUID(),
+		membershipId: crypto.randomUUID(),
+		profileId: crypto.randomUUID(),
+		workspace: { name: 'Household', kind: 'personal', ownerId: crypto.randomUUID() },
+		categories: [
+			{ id: crypto.randomUUID(), name: '  Other expense  ', kind: 'expense', isSystem: true },
+			{ id: crypto.randomUUID(), name: 'Other income', kind: 'income', isSystem: true }
+		]
+	}
+	it('normalizes starter labels without adding persisted-only category fields', () => {
+		expect(workspaceCreationAttemptSchema.parse(attempt).categories).toEqual([
+			{ ...attempt.categories[0], name: 'Other expense' },
+			attempt.categories[1]
+		])
+	})
+	it.each([
+		{ isSystem: undefined },
+		{ name: '  ' },
+		{ kind: 'transfer' },
+		{ archivedAt: null },
+		{ organizationId: attempt.organizationId }
+	])('rejects invalid starter categories %j', (patch) => {
+		expect(
+			workspaceCreationAttemptSchema.safeParse({
+				...attempt,
+				categories: [
+					...attempt.categories,
+					{ id: crypto.randomUUID(), name: 'Food', kind: 'expense', isSystem: false, ...patch }
+				]
+			}).success
+		).toBe(false)
+	})
+})
 
 describe('workspace name validation', () => {
 	it('trims the submitted name', () => {

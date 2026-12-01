@@ -4,7 +4,7 @@ import { lowercaseUuidSchema, webUrlSchema } from '../validation/values.js'
 import { articleSchema } from './article-schema.js'
 
 export const documentReadingStatusSchema = z.enum(['inbox', 'later', 'archive'])
-export const documentStatusSchema = z.enum([...documentReadingStatusSchema.options, 'trashed'])
+export const documentStatusSchema = documentReadingStatusSchema
 export const librarySchema = z.object({
 	id: lowercaseUuidSchema,
 	ownerId: lowercaseUuidSchema,
@@ -17,18 +17,11 @@ export const documentFieldsSchema = z.object({
 	readingProgress: readingProgressSchema,
 	resumePosition: resumePositionSchema.nullable(),
 	favorite: z.boolean(),
+	trashed: z.boolean(),
+	status: documentReadingStatusSchema,
 	attachment: articleSchema.nullable()
 })
-const activeDocumentSchema = documentFieldsSchema
-	.extend({ status: documentReadingStatusSchema })
-	.strict()
-const trashedDocumentSchema = documentFieldsSchema
-	.extend({ status: z.literal('trashed'), previousStatus: documentReadingStatusSchema })
-	.strict()
-export const documentSchema = z.discriminatedUnion('status', [
-	activeDocumentSchema,
-	trashedDocumentSchema
-])
+export const documentSchema = documentFieldsSchema.strict()
 export type Document = z.infer<typeof documentSchema>
 
 /** All creation paths supply the same required initial user state. */
@@ -40,6 +33,7 @@ export function newDocument(id: string, libraryId: string, sourceUrl: string | n
 		readingProgress: 0,
 		resumePosition: null,
 		favorite: false,
+		trashed: false,
 		attachment: null,
 		status: 'inbox'
 	})

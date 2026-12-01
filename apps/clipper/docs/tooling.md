@@ -50,7 +50,7 @@ Preview builds override `PUBLIC_JAZZ_APP_ID`, `PUBLIC_JAZZ_SERVER_URL`, CLI coor
 
 Development and Vercel use the same-origin `/jazz` handler. Jazz publishes the current schema through the supported backend; no separate legacy CLI schema-deployment command is needed.
 
-The build emits the Jazz WASM asset and passes its bundled URL to the runtime. The app distinguishes local root persistence from remote acceptance. Production offline shell and saved article restart evidence are recorded separately in the offline-shell implementation and current tasks. See the [session implementation](../specs/001-jazz-clipper/session-implementation.md) for ownership and failure behavior.
+The build emits the Jazz WASM asset and passes its bundled URL to the runtime. The app distinguishes local root persistence from remote acceptance. Production offline shell and saved article restart evidence are recorded separately in the offline-shell implementation and current tasks. See the [session implementation](../../../docs/architecture/clipper/session-implementation.md) for ownership and failure behavior.
 
 ## Agent development and qualification
 

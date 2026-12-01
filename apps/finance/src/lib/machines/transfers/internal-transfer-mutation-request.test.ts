@@ -24,8 +24,7 @@ function input(): Extract<TransferMutationRequestInput, { operation: 'link' }> {
 			organizationId: 'workspace-a',
 			identityId: 'user',
 			expenseTransactionId: 'expense',
-			incomeTransactionId: 'income',
-			trackWrite: vi.fn()
+			incomeTransactionId: 'income'
 		}
 	}
 }

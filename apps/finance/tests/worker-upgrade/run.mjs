@@ -26,7 +26,7 @@ if (
 )
 	throw new Error('Choose --schema, --clipper-schema or --worker')
 const selectedVersion = process.argv.find((argument) => argument.startsWith('--sdk='))?.slice(6)
-const sdkVersion = '2.0.0-beta.1'
+const sdkVersion = '2.0.0-beta.7'
 if (selectedVersion !== undefined && selectedVersion !== sdkVersion)
 	throw new Error(`The maintained candidate is jazz-tools@${sdkVersion}`)
 const directory = mkdtempSync(join(tmpdir(), `finance-jazz-${sdkVersion.replace('2.0.0-', '')}-`))

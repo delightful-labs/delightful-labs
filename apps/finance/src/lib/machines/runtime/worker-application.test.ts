@@ -1255,6 +1255,65 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
+	it('initializes overview once without page reset and merges user patches against current filters', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.queries).publish([row('Wallet')])
+			const view = f.view(),
+				scope = { sessionRevision: view.sessionRevision, selection: view.selection }
+			const filters = {
+				start: '2026-11-01',
+				end: '2026-11-30',
+				categoryId: '',
+				currency: 'USD',
+				query: ''
+			}
+			f.actor.send({ type: 'SET_LEDGER_PAGE', page: 2, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'too early' }, ...scope })
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				...scope,
+				sessionRevision: scope.sessionRevision + 1
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({ type: 'INITIALIZE_OVERVIEW_FILTERS', filters, ...scope })
+			expect(f.view().overviewFilters).toEqual(filters)
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: { ...filters, currency: 'EUR' },
+				...scope
+			})
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { currency: 'USD' }, ...scope })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'meal' }, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { currency: 'EUR' }, ...scope })
+			expect(f.view().overviewFilters).toEqual({ ...filters, query: 'meal', currency: 'EUR' })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(1)
+			f.select(b, 2)
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			last(f.queries).publish([row('Other')])
+			f.select(a, 3)
+			await vi.waitFor(() => expect(f.queries).toHaveLength(3))
+			last(f.queries).publish([row('Returned')])
+			f.actor.send({ type: 'INITIALIZE_OVERVIEW_FILTERS', filters, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'stale A' }, ...scope })
+			expect(f.view().overviewFilters).toBeNull()
+			const fresh = f.view()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection
+			})
+			expect(f.view().overviewFilters).toEqual(filters)
+		} finally {
+			f.stop()
+		}
+	})
 	it('keeps missing balances unknown, projects one exact ledger page, and refuses stale filter/page intents', async () => {
 		const f = fixture()
 		try {
@@ -3774,6 +3833,27 @@ describe('production shared workspace leases', () => {
 			expect(selectFinanceBankAdmission(f.actor.getSnapshot(), old)).toBeUndefined()
 			expect(selectFinanceBackupAdmission(f.actor.getSnapshot(), fresh)).toBeDefined()
 			expect(selectFinanceBankAdmission(f.actor.getSnapshot(), fresh)).toBeDefined()
+			const filters = { start: '', end: '', categoryId: '', currency: 'USD', query: '' }
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection
+			})
+			f.actor.send({
+				type: 'SET_OVERVIEW_FILTERS',
+				filters: { query: 'retired activation' },
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toEqual(filters)
 			f.actor.send({
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: old.sessionRevision,
@@ -3903,8 +3983,7 @@ describe('production shared workspace leases', () => {
 					organizationId: a,
 					identityId: userId,
 					expenseTransactionId: crypto.randomUUID(),
-					incomeTransactionId: crypto.randomUUID(),
-					trackWrite: () => {}
+					incomeTransactionId: crypto.randomUUID()
 				},
 				recipient: { send: (event) => responses.push(event) }
 			}

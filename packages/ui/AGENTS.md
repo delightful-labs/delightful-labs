@@ -9,7 +9,7 @@ types. Current task-specific authorization retains its scope.
   belong to the mounting component; application/domain work belongs to the
   worker-owned application runtime. Preserve native cleanup and subscriptions.
 - Use the pinned published v6 package. Read the installed docs and the local
-  [migration record](docs/xstate-v6-migration.md) / [design audit](docs/xstate-v6-design-review.md)
+  [migration record](../../docs/architecture/ui/xstate-v6-migration.md) / [design audit](../../docs/architecture/ui/xstate-v6-design-review.md)
   for component contracts and generated-testing qualification.
 - The [README](README.md) documents public props/exports and explicit theme
   choices. Keep one property-registration owner; consumers choose one theme.

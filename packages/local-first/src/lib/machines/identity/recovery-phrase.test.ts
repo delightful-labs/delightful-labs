@@ -16,20 +16,6 @@ function availableScope(): AvailableRecoveryScope {
 	return { kind: 'available', identityId: 'identity-a', binding: {}, generation: 0 }
 }
 
-function pendingPhrase() {
-	let resolve = (_value: string): void => {
-		throw new Error('Deferred phrase has not been initialized')
-	}
-	let reject = (_error: Error): void => {
-		throw new Error('Deferred phrase has not been initialized')
-	}
-	const promise = new Promise<string>((complete, fail) => {
-		resolve = complete
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
-
 function startRecovery(initial: RecoveryScope = availableScope(), current = true) {
 	const readPhrase = vi
 		.fn<RecoveryPhraseCapability['readPhrase']>()
@@ -161,7 +147,7 @@ describe('recovery phrase workflow', () => {
 	})
 
 	it.each(['hide', 'unavailable', 'shutdown'])('discards late success after %s', async (change) => {
-		const pending = pendingPhrase()
+		const pending = Promise.withResolvers<string>()
 		const { actor, readPhrase, published, view } = startRecovery()
 		readPhrase.mockReturnValueOnce(pending.promise)
 		actor.send({ type: 'REVEAL' })
@@ -183,7 +169,7 @@ describe('recovery phrase workflow', () => {
 	})
 
 	it.each(['hide', 'shutdown'])('discards late failure after %s', async (change) => {
-		const pending = pendingPhrase()
+		const pending = Promise.withResolvers<string>()
 		const { actor, readPhrase, published, view } = startRecovery()
 		readPhrase.mockReturnValueOnce(pending.promise)
 		actor.send({ type: 'REVEAL' })
@@ -196,8 +182,8 @@ describe('recovery phrase workflow', () => {
 
 	it('does not publish the first A result after A → B → A while a new reveal is pending', async () => {
 		const initial = availableScope()
-		const oldResult = pendingPhrase()
-		const newResult = pendingPhrase()
+		const oldResult = Promise.withResolvers<string>()
+		const newResult = Promise.withResolvers<string>()
 		const { actor, readPhrase, published, view } = startRecovery(initial)
 		readPhrase.mockReturnValueOnce(oldResult.promise).mockReturnValueOnce(newResult.promise)
 		actor.send({ type: 'REVEAL' })
@@ -214,7 +200,7 @@ describe('recovery phrase workflow', () => {
 	})
 
 	it('rechecks the live binding before accepting output even without an OBSERVE event', async () => {
-		const pending = pendingPhrase()
+		const pending = Promise.withResolvers<string>()
 		const { actor, readPhrase, isCurrentScope, published, view } = startRecovery()
 		readPhrase.mockReturnValueOnce(pending.promise)
 		actor.send({ type: 'REVEAL' })
@@ -271,7 +257,7 @@ describe('recovery phrase workflow', () => {
 	)
 
 	it('invalidates rather than reports failure when an old binding rejects', async () => {
-		const pending = pendingPhrase()
+		const pending = Promise.withResolvers<string>()
 		const { actor, readPhrase, isCurrentScope, view } = startRecovery()
 		readPhrase.mockReturnValueOnce(pending.promise)
 		actor.send({ type: 'REVEAL' })

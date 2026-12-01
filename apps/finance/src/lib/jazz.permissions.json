@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "b3f5bb8308e1ca1c8949f8aa3f5a853fe61272b27201b8946e638d2218eac654"
+    "sha256": "3747b8b8094de98381a40c83146888c4c699b71c980cfe3a96a83daf913a3252"
   },
   "tables": {
     "accountMemberships": {
@@ -323,12 +323,6 @@
       },
       "delete": "false"
     },
-    "fileParts": {
-      "read": "allowedTo.read(file)",
-      "insert": "allowedTo.insert(file)",
-      "update": "false",
-      "delete": "allowedTo.delete(file)"
-    },
     "files": {
       "read": {
         "anyOf": [
@@ -445,128 +439,150 @@
         ]
       },
       "insert": {
-        "anyOf": [
+        "allOf": [
           {
-            "allOf": [
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency, internalTransferId = this.id)",
-                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = this.id)"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency, internalTransferId = this.id)",
-                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = this.id)"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      {
-                        "anyOf": [
-                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency, internalTransferId = null)",
-                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = null)"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency, internalTransferId = null)",
-                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = null)"
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')",
-                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.expenseAccountId, userId = session.user, access = 'write')",
-                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.incomeAccountId, userId = session.user, access = 'write')"
-                    ]
-                  }
-                ]
-              }
+            "anyOf": [
+              "expenseAmountMinor = null",
+              { "allOf": ["expenseAmountMinor >= 0", "expenseAmountMinor <= 9007199254740991"] }
             ]
           },
           {
-            "allOf": [
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+            "anyOf": [
+              "incomeAmountMinor = null",
+              { "allOf": ["incomeAmountMinor >= 0", "incomeAmountMinor <= 9007199254740991"] }
+            ]
+          },
+          {
+            "anyOf": [
+              "amountMinor = null",
+              { "allOf": ["amountMinor >= 0", "amountMinor <= 9007199254740991"] }
+            ]
+          },
+          {
+            "anyOf": [
               {
-                "anyOf": [
+                "allOf": [
                   {
-                    "allOf": [
-                      "expenseAmountMinor != null",
-                      "expenseCurrency != null",
-                      "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency)"
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency, internalTransferId = this.id)",
+                              "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = this.id)"
+                            ]
+                          },
+                          {
+                            "anyOf": [
+                              "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency, internalTransferId = this.id)",
+                              "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = this.id)"
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          {
+                            "anyOf": [
+                              "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency, internalTransferId = null)",
+                              "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = null)"
+                            ]
+                          },
+                          {
+                            "anyOf": [
+                              "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency, internalTransferId = null)",
+                              "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', amountMinor = this.amountMinor, currency = this.currency, internalTransferId = null)"
+                            ]
+                          }
+                        ]
+                      }
                     ]
                   },
                   {
-                    "allOf": [
-                      "expenseAmountMinor != null",
-                      "expenseCurrency = null",
-                      "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.expenseAmountMinor, currency = this.currency)"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "expenseAmountMinor = null",
-                      "expenseCurrency != null",
-                      "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.expenseCurrency)"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "expenseAmountMinor = null",
-                      "expenseCurrency = null",
-                      "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.currency)"
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')",
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.expenseAccountId, userId = session.user, access = 'write')",
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.incomeAccountId, userId = session.user, access = 'write')"
+                        ]
+                      }
                     ]
                   }
                 ]
               },
               {
-                "anyOf": [
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
                   {
-                    "allOf": [
-                      "incomeAmountMinor != null",
-                      "incomeCurrency != null",
-                      "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency)"
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          "expenseAmountMinor != null",
+                          "expenseCurrency != null",
+                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.expenseAmountMinor, currency = this.expenseCurrency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "expenseAmountMinor != null",
+                          "expenseCurrency = null",
+                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.expenseAmountMinor, currency = this.currency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "expenseAmountMinor = null",
+                          "expenseCurrency != null",
+                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.expenseCurrency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "expenseAmountMinor = null",
+                          "expenseCurrency = null",
+                          "exists transactions(id = this.expenseTransactionId, organizationId = this.organizationId, accountId = this.expenseAccountId, kind = 'expense', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.currency)"
+                        ]
+                      }
                     ]
                   },
                   {
-                    "allOf": [
-                      "incomeAmountMinor != null",
-                      "incomeCurrency = null",
-                      "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.incomeAmountMinor, currency = this.currency)"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "incomeAmountMinor = null",
-                      "incomeCurrency != null",
-                      "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.incomeCurrency)"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "incomeAmountMinor = null",
-                      "incomeCurrency = null",
-                      "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.currency)"
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          "incomeAmountMinor != null",
+                          "incomeCurrency != null",
+                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.incomeAmountMinor, currency = this.incomeCurrency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "incomeAmountMinor != null",
+                          "incomeCurrency = null",
+                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.incomeAmountMinor, currency = this.currency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "incomeAmountMinor = null",
+                          "incomeCurrency != null",
+                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.incomeCurrency)"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "incomeAmountMinor = null",
+                          "incomeCurrency = null",
+                          "exists transactions(id = this.incomeTransactionId, organizationId = this.organizationId, accountId = this.incomeAccountId, kind = 'income', internalTransferId = this.id, amountMinor = this.amountMinor, currency = this.currency)"
+                        ]
+                      }
                     ]
                   }
                 ]
@@ -1204,36 +1220,84 @@
         ]
       },
       "insert": {
-        "anyOf": [
+        "allOf": [
+          { "allOf": ["amountMinor >= 0", "amountMinor <= 9007199254740991"] },
           {
-            "allOf": [
+            "anyOf": [
               {
                 "allOf": [
                   {
-                    "anyOf": [
+                    "allOf": [
                       {
                         "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                          {
+                            "anyOf": [
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
+                              "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, access = 'write')"
+                            ]
+                          }
                         ]
                       },
                       {
                         "allOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, access = 'write')"
+                          "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, archivedAt = null)",
+                          "exists accounts(id = this.accountId, organizationId = this.organizationId, currency = this.currency, archivedAt = null)"
+                        ]
+                      },
+                      "checkDetailsId = null",
+                      {
+                        "anyOf": [
+                          {
+                            "allOf": [
+                              "checkId = null",
+                              {
+                                "anyOf": [
+                                  "paymentMethod = null",
+                                  "paymentMethod = 'cash'",
+                                  "paymentMethod = 'transfer'",
+                                  "paymentMethod = 'electronic'"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              { "allOf": ["paymentMethod = 'check'", "checkId != null"] },
+                              "exists checks(id = this.checkId, organizationId = this.organizationId, accountId = this.accountId)"
+                            ]
+                          }
                         ]
                       }
                     ]
                   },
                   {
-                    "allOf": [
-                      "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, archivedAt = null)",
-                      "exists accounts(id = this.accountId, organizationId = this.organizationId, currency = this.currency, archivedAt = null)"
+                    "anyOf": [
+                      "internalTransferId = null",
+                      "source = 'manual'",
+                      {
+                        "anyOf": [
+                          "exists internalTransfers(id = this.internalTransferId, organizationId = this.organizationId, expenseTransactionId = this.id, expenseAccountId = this.accountId)",
+                          "exists internalTransfers(id = this.internalTransferId, organizationId = this.organizationId, incomeTransactionId = this.id, incomeAccountId = this.accountId)"
+                        ]
+                      }
                     ]
-                  },
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
                   "checkDetailsId = null",
+                  "exists accounts(id = this.accountId, organizationId = this.organizationId, currency = this.currency)",
+                  "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)",
                   {
                     "anyOf": [
                       {
@@ -1255,49 +1319,6 @@
                           "exists checks(id = this.checkId, organizationId = this.organizationId, accountId = this.accountId)"
                         ]
                       }
-                    ]
-                  }
-                ]
-              },
-              {
-                "anyOf": [
-                  "internalTransferId = null",
-                  "source = 'manual'",
-                  {
-                    "anyOf": [
-                      "exists internalTransfers(id = this.internalTransferId, organizationId = this.organizationId, expenseTransactionId = this.id, expenseAccountId = this.accountId)",
-                      "exists internalTransfers(id = this.internalTransferId, organizationId = this.organizationId, incomeTransactionId = this.id, incomeAccountId = this.accountId)"
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
-              "checkDetailsId = null",
-              "exists accounts(id = this.accountId, organizationId = this.organizationId, currency = this.currency)",
-              "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)",
-              {
-                "anyOf": [
-                  {
-                    "allOf": [
-                      "checkId = null",
-                      {
-                        "anyOf": [
-                          "paymentMethod = null",
-                          "paymentMethod = 'cash'",
-                          "paymentMethod = 'transfer'",
-                          "paymentMethod = 'electronic'"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      { "allOf": ["paymentMethod = 'check'", "checkId != null"] },
-                      "exists checks(id = this.checkId, organizationId = this.organizationId, accountId = this.accountId)"
                     ]
                   }
                 ]
@@ -1327,6 +1348,7 @@
         },
         "new": {
           "allOf": [
+            { "allOf": ["amountMinor >= 0", "amountMinor <= 9007199254740991"] },
             {
               "allOf": [
                 {

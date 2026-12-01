@@ -472,7 +472,6 @@ describe('transaction attachment permissions', () => {
 		let allowed: Awaited<ReturnType<typeof imageLink>>
 		let denied: Awaited<ReturnType<typeof imageLink>>
 		let deniedTransactionId: string
-		let partId: string
 		let stranger: TestDb
 
 		beforeAll(async () => {
@@ -481,14 +480,6 @@ describe('transaction attachment permissions', () => {
 				.wait({ tier: 'global' })
 			allowed = await imageLink()
 			denied = await imageLink(deniedTransaction.id)
-			const part = await db
-				.insert(app.fileParts, {
-					fileId: denied.file.id,
-					partIndex: 0,
-					sizeBytes: 4,
-					data: new Uint8Array([5, 6, 7, 8])
-				})
-				.wait({ tier: 'global' })
 			stranger = fixture.as({
 				user_id: 'attachment-stranger',
 				authMode: 'device-account',
@@ -505,11 +496,10 @@ describe('transaction attachment permissions', () => {
 				})
 			)
 			deniedTransactionId = deniedTransaction.id
-			partId = part.id
 		})
 
 		it.each(['selected member', 'nonmember'])(
-			'denies %s access to the parent, link, file and parts',
+			'denies %s access to the parent, link and file bytes',
 			async (role) => {
 				const reader = role === 'selected member' ? selectedMemberDb : stranger
 
@@ -524,7 +514,6 @@ describe('transaction attachment permissions', () => {
 				expect(
 					await reader.one(app.files.where({ id: denied.file.id }), { tier: 'remote' })
 				).toBeNull()
-				expect(await reader.one(app.fileParts.where({ id: partId }), { tier: 'remote' })).toBeNull()
 			}
 		)
 
@@ -542,7 +531,7 @@ describe('transaction attachment permissions', () => {
 					await reader.one(app.files.where({ id: denied.file.id }), { tier: 'remote' })
 				).toBeTruthy()
 				expect(
-					(await reader.one(app.fileParts.where({ id: partId }), { tier: 'remote' }))?.data
+					(await reader.one(app.files.where({ id: denied.file.id }), { tier: 'remote' }))?.data
 				).toEqual(new Uint8Array([5, 6, 7, 8]))
 			}
 		)
@@ -590,10 +579,9 @@ describe('transaction attachment permissions', () => {
 					tier: 'remote'
 				})
 				const file = await reader.one(app.files.where({ id: denied.file.id }), { tier: 'remote' })
-				const bytes = await reader.one(app.fileParts.where({ id: partId }), { tier: 'remote' })
 				expect(Boolean(link)).toBe(readable)
 				expect(Boolean(file)).toBe(readable)
-				expect(Boolean(bytes)).toBe(readable)
+				expect(Boolean(file?.data)).toBe(readable)
 			}
 		)
 
@@ -605,9 +593,6 @@ describe('transaction attachment permissions', () => {
 			expect(
 				await selectedMemberDb.one(app.files.where({ id: denied.file.id }), { tier: 'remote' })
 			).toBeNull()
-			expect(
-				await selectedMemberDb.one(app.fileParts.where({ id: partId }), { tier: 'remote' })
-			).toBeNull()
 		})
 	})
 	async function imageLink(transactionId: string = expenseId) {
@@ -616,7 +601,8 @@ describe('transaction attachment permissions', () => {
 				transactionId,
 				fileName: 'receipt.png',
 				mimeType: 'image/png',
-				sizeBytes: 4
+				sizeBytes: 4,
+				data: new Uint8Array([5, 6, 7, 8])
 			})
 			.wait({ tier: 'global' })
 		const link = await db
@@ -636,11 +622,6 @@ describe('transaction attachment permissions', () => {
 				transactionId: expenseId,
 				fileName: 'receipt.png',
 				mimeType: 'image/png',
-				sizeBytes: bytes.byteLength
-			})
-			tx.insert(app.fileParts, {
-				fileId: next.id,
-				partIndex: 0,
 				sizeBytes: bytes.byteLength,
 				data: bytes
 			})
@@ -659,8 +640,8 @@ describe('transaction attachment permissions', () => {
 		expect(await db.one(app.files.where({ id: file.id }), { tier: 'remote' })).toMatchObject({
 			fileName: 'receipt.png'
 		})
-		const part = await viewerDb.one(app.fileParts.where({ fileId: newFileId }), { tier: 'remote' })
-		expect(part?.data).toEqual(bytes)
+		const saved = await viewerDb.one(app.files.where({ id: newFileId }), { tier: 'remote' })
+		expect(saved?.data).toEqual(bytes)
 	})
 
 	it('denies replacement by a viewer, into another transaction file, or without an account grant', async () => {
@@ -701,7 +682,7 @@ describe('transaction attachment permissions', () => {
 		}
 	}
 
-	it('runs the replacement actor against real Jazz with ordered byte chunks and stable link identity', async () => {
+	it('runs the replacement actor against real Jazz with complete native bytes and stable link identity', async () => {
 		const { file, link } = await imageLink()
 		const bytes = Uint8Array.from({ length: 600 * 1024 }, (_, index) => index % 251)
 		const actor = createActor(transactionAttachmentReplacementMachine, {
@@ -722,13 +703,10 @@ describe('transaction attachment permissions', () => {
 			expect(current?.id).toBe(link.id)
 			expect(current?.fileId).not.toBe(file.id)
 			if (!current) throw new Error('Missing replaced attachment')
-			const parts = await selectedMemberDb.all(
-				app.fileParts.where({ fileId: current.fileId }).orderBy('partIndex'),
-				{ tier: 'remote' }
-			)
-			expect(parts.map(({ sizeBytes }) => sizeBytes)).toEqual([256 * 1024, 256 * 1024, 88 * 1024])
-			const savedBytes = Buffer.concat(parts.map(({ data }) => Buffer.from(data ?? [])))
-			expect(savedBytes.equals(Buffer.from(bytes))).toBe(true)
+			const saved = await selectedMemberDb.one(app.files.where({ id: current.fileId }), {
+				tier: 'remote'
+			})
+			expect(saved?.data).toEqual(bytes)
 		} finally {
 			actor.stop()
 		}
@@ -795,14 +773,6 @@ describe('transaction attachment permissions', () => {
 
 	it('edits an already loaded saved attachment through both real child machines', async () => {
 		const { file, link } = await imageLink()
-		await db
-			.insert(app.fileParts, {
-				fileId: file.id,
-				partIndex: 0,
-				sizeBytes: 4,
-				data: new Uint8Array([1, 2, 3, 4])
-			})
-			.wait({ tier: 'global' })
 		const platform = mockEditorPlatform()
 		const observation = {
 			editable: true,
@@ -947,14 +917,6 @@ describe('transaction attachment permissions', () => {
 		'cancels saved editing after an observed %s change',
 		async (change) => {
 			const { file, link } = await imageLink()
-			await db
-				.insert(app.fileParts, {
-					fileId: file.id,
-					partIndex: 0,
-					sizeBytes: 4,
-					data: new Uint8Array([1, 2, 3, 4])
-				})
-				.wait({ tier: 'global' })
 			const platform = mockEditorPlatform()
 			const pending = Promise.withResolvers<ImageBitmap>()
 			platform.decode.mockReturnValue(pending.promise)

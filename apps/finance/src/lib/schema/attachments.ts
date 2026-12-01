@@ -18,21 +18,12 @@ export const attachmentsSchema = {
 			organizationId: s.uuid().optional(),
 			fileName: s.string(),
 			mimeType: s.string(),
-			sizeBytes: s.int()
-		},
-		{
-			transaction: s.rel('transactions', 'transactionId'),
-			parts: s.reverse('fileParts', 'file')
-		}
-	),
-	fileParts: s.table(
-		{
-			fileId: s.uuid(),
-			partIndex: s.int(),
 			sizeBytes: s.int(),
 			data: s.bytes().optional()
 		},
-		{ file: s.rel('files', 'fileId') }
+		{
+			transaction: s.rel('transactions', 'transactionId')
+		}
 	),
 	uploads: s.table({ fileId: s.uuid(), status: s.enum('pending', 'complete', 'failed') }, {})
 }

@@ -21,7 +21,7 @@ assert.equal(
 	JSON.parse(readFileSync(join(artifact, 'sdk-metadata.json'), 'utf8')).version,
 	sdkVersion
 )
-assert.equal(sdkVersion, '2.0.0-beta.1')
+assert.equal(sdkVersion, '2.0.0-beta.7')
 assert.ok(identity[sdkVersion].schemas.some((schema) => schema.hash === identity.alpha60))
 assert.deepEqual(identity[sdkVersion], identity['2.0.0-alpha.67'])
 const sdk = createRequire(tools.resolve('jazz-tools/package.json'))
@@ -29,7 +29,7 @@ const { build } = sdk('esbuild')
 const directory = mkdtempSync(join(tmpdir(), 'finance-retained-readers-'))
 for (const [name, version] of [
 	['alpha67', '2.0.0-alpha.67'],
-	['beta1', sdkVersion]
+	['beta7', sdkVersion]
 ]) {
 	const path = join(directory, name)
 	mkdirSync(path)
@@ -86,7 +86,7 @@ execFileSync(
 		'--exclude=*win32*',
 		'--exclude=*.map',
 		'alpha67',
-		'beta1',
+		'beta7',
 		'retained-compare.mjs'
 	],
 	{ cwd: directory, stdio: 'inherit' }

@@ -86,7 +86,7 @@ export function createAnnotationRecords(
 							existing = existingResult.value
 						return {
 							draft,
-							documentAvailable: !!document && document.status !== 'trashed',
+							documentAvailable: !!document && !document.trashed,
 							documentReadable: !!document?.attachmentId,
 							highlightAvailable:
 								!!highlight && !highlight.$deletedAt && highlight.documentId === command.documentId,

@@ -218,15 +218,6 @@ function testJournalMachine() {
 		}
 	})
 }
-function deferred<T>() {
-	let resolve: (value: T) => void = () => {
-		throw new Error('Missing gate')
-	}
-	const promise = new Promise<T>((yes) => {
-		resolve = yes
-	})
-	return { promise, resolve }
-}
 function fixture(record = parseRestoreJournalRecord(wire), step = record.intent.plan.preparation) {
 	journal.record = record
 	journal.commands = []
@@ -405,7 +396,7 @@ describe('restore preparation attempt ownership', () => {
 	})
 	it('rolls back a late acquired transaction after cancellation without staging', async () => {
 		const { input, writer } = fixture()
-		const opening = deferred<{ id: string }>()
+		const opening = Promise.withResolvers<{ id: string }>()
 		const actor = createActor(
 			createRestoreWriteStepMachine(
 				{ ...writer, open: () => opening.promise },
@@ -422,7 +413,7 @@ describe('restore preparation attempt ownership', () => {
 	})
 	it('stops later effects after current-generation invalidation during staging', async () => {
 		const { input, writer } = fixture()
-		const stage = deferred<void>()
+		const stage = Promise.withResolvers<void>()
 		const actor = createActor(
 			createRestoreWriteStepMachine(
 				writer,
@@ -460,7 +451,7 @@ describe('restore preparation attempt ownership', () => {
 	})
 	it('transfers the late acquisition receipt on abrupt stop', async () => {
 		const { input, writer } = fixture()
-		const open = deferred<{ id: string }>()
+		const open = Promise.withResolvers<{ id: string }>()
 		const actor = createActor(
 			createRestoreWriteStepMachine(
 				{ ...writer, open: () => open.promise },
@@ -669,7 +660,7 @@ describe('single batch ownership and retained journal prefix', () => {
 	for (const leaf of ['remote', 'authority']) {
 		it(`drains ${leaf} observation after cancellation before completing`, async () => {
 			const { writer, input } = batchFixture()
-			const gate = deferred<void>()
+			const gate = Promise.withResolvers<void>()
 			const actor = createActor(
 				createRestoreWriteStepMachine(
 					writer,
@@ -723,18 +714,13 @@ describe('single batch ownership and retained journal prefix', () => {
 
 /** Native facts are independently gated: callback grant, hold resolution and request settlement. */
 function nativeLockFixture() {
-	const requested = deferred<{
+	const requested = Promise.withResolvers<{
 		name: string
 		callback: (lock: { name: string; mode: 'exclusive' } | null) => Promise<void>
 	}>()
-	let rejectRequest: (reason: unknown) => void = () => {
-		throw new Error('Missing request')
-	}
-	const finished = deferred<void>()
-	const settled = new Promise<void>((resolve, reject) => {
-		rejectRequest = reject
-		void finished.promise.then(resolve)
-	})
+	const finished = Promise.withResolvers<void>()
+	const { promise: settled, resolve, reject: rejectRequest } = Promise.withResolvers<void>()
+	void finished.promise.then(resolve)
 	const request = vi.fn(
 		(
 			name: string,
@@ -863,8 +849,8 @@ describe('operation lock actor and coordinator release ownership', () => {
 	it('drains an issued stage and rolls back on lock loss before completing', async () => {
 		const { input, writer } = fixture(),
 			native = nativeLockFixture(),
-			stage = deferred<void>(),
-			staged = deferred<void>()
+			stage = Promise.withResolvers<void>(),
+			staged = Promise.withResolvers<void>()
 		const held = vi.fn()
 		const actor = createActor(
 			createRestoreMachine(
@@ -944,8 +930,8 @@ describe('operation lock actor and coordinator release ownership', () => {
 	it('keeps the lock through batch rollback and then waits for native release acknowledgement', async () => {
 		const { input, writer } = batchFixture(),
 			native = nativeLockFixture(),
-			rollback = deferred<boolean>(),
-			rollingBack = deferred<void>()
+			rollback = Promise.withResolvers<boolean>(),
+			rollingBack = Promise.withResolvers<void>()
 		writer.readTransaction.mockResolvedValue('conflict')
 		const released = vi.fn()
 		const actor = createActor(
@@ -1149,7 +1135,7 @@ describe('explicit retry of a confirmed remote rejection', () => {
 		it(`drains authority and preserves the rejected checkpoint on ${type}`, async () => {
 			const { record, step } = rejected()
 			const { input, writer } = fixture(record, step)
-			const gate = deferred<boolean>()
+			const gate = Promise.withResolvers<boolean>()
 			writer.checkAuthority.mockReturnValue(gate.promise)
 			const actor = createActor(createRestoreWriteStepMachine(writer, testDestination(writer)), {
 				input

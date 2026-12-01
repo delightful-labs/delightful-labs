@@ -64,13 +64,13 @@ creation. Whole-coordinator shutdown drains the resource owner alongside the ide
 Public actor liveness only avoids dead-child sends; queued finite completion/error still determines
 release. The application now supplies shared selection leases; the former native directory-based
 selection verdict and temporary host lease issuance are removed. This handoff awaits runtime verification.
-The [incremental adoption notes](../../docs/local-first-workspace-selection-plan.md) record the reviewed
+The [incremental adoption notes](../../../../docs/architecture/finance-integration/local-first-workspace-selection-plan.md) record the reviewed
 boundaries and focused verification.
 The [orchestration spec](../008-actor-orchestration/spec.md) defines these responsibilities.
 
 ## Initialization
 
-The following describes the historical initialization implementation. [013](../013-local-first-startup/spec.md), FR-004–006, supersedes remote provenance discovery as a prerequisite for unrelated local usability. Available local data and known permissions must permit ordinary work while provenance discovery waits. Empty replicas must not authorize replacement bootstrap. Offline bootstrap for a genuinely new identity requires supported provenance and a reviewed concurrency protocol (013 T010); that protocol is not implemented or verified here.
+The following describes the historical initialization implementation. [013](../../../../docs/architecture/finance-runtime/spec.md), FR-004–006, supersedes remote provenance discovery as a prerequisite for unrelated local usability. Available local data and known permissions must permit ordinary work while provenance discovery waits. Empty replicas must not authorize replacement bootstrap. Offline bootstrap for a genuinely new identity requires supported provenance and a reviewed concurrency protocol (013 T010); that protocol is not implemented or verified here.
 
 Local discovery accepts a profile's existing `initialWorkspaceId` marker without requiring access
 to its original workspace. Otherwise, authoritative discovery is required before bootstrap.
@@ -264,7 +264,7 @@ integrity boundary; provider inserts do not receive that exception. No schema mi
 splitting is introduced. The real held-write recovery regression now passes with the rows retained,
 alongside cross-currency creation, linking/unlinking and both deletion choices.
 
-See the [adoption design](../../docs/local-first-workspace-selection-plan.md) and
+See the [adoption design](../../../../docs/architecture/finance-integration/local-first-workspace-selection-plan.md) and
 [permission investigation](../../docs/transfer-creation-permission-investigation.md) for the approved
 boundary and qualification. The 102-case full-policy suite, all 21 focused browser scenarios,
 and source/service-worker/browser types pass. The stronger error-free recovery assertion also

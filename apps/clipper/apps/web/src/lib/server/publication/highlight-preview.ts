@@ -67,7 +67,7 @@ export function createHighlightPreview(
 				return {
 					highlight: highlightRowSchema.parse(row),
 					owned: row.library?.ownerId === scope.accountId,
-					active: row.document?.libraryId === scope.libraryId && row.document.status !== 'trashed',
+					active: row.document?.libraryId === scope.libraryId && !row.document.trashed,
 					addressed: (row.library?.publications ?? [])
 						.map(publicationFromRow)
 						.some(

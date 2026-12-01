@@ -2,7 +2,7 @@
 
 English copy lives in `apps/web/src/lib/localization/en.json`, imported by the i18next runtime in `index.ts`. Resources stay bundled, including during offline startup. The JSON groups actions, nouns, app labels, account/recovery messages, capture, library, reader and offline feedback. Full sentences retain their context rather than being assembled from fragments.
 
-Before adding or changing copy, follow the binding [approval memory](memory/localization.md). A feature task alone does not authorize a new string: propose its exact key/text/forms, usage reason and why the searched existing catalog cannot be reused, then obtain explicit user approval. This migration and initial vocabulary were explicitly requested by the user.
+Before adding or changing copy, follow the binding [approval memory](../../../docs/engineering/localization/clipper.md). A feature task alone does not authorize a new string: propose its exact key/text/forms, usage reason and why the searched existing catalog cannot be reused, then obtain explicit user approval. This migration and initial vocabulary were explicitly requested by the user.
 
 ## Actions and nouns
 

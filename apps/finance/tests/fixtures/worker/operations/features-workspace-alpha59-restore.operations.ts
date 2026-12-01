@@ -13,19 +13,12 @@ export const operation61 = async () => {
 		app.files.where({ transactionId: { in: transactions.map((row) => row.id) } }),
 		{ tier: 'remote' }
 	)
-	const parts = await db.all(
-		app.fileParts.where({ fileId: { in: files.map((row) => row.id) } }).orderBy('partIndex'),
-		{ tier: 'remote' }
-	)
 	const operations = await db.all(app.restoreOperations.where({ workspaceId: root.id }), {
 		tier: 'remote'
 	})
 	const operation = operations[0]
 	if (!operation || operations.length !== 1) throw new Error('Missing unique restore operation')
-	const sourceParts = await db.all(
-		app.fileParts.where({ fileId: operation.sourceFileId }).orderBy('partIndex'),
-		{ tier: 'remote' }
-	)
+	const source = await db.one(app.files.where({ id: operation.sourceFileId }), { tier: 'remote' })
 	return {
 		identityId: userId,
 		workspaceId: root.id,
@@ -36,7 +29,7 @@ export const operation61 = async () => {
 		rows: {
 			organizations: [root],
 			transactions,
-			files,
+			files: files.map(({ data: _data, ...metadata }) => metadata),
 			accounts: await db.all(app.accounts.where({ organizationId: root.id }), {
 				tier: 'remote'
 			}),
@@ -65,7 +58,7 @@ export const operation61 = async () => {
 		members: await db.all(app.organizationMembers.where({ organizationId: root.id }), {
 			tier: 'remote'
 		}),
-		attachment: parts.flatMap((part) => [...(part.data ?? [])]),
-		sourceBytes: sourceParts.flatMap((part) => [...(part.data ?? [])])
+		attachment: files.flatMap((file) => [...(file.data ?? [])]),
+		sourceBytes: [...(source?.data ?? [])]
 	}
 }

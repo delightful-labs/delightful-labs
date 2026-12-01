@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "034aefd149d177fc2df0b29c280e7f35577b889ab7ddcadafd59c450fa1148dc"
+    "sha256": "45213173c31557562428871f4ab9f5e2198de0595f526bb475e42783a59b807a"
   },
   "tables": {
     "articleImages": {
@@ -150,6 +150,19 @@
         "library": { "rel": "libraries", "column": "libraryId" }
       }
     },
+    "documentTags": {
+      "columns": {
+        "libraryId": "uuid",
+        "documentId": "uuid",
+        "tagId": "uuid",
+        "assigned": "boolean"
+      },
+      "relations": {
+        "document": { "rel": "libraryDocuments", "column": "documentId" },
+        "library": { "rel": "libraries", "column": "libraryId" },
+        "tag": { "rel": "tags", "column": "tagId" }
+      }
+    },
     "highlightAnchors": {
       "columns": {
         "highlightId": "uuid",
@@ -205,37 +218,58 @@
       }
     },
     "libraries": {
-      "columns": { "ownerId": "uuid", "bootstrapVersion": "string" },
+      "columns": {
+        "ownerId": "uuid",
+        "bootstrapVersion": "string",
+        "readerTheme": { "enum": ["system", "light", "dark"], "default": "system" },
+        "readerFont": { "enum": ["serif", "sans"], "default": "serif" },
+        "readerSize": { "type": "int", "default": 20 },
+        "readerSpacing": { "type": "float", "default": 1.6 },
+        "readerWidth": { "type": "int", "default": 65 }
+      },
       "relations": { "publications": { "reverse": "publications", "relation": "library" } }
     },
     "libraryDocuments": {
       "columns": {
         "libraryId": "uuid",
         "sourceUrl": "string?",
-        "readingProgress": { "array": "string", "merge": "g-set", "transform": "readingProgress" },
-        "resumePosition": { "array": "string", "merge": "g-set" },
-        "status": { "enum": ["inbox", "later", "archive", "trashed"] },
-        "favorite": "boolean",
-        "previousStatus": { "enum": ["inbox", "later", "archive"], "optional": true },
+        "readingProgress": "float",
+        "resumePosition": {
+          "json": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "interactedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "offset": { "maximum": 10000000, "minimum": 0, "type": "integer" },
+                  "prefix": { "maxLength": 48, "type": "string" },
+                  "quote": { "maxLength": 160, "minLength": 1, "type": "string" },
+                  "suffix": { "maxLength": 48, "type": "string" },
+                  "version": { "const": 1, "type": "number" }
+                },
+                "required": ["version", "offset", "quote", "prefix", "suffix", "interactedAt"],
+                "type": "object"
+              },
+              { "type": "null" }
+            ]
+          },
+          "optional": true,
+          "default": null
+        },
+        "status": { "enum": ["inbox", "later", "archive"], "default": "inbox" },
+        "favorite": { "type": "boolean", "default": false },
+        "trashed": { "type": "boolean", "default": false },
         "attachmentId": "uuid?"
       },
       "relations": {
         "attachment": { "rel": "articles", "column": "attachmentId" },
         "captures": { "reverse": "documentCaptures", "relation": "document" },
         "library": { "rel": "libraries", "column": "libraryId" }
-      }
-    },
-    "noteRevisions": {
-      "columns": {
-        "libraryId": "uuid",
-        "noteId": "uuid",
-        "text": "string",
-        "parents": "string",
-        "editedAt": "string"
-      },
-      "relations": {
-        "library": { "rel": "libraries", "column": "libraryId" },
-        "note": { "rel": "notes", "column": "noteId" }
       }
     },
     "notes": {
@@ -249,19 +283,6 @@
       "relations": {
         "document": { "rel": "libraryDocuments", "column": "documentId" },
         "highlight": { "rel": "highlights", "column": "highlightId" },
-        "library": { "rel": "libraries", "column": "libraryId" }
-      }
-    },
-    "organizationOperations": {
-      "columns": {
-        "libraryId": "uuid",
-        "documentId": "uuid",
-        "field": "string",
-        "value": "string",
-        "parents": "string"
-      },
-      "relations": {
-        "document": { "rel": "libraryDocuments", "column": "documentId" },
         "library": { "rel": "libraries", "column": "libraryId" }
       }
     },
@@ -423,10 +444,6 @@
         "note": { "rel": "notes", "column": "noteId" }
       }
     },
-    "readerOperations": {
-      "columns": { "libraryId": "uuid", "field": "string", "value": "string", "parents": "string" },
-      "relations": { "library": { "rel": "libraries", "column": "libraryId" } }
-    },
     "sites": {
       "columns": {
         "libraryId": "uuid",
@@ -443,232 +460,12 @@
       "columns": { "libraryId": "uuid", "payloadHash": "string" },
       "relations": { "library": { "rel": "libraries", "column": "libraryId" } }
     },
-    "tagOperations": {
-      "columns": {
-        "libraryId": "uuid",
-        "documentId": "uuid",
-        "key": "string",
-        "name": "string",
-        "assigned": "boolean",
-        "parents": "string"
-      },
+    "tags": {
+      "columns": { "libraryId": "uuid", "key": "string", "name": "string" },
       "relations": {
-        "document": { "rel": "libraryDocuments", "column": "documentId" },
-        "library": { "rel": "libraries", "column": "libraryId" }
+        "library": { "rel": "libraries", "column": "libraryId" },
+        "memberships": { "reverse": "documentTags", "relation": "tag" }
       }
     }
-  },
-  "history": {
-    "8a5130d42577": {
-      "tables": {
-        "articleImages": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "articleId": { "type": "uuid", "references": "articles" },
-            "sourceUrl": "string",
-            "status": "string",
-            "assetId": { "type": "uuid", "optional": true, "references": "assets" },
-            "retryable": "boolean"
-          }
-        },
-        "articles": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "operationId": { "type": "uuid", "references": "storageOperations" },
-            "title": "string",
-            "excerpt": "string?",
-            "author": "string?",
-            "publishedAt": "string?",
-            "language": "string?",
-            "siteId": { "type": "uuid", "optional": true, "references": "sites" },
-            "source": {
-              "json": {
-                "$schema": "http://json-schema.org/draft-07/schema#",
-                "anyOf": [
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "canonicalUrl": {
-                        "anyOf": [
-                          { "format": "uri", "maxLength": 8192, "type": "string" },
-                          { "type": "null" }
-                        ]
-                      },
-                      "resolvedUrl": { "format": "uri", "maxLength": 8192, "type": "string" }
-                    },
-                    "required": ["resolvedUrl", "canonicalUrl"],
-                    "type": "object"
-                  },
-                  { "type": "null" }
-                ]
-              },
-              "optional": true
-            },
-            "html": "string",
-            "text": "string"
-          }
-        },
-        "assets": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "operationId": { "type": "uuid", "references": "storageOperations" },
-            "mediaType": "string",
-            "payload": "bytes"
-          }
-        },
-        "better_auth_account": {
-          "columns": {
-            "accountId": "string",
-            "providerId": "string",
-            "userId": { "type": "uuid", "references": "better_auth_user" },
-            "accessToken": "string?",
-            "refreshToken": "string?",
-            "idToken": "string?",
-            "accessTokenExpiresAt": "timestamp?",
-            "refreshTokenExpiresAt": "timestamp?",
-            "scope": "string?",
-            "password": "string?",
-            "createdAt": "timestamp",
-            "updatedAt": "timestamp"
-          }
-        },
-        "better_auth_atprotoSession": {
-          "columns": {
-            "did": "string",
-            "sessionData": "string",
-            "userId": { "type": "uuid", "optional": true, "references": "better_auth_user" },
-            "handle": "string",
-            "pdsUrl": "string",
-            "updatedAt": "timestamp"
-          }
-        },
-        "better_auth_atprotoState": {
-          "columns": { "stateKey": "string", "stateData": "string", "expiresAt": "timestamp" }
-        },
-        "better_auth_session": {
-          "columns": {
-            "expiresAt": "timestamp",
-            "token": "string",
-            "createdAt": "timestamp",
-            "updatedAt": "timestamp",
-            "ipAddress": "string?",
-            "userAgent": "string?",
-            "userId": { "type": "uuid", "references": "better_auth_user" }
-          }
-        },
-        "better_auth_user": {
-          "columns": {
-            "name": "string",
-            "email": "string",
-            "emailVerified": "boolean",
-            "image": "string?",
-            "createdAt": "timestamp",
-            "updatedAt": "timestamp",
-            "atprotoDid": "string?",
-            "atprotoHandle": "string?"
-          }
-        },
-        "better_auth_verification": {
-          "columns": {
-            "identifier": "string",
-            "value": "string",
-            "expiresAt": "timestamp",
-            "createdAt": "timestamp",
-            "updatedAt": "timestamp"
-          }
-        },
-        "documentCaptures": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "documentId": { "type": "uuid", "references": "libraryDocuments" },
-            "operationId": "uuid?",
-            "failure": "string?"
-          }
-        },
-        "libraries": { "columns": { "ownerId": "uuid", "bootstrapVersion": "string" } },
-        "libraryDocuments": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "sourceUrl": "string?",
-            "readingProgress": { "array": "string", "merge": "g-set" },
-            "resumePosition": { "array": "string", "merge": "g-set" },
-            "status": { "enum": ["inbox", "later", "archive", "trashed"] },
-            "favorite": "boolean",
-            "previousStatus": { "enum": ["inbox", "later", "archive"], "optional": true },
-            "attachmentId": { "type": "uuid", "optional": true, "references": "articles" }
-          }
-        },
-        "noteRevisions": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "noteId": { "type": "uuid", "references": "notes" },
-            "text": "string",
-            "parents": "string",
-            "editedAt": "string"
-          }
-        },
-        "notes": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "documentId": { "type": "uuid", "references": "libraryDocuments" }
-          }
-        },
-        "organizationOperations": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "documentId": { "type": "uuid", "references": "libraryDocuments" },
-            "field": "string",
-            "value": "string",
-            "parents": "string"
-          }
-        },
-        "readerOperations": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "field": "string",
-            "value": "string",
-            "parents": "string"
-          }
-        },
-        "sites": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "origin": "string",
-            "name": "string?",
-            "faviconId": { "type": "uuid", "optional": true, "references": "assets" }
-          }
-        },
-        "storageOperations": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "payloadHash": "string"
-          }
-        },
-        "tagOperations": {
-          "columns": {
-            "libraryId": { "type": "uuid", "references": "libraries" },
-            "documentId": { "type": "uuid", "references": "libraryDocuments" },
-            "key": "string",
-            "name": "string",
-            "assigned": "boolean",
-            "parents": "string"
-          }
-        }
-      }
-    }
-  },
-  "migrations": [
-    {
-      "from": "8a5130d42577",
-      "createTables": ["highlightAnchors", "highlights", "publications"],
-      "migrate": {
-        "notes": {
-          "source": { "add": "string", "default": null },
-          "highlightId": { "add": "uuid", "default": null },
-          "text": { "add": "string", "default": "" }
-        }
-      }
-    }
-  ],
-  "transforms": { "readingProgress": { "stored": { "array": "string" }, "view": "float" } }
+  }
 }

@@ -162,10 +162,10 @@ the application/form descendants without changing parentage or creating a global
 - Browser online status is a hint, never proof of SDK delivery. Finance stays useful offline.
 - The custom inspector was removed at the user's request. No replacement is configured. Future
   diagnostics should evaluate XState/Stately tooling and exclude credentials and private payloads;
-  see the [inspection decision](inspection.md).
+  see the [inspection decision](../../../../docs/architecture/finance-orchestration/inspection.md).
 - Validation evidence is scoped. Passing these checks does not claim a final rerun of all unrelated
   finance, permissions, provider, cross-device and PWA browser suites.
 
 The [workspace architecture](../006-multiple-workspaces/plan.md#actor-ownership), [bank audit](bank-audit.md),
-[form audit](form-audit.md), [session audit](session-audit.md) and their linked implementation plans
+[form audit](../../../../docs/architecture/finance-orchestration/form-audit.md), [session audit](../../../../docs/architecture/finance-orchestration/session-audit.md) and their linked implementation plans
 retain the concrete contracts and verification evidence behind this final map.

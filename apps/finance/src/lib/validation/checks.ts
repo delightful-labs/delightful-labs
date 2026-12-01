@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { dateOnlyText } from './values.js'
 
 export const checkNumberText = z.string().trim().min(1)
-export const checkDateText = z.iso.date()
+export const checkDateText = dateOnlyText
 
 export const appCheckSchema = z.strictObject({
 	organizationId: z.uuid(),
@@ -14,6 +15,5 @@ export const appCheckSchema = z.strictObject({
 	memoOnCheck: z.string().optional()
 })
 
-export const checkFormSchema = appCheckSchema
-	.pick({ checkNumber: true, checkDate: true, payerName: true, bankName: true, memoOnCheck: true })
-	.strip()
+export const checkValuesSchema = appCheckSchema.omit({ organizationId: true, accountId: true })
+export const checkFormSchema = checkValuesSchema.strip()

@@ -2,13 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor, SimulatedClock } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { readerExperienceMachine, selectReaderExperience } from '../machines/reader/experience.js'
-import type {
-	ReaderChange,
-	ReaderOperation,
-	ReadingPosition,
-	ReadingMeasurement
-} from './schema.js'
-import { readerOperationSchema } from './schema.js'
+import type { ReaderChange, ReadingPosition, ReadingMeasurement } from './schema.js'
+import { defaultPreferences } from './preferences.js'
 import type { SyncReceipt } from '../contracts/storage.js'
 import type { ReaderCapability } from '../contracts/reader.js'
 import {
@@ -18,8 +13,7 @@ import {
 	TestResizeObserver
 } from './viewport.test-support.js'
 beforeEach(installViewportDOM)
-const documentId = crypto.randomUUID(),
-	libraryId = crypto.randomUUID()
+const documentId = crypto.randomUUID()
 const position = (offset = 10): ReadingPosition => ({
 	version: 1,
 	offset,
@@ -56,14 +50,15 @@ function serveViewportPeer(
 function fixture(local = async () => {}, global = async () => {}, clock?: SimulatedClock) {
 	let current = true
 	const writes: ReaderChange[] = [],
-		dispose = vi.fn()
-	const received: { change: ReaderChange; operationId: string; observed: ReaderOperation[] }[] = []
-	const stage = (observed: ReaderOperation[]) =>
-		createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>({
+		dispose = vi.fn(),
+		observations = vi.fn()
+	const received: { change: ReaderChange; operationId: string }[] = []
+	const stage = createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>(
+		{
 			retainDetached: vi.fn(),
 			open: () => ({}),
 			readLocal: async (_resource, attempt) => {
-				received.push({ change: attempt.draft, operationId: attempt.operationId, observed })
+				received.push({ change: attempt.draft, operationId: attempt.operationId })
 				return null
 			},
 			assess: () => ({ outcome: 'eligible' }),
@@ -74,19 +69,21 @@ function fixture(local = async () => {}, global = async () => {}, clock?: Simula
 			commit: () => ({}),
 			persistLocal: local,
 			rollback: () => true
-		})
+		}
+	)
 	const capability: ReaderCapability = {
 		isCurrent: () => current,
 		subscribe: (next) => {
-			next([])
+			observations()
+			next({ ...defaultPreferences })
 			return dispose
 		},
 		subscribeDocuments: (next) => {
 			next([{ id: documentId, readingProgress: 0, resumePosition: null }])
 			return () => {}
 		},
-		spawnWrite: (spawn, draft, operationId, observed) =>
-			spawn(stage(observed), {
+		spawnWrite: (spawn, draft, operationId) =>
+			spawn(stage, {
 				input: {
 					attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
 				}
@@ -100,7 +97,7 @@ function fixture(local = async () => {}, global = async () => {}, clock?: Simula
 		},
 		...(clock ? { clock } : {})
 	}).start()
-	return { actor, writes, received, dispose, expire: () => (current = false) }
+	return { actor, writes, received, dispose, observations, expire: () => (current = false) }
 }
 afterEach(() => {
 	closeViewportDOMs()
@@ -271,41 +268,28 @@ it('retains the last confirmed position write through overdue detach and discard
 		channel.port2.close()
 	}
 })
-it('passes exact issued changes and per-write observed rows to native children while draining queued edits', async () => {
+it('passes exact issued changes to native children while draining queued edits', async () => {
 	const entered = Promise.withResolvers<void>()
 	const release = Promise.withResolvers<void>()
 	const { actor, received } = fixture(async () => {
 		entered.resolve()
 		await release.promise
 	})
-	const row = (value: string) =>
-		readerOperationSchema.parse({
-			id: crypto.randomUUID(),
-			libraryId,
-			documentId: null,
-			field: 'size',
-			value,
-			parents: '[]'
-		})
-	const firstRows = [row('20')],
-		nextRows = [row('22')]
 	const first: ReaderChange = { field: 'theme', documentId: null, value: 'dark' }
 	const next: ReaderChange = { field: 'size', documentId: null, value: 28 }
-	actor.send({ type: 'ROWS', rows: firstRows })
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 20 } })
 	actor.send({ type: 'CHANGE', change: first })
 	await entered.promise
 	actor.send({ type: 'CHANGE', change: next })
-	actor.send({ type: 'ROWS', rows: nextRows })
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 22 } })
 	actor.send({ type: 'SHUTDOWN' })
 	actor.send({ type: 'SHUTDOWN' })
 	expect(received).toHaveLength(1)
 	expect(received[0]!.change).toBe(first)
-	expect(received[0]!.observed).toBe(firstRows)
 	release.resolve()
 	await toPromise(actor)
 	expect(received).toHaveLength(2)
 	expect(received[1]!.change).toBe(next)
-	expect(received[1]!.observed).toBe(nextRows)
 	expect(new Set(received.map((input) => input.operationId)).size).toBe(2)
 	for (const input of received) expect(input.operationId).toMatch(/^[0-9a-f-]{36}$/)
 })
@@ -314,19 +298,7 @@ it('saves independent desired fields and rejects invalid commands while retainin
 	actor.send({ type: 'CHANGE', change: { field: 'size', documentId: null, value: 24 } })
 	await waitFor(actor, (snapshot) => snapshot.matches({ active: { writer: 'idle' } }))
 	expect(writes).toEqual([{ field: 'size', documentId: null, value: 24 }])
-	actor.send({
-		type: 'ROWS',
-		rows: [
-			readerOperationSchema.parse({
-				id: crypto.randomUUID(),
-				libraryId,
-				documentId: null,
-				field: 'size',
-				value: '24',
-				parents: '[]'
-			})
-		]
-	})
+	actor.send({ type: 'PREFERENCES', preferences: { ...defaultPreferences, size: 24 } })
 	expect(selectReaderExperience(actor.getSnapshot()).preferences.size).toBe(24)
 	actor.send({ type: 'CHANGE', change: { field: 'size', documentId: null, value: 99 } })
 	expect(writes).toHaveLength(1)
@@ -368,7 +340,7 @@ it('drains an issued native write, flushes accepted queued work and immediately 
 	held.resolve()
 	await toPromise(actor)
 	expect(writes.map((write) => write.field)).toEqual(['theme', 'size'])
-	expect(actor.getSnapshot().context.rows).toEqual([])
+	expect(actor.getSnapshot().context.preferences).toEqual(defaultPreferences)
 	expect(actor.getSnapshot().context.capability).toBeUndefined()
 })
 it('does not replay an uncertain write or admit automatic position writes until the reader is reopened', async () => {
@@ -442,7 +414,7 @@ it('restores once, ignores late remote positions, preserves the current anchor o
 	await toPromise(actor)
 })
 
-it('shows progress before persistence and retains the furthest point when scrolling back within the debounce interval', async () => {
+it('shows progress before persistence and replaces progress when scrolling back within the debounce interval', async () => {
 	vi.useFakeTimers()
 	vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
 		setTimeout(() => callback(0), 1)
@@ -463,9 +435,9 @@ it('shows progress before persistence and retains the furthest point when scroll
 	dom.scroll(40)
 	await vi.advanceTimersByTimeAsync(1)
 	expect(writes).toEqual([])
-	expect(selectReaderExperience(actor.getSnapshot()).progress[documentId]).toBe(0.6)
+	expect(selectReaderExperience(actor.getSnapshot()).progress[documentId]).toBe(0.4)
 	await vi.advanceTimersByTimeAsync(1000)
-	expect(writes.at(-1)).toMatchObject({ field: 'position', value: { offset: 40, progress: 0.6 } })
+	expect(writes.at(-1)).toMatchObject({ field: 'position', value: { offset: 40, progress: 0.4 } })
 	expire()
 	expect(selectReaderExperience(actor.getSnapshot()).progress).toEqual({})
 	actor.send({ type: 'SHUTDOWN' })
@@ -840,4 +812,20 @@ it('queues a replacement surface while the old viewport closes and releases each
 		b.port1.close()
 		b.port2.close()
 	}
+})
+
+it('accepts lower saved progress from native observations without a sticky maximum', async () => {
+	const { actor } = fixture()
+	actor.send({
+		type: 'DOCUMENTS',
+		rows: [{ id: documentId, readingProgress: 0.8, resumePosition: null }]
+	})
+	expect(selectReaderExperience(actor.getSnapshot()).progress[documentId]).toBe(0.8)
+	actor.send({
+		type: 'DOCUMENTS',
+		rows: [{ id: documentId, readingProgress: 0.2, resumePosition: null }]
+	})
+	expect(selectReaderExperience(actor.getSnapshot()).progress[documentId]).toBe(0.2)
+	actor.send({ type: 'SHUTDOWN' })
+	await toPromise(actor)
 })

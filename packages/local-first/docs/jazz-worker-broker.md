@@ -74,7 +74,7 @@ or worker runtime code. The pinned SDK broker export is a dev-server shim, so
 only this build boundary retains its production broker path. Single-bundle output includes
 the worker's lazy JavaScript dependencies up front; the Wasm binary remains a
 separate asset. See Finance's
-[research and qualification](../../../apps/finance/specs/013-local-first-startup/worker-webkit-startup-research.md).
+[research and qualification](../../../docs/architecture/finance-runtime/worker-webkit-startup-research.md).
 
 ## Extraction history
 
@@ -113,7 +113,7 @@ call preparation to those primitives. The shared channel statechart and native
 host policy are unchanged. Consumer-owned shutdown must wait for the child's
 actual close output; parent stop is not a receipt.
 
-The concrete [Finance grant-owner design](../../../apps/finance/specs/013-local-first-startup/worker-grant-owner-design.md)
+The concrete [Finance grant-owner design](../../../docs/architecture/finance-runtime/worker-grant-owner-design.md)
 records the next population/session composition and qualification scope. This
 After the user's 2026-11-14 test approval, F3 passes 1,160 library tests including
 16 new owned-channel cases, all 77 focused broker/close/channel cases and three

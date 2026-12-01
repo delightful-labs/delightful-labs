@@ -1,5 +1,8 @@
 import { writable } from 'svelte/store'
-import { reloadWindowForJazzBuild } from 'delightful-local-first/backend/jazz/worker-broker'
+import {
+	openBrowserWorkerHost,
+	reloadWindowForJazzBuild
+} from 'delightful-local-first/backend/jazz/worker-broker'
 import { readingProgressSchema } from '../../reader/schema.js'
 import { REALM_CLOSE_POLICY } from './close-policy.js'
 import type { WorkerCloseIssue } from './close-policy.js'
@@ -7,9 +10,6 @@ import type { SimulatedClock } from 'xstate'
 import type { EventPayload } from '../../machines/events.js'
 import { types, createActor, createCallbackLogic, setup } from 'xstate'
 
-import { serveBrokerHost } from './broker-channel.js'
-import { isAccountStorageKey } from './storage-channel.js'
-import { createScopedStorageHost } from './scoped-storage-channel.js'
 import { serveReaderSurface } from '../../reader/surface-host.js'
 import type { RuntimeCommand, LibraryIntent } from './protocol.js'
 import type { RuntimeView, LibraryRender } from './views.js'
@@ -24,7 +24,6 @@ export type WorkerReply =
 	| RuntimeView
 	| { type: 'CLOSED' }
 	| { type: 'FAILED'; issue?: WorkerCloseIssue }
-	| { type: 'STORAGE_NAMESPACE'; key: string }
 	| { type: 'RECOVERY'; scope: string; view: RecoveryPhraseView; available: boolean }
 export type Input = {
 	createWorker?: () => { worker: Worker; release: () => void }
@@ -44,70 +43,38 @@ type Event =
 	| { type: 'SHUTDOWN' | 'CLOSED' }
 	| { type: 'FAILED'; issue?: WorkerCloseIssue }
 const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }) => {
-	const native = input.createWorker?.()
-	const worker =
-		native?.worker ??
-		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
-	const storage = new MessageChannel(),
-		storageControl = new MessageChannel(),
-		broker = new MessageChannel(),
-		brokerControl = new MessageChannel()
-	const storageScope = crypto.randomUUID()
-	const brokerScope = crypto.randomUUID()
-	const releaseBroker = serveBrokerHost(broker.port1, brokerControl.port1, brokerScope, {
-		origin: window.location.origin,
-		storage: {
-			getItem: (key) => localStorage.getItem(key),
-			setItem: (key, value) => localStorage.setItem(key, value)
-		},
-		open: (url, name) => new SharedWorker(url, { type: 'module', name })
-	})
-	const connectivity = () => worker.postMessage({ type: 'CONNECTIVITY', online: navigator.onLine })
-	window.addEventListener('online', connectivity)
-	window.addEventListener('offline', connectivity)
-	const storageHost = createScopedStorageHost(storage.port1, storageControl.port1, storageScope, {
-		getItem: (key) => localStorage.getItem(key),
-		setItem: (key, value) => localStorage.setItem(key, value)
-	})
 	let recoveryAttached = true
-	worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
-		if (data.type === 'RELOAD') {
-			if (reloadWindowForJazzBuild(data.build)) sendBack({ type: 'CLOSED' })
-			else sendBack({ type: 'FAILED' })
-			return
-		}
-		switch (data.type) {
-			case 'STORAGE_NAMESPACE':
-				if (isAccountStorageKey(data.key)) storageHost.bind(data.key)
-				break
-			case 'RECEIVED':
-				sendBack({ type: 'RECEIVED', requestId: data.requestId })
-				break
-			case 'VIEW':
-				sendBack({ type: 'VIEW', view: data })
-				break
-			case 'RECOVERY':
+	const host = openBrowserWorkerHost({
+		open: () =>
+			input.createWorker?.() ?? {
+				worker: new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
+			},
+		failed: () => sendBack({ type: 'FAILED' }),
+		network: (online) => worker.postMessage({ type: 'CONNECTIVITY', online }),
+		message: ({ data }: MessageEvent<WorkerReply>) => {
+			if (data.type === 'RELOAD') {
+				if (reloadWindowForJazzBuild(data.build)) sendBack({ type: 'CLOSED' })
+				else sendBack({ type: 'FAILED' })
+				return
+			}
+			if (data.type === 'RECEIVED') sendBack({ type: 'RECEIVED', requestId: data.requestId })
+			else if (data.type === 'VIEW') sendBack({ type: 'VIEW', view: data })
+			else if (data.type === 'RECOVERY') {
 				if (recoveryAttached) input.recovery(data.view, data.available, data.scope)
-				break
-			case 'AUTH_RETURNED': {
+			} else if (data.type === 'AUTH_RETURNED') {
 				const url = new URL(window.location.href)
 				url.searchParams.delete('atproto_attempt')
 				window.history.replaceState(window.history.state, '', url)
-				break
-			}
-			case 'NAVIGATE':
+			} else if (data.type === 'NAVIGATE') {
 				window.location.assign(data.url)
 				sendBack({ type: 'CLOSED' })
-				break
-			case 'CLOSED':
-				sendBack({ type: 'CLOSED' })
-				break
-			case 'FAILED':
+			} else if (data.type === 'CLOSED') sendBack({ type: 'CLOSED' })
+			else if (data.type === 'FAILED')
 				sendBack({ type: 'FAILED', ...(data.issue ? { issue: data.issue } : {}) })
 		}
-	}
-	worker.onerror = () => sendBack({ type: 'FAILED' })
-	worker.onmessageerror = () => sendBack({ type: 'FAILED' })
+	})
+	const { worker } = host
+
 	receive((event) => {
 		if (event.type === 'SEND') worker.postMessage(event.message, event.transfers ?? [])
 		if (event.type === 'UI_DETACHED') recoveryAttached = false
@@ -123,28 +90,13 @@ const resource = createCallbackLogic<Event, Input>(({ input, receive, sendBack }
 			online: navigator.onLine,
 			appId: input.appId,
 			serverUrl: input.serverUrl,
-			storage: storage.port2,
-			storageControl: storageControl.port2,
-			storageScope,
-			broker: broker.port2,
-			brokerControl: brokerControl.port2,
-			brokerScope
+			broker: host.data,
+			brokerControl: host.control,
+			brokerScope: host.hostId
 		},
-		[storage.port2, storageControl.port2, broker.port2, brokerControl.port2]
+		[host.data, host.control]
 	)
-	return () => {
-		window.removeEventListener('online', connectivity)
-		window.removeEventListener('offline', connectivity)
-		worker.onmessage = null
-		worker.onerror = null
-		worker.onmessageerror = null
-		storageHost.dispose()
-		storage.port1.close()
-		storageControl.port1.close()
-		releaseBroker()
-		worker.terminate()
-		native?.release()
-	}
+	return host.release
 })
 /** UI-native transport lifetime only. It never retries commands or terminates a
  * worker before the domain owner acknowledges that all issued work has drained. */

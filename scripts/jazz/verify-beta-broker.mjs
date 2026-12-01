@@ -17,7 +17,7 @@ if (
     "Pass a Jazz source checkout, optionally followed by --output NEW_FILE",
   );
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const commit = "c73bed9a4e868071f10de490ae3f753f3081772f";
+const commit = "d415f2a323ae0b8c5b131a2b72025ffdb49144a1";
 const helper = execFileSync(
   "git",
   ["-C", resolve(source), "show", commit + ":dev/artifacts/wasm-glue-abi.mjs"],
@@ -30,8 +30,8 @@ const consumer = createRequire(join(root, "packages/local-first/package.json"));
 const sdkFile = consumer.resolve("jazz-tools/package.json");
 const sdk = dirname(sdkFile);
 const require = createRequire(sdkFile);
-assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.1");
-assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.1");
+assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.7");
+assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.7");
 assert.equal(require("esbuild/package.json").version, "0.27.7");
 const { build, transform } = require("esbuild");
 const wasmEntry = require.resolve("jazz-wasm");
@@ -94,7 +94,7 @@ else
   ]) {
     const installed = createRequire(join(root, path, "package.json"));
     const directory = dirname(installed.resolve("jazz-tools/package.json"));
-    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.1");
+    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.7");
     assert.ok(
       (await readFile(
         join(directory, "dist/worker/jazz-broker-worker.js"),

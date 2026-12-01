@@ -101,7 +101,7 @@ export function createLibraryBinding(
 
 /** Guests use the admitted Db's native proof; backend users use same-origin cookies. */
 export function createLibraryCapture(
-	db: Pick<JazzClient['db'], 'getConfig'>,
+	db: Pick<JazzClient['db'], 'getDeviceAccountProof'>,
 	isCurrent: () => boolean
 ) {
 	return async (
@@ -110,7 +110,7 @@ export function createLibraryCapture(
 		signal?: AbortSignal
 	) => {
 		if (!isCurrent()) throw new Error('Account scope expired')
-		const token = db.getConfig().jwtToken
+		const token = db.getDeviceAccountProof()
 		const response = await fetch(`/api/capture/${operation}`, {
 			method: 'POST',
 			credentials: 'same-origin',

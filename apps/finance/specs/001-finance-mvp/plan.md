@@ -110,7 +110,7 @@ Current routes: `/`, `/accounts`, `/expenses`, `/expenses/new`, `/income`, `/inc
 
 Workspace settings use `/settings/workspace` and a reusable `WorkspaceNameForm` component. Read the submitted form with `FormData`, validate a trimmed non-empty name with Zod, and save through Jazz at the local durability tier. Owners/admins may edit; members/viewers get read-only controls. The component, page wiring, and sidebar navigation are implemented; the navigation test confirms the selected workspace and database session survive client navigation. Five shared form-machine unit tests and five workspace browser tests pass after implementation approval. Reactive reads use Jazz’s `QuerySubscriptionOne`; `QueryContent` shares loading/error feedback.
 
-Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../../docs/forms.md).
+Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../../../../docs/architecture/finance-integration/forms.md).
 
 ## Implementation Phases
 
@@ -489,33 +489,24 @@ remote-only download, PDFs, and other file types remain deferred.
 
 ### Data and authorization
 
-Keep `transactionAttachments` as the transaction-to-file association. Add a
-`data: s.bytes()` column to file parts and a reverse file-parts relationship from
-files. Store each image in ordered 256 KiB parts through the installed SDK's
-`insertStreaming` API; retain the selected filename, image MIME type, and stored
-byte size on the file row. Attachment rows inherit read access from their transaction. File rows
-are readable only through an attachment whose transaction is readable, and
-parts only through their file. Inserts require transaction edit access; cleanup
-must not delete a file that is still referenced. Update schema, permissions,
-policy tests, and the additive migration together. Do not enable generic access
-to file tables.
+Keep `transactionAttachments` as the transaction-to-file association and one native
+Jazz byte value per immutable file, alongside filename, MIME type and byte size.
+File reads require a matching readable transaction attachment; inserts require
+transaction edit access. Do not enable generic access to file tables. The current
+[native attachment design](../../../../specs/005-jazz-beta-upgrade/spec.md#native-attachment-bytes-implementation)
+owns SDK storage and migration details.
 
 ### Machine-first workflow
 
 Attachment batch sequence: `readingExisting -> validating -> processing each image
 -> storing each file -> complete`. Validate MIME type, positive size, 10 MiB
 limit, and the five-file limit against a fresh local-first attachment read after
-the transaction save. The per-file upload actor registers metadata, writes
-ordered 256 KiB parts, then creates the relation. It owns cleanup for known or
-discoverable parts if a part write fails. If the relation write's settlement is
-uncertain, retain file data so a committed relation cannot point at deleted
-content. Return a typed attachment failure while preserving the already-saved
-transaction. Removal deletes only the authorized transaction-to-file link and
-retains file rows and parts; physical cleanup is deferred so it cannot race a
-shared reference or recovery requirement. Download/preview reads the complete
-ordered parts and creates a browser Blob; the integration owns and revokes its
-object URL. Component shutdown waits for active local writes to settle before
-releasing the actor.
+the transaction save. The per-file upload actor streams the whole file, waits for
+local durability, then creates the relation. Uncertain relation settlement retains
+the file. Attachment failure preserves the already-saved transaction. Removal deletes
+only the authorized link, retaining immutable file data. Download/preview reads
+native bytes; the integration owns and revokes its object URL. Component shutdown
+drains active local writes before releasing the actor.
 
 The transaction form integration owns its pending File selection and passes it
 to the save owner separately from validated financial values. On create, thread
@@ -623,7 +614,7 @@ Adopt the merged DUI sidebar primitives, LoadingContent, LinkedListRow, and sepa
 FloatingActionLink/FloatingActionButton through Finance-owned adapters and an explicit vendored
 snapshot. Finance keeps URL/query policy, translations, domain formatting and workflow ownership.
 All four library/adoption PR pairs are merged; see the completion table in spec.md and
-[the integration record](../../docs/delightful-ui-integration.md) for validation evidence.
+[the integration record](../../../../docs/architecture/finance-integration/delightful-ui-integration.md) for validation evidence.
 
 No further extraction is scheduled. Keep SplitRow, legends and image editing in Finance until
 another app demonstrates a concrete reuse need; preserve the previously skipped app-specific scope.

@@ -3,7 +3,7 @@ import { faker } from '@faker-js/faker/locale/en'
 import { articleId } from '../capture/source.js'
 import { captureDocumentSchema } from '../capture/capture-document-schema.js'
 import { articleStatuses } from '../capture/organization.js'
-import { tagKey, tagNameSchema } from '../capture/tags.js'
+import { tagIdentity, tagNameSchema } from '../capture/tags.js'
 import { prepareSave } from '../storage/prepare.js'
 export const FAKE_ARTICLE_COUNT = 24
 /** Payload construction only, matching Finance's English locale and stable scoped identities. */
@@ -12,13 +12,10 @@ export async function prepareFakeData(libraryId: string) {
 	return Promise.all(
 		Array.from({ length: FAKE_ARTICLE_COUNT }, async (_, index) => {
 			const url = `https://example.invalid/clipper-samples/v1/${index}`
-			const [id, operationId, statusId, favoriteId, trashId, tagId] = await Promise.all(
-				['', '/snapshot', '/status', '/favorite', '/trash', '/tag'].map((suffix) =>
-					articleId(libraryId, url + suffix)
-				)
+			const [id, operationId] = await Promise.all(
+				['', '/snapshot'].map((suffix) => articleId(libraryId, url + suffix))
 			)
-			if (!id || !operationId || !statusId || !favoriteId || !trashId || !tagId)
-				throw new Error('Missing sample identity')
+			if (!id || !operationId) throw new Error('Missing sample identity')
 			const title = faker.lorem.sentence({ min: 4, max: 9 })
 			const text = faker.lorem.paragraphs(5)
 			const content = await prepareSave(libraryId, {
@@ -34,27 +31,26 @@ export async function prepareFakeData(libraryId: string) {
 					provenance: JSON.stringify({ source: 'fake-data', version: 1 })
 				}
 			})
+			const name = tags[index % tags.length]
+			const status = articleStatuses[index % articleStatuses.length]
+			if (!name || !status) throw new Error('Missing sample classification')
 			const article = captureDocumentSchema.parse({
 				...newDocument(id, libraryId, url),
+				status,
+				trashed: index % 10 === 9,
+				favorite: index % 4 === 0,
 				createdAt: new Date(),
 				libraryId,
 				attachment: content.attachment,
 				operationId,
 				failure: null
 			})
-			const parent = { libraryId, documentId: id, parents: '[]' }
-			const name = tags[index % tags.length]
-			const status = articleStatuses[index % articleStatuses.length]
-			if (!name || !status) throw new Error('Missing sample classification')
+			const { key, tagId, membershipId } = await tagIdentity(libraryId, id, name)
 			return {
 				content,
 				article,
-				properties: [
-					{ id: statusId, ...parent, field: 'status', value: status },
-					{ id: favoriteId, ...parent, field: 'favorite', value: String(index % 4 === 0) },
-					{ id: trashId, ...parent, field: 'trashed', value: String(index % 10 === 9) }
-				],
-				tag: { id: tagId, ...parent, key: tagKey(name), name, assigned: true }
+				tag: { id: tagId, libraryId, key, name },
+				membership: { id: membershipId, libraryId, documentId: id, tagId, assigned: true }
 			}
 		})
 	)

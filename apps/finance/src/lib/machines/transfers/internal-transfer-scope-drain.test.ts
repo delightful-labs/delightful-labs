@@ -205,8 +205,7 @@ function fixture(bind = true, definition?: ReturnType<typeof createInternalTrans
 			organizationId: selectedScope.workspaceId,
 			identityId,
 			expenseTransactionId: expenseId,
-			incomeTransactionId: incomeId,
-			trackWrite: vi.fn()
+			incomeTransactionId: incomeId
 		}
 		if (operation === 'create')
 			return {
@@ -222,8 +221,7 @@ function fixture(bind = true, definition?: ReturnType<typeof createInternalTrans
 					incomeAmountMinor: 100,
 					expenseCurrency: 'USD',
 					incomeCurrency: 'USD',
-					bookedOn: '2026-10-25',
-					trackWrite: vi.fn()
+					bookedOn: '2026-10-25'
 				}
 			}
 		if (operation === 'link') return { ...common, operation, input: { ...endpoints, db } }

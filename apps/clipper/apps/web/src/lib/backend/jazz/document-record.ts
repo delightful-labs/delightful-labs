@@ -1,23 +1,16 @@
 import { z } from 'zod'
-import { resumeObservationsSchema } from '../../reader/schema.js'
-import {
-	documentFieldsSchema,
-	documentSchema,
-	documentReadingStatusSchema,
-	documentStatusSchema
-} from '../../capture/document-schema.js'
+import { storedResumePositionSchema } from '../../reader/schema.js'
+import { documentSchema } from '../../capture/document-schema.js'
 import { captureDocumentSchema } from '../../capture/capture-document-schema.js'
 import { lowercaseUuidSchema } from '../../validation/values.js'
-const nativeDocumentSchema = documentFieldsSchema.extend({
-	resumePosition: resumeObservationsSchema,
-	libraryId: lowercaseUuidSchema,
-	status: documentStatusSchema,
-	previousStatus: documentReadingStatusSchema.nullish(),
-	attachmentId: lowercaseUuidSchema.nullable()
-})
-const captureFields = captureDocumentSchema.options[0]
-	.pick({ operationId: true, failure: true })
+const nativeDocumentSchema = documentSchema
+	.extend({
+		resumePosition: storedResumePositionSchema,
+		libraryId: lowercaseUuidSchema,
+		attachmentId: lowercaseUuidSchema.nullable()
+	})
 	.strip()
+const captureFields = captureDocumentSchema.pick({ operationId: true, failure: true }).strip()
 const captureMetadataSchema = z.object({
 	$createdAt: z.date(),
 	captures: z
@@ -32,14 +25,9 @@ export function documentRecord(value: unknown, libraryId: string) {
 		parsed.data.library.id !== libraryId
 	)
 		throw new Error('invalidRecord')
-	const { libraryId: _library, attachmentId, previousStatus, status, ...fields } = parsed.data
-	if (attachmentId !== null && fields.attachment === null) throw new Error('incompleteRecord')
-	if (status !== 'trashed' && previousStatus != null) throw new Error('invalidRecord')
-	return documentSchema.parse({
-		...fields,
-		status,
-		...(status === 'trashed' ? { previousStatus } : {})
-	})
+	const { libraryId: _library, attachmentId, ...document } = parsed.data
+	if (attachmentId !== null && document.attachment === null) throw new Error('incompleteRecord')
+	return documentSchema.parse(document)
 }
 export function captureDocumentRecord(value: unknown, libraryId: string) {
 	const document = documentRecord(value, libraryId),

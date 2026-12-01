@@ -26,13 +26,6 @@ function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing owned-channel fixture observation')
 	return value
 }
-function deferred<T>() {
-	let resolve!: (value: T) => void
-	const promise = new Promise<T>((accept) => {
-		resolve = accept
-	})
-	return { promise, resolve }
-}
 function ports() {
 	const pair = new MessageChannel()
 	const closed = vi.fn()
@@ -108,7 +101,7 @@ function fixture(manual = false, start = true) {
 		? () => {}
 		: serveBrokerHost(data.port1, control.port1, original.scope, native)
 	const parent = createActor(createParent(), { input, clock })
-	const closed = deferred<WorkerHostClosed>(),
+	const closed = Promise.withResolvers<WorkerHostClosed>(),
 		outputs: WorkerHostClosed[] = []
 	parent.subscribe({
 		complete() {
@@ -125,7 +118,7 @@ function fixture(manual = false, start = true) {
 	})
 	if (start) parent.start()
 	function begin(operation: BrokerHostOperation) {
-		const result = deferred<BrokerHostResult>()
+		const result = Promise.withResolvers<BrokerHostResult>()
 		const settle = vi.fn((value: BrokerHostResult) => result.resolve(value))
 		parent.send({ type: 'CALL', call: brokerHostCall(crypto.randomUUID(), operation, settle) })
 		return { result: result.promise, settle }
@@ -259,7 +252,7 @@ it('invokes the real child for native reads, writes and opens and reports only t
 	f.parent.send({ type: 'CLOSE' })
 	expect(await f.closed).toEqual(f.original)
 	expect(f.outputs).toEqual([f.original])
-	const echoed = deferred<unknown>()
+	const echoed = Promise.withResolvers<unknown>()
 	f.peer.port2.onmessage = ({ data }) => echoed.resolve(data)
 	accepted.postMessage('accepted port remains SDK owned')
 	expect(await echoed.promise).toBe('accepted port remains SDK owned')
@@ -272,7 +265,7 @@ it('captures identity, timeout options and operation fields before caller mutati
 	f.options.closeTimeoutMs = 1
 	f.options.onOverdue = vi.fn()
 	const operation = { type: 'WRITE', key, value: '4' } satisfies BrokerHostOperation
-	const result = deferred<BrokerHostResult>()
+	const result = Promise.withResolvers<BrokerHostResult>()
 	const call = brokerHostCall(crypto.randomUUID(), operation, result.resolve)
 	operation.key += ':foreign'
 	operation.value = '5'

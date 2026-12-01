@@ -132,6 +132,6 @@ A maintainer can later improve bank, form and application orchestration using do
 The user explicitly resumed each later subsystem and authorized D010–D012 together as one design,
 implementation and verification batch. [All tasks](tasks.md) are complete. Final ownership, cleanup
 and retained SDK/platform limits are in [architecture.md](architecture.md). The subsequent user-directed removal of custom
-inspection and the future tooling boundary are documented in [inspection.md](inspection.md). Historical checks before removal
+inspection and the future tooling boundary are documented in [inspection.md](../../../../docs/architecture/finance-orchestration/inspection.md). Historical checks before removal
 passed: 1,049 src/lib unit tests, 21 focused browser checks, both static checks and production build.
 This is scoped orchestration completion, not a claim that unrelated product/PWA browser suites were rerun.

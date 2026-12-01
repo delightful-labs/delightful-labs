@@ -5,16 +5,14 @@ import { transactionDomainModel, domainContext } from './domain-model.js'
 import type { DomainRead, DomainReceipt } from './domain-model.js'
 export type ReaderFacts = {
 	draft: ReaderChange
-	operationId: string
 	library: unknown
 	document: unknown
-	parents: string[]
 }
 type Mutation = (resource: TransactionResource, facts: ReaderFacts) => void
 export function createReaderDomain(io: {
 	read: DomainRead<ReaderChange, ReaderFacts>
 	updatePosition: Mutation
-	insertPreference: Mutation
+	updatePreference: Mutation
 	receipt: DomainReceipt
 }) {
 	const model = transactionDomainModel(io.read, 'Reading parent unavailable').extend({
@@ -69,7 +67,7 @@ export function createReaderDomain(io: {
 			},
 			preference: {
 				entry: (args, enq) => {
-					enq(() => io.insertPreference(args.context.resource, args.context.facts))
+					enq(() => io.updatePreference(args.context.resource, args.context.facts))
 					enq.sendTo(args.self, { type: 'STAGED' })
 				},
 				on: { STAGED: { target: 'done' } }

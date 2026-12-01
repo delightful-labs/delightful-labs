@@ -15,7 +15,7 @@ import {
 import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../../contracts/event-payload.js'
 
-type Db = Pick<JazzDb, 'all' | 'insert' | 'insertStreaming' | 'delete'>
+type Db = Pick<JazzDb, 'all' | 'insert' | 'insertStreaming'>
 export type TransactionAttachmentsInput = {
 	db: Db
 	transaction: TransactionAttachmentInput['transaction']

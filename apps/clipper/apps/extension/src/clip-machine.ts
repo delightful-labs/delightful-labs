@@ -1,8 +1,8 @@
 import { extractionJobMachine, EXTRACTION_TIMEOUT_MS } from './worker.js'
 import type { BrowserWorkerJobInput } from 'delightful-local-first/worker/browser-job'
 import type { ExtractionReply } from './protocol.js'
-import { withinResourceDeadline } from '../../web/src/lib/contracts/resource-waits.js'
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import { withinResourceDeadline } from '@delightful-clipper/web/contracts/resource-waits'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import {
 	types,
 	createCallbackLogic,
@@ -16,11 +16,11 @@ import {
 import { z } from 'zod'
 import { captureSchema, sourceSchema, matchingContent } from './protocol.js'
 import type { Capture, Source } from './protocol.js'
-import type { ArticleContent } from '../../web/src/lib/contracts/articles.js'
-import type { LibraryEvent } from '../../web/src/lib/contracts/library.js'
-import { libraryMachine, selectLibraryView } from '../../web/src/lib/machines/capture/library.js'
-import { t } from '../../web/src/lib/localization/index.js'
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
+import type { ArticleContent } from '@delightful-clipper/web/contracts/articles'
+import type { LibraryEvent } from '@delightful-clipper/web/contracts/library'
+import { libraryMachine, selectLibraryView } from '@delightful-clipper/web/workflow/library'
+import { t } from '@delightful-clipper/web/localization'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
 type Library = ActorRefFrom<typeof libraryMachine>
 type Event =
 	| { type: 'SHUTDOWN' }

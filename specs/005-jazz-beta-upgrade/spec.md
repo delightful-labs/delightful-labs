@@ -2,11 +2,9 @@
 
 **Created**: 2026-11-24
 
-**Status**: Beta.1 integration implemented on main baseline `9344dff2`, retaining
-worker ownership. Application/native/offline/extension and recovery checks pass
-within the scope below. All 33 PR checks passed on `683dc411`. Subsequent review
-removes one-off investigation programs and consolidates this spec; those changes
-require their own CI result. Production deployment is not authorized.
+**Status**: Beta.7 implemented and locally qualified on the existing refactor
+branch. Current results are in the final section; beta.1 results remain historical.
+Hosted CI, production deployment and hosted-data recovery approval are separate.
 
 **Input**: Upgrade the Delightful Labs monorepo to Jazz beta, using Jazz as
 intended. Behavior changes are acceptable. Earlier implementation choices and
@@ -16,9 +14,9 @@ because we already implemented them.
 ## Outcome and scope
 
 Finance, Clipper web and extension, and Local First adopt a coherent Jazz beta
-release through supported APIs and native lifecycle behavior. The researched
-target is `2.0.0-beta.1`, from the active `2.0.0-alpha.67` baseline. Any later
-target requires a recorded source/package delta review before adoption.
+release through supported APIs and native lifecycle behavior. The current
+target is `2.0.0-beta.7`, from the qualified `2.0.0-beta.1` baseline. The
+source/package delta review and current results are recorded below.
 
 The feature favors removing custom SDK behavior and unnecessary integration code.
 It preserves concrete product outcomes: existing identity and data, private
@@ -608,3 +606,131 @@ Remaining release work:
    original save workflows does not resolve every historical intermittent failure.
 4. Obtain explicit merge/production authorization after the namespace, identity,
    region and recovery review. Preserve the excluded annotations store and snapshot.
+
+
+## Beta.7 adoption — December 1
+
+Owner authorized implementation/testing after the beta.2–7 investigation. The
+registry and release metadata identify beta.7, published December 1 at 04:22 UTC;
+source is `d415f2a323ae0b8c5b131a2b72025ffdb49144a1`. Published declarations/JS
+were compared against installed beta.1 before changes. Existing app feature
+selectors, Finance data/identity/store paths, Vercel regions/namespaces and
+unknown-write custody remain protected. Encryption and attachment migration are
+outside this mechanical upgrade.
+
+- Pin all four consumers, Local First's peer and matching native/WASM artifacts
+  together. Rebase the existing 12-file patch; remove its superseded active file.
+  Window runtime detection, SharedWorker/generation hooks, exact extension-origin
+  normalization, joining-proof renewal and local-flush retry still lack native
+  equivalents. Keep the new account-founding argument and encryption-handle
+  exclusion intact. No new SDK wrapper or patch responsibility is introduced.
+- Add explicit `blobs: files()` at SQLite sites previously using that default.
+  Vercel already uses `blobs: 'sqlite'`. Historical seed programs retain their
+  old SDKs; candidate fixtures and current retained readers use explicit storage.
+- Native changes to qualify: beta.2 shared-device sign-out; beta.6 device-account
+  founding and online contact for restoring a key not already kept; beta.7 stale
+  serializable-write rejection. Read decisions through the transaction, and do
+  not replay unknown writes. The additional older-client restriction concerns
+  inherited rows in live branch views, not every older client.
+- Capture authentication uses native `db.getDeviceAccountProof()` instead of
+  treating `getConfig().jwtToken` as a request proof. beta.7 can found an account
+  under its app id while its sync token addresses the endpoint. The gateway and
+  browser fixtures use the same public proof contract; invalid/expired/forged/
+  foreign-audience/revoked proof and permission assertions remain unchanged.
+- Native Vercel startup/read fixes, warm Sandbox handover, platform-specific native
+  installs and permission/index optimizations remain SDK-owned. Keep current
+  native schema builders/relations/transforms; review generated artifacts rather
+  than introducing another schema format.
+
+Encryption can support future private data through schema-declared columns, spaces,
+membership, rotation and recovery. It does not automatically preserve Finance's
+per-operation verified passkey/PRF credential rule or DLF's portable password backup
+format. Encrypted tables restrict relations, queries, transforms and merge strategies;
+existing plain data needs copying into newly encrypted tables. beta.7 also documents
+thin-to-local-first edit-loss and same-transaction space-member key-delivery issues.
+Current consumers request local-first immediately; encryption needs a separate design.
+The matched published WASM grows from 9,206,395 to 18,261,537 bytes
+(3,226,167 to 5,843,862 bytes with Node gzip), even with encryption off.
+The production-offline campaign passes with one WASM asset per build; its
+recorded cold offline reader load is 1,157 ms, not a comparative benchmark.
+
+Attachment cleanup replaces Finance’s manual 256 KiB `fileParts` handling across
+upload, replacement, assembly and backup/restore with one native byte value per
+immutable file, as Clipper uses. Both beta.1 and beta.7 expose transactional
+streaming byte writes; the old missing-API rationale was stale.
+
+The owner clarified on December 1 that preserving existing files and old backup
+compatibility must not drive code bloat. This follow-up may drop old attachment
+layouts and backup-format support instead of retaining permanent dual-read,
+dual-write, legacy decoder or migration-framework code. A small one-time conversion
+may be considered if useful; discuss substantial compatibility work before adding it.
+This scoped decision supersedes the earlier preservation wording for this cleanup.
+Keep authorization, ordinary offline reads, atomic replacement and current-format
+backup/restore correct. Existing financial rows, identity and access rules remain
+protected. Actual reset/deletion of existing stores or backup files needs explicit
+authorization; this decision does not perform either.
+
+Local qualification passes on beta.7:
+
+- Matching SDK/WASM/native artifacts in all four consumers; the rebased broker
+  passes actual WASM instantiation, minified ABI and reproducible rebuild checks.
+  The patch retains 12 files and shrinks from 383 to 372 lines.
+- Local First: types/lint/format, 1,378 unit/model cases, public packed consumers,
+  60 native IndexedDB cases, package/publint and Storybook build.
+- Finance: app/service-worker/test types, unchanged generated schema/permissions,
+  1,933 unit/native, 69 Worker-binding, 84 application-Worker browser, 51 permission
+  and 15 transfer/image-editor cases; production build. The isolated retained
+  alpha.60 schema/backup/restore campaign passes 201 cases with native schema
+  identity comparison. It opens disposable fixture data, not hosted stores.
+- Clipper: types/lint, 1,000 unit/native and 34 component cases, all 21 packed
+  exports, 31 Worker browser, six handover, 71 web, 12 production-offline and
+  12 packaged-extension cases; web/extension builds.
+- Frozen install, peer/link discovery, six-context guidance, all 23 repository
+  tooling cases and whitespace checks pass. Existing unrelated layerchart/runed
+  SvelteKit peer warnings remain; no unrelated package upgrade was included.
+
+Initial gateway and web-fixture failures exposed their sync-token assumption;
+using the native request proof fixes them. Assertions/timeouts were not weakened.
+That SDK-only upgrade left schemas, migration files and permissions unchanged. No hosted
+snapshot/recovery rehearsal or production deployment was performed; the release
+approval gates above remain. Encryption remains a separate design; attachment
+qualification is recorded below.
+
+Sources: [official releases](https://github.com/garden-co/jazz/releases),
+[published beta.7](https://www.npmjs.com/package/jazz-tools/v/2.0.0-beta.7),
+[upgrades/storage](https://jazz.tools/docs/operating/backups-and-upgrades),
+[encryption setup](https://jazz.tools/docs/e2ee/getting-started) and
+[limits](https://jazz.tools/docs/e2ee/limits).
+
+### Native attachment bytes implementation
+
+The existing upload, replacement, backup-reader and restore actors retain ownership.
+Upload validates, writes one immutable file, waits for local durability, links it,
+and waits again; uncertain link settlement retains the file. Replacement retains
+its transaction-local read/check/stage/commit/settle/rollback and cancellation drain,
+staging one file value and the existing link atomically. No new workflow owner.
+Backup validates scoped metadata, reads each native byte value, verifies size and
+hash, and emits the existing whole-body archive representation. Restore stages one
+byte value per file in its existing journaled transaction; source payload custody,
+access checks and activation verification remain. Missing legacy bytes are unavailable,
+with no legacy part reader or conversion. Native optional-column schema evolution
+avoids rewriting financial rows. The owner selected full table removal despite
+the generated-history size cost.
+Keep the native drop-table/add-nullable-bytes lens and generated snapshot/history;
+no custom backfill, legacy reader or actual database reset is included. A future
+reset is separate work.
+Tests are authorized by the user's continuing implementation-and-tests instructions.
+
+
+Fresh local qualification: app/service-worker/test types and generated-artifact
+checks; 1,934 unit/native, 69 Worker-binding, 107 native/browser restore, seven
+attachment/editor browser and nine workspace backup/restore UI cases pass.
+The isolated schema campaign passes 200 cases, including historical financial-row
+reopening, cross-version native schema identity and current native-byte restores.
+The archive wire representation already stores whole bodies; this adds no legacy
+format reader. Native part-layout files are not converted. All 444 Markdown link
+checks and six guidance contexts pass. Production build and final formatting pass. No original store or hosted environment is opened.
+
+This batch removes 374 application and 174 test lines. The native migration,
+snapshot and generated artifacts add 3,064 lines; the owner explicitly accepted
+that cost to remove the table. Future database/schema reset is not performed here.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
 import retained from '../../../../retained-baseline.json' with { type: 'json' }
@@ -8,7 +8,7 @@ it('opens the existing production store with the native annotation migration', a
 	const backend = createJazz({
 		app,
 		permissions,
-		store: sqlite({ path: retained.production.directory })
+		store: sqlite({ path: retained.production.directory, blobs: files() })
 	})
 	try {
 		await backend.ready()

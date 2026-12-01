@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
 	MAX_TRANSACTION_ATTACHMENTS,
+	attachmentFile,
 	validateAttachmentSelection
 } from './transaction-attachments.js'
 
@@ -44,4 +45,26 @@ describe('transaction attachment selection', () => {
 			kind: 'limitReached'
 		})
 	})
+})
+
+it('opens complete native image bytes with the saved filename and type', async () => {
+	const data = new Uint8Array([0, 1, 127, 255])
+	const saved = attachmentFile({
+		fileName: 'receipt.png',
+		mimeType: 'image/png',
+		sizeBytes: data.length,
+		data
+	})
+	expect(saved).toMatchObject({ name: 'receipt.png', type: 'image/png', size: data.length })
+	if (!saved) throw new Error('Missing complete attachment')
+	expect(new Uint8Array(await saved.arrayBuffer())).toEqual(data)
+})
+
+it('does not open absent, truncated or unsupported native image bytes', () => {
+	const metadata = { fileName: 'receipt.png', mimeType: 'image/png', sizeBytes: 4 }
+	expect(attachmentFile({ ...metadata, data: null })).toBeUndefined()
+	expect(attachmentFile({ ...metadata, data: new Uint8Array(3) })).toBeUndefined()
+	expect(
+		attachmentFile({ ...metadata, mimeType: 'text/html', data: new Uint8Array(4) })
+	).toBeUndefined()
 })

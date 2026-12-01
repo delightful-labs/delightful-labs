@@ -116,7 +116,7 @@ package/consumer/static checks pass. This supersedes the pending-qualification s
 A staged rollback still leaves its issued marker unresolved; later continuation remains incomplete
 rather than replaying. One-step completion does not reverify previously completed steps, restore
 notes/relationships, compare the full graph or activate the destination. See
-[evidence and limits](../../specs/003-verified-backup/restore-root-design.md#test app-root-qualification--completed-2026-11-04).
+[evidence and limits](../../specs/003-verified-backup/restore-root-design.md#test-app-root-qualification--completed-2026-11-04).
 
 ## One mapped note — locally qualified
 

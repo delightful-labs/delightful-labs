@@ -141,7 +141,7 @@ it('does not disclose foreign Documents and refuses cross-library Article relati
 				libraryId: b.id,
 				sourceUrl: url,
 				readingProgress: 0,
-				resumePosition: [],
+				resumePosition: null,
 				status: 'inbox',
 				favorite: false,
 				attachmentId: document.attachment.id

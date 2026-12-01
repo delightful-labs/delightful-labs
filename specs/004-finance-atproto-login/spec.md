@@ -565,7 +565,7 @@ real AT Protocol provider. No commit, push or deployment was performed.
 
 Following the user's request to continue, Finance now documents the supported
 server environment, origin/cookie boundaries, additive storage migration, account
-switching and recovery behavior in `apps/finance/docs/atproto-login.md`, linked
+switching and recovery behavior in `docs/architecture/finance-integration/atproto-login.md`, linked
 from its README. The guide includes an isolated real-provider verification
 procedure and distinguishes process environment variables from Vite env-file
 values. It introduces no product copy or hosting changes.

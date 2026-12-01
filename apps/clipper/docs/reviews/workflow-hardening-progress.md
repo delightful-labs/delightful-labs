@@ -3,7 +3,7 @@
 This checkpoint completes change sets A–G for Clipper. Finance adoption retains
 its separate actual-adapter gate; hosted-provider runtime/release qualification
 remains separate. The
-[implementation specification](../../specs/001-jazz-clipper/workflow-ownership-hardening.md)
+[implementation specification](../../../../docs/architecture/clipper/workflow-ownership-hardening.md)
 remains authoritative; this PR does not complete the whole specification.
 
 ## Branches and source provenance

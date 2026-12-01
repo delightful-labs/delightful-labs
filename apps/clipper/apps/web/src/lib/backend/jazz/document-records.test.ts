@@ -129,7 +129,7 @@ it('creates progress zero on URL-only saves and preserves Document state while a
 	expect(before).toMatchObject({
 		sourceUrl: url,
 		readingProgress: 0,
-		resumePosition: [],
+		resumePosition: null,
 		attachment: null
 	})
 	await account.db
@@ -180,21 +180,37 @@ it('initializes direct content saves and reuses a Site by resolved origin', asyn
 	}
 	expect(await account.db.all(app.sites.where({ libraryId: account.id }))).toHaveLength(1)
 })
-it('retains furthest progress when an older/lower measurement is written later', async () => {
-	const account = await owner('monotonic-progress')
+it('stores exact scalar progress and replaces it with a later backward measurement', async () => {
+	const account = await owner('current-progress')
 	const id = crypto.randomUUID()
-	const furthest = 0.24307803762649702
+	const precise = 0.24307803762649702
 	await account.db
 		.insert(app.libraryDocuments, newDocumentValues(id, account.id, null), { id })
 		.wait({ tier: 'global' })
 	await account.db
-		.update(app.libraryDocuments, id, { readingProgress: furthest })
+		.update(app.libraryDocuments, id, { readingProgress: precise })
 		.wait({ tier: 'global' })
+	expect(await account.db.one(app.libraryDocuments.where({ id }))).toMatchObject({
+		readingProgress: precise
+	})
 	await account.db
 		.update(app.libraryDocuments, id, { readingProgress: 0.2 })
 		.wait({ tier: 'global' })
 	expect(await account.db.one(app.libraryDocuments.where({ id }))).toMatchObject({
-		readingProgress: furthest
+		readingProgress: 0.2
+	})
+})
+it.each([-0.1, 1.1])('denies out-of-range progress %s through native policy', async (value) => {
+	const account = await owner(`invalid-progress-${value}`),
+		id = crypto.randomUUID()
+	await account.db
+		.insert(app.libraryDocuments, newDocumentValues(id, account.id, null), { id })
+		.wait({ tier: 'global' })
+	await expect(
+		account.db.update(app.libraryDocuments, id, { readingProgress: value }).wait({ tier: 'global' })
+	).rejects.toThrow()
+	expect(await account.db.one(app.libraryDocuments.where({ id }))).toMatchObject({
+		readingProgress: 0
 	})
 })
 it('denies cross-library Article and Site relationships', async () => {

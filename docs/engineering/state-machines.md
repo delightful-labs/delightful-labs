@@ -36,6 +36,9 @@ host boundaries, with result/error handling and cleanup ownership.
 
 Actor input initializes; later observations arrive through typed events. Use
 ongoing public reports for readiness/access and terminal output for finite work.
+Application readiness exists before SDK initialization and owns the later-bound
+domain subtree. Svelte observation bridges must not read and synchronously write
+the same reactive dependency cycle; render through subscriptions/selectors.
 Parents must not reconstruct policy from private child paths/context or copy full
 snapshots into a second lifecycle. Public snapshots/selectors are appropriate at
 an explicitly designed observation boundary. Do not add a global bus, registry
@@ -74,6 +77,14 @@ assessment boundary when a decision must observe changes from another region.
 Bind invocation inputs from already-admitted facts, not an entry assignment that
 has not happened yet. Preserve context-update order when composing patches.
 
+Use state input for temporary payloads and state-level context schemas for facts
+guaranteed in that state. Generic spawn capabilities return an owned ActorInstance
+with the actual command protocol; do not erase it into AnyActorRef/AnyActorLogic.
+Use concrete sources and supported createInvoke generic inference where needed.
+Copy live SDK query rows/arrays through supported observation adapters before
+admitting them to plain actor context. Snapshot freezing must not freeze a live
+SDK subscription; test doubles must preserve native-handle opacity too.
+
 Keep destinations and named domain predicates visible. Use total effect-free
 choice nodes for pure routing; meaningful waits/context/effects use supported
 conditional transitions. Do not add routing-only/action-only states that merely
@@ -100,6 +111,13 @@ search preparation belong in workers. Moving work into a promise, debounce or
 cache does not satisfy the boundary. A Window-only compatibility adapter must be
 explicit, narrow and free of domain decisions. This strict baseline governs new
 or changed work; it does not authorize an unreviewed rewrite of existing code.
+
+The native SharedWorker Window bridge opens the SDK's resolved URL/name and
+forwards its generation storage requests. It owns no account policy, database
+operation or SDK initialization. Forward Window online/offline events as native
+facts; worker charts own admission/status/retry, and online is not sync readiness.
+The bridge must not extend token lifetimes, bypass native proof verification or
+choose replacement namespaces to conceal a rejected connection.
 
 UI interaction machines and their native resources remain component-owned on
 the UI thread. Integrations bind subscriptions/dependencies and forward scoped
@@ -146,6 +164,8 @@ outside the actor stack and need typed reports or explicit rejection. Do not
 remove necessary native catches/disposers or hide them in generic wrappers.
 Classify failures once, sanitize diagnostics and retain acquired handles for
 cleanup even when cancellation arrived during acquisition.
+Fallible integration operations needing recovery belong in invoked actors with
+error transitions, not entry actions that can terminate their resource owner.
 
 Model cancellation, unmount, navigation, reset, access/account replacement,
 credential changes, child crashes, late results and shutdown from the first
@@ -161,9 +181,15 @@ failed/completed actor. An observer completing on stop is not successful termina
 output or native disposal evidence. Preserve shutdown intent against late reports.
 Retry navigation separately after a successful identity mutation.
 
+The current Svelte binding's useActorRef stops on component destruction. Use
+automatic teardown only when immediate stop is the designed native cleanup;
+application/session/issued-write roots need explicit ownership and graceful drain.
+
 Before review, inspect the whole changed actor tree and every helper for hidden
 orchestration, stale reports, duplicated outcomes, resource leaks and secret
 retention. Test real admission, branch order, failures, cancellation races,
 unknown settlement and native cleanup after the approval required by
 [testing](testing.md). Diagnostics belong at existing creation boundaries and
 must not change ownership or log private payloads.
+Use XState's built-in inspection and evaluate the existing Stately integration
+before adding custom instrumentation; inspection does not justify a new owner.

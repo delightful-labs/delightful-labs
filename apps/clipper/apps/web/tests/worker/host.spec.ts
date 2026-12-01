@@ -1,6 +1,5 @@
 import { test, closeSeedReplica } from '../seed-fixture.js'
 import { z } from 'zod'
-import { ACCOUNT_STORAGE_PREFIX } from '../../src/lib/runtime/worker/storage-channel.js'
 import { expect } from '@playwright/test'
 
 test('a forcibly stopped host reports failure without clean closure or releasing native custody', async ({
@@ -139,7 +138,7 @@ test('worker provisions the first local account and library without a Window app
 	expect(
 		await page.evaluate(
 			(prefix) => Object.keys(localStorage).filter((key) => key.startsWith(prefix)),
-			ACCOUNT_STORAGE_PREFIX
+			'jazz-account-selection-'
 		)
 	).toEqual([])
 	const result = await page.evaluate(async () => {
@@ -195,7 +194,7 @@ test('worker refuses stale library intent before issuing a save', async ({ page 
 	expect(result).toEqual({ valid: true, stale: false })
 })
 
-test('the Window fixture drains the scoped store and refuses later writes without replacing selection', async ({
+test('the Window fixture drains the IndexedDB store and refuses later writes without replacing selection', async ({
 	page
 }) => {
 	await page.goto('/')

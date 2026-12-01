@@ -35,7 +35,7 @@ native runtime checks and module-worker builds; the custody fixture covers both
 unchanged default result types and opt-in unknown/not-issued outcomes. Finance
 passes 2,104 units, 184 focused host cases, 18 worker-state and 21 native cases;
 Clipper passes 872 units, 30 component cases and all 32 native worker cases. The
-[F4c2 qualification record](../../../apps/finance/specs/013-local-first-startup/worker-grant-population-design.md#f4c2-qualification-on-main-4301afde)
+[F4c2 qualification record](../../../docs/architecture/finance-runtime/worker-grant-population-design.md#f4c2-qualification-on-main-4301afde)
 owns commands, logs and qualification limits. Existing
 production/offline F4c1 counts are not relabeled as new F4c2 results.
 
@@ -113,7 +113,7 @@ qualification, not only a file move.
 
 The pre-test review covered the helper, the `REGISTER` command's selected stop result,
 the channel's queued effects, the public export and the
-[Finance population handoff](../../../apps/finance/specs/013-local-first-startup/worker-grant-population-design.md).
+[Finance population handoff](../../../docs/architecture/finance-runtime/worker-grant-population-design.md).
 The approved qualification plan required direct keeper and
 real channel/broker coverage for exact identity, duplicate registration,
 stop-result recording, synchronous/late delivery, a throwing observer, reentrant

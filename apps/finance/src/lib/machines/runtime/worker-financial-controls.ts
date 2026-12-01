@@ -217,12 +217,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 		mutationGateway: transferGateway
 	})
 	const enterTransfer = createScopedFormMachine(transferOptions)
-	const editWorkflow = createTransactionEditMachine(
-		editOptions,
-		dependencies.db,
-		undefined,
-		transferGateway
-	)
+	const editWorkflow = createTransactionEditMachine(editOptions, dependencies.db, transferGateway)
 	const editTransaction = editWorkflow.logic
 	const enterTransaction = createScopedFormMachine(transactionOptions)
 	const createAccount = createScopedFormMachine(options)

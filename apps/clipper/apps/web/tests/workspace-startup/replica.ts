@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../src/lib/contracts/account.js'
 import { createActor, toPromise, type OutputFrom } from 'xstate'
 import { ReadTier, PersistedWriteRejectedError } from 'jazz-tools'
 import { createJazzClient } from 'jazz-tools/client'
@@ -33,7 +34,7 @@ export async function open(key?: string, inspectRoot = true) {
 		session = await createJazzClient({
 			serverUrl,
 			store: account.store,
-			env: 'clipper',
+			env: CLIPPER_ENVIRONMENT,
 			client: () => import('jazz-tools/local-first'),
 			runtimeSources: jazzRuntimeSources,
 			...(key ? {} : { initial: 'device' })
