@@ -19,6 +19,11 @@ Prepare a solution using supported APIs without new dependency patches first.
 Discuss a patch only after identifying a concrete limitation of that solution;
 simpler application coordination alone does not make a patch the default.
 
+The current qualified family is XState `6.0.0-beta.1`, its Svelte binding
+`6.0.0-beta.0`, generated testing `@xstate/test@2.0.0-beta.0`, and Jazz
+`2.0.0-beta.1`. Manifests/lockfile own installed versions. Historical v5/alpha
+records are provenance; recheck installed docs and native qualification on upgrade.
+
 ## Prefer native library behavior and small integration surfaces
 
 The user reiterated this direction on 2026-11-17: Jazz is under active
@@ -41,6 +46,12 @@ requirements without generalizing them into hypothetical requirements.
 
 ## Package integration
 
+At existing Zod boundaries, infer DTO types and compose canonical fields with
+pick/omit/extend/shape instead of redeclaring constraints. Retain whole-record
+refinements at the appropriate boundary and keep relationship/eligibility policy
+in named domain guards. Preserve error mapping and representation-sensitive bounds;
+do not expose rejected input or raw parser errors in product responses/diagnostics.
+
 Consume UI and Local First through supported public workspace exports. UI owns
 generic presentation; Local First owns reusable identity/workspace/operation
 foundations; apps own domain schemas, policies and operations. Keep app domains
@@ -62,13 +73,13 @@ Use each project's existing formatter/configuration, format only touched files,
 and avoid unrelated rewrites. These are scoped tool choices, not competing
 strictness rules:
 
-| Project | Tooling and entry |
-| --- | --- |
-| Website | Existing two-space/double-quote/semicolon conventions; app scripts |
-| Finance | Its Prettier config; `finance:*` or app scripts |
-| UI | Its Prettier/Svelte config; `ui:*` |
-| Local First | Oxfmt/Oxlint with Svelte formatting; `dlf:*` |
-| Clipper web/extension | Oxfmt/Oxlint with Svelte formatting; `clipper:*` |
+| Project               | Tooling and entry                                                  |
+| --------------------- | ------------------------------------------------------------------ |
+| Website               | Existing two-space/double-quote/semicolon conventions; app scripts |
+| Finance               | Its Prettier config; `finance:*` or app scripts                    |
+| UI                    | Its Prettier/Svelte config; `ui:*`                                 |
+| Local First           | Oxfmt/Oxlint with Svelte formatting; `dlf:*`                       |
+| Clipper web/extension | Oxfmt/Oxlint with Svelte formatting; `clipper:*`                   |
 
 Keep Svelte script/markup/CSS readable with multiline declarations and separation
 between CSS rules. Never turn off Svelte formatting to make a migration pass.

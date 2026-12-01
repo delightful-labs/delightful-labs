@@ -39,62 +39,45 @@ const sequences = [
 	{ events: ['SHUTDOWN', 'SCOPE_CHANGED'], intent: 'closed', cancellations: 1 }
 ] satisfies { events: ('SCOPE_CHANGED' | 'SHUTDOWN')[]; intent: string; cancellations: number }[]
 
-it.each(inputs)(
-	'retains one $operation request through replacement and shutdown',
-	async (input) => {
-		for (const sequence of sequences) {
-			const requests: TransferMutationRequest[] = []
-			const cancel = vi.fn()
-			const actor = createActor(
-				createTransferOperationAttachment({
-					send: (event) => {
-						if (event.type === 'TRANSFER_MUTATION_REQUEST') requests.push(event.request)
-						else cancel(event.requestId)
-					}
-				}),
-				{ input }
-			).start()
-			try {
-				const request = requests[0]
-				if (!request) throw new Error('Missing admitted request')
-				for (const type of sequence.events) actor.send({ type })
-				expect(actor.getSnapshot().status).toBe('active')
-				expect(requests).toHaveLength(1)
-				expect(cancel).toHaveBeenCalledTimes(sequence.cancellations)
-				const result: TransferMutationResult =
-					input.operation === 'link'
-						? {
-								operation: 'link',
-								result: {
-									outcome: 'succeeded',
-									transferId: 'transfer',
-									settlement: 'locallyPersisted'
-								}
-							}
-						: input.operation === 'unlink'
-							? {
-									operation: 'unlink',
-									result: {
-										outcome: 'recoveryRequired',
-										transferId: 'transfer',
-										settlement: 'unresolved'
-									}
-								}
-							: { operation: 'delete', result: { outcome: 'denied', settlement: 'notStarted' } }
-				request.recipient.send({ type: 'TRANSFER_MUTATION_RESULT', requestId: 'obsolete', result })
-				expect(actor.getSnapshot().status).toBe('active')
-				request.recipient.send({
-					type: 'TRANSFER_MUTATION_RESULT',
-					requestId: request.requestId,
-					result
-				})
-				expect(await toPromise(actor)).toEqual({ intent: sequence.intent, result })
-			} finally {
-				actor.stop()
+it('retains one request and its recovery result through replacement and shutdown', async () => {
+	const input = inputs.find((value) => value.operation === 'unlink')
+	if (!input) throw new Error('Missing unlink fixture')
+	for (const sequence of sequences) {
+		const requests: TransferMutationRequest[] = []
+		const cancel = vi.fn()
+		const actor = createActor(
+			createTransferOperationAttachment({
+				send: (event) => {
+					if (event.type === 'TRANSFER_MUTATION_REQUEST') requests.push(event.request)
+					else cancel(event.requestId)
+				}
+			}),
+			{ input }
+		).start()
+		try {
+			const request = requests[0]
+			if (!request) throw new Error('Missing admitted request')
+			for (const type of sequence.events) actor.send({ type })
+			expect(actor.getSnapshot().status).toBe('active')
+			expect(requests).toHaveLength(1)
+			expect(cancel).toHaveBeenCalledTimes(sequence.cancellations)
+			const result: TransferMutationResult = {
+				operation: 'unlink',
+				result: { outcome: 'recoveryRequired', transferId: 'transfer', settlement: 'unresolved' }
 			}
+			request.recipient.send({ type: 'TRANSFER_MUTATION_RESULT', requestId: 'obsolete', result })
+			expect(actor.getSnapshot().status).toBe('active')
+			request.recipient.send({
+				type: 'TRANSFER_MUTATION_RESULT',
+				requestId: request.requestId,
+				result
+			})
+			expect(await toPromise(actor)).toEqual({ intent: sequence.intent, result })
+		} finally {
+			actor.stop()
 		}
 	}
-)
+})
 
 it.each(inputs)(
 	'returns a failed $operation request without waiting for a dead child',

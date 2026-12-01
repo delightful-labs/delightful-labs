@@ -1,11 +1,7 @@
 import { ZodError } from 'zod'
 import { afterEach, expect, it } from 'vitest'
-import {
-	createPolicyTestApp,
-	testApp,
-	type PolicyTestApp,
-	type PolicyTestSession
-} from 'jazz-tools/testing'
+import { testApp, type PolicyTestApp } from 'jazz-tools/testing'
+import { createFinancePolicyFixture } from '../../../tests/fixtures/finance-policy.js'
 import { app } from '../queries.js'
 import appFile from '../jazz.app.json' with { type: 'json' }
 import permissions from '../jazz.permissions.json' with { type: 'json' }
@@ -30,47 +26,11 @@ afterEach(async () => {
 	authority = undefined
 })
 async function fixture() {
-	authority = await createPolicyTestApp(app, permissions, expect)
-	const session = {
-		user_id: 'canonical-native-owner',
-		authMode: 'device-account',
-		claims: {}
-	} satisfies PolicyTestSession
-	const userId = authority.accountFor(session),
-		organizationId = crypto.randomUUID(),
-		accountId = crypto.randomUUID(),
-		categoryId = crypto.randomUUID()
-	await authority.seed((db) =>
-		db.insert(
-			app.organizations,
-			{ ownerId: userId, name: 'Canonical native', kind: 'personal', defaultCurrency: 'USD' },
-			{ id: organizationId }
-		)
-	)
-	await authority.seed((db) =>
-		db.insert(app.organizationMembers, {
-			organizationId,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-	)
-	await authority.seed((db) =>
-		db.insert(
-			app.accounts,
-			{ organizationId, name: 'Wallet', kind: 'cash', currency: 'USD' },
-			{ id: accountId }
-		)
-	)
-	await authority.seed((db) =>
-		db.insert(
-			app.categories,
-			{ organizationId, name: 'Food', kind: 'expense', isSystem: false },
-			{ id: categoryId }
-		)
-	)
-	return { db: authority.as(session), organizationId, userId, accountId, categoryId }
+	const f = await createFinancePolicyFixture('canonical-native-owner')
+	authority = f.authority
+	return f
 }
+
 it('normalizes native entity writes and preserves nullable profile clearing', async () => {
 	const f = await fixture()
 	const category = await f.db

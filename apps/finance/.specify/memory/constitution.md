@@ -9,7 +9,8 @@ Locally available records and locally known permissions determine ordinary finan
 
 ### II. Safe, Explicit TypeScript
 
-Use strict TypeScript. Do not use `any` or TypeScript `as` casts. Do not write `switch` statements or `case` clauses; prefer discriminated-union narrowing, lookup records, or clear conditional expressions. Prefer `unknown` with narrowing, generics, `satisfies`, and typed adapters for under-typed third-party APIs. Model domain variants with discriminated unions and required variant-specific fields instead of loosely related optional fields.
+The repo-level [type/dependency rules](../../../../docs/engineering/dependencies.md)
+are mandatory. Finance has no weaker type-safety or SDK-patching exception.
 
 ### III. Financial Integrity
 
@@ -21,7 +22,12 @@ An organization is the tenancy boundary; a financial account is a ledger, not an
 
 ### V. Accessible, Internationalized UI
 
-Use SvelteKit with Svelte 5, semantic HTML controls, and Paraglide JS for every user-visible string from the beginning. Keep the interface unstyled and wireframe-like unless the user approves a visual direction; do not invent colors, decoration, or custom visual treatments. Prefer native semantic HTML controls over bespoke controls. Presentation components must stay small and reusable, receive data and callbacks through props, and render independently of Jazz sessions, database queries, or XState actors. Keep Jazz subscriptions, dependency binding, and actor lifecycle wiring in the page or integration component, composing imported pure presentation components. Define complex workflows and reusable authorization/readiness decisions as focused machines under `src/lib/machines/`, composed through child actors. Extract helpers for genuinely reused logic rather than relocating each page script into a controller file. Simple presentation state belongs in pure components. Do not put rendered HTML in integration scripts that bind Jazz queries or XState actors; third-party UI controls and localization are allowed in presentation components. Do not create component files merely to relocate page templates. Do not use Tailwind. Use XState for multi-step workflows; use Svelte runes/stores for simple UI state. Preserve accessible interaction semantics.
+Finance uses SvelteKit, Svelte 5, DUI and Paraglide. Follow the repo-level
+[accessibility](../../../../docs/engineering/accessibility.md),
+[localization](../../../../docs/engineering/localization.md) and
+[state/Worker ownership](../../../../docs/engineering/state-machines.md) rules.
+Keep Finance wireframe-like until the owner approves a visual direction.
+Finance-specific catalog conventions remain in [localization.md](localization.md).
 
 ### VI. Provider Secrets and Imports
 
@@ -37,55 +43,39 @@ Keep provider/check-specific data in dedicated related tables when it needs to b
 
 ### VIII. Tested Application Code
 
-Every application feature and production code path must have appropriate automated unit tests and end-to-end coverage in Playwright. Unit tests cover domain logic, validation, state machines, permission helpers/adapters, and edge cases; Playwright tests cover user-visible workflows, authorization outcomes, and offline behavior where feasible. Add or update tests in the same change as the code. A feature is not complete until its tests pass.
+The repo-level [testing rules](../../../../docs/engineering/testing.md) are mandatory,
+including native financial/access, offline and browser coverage. Current task-specific
+implementation/testing authorization retains the scope recorded in the conversation.
 
 ### IX. Explicit State and Actor Ownership
 
-Model complex behavior as a statechart before implementing effects. Sequential business checks and
-state derived from two or more conditions MUST be reviewed for guarded transitions or child-machine
-ownership. Wrapping a branching workflow in `fromPromise` does not make its decisions part of the
-statechart. Use focused promise/callback actors for I/O and platform resource adapters; compose
-multi-step decisions through invoked or spawned machines rather than manually starting actors and
-bridging them through promises.
-
-Use finite states for lifecycle, readiness, capabilities, and terminal outcomes. Keep context for
-observed facts, counters, resource payloads, actor references, and typed results; do not mirror the
-active state with phase/stage/message fields or independent booleans. Determine each outcome once,
-then use it for persistence and parent results. State metadata may carry localization descriptors;
-presentation translates, formats, and renders machine-owned choices. Simple input and disclosure
-state remains local. Pure transformations and defensive type invariants may remain functions.
-Retain transaction-time invariant checks where atomicity requires them.
-
-Give shared workflows an application-tree owner that exists before initialization. Keep session,
-workspace, authorization, and credential readiness explicit and model only observable facts. Keep
-local readiness separate from remote connectivity; omit connectivity state when no supported
-observer exists. Shutdown MUST cancel active children and finish resource cleanup before stopping
-owners. Reset, cancellation, and shutdown states take precedence over late completion/error events.
-Actor stopping alone is not a substitute for domain cleanup. Review teardown ordering in framework
-hooks, not just ordinary cancel-button transitions. Follow `.specify/memory/xstate.md` for practical
-design and review guidance.
+The repo-level [state/resource rules](../../../../docs/engineering/state-machines.md)
+are mandatory. [Finance boundaries](xstate.md) retain bank credentials/drains,
+financial eligibility, staged recovery and routing; they do not redefine generic
+actor, transition, error, observation or shutdown practice.
 
 ## Technology Constraints
 
-- App: SvelteKit 3, Svelte 5, TypeScript, Jazz (`jazz-tools` v2).
-- UI: semantic HTML controls, native Svelte CSS, CSS variables; no Tailwind.
-- Complex UI flow: XState with `@xstate/svelte`.
-- Localization: Paraglide JS; English is the initial locale, and no visible strings are hardcoded in components.
-- Installable shell: native SvelteKit service worker and a web app manifest. Cache public page shells and assets only; keep Jazz data/auth/sync out of runtime caching. Workbox is deferred.
-- Native wrappers are deferred.
-- GitHub organization/URL namespace: `https://github.com/delightful-labs/`.
+The [app manifest](../../package.json) owns versions; repo guidance owns generic
+framework, styling, localization and workflow practice. Finance's installable
+shell/service worker caches public shells/assets only: keep Jazz data, auth and
+sync out of runtime HTTP caching. Workbox and native wrappers remain deferred.
 
 ## Development Workflow and Quality
 
-- Spec Kit artifacts in `.specify/` and `specs/` are the project source of truth; the inherited plan file is a migration reference/scratchpad.
-- Before implementation, keep requirements, technical plan, and task checklist aligned. Resolve consequential ambiguity in the spec before building dependent features.
-- Every application feature and production code path needs appropriate unit and Playwright end-to-end coverage. Do not run tests until the user has reviewed and approved the exact implementation being tested.
-- Use Prettier for formatting. Keep formatting configuration in the repository and do not reformat unrelated files.
-- Work incrementally: complete one focused task per review cycle, using a small related set of files (typically 4–6 implementation files). Multiple routes/components may change together when the task requires it. Discuss larger batches before proceeding; do not spread a change across dozens of files without explicit authorization. Present the change and wait for review before starting another task.
-- Do not add timestamps such as `createdOn`/`updatedOn` where Jazz system audit fields already provide them.
+Use the active project feature and keep requirements/checklists aligned. Resolve
+consequential business ambiguity before dependent implementation. Shared
+[scope/approval](../../../../docs/engineering/scope.md),
+[testing](../../../../docs/engineering/testing.md),
+[tooling](../../../../docs/engineering/dependencies.md) and
+[review/release](../../../../docs/engineering/releases.md) rules own the workflow.
+Do not duplicate Jazz audit timestamps with application-created timestamp fields.
 
 ## Governance
 
 This constitution governs implementation and supersedes conflicting project conventions. Amend it when a deliberate architectural decision changes, and update dependent specs/plans in the same change. Each feature plan must state how it complies with the principles above.
 
-**Version**: 2.4.0 | **Ratified**: 2026-10-11 | **Last Amended**: 2026-10-16
+**Version**: 2.4.1 | **Ratified**: 2026-10-11 | **Last Amended**: 2026-12-01
+
+The patch revision consolidates engineering guidance at the repo level; money,
+tenancy, provider, privacy and compatibility requirements are unchanged.

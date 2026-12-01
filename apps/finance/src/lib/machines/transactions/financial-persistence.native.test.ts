@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createPolicyTestApp, type PolicyTestApp } from 'jazz-tools/testing'
+import type { PolicyTestApp } from 'jazz-tools/testing'
+import { createFinancePolicyFixture } from '../../../../tests/fixtures/finance-policy.js'
 import type { QueryBuilder, QueryOptions } from 'jazz-tools/backend'
 import { app } from '#lib/queries.js'
-import permissions from '#lib/jazz.permissions.json' with { type: 'json' }
 import { createCheckCreationMachine } from './check-create-persistence.js'
 import {
 	createIndependentTransactionPersistenceMachine,
@@ -20,47 +20,10 @@ afterEach(async () => {
 	authority = undefined
 })
 async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']>) => void) {
-	authority = await createPolicyTestApp(app, permissions, expect)
-	const session = {
-		user_id: 'financial-persistence-owner',
-		authMode: 'device-account',
-		claims: {}
-	} satisfies import('jazz-tools/testing').PolicyTestSession
-	const ownerId = authority.accountFor(session),
-		organizationId = crypto.randomUUID(),
-		accountId = crypto.randomUUID(),
-		categoryId = crypto.randomUUID()
-	await authority.seed((db) =>
-		db.insert(
-			app.organizations,
-			{ name: 'Native ownership fixture', kind: 'personal', defaultCurrency: 'USD', ownerId },
-			{ id: organizationId }
-		)
-	)
-	await authority.seed((db) =>
-		db.insert(app.organizationMembers, {
-			organizationId,
-			userId: ownerId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-	)
-	await authority.seed((db) =>
-		db.insert(
-			app.accounts,
-			{ organizationId, name: 'Native ledger', kind: 'cash', currency: 'USD' },
-			{ id: accountId }
-		)
-	)
-	await authority.seed((db) =>
-		db.insert(
-			app.categories,
-			{ organizationId, name: 'Native category', kind: 'expense', isSystem: false },
-			{ id: categoryId }
-		)
-	)
-	const db = authority.as(session),
-		writes: ReturnType<FinanceTransaction['commit']>[] = [],
+	const seeded = await createFinancePolicyFixture('financial-persistence-owner')
+	authority = seeded.authority
+	const { db, organizationId, accountId, categoryId } = seeded
+	const writes: ReturnType<FinanceTransaction['commit']>[] = [],
 		transactions: FinanceTransaction[] = []
 	const beginTransaction = vi.fn(() => {
 		const tx = db.beginTransaction(),
