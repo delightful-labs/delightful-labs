@@ -8,14 +8,17 @@ function fixturePlugin(): Plugin {
 		transform(code, id) {
 			if (this.environment.name === 'ssr') return
 			const file = id.split('?')[0]
-			if (file?.endsWith('/src/lib/runtime/worker/client.ts'))
+			if (file?.endsWith('/src/lib/runtime/worker/client.ts')) {
+				const opening = 'open: () => ({ worker: createWorker() })'
+				if (!code.includes(opening)) this.error('Native Worker fixture capture boundary changed')
 				return [
 					'import {registerFixtureWorker} from ' + JSON.stringify(path('./window.ts')) + ';',
 					code.replace(
-						'const worker = createWorker()',
-						'const worker = createWorker();registerFixtureWorker(worker)'
+						opening,
+						'open: () => {const worker = createWorker();registerFixtureWorker(worker);return {worker}}'
 					)
 				].join('\n')
+			}
 			if (file?.endsWith('/src/lib/runtime/worker/application.worker.ts'))
 				return ['import ' + JSON.stringify(path('./registry.ts')) + ';', code].join('\n')
 			if (file && /\/backend\/jazz\/session-runtime\.[jt]s$/.test(file)) {

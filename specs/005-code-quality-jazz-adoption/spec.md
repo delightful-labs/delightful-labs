@@ -39,7 +39,7 @@ Completed batches and their qualification are recorded below. R04's recorded
 consumer inventory is resolved by shared transaction-owner adoption and the
 approved domain-specific bank-log retention owner with native confirmation
 timeout. This does not claim that every Finance transaction uses the shared owner.
-Remaining reviews cover editor operation lifetimes and shared Worker resources. The
+R15/R18 complete the recorded review inventory below. The
 previous broad implementation and research remain available at commit `868994ec`;
 reuse only the portions
 that remove repeated work, with fresh verification of the final implementation.
@@ -74,8 +74,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: R15 editor operation lifetimes and R18 shared Worker
-resources. R10/R11 is completed below. R16 is completed by the
+R10/R11 and R15/R18 are completed below. R16 is completed by the
 obsolete-tracking removal recorded below.
 R02 projection caching is covered by the current Clipper tests; R13 adds no
 speculative indexes. R03 legacy note-revision schema removal is included in the
@@ -564,3 +563,29 @@ Runtime +279/−221 (net +58); tests/fixtures +441/−5 (net +436); generated
 bindings/schema/policies +209/−159 (net +50). Most policy diff lines are unchanged
 expressions indented within the new native range predicates. No dependency,
 SDK patch, schema conversion framework or production cutover is added.
+
+## Editor attachments and native Worker resources — R15/R18
+
+Qualify these together. One Finance attachment child owns active/replacing/closing
+around the existing mutation request, returning the actual result and current,
+replaced or closed intent. Shutdown wins over replacement; no obsolete feedback,
+second request or early financial release. The editor retains eligibility,
+feedback, recovery interpretation and navigation.
+
+The existing DLF browser-broker export also acquires the primary Worker, its two
+broker channels, message/error/network listeners and native release. Both apps
+use it. Existing app owners retain request admission, deadlines, detachment and
+drain/close policy; only a genuine close receipt authorizes normal release.
+Acquisition failures release uninitialized resources, and transport faults retain
+the independent control path for late closure. No second host statechart or
+generic application protocol is introduced.
+
+Fresh checks pass: DLF full verification, packed consumers, 60 native IndexedDB
+cases and the final 1,378-case unit/model suite; Finance types, 1,935 unit/native,
+69 Worker, 12 editor/transfer browser and four cold/rejection cases; Clipper types,
+lint, all 21 packed exports, 1,000 unit/native, 34 component, 31 Worker, six
+handover, 71 web, 12 packaged-extension and 12 production-offline cases. Consumer
+and production builds pass. Runtime +266/−268 (net −2). The first Finance browser
+run exposed a stale test-only Worker-construction injection and was stopped;
+its replacement now fails at build time if its capture boundary drifts. The
+fresh rebuilt campaign passes without timeout or assertion changes.

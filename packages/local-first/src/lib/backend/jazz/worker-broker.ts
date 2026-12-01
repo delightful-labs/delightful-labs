@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { createActor, type ActorOptions } from 'xstate'
+import type { BrowserJobWorker } from '../../machines/lifecycle/browser-worker-job.js'
 import type { RuntimeSourcesConfig } from 'jazz-tools'
 import { createWorkerChannel } from '../../machines/lifecycle/worker-channel.js'
 import type {
@@ -80,6 +81,73 @@ export type BrowserWorkerHostNative = Pick<BrokerHostNative, 'storage' | 'open'>
 	origin: string
 	/** Restrict opens to this asset's pathname while allowing SDK version queries. */
 	brokerWorkerUrl?: string
+}
+
+/** Window-native resources only. The app owner calls release after its domain
+ * close receipt; a transport failure or deadline never authorizes release. */
+export function openBrowserWorkerHost<Reply>(input: {
+	open: () => { worker: BrowserJobWorker; release?: () => void }
+	message: (event: MessageEvent<Reply>) => void
+	failed: () => void
+	network: (online: boolean) => void
+	hostId?: string
+	brokerWorkerUrl?: string
+}) {
+	const native = input.open()
+	const worker = native.worker
+	let data: MessageChannel | undefined
+	let control: MessageChannel | undefined
+	let releaseBroker: (() => void) | undefined
+	let released = false
+	const network = () => input.network(navigator.onLine)
+	const release = () => {
+		if (released) return
+		released = true
+		worker.onmessage = null
+		worker.onerror = null
+		worker.onmessageerror = null
+		window.removeEventListener('online', network)
+		window.removeEventListener('offline', network)
+		try {
+			releaseBroker?.()
+		} finally {
+			data?.port1.close()
+			data?.port2.close()
+			control?.port1.close()
+			control?.port2.close()
+			worker.terminate()
+			native.release?.()
+		}
+	}
+	try {
+		data = new MessageChannel()
+		control = new MessageChannel()
+		const hostId = input.hostId ?? crypto.randomUUID()
+		releaseBroker = serveBrowserWorkerHost(data.port1, control.port1, hostId, {
+			origin: window.location.origin,
+			...(input.brokerWorkerUrl ? { brokerWorkerUrl: input.brokerWorkerUrl } : {}),
+			storage: {
+				getItem: (key) => localStorage.getItem(key),
+				setItem: (key, value) => localStorage.setItem(key, value)
+			},
+			open: (url, name) => new SharedWorker(url, { type: 'module', name })
+		})
+		worker.onmessage = (event) => {
+			try {
+				input.message(event)
+			} catch {
+				input.failed()
+			}
+		}
+		worker.onerror = input.failed
+		worker.onmessageerror = input.failed
+		window.addEventListener('online', network)
+		window.addEventListener('offline', network)
+		return { worker, data: data.port2, control: control.port2, hostId, release }
+	} catch (error) {
+		release()
+		throw error
+	}
 }
 
 function browserWorkerOrigin(url: URL) {
