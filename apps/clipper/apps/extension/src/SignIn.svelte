@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { Button, StatusMessage, Textarea } from 'delightful-ui'
-	import { openApplicationClient } from '../../web/src/lib/runtime/worker/client.js'
-	import { action, t } from '../../web/src/lib/localization/index.js'
+	import { openApplicationClient } from '@delightful-clipper/web/worker/client'
+	import { action, t } from '@delightful-clipper/web/localization'
 	import { accountWorker, type ConnectionView } from './account-client.js'
 	let view = $state<ConnectionView>({ message: undefined, canRestore: false, canRetry: false })
 	let phrase = $state('')

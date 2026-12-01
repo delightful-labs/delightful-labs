@@ -60,5 +60,34 @@
 		"delightful-local-first": {
 			"injected": true
 		}
-	}
+	},
+	"exports": {
+		"./localization": "./src/lib/localization/index.ts",
+		"./capture/source": "./src/lib/capture/source.ts",
+		"./capture/metadata": "./src/lib/capture/metadata.ts",
+		"./reader/text": "./src/lib/reader/text.ts",
+		"./contracts/articles": "./src/lib/contracts/articles.ts",
+		"./workflow/events": "./src/lib/machines/events.ts",
+		"./contracts/feedback": "./src/lib/contracts/feedback.ts",
+		"./workflow/application": "./src/lib/machines/runtime/application-readiness.ts",
+		"./diagnostics": "./src/lib/diagnostics/inspect.ts",
+		"./jazz/account": "./src/lib/backend/jazz/account.ts",
+		"./worker/serve": "./src/lib/runtime/worker/serve-application.ts",
+		"./worker/identity-scope": "./src/lib/runtime/worker/identity-scope.ts",
+		"./contracts/values": "./src/lib/validation/values.ts",
+		"./contracts/account": "./src/lib/contracts/account.ts",
+		"./workflow/workspace-library": "./src/lib/machines/runtime/workspace-library.ts",
+		"./jazz/account-store": "./src/lib/runtime/worker/account-store.ts",
+		"./contracts/resource-waits": "./src/lib/contracts/resource-waits.ts",
+		"./contracts/library": "./src/lib/contracts/library.ts",
+		"./workflow/library": "./src/lib/machines/capture/library.ts",
+		"./worker/client": "./src/lib/runtime/worker/client.ts",
+		"./application": {
+			"svelte": "./src/lib/integrations/Application.svelte",
+			"default": "./src/lib/integrations/Application.svelte"
+		}
+	},
+	"files": [
+		"src/lib"
+	]
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Application from '../../web/src/lib/integrations/Application.svelte'
+	import Application from '@delightful-clipper/web/application'
 	import { accountWorker } from './account-client.js'
-	import { t } from '../../web/src/lib/localization/index.js'
+	import { t } from '@delightful-clipper/web/localization'
 	import Settings from './Settings.svelte'
 	const createWorker = () =>
 		accountWorker(new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' }))

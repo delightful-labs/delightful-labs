@@ -40,7 +40,7 @@ consumer inventory is resolved by shared transaction-owner adoption and the
 approved domain-specific bank-log retention owner with native confirmation
 timeout. This does not claim that every Finance transaction uses the shared owner.
 Remaining reviews include shared Worker resources, Finance canonical fields and
-enforcement, package exports and editor operation lifetimes. The
+enforcement and editor operation lifetimes. The
 previous broad implementation and research remain available at commit `868994ec`;
 reuse only the portions
 that remove repeated work, with fresh verification of the final implementation.
@@ -75,8 +75,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: R08
-Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
+Remaining work stays active: remaining R10/R11 Finance contracts/enforcement; R15 editor
 operation lifetimes; and R18 shared worker resources. R16 is completed by the
 obsolete-tracking removal recorded below.
 R02 projection caching is covered by the current Clipper tests; R13 adds no
@@ -465,3 +464,57 @@ unlink acknowledgement. Its fixture now reads Remote tier and the test polls
 for the same required null result before reattaching the same file and verifying
 the original bytes remotely. No production permission or persistence behavior,
 expected denial or byte-retention assertion was weakened.
+
+## Clipper web/extension export boundary — R08
+
+Use the existing private `@delightful-clipper/web` workspace package as the
+producer of 21 explicit source exports actually used by extension production
+code. Add its first-party workspace dependency to the extension and replace
+private `web/src` production imports with those supported subpaths. Keep one
+domain/schema/localization/runtime implementation in place; do not create a new
+package, copy modules or change actor lifetimes. A one-line identity-scope entry
+exports the existing selector without exposing the host machine's other exports.
+Test helpers remain private and are not reasons to expand the public surface.
+
+These are bundler-facing TypeScript/Svelte source exports for the existing Vite
+consumers, with a Svelte condition for the component entry. There are no wildcard
+exports. Pack only the library source, excluding server handlers, routes, test
+fixtures/support and deployment/environment artifacts. Keep existing DLF native
+Worker asset integration and coherent SDK identities. Remove the unused extension
+SvelteKit environment shim/aliases rather than maintaining fake framework modules.
+No external dependency, public release or new shared workflow is part of this work.
+
+Qualify every export and private-path refusal from a packed artifact in an
+isolated consumer; build its browser/Svelte/native-worker graph without source
+fallback or server modules, and execute canonical capture/URL/localization checks.
+Run strict web/extension checks, both builds, unit/component tests and existing
+web/Worker/packaged-extension scenarios. Preserve local web first use, explicit
+extension sign-in, capture continuation, account namespaces and shutdown behavior.
+
+R08 is implemented and qualified: runtime +49/−51 (net −2), including import
+substitutions in 17 production files, one selector re-export and removal of the
+unused environment shim. Export/dependency/verify manifests are +34/−3; extension
+build/type configuration is +1/−5, package exclusions add five lines, and the
+packed-consumer verification tool adds 143 lines. The lockfile's +15/−12 adds the
+workspace link and rehashes injected DLF peer contexts; each consumer's snapshot
+dependency contents and every external version are unchanged. No new package,
+third-party dependency, copied implementation or workflow was added. See the
+[supported export guide](../../apps/clipper/docs/shared-exports.md).
+
+Fresh qualification passes: strict tooling/web/extension/service-worker types,
+vendor integrity, full lint/format, all 21 packed exports/private-path refusal/
+browser-Worker graph/canonical contract checks, 1,000 unit/native and 34 component
+cases, both production builds, all 71 web browser scenarios, 31 native Worker
+scenarios, six native handovers and a fresh full 12-case packaged Chrome extension
+campaign. Workspace guidance, injected identities and whitespace checks pass.
+Latest main was fetched again as `455b1ca4` and is included.
+
+The initial extension campaign passed 11/12 and timed out waiting for the first
+toolbar bar in the successive-tabs case. Captured page actor evidence ended after
+successful account confirmation; it does not establish a root cause. The existing
+macOS native-startup investigation records a similar symptom. An isolated run
+with Chromium process logging passed (one case, no V8 fatal captured), then the
+fresh uninstrumented full campaign passed 12/12. No product fix, deadline change,
+weakened assertion or gesture/write replay was introduced. This records passing
+qualification and the unexplained initial failure, not a claim to fix native
+browser intermittency.

@@ -77,8 +77,7 @@ export default defineConfig(({ mode }) => {
 			alias: [
 				{ find: /^#jazz-broker-worker/, replacement: assets.brokerEntry },
 				{ find: /^jazz-wasm$/, replacement: assets.wasmEntry },
-				{ find: /^#jazz-wasm-binary/, replacement: assets.wasmBinary },
-				{ find: '$app/env/public', replacement: resolve('src/environment.ts') }
+				{ find: /^#jazz-wasm-binary/, replacement: assets.wasmBinary }
 			]
 		},
 		define: {

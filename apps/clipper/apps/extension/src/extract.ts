@@ -1,9 +1,9 @@
-import { webUrlSchema } from '../../web/src/lib/validation/values.js'
+import { webUrlSchema } from '@delightful-clipper/web/contracts/values'
 import { Readability } from '@mozilla/readability'
-import { featuredImageUrl } from '../../web/src/lib/capture/metadata.js'
+import { featuredImageUrl } from '@delightful-clipper/web/capture/metadata'
 import JSDOMParser from '@mozilla/readability/JSDOMParser.js'
 import { sourceSchema, contentSchema, sameSource } from './protocol.js'
-import { readableText } from '../../web/src/lib/reader/text.js'
+import { readableText } from '@delightful-clipper/web/reader/text'
 // The pinned lightweight parser normally logs malformed source fragments. Reject without logging them.
 class CaptureParser extends JSDOMParser {
 	error() {
