@@ -93,24 +93,16 @@ function preview(
 	)
 }
 
-function deferred() {
-	let release = () => {}
-	const promise = new Promise<void>((resolve) => {
-		release = resolve
-	})
-	return { promise, release: () => release() }
-}
-
 function holdRead(db: Pick<Db, 'one'>) {
-	const entered = deferred(),
-		gate = deferred()
+	const entered = Promise.withResolvers<void>(),
+		gate = Promise.withResolvers<void>()
 	const one: Db['one'] = async (query, options) => {
 		const row = await db.one(query, options)
-		entered.release()
+		entered.resolve()
 		await gate.promise
 		return row
 	}
-	return { one, entered: entered.promise, release: gate.release }
+	return { one, entered: entered.promise, release: gate.resolve }
 }
 
 it('previews accepted document-note content without changing the note or allocating a link', async () => {

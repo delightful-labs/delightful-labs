@@ -3,7 +3,7 @@
 These entries preserve earlier slice decisions, review gates and test totals. Their “current”,
 “next”, “unimplemented” and publication statements describe those earlier checkpoints, not the
 present repository. Use [the active task ledger](tasks.md#current-handoff),
-[completion evidence](restore-completion-design.md) and [routing review](native-event-routing-review.md)
+[completion evidence](restore-completion-design.md) and [routing review](../../../../docs/architecture/local-first/native-event-routing-review.md)
 for current behavior and qualification.
 
 **PR #23 coordinator and writer cleanup locally qualified.** The user authorized this cleanup and
@@ -64,7 +64,7 @@ review, the user authorized qualification. All 22 actual Jazz/Chromium cases pas
 and nine test app-root cases), alongside the 924-unit shared suite and package/consumer/static checks. Exact title,
 mapped IDs/prefix/reload, no step skipping, conflict, uncertain-write reconciliation, staged-write
 drain/rollback and actual test app policy denials are covered. See
-[qualification and limits](restore-root-design.md#test app-root-qualification--completed-2026-11-04).
+[qualification and limits](restore-root-design.md#test-app-root-qualification--completed-2026-11-04).
 Destinations remain incomplete. Note writers, fresh full comparison and activation remain open.
 The user authorized this stacked PR; no merge is authorized.
 
@@ -104,7 +104,7 @@ behavior. No unrelated cleanup, Finance adoption, commit or publication is inclu
 REPLACE/READ now have explicit validation/capture and success/failure states with named single-leaf
 actions. State-specific rejection handlers replace root defaults; the source adapter projects an
 acceptingCommands tag. Synchronous capture/writer contracts and opaque payloads remain intact.
-See [review notes](implementation-notes.md#test app-finite-operation-correction--awaiting-implementation-review-2026-11-04).
+See [review notes](implementation-notes.md#test-app-finite-operation-correction--awaiting-implementation-review-2026-11-04).
 Static checks pass; no new tests added/run before implementation approval. These changes are
 uncommitted/unpushed. Earlier runtime totals below do not qualify this correction.
 
@@ -134,7 +134,7 @@ NotebookSource is removed; the fixture source chart owns initialization, availab
 invalidation, writer exclusion and current-owner release. Four new cases plus existing checks pass:
 18 test app/package cases, 144 focused backup units, 11 reader cases and four Chromium cases.
 Static/declaration/lint/format checks pass. See
-[qualification](lifecycle-design.md#test app-source-correction-qualification-2026-11-04).
+[qualification](lifecycle-design.md#test-app-source-correction-qualification-2026-11-04).
 This fixture cleanup is now committed locally as 8e5efe0; no push/merge. Older workspace
 journal native disposal is qualified above. Restore-journal correction review/qualification remains separate.
 

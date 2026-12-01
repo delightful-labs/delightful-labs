@@ -19,14 +19,6 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-function deferred() {
-	let release = () => {}
-	const promise = new Promise<void>((resolve) => {
-		release = resolve
-	})
-	return { promise, release }
-}
-
 function linkRequest(
 	requestId: string,
 	db: InternalTransferLinkInput['db'],
@@ -94,7 +86,7 @@ function deletionDatabase(read: () => Promise<null>) {
 
 describe('internal transfer mutation owner', () => {
 	it('dispatches and serializes deletion through the workspace owner', async () => {
-		const firstRead = deferred()
+		const firstRead = Promise.withResolvers<void>()
 		const firstDb = deletionDatabase(async () => {
 			await firstRead.promise
 			return null
@@ -119,7 +111,7 @@ describe('internal transfer mutation owner', () => {
 		expect(firstDb.beginTransaction).not.toHaveBeenCalled()
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
-		firstRead.release()
+		firstRead.resolve()
 		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
@@ -134,7 +126,7 @@ describe('internal transfer mutation owner', () => {
 	})
 
 	it('serializes workspace mutations and returns each result to its requester', async () => {
-		const firstRead = deferred()
+		const firstRead = Promise.withResolvers<void>()
 		const firstDb = database(async () => {
 			await firstRead.promise
 			return null
@@ -159,7 +151,7 @@ describe('internal transfer mutation owner', () => {
 		expect(firstDb.beginTransaction).toHaveBeenCalledOnce()
 		expect(secondDb.beginTransaction).not.toHaveBeenCalled()
 
-		firstRead.release()
+		firstRead.resolve()
 		await vi.waitFor(() => expect(secondDb.beginTransaction).toHaveBeenCalledOnce())
 		await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'idle' } }))
 
@@ -205,7 +197,7 @@ describe('internal transfer mutation owner', () => {
 	})
 
 	it('waits for an active mutation to drain before shutting down', async () => {
-		const read = deferred()
+		const read = Promise.withResolvers<void>()
 		const db = database(async () => {
 			await read.promise
 			return null
@@ -234,7 +226,7 @@ describe('internal transfer mutation owner', () => {
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(responses).toHaveLength(0)
 
-		read.release()
+		read.resolve()
 		await vi.waitFor(() => expect(actor.getSnapshot().status).toBe('done'))
 		expect(responses).toEqual([
 			{

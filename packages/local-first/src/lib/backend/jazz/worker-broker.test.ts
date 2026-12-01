@@ -13,13 +13,6 @@ function required<Value>(value: Value | undefined): Value {
 	if (value === undefined) throw new Error('Missing fixture observation')
 	return value
 }
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	const promise = new Promise<Value>((accept) => {
-		resolve = accept
-	})
-	return { promise, resolve }
-}
 
 const cleanup = new Set<() => void>()
 afterEach(() => {
@@ -284,7 +277,7 @@ it('closes stale-scope, wrong-sequence, unknown and duplicate broker ports witho
 		duplicate.port1
 	])
 	await vi.waitFor(() => expect(duplicate.closed).toHaveBeenCalledOnce())
-	const observed = deferred<string>()
+	const observed = Promise.withResolvers<string>()
 	accepted.port2.onmessage = (event) => observed.resolve(event.data)
 	await f.client.close()
 	result.port.postMessage('still SDK owned')

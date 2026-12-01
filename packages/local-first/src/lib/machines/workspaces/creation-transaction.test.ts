@@ -30,15 +30,6 @@ afterEach(() => {
 	for (const actor of actors) actor.stop()
 	actors.clear()
 })
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	let reject!: (error: unknown) => void
-	const promise = new Promise<Value>((accept, fail) => {
-		resolve = accept
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 function fixture(authority?: NonNullable<Capability['authority']>) {
 	const attempt: WorkspaceCreationAttempt<Draft> = {
 		operationId: 'operation',
@@ -87,7 +78,7 @@ function fixture(authority?: NonNullable<Capability['authority']>) {
 
 describe('private workspace creation transaction ownership', () => {
 	it('waits for actual authority confirmation and retains shutdown until that receipt', async () => {
-		const receipt = deferred<void>()
+		const receipt = Promise.withResolvers<void>()
 		const confirm = vi.fn(() => receipt.promise)
 		const f = fixture({ confirm, isRejected: () => false })
 		f.start()
@@ -146,7 +137,7 @@ describe('private workspace creation transaction ownership', () => {
 		expect(f.capability.rollback).not.toHaveBeenCalled()
 	})
 	it('does not report persistence before the local durability operation settles', async () => {
-		const local = deferred<void>()
+		const local = Promise.withResolvers<void>()
 		const f = fixture()
 		f.capability.persistLocal.mockReturnValue(local.promise)
 		f.start()
@@ -222,7 +213,7 @@ describe('private workspace creation transaction ownership', () => {
 			`retains acquired resources during ${type} in %s and prevents commit`,
 			async (step) => {
 				const f = fixture()
-				const pending = deferred<void>()
+				const pending = Promise.withResolvers<void>()
 				if (step === 'opening')
 					f.capability.open.mockImplementation(async () => {
 						await pending.promise
@@ -258,7 +249,7 @@ describe('private workspace creation transaction ownership', () => {
 			`drains ${type} during %s through local persistence without replay`,
 			async (step) => {
 				const f = fixture()
-				const pending = deferred<void>()
+				const pending = Promise.withResolvers<void>()
 				if (step === 'committing')
 					f.capability.commit.mockImplementation(async () => {
 						await pending.promise
@@ -284,7 +275,7 @@ describe('private workspace creation transaction ownership', () => {
 	}
 	it('gives shutdown priority during cancellation while rollback remains pending', async () => {
 		const f = fixture()
-		const pending = deferred<boolean>()
+		const pending = Promise.withResolvers<boolean>()
 		f.capability.assess.mockReturnValue({ outcome: 'blocked', reason: 'conflict' })
 		f.capability.rollback.mockReturnValue(pending.promise)
 		f.start()
@@ -321,7 +312,7 @@ describe('private workspace creation transaction ownership', () => {
 describe('creation detached native custody', () => {
 	it('hands late acquisition to the host after stop without starting more work', async () => {
 		const f = fixture(),
-			opening = deferred<Transaction>()
+			opening = Promise.withResolvers<Transaction>()
 		f.capability.open.mockReturnValue(opening.promise)
 		f.start()
 		f.actor.stop()
@@ -338,7 +329,7 @@ describe('creation detached native custody', () => {
 		'retains the actual pending %s before host cleanup',
 		async (step) => {
 			const f = fixture(),
-				pending = deferred<Records & Workspace>()
+				pending = Promise.withResolvers<Records & Workspace>()
 			f.capability[step].mockReturnValue(pending.promise)
 			f.start()
 			await vi.waitFor(() => expect(f.capability[step]).toHaveBeenCalledOnce())
@@ -354,7 +345,7 @@ describe('creation detached native custody', () => {
 	)
 	it('hands off the actual commit receipt without rollback or persistence replay', async () => {
 		const f = fixture(),
-			commit = deferred<Write>()
+			commit = Promise.withResolvers<Write>()
 		f.capability.commit.mockReturnValue(commit.promise)
 		f.start()
 		await vi.waitFor(() => expect(f.capability.commit).toHaveBeenCalledOnce())
@@ -380,7 +371,7 @@ describe('creation detached native custody', () => {
 		await success.done()
 		expect(success.capability.retainDetached).not.toHaveBeenCalled()
 		const f = fixture(),
-			opening = deferred<Transaction>()
+			opening = Promise.withResolvers<Transaction>()
 		f.capability.open.mockReturnValue(opening.promise)
 		f.start()
 		f.actor.send({ type: 'CANCEL' })

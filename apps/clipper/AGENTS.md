@@ -3,9 +3,11 @@
 Read the [workspace entry](../../AGENTS.md) and its shared engineering guides.
 Use the local [workflow boundaries](docs/memory/xstate.md),
 [runtime boundaries](docs/memory/worker-runtime.md) and
-[catalog layout](docs/memory/localization.md) for Clipper-specific details.
+[catalog layout](../../docs/engineering/localization/clipper.md) for Clipper-specific details.
 
-- Product scope/decisions remain in `specs/001-jazz-clipper/{spec,plan,design-decisions,implementation-handoff}.md`.
+- Product scope/decisions remain in `specs/001-jazz-clipper/{spec,design-decisions,tasks}.md`.
+  The [technical plan](../../docs/architecture/clipper/plan.md) and
+  [implementation history](../../docs/architecture/clipper/implementation-handoff.md) live at repo level.
   Preserve accepted scope cuts and the remaining product/release backlog. Historical
   prototypes on `archive/pre-jazz-rewrite-2026-11-02` are not the implementation baseline.
 - Web first use opens a usable local library without signup. Reuse its persisted

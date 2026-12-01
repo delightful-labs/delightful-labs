@@ -31,15 +31,6 @@ const interruptions = [
 	{ type: 'INVALIDATE', outcome: 'scopeChanged' },
 	{ type: 'SHUTDOWN', outcome: 'closed' }
 ] satisfies { type: InvitationEvent['type']; outcome: 'cancelled' | 'scopeChanged' | 'closed' }[]
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	let reject!: (error: unknown) => void
-	const promise = new Promise<Value>((accept, fail) => {
-		resolve = accept
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 function fixture(change: Partial<InvitationRequest<Scope>> = {}) {
 	const request: InvitationRequest<Scope> = {
 		operationId: 'attempt',
@@ -184,7 +175,7 @@ describe('invitation redemption', () => {
 		'drains $type after issue and preserves confirmed settlement',
 		async ({ type, outcome }) => {
 			const f = fixture()
-			const pending = deferred<InvitationDecision>()
+			const pending = Promise.withResolvers<InvitationDecision>()
 			f.capability.redeem.mockReturnValue(pending.promise)
 			f.actor.start()
 			await f.issued()
@@ -205,7 +196,7 @@ describe('invitation redemption', () => {
 		'drains $type after issue and preserves an unknown outcome',
 		async ({ type, outcome }) => {
 			const f = fixture()
-			const pending = deferred<InvitationDecision>()
+			const pending = Promise.withResolvers<InvitationDecision>()
 			f.capability.redeem.mockReturnValue(pending.promise)
 			f.actor.start()
 			await f.issued()
@@ -229,7 +220,7 @@ describe('invitation redemption', () => {
 		'shutdown wins through interruption order %j',
 		async (...events) => {
 			const f = fixture()
-			const pending = deferred<InvitationDecision>()
+			const pending = Promise.withResolvers<InvitationDecision>()
 			f.capability.redeem.mockReturnValue(pending.promise)
 			f.actor.start()
 			await f.issued()
@@ -250,7 +241,7 @@ describe('invitation redemption', () => {
 		'scope invalidation outranks cancellation %j',
 		async (...events) => {
 			const f = fixture()
-			const pending = deferred<InvitationDecision>()
+			const pending = Promise.withResolvers<InvitationDecision>()
 			f.capability.redeem.mockReturnValue(pending.promise)
 			f.actor.start()
 			await f.issued()

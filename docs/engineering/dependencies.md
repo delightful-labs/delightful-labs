@@ -55,10 +55,9 @@ do not expose rejected input or raw parser errors in product responses/diagnosti
 Consume UI and Local First through supported public workspace exports. UI owns
 generic presentation; Local First owns reusable identity/workspace/operation
 foundations; apps own domain schemas, policies and operations. Keep app domains
-out of shared foundations. Existing Clipper extension-to-web source references
-are a recorded migration compatibility debt, not permission for new private
-cross-project imports. New/reworked boundaries need public contracts before
-adoption; preserve existing behavior until that extraction is separately reviewed.
+out of shared foundations. Clipper extension-to-web sharing uses explicit public
+exports from the existing private package; server and test modules stay private.
+New/reworked boundaries need public contracts before adoption.
 
 Peer-specific injected copies preserve consumer Svelte/SDK identities. Run
 `pnpm build:libraries` after shared package edits and `pnpm monorepo:check-links`

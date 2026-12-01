@@ -274,5 +274,5 @@ any proposed pause/resume procedure without interrupting production.
 - [Testing and implementation review](../../docs/engineering/testing.md)
 - [Releases and deployment selection](../../docs/engineering/releases.md)
 - [Finance constitution](../../apps/finance/.specify/memory/constitution.md)
-- [Clipper implementation handoff](../../apps/clipper/specs/001-jazz-clipper/implementation-handoff.md)
+- [Clipper implementation handoff](../../docs/architecture/clipper/implementation-handoff.md)
 - [Local First guidance](../../packages/local-first/AGENTS.md)

@@ -2,8 +2,8 @@
 
 Worker planning follow-up (2026-11-13): the user requested a recorded,
 foundation-first task list with Local First/Clipper reuse. Start at
-[spec 013's worker handoff](../013-local-first-startup/spec.md#application-worker-migration-handoff)
-and its [W01–W21 backlog](../013-local-first-startup/worker-migration-tasks.md).
+[spec 013's worker handoff](../../../../docs/architecture/finance-runtime/spec.md#application-worker-migration-handoff)
+and its [W01–W21 backlog](../../../../docs/architecture/finance-runtime/worker-migration-tasks.md).
 This completed import feature remains selected for historical continuity; it
 does not own the new worker backlog. The deferral recorded below describes the
 import closeout, not an instruction to discard the renewed planning request.

@@ -2,7 +2,7 @@
 
 **Purpose**: Validate the draft before technical planning.
 **Created**: 2026-10-29
-**Feature**: [spec.md](../spec.md)
+**Feature**: [spec.md](../../../../../docs/architecture/finance-runtime/spec.md)
 
 ## Content Quality
 

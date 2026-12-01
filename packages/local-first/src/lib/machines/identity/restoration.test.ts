@@ -8,20 +8,6 @@ import type {
 } from '../../contracts/restoration.js'
 import { createRestorationMachine, restorationMachine } from './restoration.js'
 
-function deferred<Value>() {
-	let resolve = (_value: Value): void => {
-		throw new Error('Deferred result not initialized')
-	}
-	let reject = (_error: Error): void => {
-		throw new Error('Deferred result not initialized')
-	}
-	const promise = new Promise<Value>((done, fail) => {
-		resolve = done
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
-
 const actors = new Set<{ stop: () => void }>()
 const interruptions = [
 	'CANCEL',
@@ -93,7 +79,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 		const fixture = (overrides: Partial<NativeRestorationCapability> = {}) =>
 			startFixture(overrides, entry)
 		it('reports correlated preparation, waits for a matching permit, and releases credentials on issue', async () => {
-			const pending = deferred<void>()
+			const pending = Promise.withResolvers<void>()
 			const restore = vi.fn(() => pending.promise)
 			const f = fixture({ restoreIdentity: restore })
 			f.prepare() // A premature permit cannot skip validation/preparation.
@@ -156,7 +142,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 
 		for (const type of interruptions) {
 			it.each([false, true])(`discards late parsing after ${type} (reject: %s)`, async (reject) => {
-				const pending = deferred<string>()
+				const pending = Promise.withResolvers<string>()
 				const f = fixture({ parsePhrase: () => pending.promise })
 				f.actor.send({ type })
 				expect(await completed(f)).toEqual({
@@ -189,7 +175,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 			it.each([false, true])(
 				`retains the same issued call after ${type} (reject: %s)`,
 				async (reject) => {
-					const pending = deferred<void>()
+					const pending = Promise.withResolvers<void>()
 					const restore = vi.fn(() => pending.promise)
 					const f = fixture({ restoreIdentity: restore })
 					await waitFor(f.actor, (s) => s.matches('awaitingPreparation'))
@@ -217,7 +203,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 			)
 
 			it(`discards late identity observation after ${type}`, async () => {
-				const pending = deferred<RestorationIdentity>()
+				const pending = Promise.withResolvers<RestorationIdentity>()
 				const f = fixture({ readIdentity: () => pending.promise })
 				await waitFor(f.actor, (s) => s.matches('awaitingPreparation'))
 				f.prepare()
@@ -250,7 +236,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 		it.each([false, true])(
 			'rechecks binding on late SDK settlement (reject: %s)',
 			async (reject) => {
-				const pending = deferred<void>()
+				const pending = Promise.withResolvers<void>()
 				const f = fixture({ restoreIdentity: () => pending.promise })
 				await waitFor(f.actor, (s) => s.matches('awaitingPreparation'))
 				f.prepare()
@@ -270,7 +256,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 		it.each([false, true])(
 			'rejects a stale binding after parsing settles (reject: %s)',
 			async (reject) => {
-				const pending = deferred<string>()
+				const pending = Promise.withResolvers<string>()
 				const f = fixture({ parsePhrase: () => pending.promise })
 				f.invalidate()
 				if (reject) pending.reject(new Error('private parsing failure'))
@@ -287,7 +273,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 		)
 
 		it.each([false, true])('rejects stale identity observation (reject: %s)', async (reject) => {
-			const pending = deferred<RestorationIdentity>()
+			const pending = Promise.withResolvers<RestorationIdentity>()
 			const f = fixture({ readIdentity: () => pending.promise })
 			await waitFor(f.actor, (s) => s.matches('awaitingPreparation'))
 			f.prepare()
@@ -338,7 +324,7 @@ describe.each(['fixed', 'supplied'] satisfies ('fixed' | 'supplied')[])(
 
 describe('provider-session clearance before native restoration', () => {
 	it('validates and waits for the host drain before clearing the provider', async () => {
-		const held = deferred<void>()
+		const held = Promise.withResolvers<void>()
 		const clear = vi.fn(() => held.promise)
 		const f = startFixture({ clearProviderSession: clear }, 'supplied')
 		await waitFor(f.actor, (snapshot) => snapshot.matches('awaitingPreparation'))
@@ -368,7 +354,7 @@ describe('provider-session clearance before native restoration', () => {
 	it.each(interruptions)(
 		'retains provider clearance through %s without then restoring',
 		async (type) => {
-			const held = deferred<void>()
+			const held = Promise.withResolvers<void>()
 			const f = startFixture({ clearProviderSession: () => held.promise }, 'supplied')
 			await waitFor(f.actor, (snapshot) => snapshot.matches('awaitingPreparation'))
 			f.prepare()

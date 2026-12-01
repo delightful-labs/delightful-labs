@@ -25,6 +25,6 @@ Finance's [constitution](constitution.md) owns money, tenancy and provider polic
   settlement. Reattach the domain even when a recoverable failure keeps the same client.
 
 Current application ownership and qualification are in the
-[worker handoff](../../specs/013-local-first-startup/spec.md#application-worker-migration-handoff)
-and [foundation boundary](../../docs/finance-foundation-extraction.md).
+[worker handoff](../../../../docs/architecture/finance-runtime/spec.md#application-worker-migration-handoff)
+and [foundation boundary](../../../../docs/architecture/finance-integration/finance-foundation-extraction.md).
 Historical v5/alpha SDK investigations are evidence, not current authoring instructions.

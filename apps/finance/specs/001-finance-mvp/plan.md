@@ -110,7 +110,7 @@ Current routes: `/`, `/accounts`, `/expenses`, `/expenses/new`, `/income`, `/inc
 
 Workspace settings use `/settings/workspace` and a reusable `WorkspaceNameForm` component. Read the submitted form with `FormData`, validate a trimmed non-empty name with Zod, and save through Jazz at the local durability tier. Owners/admins may edit; members/viewers get read-only controls. The component, page wiring, and sidebar navigation are implemented; the navigation test confirms the selected workspace and database session survive client navigation. Five shared form-machine unit tests and five workspace browser tests pass after implementation approval. Reactive reads use Jazz’s `QuerySubscriptionOne`; `QueryContent` shares loading/error feedback.
 
-Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../../docs/forms.md).
+Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../../../../docs/architecture/finance-integration/forms.md).
 
 ## Implementation Phases
 
@@ -623,7 +623,7 @@ Adopt the merged DUI sidebar primitives, LoadingContent, LinkedListRow, and sepa
 FloatingActionLink/FloatingActionButton through Finance-owned adapters and an explicit vendored
 snapshot. Finance keeps URL/query policy, translations, domain formatting and workflow ownership.
 All four library/adoption PR pairs are merged; see the completion table in spec.md and
-[the integration record](../../docs/delightful-ui-integration.md) for validation evidence.
+[the integration record](../../../../docs/architecture/finance-integration/delightful-ui-integration.md) for validation evidence.
 
 No further extraction is scheduled. Keep SplitRow, legends and image editing in Finance until
 another app demonstrates a concrete reuse need; preserve the previously skipped app-specific scope.

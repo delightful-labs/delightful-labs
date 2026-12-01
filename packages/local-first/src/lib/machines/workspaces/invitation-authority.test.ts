@@ -49,15 +49,6 @@ afterEach(() => {
 	for (const actor of active) actor.stop()
 	active.clear()
 })
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	let reject!: (error: unknown) => void
-	const promise = new Promise<Value>((accept, fail) => {
-		resolve = accept
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 function fixture(
 	change: Partial<{ operationId: string; invitationId: string; code: string }> = {}
 ) {
@@ -160,47 +151,47 @@ function assertNoWrites(f: Fixture) {
 function pause(f: Fixture, phase: Phase) {
 	const gates = {
 		admitting: () => {
-			const p = deferred<Admission>()
+			const p = Promise.withResolvers<Admission>()
 			f.capability.admit.mockReturnValue(p.promise)
 			return () => p.resolve(f.admission)
 		},
 		acquiring: () => {
-			const p = deferred<Transaction>()
+			const p = Promise.withResolvers<Transaction>()
 			f.transactions.open.mockReturnValue(p.promise)
 			return () => p.resolve(f.transaction)
 		},
 		reading: () => {
-			const p = deferred<InvitationAuthorityObservation<Role>>()
+			const p = Promise.withResolvers<InvitationAuthorityObservation<Role>>()
 			f.capability.read.mockReturnValue(p.promise)
 			return () => p.resolve({ outcome: 'observed', records: f.records })
 		},
 		verifyingCode: () => {
-			const p = deferred<boolean>()
+			const p = Promise.withResolvers<boolean>()
 			f.capability.verifyCode.mockReturnValue(p.promise)
 			return () => p.resolve(true)
 		},
 		preparing: () => {
-			const p = deferred<string>()
+			const p = Promise.withResolvers<string>()
 			f.capability.newMembershipId.mockReturnValue(p.promise)
 			return () => p.resolve('new-membership')
 		},
 		staging: () => {
-			const p = deferred<void>()
+			const p = Promise.withResolvers<void>()
 			f.capability.stage.mockReturnValue(p.promise)
 			return () => p.resolve()
 		},
 		committing: () => {
-			const p = deferred<{ write: Write }>()
+			const p = Promise.withResolvers<{ write: Write }>()
 			f.transactions.commit.mockReturnValue(p.promise)
 			return () => p.resolve({ write: f.write })
 		},
 		confirming: () => {
-			const p = deferred<void>()
+			const p = Promise.withResolvers<void>()
 			f.transactions.confirm.mockReturnValue(p.promise)
 			return () => p.resolve()
 		},
 		rollingBack: () => {
-			const p = deferred<boolean>()
+			const p = Promise.withResolvers<boolean>()
 			f.capability.verifyCode.mockResolvedValue(false)
 			f.transactions.rollback.mockReturnValue(p.promise)
 			return () => p.resolve(true)
@@ -212,7 +203,7 @@ function pause(f: Fixture, phase: Phase) {
 describe('invitation authority resource owner', () => {
 	it('stages one verified plan in one transaction and acknowledges only authority confirmation', async () => {
 		const f = fixture(),
-			confirmation = deferred<void>()
+			confirmation = Promise.withResolvers<void>()
 		f.transactions.confirm.mockReturnValue(confirmation.promise)
 		f.actor.start()
 		await f.at('confirming')
@@ -720,7 +711,7 @@ describe('invitation authority resource owner', () => {
 		'preserves unknown confirmation after $type',
 		async ({ type, outcome }) => {
 			const f = fixture(),
-				confirmation = deferred<void>()
+				confirmation = Promise.withResolvers<void>()
 			f.transactions.confirm.mockReturnValue(confirmation.promise)
 			f.actor.start()
 			await f.at('confirming')
@@ -762,7 +753,7 @@ describe('invitation authority resource owner', () => {
 describe('invitation detached native custody', () => {
 	it('retains late acquisition after abrupt stop without issuing a read or rollback', async () => {
 		const f = fixture(),
-			opening = deferred<Transaction>()
+			opening = Promise.withResolvers<Transaction>()
 		f.transactions.open.mockReturnValue(opening.promise)
 		f.actor.start()
 		await vi.waitFor(() => expect(f.transactions.open).toHaveBeenCalledOnce())
@@ -776,7 +767,7 @@ describe('invitation detached native custody', () => {
 	})
 	it('retains a pending stage before any host cleanup decision', async () => {
 		const f = fixture(),
-			stage = deferred<void>()
+			stage = Promise.withResolvers<void>()
 		f.capability.stage.mockReturnValue(stage.promise)
 		f.actor.start()
 		await vi.waitFor(() => expect(f.capability.stage).toHaveBeenCalledOnce())
@@ -792,7 +783,7 @@ describe('invitation detached native custody', () => {
 	})
 	it('hands off an uncertain commit without issuing confirmation or rollback after stop', async () => {
 		const f = fixture(),
-			commit = deferred<{ write: Write }>()
+			commit = Promise.withResolvers<{ write: Write }>()
 		f.transactions.commit.mockReturnValue(commit.promise)
 		f.actor.start()
 		await vi.waitFor(() => expect(f.transactions.commit).toHaveBeenCalledOnce())
@@ -818,7 +809,7 @@ describe('invitation detached native custody', () => {
 		await f.done()
 		expect(f.transactions.retainDetached).not.toHaveBeenCalled()
 		const cancelled = fixture(),
-			opening = deferred<Transaction>()
+			opening = Promise.withResolvers<Transaction>()
 		cancelled.transactions.open.mockReturnValue(opening.promise)
 		cancelled.actor.start()
 		await vi.waitFor(() => expect(cancelled.transactions.open).toHaveBeenCalledOnce())

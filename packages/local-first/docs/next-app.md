@@ -282,7 +282,7 @@ before updating a pinned consumer. `forms/zod` optionally supplies `zodFormIssue
 
 The library now pins the published, unpatched `xstate@6.0.0-beta.1` package.
 Consumers do not need an XState patch. See
-[implementation and qualification notes](../specs/003-verified-backup/xstate-v6-implementation.md).
+[implementation and qualification notes](../../../docs/architecture/local-first/xstate-v6-implementation.md).
 
 Adopt a rebuilt artifact across complete connected actor graphs. Consumer fixtures
 and native/browser behavior have not yet been qualified on v6. The vendored DUI

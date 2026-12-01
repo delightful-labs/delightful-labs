@@ -98,7 +98,7 @@ journal, offline restart and cross-browser recovery remain outside the qualified
 T007 inventory is complete; actual Finance integration and supported-platform qualification remain
 T008–T010 and T004. Desktop/throttled test app measurements do not qualify phones or Finance recovery.
 
-The [native event-routing review](../../specs/003-verified-backup/native-event-routing-review.md)
+The [native event-routing review](../../../../docs/architecture/local-first/native-event-routing-review.md)
 records the repository-wide follow-up: invoking states deliver controls with XState actions, while
 native read leaves drain under their owner's interruption state.
 

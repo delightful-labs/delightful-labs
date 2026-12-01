@@ -36,8 +36,9 @@ selection in its workflow owner and preserve the existing explicit boundary;
 changing it requires a separate reviewed contract. Never persist translated
 strings. Do not invent an app exception to the shared approval rule.
 
-Finance's detailed naming/catalog ownership remains in its local memory.
-Clipper's catalog/action/noun layout remains in its local memory. Website content
+Detailed profiles live here for [Finance](localization/finance.md),
+[Local First](localization/local-first.md) and [Clipper](localization/clipper.md).
+Website content
 and typography are owner-controlled, with the exact existing homepage/embed/
 portrait authorizations in its entry file. Catalog strings must not be used to
 smuggle unapproved editorial content or a visual direction.

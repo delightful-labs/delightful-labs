@@ -76,7 +76,7 @@ cursor, distinguishing corruption from genuine absence.
 
 The command runs in library verify and monorepo CI. See
 [the native fixture](../fixtures/indexeddb-account-store/README.md) and
-[Finance's W04 evidence](../../../apps/finance/specs/013-local-first-startup/worker-account-store-verification.md)
+[Finance's W04 evidence](../../../docs/architecture/finance-runtime/worker-account-store-verification.md)
 for commands, setup corrections and limits. Only fixture code bytes are
 bootstrapped before going offline; every AccountStore construction/read/write
 runs offline. This is native store qualification, not actual app/PWA asset delivery.

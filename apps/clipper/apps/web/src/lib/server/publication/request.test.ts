@@ -39,16 +39,9 @@ function backend(a: Fixture) {
 	// authentication is independently qualified by gateway-auth.integration.test.
 	return { db: a.owner.backend, accountFor: vi.fn(async () => a.owner.libraryId) }
 }
-function deferred() {
-	let resolve = () => {}
-	const promise = new Promise<void>((done) => {
-		resolve = done
-	})
-	return { promise, resolve: () => resolve() }
-}
 function holdRecheck(a: Fixture) {
-	const entered = deferred(),
-		gate = deferred()
+	const entered = Promise.withResolvers<void>(),
+		gate = Promise.withResolvers<void>()
 	let calls = 0
 	const getSession: PreviewAuth['api']['getSession'] = async (input) => {
 		if (++calls === 2) {
@@ -330,8 +323,8 @@ it('disconnects an in-flight recheck and ignores its late completion', async () 
 
 it('bounds stalled authentication and sanitizes unexpected native errors', async () => {
 	const a = await setup('request-deadline'),
-		entered = deferred(),
-		gate = deferred(),
+		entered = Promise.withResolvers<void>(),
+		gate = Promise.withResolvers<void>(),
 		clock = new SimulatedClock()
 	const auth: PreviewAuth = {
 		api: {

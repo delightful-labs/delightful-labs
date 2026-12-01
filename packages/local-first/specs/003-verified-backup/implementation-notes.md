@@ -408,7 +408,7 @@ data and keep the actor usable. These are bounded fixture rules, not new persist
 
 All 18 test app/package cases (four added ownership cases), 144 focused shared backup units,
 11 independent reader cases and four Chromium cases pass. Static/declaration/lint/format checks
-pass. See [qualification](lifecycle-design.md#test app-source-correction-qualification-2026-11-04).
+pass. See [qualification](lifecycle-design.md#test-app-source-correction-qualification-2026-11-04).
 No full repository suite was run. The new source cleanup remains uncommitted. Next audited source
 finding: the older workspace journal's native disposal boundary. The committed restore-journal
 correction still requires separate review/qualification; these tests do not qualify it.

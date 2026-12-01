@@ -21,23 +21,14 @@ afterEach(() => {
 	for (const actor of actors) actor.stop()
 	actors.clear()
 })
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	let reject!: (error: unknown) => void
-	const promise = new Promise<Value>((accept, fail) => {
-		resolve = accept
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 const success: Output = {
 	outcome: 'succeeded',
 	value: { id: 'saved' },
 	settlement: 'locallyPersisted'
 }
 function fixture(report = true) {
-	const validation = deferred<Values>()
-	const completion = deferred<Output>()
+	const validation = Promise.withResolvers<Values>()
+	const completion = Promise.withResolvers<Output>()
 	const started = vi.fn<(input: Input) => void>()
 	const received = vi.fn<(event: FormChildEvent<Facts>) => void>()
 	const validationIssues = vi.fn<(_error: unknown) => readonly FormIssue[] | undefined>(

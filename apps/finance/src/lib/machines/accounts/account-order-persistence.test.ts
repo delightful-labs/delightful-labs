@@ -5,15 +5,6 @@ import {
 	selectPersistedAccountOrder
 } from './account-order-persistence.js'
 import type { AccountOrderStorage } from '../../contracts/worker-forms.js'
-function deferred<T>() {
-	let resolve!: (value: T) => void
-	let reject!: (reason: Error) => void
-	const promise = new Promise<T>((yes, no) => {
-		resolve = yes
-		reject = no
-	})
-	return { promise, resolve, reject }
-}
 function fixture(storage: AccountOrderStorage) {
 	const actor = createActor(createAccountOrderPersistenceMachine(storage), {
 		input: { observation: { key: 'one', ids: ['a', 'b', 'c'] } }
@@ -50,7 +41,7 @@ describe('worker account-order persistence', () => {
 		}
 	})
 	it('coalesces rapid moves after the actual issued write settles', async () => {
-		const receipt = deferred<void>()
+		const receipt = Promise.withResolvers<void>()
 		const write = vi.fn(async (_key: string, _ids: readonly string[]) => {})
 		write.mockImplementationOnce(() => receipt.promise)
 		const f = fixture({ read: async () => [], write })
@@ -73,7 +64,7 @@ describe('worker account-order persistence', () => {
 		}
 	})
 	it('withdraws old scope while saving and reads only the latest workspace afterwards', async () => {
-		const receipt = deferred<void>(),
+		const receipt = Promise.withResolvers<void>(),
 			read = vi.fn(async (_key: string) => [])
 		const write = vi.fn(() => receipt.promise),
 			f = fixture({ read, write })
@@ -102,8 +93,8 @@ describe('worker account-order persistence', () => {
 	it.each(['shutdown', 'workspace'])(
 		'flushes the latest accepted moves before %s',
 		async (next) => {
-			const first = deferred<void>(),
-				second = deferred<void>()
+			const first = Promise.withResolvers<void>(),
+				second = Promise.withResolvers<void>()
 			const write = vi
 				.fn((_key: string, _ids: readonly string[]) => second.promise)
 				.mockImplementationOnce(() => first.promise)
@@ -137,8 +128,8 @@ describe('worker account-order persistence', () => {
 	it.each(['read', 'write'])(
 		'waits for held %s before acknowledging shutdown',
 		async (operation) => {
-			const read = deferred<readonly string[]>(),
-				write = deferred<void>()
+			const read = Promise.withResolvers<readonly string[]>(),
+				write = Promise.withResolvers<void>()
 			const f = fixture({
 				read: () => (operation === 'read' ? read.promise : Promise.resolve([])),
 				write: () => write.promise
@@ -190,7 +181,7 @@ describe('worker account-order persistence', () => {
 		}
 	)
 	it('retains the latest same-workspace intent through A to B to A while a write is held', async () => {
-		const receipt = deferred<void>(),
+		const receipt = Promise.withResolvers<void>(),
 			read = vi.fn(async () => []),
 			write = vi.fn(() => receipt.promise)
 		const f = fixture({ read, write })

@@ -99,17 +99,26 @@ permission to restore its frameworks or speculative compatibility code.
 
 ## Documentation and test maintenance
 
-Active engineering guidance is consolidated at the repo level. App memories keep
-business boundaries and short discovery links; historical feature relocation is a
-separate pass. Do not rewrite feature selectors or treat old SDK experiments as
-current instructions.
+Active engineering guidance and localization profiles live at the repo level.
+The [architecture index](../../docs/architecture/README.md) now locates 100 moved
+technical records; app business requirements and package public contracts remain
+with their owners. Executable probes/evidence stay beside their owning tests.
+Feature selectors are unchanged. Dated SDK experiments remain historical evidence,
+not instructions to rebuild superseded layers. A 929-line copied migration backlog
+was removed from the session resource record; its distinct evidence and full Git
+provenance remain. All 444 Markdown files pass the local link/anchor audit, repairing
+61 pre-existing failures without duplicating obsolete source files.
 
-Native Finance validation/persistence tests share one disposable tenancy/ledger
-fixture and accepted admin seed. Lifecycle tests retain the distinct interruption
-traces and operation-error variants, with all three editor operations covered in
-native browser tests; remove repeated payload-by-interruption combinations.
-Fresh app/test types, all 1,933 Finance unit/native cases (including all 16
-focused fixture/lifecycle cases), six-context guidance/link discovery and all 23
-repository tooling cases pass. The lower count removes two redundant payload
-variants; unique lifecycle paths, operation-error branches and native behavior
-assertions remain covered. No production runtime behavior changes in this pass.
+Native Finance tests share one disposable tenancy/ledger fixture and accepted
+admin seed. Lifecycle coverage retains distinct interruption traces and
+operation-error variants; all three editor operations remain covered in browsers.
+The first cleanup removed two redundant payload-by-interruption variants.
+
+The next cleanup replaces 23 hand-written Promise helpers and two inline resolver
+blocks with native `Promise.withResolvers()` across 24 test files. All 1,339 existing
+assertions and scenario names are unchanged; no production source or dependency
+changes. Fresh checks pass: Finance app/test types and 1,933 unit/native cases;
+Local First types/lint and 1,378 unit/model cases; Clipper types/lint, 1,000 unit/native
+and 34 component cases. Six-context guidance and all 23 repository tooling cases
+pass after relocation. No browser/runtime behavior was changed in this maintenance
+pass; prior native/browser qualification remains recorded above.
