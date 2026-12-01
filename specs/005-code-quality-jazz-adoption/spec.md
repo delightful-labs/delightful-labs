@@ -35,12 +35,14 @@ receive the same state directly, without reconstructing causal heads.
 
 ## Completion ledger
 
-R03 and R17 are implemented and qualified; R04's first Check/independent
-transaction consumers are implemented. All other original review items remain
-active work, including remaining financial ownership, repeated nested transfer
-actors, shared native resources, canonical fields, filtering, package exports,
-projections and measured indexing decisions. The previous broad implementation
-and research remain available at commit `868994ec`; reuse only the portions
+Completed batches and their qualification are recorded below. R04's recorded
+consumer inventory is resolved by shared transaction-owner adoption and the
+approved domain-specific bank-log retention owner with native confirmation
+timeout. This does not claim that every Finance transaction uses the shared owner.
+Remaining reviews include shared native resources, Finance canonical fields and
+enforcement, filtering, package exports and editor operation lifetimes. The
+previous broad implementation and research remain available at commit `868994ec`;
+reuse only the portions
 that remove repeated work, with fresh verification of the final implementation.
 
 Record completed batches and their affected checks below. Earlier results apply
@@ -73,8 +75,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: remaining R04 financial
-transaction ownership; R05 overview filters; R06 native file resources; R08
+Remaining work stays active: R05 overview filters; R06 native file resources; R08
 Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
 operation lifetimes; and R18 shared worker resources. R16 is completed by the
 obsolete-tracking removal recorded below.
@@ -191,9 +192,10 @@ whitespace checks pass. Latest main remains `455b1ca4` and is included in this
 branch. The preceding bank and obsolete-tracking commits are pushed through
 `2d961412`; this create/link batch is qualified for review.
 
-The remaining recorded R04 consumer is bank-log retention. Sample-data creation
-and workspace-integrity repair are completed by the batches below. Existing access and recovery
-rules remain in force; this batch does not claim those migrations are complete.
+The remaining recorded R04 consumer at this stage was bank-log retention; its
+approved disposition is recorded below. Sample-data creation and workspace-integrity
+repair are completed by the batches below. Existing access and recovery rules
+remain in force.
 
 ## Remaining transaction-owner investigation and sample creation — R04
 
@@ -327,8 +329,40 @@ authority/local identity matching and final access recheck therefore do not map
 directly to the current shared transaction owner's contract. A full migration
 would need additional shared controls; it is not marked implemented.
 
-The owner was asked whether to retain this domain-specific Finance owner and
-replace the confirmation timer with the native write-wait timeout (recommended),
-or extend the shared owner. This decision is pending. Retention source/behavior
-is unchanged while independent R01 is qualified. The prior sample/repair and
-transfer-owner changes are committed and pushed through `177586a9` on PR #57.
+The owner approved retaining this domain-specific Finance owner and replacing
+the confirmation timer with Jazz's native write-wait timeout. Keep the existing
+authority/local coverage checks, final access recheck, cancellation drain,
+pre-commit read deadlines and rollback semantics. The prior sample/repair and
+transfer-owner changes are committed and pushed through `177586a9` on PR #57;
+R01 is pushed as `fa66d24f`.
+
+In the existing settling state, invoke the serializable handle's
+`wait({ timeoutMs: deadlineMs })`; remove its duplicate state timer. Native
+`WriteWaitTimeoutError` yields deferred/unresolved with zero claimed deletions;
+other wait failures remain failed/unresolved. Neither result rolls back or
+replays the issued commit. Retain the acquired transaction/write against the
+original database lifetime using the existing Finance custody leaf. Cancellation
+still preserves actual confirmation or unresolved settlement in the public result.
+Remove the now-single-use transaction-leaf actor factory instead of introducing
+new shared controls. This is an approved domain-specific R04 disposition, not a
+claim that retention migrated to the generic transaction owner.
+
+Qualify timeout classification/options, ordinary rejection, late confirmation,
+scope replacement and shutdown, native queued-write acceptance after timeout,
+the 100-completed-attempt retention boundary and existing Finance regressions.
+
+This batch is implemented and qualified: runtime +26/−43 (net −17),
+tests/fixtures +147/−10. The native SDK test pauses authority replies, observes
+the typed timeout, then confirms acceptance through the same write receipt after
+replies resume. No second application confirmation deadline remains. The
+retention-specific transaction owner, read deadlines and financial checks remain;
+no shared API, dependency or SDK patch was added.
+
+Fresh qualification passes: 23 focused retention/native cases, all 1,896 Finance
+unit/native cases, app/test types, 69 native Worker-binding cases, all 20 bank
+browser scenarios and bank-history recovery after a full browser restart with an
+unanswered authority and then offline. Production test builds, changed-TypeScript
+formatting, workspace guidance, injected dependency and whitespace checks pass.
+Fetched main remains `455b1ca4` and is included in the branch. R04's recorded
+consumer inventory is resolved with this approved domain-specific disposition;
+the remaining review items listed above stay active.

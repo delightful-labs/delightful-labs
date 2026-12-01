@@ -1,4 +1,5 @@
-import { Transaction } from 'jazz-tools'
+import { Transaction, WriteWaitTimeoutError } from 'jazz-tools'
+import * as persistence from '../persistence/domain-transaction.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createSyncLogRetentionMachine, type RetentionScope } from './log-retention.js'
 import { createSyncLogRetentionCoordinator } from './log-retention-coordinator.js'
@@ -25,16 +26,31 @@ const row: SyncAttempt = {
 	omittedCount: 0,
 	failureCode: null
 }
-function resource() {
+function resource(wait = async (_options?: { timeoutMs?: number }): Promise<void> => {}) {
 	const tx = new Transaction('serializable', () => {
 		throw new Error('Unit fixture must not open Jazz')
 	})
-	vi.spyOn(tx, 'commit').mockImplementation(vi.fn().mockReturnValue({ wait: async () => {} }))
+	vi.spyOn(tx, 'commit').mockImplementation(vi.fn().mockReturnValue({ wait }))
 	return tx
 }
 function fixture() {
-	const deps = dependencies()
-	const tx = resource()
+	const unavailable = () => {
+		throw new Error('Unit fixture must not call the database')
+	}
+	const deps = {
+		...dependencies(),
+		db: {
+			all: unavailable,
+			one: unavailable,
+			insert: unavailable,
+			update: unavailable,
+			delete: unavailable,
+			beginTransaction: unavailable,
+			beginSerializableTransaction: unavailable
+		}
+	}
+	const settle = vi.fn(async (_options?: { timeoutMs?: number }): Promise<void> => undefined)
+	const tx = resource(settle)
 	const opened = vi.fn(async () => tx)
 	const authorized = vi.fn(async () => true)
 	const history = vi.fn(async (): Promise<SyncAttempt[]> =>
@@ -43,7 +59,6 @@ function fixture() {
 	const accounts = vi.fn(async (): Promise<SyncAccountResult[]> => [])
 	const stage = vi.fn(async () => {})
 	const commit = vi.fn(async () => tx.commit())
-	const settle = vi.fn(async (): Promise<unknown> => undefined)
 	const rollback = vi.fn(async () => true)
 	const logic = createSyncLogRetentionMachine(deps, 30).provide({
 		actors: {
@@ -53,13 +68,15 @@ function fixture() {
 			accounts: createAsyncLogic({ run: accounts }),
 			stage: createAsyncLogic({ run: stage }),
 			commit: createAsyncLogic({ run: commit }),
-			settle: createAsyncLogic({ run: settle }),
 			rollback: createAsyncLogic({ run: rollback })
 		}
 	})
 	return { deps, tx, opened, authorized, history, accounts, stage, commit, settle, rollback, logic }
 }
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+	vi.useRealTimers()
+	vi.restoreAllMocks()
+})
 it('defers on an unanswered authority read without acquiring a transaction or staging deletes', async () => {
 	const f = fixture()
 	f.history.mockImplementation(() => new Promise(() => {}))
@@ -132,15 +149,54 @@ it('cancellation drains an issued commit and reports the actual confirmed deleti
 	})
 	expect(f.rollback).not.toHaveBeenCalled()
 })
-it('reports unresolved settlement without claiming deletion or rolling back an issued commit', async () => {
+it('retains a native confirmation timeout without claiming deletion, rollback or replay', async () => {
 	const f = fixture()
-	f.settle.mockImplementation(() => new Promise(() => {}))
+	const retain = vi.spyOn(persistence, 'retainFinanceTransaction')
+	f.settle.mockRejectedValue(new WriteWaitTimeoutError('global', 30))
 	expect(await toPromise(createActor(f.logic, { input: { scope } }).start())).toEqual({
 		kind: 'deferred',
 		deletedCount: 0,
 		settlement: 'unresolved'
 	})
 	expect(f.commit).toHaveBeenCalledOnce()
+	expect(f.settle).toHaveBeenCalledExactlyOnceWith({ timeoutMs: 30 })
+	expect(f.rollback).not.toHaveBeenCalled()
+	expect(retain).toHaveBeenCalledOnce()
+	const [owner, receipt] = retain.mock.calls[0]!
+	expect(owner).toBe(f.deps.db)
+	expect(await receipt.acquisition).toBe(f.tx)
+	expect(await receipt.commit).toBe(await f.commit.mock.results[0]!.value)
+})
+
+it('distinguishes an ordinary confirmation failure from timeout and retains the issued receipt', async () => {
+	const f = fixture(),
+		retain = vi.spyOn(persistence, 'retainFinanceTransaction')
+	f.settle.mockRejectedValue(new Error('authority unavailable'))
+	expect(await toPromise(createActor(f.logic, { input: { scope } }).start())).toEqual({
+		kind: 'failed',
+		deletedCount: 0,
+		settlement: 'unresolved'
+	})
+	expect(f.commit).toHaveBeenCalledOnce()
+	expect(f.rollback).not.toHaveBeenCalled()
+	expect(retain).toHaveBeenCalledOnce()
+})
+
+it('lets the SDK outcome end confirmation instead of running a second deadline', async () => {
+	vi.useFakeTimers()
+	const f = fixture(),
+		pending = Promise.withResolvers<void>()
+	f.settle.mockReturnValue(pending.promise)
+	const actor = createActor(f.logic, { input: { scope } }).start()
+	await vi.advanceTimersByTimeAsync(31)
+	expect(f.settle).toHaveBeenCalledExactlyOnceWith({ timeoutMs: 30 })
+	expect(actor.getSnapshot().status).toBe('active')
+	pending.reject(new WriteWaitTimeoutError('global', 30))
+	expect(await toPromise(actor)).toEqual({
+		kind: 'deferred',
+		deletedCount: 0,
+		settlement: 'unresolved'
+	})
 	expect(f.rollback).not.toHaveBeenCalled()
 })
 it('does not stage deletion when history is within the cap', async () => {
