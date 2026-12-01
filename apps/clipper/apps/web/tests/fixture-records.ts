@@ -65,7 +65,7 @@ export function requestCapture(
 	signal?: AbortSignal
 ) {
 	if (closing) throw new Error('Fixture replica closed')
-	const token = session.getSnapshot().client?.db.getConfig().jwtToken
+	const token = session.getSnapshot().client?.db.getDeviceAccountProof()
 	if (!token) throw new Error('Fixture authentication unavailable')
 	return fetch(`/api/capture/${operation}`, {
 		method: 'POST',

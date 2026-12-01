@@ -2,7 +2,7 @@ import { CLIPPER_ENVIRONMENT } from '../contracts/account.js'
 import { createJazzAuthHandlers } from 'delightful-local-first/backend/jazz/auth'
 import { configuredAuth } from './auth/handler.js'
 import { extensionOrigin } from '../../../../../tooling/extension-identity.js'
-import { createJazz, memory, perBranch, remote, sqlite, vercel } from 'jazz-tools/backend'
+import { createJazz, memory, perBranch, remote, files, sqlite, vercel } from 'jazz-tools/backend'
 import { app } from '../backend/jazz/jazz.generated.js'
 import permissions from '../backend/jazz/jazz.permissions.json' with { type: 'json' }
 
@@ -28,7 +28,7 @@ const store = process.env.VERCEL
 			})
 		: process.env.CLIPPER_EPHEMERAL_JAZZ === 'true' || process.env.VITEST
 			? memory()
-			: sqlite({ path: `.jazz/${CLIPPER_ENVIRONMENT}/clipper.sqlite` })
+			: sqlite({ path: `.jazz/${CLIPPER_ENVIRONMENT}/clipper.sqlite`, blobs: files() })
 
 // Production admission must not trust caller-controlled forwarding headers.
 const publicUrl = process.env.VERCEL

@@ -84,7 +84,9 @@ async function guest() {
 		)
 		.wait({ tier: 'global' })
 	const seed = authSecretSeedForMinting(client.exportDeviceKey())
-	return { user, db: binding.db, seed, client }
+	const proof = binding.db.getDeviceAccountProof()
+	if (!proof) throw new Error('Missing native device-account proof')
+	return { user, db: binding.db, seed, client, proof }
 }
 function request(token?: string, headers: Record<string, string> = {}) {
 	return new Request(`${endpoint.replace('/jazz', '')}/api/capture/resolve`, {
@@ -99,7 +101,7 @@ async function admission(token?: string, headers?: Record<string, string>) {
 it('admits signed registered guests and enforces private data policies', async () => {
 	const owner = await guest(),
 		stranger = await guest()
-	const token = mintLocalFirstTokenFromSeed(owner.seed, endpoint, 300)
+	const token = owner.proof
 	const db = owner.db
 	expect(await admission(token)).toBe(200)
 	expect(await backend.accountFor(request(token))).toBeNull()
@@ -126,7 +128,7 @@ it('admits signed registered guests and enforces private data policies', async (
 })
 it('refuses invalid proofs and admits a valid new device account natively', async () => {
 	const owner = await guest()
-	const token = mintLocalFirstTokenFromSeed(owner.seed, endpoint, 300)
+	const token = owner.proof
 	const parts = token.split('.')
 	parts[2] = `${parts[2]?.startsWith('A') ? 'B' : 'A'}${parts[2]?.slice(1)}`
 	const outcomes = await Promise.all([
@@ -134,7 +136,7 @@ it('refuses invalid proofs and admits a valid new device account natively', asyn
 		admission('invalid'),
 		admission(parts.join('.')),
 		admission(
-			mintLocalFirstTokenFromSeed(owner.seed, endpoint, 1, Math.floor(Date.now() / 1000) - 120)
+			mintLocalFirstTokenFromSeed(owner.seed, core.appId, 1, Math.floor(Date.now() / 1000) - 120)
 		),
 		admission(mintLocalFirstTokenFromSeed(owner.seed, 'https://foreign.invalid/jazz', 300), {
 			host: 'foreign.invalid',
@@ -148,7 +150,7 @@ it('refuses invalid proofs and admits a valid new device account natively', asyn
 })
 it('allows the configured extension transport and refuses unlisted browser origins', async () => {
 	const owner = await guest()
-	const token = mintLocalFirstTokenFromSeed(owner.seed, endpoint, 300)
+	const token = owner.proof
 	expect(await admission(token, { origin: extensionOrigin })).toBe(200)
 	const originResponse = (origin: string) =>
 		backend.handle(
@@ -179,7 +181,7 @@ it.each([
 })
 it('rechecks registry admission after a guest key is revoked', async () => {
 	const owner = await guest()
-	const token = mintLocalFirstTokenFromSeed(owner.seed, endpoint, 300)
+	const token = owner.proof
 	expect(await admission(token)).toBe(200)
 	await owner.client.close({ timeoutMs: 0 })
 	const identity = owner.user.identity

@@ -6,7 +6,13 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createActor, toPromise } from 'xstate'
-import { createJazz, createJazzClient, acceptDeviceAccounts, sqlite } from 'jazz-tools/backend'
+import {
+	createJazz,
+	createJazzClient,
+	acceptDeviceAccounts,
+	files,
+	sqlite
+} from 'jazz-tools/backend'
 import type { BackendClientSession, JazzClientConfig } from 'jazz-tools/backend'
 import { tagIdentity } from '../../capture/tags.js'
 import { ReadTier, type Db } from 'jazz-tools'
@@ -28,7 +34,7 @@ async function startAuthority(directory: string, port = 0) {
 	const backend = createJazz({
 		app,
 		permissions,
-		store: sqlite({ path: join(directory, 'authority') }),
+		store: sqlite({ path: join(directory, 'authority'), blobs: files() }),
 		authenticate: acceptDeviceAccounts,
 		publicUrl: [serverUrl],
 		allowedOrigins: [origin]

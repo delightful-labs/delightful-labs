@@ -21,7 +21,7 @@ simpler application coordination alone does not make a patch the default.
 
 The current qualified family is XState `6.0.0-beta.1`, its Svelte binding
 `6.0.0-beta.0`, generated testing `@xstate/test@2.0.0-beta.0`, and Jazz
-`2.0.0-beta.1`. Manifests/lockfile own installed versions. Historical v5/alpha
+`2.0.0-beta.7`. Manifests/lockfile own installed versions. Historical v5/alpha
 records are provenance; recheck installed docs and native qualification on upgrade.
 
 ## Prefer native library behavior and small integration surfaces

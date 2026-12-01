@@ -10,9 +10,9 @@ patchedDependencies:
   '@kingironman2011/better-auth-bsky@0.3.2':
     hash: 3e2e5ee73129b769859c2f3a3e0b222c89a5c1470b9a8642b8ffa2be78eee381
     path: apps/clipper/patches/better-auth-bsky-0.3.2-better-auth-1.7.patch
-  jazz-tools@2.0.0-beta.1:
-    hash: f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af
-    path: patches/jazz-tools@2.0.0-beta.1.patch
+  jazz-tools@2.0.0-beta.7:
+    hash: af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c
+    path: patches/jazz-tools@2.0.0-beta.7.patch
 
 importers:
 
@@ -58,7 +58,7 @@ importers:
         version: 0.6.0
       delightful-local-first:
         specifier: workspace:*
-        version: file:packages/local-first(2ffc3d2ca0b4e250c87587a7f22af6fb)
+        version: file:packages/local-first(4209ed1c5468ce48e2e9260864c60b71)
       delightful-ui:
         specifier: workspace:*
         version: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
@@ -69,8 +69,8 @@ importers:
         specifier: 26.7.1
         version: 26.7.1(typescript@6.0.3)
       jazz-tools:
-        specifier: 2.0.0-beta.1
-        version: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+        specifier: 2.0.0-beta.7
+        version: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       svelte:
         specifier: 5.57.2
         version: 5.57.2(@typescript-eslint/types@8.71.2)
@@ -136,7 +136,7 @@ importers:
         version: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))
       delightful-local-first:
         specifier: workspace:*
-        version: file:packages/local-first(b8fe0a264aa823745cfa03782c860804)
+        version: file:packages/local-first(78dd5eae0472bbe7dc0704ef9881ef46)
       delightful-ui:
         specifier: workspace:*
         version: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
@@ -150,11 +150,11 @@ importers:
         specifier: 2.3.0
         version: 2.3.0
       jazz-napi:
-        specifier: 2.0.0-beta.1
-        version: 2.0.0-beta.1
+        specifier: 2.0.0-beta.7
+        version: 2.0.0-beta.7
       jazz-tools:
-        specifier: 2.0.0-beta.1
-        version: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+        specifier: 2.0.0-beta.7
+        version: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       jsdom:
         specifier: 29.1.1
         version: 29.1.1(@noble/hashes@2.4.0)
@@ -247,13 +247,13 @@ importers:
         version: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
       delightful-local-first:
         specifier: workspace:*
-        version: file:packages/local-first(ec6efefbbdca5c6d8f75784bd167867a)
+        version: file:packages/local-first(b3445a70d937680cf4f6bbfea486d3eb)
       delightful-ui:
         specifier: workspace:*
         version: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
       jazz-tools:
-        specifier: 2.0.0-beta.1
-        version: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+        specifier: 2.0.0-beta.7
+        version: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       layerchart:
         specifier: ^2.9.0
         version: 2.9.0(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(zod@4.1.11)
@@ -449,8 +449,8 @@ importers:
         specifier: 4.10.2
         version: 4.10.2
       jazz-tools:
-        specifier: 2.0.0-beta.1
-        version: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.3(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vitest@4.1.8(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+        specifier: 2.0.0-beta.7
+        version: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.3(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vitest@4.1.8(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       oxfmt:
         specifier: 0.76.0
         version: 0.76.0(svelte@5.57.3(@typescript-eslint/types@8.71.2))
@@ -1258,28 +1258,28 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@garden-co/jazz-napi-darwin-arm64@2.0.0-beta.1':
-    resolution: {integrity: sha512-gJIDVM88u2GUyTHjH8x6QbSDe0UfD2FjiSz+57ETZxazohxJBl3NIZiLASDpy3rWPVZBeVlKI9npCsRBirrZYQ==}
+  '@garden-co/jazz-napi-darwin-arm64@2.0.0-beta.7':
+    resolution: {integrity: sha512-D8Rzs/lCTIPSLqWVzHSOZpw2BHNyLuw27h1jJQMpbxj3ucKbKdtPtled99+EyJOC2EVb1Mh/zrGipmKRraGouA==}
     cpu: [arm64]
     os: [darwin]
 
-  '@garden-co/jazz-napi-darwin-x64@2.0.0-beta.1':
-    resolution: {integrity: sha512-mvQkcANX23i6S1ynEATveNMfI/cm5+b5GYRBGNNMgPn7SRy/uqHSo5Dwtc71Z33/1c8T4rMqjYYjZFAxsHFRKg==}
+  '@garden-co/jazz-napi-darwin-x64@2.0.0-beta.7':
+    resolution: {integrity: sha512-XA/wRslx9H1anxRaVqYF4L2oNBdr1MhQEYdtpevVsEpzKfeaqHWLeoSoLVs8HOUeIZIn1lKGK2OEWlL78vVsvA==}
     cpu: [x64]
     os: [darwin]
 
-  '@garden-co/jazz-napi-linux-arm64-gnu@2.0.0-beta.1':
-    resolution: {integrity: sha512-8YHqw2eMQSEE2whnQoLWxbGtFr7PkuJ4c+AXuUCsRbHGk7hD2JaqNwqpP1B1eZc77HUSwMjFM/FsFCrKL4kpSQ==}
+  '@garden-co/jazz-napi-linux-arm64-gnu@2.0.0-beta.7':
+    resolution: {integrity: sha512-SqsiGUhQBWm80gpHzyxxiuQ2rQLoO3Iu0DFeHNCKhV1LShYA6rIoFXgqxZq1ZZClgM02zOLbjwYh+t59ovq+UA==}
     cpu: [arm64]
     os: [linux]
 
-  '@garden-co/jazz-napi-linux-x64-gnu@2.0.0-beta.1':
-    resolution: {integrity: sha512-GMxKLKRxGOHWmrs2zZ0dcKcNsm8oAZrVtoHRi8lxvlZ6s3AotZ77Z6vw2MMXHUXu0Wu5QRY/eadJRhYykF2uUA==}
+  '@garden-co/jazz-napi-linux-x64-gnu@2.0.0-beta.7':
+    resolution: {integrity: sha512-vZ75ppTIMqRxE8LNfaaMbTNGi46LagYLKpVUbOk2htFx5npgcPAZSCPvz+f1zoinpogX0kIjrNnIDt0QHIQmJQ==}
     cpu: [x64]
     os: [linux]
 
-  '@garden-co/jazz-napi-win32-x64-msvc@2.0.0-beta.1':
-    resolution: {integrity: sha512-4gyeZiQ+L4FdPl/E9/61QNGrncEcvAfuINpCIfER/hUqA0NnzCp/UN0+d1TRvnbwTThNerbkR2ZulVaHPNQz7g==}
+  '@garden-co/jazz-napi-win32-x64-msvc@2.0.0-beta.7':
+    resolution: {integrity: sha512-8VBg5j3Tj/MBjECAfWACyQQqgoryhUs3T3XJpbAdq8fGqNWU5Lg4ZScaqRrN4SPowYVbYvMFDtQCQ415RBQWfA==}
     cpu: [x64]
     os: [win32]
 
@@ -3647,7 +3647,7 @@ packages:
       '@kingironman2011/better-auth-bsky': 0.3.2
       better-auth: 1.7.22
       delightful-ui: 0.0.25
-      jazz-tools: 2.0.0-beta.1
+      jazz-tools: 2.0.0-beta.7
       svelte: ^5.57.2
       xstate: 6.0.0-beta.1
     peerDependenciesMeta:
@@ -4045,11 +4045,11 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  jazz-napi@2.0.0-beta.1:
-    resolution: {integrity: sha512-i5SoEF5Wnkhw3ILl5TFfqks4vKa0avp0zppEtfnvkvGXFksn8jzjdlDtgiQdu5jaXZKRshdwwyFWSW30QZQA6A==}
+  jazz-napi@2.0.0-beta.7:
+    resolution: {integrity: sha512-u+DHZDhb97/j3dGZumNPXr5pWEZfMt5ymvzSfwlmmX+gxdPpAUC+KIFslWYsGBZFAFddy6KtulJO5vBiWrsVvw==}
 
-  jazz-tools@2.0.0-beta.1:
-    resolution: {integrity: sha512-1bMX10i3XyeaUobVg5vBG19NLV3vcVd9iIaWE5TQitCj2MbeT26gwL7QVDYrfu8aGO8e3kpDrFwfpm8eOnMLwQ==}
+  jazz-tools@2.0.0-beta.7:
+    resolution: {integrity: sha512-gGoKYDNCTjv3ErjeC9smK6QQUhCJkBLzikcob7pXSlw8myNrrY+nxU8bPiDJ8793XRVAhhcsEyR6OHTv6Ge5qw==}
     engines: {node: '>=22.18'}
     hasBin: true
     peerDependencies:
@@ -4060,7 +4060,7 @@ packages:
       expo: '>=54'
       expo-crypto: '>=14.0.0'
       expo-secure-store: '>=14.0.0'
-      jazz-rn: 2.0.0-beta.1
+      jazz-rn: 2.0.0-beta.7
       prosemirror-model: ^1.22.0
       prosemirror-state: ^1.4.0
       prosemirror-view: ^1.33.0
@@ -4106,8 +4106,8 @@ packages:
       ws:
         optional: true
 
-  jazz-wasm@2.0.0-beta.1:
-    resolution: {integrity: sha512-oZV9bjARGUwsPt1jiPFxGjSf4RjTIUWrqtoijl/AAkWWzEAVxRfHwxX1d5en1IvhAXX6VfPoPJHA6n/iGXuFHg==}
+  jazz-wasm@2.0.0-beta.7:
+    resolution: {integrity: sha512-joQcPbeAccpTnLErHOFdzyPC/Pv/YnCIAE7qQpTL9Yqf+do4txNXP3kqaZN7/P5tHYHvVvnPVGu+iW2i80Xt6w==}
 
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
@@ -6096,19 +6096,19 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@garden-co/jazz-napi-darwin-arm64@2.0.0-beta.1':
+  '@garden-co/jazz-napi-darwin-arm64@2.0.0-beta.7':
     optional: true
 
-  '@garden-co/jazz-napi-darwin-x64@2.0.0-beta.1':
+  '@garden-co/jazz-napi-darwin-x64@2.0.0-beta.7':
     optional: true
 
-  '@garden-co/jazz-napi-linux-arm64-gnu@2.0.0-beta.1':
+  '@garden-co/jazz-napi-linux-arm64-gnu@2.0.0-beta.7':
     optional: true
 
-  '@garden-co/jazz-napi-linux-x64-gnu@2.0.0-beta.1':
+  '@garden-co/jazz-napi-linux-x64-gnu@2.0.0-beta.7':
     optional: true
 
-  '@garden-co/jazz-napi-win32-x64-msvc@2.0.0-beta.1':
+  '@garden-co/jazz-napi-win32-x64-msvc@2.0.0-beta.7':
     optional: true
 
   '@humanfs/core@0.19.2':
@@ -8416,7 +8416,7 @@ snapshots:
     dependencies:
       robust-predicates: 3.0.3
 
-  delightful-local-first@file:packages/local-first(2ffc3d2ca0b4e250c87587a7f22af6fb):
+  delightful-local-first@file:packages/local-first(4209ed1c5468ce48e2e9260864c60b71):
     dependencies:
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       zod: 4.1.11
@@ -8424,10 +8424,10 @@ snapshots:
       '@kingironman2011/better-auth-bsky': 0.3.2(patch_hash=3e2e5ee73129b769859c2f3a3e0b222c89a5c1470b9a8642b8ffa2be78eee381)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@6.0.3))(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(typescript@6.0.3)
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
       delightful-ui: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
-      jazz-tools: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+      jazz-tools: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       xstate: 6.0.0-beta.1
 
-  delightful-local-first@file:packages/local-first(b8fe0a264aa823745cfa03782c860804):
+  delightful-local-first@file:packages/local-first(78dd5eae0472bbe7dc0704ef9881ef46):
     dependencies:
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       zod: 4.1.11
@@ -8435,10 +8435,10 @@ snapshots:
       '@kingironman2011/better-auth-bsky': 0.3.2(patch_hash=3e2e5ee73129b769859c2f3a3e0b222c89a5c1470b9a8642b8ffa2be78eee381)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@6.0.3))(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(typescript@6.0.3)
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))
       delightful-ui: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
-      jazz-tools: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+      jazz-tools: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       xstate: 6.0.0-beta.1
 
-  delightful-local-first@file:packages/local-first(ec6efefbbdca5c6d8f75784bd167867a):
+  delightful-local-first@file:packages/local-first(b3445a70d937680cf4f6bbfea486d3eb):
     dependencies:
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       zod: 4.1.11
@@ -8446,7 +8446,7 @@ snapshots:
       '@kingironman2011/better-auth-bsky': 0.3.2(patch_hash=3e2e5ee73129b769859c2f3a3e0b222c89a5c1470b9a8642b8ffa2be78eee381)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@6.0.3))(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(typescript@6.0.3)
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
       delightful-ui: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
-      jazz-tools: 2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
+      jazz-tools: 2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1)
       xstate: 6.0.0-beta.1
 
   delightful-ui@file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2)):
@@ -8868,15 +8868,15 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  jazz-napi@2.0.0-beta.1:
+  jazz-napi@2.0.0-beta.7:
     optionalDependencies:
-      '@garden-co/jazz-napi-darwin-arm64': 2.0.0-beta.1
-      '@garden-co/jazz-napi-darwin-x64': 2.0.0-beta.1
-      '@garden-co/jazz-napi-linux-arm64-gnu': 2.0.0-beta.1
-      '@garden-co/jazz-napi-linux-x64-gnu': 2.0.0-beta.1
-      '@garden-co/jazz-napi-win32-x64-msvc': 2.0.0-beta.1
+      '@garden-co/jazz-napi-darwin-arm64': 2.0.0-beta.7
+      '@garden-co/jazz-napi-darwin-x64': 2.0.0-beta.7
+      '@garden-co/jazz-napi-linux-arm64-gnu': 2.0.0-beta.7
+      '@garden-co/jazz-napi-linux-x64-gnu': 2.0.0-beta.7
+      '@garden-co/jazz-napi-win32-x64-msvc': 2.0.0-beta.7
 
-  jazz-tools@2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
+  jazz-tools@2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
     dependencies:
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
@@ -8890,7 +8890,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       esbuild: 0.27.7
       fs-native-extensions: 1.5.0
-      jazz-wasm: 2.0.0-beta.1
+      jazz-wasm: 2.0.0-beta.7
       jose: 6.2.15
       tr46: 5.1.1
       web-streams-polyfill: 4.5.0
@@ -8899,14 +8899,14 @@ snapshots:
       '@vercel/functions': 3.11.0(ws@8.22.1)
       '@vercel/sandbox': 3.9.1
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.27.7)(jiti@2.7.0)(terser@5.51.2)))
-      jazz-napi: 2.0.0-beta.1
+      jazz-napi: 2.0.0-beta.7
       react: 19.3.1
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       ws: 8.22.1
     transitivePeerDependencies:
       - bare-url
 
-  jazz-tools@2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
+  jazz-tools@2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
     dependencies:
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
@@ -8920,7 +8920,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       esbuild: 0.27.7
       fs-native-extensions: 1.5.0
-      jazz-wasm: 2.0.0-beta.1
+      jazz-wasm: 2.0.0-beta.7
       jose: 6.2.15
       tr46: 5.1.1
       web-streams-polyfill: 4.5.0
@@ -8929,14 +8929,14 @@ snapshots:
       '@vercel/functions': 3.11.0(ws@8.22.1)
       '@vercel/sandbox': 3.9.1
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.0.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
-      jazz-napi: 2.0.0-beta.1
+      jazz-napi: 2.0.0-beta.7
       react: 19.3.1
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       ws: 8.22.1
     transitivePeerDependencies:
       - bare-url
 
-  jazz-tools@2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
+  jazz-tools@2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(ws@8.22.1):
     dependencies:
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
@@ -8950,7 +8950,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       esbuild: 0.27.7
       fs-native-extensions: 1.5.0
-      jazz-wasm: 2.0.0-beta.1
+      jazz-wasm: 2.0.0-beta.7
       jose: 6.2.15
       tr46: 5.1.1
       web-streams-polyfill: 4.5.0
@@ -8959,14 +8959,14 @@ snapshots:
       '@vercel/functions': 3.11.0(ws@8.22.1)
       '@vercel/sandbox': 3.9.1
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.2(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.2(@typescript-eslint/types@8.71.2))(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
-      jazz-napi: 2.0.0-beta.1
+      jazz-napi: 2.0.0-beta.7
       react: 19.3.1
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       ws: 8.22.1
     transitivePeerDependencies:
       - bare-url
 
-  jazz-tools@2.0.0-beta.1(patch_hash=f245fda82f4862682c3db056fe2ade3161f4096abda078024362f9372c28a0af)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.3(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vitest@4.1.8(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(ws@8.22.1):
+  jazz-tools@2.0.0-beta.7(patch_hash=af63665676d3ff21c967108da95de9d329b89344d8a639d50812ed745ace2f4c)(@vercel/functions@3.11.0(ws@8.22.1))(@vercel/sandbox@3.9.1)(better-auth@1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.3(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vitest@4.1.8(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(ws@8.22.1):
     dependencies:
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
@@ -8980,7 +8980,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       esbuild: 0.27.7
       fs-native-extensions: 1.5.0
-      jazz-wasm: 2.0.0-beta.1
+      jazz-wasm: 2.0.0-beta.7
       jose: 6.2.15
       tr46: 5.1.1
       web-streams-polyfill: 4.5.0
@@ -8989,14 +8989,14 @@ snapshots:
       '@vercel/functions': 3.11.0(ws@8.22.1)
       '@vercel/sandbox': 3.9.1
       better-auth: 1.7.22(@opentelemetry/api@1.9.1)(@sveltejs/kit@3.1.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.1(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(svelte@5.57.3(@typescript-eslint/types@8.71.2))(typescript@6.0.3)(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.57.3(@typescript-eslint/types@8.71.2))(vitest@4.1.8(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.6(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))
-      jazz-napi: 2.0.0-beta.1
+      jazz-napi: 2.0.0-beta.7
       react: 19.3.1
       svelte: 5.57.3(@typescript-eslint/types@8.71.2)
       ws: 8.22.1
     transitivePeerDependencies:
       - bare-url
 
-  jazz-wasm@2.0.0-beta.1: {}
+  jazz-wasm@2.0.0-beta.7: {}
 
   jiti@2.7.0: {}
 

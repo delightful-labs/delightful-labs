@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createJazz, memory, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, memory, sqlite } from 'jazz-tools/backend'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
 import retained from '../../retained-baseline.json' with { type: 'json' }
@@ -8,7 +8,7 @@ const owner = () =>
 	createJazz({
 		app,
 		permissions,
-		store: sqlite({ path: retained.directory }),
+		store: sqlite({ path: retained.directory, blobs: files() }),
 		authenticate: async () => null
 	})
 let authority: ReturnType<typeof createJazz>

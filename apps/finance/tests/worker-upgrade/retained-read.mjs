@@ -3,7 +3,7 @@ import { cp, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { app, permissions } from './retained-schema.mjs'
 
 // Test-only reader. It opens only a newly copied directory, never the snapshot.
@@ -58,7 +58,7 @@ if (blobStore !== 'files' && blobStore !== 'sqlite')
 const jazz = createJazz({
 	app,
 	permissions,
-	store: sqlite({ path: scratch, ...(blobStore === 'sqlite' ? { blobs: 'sqlite' } : {}) })
+	store: sqlite({ path: scratch, blobs: blobStore === 'sqlite' ? 'sqlite' : files() })
 })
 try {
 	await jazz.ready()

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
 import retained from '../../../../retained-baseline.json' with { type: 'json' }
@@ -16,7 +16,7 @@ it('retains actual alpha.60 reading sets and domain dates through alpha.66 write
 		createJazz({
 			app,
 			permissions,
-			store: sqlite({ path: retained.directory }),
+			store: sqlite({ path: retained.directory, blobs: files() }),
 			authenticate: async () => null
 		})
 	const later = resumePositionSchema.parse({

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { createAuthServer } from './server.js'
 import { app } from '../../backend/jazz/jazz.generated.js'
 import permissions from '../../backend/jazz/jazz.permissions.json' with { type: 'json' }
@@ -41,7 +41,8 @@ it('persists callback users and sessions in Jazz across backend restart', async 
 			Response.json({ did, handle: 'proof.example.invalid', displayName: 'Callback proof' })
 	})
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-auth-'))
-	const store = () => createJazz({ app, permissions, store: sqlite({ path: directory }) })
+	const store = () =>
+		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let jazz = store()
 	let auth = createAuthServer(
 		{ db: () => jazz.db, schema: app },

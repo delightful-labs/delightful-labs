@@ -122,3 +122,6 @@ Local First types/lint and 1,378 unit/model cases; Clipper types/lint, 1,000 uni
 and 34 component cases. Six-context guidance and all 23 repository tooling cases
 pass after relocation. No browser/runtime behavior was changed in this maintenance
 pass; prior native/browser qualification remains recorded above.
+
+Jazz beta.7 adoption is tracked in the [SDK upgrade spec](../005-jazz-beta-upgrade/spec.md#beta7-adoption--december-1).
+The attachment-storage simplification identified there is separate follow-up work.
