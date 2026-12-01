@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { InputDate, RadioGroup, RadioItem } from 'delightful-ui'
-	import { todayDateOnly } from '#lib/domain/date-only.js'
+	import { dateOnlyRange, todayDateOnly } from '#lib/domain/date-only.js'
 	import { m } from '#lib/paraglide/messages.js'
 	let {
 		start,
@@ -22,9 +22,7 @@
 		const today = new Date()
 		if (end === todayDateOnly(today)) {
 			for (const days of [7, 30]) {
-				const firstDay = new Date(today)
-				firstDay.setDate(firstDay.getDate() - (days - 1))
-				if (start === todayDateOnly(firstDay)) return String(days)
+				if (start === dateOnlyRange(days, today).start) return String(days)
 			}
 		}
 		return 'custom'

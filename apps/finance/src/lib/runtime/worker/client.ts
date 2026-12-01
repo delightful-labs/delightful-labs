@@ -59,6 +59,16 @@ function commandScope({ sessionRevision, selection }: WorkerCommandScope): Worke
 	return { sessionRevision, selection }
 }
 
+function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
+	return (
+		current.status === 'ready' &&
+		current.sessionRevision === scope.sessionRevision &&
+		current.selection.revision === scope.selection.revision &&
+		current.selection.workspaceId === scope.selection.workspaceId &&
+		sameWorkerWorkspaceActivation(current.selection, scope.selection)
+	)
+}
+
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
 function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 	return {
@@ -107,6 +117,7 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		transferEdit: null,
 		transferCreation: null,
 		transfers: null,
+		overviewFilters: null,
 		overview: null,
 		ledger: null
 	}
@@ -736,7 +747,19 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		setOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) =>
+		initializeOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) => {
+			const current = get(state)
+			if (!currentFinancialScope(current, scope) || current.overviewFilters !== null) return
+			worker.postMessage(
+				financeWorkerCommand.parse({
+					type: 'INITIALIZE_OVERVIEW_FILTERS',
+					filters,
+					...commandScope(scope)
+				})
+			)
+		},
+		setOverviewFilters: (filters: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
+			if (!currentFinancialScope(get(state), scope)) return false
 			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_OVERVIEW_FILTERS',
@@ -744,17 +767,12 @@ export function createFinanceWorkerClient(
 					sessionRevision: scope.sessionRevision,
 					selection: scope.selection
 				})
-			),
+			)
+			return true
+		},
 		setLedgerFilters: (change: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
 			const current = get(state)
-			if (
-				current.status !== 'ready' ||
-				current.sessionRevision !== scope.sessionRevision ||
-				current.selection.revision !== scope.selection.revision ||
-				current.selection.workspaceId !== scope.selection.workspaceId ||
-				!sameWorkerWorkspaceActivation(current.selection, scope.selection)
-			)
-				return
+			if (!currentFinancialScope(current, scope)) return
 			if (observedRouteHref !== undefined) {
 				// Query controls are native UI navigation. Read the current URL,
 				// rather than replacing other fields from an older worker DTO.

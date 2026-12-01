@@ -169,6 +169,87 @@ test(
 )
 
 test(
+	'stored overview initialization and remounts do not write or reset the requested page',
+	{ tag: ['@transactions'] },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1000 })
+		await seed(page)
+		const workspaceId = new URL(page.url()).searchParams.get('workspace')
+		if (!workspaceId) throw new Error('Missing workspace')
+		const key = `finance-overview-filters:${workspaceId}`
+		const stored = JSON.stringify({
+			start: '2000-01-01',
+			end: '2000-01-02',
+			categoryId: null,
+			currency: 'USD'
+		})
+		await page.evaluate(({ key, stored }) => sessionStorage.setItem(key, stored), { key, stored })
+		await page.addInitScript(() => {
+			const writes: string[] = [],
+				commands: string[] = []
+			const save = Storage.prototype.setItem,
+				post = Worker.prototype.postMessage
+			Storage.prototype.setItem = function (key, value) {
+				if (key.startsWith('finance-overview-filters:')) writes.push(key)
+				save.call(this, key, value)
+			}
+			Worker.prototype.postMessage = function (
+				message: unknown,
+				options?: StructuredSerializeOptions | Transferable[]
+			) {
+				const type =
+					typeof message === 'object' && message !== null ? Reflect.get(message, 'type') : undefined
+				if (type === 'INITIALIZE_OVERVIEW_FILTERS' || type === 'SET_OVERVIEW_FILTERS')
+					commands.push(type)
+				Reflect.apply(post, this, [message, options])
+			}
+			Reflect.set(window, 'overviewTraffic', { writes, commands })
+		})
+		await page.goto(`/?workspace=${workspaceId}&page=2`)
+		await expect(page.getByText('No Expenses in this time period.', { exact: true })).toBeVisible()
+		await expect(page).toHaveURL((url) => url.searchParams.get('page') === '2')
+		expect(await page.evaluate(() => Reflect.get(window, 'overviewTraffic'))).toEqual({
+			writes: [],
+			commands: ['INITIALIZE_OVERVIEW_FILTERS']
+		})
+		expect(await page.evaluate((key) => sessionStorage.getItem(key), key)).toBe(stored)
+		await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
+		await expect(page.getByLabel('Start Date')).toHaveValue('2000-01-01')
+		await page.getByRole('radio', { name: 'Last week', exact: true }).check()
+		await expect(page.getByText('Recent food', { exact: true })).toBeVisible()
+		await expect(page).toHaveURL((url) => !url.searchParams.has('page'))
+		await page.keyboard.press('Escape')
+		await page.getByRole('button', { name: 'Search Transactions', exact: true }).click()
+		await page
+			.getByRole('searchbox', { name: 'Search Transactions', exact: true })
+			.fill('Recent food')
+		await expect(page.getByText('Boundary food', { exact: true })).toHaveCount(0)
+		await page.keyboard.press('Escape')
+		await page.getByRole('link', { name: 'Expenses', exact: true }).click()
+		await expect(page).toHaveURL(/\/expenses/)
+		await page.getByRole('link', { name: 'Overview', exact: true }).click()
+		await expect(page.getByText('Recent food', { exact: true })).toBeVisible()
+		await page.getByRole('button', { name: 'Search Transactions', exact: true }).click()
+		await expect(
+			page.getByRole('searchbox', { name: 'Search Transactions', exact: true })
+		).toHaveValue('Recent food')
+		expect(await page.evaluate(() => Reflect.get(window, 'overviewTraffic'))).toEqual({
+			writes: [key],
+			commands: ['INITIALIZE_OVERVIEW_FILTERS', 'SET_OVERVIEW_FILTERS', 'SET_OVERVIEW_FILTERS']
+		})
+		await page.reload()
+		await page.getByRole('button', { name: 'Search Transactions', exact: true }).click()
+		await expect(
+			page.getByRole('searchbox', { name: 'Search Transactions', exact: true })
+		).toHaveValue('')
+		expect(await page.evaluate(() => Reflect.get(window, 'overviewTraffic'))).toEqual({
+			writes: [],
+			commands: ['INITIALIZE_OVERVIEW_FILTERS']
+		})
+	}
+)
+
+test(
 	'overview header popovers separate search and filters',
 	{ tag: ['@transactions'] },
 	async ({ page }) => {

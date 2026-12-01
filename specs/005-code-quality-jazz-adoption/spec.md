@@ -40,7 +40,7 @@ consumer inventory is resolved by shared transaction-owner adoption and the
 approved domain-specific bank-log retention owner with native confirmation
 timeout. This does not claim that every Finance transaction uses the shared owner.
 Remaining reviews include shared native resources, Finance canonical fields and
-enforcement, filtering, package exports and editor operation lifetimes. The
+enforcement, package exports and editor operation lifetimes. The
 previous broad implementation and research remain available at commit `868994ec`;
 reuse only the portions
 that remove repeated work, with fresh verification of the final implementation.
@@ -75,7 +75,7 @@ files. Both Clipper production shell builds, the packaged extension build and
 the Finance production browser-test build pass. No dependency upgrade, new SDK
 patch or production cutover is part of this batch.
 
-Remaining work stays active: R05 overview filters; R06 native file resources; R08
+Remaining work stays active: R06 native file resources; R08
 Clipper exports; remaining R10/R11 Finance contracts/enforcement; R15 editor
 operation lifetimes; and R18 shared worker resources. R16 is completed by the
 obsolete-tracking removal recorded below.
@@ -366,3 +366,47 @@ formatting, workspace guidance, injected dependency and whitespace checks pass.
 Fetched main remains `455b1ca4` and is included in the branch. R04's recorded
 consumer inventory is resolved with this approved domain-specific disposition;
 the remaining review items listed above stay active.
+
+## Overview filter ownership — R05
+
+The existing Finance Worker owns accepted overview filters and page reset. An
+explicit scoped initialization applies only while filters are unset and preserves
+the requested page; explicit user patches merge against current filters and reset
+pagination only for actual changes. Public view data supplies those filters to a
+controlled overview component. Remove prop-copy and publication effects, local
+filter copies and default-preference writes; add no actor or lifecycle framework.
+
+The route reads tab preferences once for each ready session/workspace activation
+that needs initialization. Remounts and view updates cannot overwrite accepted
+filters. User callbacks retain their mounted scope; the client checks session,
+selection revision and activation before posting or saving, and the Worker checks
+them again before consuming. Only explicit edits of persisted fields update tab
+preferences; merge against current storage so rapid patches survive view latency.
+Search remains in the current workspace's Worker across ordinary navigation but
+is never stored; reload, workspace or identity replacement clears it. Retain the
+existing stored shape and date semantics.
+One local-calendar range helper serves defaults, presets and preset detection.
+
+Qualify stored/default initialization without writes, remounts, user patch bursts,
+session/workspace/activation replacement, unchanged-filter pagination, requested
+page initialization and actual filter page reset. Cover local-calendar boundaries,
+native controls, custom date editing, preference restoration, search and existing
+Worker/browser regressions. This batch does not alter financial persistence,
+catalogs, dependencies or shared-library APIs.
+
+R05 is implemented and qualified. Runtime +170/−125 (net +45), including a
+33-line reduction in the overview component; tests/fixtures +264/−1. The added
+runtime handles explicit initialization, partial commands and scoped admission
+through existing owners. Native Zod parsing replaces the stored preference's
+handwritten shape checks. No new machine, generic host or dependency was needed.
+
+Fresh qualification passes: 150 focused filter/presentation/Worker actor cases,
+all 1,908 Finance unit/native cases, 69 native Worker-binding cases, app/test types,
+changed-file formatting and 34 production browser scenarios covering overview,
+workspace and pagination flows. The five overview browser scenarios also pass
+with the final search-lifetime assertions: one initialization, one command per
+user edit, no writes during initialization/remount/search, requested-page
+preservation, actual edit page reset and search clearing after reload. The
+production test build, workspace guidance, injected dependencies and whitespace
+checks pass. Latest fetched main `455b1ca4` remains included. Other review items
+remain active.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack, type Snippet } from 'svelte'
+	import type { Snippet } from 'svelte'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import { EXPENSES_PATH } from '#lib/domain/transaction-kind.js'
 	import ExpensePieChart from './ExpensePieChart.svelte'
@@ -10,59 +10,28 @@
 	import TransactionListView from '../transactions/TransactionListView.svelte'
 	import type { WorkerOverviewView } from '#lib/contracts/worker-application.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
-	import type { OverviewFilters } from '#lib/filters/overview-filters.js'
-	import { todayDateOnly } from '#lib/domain/date-only.js'
+	import { dateOnlyRange } from '#lib/domain/date-only.js'
 	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { m } from '#lib/paraglide/messages.js'
 	let {
 		navigation = emptyNavigation,
 		data,
-		filters = null,
-		scope,
+		filters: value,
 		onfilterschange,
 		onPage,
 		pageHref
 	}: {
 		navigation?: Snippet
 		data: WorkerOverviewView | null
-		filters?: OverviewFilters | null
-		scope: string
-		onfilterschange: (filters: TransactionListFilters) => void
+		filters: TransactionListFilters
+		onfilterschange: (change: Partial<TransactionListFilters>) => void
 		onPage: (page: number) => void
 		pageHref: (page: number) => string
 	} = $props()
-	function daysAgo(days: number) {
-		const date = new Date()
-		date.setDate(date.getDate() - (days - 1))
-		return todayDateOnly(date)
-	}
-	let query = $state(''),
-		start = $state(daysAgo(30)),
-		end = $state(todayDateOnly())
-	let selectedCategory = $state<string | null>(null),
-		selectedCurrency = $state('USD')
-	$effect(() => {
-		if (!filters) return
-		start = filters.start
-		end = filters.end
-		selectedCategory = filters.categoryId
-		selectedCurrency = filters.currency
-	})
-	$effect(() => {
-		void scope
-		const values = {
-			query,
-			start,
-			end,
-			categoryId: selectedCategory ?? '',
-			currency: selectedCurrency
-		}
-		untrack(() => onfilterschange(values))
-	})
 	const validRange = $derived(data?.rangeValid ?? true)
 	const currencies = $derived(data?.currencies ?? [])
-	const currency = $derived(data?.currency ?? selectedCurrency)
+	const currency = $derived(data?.currency ?? value.currency)
 	const categoryIds = $derived(data?.categoryIds ?? [])
 	const categoryNames = $derived(new Map(data?.categories ?? []))
 	const tagNamesByTransaction = $derived(new Map(data?.tags ?? []))
@@ -85,12 +54,10 @@
 	const activeCategory = $derived(data?.activeCategory ?? null)
 	const total = $derived(data?.total ?? 0n)
 	function preset(days: number) {
-		start = daysAgo(days)
-		end = todayDateOnly()
-		selectedCategory = null
+		onfilterschange({ ...dateOnlyRange(days), categoryId: '' })
 	}
 	function select(key: string) {
-		selectedCategory = activeCategory === key ? null : key
+		onfilterschange({ categoryId: activeCategory === key ? '' : key })
 	}
 	const id = $props.id()
 </script>
@@ -106,32 +73,32 @@
 					<InputText
 						label={m['actions.search_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
 						type="search"
-						bind:value={query}
+						value={value.query}
+						oninput={(event) => onfilterschange({ query: event.currentTarget.value })}
 					/>
 				{/snippet}
 				{#snippet filters()}
 					<DateRangeFilter
-						{start}
-						{end}
-						onchange={(change) => {
-							start = change.start ?? start
-							end = change.end ?? end
-							selectedCategory = null
-						}}
+						start={value.start}
+						end={value.end}
+						onchange={(change) => onfilterschange({ ...change, categoryId: '' })}
 						onpreset={preset}
 					/>
 
 					{#if currencies.length > 1}<label
 							>{m['labels.currency']()}
-							<select bind:value={selectedCurrency} onchange={() => (selectedCategory = null)}
+							<select
+								value={value.currency}
+								onchange={(event) =>
+									onfilterschange({ currency: event.currentTarget.value, categoryId: '' })}
 								>{#each currencies as code (code)}<option value={code}>{code}</option
 									>{/each}</select
 							></label
 						>{/if}
 					<Select
 						label={m['actions.filter_subject']({ subject: m['nouns.category']({ count: 1 }) })}
-						value={selectedCategory ?? ''}
-						onchange={(event) => (selectedCategory = event.currentTarget.value || null)}
+						value={value.categoryId}
+						onchange={(event) => onfilterschange({ categoryId: event.currentTarget.value })}
 					>
 						<option value=""
 							>{m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}</option
@@ -189,7 +156,7 @@
 						{currency}
 						allLabel={m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}
 						onselect={select}
-						onclear={() => (selectedCategory = null)}
+						onclear={() => onfilterschange({ categoryId: '' })}
 					/>
 				</div>
 				<section aria-labelledby={`${id}-transactions`}>
