@@ -8,6 +8,7 @@ import { createDomainTransaction, type DomainSpawner } from './domain-transactio
 import { createContentIntentDomain, createContentPublicationDomain } from './content-domains.js'
 import { createArticleAttachmentDomain } from './article-domains.js'
 import { createOrganizationDomain } from './organization-domain.js'
+import { createTagManagementDomain, type TagManagementFacts } from './tag-management-domain.js'
 import { createImagePublicationDomain } from './image-domains.js'
 import type { PreparedSave } from '../../contracts/storage.js'
 import type { CaptureDocument, ArticleDraft } from '../../contracts/articles.js'
@@ -424,3 +425,49 @@ it.each([false, true])(
 		expect(rejected).toHaveBeenCalledOnce()
 	}
 )
+
+it.each([
+	{ field: 'tagName', duplicate: false, deleted: false, expected: 'succeeded' },
+	{ field: 'tagName', duplicate: true, deleted: false, expected: 'blocked' },
+	{ field: 'tagArchived', duplicate: true, deleted: false, expected: 'blocked' },
+	{ field: 'tagDeleted', duplicate: false, deleted: true, expected: 'blocked' },
+	{ field: 'tagDeleted', duplicate: false, deleted: false, expected: 'succeeded' }
+] satisfies {
+	field: 'tagName' | 'tagArchived' | 'tagDeleted'
+	duplicate: boolean
+	deleted: boolean
+	expected: 'succeeded' | 'blocked'
+}[])('assesses global $field with duplicate=$duplicate deleted=$deleted', async (scenario) => {
+	const f = fixture()
+	const draft: OrganizationDraft =
+		scenario.field === 'tagName'
+			? { id: 'existing', field: 'tagName', value: 'WORK' }
+			: scenario.field === 'tagArchived'
+				? { id: 'existing', field: 'tagArchived', value: false }
+				: { id: 'existing', field: 'tagDeleted', value: true }
+	const tag = {
+		id: 'existing',
+		key: 'cf-1.1.2:work',
+		archivedAt: scenario.field === 'tagArchived' ? new Date() : null,
+		deletedAt: scenario.deleted ? new Date() : null,
+		membershipIds: ['retained']
+	}
+	const tags: TagManagementFacts['tags'] = scenario.duplicate
+		? [tag, { ...tag, id: 'other', archivedAt: null, deletedAt: null }]
+		: [tag]
+	const result = await f.run(
+		(spawn, input) =>
+			spawn(
+				createTagManagementDomain({
+					read: async () => ({ draft, operationId: 'operation', tags }),
+					stage: f.leaf('global-change'),
+					receipt: () => f.receipt
+				}),
+				{ input }
+			),
+		draft
+	)
+	expect(result.outcome).toBe(scenario.expected)
+	expect(f.order).toEqual(scenario.expected === 'succeeded' ? ['global-change'] : [])
+	if (scenario.expected === 'blocked') expect(f.rollback).toHaveBeenCalledOnce()
+})

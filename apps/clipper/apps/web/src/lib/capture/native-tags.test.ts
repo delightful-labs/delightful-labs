@@ -50,3 +50,31 @@ it('joins current memberships while retaining removed vocabulary and computing c
 		assigned: false
 	})
 })
+
+it('keeps conflicting identities recoverable without duplicate filter keys or chips', () => {
+	const row = fixtureDocument()
+	const membership = {
+		id: 'one',
+		libraryId: 'library',
+		documentId: row.id,
+		tagId: 'first',
+		assigned: true
+	}
+	const tag = {
+		id: 'first',
+		libraryId: 'library',
+		key: 'cf-1.1.2:work',
+		name: 'Work',
+		memberships: [membership]
+	}
+	const other = {
+		...tag,
+		id: 'second',
+		name: 'WORK',
+		memberships: [{ ...membership, id: 'two', tagId: 'second' }]
+	}
+	const projection = projectCollection([row], [tag, other], emptyCollectionProjection())
+	expect(projection.tags).toHaveLength(2)
+	expect(projection.rows[0]?.tagVocabulary).toEqual([{ key: tag.key, name: 'Work' }])
+	expect(projection.rows[0]?.tags).toEqual([{ key: tag.key, name: 'Work' }])
+})

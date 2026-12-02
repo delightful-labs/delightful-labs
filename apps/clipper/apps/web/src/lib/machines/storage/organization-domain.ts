@@ -8,6 +8,10 @@ export type OrganizationFacts = {
 	operationId: string
 	document: unknown
 	tag: unknown
+	selectedTagId?: string | undefined
+	selectedMembershipId?: string | undefined
+	matchingTagCount?: number
+	selectedMembershipIds?: string[]
 }
 type Mutation = (resource: TransactionResource, facts: OrganizationFacts) => void
 export function createOrganizationDomain(io: {
@@ -38,7 +42,14 @@ export function createOrganizationDomain(io: {
 		guards: {
 			parentAvailable: (_, { facts }: { facts: OrganizationFacts }) => facts.document != null,
 			tagAssignment: (_, { facts }: { facts: OrganizationFacts }) => facts.draft.field === 'tag',
-			missingVocabulary: (_, { facts }: { facts: OrganizationFacts }) => facts.tag == null
+			missingVocabulary: (_, { facts }: { facts: OrganizationFacts }) =>
+				facts.tag == null && facts.draft.field === 'tag' && facts.draft.assigned,
+			missingRemovalTarget: (_, { facts }: { facts: OrganizationFacts }) =>
+				facts.draft.field === 'tag' &&
+				!facts.draft.assigned &&
+				!facts.selectedMembershipIds?.length,
+			ambiguousVocabulary: (_, { facts }: { facts: OrganizationFacts }) =>
+				facts.draft.field === 'tag' && facts.draft.assigned && (facts.matchingTagCount ?? 0) > 1
 		},
 		actions: {
 			insertTag: (
@@ -88,7 +99,11 @@ export function createOrganizationDomain(io: {
 				invoke: {
 					src: 'vocabulary',
 					input: ({ context }) => ({ resource: context.resource, facts: context.facts }),
-					onDone: ({ event }) => ({ target: 'ready', context: { facts: event.output } })
+					onDone: (args) =>
+						args.guards.ambiguousVocabulary(args, { facts: args.event.output }) ||
+						args.guards.missingRemovalTarget(args, { facts: args.event.output })
+							? { target: 'blocked' }
+							: { target: 'ready', context: { facts: args.event.output } }
 				}
 			},
 			creatingTag: {

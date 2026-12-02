@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "a942dca909d5fc7f23683badcf9785538db0f785bc93706b84a9100a16582a92"
+    "sha256": "d9de7532009774ae7c5d714dab0570a030d5aa3d5a3df9478e629b639a391e05"
   },
   "tables": {
     "articleImages": {
@@ -135,7 +135,13 @@
               "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
             ]
           },
-          "exists tags(id = this.tagId, libraryId = this.libraryId)"
+          "exists tags(id = this.tagId, libraryId = this.libraryId)",
+          {
+            "anyOf": [
+              "assigned = false",
+              "exists tags(id = this.tagId, libraryId = this.libraryId, archivedAt = null)"
+            ]
+          }
         ]
       },
       "update": {
@@ -148,11 +154,17 @@
                 "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
               ]
             },
-            "exists tags(id = this.tagId, libraryId = this.libraryId)"
+            "exists tags(id = this.tagId, libraryId = this.libraryId)",
+            {
+              "anyOf": [
+                "assigned = false",
+                "exists tags(id = this.tagId, libraryId = this.libraryId, archivedAt = null)"
+              ]
+            }
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists libraries(id = this.libraryId, ownerId = session.user)"
     },
     "highlightAnchors": {
       "read": "exists highlights(id = this.highlightId, libraryId = session.user)",
@@ -343,8 +355,16 @@
     "tags": {
       "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "insert": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "update": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "delete": "false"
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": {
+          "allOf": [
+            "exists libraries(id = this.libraryId, ownerId = session.user)",
+            "exists tags(id = this.id, libraryId = this.libraryId)"
+          ]
+        }
+      },
+      "delete": "exists libraries(id = this.libraryId, ownerId = session.user)"
     }
   }
 }

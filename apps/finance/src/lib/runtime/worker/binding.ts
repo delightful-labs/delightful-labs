@@ -37,6 +37,7 @@ import {
 } from '../../contracts/worker-application.js'
 import { observeRow, observeRows } from '../observations.js'
 import { archiveAccount, createAccount } from '../../data/accounts.js'
+import { createTagManagementPersistence } from '../../machines/management/tag-persistence.js'
 import { transactionTagNames } from '../../domain/transaction-tags.js'
 import { transactionLedgerRecordSchema } from '../../validation/transactions.js'
 import { persistedAccountSchema } from '../../validation/accounts.js'
@@ -580,6 +581,7 @@ export function createFinanceWorkerBinding({
 								: Promise.reject(new Error('Finance classification binding retired'))
 					}),
 					tags: createTagManagementFormOptions({
+						persistence: createTagManagementPersistence(db, isCurrent),
 						binding,
 						observe: () => observe().classification,
 						create: async (organizationId, values) => {

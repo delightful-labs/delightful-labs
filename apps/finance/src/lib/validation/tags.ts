@@ -1,10 +1,11 @@
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
-import { entityNameText } from './values.js'
+import { normalizeTagName } from 'delightful-ui/tags'
+const tagNameText = z.string().transform(normalizeTagName).pipe(z.string().min(1))
 
 export const appTagSchema = z.strictObject({
 	organizationId: z.uuid(),
-	name: entityNameText,
+	name: tagNameText,
 	kind: z.enum([EXPENSE, INCOME]),
 	categoryId: z.uuid().nullable().default(null),
 	archivedAt: z.date().nullable().default(null)
@@ -19,4 +20,9 @@ export const tagFormSchema = appTagSchema
 
 export const tagArchiveSchema = appTagSchema
 	.pick({ organizationId: true })
-	.extend({ tagId: z.uuid() })
+	.extend({
+		tagId: z.uuid(),
+		action: z.enum(['archive', 'restore', 'rename', 'delete']).default('archive'),
+		name: tagNameText.optional()
+	})
+	.refine((value) => value.action !== 'rename' || value.name !== undefined)

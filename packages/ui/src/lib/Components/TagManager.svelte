@@ -1,0 +1,226 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte'
+	import { createAttachmentKey } from 'svelte/attachments'
+	import Button from './Button.svelte'
+	import InputText from './Inputs/InputText.svelte'
+	import Dialog from './Dialog.svelte'
+	import Table from './Table.svelte'
+	import { tagComparisonKey } from '../tags.js'
+
+	type Row = {
+		id: string
+		name: string
+		archived: boolean
+		deletable?: boolean
+	}
+	let {
+		rows,
+		labels,
+		disabled = false,
+		readonly = false,
+		onchange,
+		details,
+		headers
+	}: {
+		rows: readonly Row[]
+		labels: {
+			name: string
+			search: string
+			filter: string
+			actions: string
+			active: string
+			archived: string
+			all: string
+			edit: (name: string) => string
+			save: string
+			archive: (name: string) => string
+			restore: (name: string) => string
+			delete: (name: string) => string
+			cancel: string
+		}
+		disabled?: boolean
+		readonly?: boolean
+		onchange: (change: {
+			id: string
+			action: 'rename' | 'archive' | 'restore' | 'delete'
+			name?: string
+		}) => void
+		details?: Snippet<[string]>
+		headers?: Snippet
+	} = $props()
+	const filterGroup = $props.id()
+	let search = $state('')
+	let filter = $state('active')
+	let editing = $state<string>()
+	let name = $state('')
+	let deleting = $state<Row>()
+	let confirmationOpen = $state(false)
+	const visible = $derived(
+		rows.filter(
+			(row) =>
+				(filter === 'all' || row.archived === (filter === 'archived')) &&
+				tagComparisonKey(row.name).includes(tagComparisonKey(search))
+		)
+	)
+	let searchInput = $state<HTMLInputElement>()
+	let removalFocus = $state<string>()
+	const searchAttachment = {
+		[createAttachmentKey()]: (element: Element) => {
+			if (element instanceof HTMLInputElement) searchInput = element
+			return () => {
+				searchInput = undefined
+			}
+		}
+	}
+	$effect(() => {
+		if (
+			!removalFocus ||
+			confirmationOpen ||
+			deleting ||
+			visible.some((row) => row.id === removalFocus)
+		)
+			return
+		removalFocus = undefined
+		queueMicrotask(() => {
+			if (searchInput?.isConnected && document.activeElement === document.body)
+				searchInput.focus()
+		})
+	})
+</script>
+
+<InputText
+	{...searchAttachment}
+	label={labels.search}
+	type="search"
+	bind:value={search}
+/>
+{#if rows.length}
+	<fieldset>
+		<legend>{labels.filter}</legend>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="active"
+			/>{labels.active}</label
+		>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="archived"
+			/>{labels.archived}</label
+		>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="all"
+			/>{labels.all}</label
+		>
+	</fieldset>
+	<Table caption={labels.name}>
+		<thead
+			><tr
+				><th scope="col">{labels.name}</th
+				>{#if headers}{@render headers()}{/if}<th scope="col"
+					>{labels.actions}</th
+				></tr
+			></thead
+		>
+		<tbody>
+			{#each visible as row (row.id)}
+				<tr>
+					<th scope="row">{row.name}</th>
+					{#if details}{@render details(row.id)}{/if}
+					<td>
+						{#if !readonly}
+							{#if editing === row.id}
+								<form
+									onsubmit={(event) => {
+										event.preventDefault()
+										onchange({ id: row.id, action: 'rename', name })
+									}}
+								>
+									<InputText
+										label={labels.name}
+										required
+										bind:value={name}
+										{disabled}
+									/>
+									<Button type="submit" {disabled}>{labels.save}</Button>
+									<Button type="button" onclick={() => (editing = undefined)}
+										>{labels.cancel}</Button
+									>
+								</form>
+							{:else}
+								<Button
+									type="button"
+									{disabled}
+									onclick={() => {
+										editing = row.id
+										name = row.name
+									}}>{labels.edit(row.name)}</Button
+								>
+							{/if}
+							<Button
+								type="button"
+								{disabled}
+								onclick={() => {
+									removalFocus = row.id
+									onchange({
+										id: row.id,
+										action: row.archived ? 'restore' : 'archive'
+									})
+								}}
+							>
+								{row.archived
+									? labels.restore(row.name)
+									: labels.archive(row.name)}
+							</Button>
+							<Button
+								type="button"
+								disabled={disabled || row.deletable === false}
+								onclick={() => {
+									deleting = row
+									confirmationOpen = true
+								}}>{labels.delete(row.name)}</Button
+							>
+						{/if}
+					</td>
+				</tr>
+			{/each}
+		</tbody>
+	</Table>
+{/if}
+<Dialog
+	heading={deleting ? labels.delete(deleting.name) : labels.name}
+	bind:open={confirmationOpen}
+	onclose={(event) => {
+		// Native return-focus completes before close. Ignore an old close event
+		// if the user has already opened another confirmation.
+		if (!event.currentTarget.open) deleting = undefined
+	}}
+>
+	{#if deleting}
+		<Button
+			type="button"
+			disabled={disabled ||
+				readonly ||
+				!rows.some((row) => row.id === deleting?.id && row.deletable !== false)}
+			onclick={() => {
+				if (deleting) {
+					removalFocus = deleting.id
+					onchange({ id: deleting.id, action: 'delete' })
+				}
+				confirmationOpen = false
+			}}>{labels.delete(deleting.name)}</Button
+		>
+	{/if}
+	<Button type="button" onclick={() => (confirmationOpen = false)}
+		>{labels.cancel}</Button
+	>
+</Dialog>

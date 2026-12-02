@@ -487,6 +487,9 @@ importers:
       tdesign-icons-svg:
         specifier: ^0.4.7
         version: 0.4.7
+      unicode-case-folding:
+        specifier: 1.1.2
+        version: 1.1.2
       xstate:
         specifier: 6.0.0-beta.1
         version: 6.0.0-beta.1
@@ -8453,12 +8456,14 @@ snapshots:
     dependencies:
       svelte: 5.57.2(@typescript-eslint/types@8.71.2)
       tdesign-icons-svg: 0.4.8
+      unicode-case-folding: 1.1.2
       xstate: 6.0.0-beta.1
 
   delightful-ui@file:packages/ui(svelte@5.57.3(@typescript-eslint/types@8.71.2)):
     dependencies:
       svelte: 5.57.3(@typescript-eslint/types@8.71.2)
       tdesign-icons-svg: 0.4.8
+      unicode-case-folding: 1.1.2
       xstate: 6.0.0-beta.1
 
   dequal@2.0.3: {}

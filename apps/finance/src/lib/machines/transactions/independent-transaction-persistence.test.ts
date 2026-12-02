@@ -126,6 +126,23 @@ describe('independent transaction persistence', () => {
 		expect(f.rollback).toHaveBeenCalledOnce()
 	})
 
+	it('assigns the active namesake while retaining an archived vocabulary', async () => {
+		const f = fixture()
+		const archived = {
+			...existingTag,
+			id: crypto.randomUUID(),
+			archivedAt: new Date('2026-10-23')
+		}
+		f.all.mockResolvedValue([archived, existingTag])
+		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
+		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
+		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
+			organizationId,
+			transactionId,
+			tagId: existingTag.id
+		})
+	})
+
 	it('does not query tags when no tags are selected', async () => {
 		const f = fixture()
 		await expect(
@@ -159,7 +176,10 @@ describe('independent transaction persistence', () => {
 })
 
 describe('linked transaction edit safety', () => {
-	function linkedEditFixture(marker: string | null) {
+	function linkedEditFixture(
+		marker: string | null,
+		links: { id: string; organizationId: string; transactionId: string; tagId: string }[] = []
+	) {
 		const f = fixture()
 		const existing = {
 			id: transactionId,
@@ -192,11 +212,55 @@ describe('linked transaction edit safety', () => {
 		}
 		f.all
 			.mockResolvedValueOnce([existing])
-			.mockResolvedValueOnce([])
+			.mockResolvedValueOnce(links)
 			.mockResolvedValueOnce([transfer])
 			.mockResolvedValueOnce([])
 		return f
 	}
+
+	it('keeps an archived assignment when an active tag reuses its name', async () => {
+		const archived = { ...existingTag, archivedAt: new Date('2026-10-23') }
+		const replacement = { ...existingTag, id: crypto.randomUUID() }
+		const f = linkedEditFixture(null, [
+			{ id: crypto.randomUUID(), organizationId, transactionId, tagId: archived.id }
+		])
+		f.all.mockResolvedValue([replacement, archived])
+		const remove = vi.spyOn(f.tx, 'delete').mockImplementation(() => {})
+		vi.spyOn(f.tx, 'update').mockImplementation(() => {})
+		await expect(toPromise(f.start({ ...input, mode: 'edit' }))).resolves.toMatchObject({
+			outcome: 'succeeded'
+		})
+		expect(remove).not.toHaveBeenCalled()
+		expect(f.insert).not.toHaveBeenCalled()
+		expect(f.commit).toHaveBeenCalledOnce()
+	})
+
+	it('refuses an edit that would collapse two retained Unicode-equivalent tag identities', async () => {
+		const other = { ...existingTag, id: crypto.randomUUID(), name: 'STRASSE' }
+		const links = [existingTag, other].map((tag) => ({
+			id: crypto.randomUUID(),
+			organizationId,
+			transactionId,
+			tagId: tag.id
+		}))
+		const f = linkedEditFixture(null, links)
+		f.all.mockResolvedValue([{ ...existingTag, name: 'Straße' }, other])
+		const remove = vi.spyOn(f.tx, 'delete').mockImplementation(() => {})
+		const update = vi.spyOn(f.tx, 'update').mockImplementation(() => {})
+		expect(
+			await toPromise(
+				f.start({
+					...input,
+					mode: 'edit',
+					values: { ...input.values, tags: ['Straße', 'STRASSE'] }
+				})
+			)
+		).toMatchObject({ outcome: 'failed' })
+		expect(remove).not.toHaveBeenCalled()
+		expect(update).not.toHaveBeenCalled()
+		expect(f.commit).not.toHaveBeenCalled()
+		expect(f.rollback).toHaveBeenCalledOnce()
+	})
 
 	it('allows metadata edits while retaining the linked pair', async () => {
 		const f = linkedEditFixture(transferId)

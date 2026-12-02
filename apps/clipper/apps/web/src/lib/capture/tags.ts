@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { scopedId } from './scoped-id.js'
-import { caseFold } from 'unicode-case-folding'
+import { tagComparisonKey } from 'delightful-ui/tags'
+export { tagComparisonKey } from 'delightful-ui/tags'
 import { lowercaseUuidSchema } from '../validation/values.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 /** The package's pinned folding table is part of durable key version 1; do not upgrade it silently. */
@@ -12,9 +13,6 @@ export const tagNameSchema = z
 	.refine((value) => Array.from(value).length >= 1 && Array.from(value).length <= 64)
 export function isValidTagName(value: string) {
 	return tagNameSchema.safeParse(value).success
-}
-export function tagComparisonKey(name: string) {
-	return caseFold(name.trim().normalize('NFC')).normalize('NFC')
 }
 export function tagKey(name: string) {
 	return 'cf-1.1.2:' + tagComparisonKey(tagNameSchema.parse(name))
@@ -54,7 +52,8 @@ export const tagSchema = z
 		id: lowercaseUuidSchema,
 		libraryId: lowercaseUuidSchema,
 		key: z.string().min(1).max(512),
-		name: tagNameSchema
+		name: tagNameSchema,
+		archivedAt: z.date().nullable().optional()
 	})
 	.refine((row) => row.key === tagKey(row.name))
 export const tagMembershipSchema = z.object({
@@ -81,15 +80,22 @@ export async function tagIdentity(libraryId: string, documentId: string, name: s
 }
 /** Native tags are indexed once for each actual vocabulary/membership observation. */
 export function indexNativeTags(tags: readonly NativeTag[]) {
-	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key))
-	const vocabulary = ordered.map(({ key, name }) => ({ key, name }))
+	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id))
+	const vocabulary: Tag[] = []
+	const seen = new Set<string>()
+	for (const tag of ordered) {
+		if (tag.archivedAt || seen.has(tag.key)) continue
+		seen.add(tag.key)
+		vocabulary.push({ key: tag.key, name: tag.name })
+	}
 	const assigned = new Map<string, Tag[]>()
 	const empty: Tag[] = []
 	for (const tag of ordered)
 		for (const membership of tag.memberships) {
 			if (!membership.assigned) continue
 			const values = assigned.get(membership.documentId) ?? []
-			values.push({ key: tag.key, name: tag.name })
+			if (!values.some((item) => item.key === tag.key))
+				values.push({ key: tag.key, name: tag.name })
 			assigned.set(membership.documentId, values)
 		}
 	return { vocabulary, assigned, empty }

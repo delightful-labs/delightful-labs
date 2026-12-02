@@ -99,7 +99,13 @@ export const workerClassificationForms = z.strictObject({
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,
-	archiveTag: workerClassificationArchiveView
+	archiveTag: createWorkerFormViewSchema(
+		z.strictObject({
+			name: z.string(),
+			message: z.enum(['status.archived_subject_name', 'status.saved_subject_name'])
+		}),
+		z.enum(MANAGEMENT_REASON)
+	)
 })
 export type WorkerClassificationForms = z.output<typeof workerClassificationForms>
 

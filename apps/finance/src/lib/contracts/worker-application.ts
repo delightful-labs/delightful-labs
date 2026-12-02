@@ -428,7 +428,7 @@ export const workerClassificationView = z.strictObject({
 		])
 	),
 	archivableCategoryIds: z.array(z.uuid()),
-	archivableTagIds: z.array(z.uuid())
+	deletableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({
 	auth: workerAuthView.optional(),

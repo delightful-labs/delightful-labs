@@ -2,6 +2,12 @@
 
 Status: required storage kind and removal of legacy permission compatibility reviewed and verified. Previous compatibility verification is historical.
 
+The [shared tag-management review](../../../../specs/006-shared-tag-management/spec.md)
+records the user's decision to retain these kind/category restrictions as a
+Finance domain extension while aligning tag management with Clipper. Shared
+management and comparison source is prepared for review; this record continues
+to define the required kind/category behavior.
+
 ## Behavior
 
 New tags require `kind: 'expense' | 'income'`, whether created in settings or

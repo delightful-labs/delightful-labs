@@ -2275,11 +2275,11 @@ export function selectFinanceWorkerView(
 							observations.classification.binding,
 							'archiveCategory'
 						),
-						archivableTagIds: selectManagementArchiveIds(
-							observations.classification,
-							observations.classification.binding,
-							'archiveTag'
+						deletableTagIds: ['owner', 'admin'].includes(
+							observations.classification.membership?.role ?? ''
 						)
+							? observations.classification.tags.map((tag) => tag.id)
+							: []
 					}
 				: null,
 		accountOrder: group?.order

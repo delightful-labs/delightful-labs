@@ -4,7 +4,7 @@ import type { TransactionKind } from '#lib/domain/transaction-kind.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
-import { normalizedName } from '#lib/domain/names.js'
+import { tagComparisonKey as normalizedName } from 'delightful-ui/tags'
 import { appTagSchema } from '#lib/validation/tags.js'
 import { independentTransactionSchema } from '#lib/validation/transactions.js'
 import type { IndependentTransaction } from '#lib/domain/transaction.js'
@@ -70,6 +70,13 @@ function hasArchivedSelection(
 	return names.some(
 		(name) =>
 			!retainedNames.has(normalizedName(name)) &&
+			!tags.some(
+				(tag) =>
+					tag.organizationId === values.organizationId &&
+					tag.kind === values.kind &&
+					!tag.archivedAt &&
+					normalizedName(tag.name) === normalizedName(name)
+			) &&
 			tags.some(
 				(tag) =>
 					tag.organizationId === values.organizationId &&
@@ -85,6 +92,13 @@ function hasAmbiguousSelection(
 	retained: readonly Tag[]
 ) {
 	const names = values.tags ?? []
+	if (
+		names.some(
+			(name) =>
+				retained.filter((tag) => normalizedName(tag.name) === normalizedName(name)).length > 1
+		)
+	)
+		return true
 	return names.some(
 		(name) =>
 			!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&

@@ -90,7 +90,12 @@ export const schema = s.defineSchema({
 		}
 	),
 	tags: s.table(
-		{ libraryId: s.uuid(), key: s.string(), name: s.string() },
+		{
+			libraryId: s.uuid(),
+			key: s.string(),
+			name: s.string(),
+			archivedAt: s.timestamp().optional()
+		},
 		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
 	),
 	documentTags: s.table(
