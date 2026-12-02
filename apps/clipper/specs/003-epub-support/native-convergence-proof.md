@@ -2,9 +2,10 @@
 
 ## Review status
 
-B0 is prepared for user review. The user authorized preparing this native proof;
-execution awaits implementation review. No runtime result or SDK qualification
-is claimed. The production Clipper schema, reader and import behavior are unchanged.
+The user authorized continuing with execution after PR #59 was opened. The local
+attempt was blocked by sandbox listener permissions before Jazz initialization;
+the candidate remains unqualified. Clipper's existing CI verification now includes
+this proof. The production schema, reader and import behavior are unchanged.
 
 ## Candidate
 
@@ -55,12 +56,26 @@ later work. The proof does not modify production Document identity policy.
 
 Prepared with Node 24.22.2 and pnpm 10.28.0 using an isolated frozen installation.
 The dedicated TypeScript project, targeted Oxlint, formatting and workspace link
-checks pass. Native scenarios have not run.
+checks pass. The native scenarios have not reached their storage assertions locally.
 
-After approval, run from `apps/clipper/apps/web` with Node 24.22.2:
+Run from the repository root with Node 24.22.2:
 
 ```sh
-pnpm exec vitest run --config vitest.epub.config.ts
+pnpm --filter delightful-clipper test:epub-convergence
 ```
 
-Record actual results here before changing the feature's qualification status.
+The script includes the dedicated type check and resolves Vitest from the Clipper
+coordinator, which owns that dependency. Its config anchors the root at the web
+app. The previously documented web-package `pnpm exec vitest` command could not
+resolve the coordinator's executable.
+
+## Execution record
+
+The local Vitest attempt collected all four scenarios. Each failed while opening
+the disposable authority with `listen EPERM: operation not permitted 127.0.0.1`.
+No Jazz instance initialized, and no convergence assertion ran. This is an
+environment restriction, not evidence for or against the native candidate.
+
+The existing Clipper qualification job invokes `pnpm verify`, now including this
+proof through `test:epub-convergence`. Record the hosted run and native results
+here before changing the qualification status.

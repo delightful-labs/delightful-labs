@@ -27,6 +27,11 @@
   see [native-convergence-proof.md](native-convergence-proof.md).
 - [ ] Obtain implementation review, execute B0 and record native results before
   treating the canonical identity/default initialization candidate as qualified.
+- [x] Receive continuation authorization and attempt B0 locally; record the
+  sandbox listener denial without treating it as a native storage failure.
+- [x] Add a dedicated coordinator script and include B0 in existing Clipper CI
+  verification so the proof executes on the normal hosted native runner.
+- [ ] Inspect hosted B0 results and resolve any observed candidate or fixture failures.
 
 ## First complete book
 
