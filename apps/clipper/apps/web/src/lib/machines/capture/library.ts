@@ -5,6 +5,9 @@ import {
 	type LibraryIndex
 } from '../../capture/library-index.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
+import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
+import type { EpubImportInput } from '../../epub/import-machine.js'
+import type { EpubImportOutcome, EpubImportResult } from '../../epub/contracts.js'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
 import { publicationCleanupMachine } from '../../annotations/publication-cleanup.js'
 import { annotationsMachine, selectAnnotations } from '../../annotations/machine.js'
@@ -70,6 +73,9 @@ type LibraryInput = LibraryCapability & {
 	reportDisposalFailure?: (error: unknown) => void
 }
 type Context = {
+	epubRequest: EpubImportInput | undefined
+	epubGeneration: number
+	epubResult: EpubImportResult | undefined
 	fakeDataRef: FakeDataRef | undefined
 	organizationRef: SaveRef | undefined
 	organizationRequest: OrganizationRequest | undefined
@@ -128,6 +134,7 @@ function organizationStatuses(context: Context, documentId: string) {
 		.map(([operationId]) => context.sync[operationId])
 }
 const actors = {
+	epubImport: createOwnedOperation<EpubImportInput, EpubImportOutcome, { type: 'SHUTDOWN' }>(),
 	annotations: annotationsMachine,
 	publicationCleanup: publicationCleanupMachine,
 	readerExperience: readerExperienceMachine,
@@ -175,6 +182,8 @@ export const libraryMachine = setup({
 	schemas: {
 		context: types<Context>(),
 		events: {
+			IMPORT_EPUB: types<EventPayload<Event, 'IMPORT_EPUB'>>(),
+			CANCEL_IMPORT: types<EventPayload<Event, 'CANCEL_IMPORT'>>(),
 			ANNOTATION: types<EventPayload<Event, 'ANNOTATION'>>(),
 			WRITE_DONE: types<{ actorId: string; output: ArticleSaveResult | FakeDataOutcome }>(),
 			WRITE_ERROR: types<{ actorId: string; error: unknown }>(),
@@ -214,6 +223,7 @@ export const libraryMachine = setup({
 		meta: types<Meta>(),
 		tags: types<string>(),
 		children: {
+			epubImport: types<import('xstate').ActorRefFrom<(typeof actors)['epubImport']>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
 			publicationCleanup: types<import('xstate').ActorRefFrom<typeof publicationCleanupMachine>>(),
 			readerExperience: types<import('xstate').ActorRefFrom<(typeof actors)['readerExperience']>>(),
@@ -283,6 +293,9 @@ export const libraryMachine = setup({
 	initial: 'running',
 	context: ({ input }) => ({
 		capability: input,
+		epubRequest: undefined,
+		epubGeneration: 0,
+		epubResult: undefined,
 		fakeDataRef: undefined,
 		organizationRef: undefined,
 		organizationRequest: undefined,
@@ -336,6 +349,7 @@ export const libraryMachine = setup({
 							matchesState({ running: { readerLifecycle: 'failed' } }, args.value)) &&
 						!matchesState({ running: { capture: 'saving' } }, args.value) &&
 						!matchesState({ running: { organization: 'writing' } }, args.value) &&
+						!matchesState({ running: { epubImport: 'importing' } }, args.value) &&
 						(matchesState({ running: { workerLifecycle: 'closed' } }, args.value) ||
 							matchesState({ running: { workerLifecycle: { failed: 'closed' } } }, args.value))
 					)
@@ -709,6 +723,98 @@ export const libraryMachine = setup({
 							}
 						},
 						closed: {}
+					}
+				},
+				epubImport: {
+					initial: 'idle',
+					on: {
+						IMPORT_EPUB: ({ context, event, value }) => {
+							if (
+								!matchesState({ running: { control: 'active' } }, value) ||
+								matchesState({ running: { epubImport: 'importing' } }, value) ||
+								matchesState({ running: { epubImport: 'unknown' } }, value) ||
+								!context.capability?.isCurrent() ||
+								!context.capability.spawnEpubImport ||
+								context.epubGeneration >= Number.MAX_SAFE_INTEGER
+							)
+								return
+							const generation = context.epubGeneration + 1
+							return {
+								target: '.importing',
+								context: {
+									epubGeneration: generation,
+									epubRequest: { operationId: event.operationId, file: event.file, generation },
+									epubResult: undefined
+								}
+							}
+						}
+					},
+					states: {
+						idle: {},
+						importing: {
+							initial: 'active',
+							invoke: {
+								id: 'epubImport',
+								src: 'epubImport',
+								input: ({ context }: { context: Context }) => ({
+									operationId: required(context.epubRequest).operationId,
+									input: required(context.epubRequest),
+									spawn: required(required(context.capability).spawnEpubImport)
+								}),
+								onDone: (args, enq) => {
+									const { context, event, value } = args
+									const result: EpubImportResult =
+										event.output.kind === 'completed'
+											? event.output.output.result
+											: { kind: 'unknown', operationId: required(context.epubRequest).operationId }
+									const visible =
+										matchesState({ running: { control: 'active' } }, value) &&
+										context.capability?.isCurrent()
+									if (
+										visible &&
+										event.output.kind === 'completed' &&
+										event.output.output.receipts.length
+									) {
+										enq.sendTo('receipts', {
+											type: 'WATCH',
+											id: result.operationId,
+											receipts: event.output.output.receipts
+										})
+									}
+									return {
+										target: result.kind === 'unknown' ? 'unknown' : 'idle',
+										context: { epubRequest: undefined, epubResult: visible ? result : undefined }
+									}
+								},
+								onError: ({ context }: { context: Context }) => ({
+									target: 'unknown',
+									context: {
+										epubRequest: undefined,
+										epubResult: {
+											kind: 'unknown',
+											operationId: required(context.epubRequest).operationId
+										}
+									}
+								})
+							},
+							states: {
+								active: {
+									on: {
+										CANCEL_IMPORT: ({ context, event }, enq) => {
+											if (event.operationId !== context.epubRequest?.operationId) return
+											enq.sendTo('epubImport', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+											return { target: 'draining' }
+										},
+										SHUTDOWN: (_, enq) => {
+											enq.sendTo('epubImport', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+											return { target: 'draining' }
+										}
+									}
+								},
+								draining: {}
+							}
+						},
+						unknown: {}
 					}
 				},
 				organization: {
@@ -1416,6 +1522,8 @@ export const libraryMachine = setup({
 				return {
 					context: {
 						capability: undefined,
+						epubRequest: undefined,
+						epubResult: undefined,
 						fakeDataRef: undefined,
 						organizationRef: undefined,
 						organizationRequest: undefined,
@@ -1590,6 +1698,16 @@ export function selectLibraryView(
 	const total = membership?.ids.length ?? 0
 
 	return {
+		epubImport: visible
+			? {
+					operationId: c.epubRequest?.operationId ?? c.epubResult?.operationId,
+					busy: snapshot.matches({ running: { epubImport: 'importing' } }),
+					canImport:
+						!!c.capability?.spawnEpubImport &&
+						snapshot.matches({ running: { epubImport: 'idle' } }),
+					result: c.epubResult
+				}
+			: undefined,
 		imageViews: visible ? (snapshot?.children.images?.getSnapshot().context.views ?? {}) : {},
 		readerExperience,
 		annotations: selectAnnotations(

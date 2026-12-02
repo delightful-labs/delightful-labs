@@ -29,6 +29,17 @@ validation, preparation and native writes in their owning Workers.
 
 ### B3 implementation review
 
+The user approved this implementation and its tests on 2026-12-02. The library
+owns a single invoked import operation; its generation increases on admission.
+The parser uses DLF's browser job owner, with a 45-second host deadline and
+termination acknowledgement before completion. Hash/read/preparation results
+are checked against withdrawal and the captured library binding before advancing.
+Storage and ordinary organization children use DLF's owned-operation controller:
+withdrawal forwards SHUTDOWN and keeps the invocation alive until settlement.
+Unknown settlement prevents another import in that library owner. The terminal
+projection carries operation identity and an available Document ID for B4; B3
+does not navigate or introduce product messages.
+
 After B2, add one library-owned finite import operation to the existing Worker
 protocol. This batch wires the Blob command, canonical exact-file lookup, the
 qualified parser child, native storage and ordinary Trash restoration. It does

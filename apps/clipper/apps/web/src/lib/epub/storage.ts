@@ -3,6 +3,23 @@ import { lowercaseUuidSchema } from '../validation/values.js'
 import { scopedId } from '../capture/scoped-id.js'
 import { archiveHashSchema } from './schema.js'
 
+/** The lookup and selected storage batch share the already-qualified ID namespace. */
+export async function identifyEpubArchive(library: string, archive: Uint8Array<ArrayBuffer>) {
+	const libraryId = lowercaseUuidSchema.parse(library)
+	if (!archive.byteLength || archive.byteLength > defaultLimits.archiveBytes)
+		throw new Error('Invalid original archive')
+	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', archive))
+	const archiveHash = archiveHashSchema.parse(
+		[...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+	)
+	const [documentId, epubId] = await Promise.all([
+		scopedId(['clipper.epub.document.1', libraryId, archiveHash, '']),
+		scopedId(['clipper.epub.book.1', libraryId, archiveHash, ''])
+	])
+	return { libraryId, archiveHash, documentId, epubId, sourceBytes: archive.byteLength }
+}
+export type EpubArchiveIdentity = Awaited<ReturnType<typeof identifyEpubArchive>>
+
 /** Selected CPU preparation; no database handles or mutations. */
 export async function prepareEpubStorage(
 	library: string,
@@ -44,10 +61,7 @@ export async function prepareEpubStorage(
 		prepared.resources.some((resource) => resource.bytes.byteLength > defaultLimits.resourceBytes)
 	)
 		throw new Error('Invalid prepared resource')
-	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', archive))
-	const archiveHash = archiveHashSchema.parse(
-		[...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-	)
+	const { archiveHash } = await identifyEpubArchive(libraryId, archive)
 	const identity = (kind: string, path = '') =>
 		scopedId([`clipper.epub.${kind}.1`, libraryId, archiveHash, path])
 	const [documentId, epubId, operationId, archiveId, chapters, assets] = await Promise.all([

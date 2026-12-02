@@ -3,7 +3,7 @@
 		"target": "ES2023",
 		"module": "ESNext",
 		"moduleResolution": "Bundler",
-		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
 		"types": [],
 		"strict": true,
 		"noUncheckedIndexedAccess": true,
@@ -11,5 +11,9 @@
 		"skipLibCheck": true,
 		"noEmit": true
 	},
-	"include": ["host.ts", "../../apps/web/src/lib/runtime/worker/epub-parser-worker.ts"]
+	"include": [
+		"host.ts",
+		"../../apps/web/tests/epub-storage/transport.worker.ts",
+		"../../apps/web/src/lib/runtime/worker/epub-parser-worker.ts"
+	]
 }

@@ -2,7 +2,8 @@
 	"extends": "../../tsconfig.json",
 	"compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
 	"include": [
-		"tests/epub-storage/**/*.ts",
+		"tests/epub-storage/*.test.ts",
+		"src/lib/epub/import-machine.ts",
 		"src/lib/backend/jazz/schema.ts",
 		"src/lib/backend/jazz/permissions.ts",
 		"src/vite-env.d.ts",

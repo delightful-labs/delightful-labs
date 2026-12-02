@@ -197,6 +197,34 @@ try {
 			await page.goto(`http://127.0.0.1:${address.port}/`)
 			await page.waitForFunction(() => typeof window.prepareEpub === 'function')
 			report.browsers[browserName] = []
+			for (const scenario of ['prepared', 'invalid', 'cancel']) {
+				const bytes = scenario === 'invalid' ? [1, 2, 3] : [...cases[0].bytes]
+				const result = await page.evaluate(
+					({ bytes, cancel }) => window.superviseEpub(bytes, cancel),
+					{ bytes, cancel: scenario === 'cancel' }
+				)
+				assert.equal(result.windowPresent, false)
+				if (scenario === 'prepared') {
+					assert.equal(result.result.kind, 'failed')
+					assert.equal(result.result.code, 'storageFailed')
+					assert.equal(result.staged.chapters, 2)
+					assert.equal(result.staged.bytes, bytes.length)
+					assert.equal(
+						result.staged.archiveHash,
+						createHash('sha256').update(new Uint8Array(bytes)).digest('hex')
+					)
+				} else {
+					assert.equal(result.result.kind, scenario === 'cancel' ? 'cancelled' : 'failed')
+					assert.equal(result.staged, undefined)
+				}
+				const evidence = {
+					fixture: `import-owner-${scenario}`,
+					passed: true,
+					kind: result.result.kind
+				}
+				report.browsers[browserName].push(evidence)
+				emit('result', { browser: browserName, ...evidence })
+			}
 			for (const entry of cases) {
 				try {
 					const result = await page.evaluate(
@@ -277,7 +305,7 @@ try {
 	assert.deepEqual(failures, [], 'EPUB package/browser qualification failures')
 	emit('complete', {
 		passed: true,
-		scenarios: cases.length,
+		scenarios: cases.length + 3,
 		browsers: Object.keys(report.browsers)
 	})
 } finally {

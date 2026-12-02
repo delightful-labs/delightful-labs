@@ -7,6 +7,7 @@ import {
 declare global {
 	interface Window {
 		prepareEpub: typeof prepareEpub
+		superviseEpub: typeof superviseEpub
 	}
 }
 
@@ -99,3 +100,32 @@ async function prepareEpub(
 }
 
 window.prepareEpub = prepareEpub
+
+async function superviseEpub(bytes: number[], cancel: boolean) {
+	const worker = new Worker(
+		new URL('../../apps/web/tests/epub-storage/transport.worker.ts', import.meta.url),
+		{ type: 'module' }
+	)
+	try {
+		return await new Promise<unknown>((resolve, reject) => {
+			const timer = setTimeout(() => reject(new Error('Import fixture deadline')), 60000)
+			worker.onerror = () => {
+				clearTimeout(timer)
+				reject(new Error('Import Worker failed'))
+			}
+			worker.onmessage = ({ data }: MessageEvent<{ type: string }>) => {
+				if (data.type === 'PARSER_STARTED') {
+					if (cancel) worker.postMessage('CANCEL')
+					return
+				}
+				clearTimeout(timer)
+				if (data.type === 'DONE') resolve(data)
+				else reject(new Error('Import owner failed'))
+			}
+			worker.postMessage(new Blob([new Uint8Array(bytes)]))
+		})
+	} finally {
+		worker.terminate()
+	}
+}
+window.superviseEpub = superviseEpub

@@ -2,6 +2,7 @@ import { ReadTier, type Db, type Transaction } from 'jazz-tools'
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import { createEpubStorageDomain } from '../../machines/storage/epub-domain.js'
 import type { EpubStorageDraft } from '../../epub/storage.js'
+import type { EpubArchiveIdentity } from '../../epub/storage.js'
 import { epubChapterSchema, epubResourceSchema } from '../../epub/schema.js'
 import { assetSchema } from '../../capture/article-schema.js'
 import { app } from './jazz.generated.js'
@@ -87,6 +88,52 @@ export function createEpubRecords(
 	)
 	return {
 		stage,
+		lookup: async (identity: EpubArchiveIdentity) => {
+			if (identity.libraryId !== libraryId) throw new Error('EPUB library mismatch')
+			const [row, chapters, book] = await Promise.all([
+				db.one(documentsQuery.where({ id: identity.documentId, libraryId }), {
+					tier: ReadTier.LocalFirst
+				}),
+				db.all(app.epubChapters.where({ epubId: identity.epubId, libraryId }), {
+					tier: ReadTier.LocalFirst
+				}),
+				db.one(
+					app.epubs
+						.where({ id: identity.epubId, libraryId })
+						.include({ archive: true })
+						.requireIncludes(),
+					{ tier: ReadTier.LocalFirst }
+				)
+			])
+			if (!row) return null
+			const document = documentRecord(row, libraryId)
+			if (
+				document.epub?.id !== identity.epubId ||
+				document.epub.archiveHash !== identity.archiveHash ||
+				document.epub.sourceBytes !== identity.sourceBytes
+			)
+				throw new Error('Invalid exact EPUB relationship')
+			const retained = assetSchema.parse(book?.archive)
+			const spine = document.epub.spine
+			const available = chapters
+				.map((chapter) => epubChapterSchema.parse(chapter))
+				.sort((a, b) => a.index - b.index)
+			if (
+				retained.libraryId !== libraryId ||
+				retained.mediaType !== 'application/epub+zip' ||
+				retained.payload.byteLength !== identity.sourceBytes ||
+				available.length !== spine.length ||
+				available.some(
+					(chapter, index) =>
+						chapter.path !== spine[index]?.path ||
+						chapter.index !== index ||
+						chapter.linear !== spine[index]?.linear ||
+						chapter.preparationVersion !== document.epub?.preparationVersion
+				)
+			)
+				throw new Error('Incomplete exact EPUB')
+			return document
+		},
 		chapters: async (epubId: string) => {
 			const rows = await db.all(app.epubChapters.where({ libraryId, epubId }), {
 				tier: ReadTier.LocalFirst
