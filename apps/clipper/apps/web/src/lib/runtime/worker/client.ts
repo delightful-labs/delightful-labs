@@ -302,8 +302,15 @@ export function openApplicationClient(input: Input) {
 				client,
 				update: (next: LibraryRender) => {
 					const reader = next.readerRevision === view.readerRevision ? view.reader : next.reader
+					const bookReader =
+						next.bookRevision === view.bookRevision &&
+						next.bookReader.kind === 'available' &&
+						view.bookReader.kind === 'available'
+							? { ...next.bookReader, content: view.bookReader.content }
+							: next.bookReader
 					view = {
 						...next,
+						bookReader,
 						reader:
 							reader?.kind === 'available'
 								? { ...reader, progress: readingProgressSchema.parse(next.readerProgress) }

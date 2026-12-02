@@ -1,0 +1,144 @@
+import { test } from './seed-fixture.js'
+import { expect } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { startLocalJazzServer } from './browser-core.js'
+import { app } from '../src/lib/backend/jazz/jazz.generated.js'
+import permissions from '../src/lib/backend/jazz/jazz.permissions.json' with { type: 'json' }
+import { readingControls, closeReadingControls } from './reader-ui.js'
+
+declare global {
+	interface Window {
+		bookUrlEvidence: { created: string[]; revoked: string[] }
+	}
+}
+let authority: Awaited<ReturnType<typeof startLocalJazzServer>> | undefined
+let directory: string | undefined
+let archive: number[] = []
+test.beforeAll(async () => {
+	const response = await fetch(
+		'https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/test/fixtures/alice.epub'
+	)
+	if (!response.ok) throw new Error('Pinned book fixture download failed')
+	const bytes = new Uint8Array(await response.arrayBuffer())
+	expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+		'deeca92b3705f7a23dad92f2d59d37369450a4336d7931aa5a28d5641f5f4f3c'
+	)
+	archive = [...bytes]
+	directory = await mkdtemp(join(tmpdir(), 'clipper-book-reader-browser-'))
+	authority = await startLocalJazzServer({
+		appId: '2db98ae3-fcf1-41e8-b7d3-9818496bde60',
+		host: '127.0.0.1',
+		port: 5181,
+		dataDir: directory,
+		schema: app,
+		permissions
+	})
+})
+test.afterAll(async () => {
+	await authority?.stop()
+	if (directory) await rm(directory, { recursive: true, force: true })
+})
+
+test('imports a real book through Workers and reads chapters, images, contents and preferences on its document route', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const created: string[] = [],
+			revoked: string[] = []
+		window.bookUrlEvidence = { created, revoked }
+		const create = URL.createObjectURL.bind(URL),
+			revoke = URL.revokeObjectURL.bind(URL)
+		URL.createObjectURL = (object) => {
+			const url = create(object)
+			if (object instanceof Blob && object.type.startsWith('image/')) created.push(url)
+			return url
+		}
+		URL.revokeObjectURL = (url) => {
+			revoked.push(url)
+			revoke(url)
+		}
+	})
+	await page.goto('/')
+	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	const id = await page.evaluate(async (bytes) => {
+		const path = '/tests/book-reader-driver.ts'
+		const driver: typeof import('./book-reader-driver.js') = await import(/* @vite-ignore */ path)
+		return driver.importBook(bytes)
+	}, archive)
+	const title = "Alice's Adventures in Wonderland"
+	await page.getByRole('link', { name: title, exact: true }).click()
+	await expect(page).toHaveURL(new RegExp(`/books/${id}$`))
+	await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+	const image = page.getByRole('article').locator('img').first()
+	await image.scrollIntoViewIfNeeded()
+	await expect
+		.poll(() =>
+			image.evaluate(
+				(image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0
+			)
+		)
+		.toBe(true)
+	const originalUrls = await page.evaluate(() => [...window.bookUrlEvidence.created])
+	expect(originalUrls.length).toBeGreaterThan(0)
+	await page.getByRole('link', { name: 'Next chapter', exact: true }).click()
+	await expect(page).toHaveURL(new RegExp(`/books/${id}\\?chapter=OPS%2Fchapter_001.xhtml$`))
+	await expect
+		.poll(() =>
+			page.evaluate(
+				(urls) => urls.every((url) => window.bookUrlEvidence.revoked.includes(url)),
+				originalUrls
+			)
+		)
+		.toBe(true)
+	await page.goto(`/books/${id}?chapter=OPS%2Ftoc.xhtml`)
+	await page.getByRole('article').locator('a[href*="chapter_001.xhtml"]').first().click()
+	await expect(
+		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+	).toBeVisible()
+	await page.goto(`/books/${id}?chapter=OPS%2Fchapter_001.xhtml#pgepubid00004`)
+	await expect(
+		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+	).toBeFocused()
+	const controls = await readingControls(page)
+	await controls.getByLabel('Font family', { exact: true }).selectOption('sans')
+	await controls.getByRole('slider', { name: 'Font size', exact: true }).press('End')
+	await controls.getByText('Table of contents', { exact: true }).click()
+	await controls.getByRole('link', { name: 'The Pool Of Tears', exact: true }).click()
+	await expect(page.getByRole('heading', { name: 'The Pool Of Tears', exact: true })).toBeVisible()
+	await page.getByRole('link', { name: 'Previous chapter', exact: true }).click()
+	await expect(
+		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+	).toBeVisible()
+	await page.reload()
+	const reopened = await readingControls(page)
+	await expect(reopened.getByLabel('Font family', { exact: true })).toHaveValue('sans')
+	await expect(reopened.getByRole('slider', { name: 'Font size', exact: true })).toHaveValue('32')
+	await closeReadingControls(page)
+	const repeated = await page.evaluate(async (bytes) => {
+		const path = '/tests/book-reader-driver.ts'
+		const driver: typeof import('./book-reader-driver.js') = await import(/* @vite-ignore */ path)
+		return driver.importBook(bytes)
+	}, archive)
+	expect(repeated).toBe(id)
+	await page.setViewportSize({ width: 390, height: 844 })
+	const mobile = await readingControls(page)
+	await mobile.getByText('Table of contents', { exact: true }).click()
+	const titlePage = mobile.getByRole('link', { name: 'Title Page', exact: true })
+	await titlePage.focus()
+	await titlePage.press('Enter')
+	await expect(page).toHaveURL(new RegExp(`/books/${id}\\?chapter=OPS%2Ftitlepage.xhtml$`))
+	await expect(page.getByRole('button', { name: 'Reading controls', exact: true })).toHaveAttribute(
+		'aria-expanded',
+		'false'
+	)
+	await readingControls(page)
+	await page.getByRole('link', { name: 'Open library', exact: true }).click()
+	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(1)
+	await page.goto(`/books/${id}?chapter=..%2Fescape.xhtml`)
+	await expect(page.getByText('book unavailable', { exact: true })).toBeVisible()
+	await page.goto('/')
+	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(1)
+})

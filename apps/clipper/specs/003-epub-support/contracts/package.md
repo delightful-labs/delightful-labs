@@ -65,6 +65,15 @@ EPUB.js 0.3.93, zip.js 2.25.1, xmldom 0.9.12 and HAST dependencies. Clipper's
 one-operation parser Worker is the first consumer. No EPUB.js renderer, native
 storage or account identity is included in the package.
 
+B4 adds `delightful-epub/prepared`, a small prepared-profile inspection export.
+`preparedChapterResourcePaths(html)` uses the already-approved HTML parser and
+canonical path/size schemas to return unique referenced image paths. It does not
+load the EPUB engine, open archives or create URLs. Clipper reads only those
+resources for the admitted chapter; its DOM lease owns live resource URLs.
+The B4 packed-consumer fixture executes this subpath from the installed tarball;
+native reader tests and the production application Worker also exercise it with
+real prepared books. See [B4 reader qualification](worker.md#b4-qualification--2026-12-02).
+
 `structural-1` is the initial fixed preparation profile: semantic body markup,
 no publisher CSS/fonts, SVG/MathML, forms or executable content; PNG/JPEG/GIF/WebP
 resources are emitted as admitted byte payloads, with no live source URLs in HTML.

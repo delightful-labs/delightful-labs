@@ -48,6 +48,7 @@ export function createLibraryCapability(
 		failure: (spawn, input) => spawn(records.articles.failure, { input })
 	})
 	return {
+		bookReader: records.bookReader,
 		spawnEpubImport: (spawn, input) => spawn(epubImport, { input }),
 		reader: records.reader.capability,
 		publicationCleanup: records.publicationCleanup,

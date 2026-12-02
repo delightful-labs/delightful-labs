@@ -4,6 +4,7 @@ import ReaderHost from './fixtures/ReaderHost.svelte'
 import type { LibraryClient } from '../runtime/worker/client.js'
 import type { LibraryRender } from '../runtime/worker/views.js'
 import { selectLibraryView } from '../machines/capture/library.js'
+import { selectBookReaderView } from '../epub/reader-machine.js'
 import { selectTagFormView } from '../machines/capture/tag-form.js'
 
 const cleanups: (() => void | Promise<void>)[] = []
@@ -64,6 +65,8 @@ function fixture() {
 	const id = crypto.randomUUID()
 	const initialView = selectLibraryView(undefined)
 	let current: LibraryRender = {
+		bookReader: selectBookReaderView(undefined),
+		bookRevision: '',
 		scope: crypto.randomUUID(),
 		accountScope: crypto.randomUUID(),
 		rows: [],

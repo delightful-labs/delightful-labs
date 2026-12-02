@@ -4,6 +4,7 @@ import { organizationRequestSchema, libraryViews } from '../../capture/organizat
 import { uuidSchema } from '../../validation/values.js'
 import { readerPreferenceChangeSchema } from '../../reader/schema.js'
 import { epubImportRequestSchema } from '../../epub/contracts.js'
+import { bookRequestSchema } from '../../epub/reader-contracts.js'
 function identified<T extends string>(type: T) {
 	return z.object({ type: z.literal(type), id: uuidSchema })
 }
@@ -11,6 +12,8 @@ function simple<T extends string>(type: T) {
 	return z.object({ type: z.literal(type) })
 }
 export const libraryIntentSchema = z.discriminatedUnion('type', [
+	bookRequestSchema.extend({ type: z.literal('OPEN_BOOK') }),
+	z.object({ type: z.literal('CLOSE_BOOK'), requestId: bookRequestSchema.shape.requestId }),
 	epubImportRequestSchema.extend({ type: z.literal('IMPORT_EPUB') }),
 	z.object({
 		type: z.literal('CANCEL_IMPORT'),

@@ -11,6 +11,7 @@ export type FakeDataRef = ActorInstance<
 >
 export type FakeDataSpawner = import('../machines/children.js').ChildSpawner
 export type LibraryCapability = {
+	bookReader?: import('../epub/reader-contracts.js').BookReaderCapability
 	spawnEpubImport?: (
 		spawn: SaveSpawner,
 		request: import('../epub/import-machine.js').EpubImportInput
@@ -33,6 +34,8 @@ export type LibraryCapability = {
 	worker: QueueOpen
 }
 export type LibraryEvent =
+	| ({ type: 'OPEN_BOOK' } & import('../epub/reader-contracts.js').BookTarget)
+	| { type: 'CLOSE_BOOK'; requestId: string }
 	| ({ type: 'IMPORT_EPUB' } & import('../epub/contracts.js').EpubImportRequest)
 	| { type: 'CANCEL_IMPORT'; operationId: string }
 	| { type: 'ANNOTATION'; command: import('../annotations/schema.js').AnnotationCommand }

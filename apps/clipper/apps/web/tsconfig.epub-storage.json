@@ -4,6 +4,8 @@
 	"include": [
 		"tests/epub-storage/*.test.ts",
 		"src/lib/epub/import-machine.ts",
+		"src/lib/epub/reader-machine.ts",
+		"src/lib/backend/jazz/epub-reader.ts",
 		"src/lib/backend/jazz/schema.ts",
 		"src/lib/backend/jazz/permissions.ts",
 		"src/vite-env.d.ts",

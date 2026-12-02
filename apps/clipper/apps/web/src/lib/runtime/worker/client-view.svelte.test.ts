@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
 import NativeView from './fixtures/NativeView.svelte'
 import { selectLibraryView } from '../../machines/capture/library.js'
+import { selectBookReaderView } from '../../epub/reader-machine.js'
 import { selectTagFormView } from '../../machines/capture/tag-form.js'
 import type { WorkflowMessage } from '../../contracts/feedback.js'
 import { openApplicationClient, type WorkerReply } from './client.js'
@@ -16,6 +17,8 @@ afterEach(async () => {
 
 function render(scope = crypto.randomUUID()): LibraryRender {
 	return {
+		bookReader: selectBookReaderView(undefined),
+		bookRevision: '',
 		scope,
 		accountScope: crypto.randomUUID(),
 		rows: [],

@@ -89,6 +89,13 @@ Trash restoration. All 45 browser cases, 26 storage/import/lifecycle tests, full
 web/service-worker types and 65 backend/collection regressions passed. The broader
 Clipper tooling/build, browser, Worker/offline and packaged extension suites also
 passed. See [B3's evidence and limits](contracts/worker.md#b3-qualification--2026-12-02).
+B4 implements and locally qualifies the dedicated book route with shared reader
+controls, bounded native chapter/resource reads, contents and internal/fragment
+navigation, image URL leases and persisted preferences. All 34 native tests,
+45 package/browser cases, the production real-book browser flow, nine article
+reader browser regressions, 991 unit tests and 35 component tests passed, alongside
+types, exports and the production build. See [B4's evidence and limits](contracts/worker.md#b4-qualification--2026-12-02).
+The file picker and B5/B6 remain open.
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -107,7 +114,7 @@ before B2 fixes the native schema.
   reporting availability only after local durability and preserving interrupted-write custody.
 - [x] Persist original content, chapters and resources with native permissions and
   an explicit local settlement outcome.
-- [ ] Open a book in the existing reader and navigate its chapters and contents.
+- [x] Open a book in the existing reader and navigate its chapters and contents.
 - [ ] Save and restore chapter-aware positions independent of visual layout.
 - [ ] Extend private annotation admission and storage to books without source URLs.
 - [ ] Restore chapter-bound highlights and edit book/highlight notes.

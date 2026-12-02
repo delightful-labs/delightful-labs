@@ -59,7 +59,12 @@ try {
 	await run('pnpm', ['install', '--prefer-offline', '--ignore-scripts'], { cwd: packed })
 	await writeFile(
 		join(packed, 'consumer.ts'),
-		'import { epubPreparationMachine, preparationOutcomeSchema, type EpubPreparationInput } from "delightful-epub"; const input: EpubPreparationInput = {file: new Blob()}; console.log(epubPreparationMachine.id, preparationOutcomeSchema.parse({kind:"failed",code:"invalidBook"}), input.file.size);'
+		`import { epubPreparationMachine, preparationOutcomeSchema, type EpubPreparationInput } from "delightful-epub";
+import { preparedChapterResourcePaths } from "delightful-epub/prepared";
+const input: EpubPreparationInput = {file: new Blob()};
+const paths = preparedChapterResourcePaths('<img data-epub-resource="OPS/pixel.png">');
+if (paths.length !== 1 || paths[0] !== 'OPS/pixel.png') throw new Error('Prepared export contract failed');
+console.log(epubPreparationMachine.id, preparationOutcomeSchema.parse({kind:"failed",code:"invalidBook"}), input.file.size);`
 	)
 	await run(
 		'pnpm',

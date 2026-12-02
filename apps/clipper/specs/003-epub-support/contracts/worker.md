@@ -123,6 +123,110 @@ operation cannot later navigate merely because a late result arrived.
 
 ## Chapter commands and projections
 
+### B4 reader implementation review
+
+The user's continuation after B3 starts the book-reader batch. Add one
+`/books/[id]` route, reusing the existing reader typography, settings drawer and
+account/library ownership. The picker remains a separate consumer batch; saved
+positions and private annotations remain B5. No new dependency or native schema
+change is planned. The user approved proceeding with reusable subject-based
+strings and reader tests on 2026-12-02, directing “Opening book” rather than
+“Opening saved book”.
+
+The existing library owns a book-reading child. OPEN_BOOK admits a Document ID
+and optional archive chapter path/fragment under its current binding. It also
+admits the route attachment's request UUID: CLOSE_BOOK must match that request,
+so a late old-route cleanup cannot close a newly opened chapter/book. The chart
+owns idle → reading Document → selecting a valid spine target → reading chapter →
+indexing prepared resource references → reading those resources → available or
+unavailable. Each new target increments a generation and withdraws the previous
+projection. Scope loss, CLOSE_BOOK and shutdown suppress stale completion. Reads
+are local-first and use the existing connection observation where available;
+missing content is not permission to create or repair a book. The chapter must
+match its parent, canonical spine entry and preparation version before rendering.
+
+Use a small package export backed by its existing HTML parser to inspect only
+prepared resource references. The selected native read stays constrained to this
+library/book and those paths. Project one chapter and its validated raster bytes,
+not the archive or every chapter. DOM insertion re-sanitizes persisted markup,
+namespaces IDs and rewrites admitted chapter links to explicit book URLs. The
+component's DOM lease owns image Blob URLs and revokes them on chapter replacement,
+route/account replacement and destruction. That lease carries the Document,
+chapter and generation; delayed callbacks cannot act on another lease.
+
+Contents and previous/next links use the admitted canonical spine. Query targets
+precede the default first linear chapter; fragment scrolling occurs only after
+the matching DOM lease is ready. Reader preferences keep their current owner.
+This batch does not attach the article measurement/annotation surface or write
+article-shaped positions for a chapter. It adds no progress display before B5.
+
+Approved reusable wording (i18next uses `{{subject}}` for interpolation):
+
+| Key | Wording | Use |
+| --- | --- | --- |
+| nouns.book_one / nouns.book_other | book / books | Subject and title fallback |
+| nouns.chapter_one / nouns.chapter_other | chapter / chapters | Navigation subject |
+| actions.opening_subject | Opening {{subject}} | Worker-selected loading feedback: Opening book |
+| status.unavailable_subject (existing) | {{subject}} unavailable | Worker-selected failed/missing-content feedback |
+| actions.previous_subject / actions.next_subject | Previous {{subject}} / Next {{subject}} | Native chapter links |
+| actions.manage_subject | Manage {{subject}} | Book row action-menu label |
+
+Reuse approved Table of contents, Reading controls, Show controls, library,
+theme/font preferences and retry labels. Existing article-specific status/title
+messages cannot describe a local book accurately.
+
+Qualify native chapter/resource scope and partial reads,
+generated target replacement/stale completion, direct book URLs, chapter/fragment
+links, image URL release, persisted preferences, keyboard navigation and article
+reader regressions. Complete cold-offline EPUB use remains B6.
+
+### B4 qualification — 2026-12-02
+
+The reader batch implements the reviewed contract above. Bounded chapter text is
+admitted at the command boundary so the reader can reject invalid archive-path
+syntax with the approved unavailable feedback before any native read. Canonical
+paths remain required for storage queries and available chapter payloads. Book
+URLs have a dependency-free helper; the existing article route validator retains
+its native Node import contract and the extension retains its bundler contract.
+The existing Vite dependency list now includes the public EPUB exports, avoiding
+a dependency-discovery reload during a live lazy parser operation.
+
+Local qualification passed on Node 24.22.2 / pnpm 10.28.0:
+
+- All 45 Chromium/Firefox/WebKit package and parser/import-boundary cases, plus
+  the independent installed-tarball consumer exercising `delightful-epub/prepared`.
+- All 34 native storage/import/reader tests across seven files. B4 adds reads of
+  Alice, Moby-Dick and Children's Literature, foreign-library refusal, missing
+  chapter/resource refusal, invalid-path refusal before native IO, and generated
+  attachment replacement, late completion, stale close and scope loss. The generated
+  campaign uses seed 61203, 100 runs and at most 16 commands with declared state,
+  event and transition coverage thresholds; it is not exhaustive scheduling proof.
+- A Chromium browser imports the pinned Alice archive through the production
+  application Worker, parser Worker and native storage, opens its library link,
+  decodes a retained raster, changes chapters, confirms old image URL release,
+  follows internal/fragment links, navigates contents/previous/next, retains font
+  preferences after reload, repeats the import without duplicating the Document,
+  navigates contents by keyboard at 390 × 844, and receives unavailable feedback
+  for an invalid explicit chapter target.
+- All nine existing article-reader browser regressions, including typography,
+  keyboard navigation, focus mode, progress, device settings and offline restart.
+- All 991 unit tests and 35 component tests, four native convergence tests, full
+  web/service-worker and extension types with zero Svelte errors/warnings,
+  format/lint, packed shared exports, production build, shared library builds,
+  workspace links and guidance checks.
+
+The ordinary browser suite discovers the new book-reader scenario. EPUB's focused
+CI job discovers the new native tests and executes the packed-consumer/corpus
+checks. Native test fixtures must be generated after running ordinary Playwright
+tests, whose output-directory cleanup removes prior `test-results` artifacts.
+
+This completes B4's read-only chapter route. The file picker, chapter-aware saved
+position, private highlights/notes and complete cold-offline EPUB user flow remain
+later batches. The browser import uses a test gesture host for the production
+command; it does not qualify a file-picker UI or B5/B6 behavior. The pending B2
+native schema migration is unchanged, and no deployment or public package release
+is part of this batch.
+
 | Command | Payload | Contract |
 | --- | --- | --- |
 | Open book | Document relationship and optional explicit chapter/fragment target | Admit a readable EPUB. Explicit targets precede saved resume. |
