@@ -46,7 +46,9 @@ export type ArticleSaveCapability = {
 	attach: ArticleStageOperation
 	content: ContentOperation
 }
+export type LibraryDocument = Document & { createdAt: Date; failure: string | null }
 export type LibraryArticle = Pick<Document, 'id' | 'readingProgress'> & {
+	contentKind?: 'article' | 'epub'
 	excerpt?: string
 	trashed?: boolean
 	tags?: import('../capture/tags.js').Tag[]

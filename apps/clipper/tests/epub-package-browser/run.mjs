@@ -163,7 +163,7 @@ try {
 		}
 		report.sources.push(evidence)
 		emit('source', evidence)
-		cases.push({ name, bytes, expected: 'prepared' })
+		cases.push({ name, bytes, expected: 'prepared', corpus: true })
 	}
 	server = createServer(async (request, response) => {
 		try {
@@ -200,9 +200,21 @@ try {
 			for (const entry of cases) {
 				try {
 					const result = await page.evaluate(
-						({ bytes, limits, cancel }) => window.prepareEpub(bytes, limits, cancel),
-						{ bytes: [...entry.bytes], limits: entry.limits, cancel: entry.cancel }
+						({ bytes, limits, cancel, transport }) =>
+							window.prepareEpub(bytes, limits, cancel, transport),
+						{
+							bytes: [...entry.bytes],
+							limits: entry.limits,
+							cancel: entry.cancel,
+							transport: entry.corpus === true && browserName === 'chromium'
+						}
 					)
+					if (result.transported) {
+						const corpus = join(artifacts, 'books')
+						await mkdir(corpus, { recursive: true })
+						await writeFile(join(corpus, `${entry.name}.json`), JSON.stringify(result.transported))
+						await writeFile(join(corpus, `${entry.name}.epub`), entry.bytes)
+					}
 					assert.equal(result.kind, entry.expected)
 					if (entry.code) assert.equal(result.code, entry.code)
 					if (result.kind === 'prepared') {

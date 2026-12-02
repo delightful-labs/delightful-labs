@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "a942dca909d5fc7f23683badcf9785538db0f785bc93706b84a9100a16582a92"
+    "sha256": "cf49a3f86e729a43a71f04c1e7495fe09077337aae5dfdc53b2700476966407a"
   },
   "tables": {
     "articleImages": {
@@ -154,6 +154,47 @@
       },
       "delete": "false"
     },
+    "epubChapters": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": {
+        "allOf": [
+          "exists libraries(id = this.libraryId, ownerId = session.user)",
+          "exists epubs(id = this.epubId, libraryId = this.libraryId)",
+          "index >= 0",
+          "index <= 4999"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "epubResources": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": {
+        "allOf": [
+          "exists libraries(id = this.libraryId, ownerId = session.user)",
+          "exists epubs(id = this.epubId, libraryId = this.libraryId)",
+          "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = this.mediaType)",
+          "byteLength >= 0",
+          "byteLength <= 20971520"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "epubs": {
+      "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
+      "insert": {
+        "allOf": [
+          "exists libraries(id = this.libraryId, ownerId = session.user)",
+          "exists storageOperations(id = this.operationId, libraryId = this.libraryId)",
+          "exists assets(id = this.archiveId, libraryId = this.libraryId, mediaType = 'application/epub+zip')",
+          "sourceBytes >= 1",
+          "sourceBytes <= 52428800"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
     "highlightAnchors": {
       "read": "exists highlights(id = this.highlightId, libraryId = session.user)",
       "insert": "exists highlights(id = this.highlightId, libraryId = session.user)",
@@ -224,8 +265,23 @@
           "readingProgress <= 1.0",
           {
             "anyOf": [
-              "attachmentId = null",
-              "exists articles(id = this.attachmentId, libraryId = this.libraryId)"
+              {
+                "allOf": [
+                  "epubId = null",
+                  {
+                    "anyOf": [
+                      "attachmentId = null",
+                      "exists articles(id = this.attachmentId, libraryId = this.libraryId)"
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  "attachmentId = null",
+                  "exists epubs(id = this.epubId, libraryId = this.libraryId)"
+                ]
+              }
             ]
           }
         ]
@@ -239,8 +295,23 @@
             "readingProgress <= 1.0",
             {
               "anyOf": [
-                "attachmentId = null",
-                "exists articles(id = this.attachmentId, libraryId = this.libraryId)"
+                {
+                  "allOf": [
+                    "epubId = null",
+                    {
+                      "anyOf": [
+                        "attachmentId = null",
+                        "exists articles(id = this.attachmentId, libraryId = this.libraryId)"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    "attachmentId = null",
+                    "exists epubs(id = this.epubId, libraryId = this.libraryId)"
+                  ]
+                }
               ]
             }
           ]

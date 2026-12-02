@@ -11,10 +11,12 @@ export const documentsQuery = app.libraryDocuments
 		'favorite',
 		'trashed',
 		'attachmentId',
+		'epubId',
 		'$createdAt'
 	)
 	.include({
 		library: true,
+		epub: true,
 		attachment: { site: { favicon: true } },
 		captures: true
 	})

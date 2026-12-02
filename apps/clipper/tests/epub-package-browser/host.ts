@@ -10,7 +10,12 @@ declare global {
 	}
 }
 
-async function prepareEpub(bytes: number[], limits?: EpubParserRequest['limits'], cancel = false) {
+async function prepareEpub(
+	bytes: number[],
+	limits?: EpubParserRequest['limits'],
+	cancel = false,
+	transport = false
+) {
 	const worker = new Worker(
 		new URL('../../apps/web/src/lib/runtime/worker/epub-parser-worker.ts', import.meta.url),
 		{ type: 'module' }
@@ -68,6 +73,17 @@ async function prepareEpub(bytes: number[], limits?: EpubParserRequest['limits']
 		})
 		return {
 			kind: admitted.outcome.kind,
+			...(transport
+				? {
+						transported: {
+							...book,
+							resources: book.resources.map((resource) => ({
+								...resource,
+								bytes: [...resource.bytes]
+							}))
+						}
+					}
+				: {}),
 			metadata: book.publication.metadata,
 			navigation: book.publication.navigation,
 			chapters,

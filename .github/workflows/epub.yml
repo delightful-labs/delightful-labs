@@ -60,6 +60,8 @@ jobs:
       - run: pnpm --filter @delightful-clipper/web prepare
       - run: pnpm --filter @delightful-clipper/web exec tsc --project ../../tests/epub-package-browser/tsconfig.json
       - run: node apps/clipper/tests/epub-package-browser/run.mjs
+      - run: pnpm --filter @delightful-clipper/web exec tsc --project tsconfig.epub-storage.json
+      - run: pnpm --dir apps/clipper exec vitest run --config apps/web/vitest.epub-storage.config.ts
       - name: Preserve EPUB qualification evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

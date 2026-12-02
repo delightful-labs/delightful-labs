@@ -40,12 +40,18 @@ const ownedDocument = (libraryId: s.Uuid, documentId: s.Uuid) =>
 const ownedHighlight = (highlightId: s.Uuid) =>
 	exists.highlights({ id: highlightId, libraryId: session.user })
 
-const validLibraryDocument = (libraryId: s.Uuid, attachmentId: s.Uuid) =>
+const validLibraryDocument = (libraryId: s.Uuid, attachmentId: s.Uuid, epubId: s.Uuid) =>
 	allOf(
 		isMyLibrary(libraryId),
 		{ readingProgress: gte(0) },
 		{ readingProgress: lte(1) },
-		anyOf({ attachmentId: null }, articleMatches(attachmentId, libraryId))
+		anyOf(
+			allOf(
+				{ epubId: null },
+				anyOf({ attachmentId: null }, articleMatches(attachmentId, libraryId))
+			),
+			allOf({ attachmentId: null }, exists.epubs({ id: epubId, libraryId }))
+		)
 	)
 
 const validNoteParent = (libraryId: s.Uuid, documentId: s.Uuid, highlightId: s.Uuid) =>
@@ -59,6 +65,52 @@ const validSite = (libraryId: s.Uuid, faviconId: s.Uuid) =>
 
 export const permissions = definePermissions({
 	...authPermissions,
+	epubs: {
+		read: (book) => isMyLibrary(book.libraryId),
+		insert: (book) =>
+			allOf(
+				isMyLibrary(book.libraryId),
+				storageOperationMatches(book.operationId, book.libraryId),
+				exists.assets({
+					id: book.archiveId,
+					libraryId: book.libraryId,
+					mediaType: 'application/epub+zip'
+				}),
+				{ sourceBytes: gte(1) },
+				{ sourceBytes: lte(50 * 1024 * 1024) }
+			),
+		update: false,
+		delete: false
+	},
+	epubChapters: {
+		read: (chapter) => isMyLibrary(chapter.libraryId),
+		insert: (chapter) =>
+			allOf(
+				isMyLibrary(chapter.libraryId),
+				exists.epubs({ id: chapter.epubId, libraryId: chapter.libraryId }),
+				{ index: gte(0) },
+				{ index: lte(4999) }
+			),
+		update: false,
+		delete: false
+	},
+	epubResources: {
+		read: (resource) => isMyLibrary(resource.libraryId),
+		insert: (resource) =>
+			allOf(
+				isMyLibrary(resource.libraryId),
+				exists.epubs({ id: resource.epubId, libraryId: resource.libraryId }),
+				exists.assets({
+					id: resource.assetId,
+					libraryId: resource.libraryId,
+					mediaType: resource.mediaType
+				}),
+				{ byteLength: gte(0) },
+				{ byteLength: lte(20 * 1024 * 1024) }
+			),
+		update: false,
+		delete: false
+	},
 	articleImages: {
 		read: (articleImage) => isMyLibrary(articleImage.libraryId),
 		insert: (articleImage) =>
@@ -139,10 +191,18 @@ export const permissions = definePermissions({
 	libraryDocuments: {
 		read: (libraryDocument) => isMyLibrary(libraryDocument.libraryId),
 		insert: (libraryDocument) =>
-			validLibraryDocument(libraryDocument.libraryId, libraryDocument.attachmentId),
+			validLibraryDocument(
+				libraryDocument.libraryId,
+				libraryDocument.attachmentId,
+				libraryDocument.epubId
+			),
 		updateIf: (libraryDocument) => isMyLibrary(libraryDocument.libraryId),
 		updateTo: (libraryDocument) =>
-			validLibraryDocument(libraryDocument.libraryId, libraryDocument.attachmentId),
+			validLibraryDocument(
+				libraryDocument.libraryId,
+				libraryDocument.attachmentId,
+				libraryDocument.epubId
+			),
 		delete: false
 	},
 	notes: {

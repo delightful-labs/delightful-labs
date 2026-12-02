@@ -18,7 +18,7 @@ import { createSaveArticleMachine } from '../../machines/storage/save-article.js
 import { articleSchema } from '../../capture/article-schema.js'
 import { articlesQuery } from './queries.js'
 import { prepareArticle, uuid } from '../../capture/articles.js'
-import { captureDocumentRecord } from './document-record.js'
+import { captureDocumentRecord, libraryDocumentRecord } from './document-record.js'
 import type { CaptureDocument, ArticleDraft, LibraryArticle } from '../../contracts/articles.js'
 
 import { app } from './jazz.generated.js'

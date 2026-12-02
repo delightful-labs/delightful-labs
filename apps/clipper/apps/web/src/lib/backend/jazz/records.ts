@@ -1,3 +1,4 @@
+import { createEpubRecords } from './epubs.js'
 import { createPublicationCleanupRecords } from './publication-cleanup.js'
 import { createAnnotationRecords } from './annotations.js'
 import { newDocumentValues } from './document-values.js'
@@ -146,6 +147,7 @@ export function createLibraryRecords(
 	}
 	return {
 		...records,
+		epubs: createEpubRecords(db, libraryId, isCurrent),
 		reader: createReaderRecords(db, libraryId, isCurrent),
 		annotations: createAnnotationRecords(db, libraryId, isCurrent),
 		publicationCleanup: createPublicationCleanupRecords(db, libraryId, isCurrent),

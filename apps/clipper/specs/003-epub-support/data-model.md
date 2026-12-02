@@ -6,6 +6,8 @@ is authoritative; these records describe the proposed storage design.
 
 ## B2 implementation review
 
+The user approved implementing and testing this batch on 2026-12-02.
+
 The next batch is native storage and its library projection, before any file-picker
 copy or book route. Add an optional named `epub` relationship to `libraryDocuments`,
 retaining the existing Article `attachment`. Admission and native permissions allow

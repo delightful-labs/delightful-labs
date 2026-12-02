@@ -1,3 +1,4 @@
+import { epubSchema } from '../epub/schema.js'
 import { z } from 'zod'
 import { resumePositionSchema, readingProgressSchema } from '../reader/schema.js'
 import { lowercaseUuidSchema, webUrlSchema } from '../validation/values.js'
@@ -19,9 +20,15 @@ export const documentFieldsSchema = z.object({
 	favorite: z.boolean(),
 	trashed: z.boolean(),
 	status: documentReadingStatusSchema,
-	attachment: articleSchema.nullable()
+	attachment: articleSchema.nullable(),
+	epub: epubSchema.nullable().default(null)
 })
-export const documentSchema = documentFieldsSchema.strict()
+export const documentSchema = documentFieldsSchema
+	.strict()
+	.refine(
+		(document) => document.attachment === null || document.epub === null,
+		'Exclusive content attachments'
+	)
 export type Document = z.infer<typeof documentSchema>
 
 /** All creation paths supply the same required initial user state. */

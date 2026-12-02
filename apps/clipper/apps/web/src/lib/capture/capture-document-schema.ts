@@ -9,5 +9,7 @@ const captureFields = {
 	failure: z.string().max(100).nullable(),
 	createdAt: z.date()
 }
-export const captureDocumentSchema = documentSchema.extend(captureFields)
+export const captureDocumentSchema = documentSchema
+	.safeExtend(captureFields)
+	.refine((document) => document.epub === null, 'Article capture required')
 export type CaptureDocument = z.infer<typeof captureDocumentSchema>
