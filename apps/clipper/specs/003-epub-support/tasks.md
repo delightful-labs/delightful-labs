@@ -15,6 +15,10 @@
 - [ ] Confirm remaining compatibility, content and import defaults.
 - [x] Complete ZIP/XML/HTML sanitization dependency recommendation with versions,
   license, supported Worker APIs and alternatives.
+- [ ] Complete comparative package qualification before adopting the provisional
+  shortlist: assess Storyteller and supported EPUB.js loading against custom EPUB
+  interpretation, plus archive and sanitization alternatives. Record Worker/corpus
+  evidence, bundle/dependency cost and current advisories; no final winner yet.
 - [ ] Define data relationships, chapter locators, Worker contracts, import
   statecharts, native settlement, cleanup and measurable resource limits.
 - [x] Draft records/relationship invariants and paging-independent locators in

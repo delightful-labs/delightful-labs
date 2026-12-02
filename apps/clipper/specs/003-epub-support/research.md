@@ -62,7 +62,13 @@ EPUB.js, Readium and foliate-js as evaluated alternatives; none is selected as a
 new renderer. The recommended ZIP/XML/HTML stack is below; native browser
 qualification and approval to add dependencies remain outstanding.
 
-## Recommended dependency set
+## Provisional dependency shortlist
+
+This shortlist is not a final package decision. The first research pass checked
+documented APIs, licenses, versions and the fit with Worker ownership, but did not
+run a comparative EPUB corpus, measure browser bundles/memory or exhaust supported
+full-parser integration paths. The expanded review below takes precedence over
+any earlier implication that the five-package set was already established as best.
 
 Versions and licenses checked with `pnpm view` on 2026-12-01. These are proposed
 exact pins, not installed dependencies or claims of browser qualification.
@@ -125,3 +131,79 @@ hosted scenarios. Adopt its immutable-only canonical ensure/native-default bound
 for B2 rather than a custom duplicate merger or timestamp reducer. This qualifies
 the isolated native mechanism, not browser execution or the complete production
 schema/permission design.
+
+## Expanded parser comparison
+
+The user's question about package selection prompted this deeper source review.
+No dependency installation is authorized by that question, and no candidate has
+been added to the application. Package count alone is not the decision criterion:
+the EPUB-specific code and transitive dependencies also matter.
+
+### Archive extraction
+
+| Candidate | Evidence relevant to Clipper | Assessment |
+| --- | --- | --- |
+| zip.js | Blob readers, Web Streams output and AbortSignal entry cancellation are documented. Supports indexed archive entries. | Strong provisional fit for bounded lazy resource extraction. Establish actual Worker bundle, allocation overhead and cancellation behavior before selection. |
+| fflate | Pure JavaScript, streaming ZIP extraction and asynchronous termination are documented. | A serious alternative, especially for small bundles. Compare entry lookup, actual output-byte enforcement and entry-name handling with zip.js. Do not assume zip.js is faster or smaller. |
+| JSZip | Its documentation states that async extraction materializes full results, with lower-level chunk/pause interfaces available. | Viable for bounded small inputs, but a less direct fit for our preferred Blob/streaming extraction boundary. This is not a claim that it cannot stream. |
+
+[fflate documentation](https://github.com/101arrowz/fflate/blob/master/README.md),
+[zip.js documentation](https://github.com/gildas-lormeau/zip.js/blob/master/README.md)
+and [JSZip limitations](https://github.com/Stuk/jszip/blob/main/documentation/limitations.md)
+support this comparison. zip.js publishes its own
+[benchmarks](https://github.com/gildas-lormeau/zip.js/blob/master/BENCHMARKS.md);
+those are maintainer-run Node workloads, not Clipper browser measurements.
+
+### XML and EPUB interpretation
+
+| Candidate | Benefit | Cost or remaining question |
+| --- | --- | --- |
+| saxes | Strict XML parsing with namespace support enabled explicitly; no automatic DTD entity acquisition. | SAX events leave OPF, NCX, metadata and navigation interpretation to Clipper. The library does not bound event payload sizes itself. |
+| fast-xml-parser | Convenient document-to-object API and browser support. | Evaluate namespace identity and preservation of order before adopting its object model for EPUB. Entity handling and numeric coercion need explicit configuration. |
+| @xmldom/xmldom | JavaScript XML DOM with namespace APIs; distinct from relying on the browser's Window-only DOMParser. | A whole XML tree rather than SAX events. Could reduce integration code with a full EPUB parser; not an HTML sanitizer. |
+| Storyteller EPUB library | Its publisher documents browser reading with MemoryAdapter and higher-level metadata/manifest/spine APIs. Also documents EPUB 2 upgrading. | A previously missed full-parser candidate. The documented upgrade examples use writable/filesystem operations, while browser MemoryAdapter is read-only. EPUB 2 handling entirely inside a Worker remains unverified. Confirm the currently published package name/version: sources show both @storyteller/epub and @storyteller-platform/epub. |
+| EPUB.js with custom loading | Public Book options accept requestMethod, and open supports OPF/directory input. Source selects NCX or EPUB 3 navigation. | Reassess using an archive-backed requester and replacements disabled, without invoking its renderer/default ZIP loader. Native Window calls in the default archive path alone do not prove this supported integration impossible. Module imports, XML DOM behavior, cancellation and rejected navigation loads need an actual Worker spike. |
+
+Primary sources: [saxes capabilities and limits](https://github.com/lddubeau/saxes/blob/master/README.md),
+[fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser),
+[Storyteller's browser/XML/upgrade announcement](https://storyteller-platform.dev/blog/20261001_epub_v1/),
+[Storyteller package documentation](https://gitlab.com/storyteller-platform/storyteller/-/raw/main/libraries/epub/README.md),
+[EPUB.js Book loading](https://github.com/futurepress/epub.js/blob/master/src/book.js),
+[resource replacement](https://github.com/futurepress/epub.js/blob/master/src/resources.js)
+and [navigation parsing](https://github.com/futurepress/epub.js/blob/master/src/navigation.js).
+
+Storyteller's announcement and retrieved repository README describe different API
+generations. Treat that discrepancy as unresolved version evidence; do not combine
+their APIs into an invented integration. Registry lookup from the local shell
+failed because registry.npmjs.org could not resolve during this review.
+
+### HTML preparation
+
+| Candidate | Fit | Tradeoff |
+| --- | --- | --- |
+| HAST parsing/sanitization/serialization | DOM-independent tree processing; one final sanitized tree can supply both reader HTML and its text/fragment mappings. | Three direct packages plus transitive dependencies. Browser docs support evaluating it, not a claim of measured Worker compatibility or security superiority. |
+| sanitize-html | Parses and sanitizes without a browser DOM; supports bundled browser usage. | Its current docs primarily target Node, use htmlparser2 and flag browser limitations around style parsing. Compare a restricted no-publisher-CSS configuration rather than dismissing it. |
+| Existing DOMPurify | Reuses an already selected sanitizer with broad browser testing. | Requires a DOM. Current server JSDOM usage does not make it a browser Worker sanitizer; any supported DOM adapter or narrow Window integration needs explicit architectural evaluation. Do not substitute an unqualified DOM shim. |
+
+Sources: [HAST HTML parser](https://github.com/syntax-tree/hast-util-from-html),
+[HAST sanitizer](https://github.com/syntax-tree/hast-util-sanitize),
+[current sanitize-html docs](https://github.com/apostrophecms/apostrophe/blob/main/packages/sanitize-html/README.md)
+and [DOMPurify's DOM requirements](https://github.com/cure53/DOMPurify/blob/main/README.md).
+The old standalone sanitize-html repository is archived because the project moved
+to a monorepo; that is not evidence that maintenance stopped.
+
+## Package decision still required
+
+Before asking to install a final stack, qualify one full-parser route against the
+five-package fallback. Compare EPUB 2 NCX and EPUB 3 navigation, nested resource
+paths/fragments, metadata namespaces, cancellation, actual expansion bounds, and
+sanitized HTML/text consistency. Build using Clipper's Vite Worker configuration;
+record exact package versions, compressed output sizes, dependency graph, corpus
+results and current advisories. A maintainer benchmark or npm download count alone
+does not establish the choice.
+
+Current confidence: zip.js and the HAST utilities have a reasonable documented
+fit; saxes is reasonable only if Clipper truly needs to interpret EPUB itself.
+Prefer a supported full EPUB parser if qualification shows it reduces custom code
+while meeting both format versions, Worker placement and resource bounds. No final
+winner is established by the research so far.
