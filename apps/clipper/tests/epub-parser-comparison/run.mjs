@@ -142,6 +142,7 @@ try {
 			const modules = new Set()
 			await build({
 				configFile: false,
+				base: './',
 				root: folder,
 				logLevel: 'warn',
 				worker: {
