@@ -1,0 +1,63 @@
+# EPUB Worker contracts
+
+Design contract for [the feature](../spec.md), extending the existing application
+Worker protocol and reader leases. Exact TypeScript/Zod declarations follow native
+API qualification. These are internal command names, not proposed product copy.
+
+## Scope and correlation
+
+Use the existing account/library binding and command envelope. Every report is
+correlated with that binding, import operation identity and generation. Reader
+reports additionally identify the admitted Document, chapter and DOM lease.
+Validate file metadata and all untrusted payload bounds at the receiving boundary.
+Reject stale reports before any render, mutation or navigation effect.
+
+Native sessions, transactions and handles never cross into UI domain state. Clone
+File/Blob references through postMessage where supported. Keep hashing, extraction,
+validation, preparation and native writes in their owning Workers.
+
+## Import commands and outcomes
+
+| Command | Payload | Contract |
+| --- | --- | --- |
+| IMPORT_EPUB | File/Blob and operation identity | Admit one import under current library scope. Existing owner queues bounded work; the Window bridge does not choose import stages. |
+| CANCEL_IMPORT | Operation identity | Before writes, cancel and release transient work. Once a write/restore is issued, withdraw further intent and drain its actual outcome. |
+| SHUTDOWN | Existing host shutdown scope | Stop new admission, drain issued effects and release parser/native resources through existing host custody. |
+
+| Report | Meaning |
+| --- | --- |
+| RECEIVED | Dispatch acknowledgement only. |
+| Import progress | Bounded completed-entry/byte observations and machine-selected localized status; not evidence of storage durability. |
+| Existing book | Readable admitted relationship for exact bytes. If trashed, report success only after ordinary restore is locally durable. |
+| Imported locally | Document/content relationships required for local reading are durable. Remote acceptance is a separate existing sync observation. |
+| Refused | File or format is not admitted; no native mutation was issued. |
+| Canceled | Unissued work stopped; any issued native effects have known settlement. |
+| Failed | Classified known failure with safe diagnostic metadata and any required recovery identity. |
+| Uncertain settlement | An issued native effect lacks a definitive outcome. Retain custody and operation identity; do not replay as a new import. |
+
+Outcomes are chosen by the owning chart once and projected to UI. Parser failures
+cannot acknowledge rollback of an independently owned transaction. A canceled
+operation cannot later navigate merely because a late result arrived.
+
+## Chapter commands and projections
+
+| Command | Payload | Contract |
+| --- | --- | --- |
+| Open book | Document relationship and optional explicit chapter/fragment target | Admit a readable EPUB. Explicit targets precede saved resume. |
+| Open chapter | Chapter relationship and new navigation generation | Resolve within the admitted EPUB and return bounded HTML/resource descriptors. |
+| DOM attached | Chapter and lease identity | Bind measurements and selections to this precise chapter generation. |
+| Reading measurement | Lease plus measured text/offset/end facts | Validate normalization/hash context and compute paired progress/location. Import completion is not a measurement. |
+| Highlight selection | Lease, measured text and UTF-16 start/end | Prepare and persist through existing annotation owners with chapter qualification. |
+| Reader detach | Lease and final native measurement | Stop render delivery, save the valid final position, then release native DOM/resources. |
+
+Use the existing notes commands with Document/highlight identity. Add enough
+chapter context to the preparation boundary; do not require a fake source URL.
+The book projection exposes every retained note from converged imports. Publication
+actions retain their separate provenance eligibility.
+
+## Future paging
+
+The UI may later project the admitted chapter into pages. It still reports the
+same measured text coordinates and lease identity. Page boundaries and page counts
+are transient presentation data; switching mode cannot rewrite content identities,
+create replacement notes or require migrating existing anchors.

@@ -1,0 +1,87 @@
+# EPUB support tasks
+
+## Planning
+
+- [x] Establish the exact latest main baseline and isolate existing work.
+- [x] Record the selected scope: local import, reading, highlights and notes.
+- [x] Record existing reader first and paging later.
+- [x] Record EPUB 2 and EPUB 3 support and exact-file repeat imports opening the
+  existing book with annotations and reading state preserved.
+- [x] Record original-file retention and restoring/opening an exact match in Trash.
+- [x] Record offline convergence to one item with both annotation sets retained and
+  native reading-position conflict behavior.
+- [x] Review library alternatives and current article-specific assumptions.
+- [x] Place feature documents under Clipper specs and select this feature locally.
+- [ ] Confirm remaining compatibility, content and import defaults.
+- [x] Complete ZIP/XML/HTML sanitization dependency recommendation with versions,
+  license, supported Worker APIs and alternatives.
+- [ ] Define data relationships, chapter locators, Worker contracts, import
+  statecharts, native settlement, cleanup and measurable resource limits.
+- [x] Draft records/relationship invariants and paging-independent locators in
+  data-model.md; record import contracts/state flow and initial byte budgets.
+- [ ] Qualify native relation/transaction/payload APIs and persistent staging
+  lifetime before claiming the data model is ready for implementation.
+- [ ] Qualify canonical offline import identity and safe mutable initialization
+  using native primitives; preserve Document identity policy and never reset edits.
+- [x] Prepare B0's isolated native fixture and four scenarios for user review;
+  see [native-convergence-proof.md](native-convergence-proof.md).
+- [ ] Obtain implementation review, execute B0 and record native results before
+  treating the canonical identity/default initialization candidate as qualified.
+
+## First complete book
+
+Implement these as successive review batches. Keep schema/generated artifacts
+and their native permission changes together, then review each consumer batch.
+Tests follow the repository's implementation review gate.
+
+| Batch | Deliverable | Main scope |
+| --- | --- | --- |
+| B0 | Native offline convergence design proof | Show supported identity/bootstrap behavior for concurrent imports and intervening edits before committing to schema or parser integration. Implementation review precedes running the proof. |
+| B1 | Bounded parser and prepared book contract | New EPUB domain/validation modules and parser Worker; dependency approval precedes package edits. |
+| B2 | Native book records and library projection | Schema, generated artifacts, permissions, prepared-content storage and article/book read projection. Verify payload limits and cancellation/settlement. |
+| B3 | Import owner and exact-file match | Worker protocol, library-owned import chart, duplicate lookup, Trash restore and original archive storage. |
+| B4 | First book route in the current reader | One dedicated book route, chapter projection/lease, contents and internal-link navigation, resources and reader preferences. |
+| B5 | Current position and private annotations | Versioned chapter anchors, paired progress writes, URL-independent private eligibility, highlights and book/highlight notes. Split progress and annotations into focused reviews. |
+| B6 | Complete release qualification | Cold offline restart, device sync, corpus/accessibility, failures and article regressions after reviewed implementation. |
+
+Each batch must leave existing article behavior usable. If B2's generated schema
+and consumers cannot be kept compatible within a small review, show that concrete
+dependency before expanding the batch. The first milestone requires B1 through B5;
+parsing alone is not a completed EPUB feature. B0 must establish safe convergence
+before B2 fixes the native schema.
+
+- [ ] Adapt library projections and attachment reads to admit EPUBs without fake
+  article capture metadata; keep article intake processing article-specific.
+- [ ] Add bounded local archive ingestion and chapter preparation in a Worker.
+- [ ] Hash original archives and return existing library Documents for exact-file
+  repeat imports without resetting progress, highlights or notes.
+- [ ] Converge two offline imports to one library item while retaining distinct
+  book notes, highlight notes and overlapping highlights from both devices.
+- [ ] Restore a matching trashed book through the existing organization owner,
+  opening only after local durability and preserving interrupted-write custody.
+- [ ] Persist original content, chapters and resources with native permissions and
+  an explicit local settlement outcome.
+- [ ] Open a book in the existing reader and navigate its chapters and contents.
+- [ ] Save and restore chapter-aware positions independent of visual layout.
+- [ ] Extend private annotation admission and storage to books without source URLs.
+- [ ] Restore chapter-bound highlights and edit book/highlight notes.
+
+## Qualification and release
+
+Implementation tasks remain unchecked until implemented. The repository's review
+and testing rules apply to each completed batch; this task list is not approval
+to add dependencies, change product copy or publish a release.
+
+- [ ] Qualify the first complete import/read/highlight/note flow after cold offline
+  restart, then same-account second-device synchronization.
+- [ ] Qualify representative books, resource/path handling and accessibility.
+- [ ] Qualify malformed files, excessive expansion, quota failure, cancellation,
+  stale chapter results, account/access replacement and uncertain settlement.
+- [ ] Verify article capture/read/annotation/organization/offline regressions.
+- [ ] Complete supported-format documentation and release review.
+
+## Later scope
+
+- [ ] Add paging using the same stored chapter/text locators and annotations.
+- [ ] Decide library search integration and EPUB-specific search navigation.
+- [ ] Review other format/intake/publication extensions separately.
