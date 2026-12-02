@@ -940,6 +940,43 @@
       },
       {
         "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "linear": {
+                  "type": "boolean"
+                },
+                "path": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "index",
+                "linear"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": "Json"
+        },
+        "name": "spine",
+        "nullable": false
+      },
+      {
+        "column_type": {
           "type": "Enum",
           "variants": [
             "structural-1"

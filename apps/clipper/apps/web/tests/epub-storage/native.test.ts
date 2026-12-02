@@ -294,6 +294,21 @@ it('refuses foreign-library content, resource assets and simultaneous Article/EP
 	await expect(
 		own.db.update(app.epubs, draft.epubId, { archiveHash: '0'.repeat(64) }).wait({ tier: 'global' })
 	).rejects.toThrow()
+	await expect(
+		own.db
+			.update(app.assets, draft.archiveId, { payload: new Uint8Array([0]) })
+			.wait({ tier: 'global' })
+	).rejects.toThrow()
+	await expect(
+		own.db
+			.update(app.storageOperations, draft.operationId, { payloadHash: 'changed' })
+			.wait({ tier: 'global' })
+	).rejects.toThrow()
+	const chapter = draft.chapters[0]
+	if (!chapter) throw new Error('Missing immutable chapter')
+	await expect(
+		own.db.update(app.epubChapters, chapter.id, { text: 'Changed text' }).wait({ tier: 'global' })
+	).rejects.toThrow()
 	const articleId = crypto.randomUUID()
 	await own.db
 		.insert(

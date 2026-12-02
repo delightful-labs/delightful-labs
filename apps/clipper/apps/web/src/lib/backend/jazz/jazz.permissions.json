@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "514617444fe7b514ad4366412b6ff18f46d7abba0d0cce8186b9d6ef15c69419"
+    "sha256": "67602efc548fd7431bc8b35f3553759219a3409bbc86427fcef96ebcd99aab45"
   },
   "tables": {
     "articleImages": {
@@ -73,7 +73,12 @@
         ]
       },
       "update": {
-        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "old": {
+          "allOf": [
+            "exists libraries(id = this.libraryId, ownerId = session.user)",
+            "exists epubs(libraryId = this.libraryId, operationId = this.operationId)"
+          ]
+        },
         "new": "exists assets(id = this.id, libraryId = this.libraryId, operationId = this.operationId, mediaType = this.mediaType, payload = this.payload)"
       },
       "delete": "false"
@@ -203,7 +208,7 @@
       },
       "update": {
         "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
-        "new": "exists epubs(id = this.id, libraryId = this.libraryId, operationId = this.operationId, archiveId = this.archiveId, archiveHash = this.archiveHash, sourceBytes = this.sourceBytes, metadata = this.metadata, preparationVersion = this.preparationVersion, navigation = this.navigation)"
+        "new": "exists epubs(id = this.id, libraryId = this.libraryId, operationId = this.operationId, archiveId = this.archiveId, archiveHash = this.archiveHash, sourceBytes = this.sourceBytes, metadata = this.metadata, spine = this.spine, preparationVersion = this.preparationVersion, navigation = this.navigation)"
       },
       "delete": "false"
     },
@@ -421,7 +426,12 @@
       "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "insert": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "update": {
-        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "old": {
+          "allOf": [
+            "exists libraries(id = this.libraryId, ownerId = session.user)",
+            "exists epubs(libraryId = this.libraryId, operationId = this.id)"
+          ]
+        },
         "new": "exists storageOperations(id = this.id, libraryId = this.libraryId, payloadHash = this.payloadHash)"
       },
       "delete": "false"

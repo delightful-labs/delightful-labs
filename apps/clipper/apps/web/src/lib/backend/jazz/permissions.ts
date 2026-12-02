@@ -87,6 +87,7 @@ export const permissions = definePermissions({
 			archiveHash: old.archiveHash,
 			sourceBytes: old.sourceBytes,
 			metadata: old.metadata,
+			spine: old.spine,
 			preparationVersion: old.preparationVersion,
 			navigation: old.navigation
 		}),
@@ -182,7 +183,11 @@ export const permissions = definePermissions({
 				isMyLibrary(asset.libraryId),
 				storageOperationMatches(asset.operationId, asset.libraryId)
 			),
-		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateIf: (row) =>
+			allOf(
+				isMyLibrary(row.libraryId),
+				exists.epubs({ libraryId: row.libraryId, operationId: row.operationId })
+			),
 		updateTo: (_row, old) => ({
 			libraryId: old.libraryId,
 			operationId: old.operationId,
@@ -263,7 +268,11 @@ export const permissions = definePermissions({
 	storageOperations: {
 		read: (storageOperation) => isMyLibrary(storageOperation.libraryId),
 		insert: (storageOperation) => isMyLibrary(storageOperation.libraryId),
-		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateIf: (row) =>
+			allOf(
+				isMyLibrary(row.libraryId),
+				exists.epubs({ libraryId: row.libraryId, operationId: row.id })
+			),
 		updateTo: (_row, old) => ({ libraryId: old.libraryId, payloadHash: old.payloadHash }),
 		delete: false
 	},

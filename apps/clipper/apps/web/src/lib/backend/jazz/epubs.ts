@@ -26,6 +26,7 @@ export function insertPreparedEpub(tx: Pick<Transaction, 'upsert'>, draft: EpubS
 		archiveHash,
 		sourceBytes: prepared.sourceBytes,
 		metadata: prepared.publication.metadata,
+		spine: prepared.publication.chapters,
 		preparationVersion: prepared.preparationVersion,
 		navigation: prepared.publication.navigation
 	})

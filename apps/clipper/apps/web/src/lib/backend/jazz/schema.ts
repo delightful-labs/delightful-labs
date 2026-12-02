@@ -189,6 +189,7 @@ export const schema = s.defineSchema({
 			archiveHash: s.string(),
 			sourceBytes: s.int(),
 			metadata: s.json(epubSchema.shape.metadata),
+			spine: s.json(epubSchema.shape.spine),
 			preparationVersion: s.enum(epubSchema.shape.preparationVersion.value),
 			navigation: s.json(epubSchema.shape.navigation)
 		},

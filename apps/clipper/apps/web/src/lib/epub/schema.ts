@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
 	metadataSchema,
+	publicationSchema,
 	navigationTargetSchema,
 	preparedChapterSchema,
 	preparedBookSchema,
@@ -16,6 +17,8 @@ export const epubSchema = z.object({
 	archiveHash: archiveHashSchema,
 	sourceBytes: preparedBookSchema.shape.sourceBytes,
 	metadata: metadataSchema,
+	spine: publicationSchema.shape.chapters,
+	publicationSchema,
 	preparationVersion: z.literal(preparationVersion),
 	navigation: z.array(navigationTargetSchema).max(5000)
 })

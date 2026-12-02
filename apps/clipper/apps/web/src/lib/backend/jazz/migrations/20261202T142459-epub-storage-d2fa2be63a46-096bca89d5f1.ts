@@ -12,7 +12,7 @@ export default m.defineMigration({
 		}
 	},
 	fromHash: 'd2fa2be63a46',
-	toHash: 'e37b789c2808',
+	toHash: '096bca89d5f1',
 	from: {
 		articles: s.table(
 			{
@@ -292,6 +292,11 @@ export default m.defineMigration({
 				metadata: s.json(
 					JSON.parse(
 						'{"$schema":"http://json-schema.org/draft-07/schema#","additionalProperties":false,"properties":{"creator":{"maxLength":4096,"type":"string"},"direction":{"enum":["ltr","rtl","auto"],"type":"string"},"identifier":{"maxLength":4096,"type":"string"},"language":{"maxLength":256,"type":"string"},"title":{"maxLength":4096,"type":"string"}},"required":["title","creator","language","identifier","direction"],"type":"object"}'
+					)
+				),
+				spine: s.json(
+					JSON.parse(
+						'{"$schema":"http://json-schema.org/draft-07/schema#","items":{"additionalProperties":false,"properties":{"index":{"maximum":9007199254740991,"minimum":0,"type":"integer"},"linear":{"type":"boolean"},"path":{"maxLength":4096,"minLength":1,"type":"string"}},"required":["path","index","linear"],"type":"object"},"maxItems":5000,"minItems":1,"type":"array"}'
 					)
 				),
 				preparationVersion: s.enum('structural-1'),

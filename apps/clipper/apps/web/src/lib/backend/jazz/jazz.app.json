@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "51bd8107f5e9a43ea98586eaf78c62c728ea1fac5d9fb4ef6e63c994f06cfb8c"
+    "sha256": "51a7b0f54ec324d745dc5fea94d0892faf28b80991f4c3ee60f053cc18d68e5f"
   },
   "tables": {
     "articleImages": {
@@ -223,6 +223,24 @@
             },
             "required": ["title", "creator", "language", "identifier", "direction"],
             "type": "object"
+          }
+        },
+        "spine": {
+          "json": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "index": { "maximum": 9007199254740991, "minimum": 0, "type": "integer" },
+                "linear": { "type": "boolean" },
+                "path": { "maxLength": 4096, "minLength": 1, "type": "string" }
+              },
+              "required": ["path", "index", "linear"],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
           }
         },
         "preparationVersion": { "enum": ["structural-1"] },
