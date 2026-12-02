@@ -1,16 +1,15 @@
+import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import { beforeAll, afterAll, expect, it } from 'vitest'
 import { createActor, toPromise, setup } from 'xstate'
-import { createPolicyTestApp } from 'jazz-tools/testing'
-import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
+import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import { imageRowSchema } from '../../images/schema.js'
 import type { ImageStageRef } from '../../contracts/images.js'
 import type { ImageWrite } from '../../images/schema.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => fixture?.shutdown())
 const bytes = new Uint8Array(
@@ -20,16 +19,7 @@ const bytes = new Uint8Array(
 	)
 )
 async function owner(name: string) {
-	const session = {
-		user_id: name,
-		authMode: 'device-account',
-		claims: {}
-	} satisfies PolicyTestSession
-	const db = fixture.as(session),
-		id = fixture.accountFor(session)
-	await db
-		.upsert(app.libraries, id, { ownerId: id, bootstrapVersion: '1' })
-		.wait({ tier: 'global' })
+	const { db, id } = await createLibraryOwner(fixture, name)
 	const records = createLibraryRecords(db, id, () => true),
 		articleId = crypto.randomUUID()
 	const saved = await toPromise(

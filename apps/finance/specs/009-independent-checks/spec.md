@@ -1,6 +1,6 @@
 # Independent check objects
 
-Status: staged Check creation and exclusive-assignment deferral approved. Complete adoption code prepared as one user-authorized batch; implementation review and new tests pending.
+Status: staged Check creation and ledger adoption implemented, reviewed and verified. [tasks.md](tasks.md) owns completion evidence and the explicit deferrals for written-check controls, exclusive assignment and existing-Check reuse.
 Branch: `feat/independent-checks`.
 
 ## User outcome

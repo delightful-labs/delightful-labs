@@ -1,16 +1,15 @@
+import { createClipperPolicyFixture } from './policy.test-support.js'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { createPolicyTestApp } from 'jazz-tools/testing'
 import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
 import { createLibraryBinding, createLibraryCapture } from './library-binding.js'
 import { createLibraryCapability } from './library.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { app } from './jazz.generated.js'
 import { createActor, toPromise } from 'xstate'
 import { rootBootstrapMachine } from '../../machines/runtime/root-bootstrap.js'
 
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => fixture?.shutdown())
 afterEach(() => vi.unstubAllGlobals())

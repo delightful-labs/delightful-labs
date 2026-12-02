@@ -364,11 +364,13 @@ has been qualified.
 
 ## Seven-item simplification checklist
 
-This is the complete cleanup list proposed to the user on 2026-11-16. C1/C2 are
-implemented; C3–C7 retain their remaining scope. Recording or completing cleanup
-does not authorize a dependency upgrade or production cutover. This checklist is the
-current cleanup handoff alongside the selected simpler design. W01–W21 below
-retain their product/parity requirements, not the abandoned implementation plan.
+This historical checklist records the November 16 proposal and intermediate
+candidate state. The [November 19 completion record](#current-source-and-verification-status--november-19)
+supersedes its pending integration/activation labels. C3–C7 and the W-series
+implementation handoff were delivered through PR46 and subsequent cleanup; their
+original checkboxes below are retained as a dated snapshot, not current TODOs.
+Performance comparisons and recovery/release limits require their own evidence;
+completion of migration alone does not satisfy them.
 
 - [x] **C1 — Delete the abandoned grant/call architecture.** Audit non-test
       imports, then remove confirmed-unused `worker-grant-owner` and
@@ -692,7 +694,7 @@ from Clipper into Local First before Finance adopts them. Add the missing
 IndexedDB AccountStore there; retire the permanent Window account-storage bridge. Update Clipper to the
 same shared implementation, preserving app-specific policy and namespaces.
 
-## Instructions for the next agent
+## Historical instructions for the next agent
 
 1. Read workspace/Finance and affected Local First/Clipper guidance, then the
    spec handoff, source research and reuse specification. Work in the maintained

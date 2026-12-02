@@ -194,9 +194,9 @@ Deferred T043–T048 are outside MVP. T023 was removed when account-detail/histo
 
 - [x] Start both disclosures closed and highlight only the exact current-page link via aria-current with green background, black text, and no underline.
 
-- [ ] T059 Default new income and expense forms to the first checked active account in sidebar order, retaining manual account selection.
-  - Implementation ready for review: shared entry derives the default from ordered accounts and sidebar filters; the account select receives the default and resets with the form. No checked account leaves the placeholder selected. Open forms preserve account and category selections when defaults change.
-  - After implementation approval, add and run focused coverage for all/some/none checked, list order versus checkbox click order, manual overrides, background default changes preserving open-form selections, add-another reset, and workspace changes.
+- [x] T059 Default new income and expense forms to the first checked active account in sidebar order, retaining manual account selection.
+  - Implemented and covered by the account-order browser cases and worker-application tests: shared entry derives the default from ordered accounts and sidebar filters; the account select receives the default and resets with the form. No checked account leaves the placeholder selected. Open forms preserve account and category selections when defaults change.
+  - Current owner: `src/lib/machines/runtime/worker-application.ts`; domain input/result coverage remains in `worker-application.test.ts` and `tests/account-order.e2e.ts`. The approved sidebar-order qualification below includes direct-navigation defaults.
 
 ### Sidebar account order
 

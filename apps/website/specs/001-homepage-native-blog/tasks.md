@@ -35,7 +35,7 @@
 
 - [x] T014 [US3] Configure and verify the owner publication. External canonical URL persistence is deferred by explicit owner decision; research is in canonical-proof.md.
 - [x] T015 [US3] Implement durable cross-instance snapshot/concurrency behavior in src/lib/server/leaflet/ and verify in Preview. Production configuration uses the existing private store with an isolated namespace.
-- [ ] T016 [US4] Preserve archive inputs/assets, prove editable quiet import, then finalize feeds and redirects using the exact inventory in research-migration.md.
+- [x] T016 [US4] Preserve archive inputs/assets, prove editable quiet import, then finalize feeds and redirects using the exact inventory in research-migration.md.
   - [x] Preserve six known-public Markdown posts, original image/license, live HTML and generated images/feed/sitemap with hashes and planned URL mappings temporarily during import; removed after verified publication per owner request.
   - [x] Prove one editable quiet Leaflet import with its public date and image: ecosystem article `3mzvkf4zddc2n`, native Preview verified.
   - [x] Import and compare the remaining five articles after the representative proof.

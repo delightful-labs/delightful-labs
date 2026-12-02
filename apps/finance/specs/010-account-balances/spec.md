@@ -15,10 +15,10 @@ snapshots during explicit sync operations.
 
 ## Design
 
-The account route owns the organization-scoped transaction subscription alongside its existing
-account subscriptions. A pure domain calculation groups saved transactions by account and sums
-signed integer minor units. AccountList receives the resulting balances and formats them with the
-account currency. No Jazz write is made for the calculated value.
+The application worker owns the organization-scoped account/transaction observations.
+`worker-application.ts` reuses the pure `calculateAccountBalances` domain calculation
+and projects balances to the route/sidebar. AccountList formats those bounded
+values with the account currency. No Jazz write is made for the calculated value.
 
 Add optional available-balance text and balance-date timestamp fields to SimpleFIN account links.
 Provider response validation accepts the protocol's optional balance fields. Existing mapping and
@@ -44,9 +44,9 @@ states.
 ## Sidebar balances
 
 Show the same transaction-derived balances beside individual accounts in the sidebar,
-formatted in the account currency and current locale. WorkspaceBootstrap owns the
-workspace-scoped transaction subscription and reuses calculateAccountBalances; AppShell
-passes the data to the pure AppDrawer. Account/date filters do not affect balances.
+formatted in the account currency and current locale. The application worker owns
+the workspace-scoped transaction facts and reuses calculateAccountBalances; Window
+passes the projected data to the pure AppDrawer. Account/date filters do not affect balances.
 Loading or failed balance queries display a dash without blocking account selection.
 Reuse the calculated-balance label as the value's title. No new workflow, promise actor,
 write, or lifecycle policy is introduced; this is a pure projection of subscribed rows.

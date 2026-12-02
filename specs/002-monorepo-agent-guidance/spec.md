@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-10
 
-**Status**: Core migration implemented and hosting handoff completed; closeout records under review (2026-11-11)
+**Status**: Core migration and hosting handoff complete; [closeout](closeout.md) records retained release boundaries and historical dispositions.
 
 The [closeout record](closeout.md) owns current completion evidence, development
 ownership and outstanding-work dispositions. The initial specification was
@@ -25,7 +25,7 @@ repository. Start with pnpm workspaces without Nx. Consolidate agent guidance so
 shared best practices stay current across projects. Open a specification PR;
 implementation is later work.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Maintain shared agent practices once (Priority: P1)
 
@@ -125,7 +125,7 @@ through its documented rollback before accepting the slice.
 - Spec Kit skills or templates look identical but contain intentional local changes.
 - An existing deployed app, offline client, or extension still uses an older library or data contract after the source repositories are consolidated.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -172,7 +172,7 @@ through its documented rollback before accepting the slice.
 - **Guidance Rule**: A normative instruction with provenance, applicable scope, authoritative location, and reconciliation disposition.
 - **Migration Slice**: A reviewable move or consolidation with prerequisites, baseline evidence, acceptance evidence, and rollback steps.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 
