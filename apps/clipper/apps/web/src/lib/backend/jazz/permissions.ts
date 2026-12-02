@@ -174,22 +174,31 @@ export const permissions = definePermissions({
 		read: (tag) => isMyLibrary(tag.libraryId),
 		insert: (tag) => isMyLibrary(tag.libraryId),
 		updateIf: (tag) => isMyLibrary(tag.libraryId),
-		updateTo: (tag) => isMyLibrary(tag.libraryId),
-		delete: false
+		updateTo: (tag) =>
+			allOf(isMyLibrary(tag.libraryId), exists.tags({ id: tag.id, libraryId: tag.libraryId })),
+		delete: (tag) => isMyLibrary(tag.libraryId)
 	},
 	documentTags: {
 		read: (membership) => isMyLibrary(membership.libraryId),
 		insert: (membership) =>
 			allOf(
 				ownedDocument(membership.libraryId, membership.documentId),
-				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId }),
+				anyOf(
+					{ assigned: false },
+					exists.tags({ id: membership.tagId, libraryId: membership.libraryId, archivedAt: null })
+				)
 			),
 		updateIf: (membership) => isMyLibrary(membership.libraryId),
 		updateTo: (membership) =>
 			allOf(
 				ownedDocument(membership.libraryId, membership.documentId),
-				exists.tags({ id: membership.tagId, libraryId: membership.libraryId })
+				exists.tags({ id: membership.tagId, libraryId: membership.libraryId }),
+				anyOf(
+					{ assigned: false },
+					exists.tags({ id: membership.tagId, libraryId: membership.libraryId, archivedAt: null })
+				)
 			),
-		delete: false
+		delete: (membership) => isMyLibrary(membership.libraryId)
 	}
 })

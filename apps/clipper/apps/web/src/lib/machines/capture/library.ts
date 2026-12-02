@@ -17,6 +17,7 @@ import type { FakeDataOutcome } from '../../samples/machine.js'
 
 import {
 	canRequestOrganization,
+	isTagManagementRequest,
 	libraryViews,
 	matchesLibraryFilter
 } from '../../capture/organization.js'
@@ -25,7 +26,7 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
-import { t } from '../../localization/index.js'
+import { t, noun } from '../../localization/index.js'
 import { normalizedSource } from '../../capture/source.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import type { WorkflowMessage } from '../../contracts/feedback.js'
@@ -55,6 +56,8 @@ function savedResult(value: ArticleSaveResult | FakeDataOutcome) {
 	return result
 }
 type Event =
+	| { type: 'TAG_ROWS'; rows: import('../../capture/tags.js').NativeTag[] }
+	| { type: 'TAG_ROWS_FAILED' }
 	| LibraryEvent
 	| { type: 'CAPTURE_UPDATED' | 'CAPTURE_SAVED' }
 	| { type: 'WATCH_RECEIPTS'; result: ArticleSaveResult }
@@ -70,6 +73,8 @@ type LibraryInput = LibraryCapability & {
 	reportDisposalFailure?: (error: unknown) => void
 }
 type Context = {
+	managedTags: import('../../capture/tags.js').NativeTag[]
+
 	fakeDataRef: FakeDataRef | undefined
 	organizationRef: SaveRef | undefined
 	organizationRequest: OrganizationRequest | undefined
@@ -128,6 +133,12 @@ function organizationStatuses(context: Context, documentId: string) {
 		.map(([operationId]) => context.sync[operationId])
 }
 const actors = {
+	tagSubscription: createCallbackLogic<never, LibraryInput | undefined>(({ input, sendBack }) =>
+		input?.subscribeTags?.(
+			(rows) => sendBack({ type: 'TAG_ROWS', rows }),
+			() => sendBack({ type: 'TAG_ROWS_FAILED' })
+		)
+	),
 	annotations: annotationsMachine,
 	publicationCleanup: publicationCleanupMachine,
 	readerExperience: readerExperienceMachine,
@@ -175,6 +186,8 @@ export const libraryMachine = setup({
 	schemas: {
 		context: types<Context>(),
 		events: {
+			TAG_ROWS: types<{ rows: import('../../capture/tags.js').NativeTag[] }>(),
+			TAG_ROWS_FAILED: types(),
 			ANNOTATION: types<EventPayload<Event, 'ANNOTATION'>>(),
 			WRITE_DONE: types<{ actorId: string; output: ArticleSaveResult | FakeDataOutcome }>(),
 			WRITE_ERROR: types<{ actorId: string; error: unknown }>(),
@@ -214,6 +227,7 @@ export const libraryMachine = setup({
 		meta: types<Meta>(),
 		tags: types<string>(),
 		children: {
+			tagSubscription: types<import('xstate').ActorRefFrom<typeof actors.tagSubscription>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
 			publicationCleanup: types<import('xstate').ActorRefFrom<typeof publicationCleanupMachine>>(),
 			readerExperience: types<import('xstate').ActorRefFrom<(typeof actors)['readerExperience']>>(),
@@ -301,6 +315,7 @@ export const libraryMachine = setup({
 		readerGeneration: 0,
 		reader: undefined,
 		rows: [],
+		managedTags: [],
 		rowIndex: emptyLibraryIndex(),
 		listFailed: false,
 		sync: {},
@@ -313,6 +328,14 @@ export const libraryMachine = setup({
 		running: {
 			type: 'parallel',
 			invoke: [
+				{
+					id: 'tagSubscription',
+					src: 'tagSubscription',
+					input: ({ context }) => context.capability,
+					onError: (_, enq) => {
+						enq.raise({ type: 'TAG_ROWS_FAILED' })
+					}
+				},
 				{
 					id: 'worker',
 					src: 'worker',
@@ -711,6 +734,23 @@ export const libraryMachine = setup({
 						closed: {}
 					}
 				},
+				globalTagAvailability: {
+					initial: 'observing',
+					on: {
+						TAG_ROWS: ({ context, event }) => ({
+							target: '.ready',
+							context: {
+								managedTags: event.rows,
+								selectedTags: context.selectedTags.map((key) => {
+									const old = context.managedTags.find((tag) => tag.key === key)
+									return event.rows.find((tag) => tag.id === old?.id)?.key ?? key
+								})
+							}
+						}),
+						TAG_ROWS_FAILED: () => ({ target: '.failed', context: { managedTags: [] } })
+					},
+					states: { observing: {}, ready: {}, failed: {} }
+				},
 				organization: {
 					initial: 'idle',
 					on: {
@@ -723,7 +763,9 @@ export const libraryMachine = setup({
 									!matchesState({ running: { organization: 'writing' } }, args.value) &&
 									!!context.capability?.spawnOrganization &&
 									matchesState({ running: { collectionLifecycle: 'active' } }, args.value) &&
-									canRequestOrganization(context.rows, event.request)
+									canRequestOrganization(context.rows, event.request) &&
+									(!isTagManagementRequest(event.request) ||
+										matchesState({ running: { globalTagAvailability: 'ready' } }, args.value))
 								)
 							)
 								return
@@ -813,6 +855,11 @@ export const libraryMachine = setup({
 										return { target: 'unknown' }
 									}
 									if (event.actorId === context.organizationRef?.id) {
+										const result = saveOutcome(event.output)
+										if (result.kind === 'blocked' && result.reason === 'invalidName')
+											return { target: 'tagInvalidName' }
+										if (result.kind === 'blocked' && result.reason === 'duplicateName')
+											return { target: 'tagConflict' }
 										return { target: 'failed' }
 									}
 								},
@@ -870,6 +917,16 @@ export const libraryMachine = setup({
 									}
 								}
 							}
+						},
+						tagInvalidName: {
+							meta: {
+								channel: 'organization',
+								name: t('forms.enter_subject', { subject: noun('tag') }),
+								variant: 'error'
+							}
+						},
+						tagConflict: {
+							meta: { channel: 'organization', name: t('forms.duplicate_name'), variant: 'error' }
 						},
 						unknown: {
 							meta: {
@@ -1009,6 +1066,7 @@ export const libraryMachine = setup({
 									const patch = {
 										reader: undefined,
 										rows: [],
+										managedTags: [],
 										rowIndex: emptyLibraryIndex(),
 										query: '',
 										selectedTags: [],
@@ -1423,6 +1481,7 @@ export const libraryMachine = setup({
 						organizationOperations: {},
 						reader: undefined,
 						rows: [],
+						managedTags: [],
 						rowIndex: emptyLibraryIndex(),
 						selectedTags: [],
 						query: '',
@@ -1600,6 +1659,15 @@ export function selectLibraryView(
 		search,
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		tags: visible ? (c.rows[0]?.tagVocabulary ?? []) : [],
+		canManageTags:
+			visible &&
+			!!c.capability?.spawnOrganization &&
+			snapshot.matches({ running: { collectionLifecycle: 'active' } }) &&
+			snapshot.matches({ running: { globalTagAvailability: 'ready' } }) &&
+			!snapshot.matches({ running: { organization: 'writing' } }),
+		managedTags: visible
+			? c.managedTags.map(({ id, name, archivedAt }) => ({ id, name, archived: !!archivedAt }))
+			: [],
 		organizationMessage: stateFeedback(meta, 'organization'),
 		canOrganize:
 			visible &&

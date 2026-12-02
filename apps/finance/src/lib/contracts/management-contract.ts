@@ -26,8 +26,19 @@ export type ManagementObservation = ManagementScope & {
 	tags: readonly Tag[]
 	intent?:
 		| { kind: 'archiveCategory'; id: string; organizationId: string }
-		| { kind: 'archiveTag'; id: string; organizationId: string }
+		| {
+				kind: 'archiveTag'
+				id: string
+				organizationId: string
+				action?: 'archive' | 'rename' | 'restore' | 'delete'
+				name?: string
+		  }
 		| { kind: 'createCategory'; name: string; categoryKind: Category['kind'] }
 		| { kind: 'createTag'; name: string; tagKind: Category['kind']; categoryId: string | null }
 }
 export type ManagementView<Result> = ScopedFormView<Result, ManagementReason>
+
+export type TagManagementValue = {
+	name: string
+	message: 'status.archived_subject_name' | 'status.saved_subject_name'
+}

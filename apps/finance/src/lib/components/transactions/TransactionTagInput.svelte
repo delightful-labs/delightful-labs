@@ -2,6 +2,7 @@
 	import type { Tag } from '#lib/queries.js'
 	import { tick } from 'svelte'
 	import { TagInput } from 'delightful-ui'
+	import { tagComparisonKey } from 'delightful-ui/tags'
 	import { m } from '#lib/paraglide/messages.js'
 	let {
 		organizationId,
@@ -34,6 +35,7 @@
 {#key organizationId}
 	<div bind:this={inputHost}>
 		<TagInput
+			normalizeTag={tagComparisonKey}
 			name="tags"
 			label={m['nouns.tag']({ count: 2 })}
 			addLabel={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}

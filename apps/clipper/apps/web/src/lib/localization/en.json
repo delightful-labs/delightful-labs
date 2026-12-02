@@ -22,7 +22,10 @@
 		"search_subject": "Search {{subject}}",
 		"filter_subject": "Filter {{subject}}",
 		"move_to_subject": "Move to {{subject}}",
-		"remove_name": "Remove {{name}}"
+		"remove_name": "Remove {{name}}",
+		"edit_subject": "Edit {{subject}}",
+		"delete_subject": "Delete {{subject}}",
+		"archive_subject": "Archive {{subject}}"
 	},
 	"navigation": {
 		"skip_to_main_content": "Skip to main content"
@@ -168,7 +171,8 @@
 		"unsupported": "Offline startup is unavailable in this browser."
 	},
 	"forms": {
-		"enter_subject": "Enter {{subject}}"
+		"enter_subject": "Enter {{subject}}",
+		"duplicate_name": "An active item with this name already exists. Choose another name."
 	},
 	"status": {
 		"preparing": "Preparing…",
@@ -197,5 +201,10 @@
 	},
 	"notes": {
 		"keep_text": "Keep this text"
+	},
+	"archive_filter": {
+		"active": "Default (not archived)",
+		"archived": "Archived only",
+		"all": "All"
 	}
 }

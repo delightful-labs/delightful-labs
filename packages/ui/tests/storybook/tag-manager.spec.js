@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+	await page.goto('/iframe.html?id=management-tags--management&viewMode=story')
+})
+test('searches labels and preserves the same record through rename and archive/restore', async ({
+	page
+}) => {
+	await page.getByRole('button', { name: 'Edit Work', exact: true }).click()
+	await page.getByRole('textbox', { name: 'Tags', exact: true }).fill('Straße')
+	await page.getByRole('button', { name: 'Save', exact: true }).click()
+	await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+	await page.getByRole('searchbox', { name: 'Search tags' }).fill('STRASSE')
+	await expect(
+		page.getByRole('rowheader', { name: 'Straße', exact: true })
+	).toBeVisible()
+	await page
+		.getByRole('button', { name: 'Archive Straße', exact: true })
+		.click()
+	await expect(
+		page.getByRole('rowheader', { name: 'Straße', exact: true })
+	).toHaveCount(0)
+	await page
+		.getByRole('combobox', { name: 'Tags', exact: true })
+		.selectOption('archived')
+	await page
+		.getByRole('button', { name: 'Restore Straße', exact: true })
+		.click()
+	await page
+		.getByRole('combobox', { name: 'Tags', exact: true })
+		.selectOption('active')
+	await expect(
+		page.getByRole('rowheader', { name: 'Straße', exact: true })
+	).toBeVisible()
+})
+test('requires a separate confirmation before deleting a global tag', async ({
+	page
+}) => {
+	await page.getByRole('button', { name: 'Delete Work', exact: true }).click()
+	const confirmation = page.getByRole('dialog', { name: 'Delete Work' })
+	await confirmation
+		.getByRole('button', { name: 'Cancel', exact: true })
+		.click()
+	await expect(
+		page.getByRole('rowheader', { name: 'Work', exact: true })
+	).toBeVisible()
+	await page.getByRole('button', { name: 'Delete Work', exact: true }).click()
+	await confirmation
+		.getByRole('button', { name: 'Delete Work', exact: true })
+		.click()
+	await expect(
+		page.getByRole('rowheader', { name: 'Work', exact: true })
+	).toHaveCount(0)
+})

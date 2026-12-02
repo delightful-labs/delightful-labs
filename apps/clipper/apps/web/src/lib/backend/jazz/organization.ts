@@ -1,3 +1,5 @@
+import { createTagManagementDomain } from '../../machines/storage/tag-management-domain.js'
+import { tagKey } from '../../capture/tags.js'
 import { documentRecord } from './document-record.js'
 import { z } from 'zod'
 import { nativeTagSchema } from '../../capture/tags.js'
@@ -7,7 +9,7 @@ import type { OrganizationFacts } from '../../machines/storage/organization-doma
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
-import { organizationRequestSchema } from '../../capture/organization.js'
+import { organizationRequestSchema, isTagManagementRequest } from '../../capture/organization.js'
 import {
 	createOrganizationMachine,
 	prepareOrganizationDraft,
@@ -38,10 +40,10 @@ export function createOrganizationRecords(
 	const insertTag = (resource: TransactionResource, facts: OrganizationFacts) => {
 		const draft = facts.draft
 		if (draft.field !== 'tag') throw new Error('Missing tag identity')
-		resource.tx.upsert(app.documentTags, draft.membershipId, {
+		resource.tx.upsert(app.documentTags, facts.selectedMembershipId ?? draft.membershipId, {
 			libraryId,
 			documentId: draft.id,
-			tagId: draft.tagId,
+			tagId: facts.selectedTagId ?? draft.tagId,
 			assigned: draft.assigned
 		})
 	}
@@ -58,29 +60,108 @@ export function createOrganizationRecords(
 	const stage = createDomainTransaction<OrganizationDraft>(
 		(spawn, input) =>
 			spawn(
-				createOrganizationDomain({
-					read: readLocal,
-					readTag: async (resource, facts) => {
-						if (facts.draft.field !== 'tag') throw new Error('Missing tag identity')
-						const tag = await resource.tx.one(
-							app.tags.where({ id: facts.draft.tagId, libraryId }),
-							{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
-						)
-						return { ...facts, tag }
-					},
-					insertVocabulary: (resource, facts) => {
-						const draft = facts.draft
-						if (draft.field !== 'tag') throw new Error('Missing tag identity')
-						resource.tx.upsert(app.tags, draft.tagId, {
-							libraryId,
-							key: draft.key,
-							name: draft.value
+				isTagManagementRequest(input.attempt.draft)
+					? createTagManagementDomain({
+							read: async (resource, draft, operationId) => {
+								const tags = await resource.tx.all(
+									app.tags
+										.includeDeleted()
+										.where({ libraryId })
+										.include({ memberships: true })
+										.select('id', 'libraryId', 'key', 'name', 'archivedAt', '$deletedAt'),
+									{ tier: ReadTier.LocalFirst }
+								)
+								return {
+									draft,
+									operationId,
+									tags: tags.map((tag) => ({
+										id: tag.id,
+										key: tag.key,
+										archivedAt: tag.archivedAt,
+										deletedAt: tag.$deletedAt,
+										membershipIds: tag.memberships.map((item) => item.id)
+									}))
+								}
+							},
+							stage: (resource, { draft, tags, operationId }) => {
+								const row = tags.find((tag) => tag.id === draft.id)
+								const membershipIds = row?.membershipIds ?? []
+								if (draft.field === 'tagCreate')
+									resource.tx.insert(
+										app.tags,
+										{ libraryId, key: tagKey(draft.value), name: draft.value, archivedAt: null },
+										{ id: row ? operationId : draft.id }
+									)
+								else if (draft.field === 'tagName')
+									resource.tx.update(app.tags, draft.id, {
+										key: tagKey(draft.value),
+										name: draft.value
+									})
+								else if (draft.field === 'tagArchived')
+									resource.tx.update(app.tags, draft.id, {
+										archivedAt: draft.value ? new Date() : null
+									})
+								else if (draft.field === 'tagDeleted') {
+									for (const id of membershipIds) resource.tx.delete(app.documentTags, id)
+									resource.tx.delete(app.tags, draft.id)
+								}
+							},
+							receipt: transactionReceipt
 						})
-					},
-					insertOrganization,
-					insertTag,
-					receipt: transactionReceipt
-				}),
+					: createOrganizationDomain({
+							read: readLocal,
+							readTag: async (resource, facts) => {
+								if (facts.draft.field !== 'tag') throw new Error('Missing tag identity')
+								const [tags, memberships] = await Promise.all([
+									resource.tx.all(
+										app.tags
+											.includeDeleted()
+											.where({ libraryId })
+											.select('id', 'libraryId', 'key', 'name', 'archivedAt', '$deletedAt'),
+										{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
+									),
+									resource.tx.all(
+										app.documentTags.where({ libraryId, documentId: facts.draft.id }),
+										{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
+									)
+								])
+								const draft = facts.draft
+								const matches = tags.filter(
+									(tag) => tag.key === draft.key && !tag.archivedAt && !tag.$deletedAt
+								)
+								const assigned = memberships.find((item) =>
+									tags.some(
+										(tag) => tag.id === item.tagId && tag.key === draft.key && !tag.$deletedAt
+									)
+								)
+								const tag =
+									!draft.assigned && assigned
+										? tags.find((tag) => tag.id === assigned.tagId)
+										: matches[0]
+								const occupied = tags.some((tag) => tag.id === draft.tagId)
+								return {
+									...facts,
+									tag: tag ?? null,
+									selectedTagId: tag?.id ?? (occupied ? facts.operationId : draft.tagId),
+									selectedMembershipId:
+										memberships.find((item) => item.tagId === tag?.id)?.id ??
+										(occupied && !tag ? facts.operationId : draft.membershipId),
+									tagBlocked: matches.length > 1
+								}
+							},
+							insertVocabulary: (resource, facts) => {
+								const draft = facts.draft
+								if (draft.field !== 'tag') throw new Error('Missing tag identity')
+								resource.tx.upsert(app.tags, facts.selectedTagId ?? draft.tagId, {
+									libraryId,
+									key: draft.key,
+									name: draft.value
+								})
+							},
+							insertOrganization,
+							insertTag,
+							receipt: transactionReceipt
+						}),
 				{ input }
 			),
 		transactionLifecycle(db, isCurrent)

@@ -8,6 +8,9 @@ export type OrganizationFacts = {
 	operationId: string
 	document: unknown
 	tag: unknown
+	selectedTagId?: string | undefined
+	selectedMembershipId?: string | undefined
+	tagBlocked?: boolean
 }
 type Mutation = (resource: TransactionResource, facts: OrganizationFacts) => void
 export function createOrganizationDomain(io: {
@@ -88,7 +91,10 @@ export function createOrganizationDomain(io: {
 				invoke: {
 					src: 'vocabulary',
 					input: ({ context }) => ({ resource: context.resource, facts: context.facts }),
-					onDone: ({ event }) => ({ target: 'ready', context: { facts: event.output } })
+					onDone: ({ event }) =>
+						event.output.tagBlocked
+							? { target: 'blocked' }
+							: { target: 'ready', context: { facts: event.output } }
 				}
 			},
 			creatingTag: {

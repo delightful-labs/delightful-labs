@@ -16,9 +16,27 @@ export const organizationRequestSchema = z.discriminatedUnion('field', [
 	organizationTargetSchema.extend({ field: z.literal('status'), value: articleStatusSchema }),
 	organizationTargetSchema.extend({ field: z.literal('favorite'), value: z.boolean() }),
 	organizationTargetSchema.extend({ field: z.literal('trashed'), value: z.boolean() }),
-	tagRequestSchema
+	tagRequestSchema,
+	organizationTargetSchema.extend({
+		field: z.literal('tagName'),
+		value: z.string().max(8192)
+	}),
+	organizationTargetSchema.extend({
+		field: z.literal('tagCreate'),
+		value: z.string().max(8192)
+	}),
+	organizationTargetSchema.extend({ field: z.literal('tagArchived'), value: z.boolean() }),
+	organizationTargetSchema.extend({ field: z.literal('tagDeleted'), value: z.literal(true) })
 ])
 export type OrganizationRequest = z.infer<typeof organizationRequestSchema>
+export function isTagManagementRequest(request: OrganizationRequest) {
+	return (
+		request.field === 'tagCreate' ||
+		request.field === 'tagName' ||
+		request.field === 'tagArchived' ||
+		request.field === 'tagDeleted'
+	)
+}
 export function matchesLibraryFilter(
 	row: Pick<LibraryArticle, 'status' | 'favorite' | 'trashed'>,
 	view: LibraryView,
@@ -37,5 +55,6 @@ export function canOrganizeArticle(article: unknown, document: unknown) {
 
 export function canRequestOrganization(rows: LibraryArticle[], request: OrganizationRequest) {
 	if (!organizationRequestSchema.safeParse(request).success) return false
+	if (isTagManagementRequest(request)) return true
 	return rows.some((row) => row.id === request.id)
 }

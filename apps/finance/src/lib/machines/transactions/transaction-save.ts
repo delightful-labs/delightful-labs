@@ -3,7 +3,7 @@ import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { app, type Check } from '#lib/queries.js'
-import { normalizedName } from '#lib/domain/names.js'
+import { tagComparisonKey as normalizedName } from 'delightful-ui/tags'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
 import {
 	desiredCheck,

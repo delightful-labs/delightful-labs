@@ -2,13 +2,13 @@
 	import { untrack } from 'svelte'
 	import { createAttachmentKey } from 'svelte/attachments'
 	import type { LibraryClient } from '../runtime/worker/client.js'
-	import { Button, StatusMessage } from 'delightful-ui'
+	import { Button, StatusMessage, Dialog, TagManager, InputText } from 'delightful-ui'
 	import LibrarySearch from '../components/library/LibrarySearch.svelte'
 	import LibraryFilters from '../components/library/LibraryFilters.svelte'
 	import LibraryFilterPopovers from '../components/library/LibraryFilterPopovers.svelte'
 	import ArticleList from '../components/library/ArticleList.svelte'
 	import ArticleTags from './ArticleTags.svelte'
-	import { action, t } from '../localization/index.js'
+	import { action, t, noun, namedAction } from '../localization/index.js'
 	import AddLink from './AddLink.svelte'
 	import { Heading } from 'delightful-ui'
 	let {
@@ -31,6 +31,8 @@
 	let tagTrigger: HTMLElement | undefined
 	let tagArticleId = $state<string>()
 	let tagsOpen = $state(false)
+	let managementOpen = $state(false)
+	let newTagName = $state('')
 	const filterState = $derived($client.filters)
 	const view = $derived($client.view)
 </script>
@@ -39,6 +41,8 @@
 	<div class="library-header">
 		<Heading level="h1" size="xl" tabindex={-1} {...headingAttachment}
 			>{t('library.heading')}</Heading
+		>
+		<Button type="button" onclick={() => (managementOpen = true)}>{action('open', 'tag', 2)}</Button
 		>
 		<LibraryFilterPopovers
 			searchLabel={action('search', 'article', 2)}
@@ -112,10 +116,69 @@
 	}}
 />
 
+<Dialog heading={noun('tag', 2)} bind:open={managementOpen}>
+	{#if managementOpen}
+		{#if view.organizationMessage}<StatusMessage {...view.organizationMessage} />{/if}
+		<form
+			onsubmit={(event) => {
+				event.preventDefault()
+				client.send({
+					type: 'ORGANIZE',
+					request: { id: crypto.randomUUID(), field: 'tagCreate', value: newTagName }
+				})
+			}}
+		>
+			<InputText
+				label={noun('tag')}
+				required
+				bind:value={newTagName}
+				disabled={!view.canManageTags}
+			/>
+			<Button type="submit" disabled={!view.canManageTags}>{action('add', 'tag')}</Button>
+		</form>
+		<TagManager
+			rows={view.managedTags}
+			disabled={!view.canManageTags}
+			labels={{
+				name: noun('tag', 2),
+				search: action('search', 'tag', 2),
+				filter: t('library.status_label'),
+				actions: noun('tag', 2),
+				active: t('archive_filter.active'),
+				archived: t('archive_filter.archived'),
+				all: t('archive_filter.all'),
+				edit: (name) => namedAction('edit', name),
+				save: action('save', 'tag'),
+				archive: (name) => namedAction('archive', name),
+				restore: (name) => namedAction('restore', name),
+				delete: (name) => namedAction('delete', name),
+				cancel: t('actions.cancel')
+			}}
+			onchange={(change) => {
+				if (change.action === 'rename' && change.name !== undefined)
+					client.send({
+						type: 'ORGANIZE',
+						request: { id: change.id, field: 'tagName', value: change.name }
+					})
+				else if (change.action === 'delete')
+					client.send({
+						type: 'ORGANIZE',
+						request: { id: change.id, field: 'tagDeleted', value: true }
+					})
+				else if (change.action !== 'rename')
+					client.send({
+						type: 'ORGANIZE',
+						request: { id: change.id, field: 'tagArchived', value: change.action === 'archive' }
+					})
+			}}
+		/>
+	{/if}
+</Dialog>
+
 <style>
 	.library-header {
 		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) repeat(3, auto);
 		align-items: center;
 		min-inline-size: 0;
 	}

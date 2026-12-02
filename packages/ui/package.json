@@ -26,7 +26,11 @@
 			"default": "./dist/index.js"
 		},
 		"./theme.css": "./dist/theme.css",
-		"./theme-classic.css": "./dist/theme-classic.css"
+		"./theme-classic.css": "./dist/theme-classic.css",
+		"./tags": {
+			"types": "./dist/tags.d.ts",
+			"default": "./dist/tags.js"
+		}
 	},
 	"files": [
 		"dist",
@@ -82,6 +86,7 @@
 	},
 	"dependencies": {
 		"tdesign-icons-svg": "^0.4.7",
-		"xstate": "6.0.0-beta.1"
+		"xstate": "6.0.0-beta.1",
+		"unicode-case-folding": "1.1.2"
 	}
 }

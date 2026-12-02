@@ -7,7 +7,7 @@ import type { TransactionSaveDb } from './transaction-save.js'
 import { transferEditRequiresUnlink } from '#lib/contracts/transaction-save-contract.js'
 import { workspaceHref } from '../../domain/workspace-routes.js'
 import { parseAmountMinor } from '#lib/domain/money.js'
-import { normalizedName } from '#lib/domain/names.js'
+import { tagComparisonKey as normalizedName } from 'delightful-ui/tags'
 import type {
 	FormCapability,
 	FormChildEvent,

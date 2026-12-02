@@ -252,6 +252,7 @@ export function openApplicationClient(input: Input) {
 					view: {
 						...view.view,
 						canOrganize: context.pending.length ? false : view.view.canOrganize,
+						canManageTags: context.pending.length ? false : view.view.canManageTags,
 						annotations: awaitingAnnotation
 							? { ...view.view.annotations, pending: true, message: undefined }
 							: view.view.annotations

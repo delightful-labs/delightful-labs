@@ -89,10 +89,62 @@ it('upserts one canonical membership, preserves vocabulary and Trash independenc
 			.update(app.documentTags, identity.membershipId, { tagId: foreignTag.tagId })
 			.wait({ tier: 'global' })
 	).rejects.toThrow(/denied|rejected/i)
-	await expect(a.db.delete(app.tags, identity.tagId).wait({ tier: 'global' })).rejects.toThrow(
+	await expect(b.db.delete(app.tags, identity.tagId).wait({ tier: 'global' })).rejects.toThrow(
 		/denied|rejected/i
 	)
 	await expect(
-		a.db.delete(app.documentTags, identity.membershipId).wait({ tier: 'global' })
+		b.db.delete(app.documentTags, identity.membershipId).wait({ tier: 'global' })
 	).rejects.toThrow(/denied|rejected/i)
+})
+
+it('renames a stable vocabulary and membership, archives without changing content, and removes all assignments on global delete', async () => {
+	const a = await owner('global-tag-management')
+	await change(a, { id: a.documentId, field: 'tag', value: 'Original', assigned: true })
+	const identity = await tagIdentity(a.id, a.documentId, 'Original')
+	const before = await a.db.one(app.libraryDocuments.where({ id: a.documentId }))
+	await change(a, { id: identity.tagId, field: 'tagName', value: 'Renamed' })
+	expect(await a.db.one(app.tags.where({ id: identity.tagId }))).toMatchObject({
+		name: 'Renamed',
+		key: 'cf-1.1.2:renamed'
+	})
+	await change(a, { id: a.documentId, field: 'tag', value: 'RENAMED', assigned: false })
+	expect(await a.db.all(app.documentTags.where({ libraryId: a.id }))).toEqual([
+		expect.objectContaining({ id: identity.membershipId, tagId: identity.tagId, assigned: false })
+	])
+	await change(a, { id: a.documentId, field: 'tag', value: 'Renamed', assigned: true })
+	await change(a, { id: identity.tagId, field: 'tagArchived', value: true })
+	expect(await a.db.one(app.tags.where({ id: identity.tagId }))).toMatchObject({
+		archivedAt: expect.any(Date)
+	})
+	expect(await a.db.one(app.documentTags.where({ id: identity.membershipId }))).toMatchObject({
+		assigned: true
+	})
+	await change(a, { id: a.documentId, field: 'tag', value: 'Renamed', assigned: false })
+	await change(a, { id: identity.tagId, field: 'tagArchived', value: false })
+	await change(a, { id: identity.tagId, field: 'tagDeleted', value: true })
+	expect(await a.db.all(app.tags.where({ libraryId: a.id }))).toEqual([])
+	expect(await a.db.all(app.documentTags.where({ libraryId: a.id }))).toEqual([])
+	expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toEqual(before)
+})
+it('refuses normalized rename/create collisions and restoring an archived namesake', async () => {
+	const a = await owner('tag-collisions')
+	const first = (await tagIdentity(a.id, a.documentId, 'Straße')).tagId,
+		second = (await tagIdentity(a.id, a.documentId, 'Other')).tagId
+	await change(a, { id: first, field: 'tagCreate', value: 'Straße' })
+	await change(a, { id: second, field: 'tagCreate', value: 'Other' })
+	const refused = await toPromise(
+		createActor(a.records.articles.organization.machine, {
+			input: { id: second, field: 'tagName', value: 'STRASSE' }
+		}).start()
+	)
+	expect(refused).toMatchObject({ kind: 'blocked', reason: 'duplicateName' })
+	expect(await a.db.one(app.tags.where({ id: second }))).toMatchObject({ name: 'Other' })
+	await change(a, { id: first, field: 'tagArchived', value: true })
+	await change(a, { id: second, field: 'tagName', value: 'STRASSE' })
+	const restoration = await toPromise(
+		createActor(a.records.articles.organization.machine, {
+			input: { id: first, field: 'tagArchived', value: false }
+		}).start()
+	)
+	expect(restoration).toMatchObject({ kind: 'blocked', reason: 'duplicateName' })
 })

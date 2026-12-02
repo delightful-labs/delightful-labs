@@ -1,3 +1,6 @@
+import { tagComparisonKey } from 'delightful-ui/tags'
+import type { Snapshot } from 'xstate'
+import type { FormPersistence } from '../forms/scoped-form-write.js'
 import { normalizedName } from '#lib/domain/names.js'
 import type { z } from 'zod'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
@@ -94,10 +97,34 @@ export function createManagementAvailability(binding: object) {
 								(t) =>
 									t.id === intent.id &&
 									t.organizationId === f.organizationId &&
-									t.archivedAt === null
+									((intent.action ?? 'archive') !== 'archive' || t.archivedAt === null)
 							))
 					)
 						return { target: 'unavailableReference' }
+					if (
+						intent?.kind === 'archiveTag' &&
+						intent.action === 'delete' &&
+						f.membership?.role !== 'owner' &&
+						f.membership?.role !== 'admin'
+					)
+						return { target: 'readOnly' }
+					if (
+						intent?.kind === 'archiveTag' &&
+						(intent.action === 'rename' || intent.action === 'restore')
+					) {
+						const tag = f.tags.find((tag) => tag.id === intent.id)
+						if (
+							tag &&
+							f.tags.some(
+								(other) =>
+									other.id !== tag.id &&
+									other.kind === tag.kind &&
+									!other.archivedAt &&
+									tagComparisonKey(other.name) === tagComparisonKey(intent.name ?? tag.name)
+							)
+						)
+							return { target: 'duplicateName' }
+					}
 					if (
 						intent?.kind === 'createTag' &&
 						intent.categoryId !== null &&
@@ -117,7 +144,7 @@ export function createManagementAvailability(binding: object) {
 								tag.organizationId === f.organizationId &&
 								tag.kind === intent.tagKind &&
 								tag.archivedAt === null &&
-								normalizedName(tag.name) === normalizedName(intent.name)
+								tagComparisonKey(tag.name) === tagComparisonKey(intent.name)
 						)
 					)
 						return { target: 'duplicateName' }
@@ -186,23 +213,38 @@ export function createManagementFormOptions(dependencies: {
 	observe: () => ManagementObservation
 }) {
 	const availability = createManagementAvailability(dependencies.binding)
-	return function formOptions<Values, Result>(options: {
-		schema: z.ZodType<Values>
-		successContent: 'retain' | 'replace'
-		assessmentObservation?: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => ManagementObservation
-		write: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => Promise<Result>
-	}) {
+	return function formOptions<
+		Values,
+		Result,
+		PersistenceSnapshot extends Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		> = Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		>
+	>(
+		options: {
+			schema: z.ZodType<Values>
+			successContent: 'retain' | 'replace'
+			assessmentObservation?: (
+				input: FormOperationInput<Values, ManagementScope, ManagementObservation>
+			) => ManagementObservation
+		} & FormPersistence<
+			Values,
+			Result,
+			ManagementReason,
+			ManagementScope,
+			ManagementObservation,
+			PersistenceSnapshot
+		>
+	) {
 		return createSingleWriteFormOptions<
 			Values,
 			Result,
 			ManagementReason,
 			ManagementScope,
 			ManagementObservation,
-			SnapshotFrom<typeof availability>
+			SnapshotFrom<typeof availability>,
+			PersistenceSnapshot
 		>({
 			...options,
 			mode: 'create',

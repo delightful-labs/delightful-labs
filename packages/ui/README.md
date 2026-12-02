@@ -290,6 +290,21 @@ Chips and the entry controls share a wrapping row, with compact borderless remov
 
 Inside a form, each committed tag submits a separate field under `name`; read tags with `new FormData(form).getAll('tags')`. Draft text is excluded, and an empty array submits no fields. `disabled` prevents editing and submission; `readonly` prevents editing but submits existing tags. The component contains no nested form.
 
+## TagManager
+
+`TagManager` renders searchable active/archived/all views and emits typed
+`rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
+Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable`), localized
+`labels`, operation `disabled` state and an optional `details(id)` snippet for
+domain-specific information. Applications own creation forms, validation,
+authorization, persistence and outcome feedback. Renaming retains the draft until
+the caller updates the row or the user cancels; failed writes do not discard it.
+
+`delightful-ui/tags` exports `normalizeTagName` (trim and Unicode NFC) and
+`tagComparisonKey` (version-pinned full Unicode case folding). Apps may supply the
+latter to `TagInput.normalizeTag` so suggestions and writes compare names alike.
+The folding dependency is pinned because Clipper persists its comparison keys.
+
 ## FieldFeedback
 
 ```svelte

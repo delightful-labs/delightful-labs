@@ -36,6 +36,7 @@ export function createLibraryCapability(
 		failure: (spawn, input) => spawn(records.articles.failure, { input })
 	})
 	return {
+		subscribeTags: records.articles.organization.subscribeTags,
 		reader: records.reader.capability,
 		publicationCleanup: records.publicationCleanup,
 		annotations: {
