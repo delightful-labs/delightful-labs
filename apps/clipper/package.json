@@ -32,7 +32,8 @@
 		"test:extension": "node --experimental-strip-types apps/extension/tooling/test-build.ts && playwright test --config playwright.extension.config.ts",
 		"test:worker": "playwright test --config playwright.worker.config.ts && pnpm test:handover",
 		"test:handover": "pnpm --filter @delightful-clipper/web exec vitest run --config vitest.handover.config.ts",
-		"test:fake-data": "playwright test --config playwright.fake-data.config.ts"
+		"test:fake-data": "playwright test --config playwright.fake-data.config.ts",
+		"test:epub-regressions": "pnpm --filter @delightful-clipper/web check && vitest run apps/web/src/lib/backend/jazz apps/web/src/lib/capture/collection-projection.test.ts apps/web/src/lib/capture/library-index.test.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.64.0",
