@@ -209,9 +209,13 @@ the initial assumption that documentation alone established the selection.
 Neither tested full parser covers the selected EPUB 2/3/namespace behavior
 unchanged: Storyteller's browser reader rejects EPUB 2; EPUB.js's supported custom
 loader works in Workers but fails prefixed OPF and does not settle missing nav.
-Do not introduce patches or ad hoc prefix replacement. This makes Clipper-owned
+Do not introduce patches or ad hoc prefix replacement. This makes package-owned
 interpretation of the supported OPF/spine/NCX/nav subset an explicit maintenance
 cost, with upstream parser reevaluation appropriate when those gaps close.
+The [package boundary](contracts/package.md) places this reusable work in
+`packages/epub` (`delightful-epub`), with Clipper as the first consumer. The five
+dependencies belong there; Clipper owns its preparation profile and application
+integration rather than importing the parser utilities directly.
 
 zip.js wins here on its supported Blob/indexed entry/cancellable sink boundary,
 despite fflate's substantially smaller bundle. HAST wins on a shared final tree

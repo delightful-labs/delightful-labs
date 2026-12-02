@@ -22,6 +22,10 @@
   reference checks pass at ac20eca1; broader corpus/memory coverage remains B1/B6.
 - [ ] Obtain production approval for the recommended five exact dependency pins
   before changing manifests or the canonical lockfile.
+- [x] Separate the reusable EPUB engine from Clipper in the plan and
+  [package contract](contracts/package.md), following the 2026-12-02 direction.
+- [ ] Establish `packages/epub` public exports, independent build, packed/Worker
+  consumer fixture and explicit CI/Clipper dependency routing in B1a.
 - [ ] Define data relationships, chapter locators, Worker contracts, import
   statecharts, native settlement, cleanup and measurable resource limits.
 - [x] Draft records/relationship invariants and paging-independent locators in
@@ -50,7 +54,9 @@ Tests follow the repository's implementation review gate.
 | Batch | Deliverable | Main scope |
 | --- | --- | --- |
 | B0 | Native offline convergence design proof | Show supported identity/bootstrap behavior for concurrent imports and intervening edits before committing to schema or parser integration. Implementation review precedes running the proof. |
-| B1 | Bounded parser and prepared book contract | New EPUB domain/validation modules and parser Worker; dependency approval precedes package edits. |
+| B1a | EPUB workspace package and public contract | `packages/epub` (`delightful-epub`), independent build/exports, limits/preparation DTOs, packed Worker consumer and package/Clipper CI routing. Dependency approval precedes package edits. |
+| B1b | Bounded parsing and chapter preparation | Package-owned EPUB 2/3 interpretation, archive/resource safety, versioned HTML/text/fragment preparation, corpus and cancellation/release qualification. Clipper provides its preparation profile. |
+| B1c | Clipper parser integration | An owned parser child consumes the public package and maps bounded results/errors to Clipper's operation/generation contract, without native persistence in the package. |
 | B2 | Native book records and library projection | Schema, generated artifacts, permissions, prepared-content storage and article/book read projection. Verify payload limits and cancellation/settlement. |
 | B3 | Import owner and exact-file match | Worker protocol, library-owned import chart, duplicate lookup, Trash restore and original archive storage. |
 | B4 | First book route in the current reader | One dedicated book route, chapter projection/lease, contents and internal-link navigation, resources and reader preferences. |

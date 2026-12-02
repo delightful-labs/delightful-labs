@@ -75,6 +75,13 @@ assumptions. Import initialization is excluded from reading-position edits.
 
 ## Content preparation
 
+The [EPUB package](contracts/package.md) owns generic publication/prepared-content
+DTOs and versioned text/fragment rules. Clipper supplies its preparation profile,
+persists that evidence and maps package-relative chapter/resource paths to native
+relationships. Database IDs, library scope, storage transactions and annotations
+never become package inputs. A package upgrade cannot silently re-prepare stored
+chapters under existing highlight coordinates.
+
 Read the container, package, manifest and spine as XML. Preserve namespace-aware
 metadata and original resource path mappings. Read EPUB 2 NCX and EPUB 3 contents
 into one navigation contract. Chapter preparation uses the recommended HTML tree

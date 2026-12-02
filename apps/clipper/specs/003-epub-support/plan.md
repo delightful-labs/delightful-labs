@@ -23,8 +23,8 @@ The [parser comparison](parser-comparison.md) completed targeted Chromium,
 Firefox and WebKit Worker probes. Recommend zip.js 2.25.1, saxes 6.0.0 and the
 three pinned HAST utilities in research.md for B1, pending production dependency
 approval. The reference Worker is 163.7 KiB gzip. Prefer these supported primitives
-to patching the observed EPUB.js/Storyteller format gaps; Clipper consequently
-owns the supported EPUB interpretation subset. B1 still needs resource admission,
+to patching the observed EPUB.js/Storyteller format gaps. A separate EPUB package
+owns the supported interpretation subset. B1 still needs resource admission,
 fragment rewriting, stable normalization and broader bounded-input qualification.
 
 Support reflowable EPUB 2 and 3. Exact-file repeat imports return the existing
@@ -34,6 +34,29 @@ trashed Document through the existing organization workflow, then open it.
 Identical imports from disconnected devices must converge to one library item,
 retaining both annotation sets. Use existing native reading-position conflict
 behavior; import initialization must never act as a later reading-position edit.
+
+## Workspace package boundary
+
+Following the user's 2026-12-02 direction, implement the reusable engine in
+`packages/epub`, provisionally `delightful-epub`, private to the workspace initially.
+The [package contract](contracts/package.md) separates format parsing/preparation
+from Clipper's import, storage and reader domain. The existing `packages/*` glob
+already admits this location; package commands and explicit CI/consumer routing
+remain B1a work.
+
+The package owns bounded archive access, EPUB 2/3 metadata/spine/navigation,
+resource/path resolution, sanitized chapter preparation and versioned text/fragment
+evidence. Clipper supplies its preparation profile and invokes the package in an
+owned parser Worker. The engine does not create Workers, use Window DOM APIs or
+depend on Svelte/Jazz/DLF. Clipper owns identities, native persistence, import
+settlement, UI, progress and annotations; the engine emits no native record IDs.
+
+Put the recommended parser dependencies and reusable compatibility corpus in the
+new package when implementation is approved. Consume its public built/packed ESM
+exports from Clipper. Keep the API focused on opening/inspecting a publication,
+preparing chapters, reading admitted resources and releasing the archive lifetime.
+No renderer, plugin framework or publishing step is needed to establish this
+boundary. Qualification must cover the package itself and its real Worker consumer.
 
 ## Existing integration points
 
@@ -99,8 +122,8 @@ Missing or ambiguous anchors retain their notes and unresolved evidence.
 ## Import and reader ownership
 
 The application Worker owns import admission and the library-bound operation.
-A bounded parser child owns archive inspection, package parsing, normalization
-and resource validation. The main thread selects a file and transfers its bytes;
+A bounded parser child invokes the EPUB package for archive inspection, parsing,
+normalization and resource validation. The main thread selects a file and transfers its bytes;
 it owns only DOM, native selection, focus, scrolling and rendering. If a candidate
 needs browser-only parsing, identify that limitation before selecting it.
 
@@ -183,8 +206,9 @@ review the supported subset and its documented restrictions.
    and asset DTOs, locator versions, import terminal outcomes, transaction bounds,
    cleanup and reader leases. Keep product requirements and decisions in this feature
    spec; preserve sibling selectors.
-3. **Implement import and storage.** Deliver one small review batch for file
-   admission and bounded parsing, followed by native persistence and settlement.
+3. **Implement the package, import and storage.** Establish the EPUB package's
+   public contract and built/packed Worker consumer, then bounded parsing and
+   chapter preparation. Integrate Clipper file admission separately, followed by native persistence and settlement.
    Check article compatibility and library permissions at each boundary.
 4. **Implement reading.** Add a dedicated reader route, chapter navigation,
    resources, preferences and progress/resume in focused review

@@ -4,6 +4,15 @@ Design contract for [the feature](../spec.md), extending the existing applicatio
 Worker protocol and reader leases. Exact TypeScript/Zod declarations follow native
 API qualification. These are internal command names, not proposed product copy.
 
+The [workspace EPUB package](package.md) owns format interpretation and bounded
+chapter/resource preparation. This document describes Clipper's host protocol.
+Its parser child invokes package exports with limits/profile/cancellation and
+adds operation/generation correlation. The package receives no account/library,
+Document/Chapter IDs or native transaction handles and does not create Workers.
+Map normalized package paths and preparation versions into admitted Clipper
+relationships at the application boundary. Localized feedback and persistence
+settlement remain Clipper responsibilities.
+
 ## Scope and correlation
 
 Use the existing account/library binding and command envelope. Every report is
