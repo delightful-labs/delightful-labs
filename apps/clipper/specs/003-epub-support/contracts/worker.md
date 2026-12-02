@@ -27,6 +27,37 @@ validation, preparation and native writes in their owning Workers.
 
 ## Import commands and outcomes
 
+### B3 implementation review
+
+After B2, add one library-owned finite import operation to the existing Worker
+protocol. This batch wires the Blob command, canonical exact-file lookup, the
+qualified parser child, native storage and ordinary Trash restoration. It does
+not add product copy, a file-picker component or the book route; those remain B4.
+
+The operation's states are admission → hashing → local matching → existing-book,
+restore or parsing → storage preparation → native storage/settlement → terminal
+report. Bind the whole operation to the current account/library, operation ID and
+generation. Admit one import at a time; a second command must not replace an
+issued operation. Hash the original bytes in the application Worker before
+starting the parser. Derive the same library-scoped Document identity as B2;
+matching a readable exact archive skips both parsing and replacement writes.
+
+Invoke the existing organization owner for a matching book in Trash. Wait for its
+local durable result before reporting an available book. A restore failure must
+not select the new-book path. A new file uses the actual B1 parser Worker through
+an owned child, then calls B2's transaction stage with the retained original bytes.
+The parser's hard host deadline/termination concerns only unissued preparation;
+it cannot acknowledge cancellation of native writes.
+
+Cancellation, scope replacement and shutdown withdraw delivery/navigation first.
+Before storage, abort/drain the parser and discard transient results. Once a
+restore/storage operation is issued, keep its native owner alive, forward the
+withdrawal and consume its actual settlement. Preserve unresolved transaction
+custody and the original operation identity; do not replay automatically. Reject
+late parser reports before storage admission. Qualify exact repeats without
+annotation/position resets, Trash restoration, malformed/stalled parser failure,
+stale reports, cancellation on both sides of commit and scope replacement.
+
 | Command | Payload | Contract |
 | --- | --- | --- |
 | IMPORT_EPUB | File/Blob and operation identity | Admit one import under current library scope. Existing owner queues bounded work; the Window bridge does not choose import stages. |

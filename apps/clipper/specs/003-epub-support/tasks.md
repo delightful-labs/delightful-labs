@@ -36,7 +36,7 @@
   statecharts, native settlement, cleanup and measurable resource limits.
 - [x] Draft records/relationship invariants and paging-independent locators in
   data-model.md; record import contracts/state flow and initial byte budgets.
-- [ ] Qualify native relation/transaction/payload APIs and persistent staging
+- [x] Qualify native relation/transaction/payload APIs and persistent staging
   lifetime before claiming the data model is ready for implementation.
 - [x] Qualify canonical offline import identity and immutable-only ensures with
   native defaults in the isolated B0 model. Production schema adoption remains B2.
@@ -75,7 +75,14 @@ Clipper parser entry passed package/packed-consumer/Worker qualification on
 See [the package evidence](contracts/package.md#b1-browser-evidence--2026-12-02).
 B1a/B1b are complete; B1c's production parent/supervision remains part of B3's
 import owner. Native storage and the complete user flow remain unimplemented.
-The next concrete review is [B2's native storage batch](data-model.md#b2-implementation-review).
+B2 is implemented and qualified at `e40fcd30`: all 12 native tests, 36 browser
+scenarios, full web/service-worker types and 65 existing backend/collection
+regressions passed. Native original-file/chapter/resource storage, canonical
+identity/default initialization, unchanged-only upsert permissions and live book
+metadata projections are covered; the selected maximum payload points fit one
+transaction, so no independent persistent staging is introduced. See
+[the B2 evidence](data-model.md#b2-native-qualification--2026-12-02).
+The next concrete review is [B3's import owner](contracts/worker.md#b3-implementation-review).
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -83,8 +90,8 @@ dependency before expanding the batch. The first milestone requires B1 through B
 parsing alone is not a completed EPUB feature. B0 must establish safe convergence
 before B2 fixes the native schema.
 
-- [ ] Adapt library projections and attachment reads to admit EPUBs without fake
-  article capture metadata; keep article intake processing article-specific.
+- [x] Adapt library metadata projections and Document relationship reads to admit
+  EPUBs without fake capture metadata; keep article intake processing article-specific.
 - [ ] Add bounded local archive ingestion and chapter preparation in a Worker.
 - [ ] Hash original archives and return existing library Documents for exact-file
   repeat imports without resetting progress, highlights or notes.
@@ -92,7 +99,7 @@ before B2 fixes the native schema.
   book notes, highlight notes and overlapping highlights from both devices.
 - [ ] Restore a matching trashed book through the existing organization owner,
   opening only after local durability and preserving interrupted-write custody.
-- [ ] Persist original content, chapters and resources with native permissions and
+- [x] Persist original content, chapters and resources with native permissions and
   an explicit local settlement outcome.
 - [ ] Open a book in the existing reader and navigate its chapters and contents.
 - [ ] Save and restore chapter-aware positions independent of visual layout.

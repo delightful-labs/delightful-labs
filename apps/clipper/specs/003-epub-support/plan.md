@@ -99,6 +99,15 @@ preparing chapters, reading admitted resources and releasing the archive lifetim
 No renderer, plugin framework or publishing step is needed to establish this
 boundary. Qualification must cover the package itself and its real Worker consumer.
 
+B2 now adds native book/chapter/resource tables, original-file Assets, exclusive
+Document relationships, canonical immutable-only creation, and mixed library
+metadata projections. Its [native qualification](data-model.md#b2-native-qualification--2026-12-02)
+passed real-book round trips, the selected payload points, both offline
+synchronization orders, organization/restore, cancellation, full web types and
+existing backend regressions. The [B3 review](contracts/worker.md#b3-implementation-review)
+wires those records into an actual import owner; the picker and book reader are
+not implemented by B2.
+
 ## Existing integration points
 
 | Area | Current source | Required change |
@@ -384,7 +393,7 @@ article pipeline's 64 KiB text limit is inappropriate for whole books.
 | Total expanded entry bytes | 250 MiB |
 | Archive entries | 5,000 |
 | One chapter source | 8 MiB |
-| One prepared chapter text | 4 MiB UTF-8, additionally bounded by locator offsets |
+| One prepared chapter text | 4,194,304 UTF-16 code units, matching locator/text measurement |
 | One embedded resource | 20 MiB |
 
 Count actual output while expanding, and stop before storing content beyond the

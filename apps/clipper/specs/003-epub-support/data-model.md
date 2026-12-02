@@ -1,8 +1,8 @@
 # EPUB data model
 
-Proposed implementation of [spec.md](spec.md). Native schema generation and
-browser/Jazz qualification remain implementation work. User-selected behavior
-is authoritative; these records describe the proposed storage design.
+Implementation of [spec.md](spec.md). B2 native storage and metadata projections
+are implemented; the import owner, reader and annotations remain later batches.
+User-selected behavior is authoritative; qualification limits are recorded below.
 
 ## B2 implementation review
 
@@ -19,7 +19,7 @@ Use three new domain tables and the existing `assets`/`storageOperations`:
 
 | Table | Proposed fields and named relationships |
 | --- | --- |
-| `epubs` | Library, storage operation, original archive Asset, archive SHA-256/length, package metadata, preparation version and bounded navigation JSON. |
+| `epubs` | Library, storage operation, original archive Asset, archive SHA-256/length, package metadata, canonical spine, preparation version and bounded navigation JSON. |
 | `epubChapters` | Library and EPUB relationships, normalized archive path, spine index/linear flag, prepared HTML/text/hash, preparation version and bounded fragment map. |
 | `epubResources` | Library, EPUB and Asset relationships, normalized archive path, admitted raster media type and byte length. |
 
@@ -30,9 +30,9 @@ Document, book, chapter and resource identities are library-scoped and derived
 from the original archive digest plus the relevant normalized path. Original
 archive identity never includes a rendering preference or page number.
 
-First qualify one atomic native transaction containing a complete prepared book,
+The selected implementation uses one atomic native transaction containing a complete prepared book,
 its original bytes/assets, immutable content records and final Document linkage.
-This is the simplest candidate; its payload and local settlement are unqualified.
+The native proof qualifies local settlement with the simultaneous payload points below.
 Do not add chunked staging, cleanup permissions or an import journal preemptively.
 If this fails at the selected budgets, record the actual native limit and review
 the smallest staging alternative before production adoption. Qualify concurrent
@@ -53,8 +53,63 @@ eligibility. Qualify same-library relationships, foreign-account refusal, mutual
 exclusive attachments, complete-book byte round trips, rollback/settlement and
 immutable-only repeat creation. Run existing article record/permission coverage.
 B2 does not change product copy, reading coordinates or annotation eligibility;
-those remain their subsequent focused batches. This section is the concrete next
-review scope, not a claim that B2 or its native limits have been qualified.
+those remain their subsequent focused batches.
+
+## B2 native qualification — 2026-12-02
+
+The implementation uses the existing DLF transaction owner and Clipper organization
+owner. It creates canonical library-scoped Document/EPUB/chapter/resource/asset
+identities, retains original archive bytes, and projects books without synthetic
+Article or capture records. The EPUB metadata retains the canonical spine so
+later reader admission can distinguish missing local chapters from a complete book.
+The package's contracts-only export keeps schema generation and metadata consumers
+independent of loading the EPUB.js engine. A normal install builds that export
+before Clipper's prepare lifecycle.
+
+[B2 qualification at `e40fcd30`](https://github.com/delightful-labs/delightful-labs/actions/runs/46905759958/job/143547541490)
+passed all 12 tests, alongside all 36 parser/browser scenarios. The three real-book
+outputs from Chromium's actual parser Worker were stored and read through native
+Jazz with exact original-byte, chapter/fragment/text and raster-byte agreement.
+Books appear in the live library without `documentCaptures`. The existing native
+organization owner changes status/favorite/Trash and restores each book; repeat
+storage preserves those fields and progress.
+
+The native transaction also round-tripped these payloads simultaneously: a 50 MiB
+original archive, one 20 MiB raster resource, and a chapter with 4,194,304 UTF-16
+text units plus its HTML. That is a synthetic storage-capacity fixture, not a
+format-valid EPUB/image or a maximum possible book/corpus/memory qualification.
+These native policy/persistent-client fixtures support the single-transaction
+choice without adding persistent staging,
+cleanup permissions or an import journal. It does not qualify every combination
+of the 250 MiB expansion/5,000-entry parser ceilings or browser Worker storage
+capacity; the actual app Worker import/offline campaigns remain B3/B6.
+
+Two persistent replicas import the same actual archive while disconnected. The
+proof closes/reopens both native sessions with the authority stopped, reads their
+retained bytes/chapters, then checks both authority-observed synchronization orders.
+Canonical records converge and intervening progress/favorite/Trash edits survive.
+Distinct note markers in each atomic import must both reach the authority, proving
+acceptance of both transactions rather than only matching optimistic replicas.
+This is native persistent-session qualification, not a full browser-process cold
+restart or completion of the app's note/highlight UX.
+
+Native `update: false` rejects an identical upsert. Immutable content therefore
+uses Jazz's supported old-row comparisons: every stored content field must equal
+its old value. Assets and storage operations admit that identical-value path only
+when associated with an EPUB. Actual byte/hash/chapter edits and foreign-library
+relationships remain refused. Document ensures omit progress, resume, status,
+favorite and Trash, relying on native defaults solely at creation. No custom
+conflict reducer, identity cleanup or dependency patch is used.
+
+Cancellation before commit confirms rollback with no retained book/assets.
+Cancellation during native local settlement drains the issued commit and reports
+its actual locally persisted outcome. Scope refusal, foreign access and dual
+Article/EPUB attachment refusal are covered. The full web/service-worker type checks passed with zero Svelte errors/warnings,
+as did all 65 existing backend/collection regressions in 17 files. Local
+format/lint, focused schema/permission/storage types and all 24 monorepo routing/
+guidance tests passed. Schema generation is reproducible. The final pending
+migration is `d2fa2be63a46 → 096bca89d5f1`; no backend deployment was performed.
+Complete app import/offline reading/annotations remain B3–B6.
 
 ## Records and relationships
 
