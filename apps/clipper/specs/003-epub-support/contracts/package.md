@@ -57,9 +57,11 @@ identity and annotation coordinates cannot silently change on a package upgrade.
 
 ## Integration and qualification
 
-The five recommended parser utilities belong to this package, pending production
-dependency approval. Clipper depends on the supported workspace package export;
-it does not import those utilities directly for EPUB handling. UI/DLF retain their
+Engine dependencies belong to this package, pending the maintenance/reuse review
+and production dependency approval. EPUB.js is the user's preferred reuse
+candidate; the package boundary does not require a custom format parser.
+Clipper depends on the supported workspace package export;
+it does not import the engine's underlying utilities directly for EPUB handling. UI/DLF retain their
 existing responsibilities. Format-specific compatibility fixes and regression
 fixtures belong with the EPUB engine; native import/storage/annotation scenarios
 remain in Clipper.

@@ -197,7 +197,13 @@ and [DOMPurify's DOM requirements](https://github.com/cure53/DOMPurify/blob/main
 The old standalone sanitize-html repository is archived because the project moved
 to a monorepo; that is not evidence that maintenance stopped.
 
-## Recommended packages after comparison
+## Functional comparison recommendation, reopened for maintenance review
+
+The following was the recommendation from the functional probes. It is not a
+final adoption decision: the user subsequently prioritized regular maintenance
+and identified EPUB.js as the leading reuse candidate. The maintenance review
+below adds evidence missing from the initial decision; assess reuse/repair costs
+before choosing package internals or adding production dependencies.
 
 Recommend the five exact pins in the shortlist for B1: zip.js 2.25.1, saxes 6.0.0,
 hast-util-from-html 2.1.0, hast-util-sanitize 5.0.2 and hast-util-to-html 9.0.7.
@@ -230,3 +236,46 @@ XML/HTML handling and stable text normalization. The tiny authored corpus does
 not replace representative books, memory/large-input measurements, archive abuse
 coverage or complete import/read/annotation qualification. No production package
 has been added; approval is required before editing manifests or the lockfile.
+
+## Maintenance review — 2026-12-02
+
+Version lookup and functional compatibility did not establish maintenance quality.
+Check published releases, default-branch fixes, maintainer response and dependency
+security separately. A repository push can be to any branch and does not prove
+that a fix is available in the installed npm version. The dates below come from
+upstream APIs/tags, rather than relative dates in cached search snippets.
+
+| Candidate | Observed release/development activity | Implication |
+| --- | --- | --- |
+| EPUB.js | npm still tags 0.3.93 as latest. Its version-bump commit is 2022-02-15. The latest default-branch merge is 2026-03-24; two fixes for memory leaks and mobile scroll jitter merged that day. GitHub's latest Release object is v0.3.88, dated 2020-07-01, distinct from npm's later versions. | There is maintenance activity, but this is not evidence of regular current package releases. Establish how an adopted fix reaches a pinned consumable release. |
+| Readium TS | Navigator 2.17.0 released 2026-11-25; 2.16.0/2.16.1 released 2026-11-20, with several other component releases in November. | Stronger recent release cadence; local archive ingestion and fit with Clipper's existing reader remain to be qualified. |
+| Storyteller EPUB | The upstream EPUB 1.1.1 tag is dated 2026-11-18, and npm publishes @storyteller/epub 1.1.1. | Recent versioned activity, but the tested browser EPUB 2 restriction still applies. Other Storyteller app releases do not by themselves establish EPUB-library maintenance. |
+| Foliate JS | Latest default-branch commit is 2026-05-01, following April changes. | Some development activity; it is not a regular stable-release alternative on the reviewed evidence. |
+| zip.js | v2.25.1 released 2026-11-29, following 2.25.0 on 2026-11-12 and 2.24.0 on 2026-10-16. | The proposed archive primitive has an observable recent release cadence. |
+| HAST HTML parser / serializer | from-html 2.1.0 released 2026-11-06; to-html 9.0.7 on 2026-11-18, following 9.0.6 on 2026-10-29. | Recent releases, but assess each utility individually rather than treating the entire ecosystem as one cadence. |
+| HAST sanitizer | 5.0.2 released 2024-10-25; preceding releases are in 2023. | The proposed sanitizer does not meet a claim of frequent recent releases. Quiet mature code is not automatically abandoned, but security support must be assessed. |
+| saxes | Latest default-branch commit is 2025-10-14. The five newest commits inspected update development dependencies. | Do not present the XML recommendation as regularly receiving functional maintenance without further evidence. |
+
+Primary evidence: EPUB.js [npm tags/version history](https://www.npmjs.com/package/epubjs?activeTab=versions),
+[0.3.93 version commit](https://github.com/futurepress/epub.js/commit/0963efe979e34d53507fee1dc10827ecb07fdc75),
+[latest default-branch merge](https://github.com/futurepress/epub.js/commit/eee359d0790002115a1156a9833c54f4bcd44c1d),
+[memory-leak PR](https://github.com/futurepress/epub.js/pull/1414),
+[scroll-jitter PR](https://github.com/futurepress/epub.js/pull/1417),
+[GitHub releases](https://github.com/futurepress/epub.js/releases);
+[Readium releases](https://github.com/readium/ts-toolkit/releases),
+[Storyteller tags](https://gitlab.com/storyteller-platform/storyteller/-/tags),
+[Foliate history](https://github.com/johnfactotum/foliate-js/commits/main/),
+[zip.js releases](https://github.com/gildas-lormeau/zip.js/releases),
+[HAST parser releases](https://github.com/syntax-tree/hast-util-from-html/releases),
+[serializer releases](https://github.com/syntax-tree/hast-util-to-html/releases),
+[sanitizer releases](https://github.com/syntax-tree/hast-util-sanitize/releases)
+and [saxes history](https://github.com/lddubeau/saxes/commits/master/).
+
+Treat EPUB.js as the user's preferred reuse candidate. Its functional breadth and
+future paging fit warrant a focused supported-integration/upstream-fix assessment,
+but its published-release cadence is a real concern under the new maintenance
+criterion. Do not equate popularity with ongoing support or promise that branch
+fixes are included in npm 0.3.93. Compare that adoption/support cost with Readium
+and with owning an EPUB engine before implementation. The separate workspace
+package can encapsulate a third-party engine; it does not require reimplementing
+EPUB interpretation. The five-utility fallback needs the same maintenance review.

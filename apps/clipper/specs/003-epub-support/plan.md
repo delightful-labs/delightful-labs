@@ -20,11 +20,14 @@ The [Worker contract](contracts/worker.md) defines import outcomes and chapter
 lease/measurement boundaries.
 
 The [parser comparison](parser-comparison.md) completed targeted Chromium,
-Firefox and WebKit Worker probes. Recommend zip.js 2.25.1, saxes 6.0.0 and the
-three pinned HAST utilities in research.md for B1, pending production dependency
-approval. The reference Worker is 163.7 KiB gzip. Prefer these supported primitives
-to patching the observed EPUB.js/Storyteller format gaps. A separate EPUB package
-owns the supported interpretation subset. B1 still needs resource admission,
+Firefox and WebKit Worker probes. The five-utility reference Worker is 163.7 KiB
+gzip; that functional result does not settle the engine/dependency decision.
+The user now prioritizes regular maintenance and prefers EPUB.js as the leading
+reuse candidate. The [maintenance review](research.md#maintenance-review--2026-12-02)
+records its sparse published releases and the alternatives' activity. Assess a
+supported EPUB.js integration, the cost/release path for its observed fixes and
+the alternatives before committing to a custom engine. A separate EPUB package
+can encapsulate either implementation. B1 still needs resource admission,
 fragment rewriting, stable normalization and broader bounded-input qualification.
 
 Support reflowable EPUB 2 and 3. Exact-file repeat imports return the existing

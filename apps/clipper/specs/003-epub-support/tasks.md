@@ -20,8 +20,12 @@
   alternatives. Record three browser Workers, authored fixtures, bundle/module
   cost and advisories in [parser-comparison.md](parser-comparison.md). Corrected
   reference checks pass at ac20eca1; broader corpus/memory coverage remains B1/B6.
-- [ ] Obtain production approval for the recommended five exact dependency pins
-  before changing manifests or the canonical lockfile.
+- [x] Review current release/default-branch activity for full engines and the
+  proposed primitives; record the user's maintenance priority and EPUB.js preference.
+- [ ] Assess supported EPUB.js integration and upstream fix/release cost against
+  Readium and the custom-engine fallback before finalizing package internals.
+- [ ] Obtain production approval for the resulting dependency selection before
+  changing manifests or the canonical lockfile.
 - [x] Separate the reusable EPUB engine from Clipper in the plan and
   [package contract](contracts/package.md), following the 2026-12-02 direction.
 - [ ] Establish `packages/epub` public exports, independent build, packed/Worker
