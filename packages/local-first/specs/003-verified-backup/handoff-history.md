@@ -3,7 +3,7 @@
 These entries preserve earlier slice decisions, review gates and test totals. Their “current”,
 “next”, “unimplemented” and publication statements describe those earlier checkpoints, not the
 present repository. Use [the active task ledger](tasks.md#current-handoff),
-[completion evidence](restore-completion-design.md) and [routing review](../../../../docs/architecture/local-first/native-event-routing-review.md)
+[completion evidence](restore-completion-design.md) and [routing review](../001-local-first-foundation/migrations/native-event-routing-review.md)
 for current behavior and qualification.
 
 **PR #23 coordinator and writer cleanup locally qualified.** The user authorized this cleanup and

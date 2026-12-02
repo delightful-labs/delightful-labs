@@ -2,7 +2,7 @@
 
 Status: complete. Workspace, bank, generic form, application/session work is
 implemented and verified. The custom inspector was subsequently removed at the user’s request. D010–D012 were authorized as one combined implementation/verification batch.
-The [inspection plan](../../../../docs/architecture/finance-orchestration/inspection.md) records the removal decision; historical checks before removal passed 1,049 unit tests, 21 browser checks, static
+The [inspection plan](orchestration/inspection.md) records the removal decision; historical checks before removal passed 1,049 unit tests, 21 browser checks, static
 checks and production build. The [final architecture](architecture.md) records ownership and limits.
 [spec.md](spec.md) defines the requirements.
 The current workspace ownership tree and creation/integrity workflows are maintained in
@@ -48,19 +48,19 @@ and completed through focused audits, rather than folded into workspace implemen
 complete; [mapping transaction ownership](mapping-transaction.md) is reviewed and verified.
 [Import/disconnect settlement](import-settlement.md) is reviewed and verified;
 [Availability/history reports](bank-reports.md) are reviewed and verified. Their scoped evidence remains linked below.
-The [generic form audit](../../../../docs/architecture/finance-orchestration/form-audit.md) is complete. [Submission progress reports](../../../../docs/architecture/finance-orchestration/form-progress.md)
-are reviewed and verified. The four-file [readiness adapter](../../../../docs/architecture/finance-orchestration/form-readiness.md) is reviewed and verified, including
+The [generic form audit](orchestration/form-audit.md) is complete. [Submission progress reports](orchestration/form-progress.md)
+are reviewed and verified. The four-file [readiness adapter](orchestration/form-readiness.md) is reviewed and verified, including
 queued-assessment replacement fixes. Transaction persistence ownership is reviewed and verified:
 [transaction creation ownership](transaction-creation.md) is reviewed and verified.
 [Transaction editing ownership](transaction-editing.md) is reviewed and verified.
-The agreed [avatar save implementation](../../../../docs/architecture/finance-orchestration/avatar-preparation.md) confines preparation and cleanup to a
+The agreed [avatar save implementation](orchestration/avatar-preparation.md) confines preparation and cleanup to a
 domain operation in four production files, using the existing readiness/write boundary. It is reviewed
 and verified with migrated fixtures, 208 relevant unit tests, 12 browser checks and passing static checks. Shared form validation
 and controller code stay unchanged.
-The [application/session audit](../../../../docs/architecture/finance-orchestration/session-audit.md) records current ownership, retry lifetime and recovery/drain
+The [application/session audit](orchestration/session-audit.md) records current ownership, retry lifetime and recovery/drain
 findings. The focused application retry change is reviewed and verified with 88 relevant unit tests, four browser checks and passing static checks; SDK integration and recovery
-are reviewed and verified in the [focused recovery/drain slice](../../../../docs/architecture/finance-orchestration/session-recovery.md).
-The [inspection decision](../../../../docs/architecture/finance-orchestration/inspection.md) records removal of custom tooling; no inspector is configured.
+are reviewed and verified in the [focused recovery/drain slice](orchestration/session-recovery.md).
+The [inspection decision](orchestration/inspection.md) records removal of custom tooling; no inspector is configured.
 The [final architecture](architecture.md) records ownership diagrams, proven redundant code removed
 and retained SDK/platform limits. Only unused startup observation commands and unused workspace
 snapshot forwarding were removed in the final cleanup. No broad controller or actor consolidation.

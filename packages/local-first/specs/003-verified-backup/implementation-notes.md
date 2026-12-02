@@ -598,7 +598,7 @@ Reviewed the owning child/adapter boundary: invalidation is one synchronous refe
 now explicitly documented as total/idempotent and never SDK I/O. No actor was added around it.
 Existing finite results, navigation behavior and host supervision contract remain as before.
 This does not solve abrupt parent stop or uncertain already-issued SDK work; those limits are
-recorded in docs/restoration-workflow.md. No Finance file was changed.
+recorded in [the restoration workflow contract](../001-local-first-foundation/contracts/restoration-workflow.md). No Finance file was changed.
 
 Svelte/TypeScript, lint, formatting and whitespace checks pass; these are separate from runtime
 evidence. After approval, add actual coordinator/parent
@@ -642,7 +642,7 @@ API migration is intentional: both transaction capabilities require retainDetach
 invitation adapter requires a host callback as its second argument. Packaged consumer signatures
 were updated. A no-op callback does not satisfy ownership. Finance source/vendor packages were
 not modified; its creation capability must adopt retention before updating this dependency.
-See docs/transaction-custody.md for the migration and explicit limitations. Recovery's finite
+See [the transaction custody contract](../001-local-first-foundation/contracts/transaction-custody.md) for the migration and explicit limitations. Recovery's finite
 result union/error protocol is unchanged.
 
 Validation: all 883 unit cases in 35 files pass, including the new real-SDK case. After adding

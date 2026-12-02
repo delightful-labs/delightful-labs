@@ -56,7 +56,7 @@ issues/PRs, change old repository settings or retire hosted rollback artifacts.
   existing users' private data.
 - **Extension:** [release handoff](extension-release-handoff.json) records the
   exact production candidate, preserved ID, artifact digest and native Chromium
-  checks. The [release guide](../../apps/clipper/docs/extension-release.md) and
+  checks. The [release guide](../../apps/clipper/specs/001-jazz-clipper/extension-release.md) and
   opt-in check are merged in [PR #14](https://github.com/delightful-labs/delightful-labs/pull/14).
   Its required CI, including the isolated packaged extension suite, passed.
   A store upload is not required to establish the preserved independent build

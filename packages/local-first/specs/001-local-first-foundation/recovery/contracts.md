@@ -112,5 +112,5 @@ Finance integration is the runtime proof of host-session/module identity and con
 workflow usability. Both checks are required; neither alone stabilizes the interfaces.
 
 The owned source/capability composition and Jazz adapter are documented in
-[recovery integration](../../../docs/recovery-integration.md). Their runtime verification remains
+[recovery integration](../contracts/recovery-integration.md). Their runtime verification remains
 pending implementation review and the separately authorized Finance adoption.

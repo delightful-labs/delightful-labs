@@ -40,7 +40,7 @@ Acceptance includes keyboard-only capture/reader/note/tag workflows, accessible 
 
 ### Accepted Margin public representation — 2026-11-07
 
-The user approved Margin's combined public representation: a quotation and its attached note are presented together as one `at.margin.note` annotation. Clipper retains independent local highlight and note identities and their explicit relationships; the public projection does not replace those entities. A separate public reply is not required for the author's attached note in this slice. See [the concrete examples](../../docs/atproto-research.md#shared-public-content).
+The user approved Margin's combined public representation: a quotation and its attached note are presented together as one `at.margin.note` annotation. Clipper retains independent local highlight and note identities and their explicit relationships; the public projection does not replace those entities. A separate public reply is not required for the author's attached note in this slice. See [the concrete examples](atproto-research.md#shared-public-content).
 
 This acceptance selects the combined representation, not an exact payload, mapping schema, key algorithm, extension mechanism or publication process. Jazz originals and explicitly confirmed initial publication remain the baseline. No implementation or deployment is authorized by this representation decision alone.
 
@@ -64,7 +64,7 @@ The user approved exact note-text caps matching the inspected Margin body: at mo
 
 The user approved separate limits for new highlight quotations: at most 1,500 Unicode grapheme clusters and at most 5,000 UTF-8 bytes, with both constraints applying. This bounds the selected passage rather than the saved article and does not authorize silently truncating or splitting a quotation. Existing retained highlights and oversized imported records are not implicitly migrated or discarded. Exact enforcement interactions remain for review.
 
-The user selected pause-and-resolve behavior when another application edits the public annotation: pause its automatic synchronization and ask the user to resolve the difference. Do not automatically overwrite the external edit from Jazz, silently import it into Jazz, or merge it without review. Preserve both versions needed for resolution. A later sync attempt must not bypass an unresolved conflict merely because newer Jazz edits exist. [The proposed sync state model](../../docs/reviews/margin-sync-technical-proposal.md) is a review draft, not an accepted process or implementation.
+The user selected pause-and-resolve behavior when another application edits the public annotation: pause its automatic synchronization and ask the user to resolve the difference. Do not automatically overwrite the external edit from Jazz, silently import it into Jazz, or merge it without review. Preserve both versions needed for resolution. A later sync attempt must not bypass an unresolved conflict merely because newer Jazz edits exist. [The proposed sync state model](reviews/margin-sync-technical-proposal.md) is a review draft, not an accepted process or implementation.
 
 The user approved comparing the Clipper and public versions side by side with three resolution choices: use Clipper's version to update the public annotation; use the public version to explicitly apply it to Clipper; or leave synchronization paused while preserving both. The second choice is a user-requested import, not automatic bidirectional synchronization. The choice must apply to the versions reviewed, not silently substitute a newer local or public edit. Exact comparison, public-to-local field mapping and controls/localization remain for review; no implementation or payload is selected.
 
@@ -201,7 +201,7 @@ Review update, 2026-11-16: the user removed the later optional `positionAnchor`
 proposal. Public highlight anchoring uses the quotation selector in the shared
 Margin record. Companions carry the identities and relationships described below.
 
-The user approved the candidate fields and grouped synchronization approach in the [Clipper companion proposal](../../docs/reviews/clipper-companion-lexicon-proposal.md): Margin retains shared quotation/commentary; separately addressable highlight and note companions carry required `subject` (Margin URI and CID) and public `article` URI, with optional highlight-to-note `note` and note-to-highlight `highlight` relationships. Private Jazz identities and organizational data remain private. Attached note identity remains independent of highlight identity and revisions.
+The user approved the candidate fields and grouped synchronization approach in the [Clipper companion proposal](reviews/clipper-companion-lexicon-proposal.md): Margin retains shared quotation/commentary; separately addressable highlight and note companions carry required `subject` (Margin URI and CID) and public `article` URI, with optional highlight-to-note `note` and note-to-highlight `highlight` relationships. Private Jazz identities and organizational data remain private. Attached note identity remains independent of highlight identity and revisions.
 
 The approved approach groups common/companion changes in conditional repository batches, with durable group attempt evidence, recovery before retry, and verification of stale observations rather than automatic repair. A companion conflict pauses the entire outgoing group. The actual namespace remains unselected. Specific key/discovery conventions, external-deletion cleanup, backfill, credential upgrade and release-dependent implementation APIs are not selected by this approval. No implementation, schema publication, dependency installation, migration or deployment is authorized by this decision alone.
 
@@ -218,4 +218,4 @@ Clipper retains its worker-owned provider redirect and callback feedback, drains
 before navigation and clears the provider cookie before native logout. Generated
 Jazz migrations add private backend-only auth tables without resetting existing
 libraries. No publication/lexicon work is implemented in this update. See
-[the native auth review](../../docs/reviews/atproto-native-alpha60.md).
+[the native auth review](reviews/atproto-native-alpha60.md).

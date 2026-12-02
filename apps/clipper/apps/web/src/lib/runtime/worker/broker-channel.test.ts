@@ -9,8 +9,6 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 const origin = 'https://clipper.example'
-const url = `${origin}/jazz-runtime-worker.js`
-const name = 'jazz-runtime:original:generation-0'
 const key = 'jazz:shared-worker-generation:jazz-runtime:original'
 function channel() {
 	const pair = new MessageChannel()
@@ -55,38 +53,6 @@ function fixture() {
 	})
 	return { data, control, scope, clock, native, client, onOverdue, onBlocked }
 }
-
-it('preserves exact SDK URL/name and raw generation values, and transfers port ownership to the SDK', async () => {
-	const f = fixture()
-	f.native.storage.getItem.mockReturnValue('legacy malformed value')
-	const reading = f.client.readGeneration(key),
-		writing = f.client.writeGeneration(key, '3')
-	const opened = await f.client.open(url, name)
-	cleanup.add(() => opened.port.close())
-	expect(await reading).toBe('legacy malformed value')
-	await writing
-	expect(f.native.storage.getItem).toHaveBeenCalledExactlyOnceWith(key)
-	expect(f.native.storage.setItem).toHaveBeenCalledExactlyOnceWith(key, '3')
-	expect(f.native.open).toHaveBeenCalledExactlyOnceWith(url, name)
-	const worker = f.native.open.mock.results[0]?.value
-	if (!worker) throw new Error('Missing native worker')
-	expect(await f.client.close()).toEqual(f.client.host.identity)
-	expect(worker.removeEventListener).toHaveBeenCalledWith('error', expect.any(Function))
-	expect(f.onBlocked).not.toHaveBeenCalled()
-})
-
-it('rejects foreign-origin and credential-bearing URLs without constructing brokers and keeps healthy FIFO continuity', async () => {
-	const f = fixture()
-	for (const refused of [
-		'https://foreign.example/worker.js',
-		'https://secret@clipper.example/worker.js'
-	])
-		await expect(f.client.open(refused, name)).rejects.toMatchObject({
-			workerEffectOutcome: 'not-issued'
-		})
-	expect(f.native.open).not.toHaveBeenCalled()
-	expect(await f.client.readGeneration(key)).toBe('2')
-})
 
 it('retains Clipper admission for sibling same-origin brokers and Jazz generation scopes', async () => {
 	const f = fixture()

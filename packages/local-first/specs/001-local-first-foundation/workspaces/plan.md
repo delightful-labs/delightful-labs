@@ -289,7 +289,7 @@ These checks qualify the synthetic selection protocol only. They do not prove re
 binding, Finance resource-drain integration, Jazz authorization, or storage durability. No Finance
 file, browser server, dependency version, archive, catalog, schema, or user data changed in this cycle.
 The implementation and coverage are committed as `390902e`. The Finance mapping is now documented
-in its `docs/local-first-workspace-selection-plan.md` on `plan/workspace-lifecycle`.
+in its `apps/finance/specs/008-actor-orchestration/integration/local-first-workspace-selection-plan.md` on `plan/workspace-lifecycle`.
 Private creation remains a separate later design.
 
 ## Finance adoption mapping
@@ -330,6 +330,6 @@ This qualification does not claim a new cold-restart/nonanswering-remote or full
 
 Independent route-local actor teardown remains an explicit qualification limit, not an implicit
 guarantee of that acknowledgement. The detailed Finance design and verification notes live in
-`docs/local-first-workspace-selection-plan.md`; they separate reviewed prerequisites from the later
+`apps/finance/specs/008-actor-orchestration/integration/local-first-workspace-selection-plan.md`; they separate reviewed prerequisites from the later
 application/observation adoption. No Finance domain behavior or resource ownership moves into the
 shared library as part of this mapping.

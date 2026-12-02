@@ -510,7 +510,7 @@ as `createJazzAuthHandlers`. Both apps use the same native session checks,
 device-account fallback and refreshed-cookie forwarding. App backend acquisition,
 storage, audience policy and environment configuration remain app-owned. The
 optional public auth entries and recovery clearance contract are documented in
-`packages/local-first/docs/next-app.md`.
+`packages/local-first/specs/001-local-first-foundation/contracts/next-app.md`.
 
 Verification found and fixed two application issues: the confirmation trigger must
 remain focusable while its dialog is open, and removing the verified callback
@@ -565,7 +565,7 @@ real AT Protocol provider. No commit, push or deployment was performed.
 
 Following the user's request to continue, Finance now documents the supported
 server environment, origin/cookie boundaries, additive storage migration, account
-switching and recovery behavior in `docs/architecture/finance-integration/atproto-login.md`, linked
+switching and recovery behavior in `apps/finance/specs/008-actor-orchestration/integration/atproto-login.md`, linked
 from its README. The guide includes an isolated real-provider verification
 procedure and distinguishes process environment variables from Vite env-file
 values. It introduces no product copy or hosting changes.

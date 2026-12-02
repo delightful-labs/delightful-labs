@@ -124,7 +124,7 @@ Users reveal, confirm saving, and hide their recovery phrase with feedback tied 
 - Account archiving is first. This spec does not authorize a site-wide implementation batch.
 - No new persisted domain schema, provider operation, or unsupported connectivity observer is assumed.
 - Simple input/disclosure state, optional display fields, formatting, and pure transformations may remain outside workflow models.
-- Technical direction and progress tracking are in [delivery.md](../../../../docs/architecture/finance-workflows/delivery.md). Detailed implementation tasks follow reviewed design.
+- Technical direction and progress tracking are in [delivery.md](../008-actor-orchestration/workflows/delivery.md). Detailed implementation tasks follow reviewed design.
 
 ## Authorized completion and combined review
 

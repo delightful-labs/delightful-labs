@@ -8,13 +8,13 @@ tracks source imports and qualification; it is not permission for production cut
 
 | Task | Authoritative shared guide |
 | --- | --- |
-| Scope, review, approvals, feature selection or conflicts | [Scope and approvals](docs/engineering/scope.md) |
-| Workflows, async effects, persistence, actor/resource lifetime | [State machines](docs/engineering/state-machines.md) |
-| Product wording, labels, messages, catalogs or locale callers | [Localization](docs/engineering/localization.md) |
-| Components, styling, native behavior or accessible interaction | [Accessibility and CSS](docs/engineering/accessibility.md) |
-| Tests, fixtures, browser environments or verification claims | [Testing](docs/engineering/testing.md) |
-| Types, dependencies, package boundaries, install or formatting | [Dependencies and tooling](docs/engineering/dependencies.md) |
-| PRs, CI selection, package releases or hosted changes | [Review and releases](docs/engineering/releases.md) |
+| Scope, review, approvals, feature selection or conflicts | [Scope and approvals](.agents/guidance/scope.md) |
+| Workflows, async effects, persistence, actor/resource lifetime | [State machines](.agents/guidance/state-machines.md) |
+| Product wording, labels, messages, catalogs or locale callers | [Localization](.agents/guidance/localization.md) |
+| Components, styling, native behavior or accessible interaction | [Accessibility and CSS](.agents/guidance/accessibility.md) |
+| Tests, fixtures, browser environments or verification claims | [Testing](.agents/guidance/testing.md) |
+| Types, dependencies, package boundaries, install or formatting | [Dependencies and tooling](.agents/guidance/dependencies.md) |
+| PRs, CI selection, package releases or hosted changes | [Review and releases](.agents/guidance/releases.md) |
 
 The user explicitly directed the stricter engineering rules to apply to all
 projects. These guides own shared practice; weaker historical wording is not an
@@ -34,11 +34,31 @@ change instead of adding an app-level workaround. The monorepo allows the shared
 primitive and its consumers to be updated together. Keep reusable behavior in DUI
 and domain behavior in the app.
 
-## Project context
+## File placement
 
-Technical designs, SDK investigations and migration evidence live in the
-[architecture index](docs/architecture/README.md). Keep app-specific business
-requirements with the apps; dated records do not override current shared guidance.
+Technical designs, SDK investigations and migration evidence belong under the
+owning feature's `specs/<feature>/`; the [record index](specs/005-code-quality-jazz-adoption/technical-records.md)
+locates retained records. Dated records do not override current shared guidance.
+
+- Do not create `docs/` directories anywhere in this repository.
+- Keep agent instructions in `AGENTS.md`, `.agents/` or the existing scoped
+  `.specify/memory/` files. Shared engineering rules live in `.agents/guidance/`.
+- Keep requirements, plans, research, designs, reviews and verification evidence
+  under the owning feature's `specs/<feature>/`. Update an existing record before
+  adding another. Keep historical evidence clearly marked as historical.
+- Link to shared rules and completion records instead of copying them into local
+  guides or specs. Retain local requirements, qualification results and short
+  historical warnings beside the records they qualify.
+- Do not commit scratchpads, session summaries, ad hoc progress reports or
+  standalone planning files. Use the conversation or temporary files for scratch
+  work; retain only durable decisions and evidence in the owning spec.
+- READMEs, installed agent skills/templates, GitHub PR templates and existing
+  Storybook MDX entries serve their specific tooling/onboarding roles. They are
+  not alternate homes for feature plans or agent reports.
+
+Run `pnpm monorepo:check-guidance` after changing guidance or moving records.
+
+## Project context
 
 - Website: [apps/website/AGENTS.md](apps/website/AGENTS.md), owner-controlled
   typography/content and its local feature selector.
@@ -59,10 +79,8 @@ the website; scoped commands are in [README.md](README.md). Use supported worksp
 exports and run `pnpm monorepo:check-links` after installation. CI selection is
 conservative for root, unknown or shared dependency changes.
 
-Start development servers on 0.0.0.0, announce localhost and LAN URLs when
-available, use distinct available ports and preserve unidentified listeners/user
-data. User-facing servers use a named tmux window; disposable test fixtures keep
-their explicit origins. Isolate generated files and node_modules from user servers.
+Follow the shared [server and environment rules](.agents/guidance/testing.md#isolated-environments)
+for development servers and disposable test fixtures.
 
 Root `.specify/feature.json` selects migration work. Shared Spec Kit skills,
 templates and helpers have one root owner. Run them from the target project or
