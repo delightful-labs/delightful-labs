@@ -63,3 +63,17 @@ No trustworthy per-Worker peak-memory comparison is claimed.
 Pending hosted execution. Local npm DNS and listener access are unavailable;
 that environment restriction is not evidence against any candidate. Retain
 failures and assess supported alternatives before selecting production packages.
+
+The initial hosted attempt built all eleven candidates and collected registry
+advisories, then exposed a CommonJS/ESM import error in the harness's Playwright
+launcher. The launcher now resolves the CommonJS default explicitly; all three
+launch APIs were checked locally without starting browsers. That attempt supplies
+no browser compatibility results. The subsequent run also corrects EPUB 2 to omit
+EPUB 3 navigation and adds mid-read cancellation and included-module evidence.
+
+The initial audit flags EPUB.js 0.3.93's nested xmldom. Its automatic suggestion of
+EPUB.js 0.4.2 is not a qualified upgrade: npm's
+[version history](https://www.npmjs.com/package/epubjs?activeTab=versions) identifies
+0.4.2 as an older publication and 0.3.93 as `latest`. Record registry dist-tags in
+the rerun and assess advisory reachability; do not patch/override the dependency
+or adopt a misleading higher version solely to silence the audit.

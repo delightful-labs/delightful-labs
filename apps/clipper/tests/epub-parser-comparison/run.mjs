@@ -20,7 +20,10 @@ const { build } = await import(pathToFileURL(webRequire.resolve('vite')).href)
 const { jazzWorkerOptions } = await import(
 	pathToFileURL(webRequire.resolve('delightful-local-first/backend/jazz/worker-build')).href
 )
-const browsers = await import(pathToFileURL(coordinatorRequire.resolve('@playwright/test')).href)
+const browserModule = await import(
+	pathToFileURL(coordinatorRequire.resolve('@playwright/test')).href
+)
+const browsers = browserModule.default ?? browserModule
 const root = await mkdtemp(join(tmpdir(), 'clipper-epub-comparison-'))
 const report = { node: process.version, packages: {}, builds: {}, browsers: {} }
 const artifacts = join(process.cwd(), 'test-results/epub-parser-comparison')
@@ -41,6 +44,8 @@ try {
 		'fast-xml-parser': '5.12.1'
 	}
 	const latestDom = await run('npm', ['view', '@xmldom/xmldom', 'version'], { timeout: 30000 })
+	const epubTags = await run('npm', ['view', 'epubjs', 'dist-tags', '--json'], { timeout: 30000 })
+	emit('epubjs-dist-tags', JSON.parse(epubTags.stdout))
 	dependencies['@xmldom/xmldom'] = latestDom.stdout.trim()
 	await writeFile(
 		join(root, 'package.json'),
