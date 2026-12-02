@@ -2,9 +2,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Beta.7 implemented and locally qualified on the existing refactor
-branch. Current results are in the final section; beta.1 results remain historical.
-Hosted CI, production deployment and hosted-data recovery approval are separate.
+**Status**: Beta.7 is implemented on monorepo main. Hosted Foundation and Clipper qualification passed at audit baseline `090bcef0`; Finance final-head PR qualification passed at `15011957`. Current results are in the final section; beta.1 results remain historical. Source merge does not close the separate production/hosted-data recovery gates below.
 
 **Input**: Upgrade the Delightful Labs monorepo to Jazz beta, using Jazz as
 intended. Behavior changes are acceptable. Earlier implementation choices and
@@ -481,7 +479,6 @@ and verification reported here. No release authorization is inferred.
 | Shared-lockfile regressions | UI static check and 131 unit cases pass. Website static check, 152 unit cases, production build and built-route/feed/sitemap verification pass. |
 | Changed-file quality | Existing per-project formatters and Local First/Clipper lint pass. Staged source/docs pass whitespace checks; the generated SDK patch applies to the pristine beta tarball with `--check --whitespace=error-all`. Local spec links, shared guidance and all 23 monorepo tooling cases pass. |
 
-
 ### Hosted CI and previews
 
 All 33 [PR checks](https://github.com/delightful-labs/delightful-labs/pull/56/checks)
@@ -578,14 +575,14 @@ normal project commands; root defaults target the website.
 
 ## Implementation backlog and release gates
 
-| Order | Status | Required evidence |
-| --- | --- | --- |
-| B1 | Implemented | Native account/lifecycle behavior; every residual worker/origin/proof patch tied to a demonstrated limitation. |
-| B2 | Implemented | Coherent beta dependencies, native pins, schemas, identities, namespaces and regions. |
-| B3 | Authorized and completed for implemented scope | Reviewed implementation and subsequent explicit instructions to continue implementation/testing. |
-| B4 | Selected checks pass | Shared packed consumers, both apps' native/offline/handover/permission coverage and packaged extension; latest-head CI must resolve. |
-| B5 | Local and fresh-preview scope passes; hosted recovery open | Exact native snapshot comparisons/recovery and actual Finance export restoration pass. Hosted complete-store/chunk recovery remains unqualified. |
-| B6 | Not authorized | Review compatibility, complete recovery and the intended live user destination before merge/production rollout. |
+| Order | Status                                                     | Required evidence                                                                                                                                                        |
+| ----- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| B1    | Implemented                                                | Native account/lifecycle behavior; every residual worker/origin/proof patch tied to a demonstrated limitation.                                                           |
+| B2    | Implemented                                                | Coherent beta dependencies, native pins, schemas, identities, namespaces and regions.                                                                                    |
+| B3    | Authorized and completed for implemented scope             | Reviewed implementation and subsequent explicit instructions to continue implementation/testing.                                                                         |
+| B4    | Selected checks pass                                       | Shared packed consumers, both apps' native/offline/handover/permission coverage and packaged extension; latest-head CI must resolve.                                     |
+| B5    | Local and fresh-preview scope passes; hosted recovery open | Exact native snapshot comparisons/recovery and actual Finance export restoration pass. Hosted complete-store/chunk recovery remains unqualified.                         |
+| B6    | Source merged; production gates remain open                | Source is on monorepo main. Complete hosted recovery and intended live-destination review before production rollout; source merge supplies no hosted-data authorization. |
 
 Remaining release work:
 
@@ -604,9 +601,9 @@ Remaining release work:
    mixed-version/installed-extension rollout remain unqualified.
 3. Preserve unknown-outcome protections and actual error diagnostics. Passing the
    original save workflows does not resolve every historical intermittent failure.
-4. Obtain explicit merge/production authorization after the namespace, identity,
-   region and recovery review. Preserve the excluded annotations store and snapshot.
-
+4. Source merge is complete. Obtain explicit production authorization after the
+   namespace, identity, region and recovery review. Preserve the excluded annotations
+   store and snapshot.
 
 ## Beta.7 adoption — December 1
 
@@ -720,7 +717,6 @@ Keep the native drop-table/add-nullable-bytes lens and generated snapshot/histor
 no custom backfill, legacy reader or actual database reset is included. A future
 reset is separate work.
 Tests are authorized by the user's continuing implementation-and-tests instructions.
-
 
 Fresh local qualification: app/service-worker/test types and generated-artifact
 checks; 1,934 unit/native, 69 Worker-binding, 107 native/browser restore, seven

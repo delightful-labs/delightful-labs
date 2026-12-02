@@ -1,30 +1,20 @@
+import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import type { SaveRequest } from '../../contracts/storage.js'
 import { beforeAll, afterAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createPolicyTestApp } from 'jazz-tools/testing'
-import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
+import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()
 })
 async function owner(name: string) {
-	const session = {
-		user_id: name,
-		authMode: 'device-account',
-		claims: {}
-	} satisfies PolicyTestSession
-	const db = fixture.as(session),
-		id = fixture.accountFor(session)
-	await db
-		.upsert(app.libraries, id, { ownerId: id, bootstrapVersion: '1' })
-		.wait({ tier: 'global' })
+	const { db, id } = await createLibraryOwner(fixture, name)
 	const records = createLibraryRecords(db, id, () => true)
 	const result = await toPromise(
 		createActor(records.articles.saveMachine, {

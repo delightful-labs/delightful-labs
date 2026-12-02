@@ -1,6 +1,9 @@
 import { financeFixture } from './helpers/worker-fixture.js'
 import { expect, test, type Page } from '@playwright/test'
 
+const chartLabel =
+	'Expense totals by category. Select a slice or a category below to filter transactions.'
+
 async function seed(page: Page) {
 	await page.goto('/accounts')
 	await expect(
@@ -18,7 +21,6 @@ test(
 		await page.setViewportSize({ width: 1440, height: 1000 })
 		await seed(page)
 		const overview = page.getByRole('region', { name: 'Expenses by Category', exact: true })
-		const legend = overview.locator('.legend')
 		await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 		await expect(page.getByRole('radio', { name: 'Last month', exact: true })).toBeChecked()
 		await expect(page.getByLabel('Start Date')).toHaveCount(0)
@@ -26,14 +28,15 @@ test(
 		await expect(overview).toContainText('Total Expenses: $120.00')
 		await expect(page.getByText('Outside range', { exact: true })).toHaveCount(0)
 		await page.keyboard.press('Escape')
-		await legend.getByRole('button', { name: /Overview travel/ }).click()
+		await overview.getByRole('button', { name: /Overview travel/ }).click()
 		await expect(page.getByText('Older travel', { exact: true })).toBeVisible()
 		await expect(page.getByText('Recent food', { exact: true })).toHaveCount(0)
 		await overview.getByRole('button', { name: 'All Categories', exact: true }).click()
 		await expect(page.getByText('Recent food', { exact: true })).toBeVisible()
 		// Keep a node reference: date changes must resize existing arcs, not remount them.
 		await overview
-			.locator('.chart path')
+			.getByLabel(chartLabel, { exact: true })
+			.locator('path')
 			.first()
 			.evaluate((node) => {
 				Reflect.set(window, 'overviewArc', node)
@@ -41,23 +44,26 @@ test(
 		await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 		await page.getByRole('radio', { name: 'Last week', exact: true }).check()
 		await expect(overview).toContainText('Total Expenses: $30.00')
-		const frames = await overview.locator('.chart').evaluate(async (chart) => {
-			const samples = []
-			for (let frame = 0; frame < 10; frame++) {
-				await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-				samples.push(
-					[...chart.querySelectorAll('path')].map((path) => path.getAttribute('d')).join('|')
-				)
-			}
-			return new Set(samples).size
-		})
+		const frames = await overview
+			.getByLabel(chartLabel, { exact: true })
+			.evaluate(async (chart) => {
+				const samples = []
+				for (let frame = 0; frame < 10; frame++) {
+					await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+					samples.push(
+						[...chart.querySelectorAll('path')].map((path) => path.getAttribute('d')).join('|')
+					)
+				}
+				return new Set(samples).size
+			})
 		expect(frames).toBeGreaterThan(1)
 
 		await expect(page.getByText('Boundary food', { exact: true })).toBeVisible()
 		await expect(page.getByText('Older travel', { exact: true })).toHaveCount(0)
 		expect(
 			await overview
-				.locator('.chart path')
+				.getByLabel(chartLabel, { exact: true })
+				.locator('path')
 				.first()
 				.evaluate((node) => Reflect.get(window, 'overviewArc') === node)
 		).toBe(true)
@@ -84,14 +90,19 @@ test(
 		await page.setViewportSize({ width: 1440, height: 1000 })
 		await seed(page)
 		const overview = page.getByRole('region', { name: 'Expenses by Category', exact: true })
-		const chart = overview.locator('.chart')
+		const chart = overview.getByLabel(chartLabel, { exact: true })
 		const list = overview.getByRole('region', { name: 'Expenses in this period', exact: true })
 		const desktopChart = await chart.boundingBox()
 		const desktopList = await list.boundingBox()
 		if (!desktopChart || !desktopList) throw new Error('Missing layout')
 		expect(desktopList.x).toBeGreaterThan(desktopChart.x + desktopChart.width - 1)
-		await overview.locator('.chart path').filter({ visible: true }).first().click({ force: true })
-		await expect(overview.locator('.legend button[aria-pressed="true"]')).toHaveCount(1)
+		await overview
+			.getByLabel(chartLabel, { exact: true })
+			.locator('path')
+			.filter({ visible: true })
+			.first()
+			.click({ force: true })
+		await expect(overview.getByRole('list').getByRole('button', { pressed: true })).toHaveCount(1)
 		await overview.getByRole('button', { name: 'All Categories', exact: true }).click()
 		await page.setViewportSize({ width: 390, height: 900 })
 		await page.getByRole('button', { name: 'Close Main navigation', exact: true }).click()
@@ -135,11 +146,8 @@ test(
 		const savedEnd = await end.inputValue()
 		await page.locator('[popover]').getByLabel('Currency').selectOption('TZS')
 		await page.keyboard.press('Escape')
-		await overview
-			.locator('.legend')
-			.getByRole('button', { name: /Overview food/ })
-			.click()
-		await expect(overview.locator('.legend button[aria-pressed="true"]')).toHaveCount(1)
+		await overview.getByRole('button', { name: /Overview food/ }).click()
+		await expect(overview.getByRole('list').getByRole('button', { pressed: true })).toHaveCount(1)
 		const storedFilters = await page.evaluate(() => {
 			const key = Object.keys(sessionStorage).find((item) =>
 				item.startsWith('finance-overview-filters:')
@@ -161,10 +169,12 @@ test(
 		await expect(page.getByLabel('Start Date')).toHaveValue(savedStart)
 		await expect(page.getByLabel('End Date')).toHaveValue(savedEnd)
 		await expect(page.locator('[popover]').getByLabel('Currency')).toHaveValue('TZS')
-		await expect(restoredOverview.locator('.legend button[aria-pressed="true"]')).toHaveCount(1)
-		await expect(restoredOverview.locator('.legend button[aria-pressed="true"]')).toContainText(
-			'Overview food'
-		)
+		await expect(
+			restoredOverview.getByRole('list').getByRole('button', { pressed: true })
+		).toHaveCount(1)
+		await expect(
+			restoredOverview.getByRole('list').getByRole('button', { pressed: true })
+		).toContainText('Overview food')
 	}
 )
 

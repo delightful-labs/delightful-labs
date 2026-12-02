@@ -2,7 +2,7 @@
 
 **Feature Branch**: No branch created.
 **Created**: 2026-10-21
-**Status**: Draft
+**Status**: Implemented and verified; [tasks.md](tasks.md#approved-verification) records the approved machine and production-browser qualification. Unsaved-edit confirmation remains explicitly deferred.
 **Input**: Add an in-app notification when a new app version is ready, with an action to activate it and reload. Defer checking for unsaved edits.
 
 ## User Scenarios & Testing

@@ -4,11 +4,13 @@
 
 **Created**: 2026-11-03
 
-**Status (2026-11-07)**: Finance capture/restore/UI and deployed fake-data rehearsal are complete.
-T004 is closed with the user's acceptance of the known performance limitation below. T014's explicit
-same-operation retry is implemented and locally qualified, completing the shared implementation
-scope. Publication and Finance's adoption of the updated package remain pending; review/publication
-of the existing uncommitted Finance capacity change is separate.
+**Current source status — 2026-12-02:** Shared capture, inspection, restore and
+same-operation retry after confirmed rejection are implemented. Finance consumes
+the library's workspace source through `apps/finance/src/lib/backup/workspace.ts`.
+The November 7 delivery/rehearsal and accepted performance limitation below remain
+scoped historical evidence. Original pending standalone-package adoption/capacity
+notes are not evidence of missing current workspace code; publication and live
+hosted-data recovery remain separate gates.
 
 **Implementation baseline (2026-11-05)**: Shared archive/envelope, independent inspection, capture/export and the
 versioned browser restore journal are implemented. The complete test app reference now writes all

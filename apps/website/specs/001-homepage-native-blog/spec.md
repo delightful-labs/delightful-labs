@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft — initial technical research documented; owner-specific inputs and integration proofs remain
+**Status**: Native reader/cache, owner publication and six-post archive import implemented. Foundation/import evidence is in [verification.md](verification.md); the later [hosting closeout](../../../../specs/002-monorepo-agent-guidance/closeout.md) records the completed DNS/HTTPS handoff. Remaining final-origin article/feed acceptance is tracked in [tasks.md](tasks.md). Owner content and typography gates remain in force.
 
 **Input**: Create a new Delightful Labs homepage and integrate Open Thoughts. Consolidate the landing-page and Eleventy blog repositories into the landing-page repository. Move publishing to Leaflet on AT Protocol, load records from AT Protocol, and render posts natively without embedding Leaflet pages in iframes. Use Svelte and Delightful UI. Move site hosting to Vercel. Typography is owned by Matt and must not be added or changed by this work. Set up the basic site first; do not add homepage content. Content work is deferred until afterward.
 
@@ -24,7 +24,7 @@
 - Repository preparation: Remove the legacy landing-page code and assets in the same commit as this specification, then open a pull request. Retain the specification, research, Spec Kit tooling, and project guidance. Old files remain in Git history; the replacement application and production cutover are later work.
 - Process instruction: Complete technical research before asking further owner questions. Researchable integration details are not owner preference questions.
 
-## User Scenarios & Testing *(mandatory)*
+## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Use the basic site and writing routes (Priority: P1)
 
@@ -143,7 +143,7 @@ and preview procedure; verify representative routes and the redirect inventory.
 - A historical link includes a trailing slash, query string, or heading fragment; preserve meaningful anchors where possible and document unavoidable fragment changes.
 - A Leaflet post is restricted or contains a members-only boundary; only public AT Protocol records are fetched. The package does not interpret member delimiters; this is an accepted publishing constraint, not an access-control mechanism.
 
-## Requirements *(mandatory)*
+## Requirements _(mandatory)_
 
 ### Functional Requirements
 
@@ -181,7 +181,7 @@ introduced by this specification:
 - **Migration Inventory**: Original source path, publication status, provenance, migrated record identity, and content/asset verification result.
 - **Content Snapshot**: Last successfully verified public content, verification time, and reconciliation completeness; partial or failed retrieval cannot confirm deletion.
 
-## Success Criteria *(mandatory)*
+## Success Criteria _(mandatory)_
 
 ### Measurable Outcomes
 

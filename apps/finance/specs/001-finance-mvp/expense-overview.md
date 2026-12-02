@@ -19,11 +19,12 @@ localized labels, existing transaction links, and a stacked mobile layout.
 
 ## Design and machine-first gate
 
-The overview page owns organization-scoped Jazz subscriptions and account filtering.
-ExpenseOverview is pure presentation with props, local date/category/currency input
-state and synchronous derived filtering/aggregation. No async workflow, resource
-acquisition, writes, authorization decision, or new actor is introduced. Existing
-QueryContent owns loading/error rendering and Jazz continues enforcing read access.
+The application worker owns organization-scoped Jazz observations, filter state,
+integer aggregation and paginated projections through `worker-application.ts` and
+`worker-overview.ts`. `ExpenseOverview.svelte` consumes the bounded worker view and
+forwards filter/category/page intents. It owns only presentation, including chart
+colors and motion; it does not open database subscriptions or aggregate full history.
+Jazz continues enforcing read access.
 Use integer minor amounts for sums. Color identities are category-based within the
 current workspace/account observations. Native legend buttons provide an equivalent
 keyboard selection path for chart slices.
@@ -32,12 +33,12 @@ keyboard selection path for chart slices.
 
 - [x] Implement dependency, overview integration, chart, filters and reused list rows.
 - [x] Add localized strings and align requirements/design in this note.
-- [ ] Review implementation with user.
-- [ ] After approval, add unit coverage for dates/category totals and Playwright
+- [x] Review implementation with user; approved focused verification is recorded below.
+- [x] After approval, add unit coverage for dates/category totals and Playwright
       coverage for presets, slice/legend filtering, scope changes, empty/invalid
       ranges, currencies and responsive presentation; run relevant checks.
 
-Static checks do not establish browser behavior; automated tests await review.
+The approved focused verification below supersedes the earlier review-pending checkpoint; it does not establish every broader workspace/permission-loss scenario.
 
 ## Segment resizing
 
@@ -46,7 +47,7 @@ Date changes retain the chart and a stable category order; one vector of shared
 angular boundaries interpolates between normalized category totals. Categories
 absent from a period retain a zero-sized slice so they can shrink/grow. Spring is the approved animation; reduced motion updates instantly. Temporary
 animation preview controls and alternate engines have been removed. This adds only local presentation motion, no actors or
-async business workflow. Runtime verification remains pending implementation review.
+async business workflow. The approved focused verification below covers the original chart behavior.
 
 ## Pure presentation components
 
@@ -54,10 +55,10 @@ DateRangeFilter receives start/end values and change/preset callbacks. CategoryL
 receives category amounts/colors, selection, currency, reset label, and callbacks.
 TransactionItems receives transactions, category/tag names, and a transaction-link
 callback, and composes the existing TransactionListItem. These components contain
-no Jazz subscriptions or actors. ExpenseOverview retains synchronous aggregation
-and local filter/selection state, composes these controls and ExpensePieChart, and
-owns the responsive layout. The spring and stable category ordering are preserved.
-This focused refactor awaits implementation review before automated coverage.
+no Jazz subscriptions or actors. ExpenseOverview now receives worker projections
+and forwards filter/selection intents, composes these controls and ExpensePieChart,
+and owns the responsive layout. The spring and stable category ordering are preserved.
+The approved focused verification below records this refactor’s coverage.
 
 ## Approved focused verification
 
