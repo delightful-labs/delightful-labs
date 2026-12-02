@@ -16,6 +16,7 @@ test('CI selects transitive consumers and unions changed application scopes', ()
 	assert.deepEqual(selected(['apps/finance/src/app.ts']), ['finance'])
 	for (const app of ['web', 'extension']) assert.deepEqual(selected([`apps/clipper/apps/${app}/src/app.ts`]), ['clipper'])
 	assert.deepEqual(selected(['packages/local-first/src/index.ts']), ['local_first', 'finance', 'clipper'])
+	assert.deepEqual(selected(['packages/epub/src/index.ts']), ['clipper'])
 	assert.deepEqual(selected(['apps/website/a', 'apps/finance/b']), ['website', 'finance'])
 	for (const path of ['packages/ui/src/button.svelte', 'pnpm-lock.yaml', '.github/workflows/ci.yml', 'new-project/a', 'apps/finance/../website/a', 'apps/finance/a\\b']) assert.deepEqual(selected([path]), projects)
 	assert.deepEqual(selected([]), [])
@@ -221,6 +222,7 @@ test('Vercel skips unrelated apps using complete deployed-to-current Git changes
 		['apps/clipper/apps/web/src/lib/policy.spec.ts', [0, 0, 0, 0]],
 		['apps/clipper/apps/web/tests/fixtures/Host.svelte', [0, 0, 0, 0]],
 		['packages/local-first/fixtures/package-consumer/consumer.ts', [0, 0, 0, 0]],
+		['packages/epub/fixtures/package-consumer.ts', [0, 0, 0, 0]],
 		['packages/local-first/tests/fixtures/archive.json', [0, 0, 0, 0]],
 		['packages/ui/src/button.test.js', [0, 0, 0, 0]],
 		['packages/ui/tests/fixtures/Host.svelte', [0, 0, 0, 0]],

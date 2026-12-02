@@ -18,7 +18,7 @@
 		"format": "oxfmt .",
 		"format:check": "oxfmt --check .",
 		"verify:vendor": "node tooling/verify-vendor.mjs --installed",
-		"verify": "pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm check:shared-exports && pnpm test:epub-convergence && pnpm test:unit && pnpm build",
+		"verify": "pnpm --filter delightful-epub verify && pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm check:shared-exports && pnpm test:epub-convergence && pnpm test:unit && pnpm build",
 		"check:shared-exports": "pnpm --filter @delightful-clipper/web exec node --experimental-strip-types tooling/check-shared-exports.ts",
 		"test:unit": "pnpm --filter @delightful-clipper/web build:parser-worker:dev && vitest run && pnpm test:components",
 		"test:components": "vitest run --config apps/web/vitest.components.config.ts",

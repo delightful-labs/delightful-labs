@@ -32,6 +32,51 @@ filesystem or server adapters solely to anticipate another consumer.
 
 ## Initial public surface
 
+### B1 preparation operation model
+
+The user's `ok.work on that` instruction authorizes the thin EPUB.js implementation
+and focused proof described in the recommendation. Production supporting dependency
+approval is requested separately. Package implementation begins with typed contracts.
+
+One finite preparation chart owns an admitted File, limits, an opaque native driver,
+selected chapter/resource paths and accumulated prepared results. Its stages are
+archive acquisition/inspection → EPUB.js opening → publication validation → ordered
+chapter read/preparation → admitted resource reads → native release → terminal output.
+Choice nodes select the next bounded item; they do not start effects. Promises own
+one selected native read/load/preparation/release. No helper owns a second import
+workflow or database lifetime. The driver retains native handles in closures, not
+frozen actor context. Input validation precedes acquisition.
+
+Cancel, processing deadline and selected-I/O errors withdraw further work, abort
+active archive reads and enter release. Success is reported only after native
+readers/streams are released. A failed release is a failure outcome. Forced parser
+Worker termination is a host fault/cancellation boundary for ephemeral parsing,
+not a storage settlement receipt. The driver binds EPUB.js's non-abortable opening
+observation to the operation signal while its archive requests use native abort.
+Host operation/generation correlation remains outside the package.
+
+### First implementation batch
+
+`packages/epub` now has a private ESM build, declaration exports, strict Zod
+contracts for limits/publication/prepared chapters, internal archive-reference
+validation and classified failures. It depends only on the workspace's existing
+Zod version at this checkpoint. No EPUB.js parsing or Clipper import UI is claimed
+by this foundation batch; the additional runtime dependencies await the explicit
+production approval requested in the conversation.
+
+Local qualification: independent format/lint/type/build checks passed; a temporary
+consumer installed the actual packed tarball offline, compiled against its public
+declarations and loaded its ESM exports. The committed consumer fixture checks the
+built public surface. All 17 monorepo CI/deployment-routing tests passed, including
+the new EPUB-to-Clipper scope. Frozen offline installation preserves every existing
+lockfile snapshot; only the new importer is added. Shared-library builds and
+workspace link checks passed (Paraglide emitted a CDN-fetch warning in the sandbox).
+
+Root `epub:check`, `epub:build` and `epub:verify` commands expose the package;
+Clipper's normal verification also checks it. The actual EPUB engine, preparation
+chart, browser Worker consumer and complete application flow remain subsequent
+implementation work. This is not completion of B1 or of EPUB support.
+
 Keep one explicit ESM export surface with public types/declarations. The following
 are capabilities to settle in B1a, not promised method names or executable API:
 
