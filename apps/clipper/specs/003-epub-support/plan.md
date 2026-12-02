@@ -259,26 +259,31 @@ never generate a new Document solely because the import timed out.
 
 ### Offline convergence design and qualification gate
 
-Start by evaluating a canonical, library-scoped import identity derived from the
+Use a canonical, library-scoped EPUB Document identity derived from the
 archive digest, reusing Clipper's existing `scopedId` convention. Native primary-key
 upserts already exist in the pinned SDK and Clipper tag/library adapters; a native
 unique constraint on digest was not established by this review. A shared content
 identity alone is insufficient: annotations must associate with the same logical
 Document, including before synchronization.
 
-Canonical identity is a candidate, not a qualified change to Document identity
-policy. The difficult part is mutable initialization. Never upsert a full default
-Document on an empty replica: that could reset progress, Trash, status or favorite
-after remote work arrives. The installed SDK applies declared defaults on insert
-and restore; a partial upsert cannot be assumed to supply a safe create-only
-baseline. Validate a supported native strategy before selecting exact schema code.
+The [B0 proof](native-convergence-proof.md) passed all four hosted native scenarios.
+It qualified immutable-only upserts with native schema defaults for mutable fields.
+Production schema adoption remains B2: add a native default for Document progress 0
+and preserve existing status/favorite/Trash/resume defaults. The ensure payload
+contains immutable identity/relationship facts only. Never upsert a full default
+Document on an empty replica; that would reintroduce the reset risk.
 
-First implementation review must show a small native convergence proof for
-identical offline creation plus intervening reader/organization edits, both sync
-orders, rejection and restart. Do not run it before the repository's implementation
-review gate. If supported primitives cannot satisfy this invariant, report the
-specific SDK limitation and revise the design with the user. Do not silently add
-a merger, timestamp reducer, distributed lock, dependency patch or lossy cleanup.
+The proof covers identical offline creation with intervening reader/organization
+edits, both authority-observed sync orders, foreign-account refusal and replica
+reopen. It does not qualify browser workers, complete production permissions or
+archive staging. Preserve native conflict semantics without an application merger,
+timestamp reducer, distributed lock, dependency patch or lossy cleanup.
+
+Use a versioned Document namespace such as `clipper.epub.document.1` with library
+identity and full archive digest as scopedId inputs. Store the full digest on EPUB
+and verify it when an existing relationship is admitted. Keep archive identity
+independent of parser normalization version so reader upgrades cannot create a new
+library item. Reprocessing/replacing prepared content remains separate work.
 
 Every highlight/note keeps its own native identity. Concurrent notes about the
 book are both retained and displayed; equal text is not a duplicate identity.

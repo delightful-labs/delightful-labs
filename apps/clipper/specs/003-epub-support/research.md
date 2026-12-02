@@ -120,6 +120,8 @@ were not established. Clipper already uses scopedId for canonical tags and nativ
 upsert for canonical library roots. These support investigating canonical import
 identity but do not prove initialization preserves remote user edits.
 
-The plan therefore starts with a native design proof, preserving existing Document
-identity policy and current-position semantics. This is an implementation risk to
-qualify, not a reason to weaken the selected product behavior or introduce a patch.
+The [native design proof](native-convergence-proof.md) subsequently passed all four
+hosted scenarios. Adopt its immutable-only canonical ensure/native-default boundary
+for B2 rather than a custom duplicate merger or timestamp reducer. This qualifies
+the isolated native mechanism, not browser execution or the complete production
+schema/permission design.

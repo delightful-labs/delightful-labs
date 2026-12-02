@@ -61,9 +61,11 @@ restore cannot fall through to creating another Document.
 One host serializes imports and rechecks within the native transaction. The user
 selected convergence of disconnected imports to one library item with both sets
 of annotations. A local query/transaction does not establish that convergence.
-Evaluate a canonical library-scoped import identity using the existing scopedId
-convention, subject to the native initialization proof in plan.md. Do not assume
-a native unique constraint or that upserting default mutable fields is safe.
+Use a canonical library-scoped EPUB Document identity through the existing scopedId
+convention. The [B0 proof](native-convergence-proof.md) passed native initialization
+and offline convergence with immutable-only upserts and schema defaults. Production
+adoption in B2 must preserve that exact boundary: repeated ensures never include
+progress, resume, favorite, status or Trash. Do not assume a digest unique constraint.
 
 Preserve distinct highlight/note identities from both devices. Concurrent book
 notes remain distinct visible notes, including when their text is equal. Native

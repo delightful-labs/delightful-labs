@@ -2,10 +2,11 @@
 
 ## Review status
 
-The user authorized continuing with execution after PR #59 was opened. The local
-attempt was blocked by sandbox listener permissions before Jazz initialization;
-the candidate remains unqualified. Clipper's existing CI verification now includes
-this proof. The production schema, reader and import behavior are unchanged.
+The user authorized continuing with execution after PR #59 was opened. B0 passed
+all four native scenarios on hosted CI at commit
+`4ea9f977e77a6ee62560c6d7ebf3d6327c7a4234`. This qualifies the isolated native
+identity/default-initialization approach within the limits below. The production
+schema, reader and import behavior are unchanged.
 
 ## Candidate
 
@@ -15,9 +16,9 @@ immutable identity facts. Declare initial progress, resume and organization valu
 as native schema defaults, without writing those values on repeated import.
 
 The proof asks whether the pinned Jazz version accepts this partial creation and
-preserves concurrent explicit edits. Failure at initial creation or any later
-assertion is evidence against the candidate; do not bypass it by adding initial
-progress to every upsert or overriding native timestamps.
+preserves concurrent explicit edits. Both conditions passed. Keep mutable fields
+out of repeated ensures; the result does not justify adding initial progress to
+every upsert or overriding native timestamps.
 
 ## Implementation
 
@@ -58,7 +59,8 @@ later work. The proof does not modify production Document identity policy.
 
 Prepared with Node 24.22.2 and pnpm 10.28.0 using an isolated frozen installation.
 The dedicated TypeScript project, targeted Oxlint, formatting and workspace link
-checks pass. The native scenarios have not reached their storage assertions locally.
+checks pass. The local multi-replica run remains blocked by listener permissions;
+the hosted run reached and passed the native assertions.
 
 Run from the repository root with Node 24.22.2:
 
@@ -79,8 +81,7 @@ No Jazz instance initialized, and no convergence assertion ran. This is an
 environment restriction, not evidence for or against the native candidate.
 
 The existing Clipper qualification job invokes `pnpm verify`, now including this
-proof through `test:epub-convergence`. Record the hosted run and native results
-here before changing the qualification status.
+proof through `test:epub-convergence`.
 
 The [first hosted run](https://github.com/delightful-labs/delightful-labs/actions/runs/46791519966/job/143154988820)
 reached the native loader and rejected the fixture's raw update-policy keys
@@ -99,3 +100,24 @@ favorite false and trashed false. After explicitly saving progress 0.8 and its
 matching resume string, later status, favorite true and trashed true, repeating
 the immutable upsert preserved all of those values. This establishes only the
 single-replica prerequisite; it does not establish cross-replica convergence.
+
+## Hosted result
+
+The [successful tooling job](https://github.com/delightful-labs/delightful-labs/actions/runs/46792415322/job/143159472668)
+ran the corrected proof with the authority-acceptance checkpoint on Linux,
+Node 24.22.2, pnpm 10.28.0 and the pinned Jazz beta.7 artifacts. At
+2026-12-02 02:12:45 UTC, Vitest reported **4 passed**, with 1.20 seconds of test
+execution. Both reconnect orders passed for concurrent reading and for a late
+import that made no reading edit.
+
+The assertions confirmed one book, two distinct highlights, four distinct notes
+and preserved note/highlight relationships after persistent replicas reopened
+with the authority stopped. Explicit favorite/status/Trash changes survived.
+Reading progress and its resume value converged to one valid explicit pair;
+the late immutable import could not replace it with defaults. The foreign account
+could neither read nor upsert the book. Upload order was observed on the authority
+before reconnecting the second replica.
+
+The same job passed Clipper verification, including 1,000 unit tests, 34 component
+tests and builds. This job result is separate from the other browser/offline jobs
+and is not a claim of end-to-end EPUB support.

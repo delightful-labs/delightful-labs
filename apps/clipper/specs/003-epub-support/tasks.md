@@ -21,17 +21,18 @@
   data-model.md; record import contracts/state flow and initial byte budgets.
 - [ ] Qualify native relation/transaction/payload APIs and persistent staging
   lifetime before claiming the data model is ready for implementation.
-- [ ] Qualify canonical offline import identity and safe mutable initialization
-  using native primitives; preserve Document identity policy and never reset edits.
+- [x] Qualify canonical offline import identity and immutable-only ensures with
+  native defaults in the isolated B0 model. Production schema adoption remains B2.
 - [x] Prepare B0's isolated native fixture and four scenarios for user review;
   see [native-convergence-proof.md](native-convergence-proof.md).
-- [ ] Obtain implementation review, execute B0 and record native results before
+- [x] Obtain implementation review, execute B0 and record native results before
   treating the canonical identity/default initialization candidate as qualified.
 - [x] Receive continuation authorization and attempt B0 locally; record the
   sandbox listener denial without treating it as a native storage failure.
 - [x] Add a dedicated coordinator script and include B0 in existing Clipper CI
   verification so the proof executes on the normal hosted native runner.
-- [ ] Inspect hosted B0 results and resolve any observed candidate or fixture failures.
+- [x] Inspect hosted B0 results, correct raw permission keys/relationships and
+  confirm all four strengthened scenarios pass on commit 4ea9f977.
 
 ## First complete book
 
