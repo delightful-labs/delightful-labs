@@ -250,14 +250,25 @@ export async function hast({ html }) {
 		import('hast-util-sanitize'),
 		import('hast-util-to-html')
 	])
-	const tree = sanitize(fromHtml(html, { fragment: true }), {
-		tagNames: ['h1', 'p', 'em', 'a', 'img'],
-		attributes: { '*': ['id'], a: ['href'], img: ['src', 'alt'] },
-		protocols: { href: ['http', 'https', 'mailto'], src: [] },
-		clobberPrefix: 'epub-',
-		clobber: ['id'],
-		strip: ['script', 'style', 'iframe', 'svg', 'form']
-	})
+	const document = fromHtml(html)
+	const htmlElement = document.children.find(
+		(node) => node.type === 'element' && node.tagName === 'html'
+	)
+	const body = htmlElement?.children.find(
+		(node) => node.type === 'element' && node.tagName === 'body'
+	)
+	if (!body) throw new Error('Missing parsed chapter body')
+	const tree = sanitize(
+		{ type: 'root', children: body.children },
+		{
+			tagNames: ['h1', 'p', 'em', 'a', 'img'],
+			attributes: { '*': ['id'], a: ['href'], img: ['src', 'alt'] },
+			protocols: { href: ['http', 'https', 'mailto'], src: ['http', 'https'] },
+			clobberPrefix: 'epub-',
+			clobber: ['id'],
+			strip: ['script', 'style', 'iframe', 'svg', 'form']
+		}
+	)
 	return { html: toHtml(tree), text: collectText(tree) }
 }
 export async function sanitizeHtml({ html }) {

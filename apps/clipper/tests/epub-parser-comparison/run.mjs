@@ -228,10 +228,35 @@ try {
 									)
 									worker.onmessage = ({ data }) => {
 										clearTimeout(timer)
-										if (data.result?.html) {
-											const doc = new DOMParser().parseFromString(data.result.html, 'text/html')
+										const prepared = data.result?.prepared ?? data.result
+										if (prepared?.html) {
+											const doc = new DOMParser().parseFromString(prepared.html, 'text/html')
+											const unsafeUrls = [...doc.querySelectorAll('[src],[href]')].flatMap((node) =>
+												[...node.attributes].flatMap((attribute) => {
+													if (!['src', 'href'].includes(attribute.name)) return []
+													try {
+														const protocol = new URL(
+															attribute.value,
+															'https://epub-fixture.invalid/'
+														).protocol
+														return (attribute.name === 'href'
+															? ['http:', 'https:', 'mailto:']
+															: ['http:', 'https:']
+														).includes(protocol)
+															? []
+															: [attribute.value]
+													} catch {
+														return [attribute.value]
+													}
+												})
+											)
 											data.oracle = {
 												text: doc.body.textContent,
+												textAgreement:
+													typeof prepared.text === 'string'
+														? prepared.text === doc.body.textContent
+														: null,
+												unsafeUrls,
 												unsafe: [
 													...doc.querySelectorAll(
 														'script,style,iframe,svg,form,input,[onerror],[onclick]'
@@ -268,10 +293,37 @@ try {
 	await mkdir(artifacts, { recursive: true })
 	await writeFile(join(artifacts, 'report.json'), JSON.stringify(report, null, 2))
 	await writeFile(join(artifacts, 'package-lock.json'), lock)
+	const referenceFailures = Object.entries(report.browsers).flatMap(([browser, rows]) =>
+		rows
+			.filter((row) => {
+				if (row.name === 'hast')
+					return (
+						!row.ok ||
+						row.oracle?.unsafe !== 0 ||
+						row.oracle?.unsafeUrls.length !== 0 ||
+						row.oracle?.textAgreement !== true
+					)
+				if (row.name !== 'utilityBook') return false
+				if (row.fixture === 'missing-nav') return row.ok
+				return (
+					!row.ok ||
+					row.result.title !== 'Comparison & Café' ||
+					JSON.stringify(row.result.spine) !==
+						JSON.stringify(['Text/two.xhtml', 'Text/one.xhtml']) ||
+					row.result.prepared.text !== 'FirstHello 😀 & café.Next' ||
+					row.oracle?.textAgreement !== true ||
+					row.oracle?.unsafeUrls.length !== 0
+				)
+			})
+			.map((row) => ({ browser, name: row.name, fixture: row.fixture }))
+	)
+	emit('reference-checks', { passed: referenceFailures.length === 0, failures: referenceFailures })
 	emit('complete', {
 		browsers: Object.keys(report.browsers),
 		report: 'test-results/epub-parser-comparison/report.json'
 	})
+	if (referenceFailures.length)
+		throw new Error('Reference import/sanitizer probes failed; see comparison evidence')
 } finally {
 	if (server) await new Promise((resolve) => server.close(resolve))
 	await rm(root, { recursive: true, force: true })
