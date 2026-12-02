@@ -73,8 +73,8 @@ B1 checkpoint (2026-12-02): the private package, EPUB.js preparation chart and
 Clipper parser entry passed package/packed-consumer/Worker qualification on
 `5c500871`, including all 36 scenarios across three browsers and three real books.
 See [the package evidence](contracts/package.md#b1-browser-evidence--2026-12-02).
-B1a/B1b are complete; B1c's production parent/supervision remains part of B3's
-import owner. Native storage and the complete user flow remain unimplemented.
+B1a/B1b and the parser entry are complete. B1c's production supervision is now
+implemented with B3; the complete import/read/annotation user flow remains open.
 B2 is implemented and qualified at `e40fcd30`: all 12 native tests, 36 browser
 scenarios, full web/service-worker types and 65 existing backend/collection
 regressions passed. Native original-file/chapter/resource storage, canonical
@@ -82,7 +82,16 @@ identity/default initialization, unchanged-only upsert permissions and live book
 metadata projections are covered; the selected maximum payload points fit one
 transaction, so no independent persistent staging is introduced. See
 [the B2 evidence](data-model.md#b2-native-qualification--2026-12-02).
-The next concrete review is [B3's import owner](contracts/worker.md#b3-implementation-review).
+B3 implementation is on `a45f980f`, following the user's approval of implementation
+and tests. It adds the scoped Blob command, a single library-owned import,
+validated canonical lookup, parser supervision, B2 storage and ordinary Trash
+restoration. Focused types/lint, generated withdrawal tests, two library
+admission/drain tests and 37 existing library/workspace tests pass locally.
+Hosted qualification is pending: the suite now includes nine nested application/
+parser Worker scenarios and ten native import scenarios. Local networking and
+browser-host restrictions prevent those runs here; GitHub had not scheduled a
+run after the branch update and draft PR reopen. Do not count this as B3 runtime
+qualification. See [the owner contract](contracts/worker.md#b3-implementation-review).
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
