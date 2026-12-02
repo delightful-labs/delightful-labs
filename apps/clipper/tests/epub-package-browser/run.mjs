@@ -42,7 +42,7 @@ async function zip(files) {
 	return writer.close()
 }
 try {
-	// Install the actual tarball in an independent consumer, using the resolved store.
+	// Install the actual tarball in an independent consumer with approved, pinned dependencies.
 	const packed = join(root, 'packed')
 	await mkdir(packed)
 	await run('pnpm', ['pack', '--pack-destination', packed], {
@@ -56,7 +56,7 @@ try {
 			dependencies: { 'delightful-epub': 'file:./delightful-epub-0.0.0.tgz', typescript: '6.0.3' }
 		})
 	)
-	await run('pnpm', ['install', '--offline', '--ignore-scripts'], { cwd: packed })
+	await run('pnpm', ['install', '--prefer-offline', '--ignore-scripts'], { cwd: packed })
 	await writeFile(
 		join(packed, 'consumer.ts'),
 		'import { epubPreparationMachine, preparationOutcomeSchema, type EpubPreparationInput } from "delightful-epub"; const input: EpubPreparationInput = {file: new Blob()}; console.log(epubPreparationMachine.id, preparationOutcomeSchema.parse({kind:"failed",code:"invalidBook"}), input.file.size);'
