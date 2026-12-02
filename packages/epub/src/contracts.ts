@@ -73,6 +73,17 @@ export const preparedChapterSchema = chapterReferenceSchema.extend({
 	resources: z.array(resourceReferenceSchema).max(5000)
 })
 export type PreparedChapter = z.infer<typeof preparedChapterSchema>
+export const preparedResourceSchema = resourceReferenceSchema.extend({
+	bytes: z.instanceof(Uint8Array)
+})
+export const preparedBookSchema = z.object({
+	publication: publicationSchema,
+	preparationVersion: z.literal(preparationVersion),
+	chapters: z.array(preparedChapterSchema).min(1).max(5000),
+	resources: z.array(preparedResourceSchema).max(5000),
+	sourceBytes: z.number().int().nonnegative()
+})
+export type PreparedBook = z.infer<typeof preparedBookSchema>
 export const failureCodeSchema = z.enum([
 	'invalidBook',
 	'unsupportedBook',
@@ -85,6 +96,11 @@ export const failureCodeSchema = z.enum([
 	'releaseFailed'
 ])
 export type EpubFailureCode = z.infer<typeof failureCodeSchema>
+export const preparationOutcomeSchema = z.discriminatedUnion('kind', [
+	z.object({ kind: z.literal('prepared'), book: preparedBookSchema }),
+	z.object({ kind: z.literal('failed'), code: failureCodeSchema })
+])
+export type EpubPreparationOutcome = z.infer<typeof preparationOutcomeSchema>
 
 export function epubFailure(code: EpubFailureCode): Error {
 	return new Error(code, { cause: { epubCode: code } })
