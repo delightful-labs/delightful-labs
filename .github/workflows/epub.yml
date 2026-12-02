@@ -40,7 +40,8 @@ jobs:
           node --input-type=module <<'JS'
           import { execFileSync } from 'node:child_process'
           import { readFileSync, writeFileSync } from 'node:fs'
-          const baseline = execFileSync('git', ['show', 'HEAD:pnpm-lock.yaml'], { encoding: 'utf8' })
+          const git = (args) => execFileSync('git', ['-c', `safe.directory=${process.cwd()}`, ...args], { encoding: 'utf8' })
+          const baseline = git(['show', 'HEAD:pnpm-lock.yaml'])
           const generated = readFileSync('pnpm-lock.yaml', 'utf8')
           const section = (text, name) => {
             const start = text.indexOf(`\n${name}:\n`) + 1
@@ -69,9 +70,9 @@ jobs:
             }
           }
           writeFileSync('pnpm-lock.yaml', merged)
-          const patch = execFileSync('git', ['diff', '--', 'pnpm-lock.yaml'], { encoding: 'utf8' })
+          const patch = git(['diff', '--', 'pnpm-lock.yaml'])
           console.log('EPUB_LOCK_PATCH ' + JSON.stringify(patch))
-          console.log('EPUB_LOCK_BLOB ' + execFileSync('git', ['hash-object', 'pnpm-lock.yaml'], { encoding: 'utf8' }).trim())
+          console.log('EPUB_LOCK_BLOB ' + git(['hash-object', 'pnpm-lock.yaml']).trim())
           JS
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --filter delightful-epub verify
