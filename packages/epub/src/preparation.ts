@@ -69,7 +69,7 @@ const actors = {
 	>({
 		run: ({ input }) => prepareChapter(input.bytes, input.chapter, input.publication, input.limits)
 	}),
-	readResource: createAsyncLogic<Uint8Array, { engine: EpubEngine; path: string }>({
+	readResource: createAsyncLogic<Uint8Array<ArrayBuffer>, { engine: EpubEngine; path: string }>({
 		run: ({ input, signal }) => input.engine.readResource(input.path, signal)
 	}),
 	release: createAsyncLogic<void, { engine: EpubEngine }>({

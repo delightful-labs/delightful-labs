@@ -34,3 +34,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm --filter delightful-epub verify
+      - run: pnpm build:libraries
+      - run: pnpm monorepo:check-links
+      - run: pnpm --filter @delightful-clipper/web exec tsc --project ../../tests/epub-package-browser/tsconfig.json
+      - run: node apps/clipper/tests/epub-package-browser/run.mjs
+      - name: Preserve EPUB qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: epub-package-browser
+          path: apps/clipper/test-results/epub-package-browser/
+          if-no-files-found: ignore
+          retention-days: 14

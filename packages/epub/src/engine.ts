@@ -113,6 +113,7 @@ export function createEpubEngine(file: Blob, limits: EpubLimits) {
 			await observe(book.ready, signal)
 			const native = book
 			const metadata = native.packaging.metadata
+			const direction = 'direction' in metadata ? metadata.direction : undefined
 			if (metadata.layout && metadata.layout !== 'reflowable') throw epubFailure('unsupportedBook')
 			const chapters = native.packaging.spine.map((_item, index) => {
 				const section = native.spine.get(index)
@@ -153,8 +154,7 @@ export function createEpubEngine(file: Blob, limits: EpubLimits) {
 					creator: metadata.creator,
 					language: metadata.language,
 					identifier: metadata.identifier,
-					direction:
-						metadata.direction === 'rtl' ? 'rtl' : metadata.direction === 'ltr' ? 'ltr' : 'auto'
+					direction: direction === 'rtl' ? 'rtl' : direction === 'ltr' ? 'ltr' : 'auto'
 				},
 				chapters,
 				navigation,

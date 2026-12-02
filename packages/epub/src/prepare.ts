@@ -51,7 +51,8 @@ export async function prepareChapter(
 ) {
 	const document = fromHtml(decodeXml(bytes))
 	const html = document.children.find((n) => n.type === 'element' && n.tagName === 'html')
-	const body = html?.children.find((n) => n.type === 'element' && n.tagName === 'body')
+	if (!html || html.type !== 'element') throw epubFailure('invalidBook')
+	const body = html.children.find((n) => n.type === 'element' && n.tagName === 'body')
 	if (!body || body.type !== 'element') throw epubFailure('invalidBook')
 	const tree = sanitize(
 		{ type: 'root', children: body.children },
@@ -132,6 +133,7 @@ export async function prepareChapter(
 			]
 		}
 	)
+	if (tree.type !== 'root') throw epubFailure('invalidBook')
 	const fragments = new Map<string, string>()
 	const used = new Map<string, EpubPublication['resources'][number]>()
 	const chapterPaths = new Set(publication.chapters.map((entry) => entry.path))
@@ -238,6 +240,7 @@ export async function prepareChapter(
 		protocols: { href: ['http', 'https', 'mailto'] },
 		clobber: []
 	})
+	if (finalTree.type !== 'root') throw epubFailure('invalidBook')
 	const text = finalTree.children
 		.map(project)
 		.join('')
