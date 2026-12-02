@@ -1,4 +1,4 @@
-import { epubSchema, epubChapterSchema } from '../../epub/schema.js'
+import { epubSchema, epubChapterSchema, epubResourceSchema } from '../../epub/schema.js'
 import { encodedResumePositionSchema } from '../../reader/schema.js'
 import { preferenceSchemas, defaultPreferences } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
@@ -189,7 +189,7 @@ export const schema = s.defineSchema({
 			archiveHash: s.string(),
 			sourceBytes: s.int(),
 			metadata: s.json(epubSchema.shape.metadata),
-			preparationVersion: s.enum('structural-1'),
+			preparationVersion: s.enum(epubSchema.shape.preparationVersion.value),
 			navigation: s.json(epubSchema.shape.navigation)
 		},
 		{
@@ -210,7 +210,7 @@ export const schema = s.defineSchema({
 			html: s.string(),
 			text: s.string(),
 			textHash: s.string(),
-			preparationVersion: s.enum('structural-1'),
+			preparationVersion: s.enum(epubSchema.shape.preparationVersion.value),
 			fragments: s.json(epubChapterSchema.shape.fragments)
 		},
 		{ library: s.rel('libraries', 'libraryId'), epub: s.rel('epubs', 'epubId') }
@@ -221,7 +221,7 @@ export const schema = s.defineSchema({
 			epubId: s.uuid(),
 			assetId: s.uuid(),
 			path: s.string(),
-			mediaType: s.enum('image/png', 'image/jpeg', 'image/gif', 'image/webp'),
+			mediaType: s.enum(...nativeEnumValues(epubResourceSchema.shape.mediaType.options)),
 			byteLength: s.int()
 		},
 		{

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "cf49a3f86e729a43a71f04c1e7495fe09077337aae5dfdc53b2700476966407a"
+    "sha256": "514617444fe7b514ad4366412b6ff18f46d7abba0d0cce8186b9d6ef15c69419"
   },
   "tables": {
     "articleImages": {
@@ -72,7 +72,10 @@
           "exists storageOperations(id = this.operationId, libraryId = this.libraryId)"
         ]
       },
-      "update": "false",
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": "exists assets(id = this.id, libraryId = this.libraryId, operationId = this.operationId, mediaType = this.mediaType, payload = this.payload)"
+      },
       "delete": "false"
     },
     "better_auth_account": {
@@ -164,7 +167,10 @@
           "index <= 4999"
         ]
       },
-      "update": "false",
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": "exists epubChapters(id = this.id, libraryId = this.libraryId, epubId = this.epubId, path = this.path, index = this.index, linear = this.linear, html = this.html, text = this.text, textHash = this.textHash, preparationVersion = this.preparationVersion, fragments = this.fragments)"
+      },
       "delete": "false"
     },
     "epubResources": {
@@ -178,7 +184,10 @@
           "byteLength <= 20971520"
         ]
       },
-      "update": "false",
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": "exists epubResources(id = this.id, libraryId = this.libraryId, epubId = this.epubId, assetId = this.assetId, path = this.path, mediaType = this.mediaType, byteLength = this.byteLength)"
+      },
       "delete": "false"
     },
     "epubs": {
@@ -192,7 +201,10 @@
           "sourceBytes <= 52428800"
         ]
       },
-      "update": "false",
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": "exists epubs(id = this.id, libraryId = this.libraryId, operationId = this.operationId, archiveId = this.archiveId, archiveHash = this.archiveHash, sourceBytes = this.sourceBytes, metadata = this.metadata, preparationVersion = this.preparationVersion, navigation = this.navigation)"
+      },
       "delete": "false"
     },
     "highlightAnchors": {
@@ -408,7 +420,10 @@
     "storageOperations": {
       "read": "exists libraries(id = this.libraryId, ownerId = session.user)",
       "insert": "exists libraries(id = this.libraryId, ownerId = session.user)",
-      "update": "false",
+      "update": {
+        "old": "exists libraries(id = this.libraryId, ownerId = session.user)",
+        "new": "exists storageOperations(id = this.id, libraryId = this.libraryId, payloadHash = this.payloadHash)"
+      },
       "delete": "false"
     },
     "tags": {

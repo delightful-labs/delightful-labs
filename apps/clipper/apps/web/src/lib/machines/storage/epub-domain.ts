@@ -23,8 +23,7 @@ export function createEpubStorageDomain(io: {
 		states: {
 			reading: {},
 			assessing: {},
-			readyNew: { schemas: { context: types<{ facts: EpubStorageFacts }>() } },
-			readyExisting: { schemas: { context: types<{ facts: EpubStorageFacts }>() } },
+			ready: { schemas: { context: types<{ facts: EpubStorageFacts }>() } },
 			staging: { schemas: { context: types<{ facts: EpubStorageFacts }>() } },
 			blocked: {},
 			done: {}
@@ -56,23 +55,16 @@ export function createEpubStorageDomain(io: {
 				choice: (args) => {
 					const facts = args.context.facts
 					if (!facts || !args.guards.libraryAvailable(args, { facts })) return { target: 'blocked' }
-					if (args.guards.newDocument(args, { facts })) return { target: 'readyNew' }
-					return args.guards.exactBook(args, { facts })
-						? { target: 'readyExisting' }
+					return args.guards.newDocument(args, { facts }) || args.guards.exactBook(args, { facts })
+						? { target: 'ready' }
 						: { target: 'blocked' }
 				}
 			},
-			readyNew: {
+			ready: {
 				entry: (args, enq) => {
 					enq(() => args.actions.allow(args))
 				},
 				on: { STAGE: { target: 'staging' } }
-			},
-			readyExisting: {
-				entry: (args, enq) => {
-					enq(() => args.actions.allow(args))
-				},
-				on: { STAGE: { target: 'done' } }
 			},
 			staging: {
 				entry: (args, enq) => {

@@ -79,7 +79,17 @@ export const permissions = definePermissions({
 				{ sourceBytes: gte(1) },
 				{ sourceBytes: lte(50 * 1024 * 1024) }
 			),
-		update: false,
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			operationId: old.operationId,
+			archiveId: old.archiveId,
+			archiveHash: old.archiveHash,
+			sourceBytes: old.sourceBytes,
+			metadata: old.metadata,
+			preparationVersion: old.preparationVersion,
+			navigation: old.navigation
+		}),
 		delete: false
 	},
 	epubChapters: {
@@ -91,7 +101,19 @@ export const permissions = definePermissions({
 				{ index: gte(0) },
 				{ index: lte(4999) }
 			),
-		update: false,
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			epubId: old.epubId,
+			path: old.path,
+			index: old.index,
+			linear: old.linear,
+			html: old.html,
+			text: old.text,
+			textHash: old.textHash,
+			preparationVersion: old.preparationVersion,
+			fragments: old.fragments
+		}),
 		delete: false
 	},
 	epubResources: {
@@ -108,7 +130,15 @@ export const permissions = definePermissions({
 				{ byteLength: gte(0) },
 				{ byteLength: lte(20 * 1024 * 1024) }
 			),
-		update: false,
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			epubId: old.epubId,
+			assetId: old.assetId,
+			path: old.path,
+			mediaType: old.mediaType,
+			byteLength: old.byteLength
+		}),
 		delete: false
 	},
 	articleImages: {
@@ -152,7 +182,13 @@ export const permissions = definePermissions({
 				isMyLibrary(asset.libraryId),
 				storageOperationMatches(asset.operationId, asset.libraryId)
 			),
-		update: false,
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			operationId: old.operationId,
+			mediaType: old.mediaType,
+			payload: old.payload
+		}),
 		delete: false
 	},
 	documentCaptures: {
@@ -227,7 +263,8 @@ export const permissions = definePermissions({
 	storageOperations: {
 		read: (storageOperation) => isMyLibrary(storageOperation.libraryId),
 		insert: (storageOperation) => isMyLibrary(storageOperation.libraryId),
-		update: false,
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({ libraryId: old.libraryId, payloadHash: old.payloadHash }),
 		delete: false
 	},
 	tags: {
