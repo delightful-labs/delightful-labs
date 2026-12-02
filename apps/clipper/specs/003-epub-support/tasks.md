@@ -95,7 +95,13 @@ navigation, image URL leases and persisted preferences. All 34 native tests,
 45 package/browser cases, the production real-book browser flow, nine article
 reader browser regressions, 991 unit tests and 35 component tests passed, alongside
 types, exports and the production build. See [B4's evidence and limits](contracts/worker.md#b4-qualification--2026-12-02).
-The file picker and B5/B6 remain open.
+The file-picker consumer now adds the public DUI native file input, scoped
+selection/automatic opening, cancellation and Worker-selected feedback. Two actual
+picker/reader browser flows, two native-input contract scenarios, all 37 native
+tests, 991 unit tests and 40 component tests pass, along with all nine article
+reader browser regressions and the 45 package/browser cases. See
+[picker qualification](contracts/worker.md#file-picker-qualification--2026-12-02).
+B5/B6 remain open.
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -114,6 +120,8 @@ before B2 fixes the native schema.
   reporting availability only after local durability and preserving interrupted-write custody.
 - [x] Persist original content, chapters and resources with native permissions and
   an explicit local settlement outcome.
+- [x] Expose local file selection with scoped opening, cancellation, failure
+  feedback, exact-file reopening and ordinary Trash restoration.
 - [x] Open a book in the existing reader and navigate its chapters and contents.
 - [ ] Save and restore chapter-aware positions independent of visual layout.
 - [ ] Extend private annotation admission and storage to books without source URLs.

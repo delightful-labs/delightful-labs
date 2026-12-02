@@ -144,7 +144,10 @@ const clientMachine = setup({
 						context: (({ context, event }) => {
 							const message = event.message
 							const waiting =
-								(message.type === 'LIBRARY' && message.event.type === 'ORGANIZE') ||
+								(message.type === 'LIBRARY' &&
+									(message.event.type === 'ORGANIZE' ||
+										message.event.type === 'IMPORT_EPUB' ||
+										message.event.type === 'CANCEL_IMPORT')) ||
 								(message.type === 'TAG_FORM' && message.event.type === 'SELECT')
 							return {
 								annotationPending:
@@ -252,6 +255,13 @@ export function openApplicationClient(input: Input) {
 					view: {
 						...view.view,
 						canOrganize: context.pending.length ? false : view.view.canOrganize,
+						epubImport: view.view.epubImport
+							? {
+									...view.view.epubImport,
+									canImport: context.pending.length ? false : view.view.epubImport.canImport,
+									canCancel: context.pending.length ? false : view.view.epubImport.canCancel
+								}
+							: undefined,
 						annotations: awaitingAnnotation
 							? { ...view.view.annotations, pending: true, message: undefined }
 							: view.view.annotations

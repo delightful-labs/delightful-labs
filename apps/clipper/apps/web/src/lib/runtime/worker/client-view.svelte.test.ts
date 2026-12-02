@@ -149,6 +149,51 @@ it('renders receipt-based suppression until the actual client receives its recei
 	await mounted.detach()
 })
 
+it('masks import and cancellation until dispatch acknowledgement, then uses Worker capability', () => {
+	const f = fixture()
+	const idle = {
+		operationId: undefined,
+		busy: false,
+		canImport: true,
+		canCancel: false,
+		message: undefined,
+		href: undefined,
+		result: undefined
+	}
+	f.binding.update({ ...f.initial, view: { ...f.initial.view, epubImport: idle } })
+	f.client.send({ type: 'IMPORT_EPUB', operationId: crypto.randomUUID(), file: new Blob(['book']) })
+	expect(f.client.getView().view.epubImport?.canImport).toBe(false)
+	const command = commandSchema.parse(f.worker.postMessage.mock.lastCall?.[0])
+	if (command.type !== 'LIBRARY' || command.event.type !== 'IMPORT_EPUB')
+		throw new Error('Missing import command')
+	const active = {
+		...idle,
+		operationId: command.event.operationId,
+		busy: true,
+		canImport: false,
+		canCancel: true
+	}
+	f.binding.update({ ...f.initial, view: { ...f.initial.view, epubImport: active } })
+	expect(f.client.getView().view.epubImport?.canCancel).toBe(false)
+	f.worker.onmessage?.({
+		data: { type: 'RECEIVED', scope: f.initial.scope, requestId: command.requestId }
+	})
+	expect(f.client.getView().view.epubImport?.canImport).toBe(false)
+	expect(f.client.getView().view.epubImport?.canCancel).toBe(true)
+	f.client.send({ type: 'CANCEL_IMPORT', operationId: command.event.operationId })
+	expect(f.client.getView().view.epubImport?.canCancel).toBe(false)
+	const cancel = commandSchema.parse(f.worker.postMessage.mock.lastCall?.[0])
+	if (cancel.type !== 'LIBRARY') throw new Error('Missing cancel command')
+	f.binding.update({
+		...f.initial,
+		view: { ...f.initial.view, epubImport: { ...active, canCancel: false } }
+	})
+	f.worker.onmessage?.({
+		data: { type: 'RECEIVED', scope: f.initial.scope, requestId: cancel.requestId }
+	})
+	expect(f.client.getView().view.epubImport?.canCancel).toBe(false)
+})
+
 it('renders cloned feedback, changed severity and wording, and removal without a comparator', async () => {
 	const f = fixture()
 	const mounted = attach(f.client)

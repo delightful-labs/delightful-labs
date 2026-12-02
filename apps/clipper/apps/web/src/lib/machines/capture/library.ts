@@ -29,7 +29,8 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
-import { noun, t } from '../../localization/index.js'
+import { action, noun, t } from '../../localization/index.js'
+import { bookHref } from '../../epub/routes.js'
 import { normalizedSource } from '../../capture/source.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import type { WorkflowMessage } from '../../contracts/feedback.js'
@@ -813,6 +814,7 @@ export const libraryMachine = setup({
 					states: {
 						idle: {},
 						importing: {
+							meta: { channel: 'epubImport', name: action('importing', 'book'), variant: 'info' },
 							initial: 'active',
 							invoke: {
 								id: 'epubImport',
@@ -1766,6 +1768,20 @@ export function selectLibraryView(
 		visible && membership ? selectRows(c, membership, readerExperience.progress, limit) : []
 	const readable = visible ? c.rowIndex.readable : {}
 	const total = membership?.ids.length ?? 0
+	const importResult = visible ? c.epubResult : undefined
+	const importMessage: WorkflowMessage | undefined =
+		stateFeedback(meta, 'epubImport') ??
+		(importResult?.kind === 'unknown'
+			? { text: t('status.save_unknown'), variant: 'error' }
+			: importResult?.kind === 'failed'
+				? {
+						text:
+							importResult.code === 'limitExceeded'
+								? t('errors.too_large_subject', { subject: noun('book') })
+								: t('status.unavailable_subject', { subject: noun('book') }),
+						variant: 'error'
+					}
+				: undefined)
 
 	return {
 		epubImport: visible
@@ -1775,6 +1791,9 @@ export function selectLibraryView(
 					canImport:
 						!!c.capability?.spawnEpubImport &&
 						snapshot.matches({ running: { epubImport: 'idle' } }),
+					canCancel: snapshot.matches({ running: { epubImport: { importing: 'active' } } }),
+					message: importMessage,
+					href: importResult?.kind === 'available' ? bookHref(importResult.documentId) : undefined,
 					result: c.epubResult
 				}
 			: undefined,

@@ -1,7 +1,8 @@
 # EPUB data model
 
 Implementation of [spec.md](spec.md). B2 native storage and metadata projections
-are implemented; the import owner, reader and annotations remain later batches.
+are implemented. B3's import owner, B4's reader and the native file-selection
+consumer are also qualified; chapter positions and annotations remain B5.
 User-selected behavior is authoritative; qualification limits are recorded below.
 
 ## B2 implementation review

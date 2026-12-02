@@ -81,7 +81,13 @@ it('admits one import, retains unknown identity and refuses automatic replacemen
 	expect(selectLibraryView(f.actor.getSnapshot()).epubImport).toMatchObject({
 		canImport: false,
 		busy: false,
-		result: { kind: 'unknown', operationId: f.operationId }
+		result: { kind: 'unknown', operationId: f.operationId },
+		canCancel: false,
+		href: undefined,
+		message: {
+			text: 'We couldn’t confirm whether your changes were saved. Check them before trying again.',
+			variant: 'error'
+		}
 	})
 	f.actor.send({ ...f.command, operationId: crypto.randomUUID() })
 	expect(f.counts().admissions).toBe(1)
@@ -112,9 +118,14 @@ it('suppresses a successful child completion that was already racing with cancel
 
 it('correlates cancellation and waits for the outstanding import before library shutdown', async () => {
 	const f = fixture()
+	expect(selectLibraryView(f.actor.getSnapshot()).epubImport).toMatchObject({
+		canCancel: true,
+		message: { text: 'Importing book', variant: 'info' }
+	})
 	f.actor.send({ type: 'CANCEL_IMPORT', operationId: crypto.randomUUID() })
 	expect(f.counts().shutdowns).toBe(0)
 	f.actor.send({ type: 'CANCEL_IMPORT', operationId: f.operationId })
+	expect(selectLibraryView(f.actor.getSnapshot()).epubImport?.canCancel).toBe(false)
 	f.actor.send({ type: 'SHUTDOWN' })
 	await Promise.resolve()
 	expect(f.counts().shutdowns).toBe(1)
@@ -123,4 +134,48 @@ it('correlates cancellation and waits for the outstanding import before library 
 	expect(await toPromise(f.actor)).toEqual({ outcome: 'released' })
 	expect(f.actor.getSnapshot().context.epubRequest).toBeUndefined()
 	expect(selectLibraryView(f.actor.getSnapshot()).epubImport).toBeUndefined()
+})
+
+for (const code of ['limitExceeded', 'parserFailed'])
+	it(`projects ${code} feedback and permits an explicit new import`, async () => {
+		const f = fixture()
+		f.completion.resolve({
+			result: {
+				kind: 'failed',
+				operationId: f.operationId,
+				code: code === 'limitExceeded' ? 'limitExceeded' : 'parserFailed'
+			},
+			receipts: []
+		})
+		await waitFor(f.actor, (snapshot) => snapshot.matches({ running: { epubImport: 'idle' } }))
+		expect(selectLibraryView(f.actor.getSnapshot()).epubImport).toMatchObject({
+			canImport: true,
+			canCancel: false,
+			href: undefined,
+			message: {
+				text:
+					code === 'limitExceeded' ? 'book exceeds the current save limit.' : 'book unavailable',
+				variant: 'error'
+			}
+		})
+		f.actor.send({ type: 'SHUTDOWN' })
+		await toPromise(f.actor)
+	})
+
+it('projects the available book destination selected by the import owner', async () => {
+	const f = fixture(),
+		documentId = crypto.randomUUID()
+	f.completion.resolve({
+		result: { kind: 'available', operationId: f.operationId, documentId, source: 'existing' },
+		receipts: []
+	})
+	await waitFor(f.actor, (snapshot) => snapshot.matches({ running: { epubImport: 'idle' } }))
+	expect(selectLibraryView(f.actor.getSnapshot()).epubImport).toMatchObject({
+		operationId: f.operationId,
+		href: `/books/${documentId}`,
+		message: undefined,
+		canImport: true
+	})
+	f.actor.send({ type: 'SHUTDOWN' })
+	await toPromise(f.actor)
 })

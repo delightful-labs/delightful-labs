@@ -105,8 +105,11 @@ metadata projections. Its [native qualification](data-model.md#b2-native-qualifi
 passed real-book round trips, the selected payload points, both offline
 synchronization orders, organization/restore, cancellation, full web types and
 existing backend regressions. The [B3 review](contracts/worker.md#b3-implementation-review)
-wires those records into an actual import owner; the picker and book reader are
-not implemented by B2.
+wires those records into the qualified import owner. B4 adds the shared-reader
+book route, and the [picker consumer](contracts/worker.md#file-picker-qualification--2026-12-02)
+now connects native File selection to import, exact-file reopening and Trash
+restoration. Chapter-aware positions and annotations remain B5; full cold-offline
+EPUB qualification remains B6.
 
 ## Existing integration points
 

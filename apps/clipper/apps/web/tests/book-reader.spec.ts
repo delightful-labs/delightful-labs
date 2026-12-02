@@ -63,13 +63,17 @@ test('imports a real book through Workers and reads chapters, images, contents a
 	})
 	await page.goto('/')
 	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
-	const id = await page.evaluate(async (bytes) => {
-		const path = '/tests/book-reader-driver.ts'
-		const driver: typeof import('./book-reader-driver.js') = await import(/* @vite-ignore */ path)
-		return driver.importBook(bytes)
-	}, archive)
+	const input = page.getByLabel('Import book', { exact: true })
+	await expect(input).toBeEnabled()
+	await input.setInputFiles({
+		name: 'alice.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+	const id = new URL(page.url()).pathname.split('/')[2]
+	if (!id) throw new Error('Missing imported book route')
 	const title = "Alice's Adventures in Wonderland"
-	await page.getByRole('link', { name: title, exact: true }).click()
 	await expect(page).toHaveURL(new RegExp(`/books/${id}$`))
 	await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 	const image = page.getByRole('article').locator('img').first()
@@ -117,12 +121,16 @@ test('imports a real book through Workers and reads chapters, images, contents a
 	await expect(reopened.getByLabel('Font family', { exact: true })).toHaveValue('sans')
 	await expect(reopened.getByRole('slider', { name: 'Font size', exact: true })).toHaveValue('32')
 	await closeReadingControls(page)
-	const repeated = await page.evaluate(async (bytes) => {
-		const path = '/tests/book-reader-driver.ts'
-		const driver: typeof import('./book-reader-driver.js') = await import(/* @vite-ignore */ path)
-		return driver.importBook(bytes)
-	}, archive)
-	expect(repeated).toBe(id)
+	await readingControls(page)
+	await page.getByRole('link', { name: 'Open library', exact: true }).click()
+	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(1)
+	await expect(input).toBeEnabled()
+	await input.setInputFiles({
+		name: 'same-bytes-different-name.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(new RegExp(`/books/${id}$`))
 	await page.setViewportSize({ width: 390, height: 844 })
 	const mobile = await readingControls(page)
 	await mobile.getByText('Table of contents', { exact: true }).click()
@@ -137,8 +145,48 @@ test('imports a real book through Workers and reads chapters, images, contents a
 	await readingControls(page)
 	await page.getByRole('link', { name: 'Open library', exact: true }).click()
 	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(1)
+	await page.getByRole('button', { name: 'Manage book', exact: true }).click()
+	await page.getByRole('button', { name: 'Move to Trash', exact: true }).click()
+	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0)
+	await expect(input).toBeEnabled()
+	await input.setInputFiles({
+		name: 'restore.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(new RegExp(`/books/${id}$`))
+	await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 	await page.goto(`/books/${id}?chapter=..%2Fescape.xhtml`)
 	await expect(page.getByText('book unavailable', { exact: true })).toBeVisible()
 	await page.goto('/')
 	await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(1)
+})
+
+test('refuses invalid local files with Worker feedback and clears the picker for an explicit retry', async ({
+	page
+}) => {
+	await page.goto('/')
+	const input = page.getByLabel('Import book', { exact: true })
+	await expect(input).toBeEnabled()
+	await input.setInputFiles({
+		name: 'invalid.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from('not an EPUB')
+	})
+	await expect(page.getByRole('alert').filter({ hasText: 'book unavailable' })).toBeVisible()
+	await expect(input).toBeEnabled()
+	await expect(input).toHaveValue('')
+	await expect(page).toHaveURL(/\/$/u)
+	await expect(
+		page.getByRole('link', { name: "Alice's Adventures in Wonderland", exact: true })
+	).toHaveCount(0)
+	await input.setInputFiles({
+		name: 'alice.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+	await expect(
+		page.getByRole('heading', { name: "Alice's Adventures in Wonderland", exact: true })
+	).toBeVisible()
 })

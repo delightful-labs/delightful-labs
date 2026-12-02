@@ -100,6 +100,89 @@ B3 and production parser supervision are qualified at these boundaries. Picker,
 book navigation, EPUB positions/annotations and the complete cold-offline user
 flow remain B4–B6. No deployment or release is included.
 
+### File-picker consumer — 2026-12-02
+
+The user's continuation after the qualified B4 route proceeds with local file
+selection and its implementation/tests. Keep the existing library import chart
+as the sole operation owner: idle → importing.active → importing.draining when
+withdrawn → idle after known settlement, or unknown with replacement blocked.
+No second intake chart, parser or persistence owner is introduced.
+
+DUI adds a public single-file `InputFile` with caller-localized label, bindable
+`File | null`, native attributes/callbacks and native reset synchronization. Reuse
+its existing InputWrapper and file-input attachment; no preview, upload, type
+validation or app policy belongs in the primitive. Clipper uses one such control
+in the library, with `.epub,application/epub+zip` as a picker hint. The Window
+forwards the selected File and a gesture-generated operation UUID, then clears
+the native selection so choosing identical bytes again remains possible. Domain
+limits, hashing, duplicate matching, parsing and storage remain in Workers.
+
+The library projects import/cancel capability, a ready-to-render message and an
+available-book href. Its importing state selects `Importing book`; terminal
+failures reuse `book unavailable`, the existing save-limit message, or the
+existing uncertain-save message. Cancellation is explicit and becomes disabled
+while the issued operation drains. The existing client receipt mask also masks
+import/cancel controls until dispatch acknowledgement; acknowledgement is not
+settlement. Native handlers consult that current projection before forwarding.
+
+Only the still-mounted picker attachment that initiated a matching operation
+may automatically navigate to its available href. Cancel, unmount and account/
+library replacement withdraw that attachment's navigation intent. Unmount does
+not cancel a library-owned import. A returned attachment must not navigate for an
+old result; an ordinary Open book link remains available for known success,
+including interrupted router navigation. DOM/router work stays in the Window;
+message/outcome selection stays in the Worker. Svelte's observation effect reads
+the Worker projection and handles the local gesture binding untracked, without
+feeding its own reactive input back into the observation cycle.
+
+The user's existing subject-string direction applies here: add
+`actions.import_subject = Import {{subject}}` and
+`actions.importing_subject = Importing {{subject}}`, with the existing book noun.
+Reuse Cancel and Open book. No new dependency or native schema is needed.
+
+Qualification covers the public native input contract, current client receipt
+masking, scoped picker dispatch/reset/cancel/navigation, native failure feedback,
+and the actual file selection → Worker import → book route flow with exact repeat
+and Trash restoration. Existing book-reader and article regressions remain in
+scope. B5 positions/annotations and B6 cold-offline EPUB qualification remain open.
+
+### File-picker qualification — 2026-12-02
+
+The native picker consumer is implemented with the public DUI `InputFile` and
+the existing Worker import owner. The previous browser test gesture host has
+been removed; the ordinary book-reader browser scenario now selects actual Files
+through the library control. Local qualification passed:
+
+- Two Chromium native-input contract scenarios: label focus, required validation,
+  FormData submission, replacement, parent-driven selection/clearing, native reset,
+  disabled successful-control behavior and 375px layout bounds. The Storybook
+  fixture uses UI's public entry; its full build passes. The Clipper browser flows
+  consume the built public package export.
+- Nineteen focused component tests across the picker, library and native client,
+  including scoped File dispatch/reset, duplicate navigation suppression,
+  cancellation racing with queued success, remount/account binding withdrawal,
+  retained Open book links, and receipt masking before Worker capabilities resume.
+- Six library import-owner tests select busy/failure/unknown feedback and the
+  available href, mask repeated cancellation during drain, preserve unknown
+  identity and suppress already-queued success on cancellation. All 37 native
+  storage/import/reader tests across seven files pass.
+- Two production browser flows: real File selection → application/parser Workers
+  → native storage → reader; chapter/image/contents/fragment navigation and
+  preferences; exact bytes under another filename reopening the same Document;
+  automatic ordinary Trash restoration; invalid-file feedback, native selection
+  clearing and explicit retry. The existing mobile keyboard checks remain.
+- All nine existing article-reader browser regressions; all 991 Clipper unit tests,
+  40 component tests and four native convergence tests; full web/service-worker
+  and extension types with zero Svelte errors/warnings; Clipper verification and
+  production build; all 131 DUI unit tests, clean DUI types, touched-file ESLint
+  and formatting; shared package/packed exports, workspace links and guidance.
+- All 45 EPUB package/import-boundary cases across Chromium, Firefox and WebKit,
+  including the three real-book corpus and installed-tarball consumer.
+
+This qualifies the file-selection consumer, not B5 progress/annotations or B6's
+complete cold-browser EPUB flow. There is no new dependency, native schema,
+backend deployment or public package release.
+
 | Command | Payload | Contract |
 | --- | --- | --- |
 | IMPORT_EPUB | File/Blob and operation identity | Admit one import under current library scope. Existing owner queues bounded work; the Window bridge does not choose import stages. |
@@ -220,12 +303,13 @@ CI job discovers the new native tests and executes the packed-consumer/corpus
 checks. Native test fixtures must be generated after running ordinary Playwright
 tests, whose output-directory cleanup removes prior `test-results` artifacts.
 
-This completes B4's read-only chapter route. The file picker, chapter-aware saved
-position, private highlights/notes and complete cold-offline EPUB user flow remain
-later batches. The browser import uses a test gesture host for the production
-command; it does not qualify a file-picker UI or B5/B6 behavior. The pending B2
-native schema migration is unchanged, and no deployment or public package release
-is part of this batch.
+At the B4 route checkpoint `871faf19`, this completed the read-only chapter route.
+That checkpoint's browser import used a test gesture host for the production
+command and did not qualify a file-picker UI or B5/B6 behavior. The picker is now
+qualified separately [above](#file-picker-qualification--2026-12-02). Chapter-aware
+saved position, private highlights/notes and complete cold-offline EPUB use remain
+later batches. The pending B2 native schema migration is unchanged; this batch
+includes no backend deployment or public package release.
 
 | Command | Payload | Contract |
 | --- | --- | --- |

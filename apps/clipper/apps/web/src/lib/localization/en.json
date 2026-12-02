@@ -11,6 +11,8 @@
 		"synced_subject": "{{subject}} synced",
 		"open_subject": "Open {{subject}}",
 		"opening_subject": "Opening {{subject}}",
+		"import_subject": "Import {{subject}}",
+		"importing_subject": "Importing {{subject}}",
 		"previous_subject": "Previous {{subject}}",
 		"next_subject": "Next {{subject}}",
 		"manage_subject": "Manage {{subject}}",
