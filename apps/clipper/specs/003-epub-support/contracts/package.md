@@ -76,16 +76,65 @@ upgrade may silently replace stored prepared content under existing annotations.
 
 The foundation's local format/lint/type/build, packed export consumer, shared
 library build and workspace-link checks passed before the runtime was added.
-The approved runtime lock delta passed a hosted frozen reinstall. Runtime
-qualification now checks built declarations, an independent packed consumer and
-Clipper's actual parser Worker in Chromium, Firefox and WebKit. Its real-book
-sources, hashes and observations belong in the feature evidence below once run;
-no complete import/read/highlight/note flow is established by the parser fixture.
+Runtime qualification passed on commit `5c500871`:
+[EPUB package and Worker](https://github.com/delightful-labs/delightful-labs/actions/runs/46889164540/job/143488408719).
+This includes the frozen repository install, independent package verification,
+shared-library builds, workspace links, Clipper framework preparation, strict
+Worker/host types, an independently installed packed consumer and all 36 browser
+scenarios. `pnpm --dir apps/clipper test:epub-package` exposes the same focused checks.
+The permanent workflow uses existing affected-project selection for Clipper and
+retains its JSON report as `epub-package-browser`; it has no branch-only bypass.
+
+The packed consumer compiles against emitted declarations and loads the actual
+tarball's ESM entry, independently of workspace source aliases. Its temporary
+install uses pinned approved dependencies with registry access; the repository
+install is frozen. Local runtime compilation/browser execution remains unavailable
+because this sandbox cannot resolve npm or bind listeners. Hosted results are the
+runtime evidence; the failed early fixture setup attempts are not product failures.
+
+### B1 browser evidence — 2026-12-02
+
+Each of Chromium, Firefox and WebKit passed all twelve scenarios through Clipper's
+actual parser Worker and the built package export:
+
+- Authored EPUB 2 and EPUB 3: metadata, spine order, NCX/navigation targets,
+  non-ASCII fragments, generated internal links and admitted raster bytes.
+- Hostile chapter markup: no executable elements, event attributes, live image
+  URLs, styles or unsafe link protocols in the prepared DOM.
+- Missing navigation, prefixed OPF and invalid archive: finite classified failure,
+  with no engine patch or replacement parser. Missing-nav and prefixed-OPF inputs
+  currently report `parserFailed`; compatibility remains intentionally limited.
+- Archive byte limit, actual expanded-byte limit and cancellation: expected
+  `limitExceeded`/`canceled` terminal results after the release path.
+- The three actual books below: complete ordered chapter preparation and admitted
+  resources, matching fragment IDs and exact agreement with Clipper's real
+  `readableText` DOM projection in every chapter. No external-origin requests
+  occurred; zip.js's same-origin Blob workers are local native resources.
+
+| Public sample | Original bytes | Chapters | Prepared raster resources | Original archive SHA-256 |
+| --- | ---: | ---: | ---: | --- |
+| [EPUB.js Alice](https://github.com/futurepress/epub.js/blob/eee359d0790002115a1156a9833c54f4bcd44c1d/test/fixtures/alice.epub) | 536540 | 13 | 27 | `deeca92b3705f7a23dad92f2d59d37369450a4336d7931aa5a28d5641f5f4f3c` |
+| [IDPF Moby-Dick, 20230704 release](https://github.com/IDPF/epub3-samples/releases/tag/20230704) | 1628868 | 144 | 2 | `81bc079841a38e91a02a7776d04786a2fc311cfd300064e9fc533ce7c54cf7b4` |
+| [IDPF Children's Literature, 20230704 release](https://github.com/IDPF/epub3-samples/releases/tag/20230704) | 161291 | 3 | 1 | `191d14d07bcaefde647e494256f73d789f265c8edc46c404320641b23c86b76a` |
+
+This qualifies a focused parser/preparation slice, not a broad corpus, maximum
+budget capacity, image display quality, browser memory profile or complete
+application support. The fixture does not establish native persistence, cold
+offline reopening, duplicate/Trash handling, reader navigation, saved positions,
+highlights or notes. Those remain B2–B6. A production import owner still needs to
+supervise this ephemeral parser with operation/account scope and a hard Worker
+fault/deadline boundary; the package itself cannot acknowledge native settlement.
+
+EPUB.js's sparse releases and nested legacy xmldom advisories remain recorded in
+[the dependency comparison](../parser-comparison.md). This implementation supplies
+current xmldom through the supported requester and does not invoke EPUB.js's
+renderer/default archive path. That is not a general advisory clearance or proof
+that every bundled dependency is unreachable; release security disposition remains
+open. No dependency fork, override or source/declaration patch was introduced.
 
 Root `epub:check`, `epub:build` and `epub:verify` expose independent package checks;
-Clipper's normal verification also checks the package. B1 qualification must finish
-before marking its batches complete. Native storage/import ownership and the
-reader/annotation integration remain B2–B5.
+Clipper's normal verification also checks the package. B1a/B1b and the B1c parser entry are qualified. Production parser supervision,
+native storage/import ownership and reader/annotation integration remain B2–B5.
 
 Keep one explicit ESM export surface with public types/declarations. The following
 are capabilities to settle in B1a, not promised method names or executable API:

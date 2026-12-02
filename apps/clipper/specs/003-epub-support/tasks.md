@@ -30,7 +30,7 @@
   changing manifests or the canonical lockfile.
 - [x] Separate the reusable EPUB engine from Clipper in the plan and
   [package contract](contracts/package.md), following the 2026-12-02 direction.
-- [ ] Establish `packages/epub` public exports, independent build, packed/Worker
+- [x] Establish `packages/epub` public exports, independent build, packed/Worker
   consumer fixture and explicit CI/Clipper dependency routing in B1a.
 - [ ] Define data relationships, chapter locators, Worker contracts, import
   statecharts, native settlement, cleanup and measurable resource limits.
@@ -68,6 +68,14 @@ Tests follow the repository's implementation review gate.
 | B4 | First book route in the current reader | One dedicated book route, chapter projection/lease, contents and internal-link navigation, resources and reader preferences. |
 | B5 | Current position and private annotations | Versioned chapter anchors, paired progress writes, URL-independent private eligibility, highlights and book/highlight notes. Split progress and annotations into focused reviews. |
 | B6 | Complete release qualification | Cold offline restart, device sync, corpus/accessibility, failures and article regressions after reviewed implementation. |
+
+B1 checkpoint (2026-12-02): the private package, EPUB.js preparation chart and
+Clipper parser entry passed package/packed-consumer/Worker qualification on
+`5c500871`, including all 36 scenarios across three browsers and three real books.
+See [the package evidence](contracts/package.md#b1-browser-evidence--2026-12-02).
+B1a/B1b are complete; B1c's production parent/supervision remains part of B3's
+import owner. Native storage and the complete user flow remain unimplemented.
+The next concrete review is [B2's native storage batch](data-model.md#b2-implementation-review).
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete

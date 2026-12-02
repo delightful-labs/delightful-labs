@@ -24,8 +24,8 @@ Firefox and WebKit Worker probes. The five-utility reference Worker is 163.7 KiB
 gzip; that functional result does not settle the engine/dependency decision.
 The user prioritizes getting the app working with ordinary books, while retaining
 maintenance as a selection concern. Recommend EPUB.js behind a thin workspace
-integration for the first release, pending dependency approval and a small real-book
-vertical slice. The [maintenance review](research.md#maintenance-review--2026-12-02)
+integration for the first release, with approved dependencies and a qualified real-book parser slice. The complete
+import/read/highlight/note vertical slice remains implementation work. The [maintenance review](research.md#maintenance-review--2026-12-02)
 records its sparse published releases. Accept documented unsupported inputs before
 funding a replacement parser; the observed namespace/missing-nav probes do not
 establish that owning EPUB interpretation is worth the effort. B1 still needs resource admission,
@@ -77,6 +77,9 @@ behavior; import initialization must never act as a later reading-position edit.
 
 Following the user's 2026-12-02 direction, implement the reusable engine in
 `packages/epub`, provisionally `delightful-epub`, private to the workspace initially.
+B1 now has a built private package and a qualified Clipper parser Worker, including
+36 scenarios across Chromium/Firefox/WebKit and three real books; see the
+[package evidence](contracts/package.md#b1-browser-evidence--2026-12-02).
 The [package contract](contracts/package.md) separates format parsing/preparation
 from Clipper's import, storage and reader domain. The existing `packages/*` glob
 already admits this location; package commands and explicit CI/consumer routing
