@@ -3,8 +3,9 @@
 The user approved an isolated comparison and temporary package installation on
 2026-12-01. This authorizes the research fixture and its execution, without adding
 production dependencies. Candidate adapters live under
-`tests/epub-parser-comparison/`; the branch-only step in the existing
-Clipper browser job runs them. Remove that step after recording the evidence.
+`tests/epub-parser-comparison/`; a branch-only research job in the existing
+Clipper workflow runs them independently of the full app browser suite. Remove
+that job after recording the evidence.
 
 Run from the Clipper coordinator with its frozen workspace dependencies and
 Playwright browsers installed:
