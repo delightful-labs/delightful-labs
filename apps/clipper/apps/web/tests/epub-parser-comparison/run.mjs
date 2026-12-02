@@ -134,11 +134,28 @@ try {
 			`import { ${name}, execute } from '../candidates.mjs'; self.onmessage = async ({data}) => self.postMessage(await execute(${name}, data));`
 		)
 		try {
+			const modules = new Set()
 			await build({
 				configFile: false,
 				root: folder,
 				logLevel: 'warn',
-				worker: jazzWorkerOptions(),
+				worker: {
+					...jazzWorkerOptions(),
+					plugins: () => [
+						{
+							name: 'epub-comparison-module-evidence',
+							generateBundle(_options, bundle) {
+								for (const chunk of Object.values(bundle)) {
+									if (chunk.type !== 'chunk') continue
+									for (const id of Object.keys(chunk.modules)) {
+										if (id.includes('/node_modules/'))
+											modules.add(id.slice(id.lastIndexOf('/node_modules/') + 14))
+									}
+								}
+							}
+						}
+					]
+				},
 				build: { outDir: join(root, 'dist', name), minify: true, target: 'es2022' }
 			})
 			const files = []
@@ -146,7 +163,17 @@ try {
 				const content = await readFile(join(root, 'dist', name, 'assets', path))
 				files.push({ path, bytes: content.length, gzipBytes: gzipSync(content).length })
 			}
-			report.builds[name] = { ok: true, files }
+			const includedPackages = [
+				...new Set(
+					[...modules].map((id) =>
+						id
+							.split('/')
+							.slice(0, id.startsWith('@') ? 2 : 1)
+							.join('/')
+					)
+				)
+			].sort()
+			report.builds[name] = { ok: true, files, includedPackages, includedModuleCount: modules.size }
 		} catch (error) {
 			report.builds[name] = { ok: false, error: error.message }
 		}

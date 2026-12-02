@@ -26,7 +26,7 @@ lockfile stay unchanged. JSON evidence and the temporary lock are CI artifacts.
 - Utility baseline: zip.js, namespace-aware saxes, and direct HAST utilities.
   This small research adapter interprets enough OPF/NCX/navigation to expose the
   application-owned work; it is not a production EPUB parser.
-- Archives: zip.js bounded output/pre-aborted reads, fflate streaming extraction
+- Archives: zip.js bounded output/pre-aborted and mid-read cancellation, fflate streaming extraction
   with early input stop, and JSZip's whole-result async baseline. This does not
   qualify JSZip StreamHelper or fflate asynchronous inflate.
 - XML: saxes and xmldom namespace queries against fast-xml-parser's preserved
@@ -45,7 +45,8 @@ sanitizer security certification.
 
 Each candidate is built separately with Clipper's installed Vite and the same
 `jazzWorkerOptions()` ES/single-chunk policy. Results run in dedicated Workers in
-Chromium, Firefox and WebKit. The runner reports emitted raw/gzip bytes, cold
+Chromium, Firefox and WebKit. The runner reports included module/package names,
+emitted raw/gzip bytes, cold
 single-run operation time, native Worker failures and npm advisories. Cold times
 include dynamic module initialization and are not statistical performance data.
 No trustworthy per-Worker peak-memory comparison is claimed.

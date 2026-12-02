@@ -2,7 +2,7 @@
 export function bookFiles(version, prefixed = false) {
 	const p = prefixed ? 'opf:' : ''
 	const ns = prefixed ? 'xmlns:opf' : 'xmlns'
-	return {
+	const files = {
 		mimetype: 'application/epub+zip',
 		'META-INF/container.xml': `<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0"><rootfiles><rootfile full-path="OPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
 		'OPS/package.opf': `<?xml version="1.0"?><${p}package ${ns}="http://www.idpf.org/2007/opf" version="${version}.0" unique-identifier="uid"><${p}metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:other="urn:other"><dc:identifier id="uid">urn:comparison:${version}</dc:identifier><other:title>Wrong namespace</other:title><dc:title>Comparison &amp; Café</dc:title><dc:language>en</dc:language><dc:creator>Fixture Author</dc:creator><${p}meta property="dcterms:modified">2026-12-01T00:00:00Z</${p}meta></${p}metadata><${p}manifest><${p}item id="one" href="Text/one.xhtml" media-type="application/xhtml+xml"/><${p}item id="two" href="Text/two.xhtml" media-type="application/xhtml+xml"/><${p}item id="pic" href="Images/pixel.bin" media-type="image/png"/><${p}item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><${p}item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></${p}manifest><${p}spine toc="ncx"><${p}itemref idref="two"/><${p}itemref idref="one"/></${p}spine></${p}package>`,
@@ -12,6 +12,16 @@ export function bookFiles(version, prefixed = false) {
 		'OPS/Text/two.xhtml': `<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Two</title></head><body><h1 id="café">Second</h1><p>Reading order is from the spine.</p></body></html>`,
 		'OPS/Images/pixel.bin': new Uint8Array([137, 80, 78, 71])
 	}
+	if (version === 2) {
+		files['OPS/package.opf'] = files['OPS/package.opf']
+			.replace(
+				`<${p}item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>`,
+				''
+			)
+			.replace(`<${p}meta property="dcterms:modified">2026-12-01T00:00:00Z</${p}meta>`, '')
+		delete files['OPS/nav.xhtml']
+	}
+	return files
 }
 
 export const hostileHtml = `<h1 id="location">Hello 😀 &amp; café</h1><p>Keep <em>this</em>.</p><script>bad()</script><img src="javascript:bad()" onerror="bad()"><a href="javascript:bad()">Bad link</a><a href="#location">Local</a><form id="attributes"><input name="__proto__"></form><iframe srcdoc="bad"></iframe><svg><a href="javascript:bad()">svg</a></svg><style>p{background:url(https://invalid.example/track)}</style>`

@@ -8,7 +8,7 @@ async function zipOpen(bytes) {
 	const entries = await reader.getEntries()
 	return {
 		entries,
-		async read(path, limit = 8 * 1024 * 1024, signal) {
+		async read(path, limit = 8 * 1024 * 1024, signal, observe) {
 			const entry = entries.find((entry) => entry.filename === path)
 			if (!entry || entry.directory) throw new Error(`Missing entry: ${path}`)
 			let length = 0
@@ -17,6 +17,7 @@ async function zipOpen(bytes) {
 				new WritableStream({
 					write(chunk) {
 						length += chunk.byteLength
+						observe?.(length)
 						if (length > limit) throw new Error('expanded-byte-limit')
 						chunks.push(chunk)
 					}
@@ -161,12 +162,33 @@ export async function zipArchive({ bytes }) {
 			cancel = errorText(error)
 		}
 		let bound = 'accepted-oversize'
+		let expandedAtLimit = 0
 		try {
-			await archive.read('large.txt', 1024)
+			await archive.read('large.txt', 1024, undefined, (length) => {
+				expandedAtLimit = length
+			})
 		} catch (error) {
 			bound = errorText(error)
 		}
-		return { entries: archive.entries.map((e) => e.filename), bound, cancel }
+		const during = new AbortController()
+		let midReadCancel = 'accepted-cancelled-read'
+		let bytesAtAbort = 0
+		try {
+			await archive.read('large.txt', 16 * 1024 * 1024, during.signal, (length) => {
+				bytesAtAbort = length
+				during.abort(new Error('fixture-mid-read-abort'))
+			})
+		} catch (error) {
+			midReadCancel = errorText(error)
+		}
+		return {
+			entries: archive.entries.map((e) => e.filename),
+			bound,
+			expandedAtLimit,
+			cancel,
+			midReadCancel,
+			bytesAtAbort
+		}
 	} finally {
 		await archive.close()
 	}
