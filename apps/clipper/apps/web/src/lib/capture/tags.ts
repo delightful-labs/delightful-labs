@@ -80,17 +80,22 @@ export async function tagIdentity(libraryId: string, documentId: string, name: s
 }
 /** Native tags are indexed once for each actual vocabulary/membership observation. */
 export function indexNativeTags(tags: readonly NativeTag[]) {
-	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key))
-	const vocabulary = ordered
-		.filter((tag) => !tag.archivedAt)
-		.map(({ key, name }) => ({ key, name }))
+	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id))
+	const vocabulary: Tag[] = []
+	const seen = new Set<string>()
+	for (const tag of ordered) {
+		if (tag.archivedAt || seen.has(tag.key)) continue
+		seen.add(tag.key)
+		vocabulary.push({ key: tag.key, name: tag.name })
+	}
 	const assigned = new Map<string, Tag[]>()
 	const empty: Tag[] = []
 	for (const tag of ordered)
 		for (const membership of tag.memberships) {
 			if (!membership.assigned) continue
 			const values = assigned.get(membership.documentId) ?? []
-			values.push({ key: tag.key, name: tag.name })
+			if (!values.some((item) => item.key === tag.key))
+				values.push({ key: tag.key, name: tag.name })
 			assigned.set(membership.documentId, values)
 		}
 	return { vocabulary, assigned, empty }

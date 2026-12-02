@@ -85,6 +85,13 @@ function hasAmbiguousSelection(
 	retained: readonly Tag[]
 ) {
 	const names = values.tags ?? []
+	if (
+		names.some(
+			(name) =>
+				retained.filter((tag) => normalizedName(tag.name) === normalizedName(name)).length > 1
+		)
+	)
+		return true
 	return names.some(
 		(name) =>
 			!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&

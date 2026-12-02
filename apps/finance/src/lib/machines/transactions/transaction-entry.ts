@@ -229,12 +229,15 @@ export function createTransactionEntryAvailability(binding: object) {
 						}) =>
 							(f.intent?.tags ?? []).some(
 								(name) =>
-									!f.transaction?.tags?.some(
+									(f.transaction?.tags ?? []).filter(
+										(link) => link.tag && normalizedName(link.tag.name) === normalizedName(name)
+									).length > 1 ||
+									(!f.transaction?.tags?.some(
 										(link) => link.tag && normalizedName(link.tag.name) === normalizedName(name)
 									) &&
-									applicableTransactionTags(f).filter(
-										(tag) => normalizedName(tag.name) === normalizedName(name)
-									).length > 1
+										applicableTransactionTags(f).filter(
+											(tag) => normalizedName(tag.name) === normalizedName(name)
+										).length > 1)
 							))(args)
 					) {
 						return { target: 'ambiguousTagName' }

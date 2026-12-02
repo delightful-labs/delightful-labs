@@ -124,6 +124,13 @@ it('renames a stable vocabulary and membership, archives without changing conten
 	await change(a, { id: identity.tagId, field: 'tagDeleted', value: true })
 	expect(await a.db.all(app.tags.where({ libraryId: a.id }))).toEqual([])
 	expect(await a.db.all(app.documentTags.where({ libraryId: a.id }))).toEqual([])
+	const staleRemoval = await toPromise(
+		createActor(a.records.articles.organization.machine, {
+			input: { id: a.documentId, field: 'tag', value: 'Renamed', assigned: false }
+		}).start()
+	)
+	expect(staleRemoval.kind).toBe('failed')
+	expect(await a.db.all(app.tags.where({ libraryId: a.id }))).toEqual([])
 	expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toEqual(before)
 })
 it('refuses normalized rename/create collisions and restoring an archived namesake', async () => {

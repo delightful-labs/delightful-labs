@@ -40,6 +40,11 @@ export function createOrganizationRecords(
 	const insertTag = (resource: TransactionResource, facts: OrganizationFacts) => {
 		const draft = facts.draft
 		if (draft.field !== 'tag') throw new Error('Missing tag identity')
+		if (!draft.assigned) {
+			for (const id of facts.selectedMembershipIds ?? [])
+				resource.tx.update(app.documentTags, id, { assigned: false })
+			return
+		}
 		resource.tx.upsert(app.documentTags, facts.selectedMembershipId ?? draft.membershipId, {
 			libraryId,
 			documentId: draft.id,
@@ -146,7 +151,14 @@ export function createOrganizationRecords(
 									selectedMembershipId:
 										memberships.find((item) => item.tagId === tag?.id)?.id ??
 										(occupied && !tag ? facts.operationId : draft.membershipId),
-									tagBlocked: matches.length > 1
+									matchingTagCount: matches.length,
+									selectedMembershipIds: memberships
+										.filter((item) =>
+											tags.some(
+												(tag) => tag.id === item.tagId && tag.key === draft.key && !tag.$deletedAt
+											)
+										)
+										.map((item) => item.id)
 								}
 							},
 							insertVocabulary: (resource, facts) => {
