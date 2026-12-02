@@ -126,15 +126,19 @@ export function createOrganizationRecords(
 										{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
 									),
 									resource.tx.all(
-										app.documentTags.where({ libraryId, documentId: facts.draft.id }),
+										app.documentTags
+											.includeDeleted()
+											.where({ libraryId, documentId: facts.draft.id })
+											.select('*', '$deletedAt'),
 										{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
 									)
 								])
 								const draft = facts.draft
+								const liveMemberships = memberships.filter((item) => !item.$deletedAt)
 								const matches = tags.filter(
 									(tag) => tag.key === draft.key && !tag.archivedAt && !tag.$deletedAt
 								)
-								const assigned = memberships.find((item) =>
+								const assigned = liveMemberships.find((item) =>
 									tags.some(
 										(tag) => tag.id === item.tagId && tag.key === draft.key && !tag.$deletedAt
 									)
@@ -144,15 +148,22 @@ export function createOrganizationRecords(
 										? tags.find((tag) => tag.id === assigned.tagId)
 										: matches[0]
 								const occupied = tags.some((tag) => tag.id === draft.tagId)
+								// A name-derived membership may still belong to a renamed or archived tag.
+								// Keep that relationship (and native deletion) when deliberately reusing its name.
+								const occupiedMembership = memberships.some(
+									(item) => item.id === draft.membershipId
+								)
 								return {
 									...facts,
 									tag: tag ?? null,
 									selectedTagId: tag?.id ?? (occupied ? facts.operationId : draft.tagId),
 									selectedMembershipId:
-										memberships.find((item) => item.tagId === tag?.id)?.id ??
-										(occupied && !tag ? facts.operationId : draft.membershipId),
+										liveMemberships.find((item) => item.tagId === tag?.id)?.id ??
+										(occupiedMembership || (occupied && !tag)
+											? facts.operationId
+											: draft.membershipId),
 									matchingTagCount: matches.length,
-									selectedMembershipIds: memberships
+									selectedMembershipIds: liveMemberships
 										.filter((item) =>
 											tags.some(
 												(tag) => tag.id === item.tagId && tag.key === draft.key && !tag.$deletedAt

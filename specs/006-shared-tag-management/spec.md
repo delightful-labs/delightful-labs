@@ -191,6 +191,15 @@ Global deletion removes observed assignments and the vocabulary in one native
 transaction; native tag existence checks reject later stale assignments. Selected
 filters follow the stable ID when a name changes.
 
+Name reuse also preserves membership identity. A name-derived membership UUID may
+still belong to a renamed or archived tag, or to a natively deleted assignment.
+Resolve an existing live membership by the selected tag's stable ID first; when
+the name-derived UUID is occupied, a new assignment uses the admitted operation's
+separate UUID. Reading native membership tombstones prevents resurrection. This
+keeps assigning a newly created Work tag from overwriting a retained assignment
+whose Work tag was renamed Travel. Native regression cases cover reuse after
+rename, archive and deletion, including subsequent unassignment/reassignment.
+
 Each app checks collisions in its existing ownership namespace. Local mergeable
 transactions do not establish global uniqueness across disconnected replicas;
 concurrent conflicting renames or reuse can produce multiple identities. They

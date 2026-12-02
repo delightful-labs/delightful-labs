@@ -155,3 +155,46 @@ it('refuses normalized rename/create collisions and restoring an archived namesa
 	)
 	expect(restoration).toMatchObject({ kind: 'blocked', reason: 'duplicateName' })
 })
+
+it.each(['rename', 'archive', 'delete'])(
+	'preserves membership identity when reusing a name after %s',
+	async (action) => {
+		const a = await owner(`tag-name-reuse-${action}`)
+		await change(a, { id: a.documentId, field: 'tag', value: 'Work', assigned: true })
+		const original = await tagIdentity(a.id, a.documentId, 'Work')
+		const before = await a.db.one(app.libraryDocuments.where({ id: a.documentId }))
+		if (action === 'rename')
+			await change(a, { id: original.tagId, field: 'tagName', value: 'Travel' })
+		else if (action === 'archive')
+			await change(a, { id: original.tagId, field: 'tagArchived', value: true })
+		else await change(a, { id: original.tagId, field: 'tagDeleted', value: true })
+		const previousMembership = await a.db.one(app.documentTags.where({ id: original.membershipId }))
+		await change(a, { id: original.tagId, field: 'tagCreate', value: 'Work' })
+		const replacement = await a.db.one(
+			app.tags.where({ libraryId: a.id, name: 'Work', archivedAt: null })
+		)
+		if (!replacement) throw new Error('Expected a new active vocabulary identity')
+		expect(replacement.id).not.toBe(original.tagId)
+		await change(a, { id: a.documentId, field: 'tag', value: 'Work', assigned: true })
+		const memberships = await a.db.all(app.documentTags.where({ libraryId: a.id }))
+		expect(memberships).toHaveLength(action === 'delete' ? 1 : 2)
+		const replacementMembership = memberships.find((item) => item.tagId === replacement.id)
+		if (!replacementMembership) throw new Error('Expected a separate membership')
+		expect(replacementMembership).toMatchObject({ assigned: true })
+		expect(replacementMembership.id).not.toBe(original.membershipId)
+		expect(await a.db.one(app.documentTags.where({ id: original.membershipId }))).toEqual(
+			previousMembership
+		)
+		await change(a, { id: a.documentId, field: 'tag', value: 'Work', assigned: false })
+		await change(a, { id: a.documentId, field: 'tag', value: 'Work', assigned: true })
+		expect(await a.db.one(app.documentTags.where({ id: replacementMembership.id }))).toMatchObject({
+			tagId: replacement.id,
+			assigned: true
+		})
+		if (action === 'rename')
+			expect(await a.db.one(app.documentTags.where({ id: original.membershipId }))).toEqual(
+				previousMembership
+			)
+		expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toEqual(before)
+	}
+)
