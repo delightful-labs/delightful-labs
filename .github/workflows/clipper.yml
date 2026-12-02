@@ -104,7 +104,7 @@ jobs:
       - run: pnpm test:e2e
       - name: Compare temporary EPUB parser candidates
         if: ${{ github.head_ref == 'plan/clipper-epub' }}
-        run: node apps/web/tests/epub-parser-comparison/run.mjs
+        run: node tests/epub-parser-comparison/run.mjs
       - name: Preserve EPUB comparison evidence
         if: ${{ always() && github.head_ref == 'plan/clipper-epub' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

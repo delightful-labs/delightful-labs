@@ -3,20 +3,26 @@
 The user approved an isolated comparison and temporary package installation on
 2026-12-01. This authorizes the research fixture and its execution, without adding
 production dependencies. Candidate adapters live under
-`apps/web/tests/epub-parser-comparison/`; the branch-only step in the existing
+`tests/epub-parser-comparison/`; the branch-only step in the existing
 Clipper browser job runs them. Remove that step after recording the evidence.
 
 Run from the Clipper coordinator with its frozen workspace dependencies and
 Playwright browsers installed:
 
 ```sh
-node apps/web/tests/epub-parser-comparison/run.mjs
+node tests/epub-parser-comparison/run.mjs
 ```
 
 The runner installs candidates in an OS temporary directory, disables install
 scripts, records exact resolved versions/integrities and the temporary lock hash,
 and deletes that directory afterward. Application manifests and the canonical
 lockfile stay unchanged. JSON evidence and the temporary lock are CI artifacts.
+
+The disposable research harness is separate from the web app's checked source
+graph: candidate dependencies exist only in the temporary installation, and
+neither application type resolution nor app exports can import them. No existing
+type-check configuration is changed. Syntax/format/lint checks cover the harness;
+Vite and actual browser execution cover its candidate imports.
 
 ## Comparisons
 

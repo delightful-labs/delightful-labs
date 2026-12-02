@@ -14,8 +14,8 @@ import { bookFiles, hostileHtml, xmlNamespaces } from './fixtures.mjs'
 // isolated browser comparison. No application manifest/lockfile is modified.
 const run = promisify(execFile)
 const source = dirname(fileURLToPath(import.meta.url))
-const webRequire = createRequire(new URL('../../package.json', import.meta.url))
-const coordinatorRequire = createRequire(new URL('../../../../package.json', import.meta.url))
+const webRequire = createRequire(new URL('../../apps/web/package.json', import.meta.url))
+const coordinatorRequire = createRequire(new URL('../../package.json', import.meta.url))
 const { build } = await import(pathToFileURL(webRequire.resolve('vite')).href)
 const { jazzWorkerOptions } = await import(
 	pathToFileURL(webRequire.resolve('delightful-local-first/backend/jazz/worker-build')).href
