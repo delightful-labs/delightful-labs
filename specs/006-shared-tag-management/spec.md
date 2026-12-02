@@ -1,11 +1,12 @@
 # Shared tag management
 
-Status: implementation prepared for review, 2026-12-02. The user selected the same tag
+Status: implementation qualified for review, 2026-12-02. The user selected the same tag
 model and management behavior in Finance and Clipper, with independent tag lists.
 The user also selected retaining Finance's type/category restrictions. Shared
 behavior therefore has that explicit domain extension. The user subsequently
-directed implementation to continue. Source changes and an additive Clipper
-migration are prepared; native/browser qualification and merge remain separate.
+directed implementation to continue. Source changes and the additive Clipper
+migration have passed current-source qualification; merge and broader release
+qualification remain separate.
 
 ## Scope
 
@@ -17,7 +18,7 @@ Sharing a contract does not mean sharing a database or application identity.
 Align global management and item assignment together. A matching settings screen
 would not fix different identity, duplicate or lifecycle rules underneath it.
 Existing domain requirements remain effective. The Clipper global-management
-backlog stays open until the prepared source is qualified and merged.
+backlog stays open until merge; the wider annotation/tag-results work is separate.
 
 ## Main-branch baseline and reviewed differences
 
@@ -213,14 +214,40 @@ not silently truncate or invalidate Finance labels.
 - [x] Record tag and assignment shapes and the native concurrency policy.
 - [x] Prepare the additive archive migration without rewriting or merging existing data.
 - [x] Implement shared comparison and management presentation with app-owned policies.
-- [ ] Complete direct native permission and browser qualification; the local authority listener is blocked by the execution environment.
+- [x] Complete direct native permission and current application/browser regression qualification in hosted CI.
 - [ ] Qualify both apps against the same behavior cases: Unicode equivalents,
   blank/overlong names, duplicate create, spelling-only rename, collision,
   assignment retention across rename/archive/restore, explicit deletion without
   content loss, offline restart and reconnect, concurrent operations and scope loss.
-- [ ] Retain separate native permission tests for Finance membership/account
+- [x] Retain separate native permission tests for Finance membership/account
   access and Clipper private-library/parent ownership. Shared tests cannot replace
   these distinct authorization boundaries.
+
+## Verification
+
+The implementation at `7f7cc05f4822d51ff860d16155ea7f00fa059f7a` passed all
+required hosted workflows:
+
+- [Finance qualification](https://github.com/delightful-labs/delightful-labs/actions/runs/46916074813):
+  types, 1,938 unit/native tests, the complete browser shards, PWA, restore
+  recovery and feature-flag checks. The direct tag-deletion case preserves the
+  transaction while removing its tag assignments and retains administrator-only deletion.
+- [Clipper qualification](https://github.com/delightful-labs/delightful-labs/actions/runs/46916074852):
+  native/unit/component checks, builds, web, packaged extension, Worker, offline
+  and sample-data suites. Tag cases cover stable IDs through rename, archive and
+  restore, collision refusal, assignment cleanup and stale-removal protection.
+- [Foundation checks](https://github.com/delightful-labs/delightful-labs/actions/runs/46916074973):
+  UI, Local First/consumer/backup checks and workspace verification. All 201
+  Storybook browser cases pass, including both new management scenarios and
+  return-focus/empty-vocabulary behavior.
+
+The final record update changes documentation only. Local guidance/link checks
+pass. Local native listeners and Chromium launch are blocked by the execution
+environment; hosted native/browser results supply those proofs.
+
+These results qualify current-source behavior, not every multi-device timing or
+compatibility with pre-change app builds. The broader matrix above and coordinated
+client-upgrade qualification remain release work; no production cutover is claimed.
 
 Bulk item actions, automatic tag merging, cross-app synchronization and public
 Margin tag publication are outside this review. Clipper organizational tags
