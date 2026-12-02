@@ -4,7 +4,7 @@ Status: initial library implementation reviewed; 81 focused restoration tests an
 consumer checks pass. Finance adoption is committed as `1e63e89`; its focused unit and
 real-session browser checks pass, with verification changes awaiting review.
 No new strings, dependency versions, or Finance runtime changes in this library cycle.
-See [implementation notes](../../../docs/restoration-workflow.md).
+See [implementation notes](../contracts/restoration-workflow.md).
 Library branch: `feat/identity-restoration-plan`, based on library main `bde1c77`.
 Finance branch: `feat/identity-restoration-main`, based on main `629bd82` after PR #35 merged.
 

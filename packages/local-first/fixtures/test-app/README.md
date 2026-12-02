@@ -98,11 +98,11 @@ journal, offline restart and cross-browser recovery remain outside the qualified
 T007 inventory is complete; actual Finance integration and supported-platform qualification remain
 T008–T010 and T004. Desktop/throttled test app measurements do not qualify phones or Finance recovery.
 
-The [native event-routing review](../../../../docs/architecture/local-first/native-event-routing-review.md)
+The [native event-routing review](../../specs/001-local-first-foundation/migrations/native-event-routing-review.md)
 records the repository-wide follow-up: invoking states deliver controls with XState actions, while
 native read leaves drain under their owner's interruption state.
 
-Earlier bounded-slice notes and test totals are preserved in [implementation history](history.md).
+Earlier bounded-slice notes and test totals are preserved in [implementation history](../../specs/003-verified-backup/test-app-history.md).
 The active remaining work is in [the task ledger](../../specs/003-verified-backup/tasks.md#current-handoff).
 
 Validation after renaming: 948 unit tests, 69 native Jazz/Chromium restore tests, 28 affected

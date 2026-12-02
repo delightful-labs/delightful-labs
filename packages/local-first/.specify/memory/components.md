@@ -68,4 +68,4 @@ approval. Follow this repository's Oxlint/Oxfmt policy, not copied reference-rep
 Shared form/profile compositions accept typed views, callbacks, snippets and caller-translated
 labels. Their controllers and policy/resource machines are separate public imports. Finance
 retains its schema bindings, existing Paraglide callbacks, diagnostic sink, icons and cropper.
-Do not import Finance modules or its locale catalog into the library. See `docs/next-app.md`.
+Do not import Finance modules or its locale catalog into the library. See `../../specs/001-local-first-foundation/contracts/next-app.md`.

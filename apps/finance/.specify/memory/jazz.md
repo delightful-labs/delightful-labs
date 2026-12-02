@@ -1,8 +1,8 @@
 # Finance schema and permission boundaries
 
 Use native Jazz schemas and generated row types. The repo-level
-[state/resource guide](../../../../docs/engineering/state-machines.md) and
-[dependency guide](../../../../docs/engineering/dependencies.md) own SDK usage;
+[state/resource guide](../../../../.agents/guidance/state-machines.md) and
+[dependency guide](../../../../.agents/guidance/dependencies.md) own SDK usage;
 Finance's [constitution](constitution.md) owns money, tenancy and provider secrets.
 
 - Preserve Finance data and compatibility. New write transforms validate existing
@@ -35,7 +35,7 @@ Finance's [constitution](constitution.md) owns money, tenancy and provider secre
   Independent acquisition is not permission to block ordinary offline work, infer
   completeness from counts, or sweep all financial/attachment data at startup.
 
-Business-policy evidence: [transfer authorization](../../docs/transfer-creation-permission-investigation.md),
+Business-policy evidence: [transfer authorization](../../specs/010-transfer-linking/transfer-creation-permission-investigation.md),
 [bank-log verification](../../specs/014-bank-sync-log/verification.md), and the
 [current cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md).
 Older SDK experiments remain in Git and spec 013; their version-specific failures,

@@ -100,15 +100,30 @@ permission to restore its frameworks or speculative compatibility code.
 
 ## Documentation and test maintenance
 
-Active engineering guidance and localization profiles live at the repo level.
-The [architecture index](../../docs/architecture/README.md) now locates 100 moved
-technical records; app business requirements and package public contracts remain
+Active engineering guidance and localization profiles live in `.agents/guidance/`.
+The [record index](technical-records.md) locates retained technical records under
+their owning specs; app business requirements and package public contracts remain
 with their owners. Executable probes/evidence stay beside their owning tests.
 Feature selectors are unchanged. Dated SDK experiments remain historical evidence,
 not instructions to rebuild superseded layers. A 929-line copied migration backlog
 was removed from the session resource record; its distinct evidence and full Git
 provenance remain. All 444 Markdown files pass the local link/anchor audit, repairing
 61 pre-existing failures without duplicating obsolete source files.
+
+The subsequent file-placement cleanup follows the user's explicit direction to
+remove every repository `docs/` directory. It relocates 163 records and evidence
+files into agent guidance or owning specs, including the historical test-app
+record previously beside its fixture. Finance's superseded bootstrap scratchpad
+is removed; its formal MVP spec and plan remain authoritative. Links, live
+guidance-disposition targets, reproduction fixture paths and the Spec Kit task
+template follow the new locations. Historical source inventories and immutable
+Git links retain their original provenance. No feature selector changes.
+
+The guidance check now rejects `docs/` paths for any file type and misplaced
+Markdown, checks local links across all Markdown records (including wrapped
+labels), and always runs in CI for Markdown-only changes. Root agent guidance
+requires updating existing records and prohibits standalone scratch/progress
+reports. READMEs and existing agent/GitHub/Storybook tooling retain their roles.
 
 Native Finance tests share one disposable tenancy/ledger fixture and accepted
 admin seed. Lifecycle coverage retains distinct interruption traces and

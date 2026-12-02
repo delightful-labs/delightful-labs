@@ -34,7 +34,7 @@ preview, build with `PUBLIC_JAZZ_SERVER_URL=same-origin`; start the preview with
 Optional AT Protocol login uses the shared Local First authentication package and
 Finance's existing Jazz backend. Configure the server-only `AUTH_BASE_URL` and
 `AUTH_SECRET` settings to enable it. Finance requests identity access only.
-See [login setup and verification](../../docs/architecture/finance-integration/atproto-login.md) for origins, storage,
+See [login setup and verification](specs/008-actor-orchestration/integration/atproto-login.md) for origins, storage,
 account switching, recovery and real-provider verification.
 
 ## Vercel deployment
@@ -121,7 +121,6 @@ Account restoration checks run with `pnpm test:auth`. The dedicated suite uses t
 - [MVP specification](specs/001-finance-mvp/spec.md): product requirements and acceptance criteria.
 - [Implementation plan](specs/001-finance-mvp/plan.md): technical design and phases.
 - [Task checklist](specs/001-finance-mvp/tasks.md): implementation backlog.
-- [Original planning notes](finance_jazz_svelte_1ec5536a.plan.md): source material for the formalized artifacts.
 - [Manual bank-sync specification](specs/002-manual-bank-sync/spec.md): manual SimpleFIN imports and passkey-protected credentials across the connecting user's devices.
 - [Bank-sync requirements checklist](specs/002-manual-bank-sync/checklists/requirements.md): specification quality review.
 

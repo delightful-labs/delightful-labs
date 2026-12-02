@@ -756,7 +756,7 @@ Svelte and TypeScript checks supply the available static validation.
 - [x] Extract/adopt LoadingContent (DUI #10 / Finance #48 merged).
 - [x] Extract/adopt LinkedListRow (DUI #11 / Finance #49 merged).
 - [x] Extract separate native FloatingActionLink and FloatingActionButton; adopt the link in Finance (DUI #12 / Finance #50 merged).
-- [x] Complete focused checks and rendering/browser validation for each adoption; record evidence in docs/delightful-ui-integration.md.
+- [x] Complete focused checks and rendering/browser validation for each adoption; record evidence in [the UI integration record](../008-actor-orchestration/integration/delightful-ui-integration.md).
 - [x] Close the extraction batch following user review; leave SplitRow, legends and image editing in Finance pending a concrete reuse need.
 
 These entries close this extraction batch only. Earlier unrelated unchecked review/verification

@@ -13,10 +13,10 @@ public contracts; no consumer constitution or domain schema becomes library poli
   composition and local-first lifecycle contracts. Consumers own domain policies,
   schemas and operations. Do not copy consumer statecharts into the foundation.
 - Read local [workflow extensions](.specify/memory/xstate.md) and the pinned-v6
-  [implementation](../../docs/architecture/local-first/xstate-v6-implementation.md) /
-  [design review](../../docs/architecture/local-first/xstate-v6-design-review.md) for generics,
+  [implementation](specs/001-local-first-foundation/migrations/xstate-v6-implementation.md) /
+  [design review](specs/001-local-first-foundation/migrations/xstate-v6-design-review.md) for generics,
   factory and native resource qualification.
-- The repo-level [localization profile](../../docs/engineering/localization/local-first.md),
+- The repo-level [localization profile](../../.agents/guidance/localization/local-first.md),
   [composition](.specify/memory/components.md) and [CSS](.specify/memory/css.md)
   details supplement the shared guides. Paraglide compositions expose supported
   contracts; consumers do not reach into private catalogs.

@@ -36,8 +36,7 @@ jobs:
       - id: selection
         run: node scripts/monorepo/ci.mjs
         working-directory: .
-      - if: steps.selection.outputs.markdown_only != 'true'
-        run: node scripts/monorepo/check-guidance.mjs
+      - run: node scripts/monorepo/check-guidance.mjs
         working-directory: .
       - if: steps.selection.outputs.markdown_only != 'true'
         run: node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs

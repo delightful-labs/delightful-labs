@@ -1,8 +1,8 @@
 # Finance workflow boundaries
 
-The repo-level [state/resource guide](../../../../docs/engineering/state-machines.md),
-[testing rules](../../../../docs/engineering/testing.md) and
-[localization boundary](../../../../docs/engineering/localization.md) own engineering practice.
+The repo-level [state/resource guide](../../../../.agents/guidance/state-machines.md),
+[testing rules](../../../../.agents/guidance/testing.md) and
+[localization boundary](../../../../.agents/guidance/localization.md) own engineering practice.
 Finance's [constitution](constitution.md) owns money, tenancy and provider policy.
 
 - Keep membership, account grants, credentials and financial eligibility distinct.
@@ -25,6 +25,6 @@ Finance's [constitution](constitution.md) owns money, tenancy and provider polic
   settlement. Reattach the domain even when a recoverable failure keeps the same client.
 
 Current application ownership and qualification are in the
-[worker handoff](../../../../docs/architecture/finance-runtime/spec.md#application-worker-migration-handoff)
-and [foundation boundary](../../../../docs/architecture/finance-integration/finance-foundation-extraction.md).
+[worker handoff](../../specs/013-local-first-startup/spec.md#application-worker-migration-handoff)
+and [foundation boundary](../../specs/008-actor-orchestration/integration/finance-foundation-extraction.md).
 Historical v5/alpha SDK investigations are evidence, not current authoring instructions.

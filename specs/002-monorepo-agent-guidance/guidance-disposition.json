@@ -12,47 +12,47 @@
     },
     "common-state": {
       "disposition": "shared",
-      "target": "docs/engineering/state-machines.md",
+      "target": ".agents/guidance/state-machines.md",
       "rationale": "Common workflow/resource-ownership intent consolidated; local adapters, schemas and pinned-version qualifications remain project-owned."
     },
     "shared-scope": {
       "disposition": "shared",
-      "target": "docs/engineering/scope.md",
+      "target": ".agents/guidance/scope.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-state-machines": {
       "disposition": "shared",
-      "target": "docs/engineering/state-machines.md",
+      "target": ".agents/guidance/state-machines.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-testing": {
       "disposition": "shared",
-      "target": "docs/engineering/testing.md",
+      "target": ".agents/guidance/testing.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-localization": {
       "disposition": "shared",
-      "target": "docs/engineering/localization.md",
+      "target": ".agents/guidance/localization.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-dependencies": {
       "disposition": "shared",
-      "target": "docs/engineering/dependencies.md",
+      "target": ".agents/guidance/dependencies.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-accessibility": {
       "disposition": "shared",
-      "target": "docs/engineering/accessibility.md",
+      "target": ".agents/guidance/accessibility.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "shared-releases": {
       "disposition": "shared",
-      "target": "docs/engineering/releases.md",
+      "target": ".agents/guidance/releases.md",
       "rationale": "Stricter common engineering requirement applies to every project by explicit user direction on 2026-11-11; project domain/API qualifications remain local."
     },
     "superseded": {
       "disposition": "superseded",
-      "target": "docs/engineering/scope.md",
+      "target": ".agents/guidance/scope.md",
       "rationale": "Historical phase/placement or weaker allowance superseded by the current migration and explicit stricter-all instruction; original text retained here for audit."
     }
   },
@@ -233,25 +233,25 @@
       "defaultTarget": "apps/clipper/AGENTS.md"
     },
     {
-      "path": "docs/engineering/localization/clipper.md",
+      "path": ".agents/guidance/localization/clipper.md",
       "sha256": "a51692ceb4ca070b54de45aca6a771830fafdb19a6215c0e7fbbf9f0d3b483d3",
       "kind": "guidance",
       "ruleSet": "a51692ceb4ca070b54de45aca6a771830fafdb19a6215c0e7fbbf9f0d3b483d3",
-      "defaultTarget": "docs/engineering/localization/clipper.md"
+      "defaultTarget": ".agents/guidance/localization/clipper.md"
     },
     {
-      "path": "apps/clipper/docs/memory/worker-runtime.md",
+      "path": "apps/clipper/.specify/memory/worker-runtime.md",
       "sha256": "b2f33550d34c00cbdcf0a2dc5fa6a6522a358f8cd47c15d0047174c4dcda0b3d",
       "kind": "guidance",
       "ruleSet": "b2f33550d34c00cbdcf0a2dc5fa6a6522a358f8cd47c15d0047174c4dcda0b3d",
-      "defaultTarget": "apps/clipper/docs/memory/worker-runtime.md"
+      "defaultTarget": "apps/clipper/.specify/memory/worker-runtime.md"
     },
     {
-      "path": "apps/clipper/docs/memory/xstate.md",
+      "path": "apps/clipper/.specify/memory/xstate.md",
       "sha256": "5928f0e6807ba580ad74331f521e76ec169458ca48f478b40c7bf9367bba12b8",
       "kind": "guidance",
       "ruleSet": "5928f0e6807ba580ad74331f521e76ec169458ca48f478b40c7bf9367bba12b8",
-      "defaultTarget": "apps/clipper/docs/memory/xstate.md"
+      "defaultTarget": "apps/clipper/.specify/memory/xstate.md"
     },
     {
       "path": "apps/finance/.agents/skills/speckit-analyze/SKILL.md",
@@ -345,11 +345,11 @@
       "defaultTarget": "apps/finance/.specify/memory/jazz.md"
     },
     {
-      "path": "docs/engineering/localization/finance.md",
+      "path": ".agents/guidance/localization/finance.md",
       "sha256": "ab33b9623c572aa1293acdae8acfce5526f222c4fcbb8a18cbd29a6fb1060873",
       "kind": "guidance",
       "ruleSet": "ab33b9623c572aa1293acdae8acfce5526f222c4fcbb8a18cbd29a6fb1060873",
-      "defaultTarget": "docs/engineering/localization/finance.md"
+      "defaultTarget": ".agents/guidance/localization/finance.md"
     },
     {
       "path": "apps/finance/.specify/memory/testing.md",
@@ -471,11 +471,11 @@
       "defaultTarget": "packages/local-first/.specify/memory/css.md"
     },
     {
-      "path": "docs/engineering/localization/local-first.md",
+      "path": ".agents/guidance/localization/local-first.md",
       "sha256": "eefe6e4f82f7a3f8f83df67380df8fc655c672710a899f7c14090c638ca710e4",
       "kind": "guidance",
       "ruleSet": "eefe6e4f82f7a3f8f83df67380df8fc655c672710a899f7c14090c638ca710e4",
-      "defaultTarget": "docs/engineering/localization/local-first.md"
+      "defaultTarget": ".agents/guidance/localization/local-first.md"
     },
     {
       "path": "packages/local-first/.specify/memory/xstate.md",
@@ -506,18 +506,18 @@
       "defaultTarget": "packages/ui/README.md"
     },
     {
-      "path": "docs/architecture/ui/xstate-v6-design-review.md",
+      "path": "specs/005-code-quality-jazz-adoption/ui/xstate-v6-design-review.md",
       "sha256": "6746b7a7728ebde9f35fa092d59245774c481cc1d84f15e9f88104a056b0801b",
       "kind": "guidance",
       "ruleSet": "6746b7a7728ebde9f35fa092d59245774c481cc1d84f15e9f88104a056b0801b",
-      "defaultTarget": "docs/architecture/ui/xstate-v6-design-review.md"
+      "defaultTarget": "specs/005-code-quality-jazz-adoption/ui/xstate-v6-design-review.md"
     },
     {
-      "path": "docs/architecture/ui/xstate-v6-migration.md",
+      "path": "specs/005-code-quality-jazz-adoption/ui/xstate-v6-migration.md",
       "sha256": "6c7c3d97d30d933ff38829fc6d0afc69d43a3c97c89f28736d5bc50760dc3795",
       "kind": "guidance",
       "ruleSet": "6c7c3d97d30d933ff38829fc6d0afc69d43a3c97c89f28736d5bc50760dc3795",
-      "defaultTarget": "docs/architecture/ui/xstate-v6-migration.md"
+      "defaultTarget": "specs/005-code-quality-jazz-adoption/ui/xstate-v6-migration.md"
     }
   ],
   "ruleSets": {

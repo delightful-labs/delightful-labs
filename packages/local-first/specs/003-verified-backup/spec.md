@@ -25,7 +25,7 @@ This establishes inventory and the test app reference, not Finance production re
 explicit retry integration is implemented and locally qualified. T004 is closed by acceptance
 of its documented limitations. T010 passed on the user-directed deployed fake graph below. See
 [the active TODOs](tasks.md#current-handoff), [restore qualification](restore-completion-design.md),
-[routing audit](../../../../docs/architecture/local-first/native-event-routing-review.md) and [desktop measurements](test-app-performance.md).
+[routing audit](../001-local-first-foundation/migrations/native-event-routing-review.md) and [desktop measurements](test-app-performance.md).
 
 **Input**: Back up the deployed Finance app before identity or storage changes. Put reusable backup capabilities in DLF, using Finance’s approved backup requirements as the first consumer.
 
