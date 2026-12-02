@@ -72,6 +72,34 @@ late parser reports before storage admission. Qualify exact repeats without
 annotation/position resets, Trash restoration, malformed/stalled parser failure,
 stale reports, cancellation on both sides of commit and scope replacement.
 
+### B3 qualification — 2026-12-02
+
+The [focused hosted job](https://github.com/delightful-labs/delightful-labs/actions/runs/46931259011/job/143640505840)
+passed on `42213ba2`, including the library's queued-completion cancellation guard:
+
+- All 45 browser cases passed across Chromium, Firefox and WebKit: the existing
+  36 parser/corpus cases and nine nested application/parser Worker cases covering
+  preparation, invalid input and cancellation. The nested fixture deliberately
+  stops at the storage boundary; it does not claim browser-native persistence.
+- All 26 storage/import/lifecycle tests passed across five files. These include
+  B2's 12 native tests; ten import scenarios with production native transactions,
+  exact repeats preserving progress and a note, ordinary Trash restore and its
+  failure, stale/malformed reports, stalled parser termination, scope loss, and
+  cancellation before/after actual commit; three library admission/drain/race
+  tests; and generated late-read/withdrawal coverage.
+- Frozen installation, package and packed-consumer checks, shared builds, workspace
+  links, both focused type checks, full web/service-worker checks (zero Svelte
+  errors/warnings), and all 65 backend/collection regressions passed.
+
+The [broader Clipper run](https://github.com/delightful-labs/delightful-labs/actions/runs/46931259144)
+also passed tooling/types/build, web browser, Worker/offline/sample-data and
+packaged extension suites. Local focused lint/types, the four new lifecycle/
+library tests and 37 existing library/workspace tests passed separately.
+
+B3 and production parser supervision are qualified at these boundaries. Picker,
+book navigation, EPUB positions/annotations and the complete cold-offline user
+flow remain B4–B6. No deployment or release is included.
+
 | Command | Payload | Contract |
 | --- | --- | --- |
 | IMPORT_EPUB | File/Blob and operation identity | Admit one import under current library scope. Existing owner queues bounded work; the Window bridge does not choose import stages. |
