@@ -36,6 +36,7 @@ jobs:
       - run: pnpm --filter delightful-epub verify
       - run: pnpm build:libraries
       - run: pnpm monorepo:check-links
+      - run: pnpm --filter @delightful-clipper/web prepare
       - run: pnpm --filter @delightful-clipper/web exec tsc --project ../../tests/epub-package-browser/tsconfig.json
       - run: node apps/clipper/tests/epub-package-browser/run.mjs
       - name: Preserve EPUB qualification evidence
