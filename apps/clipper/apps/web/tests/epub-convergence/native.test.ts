@@ -47,6 +47,7 @@ async function startAuthority(directory: string, port = 0) {
 		throw error
 	}
 	return {
+		db: backend.db,
 		serverUrl,
 		port: address.port,
 		appId: backend.appId,
@@ -210,9 +211,17 @@ for (const scenario of scenarios)
 
 				authority = await startAuthority(directory, port)
 				expect(authority.appId).toBe(appId)
+				const authoritativeDb = authority.db
 				const ordered = firstOnline === 'first' ? [reopenedA, reopenedB] : [reopenedB, reopenedA]
 				for (const [index, current] of ordered.entries()) {
 					await current.db.reconnect()
+					// Observe authority acceptance before reconnecting the other replica.
+					// Local optimistic rows alone cannot establish upload order.
+					await expect
+						.poll(async () => (await authoritativeDb.all(app.notes.where({ documentId }))).length, {
+							timeout: 10000
+						})
+						.toBe((index + 1) * 2)
 					await expect
 						.poll(
 							async () =>

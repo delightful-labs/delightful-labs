@@ -43,6 +43,8 @@ all four notes, preserved note/highlight relationships, and a valid paired nativ
 progress/resume result. First-device favorite/status/Trash edits must survive the
 unobserved second import. Repeating the immutable write must not reset them.
 Another account must neither read nor upsert the book.
+The selected sync order is observed on the authority's database before the other
+replica reconnects; optimistic local rows cannot count as authority acceptance.
 
 ## Limits
 
