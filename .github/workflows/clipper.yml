@@ -102,6 +102,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --workspace-root monorepo:check-links
       - run: pnpm test:e2e
+      - name: Compare temporary EPUB parser candidates
+        if: ${{ github.head_ref == 'plan/clipper-epub' }}
+        run: node apps/web/tests/epub-parser-comparison/run.mjs
+      - name: Preserve EPUB comparison evidence
+        if: ${{ always() && github.head_ref == 'plan/clipper-epub' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: epub-parser-comparison
+          path: apps/clipper/test-results/epub-parser-comparison/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Preserve web browser failures
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
