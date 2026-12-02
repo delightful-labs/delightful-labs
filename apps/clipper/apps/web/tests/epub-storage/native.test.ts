@@ -9,6 +9,8 @@ import permissions from '../../src/lib/backend/jazz/jazz.permissions.json' with 
 import { createEpubRecords, insertPreparedEpub } from '../../src/lib/backend/jazz/epubs.js'
 import { documentRecord } from '../../src/lib/backend/jazz/document-record.js'
 import { documentsQuery } from '../../src/lib/backend/jazz/queries.js'
+import { createOrganizationRecords } from '../../src/lib/backend/jazz/organization.js'
+import type { OrganizationRequest } from '../../src/lib/capture/organization.js'
 import { prepareEpubStorage, type EpubStorageDraft } from '../../src/lib/epub/storage.js'
 import type { Db } from 'jazz-tools'
 
@@ -124,13 +126,17 @@ for (const name of ['epubjs-alice', 'idpf-moby-dick', 'idpf-childrens-literature
 				expected.bytes
 			)
 		await db
-			.update(app.libraryDocuments, draft.documentId, {
-				readingProgress: 0.72,
-				status: 'later',
-				favorite: true,
-				trashed: true
-			})
+			.update(app.libraryDocuments, draft.documentId, { readingProgress: 0.72 })
 			.wait({ tier: 'global' })
+		const organization = createOrganizationRecords(db, libraryId, () => true).machine
+		const organize = async (request: OrganizationRequest) => {
+			const result = await toPromise(createActor(organization, { input: request }).start())
+			if (result.kind !== 'saved') throw new Error('Book organization failed')
+			await Promise.all(result.receipts.map((receipt) => receipt.global()))
+		}
+		await organize({ id: draft.documentId, field: 'status', value: 'later' })
+		await organize({ id: draft.documentId, field: 'favorite', value: true })
+		await organize({ id: draft.documentId, field: 'trashed', value: true })
 		const repeated = await toPromise(stage(db, libraryId, draft).start())
 		expect(repeated.settlement.kind).toBe('locallyPersisted')
 		if (repeated.settlement.kind === 'locallyPersisted')
@@ -140,6 +146,14 @@ for (const name of ['epubjs-alice', 'idpf-moby-dick', 'idpf-childrens-literature
 			status: 'later',
 			favorite: true,
 			trashed: true
+		})
+		await organize({ id: draft.documentId, field: 'trashed', value: false })
+		expect(await db.one(app.libraryDocuments.where({ id: draft.documentId }))).toMatchObject({
+			readingProgress: 0.72,
+			status: 'later',
+			favorite: true,
+			trashed: false,
+			epubId: draft.epubId
 		})
 	})
 
