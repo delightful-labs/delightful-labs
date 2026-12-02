@@ -36,7 +36,9 @@ filesystem or server adapters solely to anticipate another consumer.
 
 The user's `ok.work on that` instruction authorizes the thin EPUB.js implementation
 and focused proof described in the recommendation. Production supporting dependency
-approval is requested separately. Package implementation begins with typed contracts.
+approval was subsequently granted by the user's `yes`: EPUB.js 0.3.93, zip.js
+2.25.1, xmldom 0.9.12 and the three qualified HAST pins. Package implementation
+begins with typed contracts; XState/Zod reuse the existing workspace versions.
 
 One finite preparation chart owns an admitted File, limits, an opaque native driver,
 selected chapter/resource paths and accumulated prepared results. Its stages are
