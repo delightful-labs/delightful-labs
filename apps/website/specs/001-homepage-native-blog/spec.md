@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Native reader/cache, owner publication and six-post archive import implemented. Foundation/import evidence is in [verification.md](verification.md); final production cutover remains open in [tasks.md](tasks.md). Owner content and typography gates remain in force.
+**Status**: Native reader/cache, owner publication and six-post archive import implemented. Foundation/import evidence is in [verification.md](verification.md); the later [hosting closeout](../../../../specs/002-monorepo-agent-guidance/closeout.md) records the completed DNS/HTTPS handoff. Remaining final-origin article/feed acceptance is tracked in [tasks.md](tasks.md). Owner content and typography gates remain in force.
 
 **Input**: Create a new Delightful Labs homepage and integrate Open Thoughts. Consolidate the landing-page and Eleventy blog repositories into the landing-page repository. Move publishing to Leaflet on AT Protocol, load records from AT Protocol, and render posts natively without embedding Leaflet pages in iframes. Use Svelte and Delightful UI. Move site hosting to Vercel. Typography is owned by Matt and must not be added or changed by this work. Set up the basic site first; do not add homepage content. Content work is deferred until afterward.
 

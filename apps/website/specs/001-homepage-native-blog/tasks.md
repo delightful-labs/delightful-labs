@@ -41,7 +41,8 @@
   - [x] Import and compare the remaining five articles after the representative proof.
   - [x] Implement record-key mappings, aliases, native feeds and staged redirects; document the accepted body-heading fragment limitation.
   - [x] Owner retains the old blog repository as the archive; remove local copies/import tooling. Do not republish account fields or eight unclassified entries.
-- [ ] T017 [US5] Verify hosted preview and production cutover using the approved domains; document rollback in README.md.
+- [x] T017a [US5] Complete the approved Vercel/DNS/HTTPS hosting handoff. The later [monorepo domain acceptance](../../../../specs/002-monorepo-agent-guidance/live-domain-repair-proposal.json) records apex/native-writing 200s, www redirect, browser checks and the accepted deployment; the closeout records completion. The old runbook’s pending-DNS statement is superseded.
+- [ ] T017 [US5] Complete the remaining final-origin article/feed acceptance: retain exact six-post legacy redirect/query/feed/subscription/reference checks and rollback evidence from cutover.md. Generic homepage/writing/DNS acceptance does not itself prove all these article-specific checks.
 
 ## Dependencies and strategy
 
