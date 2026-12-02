@@ -39,6 +39,9 @@ withdrawal forwards SHUTDOWN and keeps the invocation alive until settlement.
 Unknown settlement prevents another import in that library owner. The terminal
 projection carries operation identity and an available Document ID for B4; B3
 does not navigate or introduce product messages.
+The library's draining state also suppresses an already-queued successful child
+completion after Cancel. Unknown settlement keeps its identity instead of being
+relabelled cancelled; receipts are still handed to the existing sync observer.
 
 After B2, add one library-owned finite import operation to the existing Worker
 protocol. This batch wires the Blob command, canonical exact-file lookup, the

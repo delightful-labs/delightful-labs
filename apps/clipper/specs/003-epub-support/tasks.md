@@ -85,7 +85,7 @@ transaction, so no independent persistent staging is introduced. See
 B3 implementation is on `a45f980f`, following the user's approval of implementation
 and tests. It adds the scoped Blob command, a single library-owned import,
 validated canonical lookup, parser supervision, B2 storage and ordinary Trash
-restoration. Focused types/lint, generated withdrawal tests, two library
+restoration. Focused types/lint, generated withdrawal tests, three library
 admission/drain tests and 37 existing library/workspace tests pass locally.
 Hosted qualification is pending: the suite now includes nine nested application/
 parser Worker scenarios and ten native import scenarios. Local networking and

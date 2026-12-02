@@ -763,10 +763,18 @@ export const libraryMachine = setup({
 								}),
 								onDone: (args, enq) => {
 									const { context, event, value } = args
-									const result: EpubImportResult =
+									const completed: EpubImportResult =
 										event.output.kind === 'completed'
 											? event.output.output.result
 											: { kind: 'unknown', operationId: required(context.epubRequest).operationId }
+									const result: EpubImportResult =
+										completed.kind !== 'unknown' &&
+										matchesState({ running: { epubImport: { importing: 'draining' } } }, value)
+											? {
+													kind: 'cancelled',
+													operationId: required(context.epubRequest).operationId
+												}
+											: completed
 									const visible =
 										matchesState({ running: { control: 'active' } }, value) &&
 										context.capability?.isCurrent()

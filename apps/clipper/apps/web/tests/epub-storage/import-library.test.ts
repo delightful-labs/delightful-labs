@@ -89,6 +89,27 @@ it('admits one import, retains unknown identity and refuses automatic replacemen
 	expect(await toPromise(f.actor)).toEqual({ outcome: 'released' })
 })
 
+it('suppresses a successful child completion that was already racing with cancellation', async () => {
+	const f = fixture()
+	f.actor.send({ type: 'CANCEL_IMPORT', operationId: f.operationId })
+	f.completion.resolve({
+		result: {
+			kind: 'available',
+			operationId: f.operationId,
+			documentId: crypto.randomUUID(),
+			source: 'imported'
+		},
+		receipts: []
+	})
+	await waitFor(f.actor, (snapshot) => snapshot.matches({ running: { epubImport: 'idle' } }))
+	expect(selectLibraryView(f.actor.getSnapshot()).epubImport?.result).toEqual({
+		kind: 'cancelled',
+		operationId: f.operationId
+	})
+	f.actor.send({ type: 'SHUTDOWN' })
+	await toPromise(f.actor)
+})
+
 it('correlates cancellation and waits for the outstanding import before library shutdown', async () => {
 	const f = fixture()
 	f.actor.send({ type: 'CANCEL_IMPORT', operationId: crypto.randomUUID() })
