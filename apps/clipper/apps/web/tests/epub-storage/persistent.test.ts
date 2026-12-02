@@ -179,6 +179,14 @@ for (const firstOnline of ['first', 'second'])
 					})
 				).toHaveLength(1)
 				expect(
+					(
+						await current.db.all(
+							app.libraryDocuments.where({ libraryId: a.libraryId }).select('id'),
+							{ tier: ReadTier.Remote }
+						)
+					).map((document) => document.id)
+				).toEqual([draft.documentId])
+				expect(
 					await current.db.all(app.epubChapters.where({ epubId: draft.epubId }), {
 						tier: ReadTier.Remote
 					})

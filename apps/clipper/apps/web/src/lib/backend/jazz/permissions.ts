@@ -2,6 +2,7 @@ import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
 import { preferenceLimits } from '../../reader/preferences.js'
+import { epubResourceSchema } from '../../epub/schema.js'
 
 const { definePermissions, exists, session, anyOf, allOf, gte, lte } = schema
 
@@ -123,11 +124,14 @@ export const permissions = definePermissions({
 			allOf(
 				isMyLibrary(resource.libraryId),
 				exists.epubs({ id: resource.epubId, libraryId: resource.libraryId }),
-				exists.assets({
-					id: resource.assetId,
-					libraryId: resource.libraryId,
-					mediaType: resource.mediaType
-				}),
+				anyOf(
+					...epubResourceSchema.shape.mediaType.options.map((mediaType) =>
+						allOf(
+							{ mediaType },
+							exists.assets({ id: resource.assetId, libraryId: resource.libraryId, mediaType })
+						)
+					)
+				),
 				{ byteLength: gte(0) },
 				{ byteLength: lte(20 * 1024 * 1024) }
 			),

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "67602efc548fd7431bc8b35f3553759219a3409bbc86427fcef96ebcd99aab45"
+    "sha256": "78bbcfe2c7994a110db9dd19080e7234bd34910da5b811477f9af2cfbf26de91"
   },
   "tables": {
     "articleImages": {
@@ -184,7 +184,34 @@
         "allOf": [
           "exists libraries(id = this.libraryId, ownerId = session.user)",
           "exists epubs(id = this.epubId, libraryId = this.libraryId)",
-          "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = this.mediaType)",
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  "mediaType = 'image/png'",
+                  "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = 'image/png')"
+                ]
+              },
+              {
+                "allOf": [
+                  "mediaType = 'image/jpeg'",
+                  "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = 'image/jpeg')"
+                ]
+              },
+              {
+                "allOf": [
+                  "mediaType = 'image/gif'",
+                  "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = 'image/gif')"
+                ]
+              },
+              {
+                "allOf": [
+                  "mediaType = 'image/webp'",
+                  "exists assets(id = this.assetId, libraryId = this.libraryId, mediaType = 'image/webp')"
+                ]
+              }
+            ]
+          },
           "byteLength >= 0",
           "byteLength <= 20971520"
         ]
