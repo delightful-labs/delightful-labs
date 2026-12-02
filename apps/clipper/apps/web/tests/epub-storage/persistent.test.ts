@@ -1,0 +1,207 @@
+import { createServer } from 'node:http'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+import { ReadTier } from 'jazz-tools'
+import {
+	createJazz,
+	createJazzClient,
+	acceptDeviceAccounts,
+	files,
+	sqlite,
+	type BackendClientSession,
+	type JazzClientConfig
+} from 'jazz-tools/backend'
+import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
+import permissions from '../../src/lib/backend/jazz/jazz.permissions.json' with { type: 'json' }
+import { createEpubRecords, insertPreparedEpub } from '../../src/lib/backend/jazz/epubs.js'
+import { draftFor } from './fixtures.js'
+
+async function authority(directory: string, port = 0) {
+	const server = createServer((request, response) => backend.nodeHandler(request, response))
+	await new Promise<void>((resolve, reject) => {
+		server.once('error', reject)
+		server.listen(port, '127.0.0.1', resolve)
+	})
+	const address = server.address()
+	if (!address || typeof address === 'string') throw new Error('No native fixture port')
+	const origin = `http://127.0.0.1:${address.port}`,
+		serverUrl = `${origin}/jazz`
+	const backend = createJazz({
+		app,
+		permissions,
+		store: sqlite({ path: join(directory, 'authority'), blobs: files() }),
+		authenticate: acceptDeviceAccounts,
+		publicUrl: [serverUrl],
+		allowedOrigins: [origin]
+	})
+	try {
+		await backend.attach(server)
+		await backend.ready()
+	} catch (error) {
+		await backend.close()
+		server.closeAllConnections()
+		await new Promise<void>((resolve) => server.close(() => resolve()))
+		throw error
+	}
+	return {
+		db: backend.db,
+		port: address.port,
+		appId: backend.appId,
+		serverUrl,
+		close: async () => {
+			await backend.close()
+			server.closeAllConnections()
+			await new Promise<void>((resolve, reject) =>
+				server.close((error) => (error ? reject(error) : resolve()))
+			)
+		}
+	}
+}
+function replica(session: BackendClientSession) {
+	const state = session.getSnapshot()
+	if (!state.client?.db || !state.user?.accountId) throw new Error('No native replica')
+	return { db: state.client.db, libraryId: state.user.accountId }
+}
+
+async function closeSessions(sessions: (BackendClientSession | undefined)[]) {
+	const closed = await Promise.allSettled(
+		sessions.map((session) => session?.close({ timeoutMs: 0 }))
+	)
+	for (const result of closed) if (result.status === 'rejected') throw result.reason
+}
+
+for (const firstOnline of ['first', 'second'])
+	it(`preserves a complete book and intervening edits after offline restart with ${firstOnline} syncing first`, async () => {
+		const directory = await mkdtemp(join(tmpdir(), 'clipper-epub-storage-'))
+		let service: Awaited<ReturnType<typeof authority>> | undefined
+		let first: BackendClientSession | undefined, second: BackendClientSession | undefined
+		let identity: string | null = null
+		try {
+			service = await authority(directory)
+			const { serverUrl, appId, port } = service
+			const config = (name: string): JazzClientConfig => ({
+				app,
+				permissions,
+				serverUrl,
+				appId,
+				driver: { type: 'persistent', dataPath: join(directory, name) },
+				initial: 'device',
+				env: 'test',
+				store: {
+					read: async () => identity,
+					update: async (transform: (value: string | null) => string) => {
+						identity = transform(identity)
+					}
+				}
+			})
+			first = await createJazzClient(config('first'))
+			const a = replica(first)
+			await a.db
+				.upsert(app.libraries, a.libraryId, { ownerId: a.libraryId, bootstrapVersion: '1' })
+				.wait({ tier: 'global' })
+			second = await createJazzClient(config('second'))
+			const b = replica(second)
+			expect(b.libraryId).toBe(a.libraryId)
+			await b.db.one(app.libraries.where({ id: a.libraryId }), { tier: ReadTier.Remote })
+			await Promise.all([a.db.disconnect(), b.db.disconnect()])
+			const draft = await draftFor(a.libraryId)
+			const noteIds = [crypto.randomUUID(), crypto.randomUUID()]
+			for (const [index, current] of [a, b].entries()) {
+				expect(
+					await current.db.one(app.epubs.where({ id: draft.epubId }), { tier: ReadTier.LocalFirst })
+				).toBeNull()
+				const tx = current.db.beginTransaction()
+				insertPreparedEpub(tx, draft)
+				const noteId = noteIds[index]
+				if (!noteId) throw new Error('Missing import marker')
+				tx.insert(
+					app.notes,
+					{
+						libraryId: current.libraryId,
+						documentId: draft.documentId,
+						text: `Atomic import marker ${index}`
+					},
+					{ id: noteId }
+				)
+				await tx.commit().wait({ tier: 'local' })
+				if (index === 0)
+					await current.db
+						.update(app.libraryDocuments, draft.documentId, {
+							readingProgress: 0.6,
+							favorite: true,
+							trashed: true
+						})
+						.wait({ tier: 'local' })
+			}
+			await Promise.all([first.close({ timeoutMs: 0 }), second.close({ timeoutMs: 0 })])
+			first = undefined
+			second = undefined
+			await service.close()
+			service = undefined
+			first = await createJazzClient(config('first'))
+			second = await createJazzClient(config('second'))
+			const reopened = [replica(first), replica(second)]
+			await Promise.all(reopened.map((current) => current.db.disconnect()))
+			for (const current of reopened) {
+				const records = createEpubRecords(current.db, current.libraryId, () => true)
+				expect((await records.archive(draft.epubId))?.payload).toEqual(draft.archive)
+				expect(await records.chapters(draft.epubId)).toHaveLength(draft.chapters.length)
+			}
+			service = await authority(directory, port)
+			expect(service.appId).toBe(appId)
+			const backend = service.db
+			const order = firstOnline === 'first' ? reopened : [...reopened].reverse()
+			for (const [index, current] of order.entries()) {
+				await current.db.reconnect()
+				await expect
+					.poll(
+						async () =>
+							(await backend.all(app.notes.where({ documentId: draft.documentId }))).length,
+						{ timeout: 15000 }
+					)
+					.toBe(index + 1)
+			}
+			for (const current of reopened) {
+				await expect
+					.poll(
+						() =>
+							current.db.one(app.libraryDocuments.where({ id: draft.documentId }), {
+								tier: ReadTier.Remote
+							}),
+						{ timeout: 15000 }
+					)
+					.toMatchObject({ readingProgress: 0.6, favorite: true, trashed: true })
+				expect(
+					await current.db.all(app.epubs.where({ libraryId: a.libraryId }), {
+						tier: ReadTier.Remote
+					})
+				).toHaveLength(1)
+				expect(
+					await current.db.all(app.epubChapters.where({ epubId: draft.epubId }), {
+						tier: ReadTier.Remote
+					})
+				).toHaveLength(draft.chapters.length)
+				expect(
+					(
+						await current.db.all(app.notes.where({ documentId: draft.documentId }), {
+							tier: ReadTier.Remote
+						})
+					)
+						.map((note) => note.id)
+						.sort()
+				).toEqual([...noteIds].sort())
+			}
+		} finally {
+			try {
+				await closeSessions([first, second])
+			} finally {
+				try {
+					await service?.close()
+				} finally {
+					await rm(directory, { recursive: true, force: true })
+				}
+			}
+		}
+	})

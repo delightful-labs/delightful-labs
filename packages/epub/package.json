@@ -27,7 +27,8 @@
 		"format:check": "oxfmt --check .",
 		"lint": "oxlint --deny-warnings .",
 		"check:consumer": "tsc --project fixtures/tsconfig.json",
-		"verify": "pnpm format:check && pnpm lint && pnpm check && pnpm build && pnpm check:consumer"
+		"verify": "pnpm format:check && pnpm lint && pnpm check && pnpm build && pnpm check:consumer",
+		"prepare": "pnpm build"
 	},
 	"dependencies": {
 		"epubjs": "0.3.93",

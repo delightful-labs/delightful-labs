@@ -97,14 +97,31 @@ export function createEpubRecords(
 				app.epubResources.where({ libraryId, epubId }).include({ asset: true }).requireIncludes(),
 				{ tier: ReadTier.LocalFirst }
 			)
-			return rows.map((row) => epubResourceSchema.parse(row))
+			return rows.map((row) => {
+				const resource = epubResourceSchema.parse(row)
+				if (
+					resource.asset.libraryId !== libraryId ||
+					resource.asset.mediaType !== resource.mediaType ||
+					resource.asset.payload.byteLength !== resource.byteLength
+				)
+					throw new Error('Invalid EPUB resource relationship')
+				return resource
+			})
 		},
 		archive: async (epubId: string) => {
 			const row = await db.one(
 				app.epubs.where({ id: epubId, libraryId }).include({ archive: true }).requireIncludes(),
 				{ tier: ReadTier.LocalFirst }
 			)
-			return row ? assetSchema.parse(row.archive) : null
+			if (!row) return null
+			const archive = assetSchema.parse(row.archive)
+			if (
+				archive.libraryId !== libraryId ||
+				archive.mediaType !== 'application/epub+zip' ||
+				archive.payload.byteLength !== row.sourceBytes
+			)
+				throw new Error('Invalid EPUB archive relationship')
+			return archive
 		}
 	}
 }

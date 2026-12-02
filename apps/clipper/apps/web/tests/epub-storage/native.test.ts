@@ -1,12 +1,8 @@
+import { draftFor } from './fixtures.js'
 import { createArticleRecords } from '../../src/lib/backend/jazz/articles.js'
-import { z } from 'zod'
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
 import { beforeAll, afterAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { createPolicyTestApp, type PolicyTestApp, type PolicyTestSession } from 'jazz-tools/testing'
-import { preparedBookSchema } from 'delightful-epub/contracts'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
 import permissions from '../../src/lib/backend/jazz/jazz.permissions.json' with { type: 'json' }
 import { createEpubRecords, insertPreparedEpub } from '../../src/lib/backend/jazz/epubs.js'
@@ -15,9 +11,6 @@ import { documentsQuery } from '../../src/lib/backend/jazz/queries.js'
 import { prepareEpubStorage, type EpubStorageDraft } from '../../src/lib/epub/storage.js'
 import type { Db } from 'jazz-tools'
 
-const corpus = fileURLToPath(
-	new URL('../../../../test-results/epub-package-browser/books/', import.meta.url)
-)
 let fixture: PolicyTestApp
 beforeAll(async () => {
 	fixture = await createPolicyTestApp(app, permissions, expect)
@@ -38,29 +31,7 @@ async function owner(name: string) {
 		.wait({ tier: 'global' })
 	return { db, libraryId }
 }
-async function draftFor(libraryId: string, name = 'epubjs-alice') {
-	const data: unknown = JSON.parse(await readFile(join(corpus, `${name}.json`), 'utf8'))
-	// Decode only the fixture's byte transport; the production schema admits the entire result.
-	const transported = preparedBookSchema
-		.omit({ resources: true })
-		.extend({
-			resources: z.array(
-				preparedBookSchema.shape.resources.element
-					.omit({ bytes: true })
-					.extend({ bytes: z.array(z.number().int().min(0).max(255)) })
-			)
-		})
-		.parse(data)
-	const prepared = preparedBookSchema.parse({
-		...transported,
-		resources: transported.resources.map((resource) => ({
-			...resource,
-			bytes: new Uint8Array(resource.bytes)
-		}))
-	})
-	const archive = new Uint8Array(await readFile(join(corpus, `${name}.epub`)))
-	return prepareEpubStorage(libraryId, archive, prepared)
-}
+
 function stage(db: Db, libraryId: string, draft: EpubStorageDraft, isCurrent = () => true) {
 	const machine = createEpubRecords(db, libraryId, isCurrent).stage
 	return createActor(machine, {
@@ -176,6 +147,52 @@ it('admits immutable-only upserts against existing immutable content without res
 		readingProgress: 0.6,
 		favorite: true
 	})
+})
+
+it('round-trips the selected maximum archive, raster resource and chapter text payloads atomically', async () => {
+	const { db, libraryId } = await owner('bounded-native-payloads')
+	const source = await draftFor(libraryId)
+	// A storage-capacity fixture, not a claim that these synthetic bytes form an EPUB/image.
+	const archive = new Uint8Array(50 * 1024 * 1024).fill(101)
+	const bytes = new Uint8Array(20 * 1024 * 1024).fill(103)
+	const text = 'x'.repeat(4 * 1024 * 1024)
+	const textDigest = new Uint8Array(
+		await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+	)
+	const textHash = [...textDigest].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+	const resource = source.prepared.resources[0]
+	if (!resource) throw new Error('Missing resource capacity fixture')
+	const prepared = {
+		...source.prepared,
+		sourceBytes: archive.byteLength,
+		resources: source.prepared.resources.map((entry) =>
+			entry.path === resource.path ? { ...entry, bytes } : entry
+		),
+		chapters: source.prepared.chapters.map((chapter, index) =>
+			index === 0 ? { ...chapter, text, html: `<p>${text}</p>`, textHash, fragments: {} } : chapter
+		)
+	}
+	const draft = await prepareEpubStorage(libraryId, archive, prepared)
+	const result = await toPromise(stage(db, libraryId, draft).start())
+	expect(result.settlement.kind).toBe('locallyPersisted')
+	if (result.settlement.kind !== 'locallyPersisted')
+		throw new Error('Native capacity transaction failed')
+	await result.settlement.workspace.global()
+	const records = createEpubRecords(db, libraryId, () => true)
+	const stored = await records.archive(draft.epubId)
+	if (!stored) throw new Error('Missing original bytes')
+	expect(stored.payload.byteLength).toBe(archive.byteLength)
+	const copied = new Uint8Array(stored.payload)
+	const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', copied))
+	expect([...digest].map((byte) => byte.toString(16).padStart(2, '0')).join('')).toBe(
+		draft.archiveHash
+	)
+	const images = await records.resources(draft.epubId)
+	const image = images.find((entry) => entry.path === resource.path)
+	expect(image?.asset.payload.byteLength).toBe(bytes.byteLength)
+	expect(image?.asset.payload[0]).toBe(103)
+	expect(image?.asset.payload.at(-1)).toBe(103)
+	expect((await records.chapters(draft.epubId))[0]?.text).toBe(text)
 })
 
 it('rolls back every book relationship and byte payload before commit', async () => {

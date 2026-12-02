@@ -11,7 +11,10 @@ const nativeDocumentSchema = documentFieldsSchema
 		epubId: lowercaseUuidSchema.nullable().default(null)
 	})
 	.strip()
-const captureFields = captureDocumentSchema.pick({ operationId: true, failure: true }).strip()
+const captureFields = z.object({
+	operationId: captureDocumentSchema.shape.operationId,
+	failure: captureDocumentSchema.shape.failure
+})
 const captureMetadataSchema = z.object({
 	$createdAt: z.date(),
 	captures: z
