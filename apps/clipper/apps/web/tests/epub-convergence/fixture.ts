@@ -1,4 +1,4 @@
-import { testApp } from 'jazz-tools/testing'
+import { testApp, testPermissions } from 'jazz-tools/testing'
 
 // A native storage experiment, not Clipper's production EPUB schema.
 // Resume strings stand in for opaque serialized locators: this proof concerns
@@ -20,7 +20,10 @@ export const app = testApp({
 		},
 		highlights: {
 			columns: { libraryId: 'uuid', documentId: 'uuid', selector: 'string' },
-			relations: { document: { rel: 'books', column: 'documentId' } }
+			relations: {
+				library: { rel: 'libraries', column: 'libraryId' },
+				document: { rel: 'books', column: 'documentId' }
+			}
 		},
 		notes: {
 			columns: {
@@ -30,6 +33,7 @@ export const app = testApp({
 				text: { type: 'string', merge: 'text', default: '' }
 			},
 			relations: {
+				library: { rel: 'libraries', column: 'libraryId' },
 				document: { rel: 'books', column: 'documentId' },
 				highlight: { rel: 'highlights', column: 'highlightId' }
 			}
@@ -68,7 +72,7 @@ export const permissions = {
 		books: {
 			read: ownedLibrary,
 			insert: validBook,
-			update: { if: ownedLibrary, to: validBook },
+			update: { old: ownedLibrary, new: validBook },
 			delete: 'false'
 		},
 		highlights: {
@@ -80,8 +84,11 @@ export const permissions = {
 		notes: {
 			read: ownedLibrary,
 			insert: validNote,
-			update: { if: ownedLibrary, to: validNote },
+			update: { old: ownedLibrary, new: validNote },
 			delete: 'false'
 		}
 	}
 }
+
+// Compile policies before acquiring a listener or persistent authority resources.
+testPermissions(app, permissions)

@@ -79,3 +79,21 @@ environment restriction, not evidence for or against the native candidate.
 The existing Clipper qualification job invokes `pnpm verify`, now including this
 proof through `test:epub-convergence`. Record the hosted run and native results
 here before changing the qualification status.
+
+The [first hosted run](https://github.com/delightful-labs/delightful-labs/actions/runs/46791519966/job/143154988820)
+reached the native loader and rejected the fixture's raw update-policy keys
+`if`/`to`. The readable permission format requires `old`/`new`, as in Clipper's
+generated permission file. The fixture is corrected without relaxing ownership
+or parent constraints. This startup failure did not exercise convergence.
+
+Local native preflight also required explicit Library relations on the fixture's
+highlight/note `libraryId` columns, matching the references used by its policies.
+Those declarations are now present. Fixture loading compiles policies through
+`testPermissions` before acquiring an authority listener.
+
+A separate single-replica native check used a disposable persistent store with
+no authority. Partial immutable upsert yielded progress 0, null resume, inbox,
+favorite false and trashed false. After explicitly saving progress 0.8 and its
+matching resume string, later status, favorite true and trashed true, repeating
+the immutable upsert preserved all of those values. This establishes only the
+single-replica prerequisite; it does not establish cross-replica convergence.
