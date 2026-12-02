@@ -700,13 +700,7 @@
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "maxLength": 4096,
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Text"
         },
         "name": "path",
         "nullable": false
@@ -741,24 +735,17 @@
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Text"
         },
         "name": "textHash",
         "nullable": false
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "const": "structural-1",
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Enum",
+          "variants": [
+            "structural-1"
+          ]
         },
         "name": "preparationVersion",
         "nullable": false
@@ -822,13 +809,7 @@
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "maxLength": 4096,
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Text"
         },
         "name": "path",
         "nullable": false
@@ -900,12 +881,7 @@
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "pattern": "^[a-f0-9]{64}$",
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Text"
         },
         "name": "archiveHash",
         "nullable": false
@@ -964,12 +940,10 @@
       },
       {
         "column_type": {
-          "schema": {
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "const": "structural-1",
-            "type": "string"
-          },
-          "type": "Json"
+          "type": "Enum",
+          "variants": [
+            "structural-1"
+          ]
         },
         "name": "preparationVersion",
         "nullable": false

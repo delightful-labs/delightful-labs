@@ -186,10 +186,10 @@ export const schema = s.defineSchema({
 			libraryId: s.uuid(),
 			operationId: s.uuid(),
 			archiveId: s.uuid(),
-			archiveHash: s.json(epubSchema.shape.archiveHash),
+			archiveHash: s.string(),
 			sourceBytes: s.int(),
 			metadata: s.json(epubSchema.shape.metadata),
-			preparationVersion: s.json(epubSchema.shape.preparationVersion),
+			preparationVersion: s.enum('structural-1'),
 			navigation: s.json(epubSchema.shape.navigation)
 		},
 		{
@@ -204,13 +204,13 @@ export const schema = s.defineSchema({
 		{
 			libraryId: s.uuid(),
 			epubId: s.uuid(),
-			path: s.json(epubChapterSchema.shape.path),
+			path: s.string(),
 			index: s.int(),
 			linear: s.boolean(),
 			html: s.string(),
 			text: s.string(),
-			textHash: s.json(epubChapterSchema.shape.textHash),
-			preparationVersion: s.json(epubChapterSchema.shape.preparationVersion),
+			textHash: s.string(),
+			preparationVersion: s.enum('structural-1'),
 			fragments: s.json(epubChapterSchema.shape.fragments)
 		},
 		{ library: s.rel('libraries', 'libraryId'), epub: s.rel('epubs', 'epubId') }
@@ -220,7 +220,7 @@ export const schema = s.defineSchema({
 			libraryId: s.uuid(),
 			epubId: s.uuid(),
 			assetId: s.uuid(),
-			path: s.json(epubChapterSchema.shape.path),
+			path: s.string(),
 			mediaType: s.enum('image/png', 'image/jpeg', 'image/gif', 'image/webp'),
 			byteLength: s.int()
 		},

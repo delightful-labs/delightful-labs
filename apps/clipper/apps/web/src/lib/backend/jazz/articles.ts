@@ -145,10 +145,15 @@ export function createArticleRecords(
 		isCurrent,
 		articles: (next, error) =>
 			db.subscribe(
-				capturedDocumentsQuery.where({ libraryId }),
+				documentsQuery.where({ libraryId }).requireIncludes(),
 				{
 					onUpdate: (rows) =>
-						next(rows.map((row) => captureDocumentRecord(row.document, libraryId))),
+						next(
+							rows.flatMap((row) => {
+								const document = libraryDocumentRecord(row, libraryId)
+								return document ? [document] : []
+							})
+						),
 					onError: error
 				},
 				{ tier: ReadTier.LocalFirst }

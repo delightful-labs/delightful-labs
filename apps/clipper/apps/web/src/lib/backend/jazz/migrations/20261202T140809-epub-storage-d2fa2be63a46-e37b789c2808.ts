@@ -12,7 +12,7 @@ export default m.defineMigration({
 		}
 	},
 	fromHash: 'd2fa2be63a46',
-	toHash: '6c699cf3f9e1',
+	toHash: 'e37b789c2808',
 	from: {
 		articles: s.table(
 			{
@@ -249,25 +249,13 @@ export default m.defineMigration({
 			{
 				libraryId: s.uuid(),
 				epubId: s.uuid(),
-				path: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","maxLength":4096,"minLength":1,"type":"string"}'
-					)
-				),
+				path: s.string(),
 				index: s.int(),
 				linear: s.boolean(),
 				html: s.string(),
 				text: s.string(),
-				textHash: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","pattern":"^[a-f0-9]{64}$","type":"string"}'
-					)
-				),
-				preparationVersion: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","const":"structural-1","type":"string"}'
-					)
-				),
+				textHash: s.string(),
+				preparationVersion: s.enum('structural-1'),
 				fragments: s.json(
 					JSON.parse(
 						'{"$schema":"http://json-schema.org/draft-07/schema#","additionalProperties":{"type":"string"},"propertyNames":{"type":"string"},"type":"object"}'
@@ -284,11 +272,7 @@ export default m.defineMigration({
 				libraryId: s.uuid(),
 				epubId: s.uuid(),
 				assetId: s.uuid(),
-				path: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","maxLength":4096,"minLength":1,"type":"string"}'
-					)
-				),
+				path: s.string(),
 				mediaType: s.enum('image/png', 'image/jpeg', 'image/gif', 'image/webp'),
 				byteLength: s.int()
 			},
@@ -303,22 +287,14 @@ export default m.defineMigration({
 				libraryId: s.uuid(),
 				operationId: s.uuid(),
 				archiveId: s.uuid(),
-				archiveHash: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","pattern":"^[a-f0-9]{64}$","type":"string"}'
-					)
-				),
+				archiveHash: s.string(),
 				sourceBytes: s.int(),
 				metadata: s.json(
 					JSON.parse(
 						'{"$schema":"http://json-schema.org/draft-07/schema#","additionalProperties":false,"properties":{"creator":{"maxLength":4096,"type":"string"},"direction":{"enum":["ltr","rtl","auto"],"type":"string"},"identifier":{"maxLength":4096,"type":"string"},"language":{"maxLength":256,"type":"string"},"title":{"maxLength":4096,"type":"string"}},"required":["title","creator","language","identifier","direction"],"type":"object"}'
 					)
 				),
-				preparationVersion: s.json(
-					JSON.parse(
-						'{"$schema":"http://json-schema.org/draft-07/schema#","const":"structural-1","type":"string"}'
-					)
-				),
+				preparationVersion: s.enum('structural-1'),
 				navigation: s.json(
 					JSON.parse(
 						'{"$schema":"http://json-schema.org/draft-07/schema#","items":{"additionalProperties":false,"properties":{"depth":{"maximum":64,"minimum":0,"type":"integer"},"fragment":{"maxLength":4096,"type":"string"},"label":{"maxLength":4096,"type":"string"},"path":{"maxLength":4096,"minLength":1,"type":"string"}},"required":["label","path","fragment","depth"],"type":"object"},"maxItems":5000,"type":"array"}'

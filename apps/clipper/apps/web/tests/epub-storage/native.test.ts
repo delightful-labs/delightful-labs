@@ -1,7 +1,8 @@
+import { z } from 'zod'
 import { draftFor } from './fixtures.js'
 import { createArticleRecords } from '../../src/lib/backend/jazz/articles.js'
 import { beforeAll, afterAll, expect, it } from 'vitest'
-import { createActor, toPromise } from 'xstate'
+import { createActor, toPromise, type ActorOptions } from 'xstate'
 import { createPolicyTestApp, type PolicyTestApp, type PolicyTestSession } from 'jazz-tools/testing'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
 import permissions from '../../src/lib/backend/jazz/jazz.permissions.json' with { type: 'json' }
@@ -32,9 +33,16 @@ async function owner(name: string) {
 	return { db, libraryId }
 }
 
-function stage(db: Db, libraryId: string, draft: EpubStorageDraft, isCurrent = () => true) {
+function stage(
+	db: Db,
+	libraryId: string,
+	draft: EpubStorageDraft,
+	isCurrent = () => true,
+	inspect?: ActorOptions<ReturnType<typeof createEpubRecords>['stage']>['inspect']
+) {
 	const machine = createEpubRecords(db, libraryId, isCurrent).stage
 	return createActor(machine, {
+		...(inspect ? { inspect } : {}),
 		input: {
 			attempt: {
 				operationId: draft.operationId,
@@ -212,6 +220,59 @@ it('refuses stale library scope before issuing a transaction', async () => {
 	const result = await toPromise(stage(db, libraryId, draft, () => false).start())
 	expect(result.settlement.kind).not.toBe('locallyPersisted')
 	expect(await db.all(app.epubs.where({ libraryId }))).toEqual([])
+})
+
+it('cancels unissued storage work and confirms rollback', async () => {
+	const { db, libraryId } = await owner('cancel-before-commit')
+	const draft = await draftFor(libraryId)
+	const actor = stage(db, libraryId, draft)
+	const finished = toPromise(actor)
+	actor.start()
+	actor.send({ type: 'CANCEL' })
+	const result = await finished
+	expect(result.outcome).toBe('cancelled')
+	expect(result.settlement.kind).toBe('notStarted')
+	expect(result.rollback?.kind).toBe('confirmed')
+	expect(await db.all(app.assets.where({ libraryId }))).toEqual([])
+	expect(await db.one(app.libraryDocuments.where({ id: draft.documentId }))).toBeNull()
+})
+
+it('drains the issued native commit when cancellation arrives during local settlement', async () => {
+	const { db, libraryId } = await owner('cancel-after-commit')
+	const draft = await draftFor(libraryId)
+	const persisting = z.object({
+		value: z.object({ running: z.object({ work: z.literal('persistingLocal') }) })
+	})
+	let canceledAfterCommit = false
+	let transactionSession: string | undefined
+	const actor = stage(
+		db,
+		libraryId,
+		draft,
+		() => true,
+		(event) => {
+			if (event.type === '@xstate.actor' && event.id === 'transaction')
+				transactionSession = event.actorRef.sessionId
+			if (
+				event.type === '@xstate.transition' &&
+				event.actorRef.sessionId === transactionSession &&
+				!canceledAfterCommit &&
+				persisting.safeParse(event.snapshot).success
+			) {
+				canceledAfterCommit = true
+				actor.send({ type: 'CANCEL' })
+			}
+		}
+	)
+	const result = await toPromise(actor.start())
+	expect(canceledAfterCommit).toBe(true)
+	expect(result.outcome).toBe('cancelled')
+	expect(result.settlement.kind).toBe('locallyPersisted')
+	if (result.settlement.kind !== 'locallyPersisted') throw new Error('Missing issued receipt')
+	await result.settlement.workspace.global()
+	expect(
+		(await createEpubRecords(db, libraryId, () => true).archive(draft.epubId))?.payload
+	).toEqual(draft.archive)
 })
 
 it('refuses foreign-library content, resource assets and simultaneous Article/EPUB attachments', async () => {

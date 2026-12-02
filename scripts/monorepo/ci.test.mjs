@@ -223,6 +223,8 @@ test('Vercel skips unrelated apps using complete deployed-to-current Git changes
 		['apps/clipper/apps/web/tests/fixtures/Host.svelte', [0, 0, 0, 0]],
 		['packages/local-first/fixtures/package-consumer/consumer.ts', [0, 0, 0, 0]],
 		['packages/epub/fixtures/package-consumer.ts', [0, 0, 0, 0]],
+		['apps/clipper/apps/web/tsconfig.epub-storage.json', [0, 0, 0, 0]],
+		['apps/clipper/apps/web/tsconfig.epub-runtime.json', [0, 0, 1, 0]],
 		['packages/local-first/tests/fixtures/archive.json', [0, 0, 0, 0]],
 		['packages/ui/src/button.test.js', [0, 0, 0, 0]],
 		['packages/ui/tests/fixtures/Host.svelte', [0, 0, 0, 0]],

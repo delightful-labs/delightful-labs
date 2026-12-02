@@ -40,4 +40,5 @@ export function verificationOnlyPath(path, project) {
 	// by the production compiler, packaging, or service worker builds.
 	return root === 'apps/finance/' && /^(?:vite\.(?:e2e|worker-proof)\.config\.ts|tsconfig\.worker-(?:host|proof)\.json|\.full-e2e(?:-retry)?\.config\.ts)$/u.test(local)
 		|| root === 'packages/local-first/' && /^tsconfig\.(?:xstate|sign-out)-tests\.json$/u.test(local)
+		|| root === 'apps/clipper/apps/web/' && /^tsconfig\.epub-(?:proof|storage)\.json$/u.test(local)
 }
