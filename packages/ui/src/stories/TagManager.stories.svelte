@@ -15,41 +15,43 @@
 </script>
 
 <Story name="Management">
-	<TagManager
-		{rows}
-		labels={{
-			name: 'Tags',
-			search: 'Search tags',
-			filter: 'Archive status',
-			actions: 'Actions',
-			active: 'Default (not archived)',
-			archived: 'Archived only',
-			all: 'All',
-			edit: (name) => `Edit ${name}`,
-			save: 'Save',
-			archive: (name) => `Archive ${name}`,
-			restore: (name) => `Restore ${name}`,
-			delete: (name) => `Delete ${name}`,
-			cancel: 'Cancel'
-		}}
-		onchange={(change) => {
-			rows =
-				change.action === 'delete'
-					? rows.filter((row) => row.id !== change.id)
-					: rows.map((row) =>
-							row.id === change.id
-								? {
-										...row,
-										name: change.name ?? row.name,
-										archived:
-											change.action === 'archive'
-												? true
-												: change.action === 'restore'
-													? false
-													: row.archived
-									}
-								: row
-						)
-		}}
-	/>
+	{#snippet template()}
+		<TagManager
+			{rows}
+			labels={{
+				name: 'Tags',
+				search: 'Search tags',
+				filter: 'Archive status',
+				actions: 'Actions',
+				active: 'Default (not archived)',
+				archived: 'Archived only',
+				all: 'All',
+				edit: (name) => `Edit ${name}`,
+				save: 'Save',
+				archive: (name) => `Archive ${name}`,
+				restore: (name) => `Restore ${name}`,
+				delete: (name) => `Delete ${name}`,
+				cancel: 'Cancel'
+			}}
+			onchange={(change) => {
+				rows =
+					change.action === 'delete'
+						? rows.filter((row) => row.id !== change.id)
+						: rows.map((row) =>
+								row.id === change.id
+									? {
+											...row,
+											name: change.name ?? row.name,
+											archived:
+												change.action === 'archive'
+													? true
+													: change.action === 'restore'
+														? false
+														: row.archived
+										}
+									: row
+							)
+			}}
+		/>
+	{/snippet}
 </Story>

@@ -206,5 +206,8 @@
 		"active": "Default (not archived)",
 		"archived": "Archived only",
 		"all": "All"
+	},
+	"labels": {
+		"actions": "Actions"
 	}
 }

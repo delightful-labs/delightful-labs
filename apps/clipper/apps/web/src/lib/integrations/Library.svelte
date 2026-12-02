@@ -143,7 +143,7 @@
 				name: noun('tag', 2),
 				search: action('search', 'tag', 2),
 				filter: t('library.status_label'),
-				actions: noun('tag', 2),
+				actions: t('labels.actions'),
 				active: t('archive_filter.active'),
 				archived: t('archive_filter.archived'),
 				all: t('archive_filter.all'),

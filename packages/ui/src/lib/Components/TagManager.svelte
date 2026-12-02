@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte'
+	import { createAttachmentKey } from 'svelte/attachments'
 	import Button from './Button.svelte'
 	import InputText from './Inputs/InputText.svelte'
 	import Dialog from './Dialog.svelte'
@@ -61,9 +62,37 @@
 				tagComparisonKey(row.name).includes(tagComparisonKey(search))
 		)
 	)
+	let searchInput = $state<HTMLInputElement>()
+	let removalFocus = $state<string>()
+	const searchAttachment = {
+		[createAttachmentKey()]: (element: Element) => {
+			if (element instanceof HTMLInputElement) searchInput = element
+			return () => {
+				searchInput = undefined
+			}
+		}
+	}
+	$effect(() => {
+		if (
+			!removalFocus ||
+			confirmationOpen ||
+			visible.some((row) => row.id === removalFocus)
+		)
+			return
+		removalFocus = undefined
+		queueMicrotask(() => {
+			if (searchInput?.isConnected && document.activeElement === document.body)
+				searchInput.focus()
+		})
+	})
 </script>
 
-<InputText label={labels.search} type="search" bind:value={search} />
+<InputText
+	{...searchAttachment}
+	label={labels.search}
+	type="search"
+	bind:value={search}
+/>
 <fieldset>
 	<legend>{labels.filter}</legend>
 	<label
@@ -137,11 +166,13 @@
 						<Button
 							type="button"
 							{disabled}
-							onclick={() =>
+							onclick={() => {
+								removalFocus = row.id
 								onchange({
 									id: row.id,
 									action: row.archived ? 'restore' : 'archive'
-								})}
+								})
+							}}
 						>
 							{row.archived
 								? labels.restore(row.name)
@@ -172,7 +203,10 @@
 				readonly ||
 				!rows.some((row) => row.id === deleting?.id && row.deletable !== false)}
 			onclick={() => {
-				if (deleting) onchange({ id: deleting.id, action: 'delete' })
+				if (deleting) {
+					removalFocus = deleting.id
+					onchange({ id: deleting.id, action: 'delete' })
+				}
 				confirmationOpen = false
 			}}>{labels.delete(deleting.name)}</Button
 		>

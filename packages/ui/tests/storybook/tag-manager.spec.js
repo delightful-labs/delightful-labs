@@ -20,15 +20,16 @@ test('searches labels and preserves the same record through rename and archive/r
 	await expect(
 		page.getByRole('rowheader', { name: 'Straße', exact: true })
 	).toHaveCount(0)
-	await page
-		.getByRole('combobox', { name: 'Tags', exact: true })
-		.selectOption('archived')
+	await expect(
+		page.getByRole('searchbox', { name: 'Search tags' })
+	).toBeFocused()
+	await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
 	await page
 		.getByRole('button', { name: 'Restore Straße', exact: true })
 		.click()
 	await page
-		.getByRole('combobox', { name: 'Tags', exact: true })
-		.selectOption('active')
+		.getByRole('radio', { name: 'Default (not archived)', exact: true })
+		.check()
 	await expect(
 		page.getByRole('rowheader', { name: 'Straße', exact: true })
 	).toBeVisible()
@@ -51,4 +52,7 @@ test('requires a separate confirmation before deleting a global tag', async ({
 	await expect(
 		page.getByRole('rowheader', { name: 'Work', exact: true })
 	).toHaveCount(0)
+	await expect(
+		page.getByRole('searchbox', { name: 'Search tags' })
+	).toBeFocused()
 })
