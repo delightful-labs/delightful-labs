@@ -19,7 +19,7 @@ versioned journal and complete test app restore are implemented and qualified. P
 full-content comparison, activation, complete coordination and native event-routing cleanup.
 PR #26 is merged. All 1,097 functional cases, static/package/consumer checks and GitHub CI pass on `d69fe4c`.
 See [the active handoff](tasks.md#current-handoff), [restore evidence](restore-completion-design.md),
-[routing audit](../../../../docs/architecture/local-first/native-event-routing-review.md) and [performance baseline](test-app-performance.md).
+[routing audit](../001-local-first-foundation/migrations/native-event-routing-review.md) and [performance baseline](test-app-performance.md).
 
 T006/T012 are complete for the test app reference. T007's read-only deployed Finance inventory is
 complete. Finance capture and isolated restore (T008/T009) are merged. The user-directed T010
@@ -56,9 +56,9 @@ data; platform performance and actual deployed recovery still require their own 
 
 ## Technical Context
 
-The proposed [XState v6 compatibility and ownership specification](../../../../docs/architecture/local-first/xstate-v6-migration.md)
+The proposed [XState v6 compatibility and ownership specification](../001-local-first-foundation/migrations/xstate-v6-migration.md)
 defines a coordinated library/consumer migration and worker compatibility boundaries.
-The [v6 implementation](../../../../docs/architecture/local-first/xstate-v6-implementation.md) now awaits review and behavioral
+The [v6 implementation](../001-local-first-foundation/migrations/xstate-v6-implementation.md) now awaits review and behavioral
 qualification. The historical implementation baseline below used XState 5.33.2.
 
 - **Language**: strict TypeScript 6.0.3; no casts, `any`, or `switch`.

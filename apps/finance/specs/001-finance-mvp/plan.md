@@ -110,7 +110,7 @@ Current routes: `/`, `/accounts`, `/expenses`, `/expenses/new`, `/income`, `/inc
 
 Workspace settings use `/settings/workspace` and a reusable `WorkspaceNameForm` component. Read the submitted form with `FormData`, validate a trimmed non-empty name with Zod, and save through Jazz at the local durability tier. Owners/admins may edit; members/viewers get read-only controls. The component, page wiring, and sidebar navigation are implemented; the navigation test confirms the selected workspace and database session survive client navigation. Five shared form-machine unit tests and five workspace browser tests pass after implementation approval. Reactive reads use Jazz’s `QuerySubscriptionOne`; `QueryContent` shares loading/error feedback.
 
-Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../../../../docs/architecture/finance-integration/forms.md).
+Use a shared XState form machine for validation/save lifecycles, with invoked promise actors for Zod validation and each form's save function. A generic `Form` component collects submitted field data and accepts the schema, save function, fixed operation context, and Svelte snippets for fields/controls/feedback. Workspace naming uses this workflow. `TransactionForm` now uses it too, with a Zod form-data adapter piped into the transaction domain schema; the reviewed migration has 29 passing adapter unit tests and three passing browser regressions, including workspace draft reset and check validation retry. The separate transaction form machine has been removed. See [Reusable forms](../008-actor-orchestration/integration/forms.md).
 
 ## Implementation Phases
 
@@ -151,7 +151,7 @@ Accept PNG, JPEG, or WebP uploads up to 10 MiB. Use Pica 10 to resize decoded im
 
 Integrate the current library through a versioned archive in `vendor/` and a relative package dependency, requiring compatible Svelte 5. Apply the global light theme once in the root layout and migrate applicable native controls across existing components. The user approved a multi-component review cycle for this migration and full theme styling; other constitution requirements remain in effect. Preserve Finance's form machines, data/validation boundaries, permissions, localization and native submission/reset behavior. Exclude uncommitted work in the main checkout.
 
-Document observed reusable component gaps in `docs/delightful-ui-integration.md`, the feature spec and relevant code comments; implement no speculative library APIs. Perform static/build checks before presenting the trial. Add or run focused runtime regressions only after implementation approval. Do not commit, push or publish without authorization.
+Document observed reusable component gaps in [the UI integration record](../008-actor-orchestration/integration/delightful-ui-integration.md), the feature spec and relevant code comments; implement no speculative library APIs. Perform static/build checks before presenting the trial. Add or run focused runtime regressions only after implementation approval. Do not commit, push or publish without authorization.
 
 ## Presentation and Integration Boundaries
 
@@ -220,7 +220,7 @@ Browser-test TypeScript checks pass. Failure tests also check that recovery phra
 
 ### DUI package update (2026-10-15)
 
-The compact StatusMessage type error is resolved. Finance uses a local archive built from DUI’s pushed `main` commit `756bdbb`. Finance and DUI static checks pass with no errors or warnings. DUI’s updated Drawer tests also pass. Package details are in `docs/delightful-ui-integration.md`. CI setup is deferred beyond MVP.
+The compact StatusMessage type error is resolved. Finance uses a local archive built from DUI’s pushed `main` commit `756bdbb`. Finance and DUI static checks pass with no errors or warnings. DUI’s updated Drawer tests also pass. Package details are in [the UI integration record](../008-actor-orchestration/integration/delightful-ui-integration.md). CI setup is deferred beyond MVP.
 
 ### Responsive drawer policy
 
@@ -559,7 +559,7 @@ wrapper is required. Review before focused navigation/layout tests.
 The user authorized remaining implementation and tests in one batch. Convert the
 bounded form button selector and browser transition pseudo-elements to native
 global blocks, preserve declarations and keyframe names, and document ownership
-in `docs/css-styling.md`. Verify header/logo/toggle and navigation icon geometry,
+in [the CSS integration record](../008-actor-orchestration/integration/css-styling.md). Verify header/logo/toggle and navigation icon geometry,
 modal control sizing, normal/reduced-motion transitions, and the focused existing
 Drawer/Details/transaction scenarios. No workflow or data logic changes are needed.
 
@@ -614,7 +614,7 @@ Adopt the merged DUI sidebar primitives, LoadingContent, LinkedListRow, and sepa
 FloatingActionLink/FloatingActionButton through Finance-owned adapters and an explicit vendored
 snapshot. Finance keeps URL/query policy, translations, domain formatting and workflow ownership.
 All four library/adoption PR pairs are merged; see the completion table in spec.md and
-[the integration record](../../../../docs/architecture/finance-integration/delightful-ui-integration.md) for validation evidence.
+[the integration record](../008-actor-orchestration/integration/delightful-ui-integration.md) for validation evidence.
 
 No further extraction is scheduled. Keep SplitRow, legends and image editing in Finance until
 another app demonstrates a concrete reuse need; preserve the previously skipped app-specific scope.

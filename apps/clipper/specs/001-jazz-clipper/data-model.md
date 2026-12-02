@@ -159,7 +159,7 @@ coverage. No PDF/EPUB or content-refresh work is added.
 
 ## AT Protocol identity boundary
 
-Research follow-up (2026-11-07): [AT Protocol highlights and notes research](../../docs/atproto-research.md)
+Research follow-up (2026-11-07): [AT Protocol highlights and notes research](atproto-research.md)
 compares public Lexicons, private Spaces, anchoring, offline reconciliation and DLF/backup ownership.
 It consolidates accepted publication behavior, with unapproved mechanics kept separate.
 The 2026-11-16 review supersedes custom companions with direct `at.margin.note`

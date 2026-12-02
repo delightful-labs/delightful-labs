@@ -6,7 +6,7 @@ below apply only to the stated boundary. The Jazz-only MVP is not complete.
 ## Completed milestones
 
 - [x] Extract existing reusable Finance foundations and adopt them incrementally (library PR #10,
-      Finance PR #45). See [extraction audit](finance-extraction.md) and [new-app guide](../../docs/next-app.md).
+      Finance PR #45). See [extraction audit](finance-extraction.md) and [new-app guide](contracts/next-app.md).
 - [x] Implement and qualify explicit invitation redemption client contract/workflow: 33 unit tests,
       including immutable request capture; public consumer types and runtime pass.
 - [x] Implement and qualify Jazz admission and exclusive transaction leaves: 18 adapter tests.

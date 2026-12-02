@@ -113,7 +113,7 @@ boundary. Qualification must cover the package itself and its real Worker consum
 
 Short source paths in this table are relative to the applicable `src/lib` directory,
 except the route entry's `lib/components/reader`, which is relative to `src`.
-Use current source and the [runtime boundaries](../../docs/memory/worker-runtime.md)
+Use current source and the [runtime boundaries](../../.specify/memory/worker-runtime.md)
 when older design records disagree. The latest cleanup deliberately uses native
 Jazz fields: progress and its matching anchor are one current position, may move
 backward, and are saved together. Preserve that behavior for books.

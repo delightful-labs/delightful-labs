@@ -29,7 +29,7 @@ Implementation: [auth server](../../apps/web/src/lib/server/auth/server.ts),
 [provider chart](../../apps/web/src/lib/machines/runtime/atproto.ts),
 [worker host](../../apps/web/src/lib/runtime/worker/host-machine.ts),
 [extension account worker](../../apps/extension/src/account-worker.ts).
-Configuration and native migration instructions are in [deployment notes](../../docs/atproto-proof-deployment.md).
+Configuration and native migration instructions are in [deployment notes](atproto-proof-deployment.md).
 The app still uses the existing DLF startup/readiness/restoration adapters; this
 consumer implementation does not establish a reusable, independently adopted DLF
 AT Protocol provider/server package or Finance integration.
@@ -51,8 +51,8 @@ full process restart and reconcile after reconnect. Native callback tests use th
 installed plugin and actual Jazz adapter, including SQLite backend reopen. Browser
 provider identities are synthetic; this is not a hosted live-provider consent test.
 
-See [native auth qualification](../../docs/reviews/atproto-native-alpha60.md) and
-[extension investigation](../../docs/reviews/extension-startup-2026-11-09.md).
+See [native auth qualification](reviews/atproto-native-alpha60.md) and
+[extension investigation](reviews/extension-startup-2026-11-09.md).
 CI for `152d679` passed tooling/types/build, but [the browser job](https://github.com/delightful-labs/delightful-clipper/actions/runs/42802719477)
 failed at `pnpm test:e2e`, before its extension step. A later PR #32 run reached
 the extension suite and exposed the known Linux failure recorded below.
@@ -139,7 +139,7 @@ the repair. PR #32 has since merged, and its normally deployed preview
 passed a fresh returning-device reader open and three direct reloads with a real
 provider identity and real article extraction. Production deployment on merge
 `a5f7773` is ready; no fresh production reader smoke test is claimed. See the
-[reader investigation and qualification](../../docs/reviews/reader-direct-open-2026-11-10.md).
+[reader investigation and qualification](reviews/reader-direct-open-2026-11-10.md).
 The marked article remains private and the native test profile stays local.
 
 ### Hosted lifecycle and shutdown checkpoint — 2026-11-10
@@ -163,7 +163,7 @@ private surface ownership follows the invoked library through drain, preserving
 the viewport acknowledgment. The real worker shutdown regression and deployed
 preview sign-out pass. All eight full-process offline cases pass on the merged
 baseline with this fix. Temporary public preview access and machine debug
-configuration have been removed. See the [current native auth review](../../docs/reviews/atproto-native-alpha60.md#attached-reader-shutdown-follow-up--pr-34)
+configuration have been removed. See the [current native auth review](reviews/atproto-native-alpha60.md#attached-reader-shutdown-follow-up--pr-34)
 for exact artifacts and remaining CI status; this is not a complete release claim.
 
 ## Accepted publication behavior — not implemented
@@ -200,7 +200,7 @@ for exact artifacts and remaining CI status; this is not a complete release clai
 
 [Current Lexicon decision](design-decisions.md#shared-annotation-lexicon-reuse--2026-11-16)
 supersedes the historical companion approval. The [technical synchronization
-proposal](../../docs/reviews/margin-sync-technical-proposal.md) retains historical
+proposal](reviews/margin-sync-technical-proposal.md) retains historical
 mechanics; it is not a current implementation contract for removed companions.
 
 ## Future: read annotations created in other AT Protocol apps

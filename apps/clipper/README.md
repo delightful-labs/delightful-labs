@@ -8,13 +8,13 @@ pnpm clipper:verify
 pnpm --filter delightful-clipper dev
 ```
 
-Run these commands from the monorepo root using pnpm 10.28.0 and Node 24.22.2. See [tooling documentation](docs/tooling.md) for commands, archive provenance, CI and Vercel configuration.
+Run these commands from the monorepo root using pnpm 10.28.0 and Node 24.22.2. See [tooling documentation](.specify/memory/tooling.md) for commands, archive provenance, CI and Vercel configuration.
 
 - [MVP specification](specs/001-jazz-clipper/spec.md)
-- [Chromium extension release](docs/extension-release.md)
-- [Technical plan](../../docs/architecture/clipper/plan.md)
-- [Investigation results](../../docs/architecture/clipper/investigation-results.md)
-- [First implementation handoff](../../docs/architecture/clipper/implementation-handoff.md)
+- [Chromium extension release](specs/001-jazz-clipper/extension-release.md)
+- [Technical plan](specs/001-jazz-clipper/plan.md)
+- [Investigation results](specs/001-jazz-clipper/investigation-results.md)
+- [First implementation handoff](specs/001-jazz-clipper/implementation-handoff.md)
 
 The previous prototype and isolated proof scripts are preserved on [archive/pre-jazz-rewrite-2026-11-02](https://github.com/delightful-labs/delightful-clipper/tree/archive/pre-jazz-rewrite-2026-11-02).
 

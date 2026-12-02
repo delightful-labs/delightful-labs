@@ -305,7 +305,7 @@ These requirements record approved compatibility decisions. The first implementa
 
 The approved trial replaces applicable existing controls with Delightful UI and imports its full default light theme. This is an explicit exception to the wireframe-only presentation default. Existing responsive layouts, Paraglide labels, native form semantics, permissions, local-first persistence, integer money and date-only values remain requirements. Amount entry stays text-based; keypad workflows and new domain features are deferred. Form layout spacing uses grid/flex gap, with a small gap between fields and a larger gap before actions; sibling spacing should generally use gap rather than margin or padding.
 
-Future reusable component proposals, based on integration call sites, are currency-entry composition, linked field help/error feedback, status feedback, semantic table presentation and navigation/layout primitives. These are candidates for later library specifications, not additional MVP requirements. See `docs/delightful-ui-integration.md` and linked code comments for evidence, current solutions and ownership boundaries.
+Future reusable component proposals, based on integration call sites, are currency-entry composition, linked field help/error feedback, status feedback, semantic table presentation and navigation/layout primitives. These are candidates for later library specifications, not additional MVP requirements. See [the UI integration record](../008-actor-orchestration/integration/delightful-ui-integration.md) and linked code comments for evidence, current solutions and ownership boundaries.
 
 Recovery phrase revelation uses the library's native modal Dialog with translated warning, read-only phrase and saved confirmation. Completion requires confirmation, while backdrop clicks, Close and Escape allow immediate dismissal. The dialog uses native `closedby="any"` light dismissal. Every dismissal clears the phrase and confirmation state; closed dialog content excludes the phrase.
 
@@ -560,22 +560,6 @@ TransactionView owns its content grid and a sticky trailing creation action.
 
 ## Finance presentation extraction — complete (2026-11-03)
 
-The agreed extraction batch is merged in both repositories:
-
-| Shared presentation                            | DUI PR                                                          | Finance adoption PR                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
-| NavigationLink, NavigationGroup, DrawerSection | [#9](https://github.com/delightful-labs/delightful-ui/pull/9)   | [#47](https://github.com/delightful-labs/delightful-finances/pull/47) |
-| LoadingContent                                 | [#10](https://github.com/delightful-labs/delightful-ui/pull/10) | [#48](https://github.com/delightful-labs/delightful-finances/pull/48) |
-| LinkedListRow                                  | [#11](https://github.com/delightful-labs/delightful-ui/pull/11) | [#49](https://github.com/delightful-labs/delightful-finances/pull/49) |
-| FloatingActionLink, FloatingActionButton       | [#12](https://github.com/delightful-labs/delightful-ui/pull/12) | [#50](https://github.com/delightful-labs/delightful-finances/pull/50) |
-
-DUI owns generic presentation and native control behavior. Finance retains routing/query
-resolution, selected-route policy, localization, financial formatting, data and workflow state.
-Floating actions are separate native link and button components with native attributes and
-children; their shared presentation frame is private. No combined Omit/never link/button API
-is part of the accepted interface.
-
-The user closed this extraction batch. SplitRow, selectable legends, and photo-cropper/image-editor
-extraction are not planned tasks. Keep them in Finance and reconsider only when another app has
-a concrete need. The earlier app-specific candidate the user chose to skip remains excluded.
-This completion does not close unrelated historical review or accessibility-verification work.
+The [Finance integration completion record](../008-actor-orchestration/integration/delightful-ui-integration.md#finance-presentation-extraction--complete-2026-11-03)
+owns the merged PR references, presentation/domain boundary and closed extraction
+scope. This specification retains Finance's product requirements.

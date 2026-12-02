@@ -1,18 +1,14 @@
 # Delightful UI
 
-A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](../../docs/architecture/ui/svelte-5-breaking-changes.md) for the current migration reference.
+A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](../../specs/005-code-quality-jazz-adoption/ui/svelte-5-breaking-changes.md) for the current migration reference.
 
 ## Pull request titles
 
-Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for pull request titles: `<type>[optional scope][!]: <description>`.
-
-Examples: `feat(details): animate opening and closing`, `fix: restore keyboard focus`, and `docs: clarify setup`. Use `!` for a breaking change and explain the change in the PR description. Choose a title that describes the complete change being merged.
-
-The `Conventional PR title` GitHub Actions check validates titles when a PR is opened, edited, reopened, updated with commits, or marked ready for review. The `Conventional PR titles` repository ruleset requires this check before merging into `main`.
+Follow the workspace [PR title and review rules](../../.agents/guidance/releases.md).
 
 ## Development
 
-Use Node.js 22.17+ on the 22.x line, or Node.js 24+, and pnpm 10.22.0.
+Use the workspace [toolchain](../../.agents/guidance/dependencies.md).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,7 +17,7 @@ pnpm dev
 
 `pnpm build` builds the development app and the library. `pnpm package` generates `dist`, including declarations, and validates package metadata with publint. `pnpm check` runs static Svelte and TypeScript checks. `pnpm lint` checks formatting and ESLint; format only the files you change with `pnpm exec prettier --write <files>`.
 
-Tests require implementation review and approval before they are added or run. After approval, use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
+Follow the shared [testing and approval rules](../../.agents/guidance/testing.md). Use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
 
 Source imports use `#lib` and `#lib/*`, declared in `package.json`. Public package imports remain `delightful-ui` and `delightful-ui/theme.css`.
 
@@ -487,7 +483,7 @@ standalone screen. LoadingScreen CSS properties customize the standalone present
 
 ## StatusMessage
 
-See the [Finance-driven component specification](../../docs/architecture/ui/finance-component-spec.md) for requirements and proposed follow-up components.
+See the [Finance-driven component specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md) for requirements and proposed follow-up components.
 
 ```svelte
 <StatusMessage variant="loading" text={loadingMessage} />
@@ -723,7 +719,7 @@ Native attributes/events, class and style pass through to the active container; 
 
 Overlay mode slides/fades; inline mode animates its reserved width. Both respect reduced motion, and retain the inert visual panel until exit motion finishes. Inline focus restoration waits for caller-hidden triggers to become visible. Without motion support, visibility changes immediately. Both variants fill the viewport height by default; inline placement sticks to the top during page scrolling. The body scrolls independently beneath the close control. Set `--dui-drawer-height` for a contained layout. Customize `--dui-drawer-width` (default `24rem`), `--dui-drawer-gap` and `--dui-drawer-duration` (default `200ms`). Colors, borders and padding use Dialog tokens; backdrop tokens apply only to overlay mode. No touch/swipe gesture or automatic responsive breakpoint is included.
 
-See the [accessibility specification](../../docs/architecture/ui/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
+See the [accessibility specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
 
 ## Storybook
 

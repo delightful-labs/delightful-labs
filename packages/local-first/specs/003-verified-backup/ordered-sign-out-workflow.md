@@ -34,4 +34,4 @@ library checks; strict package publint; all public consumer declarations, fixtur
 and builds. The independent sign-out receipt campaign runs 120 schedules, at most
 12 commands, seed `20261117`, with complete contract-model coverage. Clipper's
 compatible alpha.60 archive and native/browser/offline evidence are recorded in
-its companion PR #33 and `docs/reviews/auth-request-lifecycle.md`.
+its companion PR #33 and [the auth request lifecycle review](../../../../apps/clipper/specs/001-jazz-clipper/reviews/auth-request-lifecycle.md).

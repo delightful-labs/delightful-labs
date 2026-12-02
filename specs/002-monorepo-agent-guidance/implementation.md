@@ -14,7 +14,7 @@ the original specification remains the reviewed requirements baseline.
   recorded in [the handoff](app-preview-handoff.json).
 - The [production extension package](extension-release-handoff.json) is qualified
   in isolated Chromium profiles against a synthetic production account. The
-  [release guide](../../apps/clipper/docs/extension-release.md) and opt-in check
+  [release guide](../../apps/clipper/specs/001-jazz-clipper/extension-release.md) and opt-in check
   are merged in PR #14. Public release is out of scope for now.
 - Finance's application-worker migration is deferred. PR #67 remains a reference;
   see the [salvage review](finance-worker-pr67-review.md). Finance continues to run

@@ -121,10 +121,10 @@ linking are not required for initial adoption. No new universal schema framework
 or second backend is proposed. Runtime qualification follows implementation
 review and must include native persistence and authorization, not only fakes.
 
-- [Clipper application plan](../../docs/architecture/clipper/plan.md)
+- [Clipper application plan](../../apps/clipper/specs/001-jazz-clipper/plan.md)
 - [Local First foundation](../../packages/local-first/specs/001-local-first-foundation/spec.md)
 - [Local First current plan](../../packages/local-first/specs/003-verified-backup/plan.md)
-- [Finance worker reuse and extraction](../../docs/architecture/finance-runtime/worker-foundation-reuse.md)
+- [Finance worker reuse and extraction](../../apps/finance/specs/013-local-first-startup/worker-foundation-reuse.md)
 
 This cross-project feature has its own spec directory. Existing root and local
 feature selectors continue to identify their current work; this documentation

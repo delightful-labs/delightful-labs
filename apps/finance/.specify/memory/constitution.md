@@ -9,7 +9,7 @@ Locally available records and locally known permissions determine ordinary finan
 
 ### II. Safe, Explicit TypeScript
 
-The repo-level [type/dependency rules](../../../../docs/engineering/dependencies.md)
+The repo-level [type/dependency rules](../../../../.agents/guidance/dependencies.md)
 are mandatory. Finance has no weaker type-safety or SDK-patching exception.
 
 ### III. Financial Integrity
@@ -23,11 +23,11 @@ An organization is the tenancy boundary; a financial account is a ledger, not an
 ### V. Accessible, Internationalized UI
 
 Finance uses SvelteKit, Svelte 5, DUI and Paraglide. Follow the repo-level
-[accessibility](../../../../docs/engineering/accessibility.md),
-[localization](../../../../docs/engineering/localization.md) and
-[state/Worker ownership](../../../../docs/engineering/state-machines.md) rules.
+[accessibility](../../../../.agents/guidance/accessibility.md),
+[localization](../../../../.agents/guidance/localization.md) and
+[state/Worker ownership](../../../../.agents/guidance/state-machines.md) rules.
 Keep Finance wireframe-like until the owner approves a visual direction.
-Finance-specific catalog conventions remain in [localization.md](../../../../docs/engineering/localization/finance.md).
+Finance-specific catalog conventions remain in [localization.md](../../../../.agents/guidance/localization/finance.md).
 
 ### VI. Provider Secrets and Imports
 
@@ -43,13 +43,13 @@ Keep provider/check-specific data in dedicated related tables when it needs to b
 
 ### VIII. Tested Application Code
 
-The repo-level [testing rules](../../../../docs/engineering/testing.md) are mandatory,
+The repo-level [testing rules](../../../../.agents/guidance/testing.md) are mandatory,
 including native financial/access, offline and browser coverage. Current task-specific
 implementation/testing authorization retains the scope recorded in the conversation.
 
 ### IX. Explicit State and Actor Ownership
 
-The repo-level [state/resource rules](../../../../docs/engineering/state-machines.md)
+The repo-level [state/resource rules](../../../../.agents/guidance/state-machines.md)
 are mandatory. [Finance boundaries](xstate.md) retain bank credentials/drains,
 financial eligibility, staged recovery and routing; they do not redefine generic
 actor, transition, error, observation or shutdown practice.
@@ -65,10 +65,10 @@ sync out of runtime HTTP caching. Workbox and native wrappers remain deferred.
 
 Use the active project feature and keep requirements/checklists aligned. Resolve
 consequential business ambiguity before dependent implementation. Shared
-[scope/approval](../../../../docs/engineering/scope.md),
-[testing](../../../../docs/engineering/testing.md),
-[tooling](../../../../docs/engineering/dependencies.md) and
-[review/release](../../../../docs/engineering/releases.md) rules own the workflow.
+[scope/approval](../../../../.agents/guidance/scope.md),
+[testing](../../../../.agents/guidance/testing.md),
+[tooling](../../../../.agents/guidance/dependencies.md) and
+[review/release](../../../../.agents/guidance/releases.md) rules own the workflow.
 Do not duplicate Jazz audit timestamps with application-created timestamp fields.
 
 ## Governance
