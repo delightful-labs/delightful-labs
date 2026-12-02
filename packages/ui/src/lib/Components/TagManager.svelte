@@ -94,105 +94,108 @@
 	type="search"
 	bind:value={search}
 />
-<fieldset>
-	<legend>{labels.filter}</legend>
-	<label
-		><input
-			type="radio"
-			name={filterGroup}
-			bind:group={filter}
-			value="active"
-		/>{labels.active}</label
-	>
-	<label
-		><input
-			type="radio"
-			name={filterGroup}
-			bind:group={filter}
-			value="archived"
-		/>{labels.archived}</label
-	>
-	<label
-		><input
-			type="radio"
-			name={filterGroup}
-			bind:group={filter}
-			value="all"
-		/>{labels.all}</label
-	>
-</fieldset>
-<Table caption={labels.name}>
-	<thead
-		><tr
-			><th scope="col">{labels.name}</th
-			>{#if headers}{@render headers()}{/if}<th scope="col">{labels.actions}</th
-			></tr
-		></thead
-	>
-	<tbody>
-		{#each visible as row (row.id)}
-			<tr>
-				<th scope="row">{row.name}</th>
-				{#if details}{@render details(row.id)}{/if}
-				<td>
-					{#if !readonly}
-						{#if editing === row.id}
-							<form
-								onsubmit={(event) => {
-									event.preventDefault()
-									onchange({ id: row.id, action: 'rename', name })
-								}}
-							>
-								<InputText
-									label={labels.name}
-									required
-									bind:value={name}
-									{disabled}
-								/>
-								<Button type="submit" {disabled}>{labels.save}</Button>
-								<Button type="button" onclick={() => (editing = undefined)}
-									>{labels.cancel}</Button
+{#if rows.length}
+	<fieldset>
+		<legend>{labels.filter}</legend>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="active"
+			/>{labels.active}</label
+		>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="archived"
+			/>{labels.archived}</label
+		>
+		<label
+			><input
+				type="radio"
+				name={filterGroup}
+				bind:group={filter}
+				value="all"
+			/>{labels.all}</label
+		>
+	</fieldset>
+	<Table caption={labels.name}>
+		<thead
+			><tr
+				><th scope="col">{labels.name}</th
+				>{#if headers}{@render headers()}{/if}<th scope="col"
+					>{labels.actions}</th
+				></tr
+			></thead
+		>
+		<tbody>
+			{#each visible as row (row.id)}
+				<tr>
+					<th scope="row">{row.name}</th>
+					{#if details}{@render details(row.id)}{/if}
+					<td>
+						{#if !readonly}
+							{#if editing === row.id}
+								<form
+									onsubmit={(event) => {
+										event.preventDefault()
+										onchange({ id: row.id, action: 'rename', name })
+									}}
 								>
-							</form>
-						{:else}
+									<InputText
+										label={labels.name}
+										required
+										bind:value={name}
+										{disabled}
+									/>
+									<Button type="submit" {disabled}>{labels.save}</Button>
+									<Button type="button" onclick={() => (editing = undefined)}
+										>{labels.cancel}</Button
+									>
+								</form>
+							{:else}
+								<Button
+									type="button"
+									{disabled}
+									onclick={() => {
+										editing = row.id
+										name = row.name
+									}}>{labels.edit(row.name)}</Button
+								>
+							{/if}
 							<Button
 								type="button"
 								{disabled}
 								onclick={() => {
-									editing = row.id
-									name = row.name
-								}}>{labels.edit(row.name)}</Button
+									removalFocus = row.id
+									onchange({
+										id: row.id,
+										action: row.archived ? 'restore' : 'archive'
+									})
+								}}
+							>
+								{row.archived
+									? labels.restore(row.name)
+									: labels.archive(row.name)}
+							</Button>
+							<Button
+								type="button"
+								disabled={disabled || row.deletable === false}
+								onclick={() => {
+									deleting = row
+									confirmationOpen = true
+								}}>{labels.delete(row.name)}</Button
 							>
 						{/if}
-						<Button
-							type="button"
-							{disabled}
-							onclick={() => {
-								removalFocus = row.id
-								onchange({
-									id: row.id,
-									action: row.archived ? 'restore' : 'archive'
-								})
-							}}
-						>
-							{row.archived
-								? labels.restore(row.name)
-								: labels.archive(row.name)}
-						</Button>
-						<Button
-							type="button"
-							disabled={disabled || row.deletable === false}
-							onclick={() => {
-								deleting = row
-								confirmationOpen = true
-							}}>{labels.delete(row.name)}</Button
-						>
-					{/if}
-				</td>
-			</tr>
-		{/each}
-	</tbody>
-</Table>
+					</td>
+				</tr>
+			{/each}
+		</tbody>
+	</Table>
+{/if}
 <Dialog
 	heading={deleting ? labels.delete(deleting.name) : labels.name}
 	bind:open={confirmationOpen}

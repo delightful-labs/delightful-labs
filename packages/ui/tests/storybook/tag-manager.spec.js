@@ -53,6 +53,21 @@ test('requires a separate confirmation before deleting a global tag', async ({
 		page.getByRole('rowheader', { name: 'Work', exact: true })
 	).toHaveCount(0)
 	await expect(
+		page.getByRole('group', { name: 'Archive status', exact: true })
+	).toBeVisible()
+	await expect(
+		page.getByRole('searchbox', { name: 'Search tags' })
+	).toBeFocused()
+	await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
+	await page.getByRole('button', { name: 'Delete Past', exact: true }).click()
+	await page
+		.getByRole('dialog', { name: 'Delete Past' })
+		.getByRole('button', { name: 'Delete Past', exact: true })
+		.click()
+	await expect(
+		page.getByRole('group', { name: 'Archive status', exact: true })
+	).toHaveCount(0)
+	await expect(
 		page.getByRole('searchbox', { name: 'Search tags' })
 	).toBeFocused()
 })
