@@ -19,6 +19,14 @@ records/locator invariants, and [tasks.md](tasks.md) for work.
 The [Worker contract](contracts/worker.md) defines import outcomes and chapter
 lease/measurement boundaries.
 
+The [parser comparison](parser-comparison.md) completed targeted Chromium,
+Firefox and WebKit Worker probes. Recommend zip.js 2.25.1, saxes 6.0.0 and the
+three pinned HAST utilities in research.md for B1, pending production dependency
+approval. The reference Worker is 163.7 KiB gzip. Prefer these supported primitives
+to patching the observed EPUB.js/Storyteller format gaps; Clipper consequently
+owns the supported EPUB interpretation subset. B1 still needs resource admission,
+fragment rewriting, stable normalization and broader bounded-input qualification.
+
 Support reflowable EPUB 2 and 3. Exact-file repeat imports return the existing
 Document in the current library, preserving its position and annotations.
 Retain original archive bytes alongside prepared chapters. Restore a matching

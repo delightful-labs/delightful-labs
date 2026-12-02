@@ -13,12 +13,15 @@
 - [x] Review library alternatives and current article-specific assumptions.
 - [x] Place feature documents under Clipper specs and select this feature locally.
 - [ ] Confirm remaining compatibility, content and import defaults.
-- [x] Complete ZIP/XML/HTML sanitization dependency recommendation with versions,
-  license, supported Worker APIs and alternatives.
-- [ ] Complete comparative package qualification before adopting the provisional
-  shortlist: assess Storyteller and supported EPUB.js loading against custom EPUB
-  interpretation, plus archive and sanitization alternatives. Record Worker/corpus
-  evidence, bundle/dependency cost and current advisories; no final winner yet.
+- [x] Document a provisional ZIP/XML/HTML shortlist with versions, licenses,
+  documented Worker APIs and alternatives; final selection needs comparison.
+- [x] Complete targeted comparative package qualification: assess Storyteller and
+  supported EPUB.js loading against utility interpretation, archive and sanitizer
+  alternatives. Record three browser Workers, authored fixtures, bundle/module
+  cost and advisories in [parser-comparison.md](parser-comparison.md). Corrected
+  reference checks pass at ac20eca1; broader corpus/memory coverage remains B1/B6.
+- [ ] Obtain production approval for the recommended five exact dependency pins
+  before changing manifests or the canonical lockfile.
 - [ ] Define data relationships, chapter locators, Worker contracts, import
   statecharts, native settlement, cleanup and measurable resource limits.
 - [x] Draft records/relationship invariants and paging-independent locators in

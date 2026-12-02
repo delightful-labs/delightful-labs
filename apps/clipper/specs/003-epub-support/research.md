@@ -1,12 +1,13 @@
 # EPUB integration research
 
 
-Source review on 2026-12-01 identified the following choices. Upstream branch
-sources establish integration concerns, not a qualified package/version selection.
+Source review on 2026-12-01 identified the following choices. The subsequent
+[browser comparison](parser-comparison.md) supplies versioned integration evidence
+and the dependency recommendation below; it does not qualify the production reader.
 
 | Approach | What it provides | Fit for Clipper |
 | --- | --- | --- |
-| EPUB.js | Archive/package reading plus rendering, CFI locations and annotation hooks. BSD 2 Clause license. | Its archive implementation directly calls `window.decodeURIComponent` and `window.URL`; it is not an unchanged Worker importer. Its renderer remains an option if dedicated ebook presentation is selected. |
+| EPUB.js | Archive/package reading plus rendering, CFI locations and annotation hooks. BSD 2 Clause license. | Its default archive implementation calls Window APIs, but the supported custom requester with zip.js and xmldom works in Workers for basic EPUB 2/3. The tested release fails prefixed OPF metadata and does not settle missing navigation; see the measured comparison. Its renderer remains a later option. |
 | Readium TypeScript toolkit | Publication models, locators and browser navigation. BSD style licensing. | A useful renderer/model candidate, but the reviewed web architecture starts from a publication manifest/resources. A local EPUB archive ingestion path still needs design; do not assume the Navigator imports local archives. |
 | foliate-js | Modular EPUB loading, pagination, progress, search and annotation rendering. MIT license. | A credible dedicated reader option. Its EPUB implementation constructs `DOMParser` and accesses DOM interfaces, so it is not directly usable as a browser Worker importer. Its README explicitly describes unstable APIs and no releases. |
 | Existing Clipper reader with ZIP/XML libraries | Reuses current preferences, selection measurement, native highlight rendering, notes and Worker ownership. | Best initial direction if the product wants Clipper-style scrolling. Requires Clipper to interpret the supported EPUB package/navigation subset and prepare chapters; this maintenance cost must be explicit. |
@@ -59,8 +60,8 @@ search. Layout changes must not change these stored text coordinates.
 The user selected the existing reader first and paging later. Prioritize a bounded
 Worker importer and reuse Clipper presentation and annotation behavior. Keep
 EPUB.js, Readium and foliate-js as evaluated alternatives; none is selected as a
-new renderer. The recommended ZIP/XML/HTML stack is below; native browser
-qualification and approval to add dependencies remain outstanding.
+new renderer. The recommended ZIP/XML/HTML stack is below. Its targeted Worker
+comparison passed; production integration and dependency approval remain outstanding.
 
 ## Provisional dependency shortlist
 
@@ -98,9 +99,10 @@ Initial Clipper typography allows a small structural HTML subset and avoids
 publisher stylesheet parsing. CSS preservation would require its own parser and
 URL policy; this recommendation does not silently add custom CSS sanitization.
 
-Alternatives considered: EPUB.js/Foliate would introduce Window/DOM dependencies
-into import; Readium would still need a local archive path; a new Window parser
-would conflict with existing Worker ownership. A hand-written ZIP, XML or HTML
+Alternatives considered: Foliate would introduce Window/DOM dependencies into
+import; EPUB.js's supported custom loading path is Worker-compatible but has
+the observed compatibility failures below. Readium still needs a local archive
+path; a new Window parser conflicts with existing Worker ownership. A hand-written ZIP, XML or HTML
 parser/sanitizer is not recommended. The application must still implement the
 bounded EPUB package/spine/navigation interpretation; these utilities are not a
 complete EPUB library.
@@ -135,8 +137,9 @@ schema/permission design.
 ## Expanded parser comparison
 
 The user's question about package selection prompted this deeper source review.
-No dependency installation is authorized by that question, and no candidate has
-been added to the application. Package count alone is not the decision criterion:
+The subsequent approval authorizes temporary candidate installation and the
+[isolated comparison](parser-comparison.md), not production dependency adoption.
+No candidate has been added to the application. Package count alone is not the decision criterion:
 the EPUB-specific code and transitive dependencies also matter.
 
 ### Archive extraction
@@ -173,9 +176,11 @@ Primary sources: [saxes capabilities and limits](https://github.com/lddubeau/sax
 and [navigation parsing](https://github.com/futurepress/epub.js/blob/master/src/navigation.js).
 
 Storyteller's announcement and retrieved repository README describe different API
-generations. Treat that discrepancy as unresolved version evidence; do not combine
-their APIs into an invented integration. Registry lookup from the local shell
-failed because registry.npmjs.org could not resolve during this review.
+generations. The hosted comparison resolves the installed candidate to
+`@storyteller/epub@1.1.1`, whose MemoryAdapter succeeds on the EPUB 3 probes and
+explicitly rejects EPUB 2. Do not combine APIs from different documentation
+generations. Local registry DNS remains unavailable; hosted npm supplies the
+exact installation evidence.
 
 ### HTML preparation
 
@@ -192,18 +197,32 @@ and [DOMPurify's DOM requirements](https://github.com/cure53/DOMPurify/blob/main
 The old standalone sanitize-html repository is archived because the project moved
 to a monorepo; that is not evidence that maintenance stopped.
 
-## Package decision still required
+## Recommended packages after comparison
 
-Before asking to install a final stack, qualify one full-parser route against the
-five-package fallback. Compare EPUB 2 NCX and EPUB 3 navigation, nested resource
-paths/fragments, metadata namespaces, cancellation, actual expansion bounds, and
-sanitized HTML/text consistency. Build using Clipper's Vite Worker configuration;
-record exact package versions, compressed output sizes, dependency graph, corpus
-results and current advisories. A maintainer benchmark or npm download count alone
-does not establish the choice.
+Recommend the five exact pins in the shortlist for B1: zip.js 2.25.1, saxes 6.0.0,
+hast-util-from-html 2.1.0, hast-util-sanitize 5.0.2 and hast-util-to-html 9.0.7.
+The [measured comparison](parser-comparison.md) records all eleven candidates,
+three native browser Worker engines, bundle/module costs, registry advisories,
+negative outcomes and the corrected rejecting reference checks. This replaces
+the initial assumption that documentation alone established the selection.
 
-Current confidence: zip.js and the HAST utilities have a reasonable documented
-fit; saxes is reasonable only if Clipper truly needs to interpret EPUB itself.
-Prefer a supported full EPUB parser if qualification shows it reduces custom code
-while meeting both format versions, Worker placement and resource bounds. No final
-winner is established by the research so far.
+Neither tested full parser covers the selected EPUB 2/3/namespace behavior
+unchanged: Storyteller's browser reader rejects EPUB 2; EPUB.js's supported custom
+loader works in Workers but fails prefixed OPF and does not settle missing nav.
+Do not introduce patches or ad hoc prefix replacement. This makes Clipper-owned
+interpretation of the supported OPF/spine/NCX/nav subset an explicit maintenance
+cost, with upstream parser reevaluation appropriate when those gaps close.
+
+zip.js wins here on its supported Blob/indexed entry/cancellable sink boundary,
+despite fflate's substantially smaller bundle. HAST wins on a shared final tree
+for HTML, stored text and fragment evidence, despite sanitize-html's smaller
+bundle. saxes supplies namespace identity with the smallest tested XML primitive.
+The combined research Worker is 163.7 KiB gzip, with 29 included package names;
+these are measured adapter costs, not a promised production bundle budget.
+
+The corrected HAST schema and body selection passed all reference checks. B1 must
+still implement archive-local resource admission, fragment-ID rewriting, bounded
+XML/HTML handling and stable text normalization. The tiny authored corpus does
+not replace representative books, memory/large-input measurements, archive abuse
+coverage or complete import/read/annotation qualification. No production package
+has been added; approval is required before editing manifests or the lockfile.
