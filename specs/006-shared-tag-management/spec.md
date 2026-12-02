@@ -199,6 +199,9 @@ separate UUID. Reading native membership tombstones prevents resurrection. This
 keeps assigning a newly created Work tag from overwriting a retained assignment
 whose Work tag was renamed Travel. Native regression cases cover reuse after
 rename, archive and deletion, including subsequent unassignment/reassignment.
+Finance admits a new assignment to the active namesake even when an archived
+record has the same comparison key. Editing an existing transaction instead
+retains its original archived tag ID; name reuse never moves that history.
 
 Each app checks collisions in its existing ownership namespace. Local mergeable
 transactions do not establish global uniqueness across disconnected replicas;

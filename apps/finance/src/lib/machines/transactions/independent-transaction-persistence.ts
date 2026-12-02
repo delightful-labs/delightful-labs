@@ -70,6 +70,13 @@ function hasArchivedSelection(
 	return names.some(
 		(name) =>
 			!retainedNames.has(normalizedName(name)) &&
+			!tags.some(
+				(tag) =>
+					tag.organizationId === values.organizationId &&
+					tag.kind === values.kind &&
+					!tag.archivedAt &&
+					normalizedName(tag.name) === normalizedName(name)
+			) &&
 			tags.some(
 				(tag) =>
 					tag.organizationId === values.organizationId &&
