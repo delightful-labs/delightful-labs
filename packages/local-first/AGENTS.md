@@ -1,7 +1,6 @@
 # Local First project guidance
 
-Read the [workspace entry](../../AGENTS.md) and shared guides first. The stricter
-common engineering/review requirements apply. Follow the local
+Read the [workspace entry](../../AGENTS.md) and shared guides first. Follow the local
 [constitution](.specify/memory/constitution.md), active feature selector and
 public contracts; no consumer constitution or domain schema becomes library policy.
 
@@ -20,6 +19,4 @@ public contracts; no consumer constitution or domain schema becomes library poli
   [composition](.specify/memory/components.md) and [CSS](.specify/memory/css.md)
   details supplement the shared guides. Paraglide compositions expose supported
   contracts; consumers do not reach into private catalogs.
-- Use Oxfmt/Oxlint and the scoped package/consumer/native/browser commands. The
-  constitution's implementation-review and commit/publish approvals remain in
-  effect; the stricter shared baseline now applies to all workspace projects.
+- Use Oxfmt/Oxlint and the scoped package/consumer/native/browser commands.

@@ -1,12 +1,7 @@
 # Testing and review
 
-The stricter imported review/test rules apply to every project by the user's
-2026-11-11 instruction. Identify affected tests while implementing. Do not add
-or run implementation tests until the user has reviewed and approved the
-implementation they cover. Current task-specific authorization persists within
-its actual scope; record explicit authorization rather than inventing a permanent
-exception. A general feature request does not authorize new catalogs or wording.
-See [scope and approvals](scope.md).
+Follow [scope and approvals](scope.md) before adding or running implementation
+tests. Identify affected tests while implementing.
 
 Work one focused task at a time. Keep review batches small (normally 4–6 related
 implementation files), and change at most one route/component per review cycle
@@ -28,18 +23,48 @@ a scenario. Screenshot/source-artifact comparisons can verify a documented
 compatibility boundary without replacing behavior tests. Do not mirror production
 implementation in an expected model or fixture.
 
-State-machine tests use independent behavioral oracles and real actor/adapters.
-Preserve typed initialization/observation inputs, scope/generation correlation,
-rejection before effects, cancellation/drain/rollback and uncertain outcomes.
-Use the project's pinned generated-testing tooling and bounds/seeds/coverage;
-retain shrunk replay artifacts and native browser/Jazz/worker coverage. A
-scheduler proves only its instrumented interleavings, not all platform races.
+State-machine tests preserve typed initialization/observation inputs,
+scope/generation correlation, rejection before effects, cancellation/drain/rollback
+and uncertain outcomes. See [generated testing](#generated-state-machine-testing)
+for shared model, coverage and replay requirements.
 
 Local-first changes need full browser-process restart with app/auth/Jazz endpoints
 unreachable, retained local edits through another restart, and reconciliation.
 Also test a connection that opens without answering, partial replicas and later
 permission rejection. Existing/restored identities and expired credentials are
 separate cases; a warm tab or fresh empty identity is insufficient.
+
+## Generated state-machine testing
+
+The v6 migration records share the following testing contract. These exact beta
+versions qualify those records; manifests and the lockfile own installed versions,
+and upgrades require review of the installed APIs.
+
+Use the published `@xstate/test@2.0.0-beta.0` with its required peer
+`fast-check@4.10.2` for generated machine coverage. These are experimental APIs;
+keep exact versions and review changes on upgrade. Zod and Effect are optional,
+not prerequisites. See the [model-based testing guide](https://stately.ai/docs/xstate/v6/model-based-testing)
+and the README shipped with the installed test package.
+
+Prefer `propertyTest` for varied command sequences and shrinking, and `testPaths`
+for bounded reachable paths. Use an independent product contract with a real actor
+or adapter as `sut`; compare observed behavior through `read` and `projectModel`.
+Do not implement the SUT by copying the expected model snapshot. Declare generators
+explicitly for type-only event schemas. Keep bounds, seeds and coverage thresholds
+visible, and distinguish generated coverage from exhaustive proof. Shortest paths
+omit ignored/self-loop commands; exercise rejection and duplicates in generated
+sequences and targeted regressions.
+
+For asynchronous actors use executed mode with generated outcomes where appropriate.
+Scheduler exploration covers only work instrumented through that scheduler; it does
+not prove all browser, worker, Jazz or native interleavings. Preserve integration
+coverage for actual cleanup, cancellation, persistence and realm boundaries.
+
+Use the library failure store (`failures` with a stable key) to retain shrunk traces,
+ignore `.xstate-test/` in source control, and upload it on CI failure once campaigns
+are enabled. Promote meaningful fixed failures into tracked regression fixtures
+using `replayTest` with `expect: 'pass'`; the automatic store removes fixed failures.
+Do not build another custom sequence runner or patch XState/test declarations.
 
 ## Isolated environments
 

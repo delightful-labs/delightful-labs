@@ -89,10 +89,8 @@ editor-wide settings. The repository formatter configuration remains authoritati
 
 ## Pull requests and dependencies
 
-Use Conventional Commits titles: `type(scope): description`, with optional scope and `!` for a
-breaking change. The PR-title workflow checks the event payload without interpolating PR text
-into shell commands. The PR template captures behavior, ownership, validation, and test approval.
-It does not replace the user review required before implementation tests are added or run.
+Follow the workspace [PR and review rules](../../../../.agents/guidance/releases.md).
+The package PR template captures behavior, ownership, validation and test approval.
 
 Dependabot checks npm/pnpm dependencies and GitHub Actions weekly. Storybook updates are grouped;
 minor/patch Svelte toolchain and development-tool updates are grouped separately. Other major

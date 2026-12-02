@@ -46,6 +46,9 @@ locates retained records. Dated records do not override current shared guidance.
 - Keep requirements, plans, research, designs, reviews and verification evidence
   under the owning feature's `specs/<feature>/`. Update an existing record before
   adding another. Keep historical evidence clearly marked as historical.
+- Link to shared rules and completion records instead of copying them into local
+  guides or specs. Retain local requirements, qualification results and short
+  historical warnings beside the records they qualify.
 - Do not commit scratchpads, session summaries, ad hoc progress reports or
   standalone planning files. Use the conversation or temporary files for scratch
   work; retain only durable decisions and evidence in the owning spec.
@@ -76,10 +79,8 @@ the website; scoped commands are in [README.md](README.md). Use supported worksp
 exports and run `pnpm monorepo:check-links` after installation. CI selection is
 conservative for root, unknown or shared dependency changes.
 
-Start development servers on 0.0.0.0, announce localhost and LAN URLs when
-available, use distinct available ports and preserve unidentified listeners/user
-data. User-facing servers use a named tmux window; disposable test fixtures keep
-their explicit origins. Isolate generated files and node_modules from user servers.
+Follow the shared [server and environment rules](.agents/guidance/testing.md#isolated-environments)
+for development servers and disposable test fixtures.
 
 Root `.specify/feature.json` selects migration work. Shared Spec Kit skills,
 templates and helpers have one root owner. Run them from the target project or

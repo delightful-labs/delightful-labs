@@ -4,15 +4,11 @@ A Svelte 5 component library undergoing an API and styling migration. See [break
 
 ## Pull request titles
 
-Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for pull request titles: `<type>[optional scope][!]: <description>`.
-
-Examples: `feat(details): animate opening and closing`, `fix: restore keyboard focus`, and `docs: clarify setup`. Use `!` for a breaking change and explain the change in the PR description. Choose a title that describes the complete change being merged.
-
-The `Conventional PR title` GitHub Actions check validates titles when a PR is opened, edited, reopened, updated with commits, or marked ready for review. The `Conventional PR titles` repository ruleset requires this check before merging into `main`.
+Follow the workspace [PR title and review rules](../../.agents/guidance/releases.md).
 
 ## Development
 
-Use Node.js 22.17+ on the 22.x line, or Node.js 24+, and pnpm 10.22.0.
+Use the workspace [toolchain](../../.agents/guidance/dependencies.md).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,7 +17,7 @@ pnpm dev
 
 `pnpm build` builds the development app and the library. `pnpm package` generates `dist`, including declarations, and validates package metadata with publint. `pnpm check` runs static Svelte and TypeScript checks. `pnpm lint` checks formatting and ESLint; format only the files you change with `pnpm exec prettier --write <files>`.
 
-Tests require implementation review and approval before they are added or run. After approval, use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
+Follow the shared [testing and approval rules](../../.agents/guidance/testing.md). Use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
 
 Source imports use `#lib` and `#lib/*`, declared in `package.json`. Public package imports remain `delightful-ui` and `delightful-ui/theme.css`.
 
