@@ -51,8 +51,8 @@ jobs:
             return { start, end, text: text.slice(start, end) }
           }
           const blocks = (value) => {
-            const matches = [...value.matchAll(/^  \S.*:\n/gmu)]
-            return new Map(matches.map((match, index) => [match[0], value.slice(match.index, matches[index + 1]?.index ?? value.length)]))
+            const matches = [...value.matchAll(/^  (\S.*?):(?:[ \t].*)?\n/gmu)]
+            return new Map(matches.map((match, index) => [match[1].replace(/^'|'$/gu, ''), value.slice(match.index, matches[index + 1]?.index ?? value.length)]))
           }
           let merged = baseline
           for (const name of ['importers', 'packages', 'snapshots']) {
@@ -60,7 +60,7 @@ jobs:
             const oldBlocks = blocks(oldSection.text)
             const newBlocks = blocks(section(generated, name).text)
             if (name === 'importers') {
-              const key = '  packages/epub:\n'
+              const key = 'packages/epub'
               if (!oldBlocks.has(key) || !newBlocks.has(key)) throw new Error('Missing EPUB importer')
               const updated = oldSection.text.replace(oldBlocks.get(key), newBlocks.get(key))
               merged = merged.slice(0, oldSection.start) + updated + merged.slice(oldSection.end)
