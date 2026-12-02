@@ -13,15 +13,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    name: Select affected projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      clipper: ${{ steps.selection.outputs.clipper }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - id: selection
+        run: node scripts/monorepo/ci.mjs
+
   package:
     name: EPUB package and Worker
-    if: ${{ github.head_ref == 'plan/clipper-epub' }}
+    needs: plan
+    if: ${{ always() && (needs.plan.result != 'success' || needs.plan.outputs.clipper == 'true') }}
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
       options: --init --shm-size=1g
     timeout-minutes: 10
     steps:
+      - name: Require successful check selection
+        if: ${{ needs.plan.result != 'success' }}
+        run: exit 1
       - name: Match browser home ownership
         run: chown "$(id -u):$(id -g)" "$HOME"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

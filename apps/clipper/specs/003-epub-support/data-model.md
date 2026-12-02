@@ -4,6 +4,56 @@ Proposed implementation of [spec.md](spec.md). Native schema generation and
 browser/Jazz qualification remain implementation work. User-selected behavior
 is authoritative; these records describe the proposed storage design.
 
+## B2 implementation review
+
+The next batch is native storage and its library projection, before any file-picker
+copy or book route. Add an optional named `epub` relationship to `libraryDocuments`,
+retaining the existing Article `attachment`. Admission and native permissions allow
+at most one of the two. Pending article Documents may still have neither. Add the
+native `readingProgress` default of 0 qualified by B0; immutable import ensures
+must omit progress, resume, status, favorite and Trash entirely.
+
+Use three new domain tables and the existing `assets`/`storageOperations`:
+
+| Table | Proposed fields and named relationships |
+| --- | --- |
+| `epubs` | Library, storage operation, original archive Asset, archive SHA-256/length, package metadata, preparation version and bounded navigation JSON. |
+| `epubChapters` | Library and EPUB relationships, normalized archive path, spine index/linear flag, prepared HTML/text/hash, preparation version and bounded fragment map. |
+| `epubResources` | Library, EPUB and Asset relationships, normalized archive path, admitted raster media type and byte length. |
+
+Reuse the package's canonical contracts for the stored publication/preparation
+facts. Keep native IDs and permissions in Clipper. The full original file is a
+separate immutable Asset; extracted resource Assets contain only their own bytes.
+Document, book, chapter and resource identities are library-scoped and derived
+from the original archive digest plus the relevant normalized path. Original
+archive identity never includes a rendering preference or page number.
+
+First qualify one atomic native transaction containing a complete prepared book,
+its original bytes/assets, immutable content records and final Document linkage.
+This is the simplest candidate; its payload and local settlement are unqualified.
+Do not add chunked staging, cleanup permissions or an import journal preemptively.
+If this fails at the selected budgets, record the actual native limit and review
+the smallest staging alternative before production adoption. Qualify concurrent
+identical creation against the actual immutable-table permissions as well as B0's
+mutable Document initialization policy.
+
+The existing DLF transaction owner remains responsible for
+admission → open → selected immutable writes → commit → local settlement → receipt.
+Before commit, cancellation/scope replacement selects rollback. After commit,
+withdraw delivery/navigation and drain the actual receipt; uncertainty retains
+the issued transaction's custody and original operation identity. The parser never
+owns native writes. A known local failure cannot be reported as a successful
+import, and a missing local relationship cannot authorize replacement content.
+
+Update generated schema/permissions/migration artifacts and affected public
+Document/library projections together. Existing article commands retain Article
+eligibility. Qualify same-library relationships, foreign-account refusal, mutually
+exclusive attachments, complete-book byte round trips, rollback/settlement and
+immutable-only repeat creation. Run existing article record/permission coverage.
+B2 does not change product copy, reading coordinates or annotation eligibility;
+those remain their subsequent focused batches. This section is the concrete next
+review scope, not a claim that B2 or its native limits have been qualified.
+
 ## Records and relationships
 
 | Record | Stored facts | Invariants |

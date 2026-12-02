@@ -22,6 +22,7 @@
 		"check:shared-exports": "pnpm --filter @delightful-clipper/web exec node --experimental-strip-types tooling/check-shared-exports.ts",
 		"test:unit": "pnpm --filter @delightful-clipper/web build:parser-worker:dev && vitest run && pnpm test:components",
 		"test:components": "vitest run --config apps/web/vitest.components.config.ts",
+		"test:epub-package": "pnpm --filter delightful-epub verify && pnpm --workspace-root build:libraries && pnpm --filter @delightful-clipper/web prepare && pnpm --filter @delightful-clipper/web exec tsc --project ../../tests/epub-package-browser/tsconfig.json && node tests/epub-package-browser/run.mjs",
 		"test:epub-convergence": "pnpm --filter @delightful-clipper/web exec tsc --project tsconfig.epub-proof.json && vitest run --config apps/web/vitest.epub.config.ts",
 		"test:e2e": "node tooling/test-browser.mjs",
 		"dev:agent": "pnpm --filter @delightful-clipper/web dev:agent",

@@ -29,7 +29,7 @@ const { ZipWriter, Uint8ArrayWriter, Uint8ArrayReader } = await import(
 )
 const root = await mkdtemp(join(tmpdir(), 'clipper-epub-package-'))
 const artifacts = join(source, '../../test-results/epub-package-browser')
-const report = { sources: [], packed: false, browsers: {} }
+const report = { sources: [], packed: false, browsers: {}, network: {} }
 const emit = (kind, value) => console.info(`EPUB_PACKAGE ${kind} ${JSON.stringify(value)}`)
 const run = promisify(execFile)
 let server
@@ -191,7 +191,7 @@ try {
 			const page = await browser.newPage()
 			const network = []
 			page.on('request', (request) => {
-				if (!request.url().startsWith(`http://127.0.0.1:${address.port}/`))
+				if (new URL(request.url()).origin !== `http://127.0.0.1:${address.port}`)
 					network.push(request.url())
 			})
 			await page.goto(`http://127.0.0.1:${address.port}/`)
@@ -256,13 +256,12 @@ try {
 					emit('result', evidence)
 				}
 			}
+			report.network[browserName] = network
 			assert.deepEqual(network, [], 'Parser must not fetch external resources')
 		} finally {
 			await browser.close()
 		}
 	}
-	await mkdir(artifacts, { recursive: true })
-	await writeFile(join(artifacts, 'report.json'), JSON.stringify(report, null, 2))
 	assert.deepEqual(failures, [], 'EPUB package/browser qualification failures')
 	emit('complete', {
 		passed: true,
@@ -270,6 +269,8 @@ try {
 		browsers: Object.keys(report.browsers)
 	})
 } finally {
+	await mkdir(artifacts, { recursive: true })
+	await writeFile(join(artifacts, 'report.json'), JSON.stringify(report, null, 2))
 	if (server) await new Promise((resolve) => server.close(resolve))
 	await rm(root, { recursive: true, force: true })
 }
