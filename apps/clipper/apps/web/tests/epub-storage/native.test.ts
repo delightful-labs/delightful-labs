@@ -67,7 +67,11 @@ for (const name of ['epubjs-alice', 'idpf-moby-dick', 'idpf-childrens-literature
 		expect(documentRecord(row, libraryId)).toMatchObject({
 			readingProgress: 0,
 			attachment: null,
-			epub: { archiveHash: draft.archiveHash, metadata: draft.prepared.publication.metadata }
+			epub: {
+				archiveHash: draft.archiveHash,
+				metadata: draft.prepared.publication.metadata,
+				spine: draft.prepared.publication.chapters
+			}
 		})
 		expect(await db.all(app.documentCaptures.where({ documentId: draft.documentId }))).toEqual([])
 		let rows: import('../../src/lib/contracts/articles.js').LibraryArticle[] = []
