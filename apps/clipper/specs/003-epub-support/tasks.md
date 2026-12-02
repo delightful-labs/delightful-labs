@@ -22,8 +22,10 @@
   reference checks pass at ac20eca1; broader corpus/memory coverage remains B1/B6.
 - [x] Review current release/default-branch activity for full engines and the
   proposed primitives; record the user's maintenance priority and EPUB.js preference.
-- [ ] Assess supported EPUB.js integration and upstream fix/release cost against
-  Readium and the custom-engine fallback before finalizing package internals.
+- [x] Recommend a thin EPUB.js integration for the first release given the user's
+  priority of getting the app working without exhaustive edge-case compatibility.
+- [ ] Prove EPUB.js in a focused real-book import/read/highlight/note slice with
+  bounded failure and offline reopening before expanding parser compatibility.
 - [ ] Obtain production approval for the resulting dependency selection before
   changing manifests or the canonical lockfile.
 - [x] Separate the reusable EPUB engine from Clipper in the plan and
@@ -59,7 +61,7 @@ Tests follow the repository's implementation review gate.
 | --- | --- | --- |
 | B0 | Native offline convergence design proof | Show supported identity/bootstrap behavior for concurrent imports and intervening edits before committing to schema or parser integration. Implementation review precedes running the proof. |
 | B1a | EPUB workspace package and public contract | `packages/epub` (`delightful-epub`), independent build/exports, limits/preparation DTOs, packed Worker consumer and package/Clipper CI routing. Dependency approval precedes package edits. |
-| B1b | Bounded parsing and chapter preparation | Package-owned EPUB 2/3 interpretation, archive/resource safety, versioned HTML/text/fragment preparation, corpus and cancellation/release qualification. Clipper provides its preparation profile. |
+| B1b | EPUB.js integration and chapter preparation | Supported engine calls, bounded archive/resource access, versioned HTML/text/fragment preparation and focused EPUB 2/3 fixtures. Delegate format interpretation; qualify cancellation/release. Clipper provides its preparation profile. |
 | B1c | Clipper parser integration | An owned parser child consumes the public package and maps bounded results/errors to Clipper's operation/generation contract, without native persistence in the package. |
 | B2 | Native book records and library projection | Schema, generated artifacts, permissions, prepared-content storage and article/book read projection. Verify payload limits and cancellation/settlement. |
 | B3 | Import owner and exact-file match | Worker protocol, library-owned import chart, duplicate lookup, Trash restore and original archive storage. |

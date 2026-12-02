@@ -279,3 +279,21 @@ fixes are included in npm 0.3.93. Compare that adoption/support cost with Readiu
 and with owning an EPUB engine before implementation. The separate workspace
 package can encapsulate a third-party engine; it does not require reimplementing
 EPUB interpretation. The five-utility fallback needs the same maintenance review.
+
+## First-release recommendation after effort/scope review
+
+The user clarified that getting the app running with ordinary books takes
+priority over exhaustive compatibility edge cases. Recommend EPUB.js for the
+first-release vertical slice, inside the thin workspace package. We have evidence
+that its supported custom requester reads basic EPUB 2/3 in real Workers. The
+two authored failure probes justify bounded refusal and documented limitations;
+they do not establish that replacing the engine has a better cost/benefit ratio.
+The prevalence of the namespace case in actual books has not been measured.
+
+Keep basic ingestion safety and the existing Clipper reader/annotation/storage
+work. Do not start a fork, add parser patches or implement replacement OPF/NCX/nav
+interpretation to satisfy a synthetic edge case before the core app works. A
+small real-book vertical slice establishes practical fit. Only reconsider the
+engine if actual books block a core requirement and the smaller supported route
+cannot meet it. Production dependency approval still precedes installation; sparse
+release cadence is an explicit tradeoff, not a claim of regular package updates.

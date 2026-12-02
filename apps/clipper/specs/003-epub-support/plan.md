@@ -22,13 +22,48 @@ lease/measurement boundaries.
 The [parser comparison](parser-comparison.md) completed targeted Chromium,
 Firefox and WebKit Worker probes. The five-utility reference Worker is 163.7 KiB
 gzip; that functional result does not settle the engine/dependency decision.
-The user now prioritizes regular maintenance and prefers EPUB.js as the leading
-reuse candidate. The [maintenance review](research.md#maintenance-review--2026-12-02)
-records its sparse published releases and the alternatives' activity. Assess a
-supported EPUB.js integration, the cost/release path for its observed fixes and
-the alternatives before committing to a custom engine. A separate EPUB package
-can encapsulate either implementation. B1 still needs resource admission,
+The user prioritizes getting the app working with ordinary books, while retaining
+maintenance as a selection concern. Recommend EPUB.js behind a thin workspace
+integration for the first release, pending dependency approval and a small real-book
+vertical slice. The [maintenance review](research.md#maintenance-review--2026-12-02)
+records its sparse published releases. Accept documented unsupported inputs before
+funding a replacement parser; the observed namespace/missing-nav probes do not
+establish that owning EPUB interpretation is worth the effort. B1 still needs resource admission,
 fragment rewriting, stable normalization and broader bounded-input qualification.
+
+### First-release implementation recommendation
+
+Use EPUB.js's supported `Book`/custom-requester path already demonstrated with
+basic EPUB 2/3 in three browser Workers. Keep the existing Clipper reader and add
+no EPUB.js renderer or pagination in this milestone. The small `packages/epub`
+integration centralizes admitted archive reads, the engine calls and prepared
+chapter output; EPUB.js performs OPF/spine/navigation interpretation. It is not a
+new ebook framework or a mirror of the entire EPUB.js API.
+
+Prove one complete import/read/highlight/note path with a small set of actual EPUB
+2/3 books, chapter links and ordinary embedded images, including cold offline
+reopening. Preserve the already-selected duplicate/Trash/sync requirements in the
+subsequent Clipper integration batches. Do not expand compatibility research until
+those core app paths work.
+
+Document the observed prefixed-OPF limitation and refuse affected files cleanly
+for the first release. Its frequency in real books is not established by one
+authored probe. Use the existing bounded job/cancellation lifetime to end a parser
+that stalls on malformed input; no infinite import indicator or automatic replay.
+Do not add prefix-rewriting hacks, a fork or dependency patches by default.
+
+Retain script/URL sanitization, safe resource paths, bounded expansion and safe
+failure as baseline ingestion requirements. Less focus on compatibility edge
+cases does not authorize executing book content or unbounded decompression.
+Before shipping, establish that the used dependency paths have an acceptable
+security/advisory disposition; do not infer that every nested xmldom advisory is
+reachable when the qualified requester supplies its own current XML DOM.
+
+Revisit a narrow upstream fix, a better-supported engine or custom interpretation
+only when representative/user books demonstrate a blocking core requirement and
+a smaller supported integration cannot meet it. Compare the concrete support
+cost then. A quiet release history alone does not establish that maintaining a
+replacement is less work. The broader corpus remains later qualification work.
 
 Support reflowable EPUB 2 and 3. Exact-file repeat imports return the existing
 Document in the current library, preserving its position and annotations.
@@ -47,14 +82,14 @@ from Clipper's import, storage and reader domain. The existing `packages/*` glob
 already admits this location; package commands and explicit CI/consumer routing
 remain B1a work.
 
-The package owns bounded archive access, EPUB 2/3 metadata/spine/navigation,
+The package integrates EPUB.js's EPUB 2/3 metadata/spine/navigation and owns bounded archive access,
 resource/path resolution, sanitized chapter preparation and versioned text/fragment
 evidence. Clipper supplies its preparation profile and invokes the package in an
 owned parser Worker. The engine does not create Workers, use Window DOM APIs or
 depend on Svelte/Jazz/DLF. Clipper owns identities, native persistence, import
 settlement, UI, progress and annotations; the engine emits no native record IDs.
 
-Put the recommended parser dependencies and reusable compatibility corpus in the
+Put the selected engine/preparation dependencies and a focused compatibility corpus in the
 new package when implementation is approved. Consume its public built/packed ESM
 exports from Clipper. Keep the API focused on opening/inspecting a publication,
 preparing chapters, reading admitted resources and releasing the archive lifetime.

@@ -6,6 +6,13 @@ engine rather than embed a replacement for third-party EPUB parsing in Clipper.
 Start private to this monorepo; publication is a separate decision. This contract
 does not create a package, install dependencies or approve implementation tests.
 
+For the first release, recommend a thin EPUB.js integration in this package.
+Delegate EPUB interpretation to the engine through its supported API, using the
+already-demonstrated custom requester. Centralize preparation and archive/resource
+admission here without recreating OPF, spine or navigation parsers. The package's
+responsibility for the returned contract does not imply ownership of a replacement
+engine. Keep the initial surface to Clipper's actual integration needs.
+
 ## Responsibilities
 
 | Package owns | Clipper owns |
@@ -57,9 +64,10 @@ identity and annotation coordinates cannot silently change on a package upgrade.
 
 ## Integration and qualification
 
-Engine dependencies belong to this package, pending the maintenance/reuse review
-and production dependency approval. EPUB.js is the user's preferred reuse
-candidate; the package boundary does not require a custom format parser.
+Engine dependencies belong to this package, pending production dependency
+approval. EPUB.js is recommended for the first-release vertical slice; its
+release/advisory limitations remain explicit. A focused real-book slice precedes
+any investment in replacement parsing or broader compatibility infrastructure.
 Clipper depends on the supported workspace package export;
 it does not import the engine's underlying utilities directly for EPUB handling. UI/DLF retain their
 existing responsibilities. Format-specific compatibility fixes and regression
