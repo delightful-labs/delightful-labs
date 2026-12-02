@@ -26,7 +26,7 @@
   priority of getting the app working without exhaustive edge-case compatibility.
 - [ ] Prove EPUB.js in a focused real-book import/read/highlight/note slice with
   bounded failure and offline reopening before expanding parser compatibility.
-- [ ] Obtain production approval for the resulting dependency selection before
+- [x] Obtain production approval for the resulting dependency selection before
   changing manifests or the canonical lockfile.
 - [x] Separate the reusable EPUB engine from Clipper in the plan and
   [package contract](contracts/package.md), following the 2026-12-02 direction.

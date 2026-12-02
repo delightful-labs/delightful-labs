@@ -88,15 +88,24 @@ export function createEpubEngine(file: Blob, limits: EpubLimits) {
 		async acquire(signal: AbortSignal) {
 			if (file.size === 0) throw epubFailure('invalidBook')
 			if (file.size > limits.archiveBytes) throw epubFailure('limitExceeded')
-			reader = new ZipReader(new BlobReader(file))
-			let count = 0
-			for await (const entry of reader.getEntriesGenerator()) {
-				signal.throwIfAborted()
-				if (++count > limits.entries) throw epubFailure('limitExceeded')
-				if (entry.directory) continue
-				const admitted = archivePathSchema.safeParse(entry.filename)
-				if (!admitted.success || entries.has(entry.filename)) throw epubFailure('unsafePath')
-				entries.set(entry.filename, entry)
+			const archive = new ZipReader(new BlobReader(file))
+			reader = archive
+			const enumeration = (async () => {
+				let count = 0
+				for await (const entry of archive.getEntriesGenerator()) {
+					signal.throwIfAborted()
+					if (++count > limits.entries) throw epubFailure('limitExceeded')
+					if (entry.directory) continue
+					const admitted = archivePathSchema.safeParse(entry.filename)
+					if (!admitted.success || entries.has(entry.filename)) throw epubFailure('unsafePath')
+					entries.set(entry.filename, entry)
+				}
+			})()
+			active.add(enumeration)
+			try {
+				await enumeration
+			} finally {
+				active.delete(enumeration)
 			}
 			const mime = decodeXml(await read('mimetype', 256, signal)).trim()
 			if (mime !== 'application/epub+zip') throw epubFailure('invalidBook')

@@ -54,8 +54,17 @@ export async function prepareChapter(
 	if (!html || html.type !== 'element') throw epubFailure('invalidBook')
 	const body = html.children.find((n) => n.type === 'element' && n.tagName === 'body')
 	if (!body || body.type !== 'element') throw epubFailure('invalidBook')
+	const inherited = {
+		lang: body.properties.lang ?? html.properties.lang,
+		dir: body.properties.dir ?? html.properties.dir
+	}
 	const tree = sanitize(
-		{ type: 'root', children: body.children },
+		{
+			type: 'root',
+			children: [
+				{ type: 'element', tagName: 'div', properties: inherited, children: body.children }
+			]
+		},
 		{
 			tagNames: [
 				'a',

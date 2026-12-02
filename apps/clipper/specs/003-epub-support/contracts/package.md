@@ -3,8 +3,7 @@
 Design contract for a new `packages/epub` workspace package, provisionally named
 `delightful-epub`. The user's 2026-12-02 direction is to isolate the reusable EPUB
 engine rather than embed a replacement for third-party EPUB parsing in Clipper.
-Start private to this monorepo; publication is a separate decision. This contract
-does not create a package, install dependencies or approve implementation tests.
+Start private to this monorepo; publication is a separate decision. The implementation and dependency authorization for B1 are recorded below.
 
 For the first release, recommend a thin EPUB.js integration in this package.
 Delegate EPUB interpretation to the engine through its supported API, using the
@@ -57,27 +56,36 @@ not a storage settlement receipt. The driver binds EPUB.js's non-abortable openi
 observation to the operation signal while its archive requests use native abort.
 Host operation/generation correlation remains outside the package.
 
-### First implementation batch
+### Implementation checkpoint
 
-`packages/epub` now has a private ESM build, declaration exports, strict Zod
-contracts for limits/publication/prepared chapters, internal archive-reference
-validation and classified failures. It depends only on the workspace's existing
-Zod version at this checkpoint. No EPUB.js parsing or Clipper import UI is claimed
-by this foundation batch; the additional runtime dependencies await the explicit
-production approval requested in the conversation.
+`packages/epub` is a private ESM package with declaration exports. Its public
+`epubPreparationMachine` accepts a Blob and optional bounded limits and returns
+one typed prepared/failed outcome after release. The implementation uses approved
+EPUB.js 0.3.93, zip.js 2.25.1, xmldom 0.9.12 and HAST dependencies. Clipper's
+one-operation parser Worker is the first consumer. No EPUB.js renderer, native
+storage or account identity is included in the package.
 
-Local qualification: independent format/lint/type/build checks passed; a temporary
-consumer installed the actual packed tarball offline, compiled against its public
-declarations and loaded its ESM exports. The committed consumer fixture checks the
-built public surface. All 17 monorepo CI/deployment-routing tests passed, including
-the new EPUB-to-Clipper scope. Frozen offline installation preserves every existing
-lockfile snapshot; only the new importer is added. Shared-library builds and
-workspace link checks passed (Paraglide emitted a CDN-fetch warning in the sandbox).
+`structural-1` is the initial fixed preparation profile: semantic body markup,
+no publisher CSS/fonts, SVG/MathML, forms or executable content; PNG/JPEG/GIF/WebP
+resources are emitted as admitted byte payloads, with no live source URLs in HTML.
+Generated `data-epub-*` attributes identify chapter/resource targets. Source data
+attributes are removed before generated ones are admitted. Fragment IDs receive
+an `epub-` prefix. Chapter text follows the current Clipper reader's UTF-16 block
+newline projection; every chapter carries its SHA-256 text hash. No normalization
+upgrade may silently replace stored prepared content under existing annotations.
 
-Root `epub:check`, `epub:build` and `epub:verify` commands expose the package;
-Clipper's normal verification also checks it. The actual EPUB engine, preparation
-chart, browser Worker consumer and complete application flow remain subsequent
-implementation work. This is not completion of B1 or of EPUB support.
+The foundation's local format/lint/type/build, packed export consumer, shared
+library build and workspace-link checks passed before the runtime was added.
+The approved runtime lock delta passed a hosted frozen reinstall. Runtime
+qualification now checks built declarations, an independent packed consumer and
+Clipper's actual parser Worker in Chromium, Firefox and WebKit. Its real-book
+sources, hashes and observations belong in the feature evidence below once run;
+no complete import/read/highlight/note flow is established by the parser fixture.
+
+Root `epub:check`, `epub:build` and `epub:verify` expose independent package checks;
+Clipper's normal verification also checks the package. B1 qualification must finish
+before marking its batches complete. Native storage/import ownership and the
+reader/annotation integration remain B2–B5.
 
 Keep one explicit ESM export surface with public types/declarations. The following
 are capabilities to settle in B1a, not promised method names or executable API:
@@ -111,8 +119,8 @@ identity and annotation coordinates cannot silently change on a package upgrade.
 
 ## Integration and qualification
 
-Engine dependencies belong to this package, pending production dependency
-approval. EPUB.js is recommended for the first-release vertical slice; its
+Engine dependencies belong to this package and have explicit production approval.
+EPUB.js is selected for the first-release vertical slice; its
 release/advisory limitations remain explicit. A focused real-book slice precedes
 any investment in replacement parsing or broader compatibility infrastructure.
 Clipper depends on the supported workspace package export;

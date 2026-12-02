@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { createActor } from 'xstate'
-import { epubPreparationMachine, type EpubFailureCode } from 'delightful-epub'
+import { epubPreparationMachine, limitsSchema, type EpubFailureCode } from 'delightful-epub'
 import {
 	epubParserCancelSchema,
 	epubParserReplySchema,
@@ -20,7 +20,7 @@ self.addEventListener(
 		}
 		const request = admitted.data
 		const actor = createActor(epubPreparationMachine, {
-			input: { file: request.file, ...(request.limits ? { limits: request.limits } : {}) }
+			input: { file: request.file, limits: limitsSchema.parse(request.limits ?? {}) }
 		})
 		const failed = (code: EpubFailureCode) =>
 			self.postMessage({
