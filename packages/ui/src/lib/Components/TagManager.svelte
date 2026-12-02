@@ -76,6 +76,7 @@
 		if (
 			!removalFocus ||
 			confirmationOpen ||
+			deleting ||
 			visible.some((row) => row.id === removalFocus)
 		)
 			return
@@ -195,6 +196,11 @@
 <Dialog
 	heading={deleting ? labels.delete(deleting.name) : labels.name}
 	bind:open={confirmationOpen}
+	onclose={(event) => {
+		// Native return-focus completes before close. Ignore an old close event
+		// if the user has already opened another confirmation.
+		if (!event.currentTarget.open) deleting = undefined
+	}}
 >
 	{#if deleting}
 		<Button
