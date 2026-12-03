@@ -2,6 +2,7 @@ import { authPermissions } from 'delightful-local-first/backend/jazz/auth-schema
 import type { schema as s } from 'jazz-tools'
 import { schema } from './schema.js'
 import { preferenceLimits } from '../../reader/preferences.js'
+import { epubResourceSchema } from '../../epub/schema.js'
 
 const { definePermissions, exists, session, anyOf, allOf, gte, lte } = schema
 
@@ -40,12 +41,18 @@ const ownedDocument = (libraryId: s.Uuid, documentId: s.Uuid) =>
 const ownedHighlight = (highlightId: s.Uuid) =>
 	exists.highlights({ id: highlightId, libraryId: session.user })
 
-const validLibraryDocument = (libraryId: s.Uuid, attachmentId: s.Uuid) =>
+const validLibraryDocument = (libraryId: s.Uuid, attachmentId: s.Uuid, epubId: s.Uuid) =>
 	allOf(
 		isMyLibrary(libraryId),
 		{ readingProgress: gte(0) },
 		{ readingProgress: lte(1) },
-		anyOf({ attachmentId: null }, articleMatches(attachmentId, libraryId))
+		anyOf(
+			allOf(
+				{ epubId: null },
+				anyOf({ attachmentId: null }, articleMatches(attachmentId, libraryId))
+			),
+			allOf({ attachmentId: null }, exists.epubs({ id: epubId, libraryId }))
+		)
 	)
 
 const validNoteParent = (libraryId: s.Uuid, documentId: s.Uuid, highlightId: s.Uuid) =>
@@ -59,6 +66,86 @@ const validSite = (libraryId: s.Uuid, faviconId: s.Uuid) =>
 
 export const permissions = definePermissions({
 	...authPermissions,
+	epubs: {
+		read: (book) => isMyLibrary(book.libraryId),
+		insert: (book) =>
+			allOf(
+				isMyLibrary(book.libraryId),
+				storageOperationMatches(book.operationId, book.libraryId),
+				exists.assets({
+					id: book.archiveId,
+					libraryId: book.libraryId,
+					mediaType: 'application/epub+zip'
+				}),
+				{ sourceBytes: gte(1) },
+				{ sourceBytes: lte(50 * 1024 * 1024) }
+			),
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			operationId: old.operationId,
+			archiveId: old.archiveId,
+			archiveHash: old.archiveHash,
+			sourceBytes: old.sourceBytes,
+			metadata: old.metadata,
+			spine: old.spine,
+			preparationVersion: old.preparationVersion,
+			navigation: old.navigation
+		}),
+		delete: false
+	},
+	epubChapters: {
+		read: (chapter) => isMyLibrary(chapter.libraryId),
+		insert: (chapter) =>
+			allOf(
+				isMyLibrary(chapter.libraryId),
+				exists.epubs({ id: chapter.epubId, libraryId: chapter.libraryId }),
+				{ index: gte(0) },
+				{ index: lte(4999) }
+			),
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			epubId: old.epubId,
+			path: old.path,
+			index: old.index,
+			linear: old.linear,
+			html: old.html,
+			text: old.text,
+			textHash: old.textHash,
+			preparationVersion: old.preparationVersion,
+			fragments: old.fragments
+		}),
+		delete: false
+	},
+	epubResources: {
+		read: (resource) => isMyLibrary(resource.libraryId),
+		insert: (resource) =>
+			allOf(
+				isMyLibrary(resource.libraryId),
+				exists.epubs({ id: resource.epubId, libraryId: resource.libraryId }),
+				anyOf(
+					...epubResourceSchema.shape.mediaType.options.map((mediaType) =>
+						allOf(
+							{ mediaType },
+							exists.assets({ id: resource.assetId, libraryId: resource.libraryId, mediaType })
+						)
+					)
+				),
+				{ byteLength: gte(0) },
+				{ byteLength: lte(20 * 1024 * 1024) }
+			),
+		updateIf: (row) => isMyLibrary(row.libraryId),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			epubId: old.epubId,
+			assetId: old.assetId,
+			path: old.path,
+			mediaType: old.mediaType,
+			byteLength: old.byteLength
+		}),
+		delete: false
+	},
 	articleImages: {
 		read: (articleImage) => isMyLibrary(articleImage.libraryId),
 		insert: (articleImage) =>
@@ -100,7 +187,17 @@ export const permissions = definePermissions({
 				isMyLibrary(asset.libraryId),
 				storageOperationMatches(asset.operationId, asset.libraryId)
 			),
-		update: false,
+		updateIf: (row) =>
+			allOf(
+				isMyLibrary(row.libraryId),
+				exists.epubs({ libraryId: row.libraryId, operationId: row.operationId })
+			),
+		updateTo: (_row, old) => ({
+			libraryId: old.libraryId,
+			operationId: old.operationId,
+			mediaType: old.mediaType,
+			payload: old.payload
+		}),
 		delete: false
 	},
 	documentCaptures: {
@@ -114,7 +211,30 @@ export const permissions = definePermissions({
 	},
 	highlightAnchors: {
 		read: (highlightAnchor) => ownedHighlight(highlightAnchor.highlightId),
-		insert: (highlightAnchor) => ownedHighlight(highlightAnchor.highlightId),
+		insert: (anchor) =>
+			allOf(
+				ownedHighlight(anchor.highlightId),
+				anyOf(
+					{ chapterId: null, epubId: null, documentId: null },
+					allOf(
+						exists.highlights({
+							id: anchor.highlightId,
+							documentId: anchor.documentId,
+							libraryId: session.user
+						}),
+						exists.libraryDocuments({
+							id: anchor.documentId,
+							epubId: anchor.epubId,
+							libraryId: session.user
+						}),
+						exists.epubChapters({
+							id: anchor.chapterId,
+							epubId: anchor.epubId,
+							libraryId: session.user
+						})
+					)
+				)
+			),
 		update: false,
 		delete: false
 	},
@@ -139,10 +259,18 @@ export const permissions = definePermissions({
 	libraryDocuments: {
 		read: (libraryDocument) => isMyLibrary(libraryDocument.libraryId),
 		insert: (libraryDocument) =>
-			validLibraryDocument(libraryDocument.libraryId, libraryDocument.attachmentId),
+			validLibraryDocument(
+				libraryDocument.libraryId,
+				libraryDocument.attachmentId,
+				libraryDocument.epubId
+			),
 		updateIf: (libraryDocument) => isMyLibrary(libraryDocument.libraryId),
 		updateTo: (libraryDocument) =>
-			validLibraryDocument(libraryDocument.libraryId, libraryDocument.attachmentId),
+			validLibraryDocument(
+				libraryDocument.libraryId,
+				libraryDocument.attachmentId,
+				libraryDocument.epubId
+			),
 		delete: false
 	},
 	notes: {
@@ -167,7 +295,12 @@ export const permissions = definePermissions({
 	storageOperations: {
 		read: (storageOperation) => isMyLibrary(storageOperation.libraryId),
 		insert: (storageOperation) => isMyLibrary(storageOperation.libraryId),
-		update: false,
+		updateIf: (row) =>
+			allOf(
+				isMyLibrary(row.libraryId),
+				exists.epubs({ libraryId: row.libraryId, operationId: row.id })
+			),
+		updateTo: (_row, old) => ({ libraryId: old.libraryId, payloadHash: old.payloadHash }),
 		delete: false
 	},
 	tags: {

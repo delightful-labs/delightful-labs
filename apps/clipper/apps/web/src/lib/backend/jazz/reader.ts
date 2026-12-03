@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lowercaseUuidSchema } from '../../validation/values.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
@@ -7,16 +8,24 @@ import {
 	readerChangeSchema,
 	readerDocumentStateSchema,
 	encodeResumePosition,
-	storedResumePositionSchema
+	storedResumePositionSchema,
+	storedBookResumePositionSchema
 } from '../../reader/schema.js'
 import type { ReaderChange } from '../../reader/schema.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
 import { app } from './jazz.generated.js'
 import { nativePreferencesSchema, preferencesFromNative } from '../../reader/preferences.js'
 import type { ReaderCapability, ReaderStageSpawner } from '../../contracts/reader.js'
-const nativeReaderDocumentStateSchema = readerDocumentStateSchema.extend({
-	resumePosition: storedResumePositionSchema
-})
+const nativeReaderDocumentStateSchema = readerDocumentStateSchema
+	.extend({
+		resumePosition: storedResumePositionSchema,
+		epubResumePosition: storedBookResumePositionSchema,
+		epubId: lowercaseUuidSchema.nullable().default(null)
+	})
+	.transform(({ epubId, epubResumePosition, ...document }) => ({
+		...document,
+		resumePosition: epubId === null ? document.resumePosition : epubResumePosition
+	}))
 export function createReaderRecords(
 	db: Pick<Db, 'one' | 'all' | 'beginTransaction' | 'subscribe'>,
 	libraryId: string,
@@ -28,32 +37,49 @@ export function createReaderRecords(
 				createReaderDomain({
 					read: async (resource, input) => {
 						const draft = readerChangeSchema.parse(input)
-						const [library, document] = await Promise.allSettled([
+						const [library, document, chapter] = await Promise.allSettled([
 							resource.tx.one(app.libraries.where({ id: libraryId }), {
 								tier: ReadTier.LocalFirst
 							}),
 							resource.tx.one(
 								app.libraryDocuments
 									.where({ id: draft.documentId ?? libraryId, libraryId })
-									.select('id'),
+									.select('id', 'epubId'),
 								{ tier: ReadTier.LocalFirst }
-							)
+							),
+							draft.field === 'position' && draft.value.version === 2
+								? resource.tx.one(
+										app.epubChapters
+											.where({ id: draft.value.chapterId, libraryId })
+											.select('id', 'epubId', 'path', 'preparationVersion', 'textHash', 'linear'),
+										{ tier: ReadTier.LocalFirst }
+									)
+								: Promise.resolve(null)
 						])
 						if (library.status === 'rejected') throw library.reason
 						if (document.status === 'rejected') throw document.reason
+						if (chapter.status === 'rejected') throw chapter.reason
 						return {
 							draft,
 							library: library.value,
-							document: document.value
+							document: document.value,
+							chapter: chapter.value
 						}
 					},
 					updatePosition: (resource, { draft }) => {
 						if (draft.field !== 'position') throw new Error('Invalid position mutation')
 						const { progress, ...resumePosition } = draft.value
-						resource.tx.update(app.libraryDocuments, draft.documentId, {
-							readingProgress: progress,
-							resumePosition: encodeResumePosition(resumePosition)
-						})
+						const patch =
+							resumePosition.version === 2
+								? {
+										readingProgress: progress,
+										epubResumePosition: encodeResumePosition(resumePosition)
+									}
+								: {
+										readingProgress: progress,
+										resumePosition: encodeResumePosition(resumePosition)
+									}
+						resource.tx.update(app.libraryDocuments, draft.documentId, patch)
 					},
 					updatePreference: (resource, { draft }) => {
 						if (draft.field === 'position') throw new Error('Invalid preference mutation')
@@ -96,7 +122,7 @@ export function createReaderRecords(
 				db.subscribe(
 					app.libraryDocuments
 						.where({ libraryId })
-						.select('id', 'readingProgress', 'resumePosition'),
+						.select('id', 'epubId', 'readingProgress', 'resumePosition', 'epubResumePosition'),
 					{
 						onUpdate: (rows) => {
 							const parsed = z.array(nativeReaderDocumentStateSchema).safeParse(rows)

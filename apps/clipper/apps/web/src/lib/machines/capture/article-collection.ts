@@ -1,5 +1,5 @@
 import { types, setup, createCallbackLogic, matchesState } from 'xstate'
-import type { CaptureDocument, LibraryArticle } from '../../contracts/articles.js'
+import type { LibraryDocument, LibraryArticle } from '../../contracts/articles.js'
 import type { NativeTag } from '../../capture/tags.js'
 import {
 	emptyCollectionProjection,
@@ -10,11 +10,11 @@ type Subscribe<T> = (next: (rows: T[]) => void, error: () => void) => () => void
 type Input = { next: (rows: LibraryArticle[]) => void; error: () => void }
 type Capability = {
 	isCurrent: () => boolean
-	articles: Subscribe<CaptureDocument>
+	articles: Subscribe<LibraryDocument>
 	tags?: Subscribe<NativeTag>
 }
 type Context = {
-	articles: CaptureDocument[]
+	articles: LibraryDocument[]
 	tags: NativeTag[]
 	callbacks: Input | undefined
 	projection: CollectionProjection
@@ -38,7 +38,7 @@ const model = setup({
 		context: types<Context>(),
 		input: types<Input>(),
 		events: {
-			ARTICLES: types<{ rows: CaptureDocument[] }>(),
+			ARTICLES: types<{ rows: LibraryDocument[] }>(),
 			TAGS: types<{ rows: NativeTag[] }>(),
 			ERROR: types<{}>(),
 			STOP: types<{}>()

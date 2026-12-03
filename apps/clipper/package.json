@@ -18,10 +18,13 @@
 		"format": "oxfmt .",
 		"format:check": "oxfmt --check .",
 		"verify:vendor": "node tooling/verify-vendor.mjs --installed",
-		"verify": "pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm check:shared-exports && pnpm test:unit && pnpm build",
+		"verify": "pnpm --filter delightful-epub verify && pnpm verify:vendor && pnpm format:check && pnpm lint && pnpm check && pnpm check:shared-exports && pnpm test:epub-convergence && pnpm test:unit && pnpm build",
 		"check:shared-exports": "pnpm --filter @delightful-clipper/web exec node --experimental-strip-types tooling/check-shared-exports.ts",
 		"test:unit": "pnpm --filter @delightful-clipper/web build:parser-worker:dev && vitest run && pnpm test:components",
 		"test:components": "vitest run --config apps/web/vitest.components.config.ts",
+		"test:epub-storage": "pnpm test:epub-package && pnpm --filter @delightful-clipper/web exec tsc --project tsconfig.epub-storage.json && vitest run --config apps/web/vitest.epub-storage.config.ts",
+		"test:epub-package": "pnpm --filter delightful-epub verify && pnpm --workspace-root build:libraries && pnpm --filter @delightful-clipper/web prepare && pnpm --filter @delightful-clipper/web exec tsc --project ../../tests/epub-package-browser/tsconfig.json && node tests/epub-package-browser/run.mjs",
+		"test:epub-convergence": "pnpm --filter @delightful-clipper/web exec tsc --project tsconfig.epub-proof.json && vitest run --config apps/web/vitest.epub.config.ts",
 		"test:e2e": "node tooling/test-browser.mjs",
 		"dev:agent": "pnpm --filter @delightful-clipper/web dev:agent",
 		"test:offline": "node --experimental-strip-types apps/web/tests/offline-build.ts && playwright test --config playwright.offline.config.ts",
@@ -29,7 +32,8 @@
 		"test:extension": "node --experimental-strip-types apps/extension/tooling/test-build.ts && playwright test --config playwright.extension.config.ts",
 		"test:worker": "playwright test --config playwright.worker.config.ts && pnpm test:handover",
 		"test:handover": "pnpm --filter @delightful-clipper/web exec vitest run --config vitest.handover.config.ts",
-		"test:fake-data": "playwright test --config playwright.fake-data.config.ts"
+		"test:fake-data": "playwright test --config playwright.fake-data.config.ts",
+		"test:epub-regressions": "pnpm --filter @delightful-clipper/web check && vitest run apps/web/src/lib/backend/jazz apps/web/src/lib/capture/collection-projection.test.ts"
 	},
 	"devDependencies": {
 		"@playwright/test": "1.64.0",

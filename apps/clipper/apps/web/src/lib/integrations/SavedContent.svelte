@@ -7,36 +7,41 @@
 	import { savedContent } from '../reader/content.js'
 	import { highlightCode } from '../reader/syntax/surface-machine.js'
 	import 'microlighter/themes/github.css'
+	import { savedBookContent } from '../epub/content.js'
+	import type { BookChapterPayload } from '../epub/reader-contracts.js'
 
 	type Content = {
+		book: BookChapterPayload | undefined
 		imageViews: Record<string, ImageView>
 		onretryimage: ((url: string) => void) | undefined
 		onimageerror: ((id: string, url: string) => void) | undefined
 		asset: AssetResult
 		text: string
 		sourceUrl: string | undefined
-		onready?: ((node: HTMLElement) => void) | undefined
+		onready?: ((node: HTMLElement, fragments?: ReadonlyMap<string, string>) => void) | undefined
 		onrelease?: (() => void) | undefined
 		onlink?: ((event: MouseEvent, node: HTMLElement) => void) | undefined
 	}
 	let {
-		asset,
+		asset = { kind: 'unavailable', reason: 'missing' },
+		book,
 		imageViews = {},
 		onretryimage,
 		onimageerror,
-		text,
+		text = '',
 		sourceUrl,
 		onready,
 		onrelease,
 		onlink
 	}: {
-		asset: AssetResult
+		asset?: AssetResult
+		book?: BookChapterPayload
 		imageViews?: Record<string, ImageView>
 		onretryimage?: ((url: string) => void) | undefined
 		onimageerror?: ((id: string, url: string) => void) | undefined
-		text: string
+		text?: string
 		sourceUrl?: string | undefined
-		onready?: (node: HTMLElement) => void
+		onready?: (node: HTMLElement, fragments?: ReadonlyMap<string, string>) => void
 		onrelease?: () => void
 		onlink?: (event: MouseEvent, node: HTMLElement) => void
 	} = $props()
@@ -57,11 +62,13 @@
 		}
 		let current = input
 		let releaseSyntax: (() => void) | undefined
+		let releaseBook: (() => void) | undefined
 		const link = (event: MouseEvent) => current.onlink?.(event, node)
 		node.addEventListener('click', link)
 		let previous:
 			| {
 					bytes: Uint8Array | undefined
+					book: BookChapterPayload | undefined
 					mediaType: string | undefined
 					text: string
 					sourceUrl: string | undefined
@@ -76,6 +83,7 @@
 			// Typed arrays are not Svelte proxies; preserve selection/focus during unrelated updates.
 			if (
 				previous &&
+				previous.book === value.book &&
 				previous.bytes === bytes &&
 				previous.mediaType === mediaType &&
 				previous.text === value.text &&
@@ -85,12 +93,38 @@
 			if (previous) value.onrelease?.()
 			releaseSyntax?.()
 			clearImages()
-			previous = { bytes, mediaType, text: value.text, sourceUrl: value.sourceUrl }
-			const fragment = savedContent(value.asset, node.ownerDocument, value.sourceUrl)
+			previous = {
+				bytes,
+				mediaType,
+				text: value.text,
+				sourceUrl: value.sourceUrl,
+				book: value.book
+			}
+			let preparedBook: ReturnType<typeof savedBookContent> | undefined
+			if (value.book) {
+				try {
+					preparedBook = savedBookContent(value.book, node.ownerDocument)
+				} catch {
+					/* Keep the chapter's text readable if DOM preparation fails. */
+				}
+			}
+			const fragment = value.book
+				? preparedBook?.fragment
+				: savedContent(value.asset, node.ownerDocument, value.sourceUrl)
 			node.classList.toggle('plain', !fragment)
-			node.replaceChildren(fragment ?? node.ownerDocument.createTextNode(value.text))
-			value.onready?.(node)
-			releaseSyntax = highlightCode(node)
+			node.replaceChildren(
+				fragment ?? node.ownerDocument.createTextNode(value.book?.chapter.text ?? value.text)
+			)
+			releaseBook?.()
+			releaseBook = preparedBook?.release
+			try {
+				value.onready?.(node, preparedBook?.fragments)
+				releaseSyntax = highlightCode(node)
+			} catch (error) {
+				releaseBook?.()
+				releaseBook = undefined
+				throw error
+			}
 			for (const image of node.querySelectorAll('img[data-clipper-image]')) {
 				let source: string
 				try {
@@ -128,12 +162,17 @@
 		return {
 			update,
 			destroy: () => {
-				current.onrelease?.()
-				releaseSyntax?.()
-				clearImages()
-				node.removeEventListener('click', link)
-				previous = undefined
-				node.replaceChildren()
+				try {
+					current.onrelease?.()
+					releaseSyntax?.()
+					clearImages()
+					node.removeEventListener('click', link)
+					previous = undefined
+				} finally {
+					node.replaceChildren()
+					releaseBook?.()
+					releaseBook = undefined
+				}
 			}
 		}
 	}
@@ -144,6 +183,7 @@
 	data-syntax-theme="github"
 	use:render={{
 		asset,
+		book,
 		imageViews,
 		onretryimage,
 		onimageerror,

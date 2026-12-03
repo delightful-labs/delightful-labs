@@ -7,6 +7,7 @@ import { selectApplicationView } from '../../machines/runtime/application-readin
 import { selectLibraryView } from '../../machines/capture/library.js'
 import { selectTagFormView } from '../../machines/capture/tag-form.js'
 import { normalizedSource } from '../../capture/source.js'
+import { selectBookReaderView } from '../../epub/reader-machine.js'
 function rowView({ tagVocabulary: _vocabulary, ...row }: LibraryArticle) {
 	return row
 }
@@ -26,6 +27,14 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 	const view = selectLibraryView(library)
 	const rows = view.rows.slice(0, snapshot.context.limit).map(rowView)
 	const context = library?.context
+	const book = selectBookReaderView(library?.children.bookReader?.getSnapshot())
+	const bookReader =
+		book.kind === 'available'
+			? {
+					...book,
+					progress: documentReadingProgress(book.content.book, view.readerExperience.progress)
+				}
+			: book
 	const tagArticle = context?.rows.find((row) => row.id === snapshot.context.tagArticleId)
 	const content = context?.reader
 	const currentDocument = content?.kind === 'available' ? content.document : undefined
@@ -87,6 +96,10 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 						selectedTags: context?.selectedTags ?? []
 					},
 					canAdd: library?.can({ type: 'ADD', url: '' }) === true,
+					bookReader,
+					bookRevision: readerRevision(
+						bookReader.kind === 'available' ? bookReader.content : undefined
+					),
 					readerId: context?.readerId ?? '',
 					reader,
 					// Progress changes independently of the immutable reader payload revision.

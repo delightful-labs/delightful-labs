@@ -3,6 +3,8 @@ import { annotationCommandSchema } from '../../annotations/schema.js'
 import { organizationRequestSchema, libraryViews } from '../../capture/organization.js'
 import { uuidSchema } from '../../validation/values.js'
 import { readerPreferenceChangeSchema } from '../../reader/schema.js'
+import { epubImportRequestSchema } from '../../epub/contracts.js'
+import { bookRequestSchema, bookAttachmentSchema } from '../../epub/reader-contracts.js'
 function identified<T extends string>(type: T) {
 	return z.object({ type: z.literal(type), id: uuidSchema })
 }
@@ -10,7 +12,18 @@ function simple<T extends string>(type: T) {
 	return z.object({ type: z.literal(type) })
 }
 export const libraryIntentSchema = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('ANNOTATION'), command: annotationCommandSchema }),
+	bookRequestSchema.extend({ type: z.literal('OPEN_BOOK') }),
+	z.object({ type: z.literal('CLOSE_BOOK'), requestId: bookRequestSchema.shape.requestId }),
+	epubImportRequestSchema.extend({ type: z.literal('IMPORT_EPUB') }),
+	z.object({
+		type: z.literal('CANCEL_IMPORT'),
+		operationId: epubImportRequestSchema.shape.operationId
+	}),
+	z.object({
+		type: z.literal('ANNOTATION'),
+		command: annotationCommandSchema,
+		book: bookAttachmentSchema.optional()
+	}),
 	z.object({ type: z.literal('ADD'), url: z.string().max(8192) }),
 	identified('OPEN'),
 	identified('RETRY'),
@@ -67,6 +80,7 @@ export const commandSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('TAG_EDIT'), scope: z.string().uuid(), id: uuidSchema.optional() }),
 	z.object({
 		type: z.literal('ATTACH'),
+		book: bookAttachmentSchema.optional(),
 		scope: z.string().uuid(),
 		documentId: z.string().uuid(),
 		images: z.array(z.string().max(24 * 1024)).max(250),

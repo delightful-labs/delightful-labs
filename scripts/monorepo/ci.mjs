@@ -15,6 +15,7 @@ export function selectChecks(paths, forceAll = false) {
 		if (path.startsWith('apps/website/')) selected.add('website')
 		else if (path.startsWith('apps/finance/')) selected.add('finance')
 		else if (path.startsWith('apps/clipper/')) selected.add('clipper')
+		else if (path.startsWith('packages/epub/')) selected.add('clipper')
 		else if (path.startsWith('packages/local-first/')) {
 			for (const name of ['local_first', 'finance', 'clipper']) selected.add(name)
 		} else if (path.startsWith('packages/ui/')) forceAll = true

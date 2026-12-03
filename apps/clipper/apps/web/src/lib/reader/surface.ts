@@ -15,6 +15,8 @@ export type ReaderSurface = {
 export type SurfaceViewportInput = ReaderSurface['viewport'] & {
 	surfaceId: string
 	position: ResumePosition | undefined
+	textMode?: 'prepared'
+	preserveInitialScroll?: boolean
 	replyTimeoutMs?: number
 	now?: () => number
 }
