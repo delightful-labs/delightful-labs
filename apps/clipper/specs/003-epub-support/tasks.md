@@ -12,7 +12,8 @@
   native reading-position conflict behavior.
 - [x] Review library alternatives and current article-specific assumptions.
 - [x] Place feature documents under Clipper specs and select this feature locally.
-- [ ] Confirm remaining compatibility, content and import defaults.
+- [x] Record the initial compatibility/content/import defaults in the current
+  package profile; later fidelity extensions remain separate scope.
 - [x] Document a provisional ZIP/XML/HTML shortlist with versions, licenses,
   documented Worker APIs and alternatives; final selection needs comparison.
 - [x] Complete targeted comparative package qualification: assess Storyteller and
@@ -105,7 +106,10 @@ B5 positions and private annotations are implemented and qualified. The first
 complete EPUB flow passes production cold offline restart and restored-profile
 synchronization. See [annotation qualification](contracts/worker.md#b5-annotation-qualification--2026-12-03)
 and [cold reader qualification](contracts/worker.md#b6-cold-epub-reader-qualification--2026-12-03).
-Broader corpus/accessibility and release review remain B6.
+B6 representative corpus, keyboard/mobile and failure qualification is recorded in
+[the compatibility evidence](contracts/worker.md#b6-compatibility-and-failure-qualification--2026-12-03).
+Broader corpus/assistive-technology work may extend that evidence; release approval
+remains separate.
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -139,11 +143,13 @@ to add dependencies, change product copy or publish a release.
 
 - [x] Qualify the first complete import/read/highlight/note flow after cold offline
   restart, then same-account second-device synchronization.
-- [ ] Qualify representative books, resource/path handling and accessibility.
-- [ ] Qualify malformed files, excessive expansion, quota failure, cancellation,
+- [x] Qualify representative books, resource/path handling and functional
+  keyboard/mobile accessibility.
+- [x] Qualify malformed files, excessive expansion, quota-error handling, cancellation,
   stale chapter results, account/access replacement and uncertain settlement.
 - [x] Verify article capture/read/annotation/organization/offline regressions.
-- [ ] Complete supported-format documentation and release review.
+- [x] Complete the initial supported-format and known-limit documentation.
+- [ ] Complete user release review; no merge or production deployment is implied.
 
 ## Later scope
 

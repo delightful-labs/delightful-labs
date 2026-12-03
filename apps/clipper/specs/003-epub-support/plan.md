@@ -2,12 +2,15 @@
 
 **Branch**: `plan/clipper-epub` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
-Baseline: main `0d0b36bd502eb22bef669b243843b99456cf108f`.
+Planning baseline: main `0d0b36bd502eb22bef669b243843b99456cf108f`.
 
 The user selected local file import, reading, highlights and notes for the first
 EPUB release. Add these to Clipper's existing private library and offline reader.
-The architecture and format limits below are proposals for review. Implementation,
-new dependencies, product copy and release are separate work.
+The initial planning notes below are retained for provenance. The local import,
+reader, positions, private annotations and cold-offline milestone are implemented.
+Current supported behavior and limits are summarized in [the package contract](contracts/package.md);
+[the Worker contract](contracts/worker.md) owns qualification evidence. Production
+release remains a separate review.
 
 ## Selected direction
 
@@ -384,10 +387,10 @@ reopened offline at its saved chapter, with a restored highlight and editable no
 Only then broaden fixture compatibility and resource types. This milestone exercises
 all four parts of the user-selected scope before expanding UI controls.
 
-## Proposed resource budgets
+## Resource budgets
 
-These are initial engineering limits for review and measurement, not established
-browser capacity or advertised compatibility. Use separate EPUB schemas; the
+These are the implemented initial engineering ceilings, not a claim of universal
+browser capacity or simultaneous maximum-budget compatibility. Use separate EPUB schemas; the
 article pipeline's 64 KiB text limit is inappropriate for whole books.
 
 | Input | Initial ceiling |

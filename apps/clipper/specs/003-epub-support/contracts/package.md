@@ -1,16 +1,36 @@
 # EPUB package boundary
 
-Design contract for a new `packages/epub` workspace package, provisionally named
-`delightful-epub`. The user's 2026-12-02 direction is to isolate the reusable EPUB
-engine rather than embed a replacement for third-party EPUB parsing in Clipper.
-Start private to this monorepo; publication is a separate decision. The implementation and dependency authorization for B1 are recorded below.
+`packages/epub` (`delightful-epub`) is the private, qualified EPUB engine package.
+It delegates publication interpretation to EPUB.js and keeps archive admission and
+versioned preparation behind its supported exports. Clipper owns the application,
+native storage and reader integration. Public publication remains a separate decision.
+The earlier design and B1 evidence below are retained as historical qualification;
+current application results are in [the Worker contract](worker.md).
 
-For the first release, recommend a thin EPUB.js integration in this package.
-Delegate EPUB interpretation to the engine through its supported API, using the
-already-demonstrated custom requester. Centralize preparation and archive/resource
-admission here without recreating OPF, spine or navigation parsers. The package's
-responsibility for the returned contract does not imply ownership of a replacement
-engine. Keep the initial surface to Clipper's actual integration needs.
+## Current supported profile
+
+| Area | Initial implementation |
+| --- | --- |
+| Input | Local, unencrypted reflowable EPUB 2/3 archives that EPUB.js can interpret within the selected bounds. EPUB 2 NCX and EPUB 3 navigation are exercised. |
+| Prepared content | Fixed `structural-1` semantic HTML and UTF-16 block/newline text with chapter hashes and stable fragment mapping. Publisher CSS/fonts, SVG/MathML, forms and executable content are omitted. |
+| Images | Admitted PNG/JPEG/GIF/WebP bytes, retained as private native assets and leased as Blob URLs in the reader. No automatic remote-resource fetches. |
+| Reader | Scrolling, contents, chapter/fragment links, shared typography, chapter-qualified resume and whole-book linear progress. Image-only title pages remain navigable and have the book metadata heading. |
+| Private annotations | Document-owned highlights, book notes and attached notes; chapter/preparation/hash qualification, native range/text editing and offline synchronization. Absent book annotation sources remain `""`. |
+| Archive and duplicates | Original bytes retained. Exact-byte imports open the same library item, preserving user state; a matching trashed item is restored first. |
+| Bounds | Current defaults are in [the resource budget table](../plan.md#resource-budgets) and `packages/epub/src/contracts.ts`: 30-second parser budget and 45-second host supervision, plus byte/entry/text limits. |
+| Outside this profile | Fixed-layout/DRM, audio/video/media overlays, publisher-layout fidelity, EPUB URL/extension intake, public book annotation sharing, cross-chapter selections and paging. |
+| Known engine refusals | The retained missing-navigation and prefixed-OPF fixtures fail with `parserFailed`. This profile is not a claim that every valid EPUB 2/3 publication is accepted. |
+
+Representative qualification includes the three pinned public books in the B1
+matrix below. Each passes package preparation in Chromium/Firefox/WebKit and native
+storage/reader checks. Application browser coverage additionally exercises Alice's
+positions/highlights/notes and the two IDPF books through native keyboard file
+selection, decoded title-page images, mobile contents, large typography, focus
+return, note editing and reload. See [B6 application evidence](worker.md#b6-compatibility-and-failure-qualification--2026-12-03).
+
+The current scope is the first usable EPUB flow. Broader corpus, language/layout
+fidelity, peak browser-memory measurements and assistive-technology audits can
+extend this evidence later; they are not implied by these fixtures.
 
 ## Responsibilities
 
@@ -144,6 +164,8 @@ open. No dependency fork, override or source/declaration patch was introduced.
 Root `epub:check`, `epub:build` and `epub:verify` expose independent package checks;
 Clipper's normal verification also checks the package. B1a/B1b and the B1c parser entry are qualified. Production parser supervision,
 native storage/import ownership and reader/annotation integration remain B2–B5.
+
+### Retained initial API design notes
 
 Keep one explicit ESM export surface with public types/declarations. The following
 are capabilities to settle in B1a, not promised method names or executable API:

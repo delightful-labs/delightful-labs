@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, expect, it } from 'vitest'
+import { beforeAll, afterAll, expect, it, vi } from 'vitest'
 import { createActor, toPromise, SimulatedClock, type ActorOptions } from 'xstate'
 import { z } from 'zod'
 import { createPolicyTestApp, type PolicyTestApp, type PolicyTestSession } from 'jazz-tools/testing'
@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(async () => {
 	await fixture?.shutdown()
 })
-async function scenario(name: string, restoreAllowed = true) {
+async function scenario(name: string, restoreAllowed = true, exhaustQuota = false) {
 	const session = {
 		user_id: `epub-import-${name}`,
 		authMode: 'device-account',
@@ -33,7 +33,23 @@ async function scenario(name: string, restoreAllowed = true) {
 		parserStarts = 0,
 		storageStarts = 0
 	const transport = parserTransport()
-	const records = createEpubRecords(db, libraryId, () => current)
+	const storageDb = exhaustQuota
+		? {
+				one: db.one.bind(db),
+				all: db.all.bind(db),
+				beginTransaction: () => {
+					const tx = db.beginTransaction()
+					const upsert = tx.upsert.bind(tx)
+					vi.spyOn(tx, 'upsert')
+						.mockImplementationOnce(upsert)
+						.mockImplementationOnce(() => {
+							throw new DOMException('Storage quota exhausted', 'QuotaExceededError')
+						})
+					return tx
+				}
+			}
+		: db
+	const records = createEpubRecords(storageDb, libraryId, () => current)
 	const organization = createOrganizationRecords(
 		db,
 		libraryId,
@@ -245,3 +261,18 @@ for (const point of ['before', 'after'])
 			expect(row?.epubId).toBe(s.draft.epubId)
 		} else expect(row).toBeNull()
 	})
+
+it('rolls back a staged native book batch when storage reports quota exhaustion', async () => {
+	const s = await scenario('quota', true, true)
+	const finished = toPromise(s.start().start())
+	await s.prepare()
+	const output = await finished
+	expect(output.result).toMatchObject({ kind: 'failed', code: 'storageFailed' })
+	expect(output.receipts).toEqual([])
+	expect(s.counts()).toEqual({ parserStarts: 1, storageStarts: 1 })
+	expect(await s.db.all(app.libraryDocuments.where({ libraryId: s.libraryId }))).toEqual([])
+	expect(await s.db.all(app.epubs.where({ libraryId: s.libraryId }))).toEqual([])
+	expect(await s.db.all(app.epubChapters.where({ libraryId: s.libraryId }))).toEqual([])
+	expect(await s.db.all(app.assets.where({ libraryId: s.libraryId }))).toEqual([])
+	expect(await s.db.all(app.storageOperations.where({ libraryId: s.libraryId }))).toEqual([])
+})

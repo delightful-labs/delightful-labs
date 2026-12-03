@@ -349,3 +349,103 @@ test('keeps private chapter highlights, book notes and attached notes through ch
 	await expect(group).toHaveCount(0)
 	await expect(bookNote).toHaveValue('My private book note.')
 })
+
+const compatibilityBooks = [
+	{
+		name: 'moby-dick',
+		title: 'Moby-Dick',
+		digest: '81bc079841a38e91a02a7776d04786a2fc311cfd300064e9fc533ce7c54cf7b4',
+		chapterLabel: 'Chapter 1. Loomings.',
+		chapterText: 'Call me Ishmael.',
+		chapterPath: 'OPS/chapter_001.xhtml'
+	},
+	{
+		name: 'childrens-literature',
+		title: "Children's Literature",
+		digest: '191d14d07bcaefde647e494256f73d789f265c8edc46c404320641b23c86b76a',
+		chapterLabel: 'BIBLIOGRAPHY',
+		chapterText: 'Why the Chimes Rang',
+		chapterPath: 'EPUB/s04.xhtml'
+	}
+]
+for (const sample of compatibilityBooks)
+	test(`reads ${sample.name} with native keyboard import, mobile contents and editable notes`, async ({
+		page
+	}) => {
+		const response = await fetch(
+			`https://github.com/IDPF/epub3-samples/releases/download/20230704/${sample.name}.epub`
+		)
+		if (!response.ok) throw new Error('Pinned compatibility fixture unavailable')
+		const bytes = Buffer.from(await response.arrayBuffer())
+		expect(createHash('sha256').update(bytes).digest('hex')).toBe(sample.digest)
+		await page.setViewportSize({ width: 320, height: 640 })
+		await page.goto('/')
+		const input = page.getByLabel('Import book', { exact: true })
+		await expect(input).toBeEnabled()
+		await input.focus()
+		const choosing = page.waitForEvent('filechooser')
+		await input.press('Space')
+		await (
+			await choosing
+		).setFiles({ name: sample.name + '.epub', mimeType: 'application/epub+zip', buffer: bytes })
+		await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+		await expect(page).toHaveTitle(sample.title)
+		await expect(page.getByRole('navigation', { name: 'book', exact: true })).toBeVisible()
+		await expect(
+			page.getByRole('article').getByRole('heading', { name: sample.title, exact: true }).first()
+		).toBeVisible()
+		const cover = page.getByRole('article').locator('img').first()
+		await expect
+			.poll(() =>
+				cover.evaluate(
+					(image) => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0
+				)
+			)
+			.toBe(true)
+		const toggle = page.getByRole('button', { name: 'Reading controls', exact: true })
+		await toggle.focus()
+		await toggle.press('Enter')
+		const controls = page.getByRole('complementary', { name: 'Reading controls', exact: true })
+		await expect(controls).toHaveAttribute('data-open', 'true')
+		await controls.getByRole('slider', { name: 'Font size', exact: true }).focus()
+		await controls.getByRole('slider', { name: 'Font size', exact: true }).press('End')
+		await controls.locator('summary').filter({ hasText: 'Table of contents' }).focus()
+		await controls.locator('summary').filter({ hasText: 'Table of contents' }).press('Enter')
+		const target = controls.getByRole('link', { name: sample.chapterLabel, exact: true })
+		await target.focus()
+		await target.press('Enter')
+		await expect(page).toHaveURL((url) => url.searchParams.get('chapter') === sample.chapterPath)
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		await expect(controls).not.toBeVisible()
+		await expect(page.getByRole('article')).toContainText(sample.chapterText)
+		await expect
+			.poll(() => page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth))
+			.toBeLessThanOrEqual(1)
+		await toggle.focus()
+		await toggle.press('Enter')
+		await expect(controls).toHaveAttribute('data-open', 'true')
+		await page.keyboard.press('Tab')
+		await expect
+			.poll(() => controls.evaluate((panel) => panel.contains(panel.ownerDocument.activeElement)))
+			.toBe(true)
+		await page.keyboard.press('Escape')
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		await expect(controls).not.toBeVisible()
+		await expect(toggle).toBeFocused()
+		const add = page.getByRole('button', { name: 'Add note', exact: true })
+		await expect(add).toBeEnabled()
+		await add.focus()
+		await add.press('Enter')
+		const note = page.getByRole('textbox', { name: 'note', exact: true })
+		await expect(note).toBeEnabled()
+		await note.focus()
+		await note.pressSequentially('Keyboard book note.')
+		await expect(note).toHaveValue('Keyboard book note.')
+		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+		await page.reload()
+		await expect(note).toHaveValue('Keyboard book note.')
+		await expect(page.getByRole('article')).toContainText(sample.chapterText)
+		await expect
+			.poll(() => page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth))
+			.toBeLessThanOrEqual(1)
+	})

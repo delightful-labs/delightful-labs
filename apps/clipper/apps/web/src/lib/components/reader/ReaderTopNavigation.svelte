@@ -10,12 +10,14 @@
 		controlsId,
 		open,
 		ontoggle,
-		accountControl
+		accountControl,
+		label = t('reader.heading')
 	}: {
 		controlsId: string
 		open: boolean
 		ontoggle: () => void
 		accountControl: Snippet | undefined
+		label?: string
 	} = $props()
 	let trigger: ReturnType<typeof Button> | undefined = $state()
 
@@ -25,7 +27,7 @@
 </script>
 
 <div class="reader-navigation" data-reader-overlay>
-	<TopNavigation label={t('reader.heading')}>
+	<TopNavigation {label}>
 		{#if accountControl}<li>{@render accountControl()}</li>{/if}
 		<li class="settings-item">
 			<Button

@@ -140,6 +140,7 @@
 		{#if book?.kind === 'available' && reading && client}
 			{#if !reading.focused}
 				<ReaderTopNavigation
+					label={noun('book')}
 					bind:this={navigation}
 					{controlsId}
 					open={settingsOpen}

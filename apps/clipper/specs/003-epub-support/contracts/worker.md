@@ -375,6 +375,39 @@ the account and reads the saved book and edited annotations. Native source field
 remain `""`. Existing article, linked/existing/expired-auth, recovery and shell-update
 scenarios pass in the same suite. This is local qualification, not deployment.
 
+### B6 compatibility and failure qualification — 2026-12-03
+
+The representative application corpus now includes pinned Alice, IDPF Moby-Dick
+(144 prepared chapters) and IDPF Children's Literature. Two additional browser
+scenarios exercise the latter books through real keyboard-triggered file chooser
+selection, metadata and decoded cover/title-page images, keyboard contents/chapter
+navigation, 320px-wide reflow at the largest reader font size, Tab entry into
+controls, Escape dismissal/focus return, keyboard note editing and retained notes
+after reload. The four existing Alice scenarios also pass. The book navigation
+landmark now takes the existing localized `book` noun; article navigation retains
+its default label. This is functional keyboard/mobile qualification, not a claim
+of complete screen-reader conformance.
+
+Failure evidence is kept at the owning boundaries:
+
+| Boundary | Qualified evidence |
+| --- | --- |
+| Parser admission | All 45 package/Worker cases across three browsers include malformed archives, hostile markup, path/resource rules, actual expansion/size refusal, cancellation and bounded known engine failures. |
+| Parser supervision | Native import tests reject malformed/stale operation/generation reports and terminate a stalled parser at the host deadline before storage. |
+| Scope and cancellation | Native import/storage cases drain cancellation before/after commit; generated import and reader campaigns cover late replies, replacement and scope loss. |
+| Partial/native access | Reader cases refuse foreign document/chapter/resource access and report missing chapter/resource data without repair. Annotation cases enforce chapter ownership/hash/text and reject stale A→B→A commands. |
+| Storage quota | A quota-error injection on the second native upsert follows a real staged write. The production import/storage owners return `storageFailed`, no receipt, and roll back every book/asset/chapter/operation row. This checks the failure protocol, not physical exhaustion of a browser disk. |
+| Uncertain settlement | Existing native transaction and library-owner cases retain unresolved custody, expose no available result, and block automatic replacement/replay. |
+| Local durability and sync | The production cold-restart/restored-profile flow and both persistent replica synchronization orders are recorded above. |
+
+The complete native EPUB suite now has 42 passing tests in eight files. All nine
+article reader browser scenarios pass after the shared navigation-label change,
+alongside the production build, full types and lint/format/link/guidance checks.
+Existing article/worker/extension/offline regressions for `52ce660e` also passed all hosted
+checks, alongside foundation/UI and Finance consumers. The supported-format summary
+is now current in [the package contract](package.md#current-supported-profile).
+Release approval remains separate from these checks.
+
 ### B5 position qualification — 2026-12-02
 
 The approved additive migration and common reader integration are implemented.
