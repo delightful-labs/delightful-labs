@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { epubChapterSchema } from '../epub/schema.js'
 import { lowercaseUuidSchema } from '../validation/values.js'
 
 const encoder = new TextEncoder()
@@ -24,9 +25,21 @@ export const nativeRangeSchema = z.object({
 	matched: z.string(),
 	after: z.string()
 })
+export const annotationChapterSchema = epubChapterSchema.pick({
+	id: true,
+	epubId: true,
+	preparationVersion: true,
+	textHash: true
+})
+export type AnnotationChapter = z.infer<typeof annotationChapterSchema>
 const parentFields = { documentId: lowercaseUuidSchema }
 export const annotationCommandSchema = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('OPEN'), ...parentFields, text: z.string().max(8_000_000) }),
+	z.object({
+		type: z.literal('OPEN'),
+		...parentFields,
+		text: z.string().max(8_000_000),
+		chapter: annotationChapterSchema.optional()
+	}),
 	z.object({ type: z.literal('CLOSE') }),
 	z.object({ type: z.literal('PREVIEW_HIGHLIGHT'), ...parentFields, id: lowercaseUuidSchema }),
 	z.object({ type: z.literal('PREVIEW_NOTE'), ...parentFields, id: lowercaseUuidSchema }),
@@ -44,6 +57,7 @@ export const annotationCommandSchema = z.discriminatedUnion('type', [
 	}),
 	z.object({
 		type: z.literal('HIGHLIGHT'),
+		chapter: annotationChapterSchema.optional(),
 		...parentFields,
 		text: z.string().max(8_000_000),
 		start: offsetSchema,
@@ -100,6 +114,8 @@ export const annotationNoteRowSchema = z.object({
 export const anchorRowSchema = z.object({
 	id: lowercaseUuidSchema,
 	highlightId: lowercaseUuidSchema,
+	chapterId: lowercaseUuidSchema.nullable().optional(),
+	epubId: lowercaseUuidSchema.nullable().optional(),
 	kind: z.enum(['source', 'reader']),
 	normalizationVersion: z.string(),
 	textHash: z.string(),

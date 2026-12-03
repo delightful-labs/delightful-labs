@@ -9,6 +9,30 @@ import {
 	type BookReadingContext
 } from './position.js'
 import { encodeResumePosition, decodeResumePosition } from '../reader/schema.js'
+import { measureReaderText, measureSelection } from '../annotations/surface.js'
+
+it('measures a book selection across blocks and inline Unicode in prepared UTF-16 coordinates', () => {
+	const dom = new JSDOM('<article><p>Before😀</p><p><em>Café</em> 🦊 end<br>next</p></article>')
+	try {
+		const root = dom.window.document.querySelector('article'),
+			first = root?.querySelector('p')?.firstChild,
+			second = root?.querySelectorAll('p')[1]?.childNodes[1]
+		if (!root || !first || !second) throw new Error('Missing selection DOM')
+		const range = dom.window.document.createRange()
+		range.setStart(first, 6)
+		range.setEnd(second, 4)
+		const selection = dom.window.getSelection()
+		if (!selection) throw new Error('Missing native selection')
+		selection.addRange(range)
+		const measured = measureSelection(root, true)
+		expect(measureReaderText(root, true)).toBe('Before😀\n\nCafé 🦊 end\nnext')
+		expect(measured?.text.slice(measured.start, measured.end)).toBe('😀\n\nCafé 🦊 ')
+		expect(measured?.start).toBe(6)
+		expect(measured?.end).toBe('Before😀\n\nCafé 🦊 '.length)
+	} finally {
+		dom.window.close()
+	}
+})
 
 it('indexes prepared UTF-16 text with structural newlines and native Unicode ranges', () => {
 	const dom = new JSDOM(

@@ -24,7 +24,7 @@
   proposed primitives; record the user's maintenance priority and EPUB.js preference.
 - [x] Recommend a thin EPUB.js integration for the first release given the user's
   priority of getting the app working without exhaustive edge-case compatibility.
-- [ ] Prove EPUB.js in a focused real-book import/read/highlight/note slice with
+- [x] Prove EPUB.js in a focused real-book import/read/highlight/note slice with
   bounded failure and offline reopening before expanding parser compatibility.
 - [x] Obtain production approval for the resulting dependency selection before
   changing manifests or the canonical lockfile.
@@ -32,7 +32,7 @@
   [package contract](contracts/package.md), following the 2026-12-02 direction.
 - [x] Establish `packages/epub` public exports, independent build, packed/Worker
   consumer fixture and explicit CI/Clipper dependency routing in B1a.
-- [ ] Define data relationships, chapter locators, Worker contracts, import
+- [x] Define data relationships, chapter locators, Worker contracts, import
   statecharts, native settlement, cleanup and measurable resource limits.
 - [x] Draft records/relationship invariants and paging-independent locators in
   data-model.md; record import contracts/state flow and initial byte budgets.
@@ -101,8 +101,11 @@ picker/reader browser flows, two native-input contract scenarios, all 37 native
 tests, 991 unit tests and 40 component tests pass, along with all nine article
 reader browser regressions and the 45 package/browser cases. See
 [picker qualification](contracts/worker.md#file-picker-qualification--2026-12-02).
-B5 saved positions are implemented and qualified; private annotations and B6
-remain open. See [position qualification](contracts/worker.md#b5-position-qualification--2026-12-02).
+B5 positions and private annotations are implemented and qualified. The first
+complete EPUB flow passes production cold offline restart and restored-profile
+synchronization. See [annotation qualification](contracts/worker.md#b5-annotation-qualification--2026-12-03)
+and [cold reader qualification](contracts/worker.md#b6-cold-epub-reader-qualification--2026-12-03).
+Broader corpus/accessibility and release review remain B6.
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -115,7 +118,7 @@ before B2 fixes the native schema.
 - [x] Add bounded local archive ingestion and chapter preparation in a Worker.
 - [x] Hash original archives and return existing library Documents for exact-file
   repeat imports without resetting progress, highlights or notes.
-- [ ] Converge two offline imports to one library item while retaining distinct
+- [x] Converge two offline imports to one library item while retaining distinct
   book notes, highlight notes and overlapping highlights from both devices.
 - [x] Restore a matching trashed book through the existing organization owner,
   reporting availability only after local durability and preserving interrupted-write custody.
@@ -125,8 +128,8 @@ before B2 fixes the native schema.
   feedback, exact-file reopening and ordinary Trash restoration.
 - [x] Open a book in the existing reader and navigate its chapters and contents.
 - [x] Save and restore chapter-aware positions independent of visual layout.
-- [ ] Extend private annotation admission and storage to books without source URLs.
-- [ ] Restore chapter-bound highlights and edit book/highlight notes.
+- [x] Extend private annotation admission and storage to books without source URLs.
+- [x] Restore chapter-bound highlights and edit book/highlight notes.
 
 ## Qualification and release
 
@@ -134,12 +137,12 @@ Implementation tasks remain unchecked until implemented. The repository's review
 and testing rules apply to each completed batch; this task list is not approval
 to add dependencies, change product copy or publish a release.
 
-- [ ] Qualify the first complete import/read/highlight/note flow after cold offline
+- [x] Qualify the first complete import/read/highlight/note flow after cold offline
   restart, then same-account second-device synchronization.
 - [ ] Qualify representative books, resource/path handling and accessibility.
 - [ ] Qualify malformed files, excessive expansion, quota failure, cancellation,
   stale chapter results, account/access replacement and uncertain settlement.
-- [ ] Verify article capture/read/annotation/organization/offline regressions.
+- [x] Verify article capture/read/annotation/organization/offline regressions.
 - [ ] Complete supported-format documentation and release review.
 
 ## Later scope

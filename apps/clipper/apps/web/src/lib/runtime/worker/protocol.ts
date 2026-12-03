@@ -19,7 +19,11 @@ export const libraryIntentSchema = z.discriminatedUnion('type', [
 		type: z.literal('CANCEL_IMPORT'),
 		operationId: epubImportRequestSchema.shape.operationId
 	}),
-	z.object({ type: z.literal('ANNOTATION'), command: annotationCommandSchema }),
+	z.object({
+		type: z.literal('ANNOTATION'),
+		command: annotationCommandSchema,
+		book: bookAttachmentSchema.optional()
+	}),
 	z.object({ type: z.literal('ADD'), url: z.string().max(8192) }),
 	identified('OPEN'),
 	identified('RETRY'),

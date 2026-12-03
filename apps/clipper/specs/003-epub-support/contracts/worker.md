@@ -268,6 +268,113 @@ and fragment precedence, typography reflow, immediate detach/reopen, restart and
 remote observation, with article regressions. Full cold-offline EPUB plus private
 highlights/notes remains subsequent B5/B6 work.
 
+### B5 private annotation implementation — 2026-12-03
+
+Continue within the approved local import/read/highlight/note scope. Reuse the
+Document-owned highlight/note tables, annotation chart, native ranges, note editor,
+draft recovery and transaction/settlement owner. No new dependency, copy, sharing
+format or annotation store is introduced.
+
+The library admits book annotation commands against the current request UUID,
+generation and chapter identity, using the book reader's existing attachment
+selector. OPEN and HIGHLIGHT receive the Worker-owned chapter reference and exact
+prepared text; stale commands and closes cannot affect a replacement chapter.
+Article commands keep their current DOM-text coordinates. Book DOM selection and
+highlight painting use the prepared UTF-16 index already used for book positions.
+
+The shared annotation chart retains the selected chapter with OPEN. Its existing
+observation/fingerprint lifetime restarts per chapter and rejects old generation
+reports; its existing queued preparation → transaction read → eligibility → stage
+→ commit/local settlement → receipt flow retains issued edits on navigation.
+Queued highlights retain their original chapter reference. Direct notes remain
+book-wide; attached notes remain highlight-owned. Current-chapter highlights are
+selected only from that chapter and matching preparation/hash. Never resolve an
+anchor against another chapter, even if its quotation is identical.
+
+SDK finding: beta.7 refuses required → optional changes to `highlights.source`.
+The user directed using an empty string everywhere for an absent book source.
+Keep `highlights.source` unchanged and store/expose `""` directly for book highlights,
+book notes and attached book notes. There is no empty-string-to-null conversion,
+invented URL or second highlight table. Existing article source behavior remains
+compatible.
+
+Add an optional chapter relation to existing immutable highlight anchors, retaining
+the existing range JSON unchanged. The native domain rechecks parent book/chapter,
+preparation/hash and exact chapter text before inserting an EPUB highlight. Native
+permissions check that a non-null chapter belongs to the highlighted Document.
+Article source anchors and public sharing retain their existing contracts. Book
+annotation UI reuses existing controls but does not offer public publication.
+
+Qualify native private create/edit/delete/restore, foreign chapter and stale scope
+refusal, two-chapter rendering, exact-file preservation, draft/settlement drain,
+offline replica convergence and real-book browser use, with article regressions.
+Full cold offline browser and complete device annotation flow remain B6 until
+executed. The SDK rejected correlated multi-hop parent checks. The additive migration
+`c8f9d08bfdaf → d2c88f38884b` retains explicit optional Document/EPUB/chapter
+references on the existing immutable anchor. Three native existence predicates
+check those relationships on their first tables, without a custom query engine or
+dependency patch. Existing anchors default those added references to null. Native
+create/restore and foreign-chapter refusal pass with these permissions; no backend
+deployment or stored-value conversion was performed.
+
+### B5 annotation qualification — 2026-12-03
+
+The complete local import/read/highlight/note milestone is implemented. Local
+qualification passes:
+
+- All 41 native EPUB tests across eight files, including private create/edit,
+  delete/restore, `""` source preservation, exact chapter/hash/text qualification,
+  foreign-chapter refusal at both domain and permission boundaries, and A→B→A
+  stale command/close refusal. A pending highlight preparation keeps its original
+  chapter when navigation replaces the active reader.
+- Two persistent replicas import the same archive offline and create separate
+  overlapping highlights, book notes, attached notes and different saved positions.
+  Both replicas and the authority close; local data survives reopening while the
+  authority is stopped. In both synchronization orders the result is one book with
+  both annotation sets and a native winning anchor/progress pair. No custom
+  conflict reducer, cleanup deduplication or zero-reset write is introduced.
+- Four real-book picker/reader browser scenarios, including private annotation
+  painting, edits, chapter filtering, reload and repeat-import preservation;
+  four article annotation and nine article reader browser regressions.
+- Prepared UTF-16 selection across blocks, inline elements and surrogate pairs;
+  all 996 unit tests and 40 component tests; 45 EPUB package/Worker cases across
+  Chromium, Firefox and WebKit; four independent native convergence cases.
+- Clean web/service-worker and extension types, native storage fixture types,
+  production builds, packed exports, lint/format, workspace links and guidance.
+
+Pending native migration chain:
+`d2fa2be63a46 → 096bca89d5f1 → c8f9d08bfdaf → d2c88f38884b`.
+The new migration adds only optional anchor references; it does not alter source
+strings or existing range JSON, and no production migration was applied by this
+work. Broader corpus/accessibility review and release sign-off remain open.
+
+### B6 cold EPUB reader qualification — 2026-12-03
+
+The production flow exposed two concrete gaps: the shell allowed article routes
+but not book routes/chapter queries, and a restored profile could read an incomplete
+initial chapter-metrics result. Add exact book UUID navigations with at most one
+`chapter` query to the public-shell key; non-navigation requests, unknown queries,
+authorization/range headers and private responses remain refused. No private book
+response is cached by the service worker.
+
+Use the existing native local-first `firstLoadRemoteWaitMs: 5000` option for chapter
+metrics, chapter and resource reads, matching the already-qualified Document read.
+Explicit local-first otherwise defaults that first-load wait to zero in beta.7,
+which let the freshly restored profile choose a title page before metrics arrived.
+The SDK skips this wait offline/disconnected; no custom fetch/retry/cache layer or
+required remote preflight is introduced.
+
+All 13 production offline browser scenarios pass. The EPUB scenario imports pinned
+Alice bytes, creates a private book note and chapter highlight/note, saves a passage,
+clears HTTP cache and closes the whole browser process. With the application/auth
+server and Jazz authority stopped, two fresh browser processes load from the public
+service-worker shell, restore the passage and annotations, and retain an offline
+Unicode note edit through the second restart. The second restart also opens an
+explicit chapter query. After reconnection, an independent browser profile restores
+the account and reads the saved book and edited annotations. Native source fields
+remain `""`. Existing article, linked/existing/expired-auth, recovery and shell-update
+scenarios pass in the same suite. This is local qualification, not deployment.
+
 ### B5 position qualification — 2026-12-02
 
 The approved additive migration and common reader integration are implemented.

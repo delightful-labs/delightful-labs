@@ -6,7 +6,11 @@ import {
 } from '../../capture/library-index.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
-import { bookReaderMachine, selectBookReadingAttachment } from '../../epub/reader-machine.js'
+import {
+	bookReaderMachine,
+	selectBookReadingAttachment,
+	selectBookReaderView
+} from '../../epub/reader-machine.js'
 import type { EpubImportInput } from '../../epub/import-machine.js'
 import type { EpubImportOutcome, EpubImportResult } from '../../epub/contracts.js'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
@@ -382,6 +386,36 @@ export const libraryMachine = setup({
 					)
 						return
 					const command = args.event.command
+					if (args.event.book) {
+						const snapshot = args.children.bookReader?.getSnapshot()
+						const reading = selectBookReadingAttachment(snapshot, args.event.book)
+						const book = selectBookReaderView(snapshot)
+						if (
+							!reading ||
+							book.kind !== 'available' ||
+							(command.type !== 'CLOSE' && command.documentId !== book.content.book.id)
+						)
+							return
+						if (command.type === 'OPEN' || command.type === 'HIGHLIGHT') {
+							if (command.text !== reading.context.text) return
+							enq.sendTo('annotations', {
+								...command,
+								chapter: {
+									id: reading.context.chapter.id,
+									epubId: book.content.book.epub.id,
+									preparationVersion: reading.context.chapter.preparationVersion,
+									textHash: reading.context.chapter.textHash
+								}
+							})
+						} else enq.sendTo('annotations', command)
+						return
+					}
+					if (
+						command.type === 'CLOSE' &&
+						selectAnnotations(args.children.annotations?.getSnapshot()).chapterId
+					)
+						return
+					if ((command.type === 'OPEN' || command.type === 'HIGHLIGHT') && command.chapter) return
 					if (
 						command.type !== 'CLOSE' &&
 						(args.context.reader?.kind !== 'available' ||
@@ -701,6 +735,7 @@ export const libraryMachine = setup({
 									)
 										return
 									enq.raise({ type: 'CLOSE_READER' })
+									enq.sendTo('annotations', { type: 'CLOSE' })
 									const resume = selectReaderExperience(children.readerExperience?.getSnapshot())
 										.positions[event.id]
 									enq.sendTo('bookReader', {
@@ -712,6 +747,7 @@ export const libraryMachine = setup({
 								CLOSE_BOOK: ({ context, event, value }, enq) => {
 									if (event.requestId !== context.bookRequestId) return
 									enq.sendTo('bookReader', event)
+									enq.sendTo('annotations', { type: 'CLOSE' })
 									if (matchesState({ running: { readerLifecycle: 'active' } }, value))
 										enq.sendTo('readerExperience', { type: 'DETACH' })
 									return { context: { bookRequestId: '' } }

@@ -49,7 +49,7 @@ export function createBookReaderCapability(
 						'text'
 					)
 					.limit(defaultLimits.entries + 1),
-				{ tier: ReadTier.LocalFirst }
+				{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 5000 }
 			)
 			signal.throwIfAborted()
 			if (rows.length !== book.epub.spine.length) return null
@@ -80,7 +80,8 @@ export function createBookReaderCapability(
 			const path = archivePathSchema.parse(input)
 			signal.throwIfAborted()
 			const row = await db.one(app.epubChapters.where({ libraryId, epubId: book.epub.id, path }), {
-				tier: ReadTier.LocalFirst
+				tier: ReadTier.LocalFirst,
+				firstLoadRemoteWaitMs: 5000
 			})
 			signal.throwIfAborted()
 			if (!row) return null
@@ -106,7 +107,7 @@ export function createBookReaderCapability(
 					.where({ libraryId, epubId: book.epub.id, path: { in: paths } })
 					.include({ asset: true })
 					.requireIncludes(),
-				{ tier: ReadTier.LocalFirst }
+				{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 5000 }
 			)
 			signal.throwIfAborted()
 			const resources = rows.map((row) => epubResourceSchema.parse(row))

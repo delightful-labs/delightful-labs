@@ -59,6 +59,9 @@ export const schema = s.defineSchema({
 	highlightAnchors: s.table(
 		{
 			highlightId: s.uuid(),
+			documentId: s.uuid().optional(),
+			chapterId: s.uuid().optional(),
+			epubId: s.uuid().optional(),
 			kind: s.enum('source', 'reader'),
 			normalizationVersion: s.string(),
 			textHash: s.string(),
@@ -76,7 +79,12 @@ export const schema = s.defineSchema({
 				)
 				.optional()
 		},
-		{ highlight: s.rel('highlights', 'highlightId') }
+		{
+			highlight: s.rel('highlights', 'highlightId'),
+			chapter: s.rel('epubChapters', 'chapterId'),
+			document: s.rel('libraryDocuments', 'documentId'),
+			epub: s.rel('epubs', 'epubId')
+		}
 	),
 	articleImages: s.table(
 		{

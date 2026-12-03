@@ -211,7 +211,30 @@ export const permissions = definePermissions({
 	},
 	highlightAnchors: {
 		read: (highlightAnchor) => ownedHighlight(highlightAnchor.highlightId),
-		insert: (highlightAnchor) => ownedHighlight(highlightAnchor.highlightId),
+		insert: (anchor) =>
+			allOf(
+				ownedHighlight(anchor.highlightId),
+				anyOf(
+					{ chapterId: null, epubId: null, documentId: null },
+					allOf(
+						exists.highlights({
+							id: anchor.highlightId,
+							documentId: anchor.documentId,
+							libraryId: session.user
+						}),
+						exists.libraryDocuments({
+							id: anchor.documentId,
+							epubId: anchor.epubId,
+							libraryId: session.user
+						}),
+						exists.epubChapters({
+							id: anchor.chapterId,
+							epubId: anchor.epubId,
+							libraryId: session.user
+						})
+					)
+				)
+			),
 		update: false,
 		delete: false
 	},

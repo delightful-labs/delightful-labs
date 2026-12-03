@@ -269,3 +269,83 @@ test('saves a real chapter location and whole-book progress, restores on reopen 
 		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
 	).toBeFocused()
 })
+
+test('keeps private chapter highlights, book notes and attached notes through chapter navigation, reload and repeat import', async ({
+	page
+}) => {
+	await page.goto('/')
+	await page.getByLabel('Import book', { exact: true }).setInputFiles({
+		name: 'alice.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+	const route = new URL(page.url()).pathname
+	await page.goto(route + '?chapter=OPS%2Fchapter_001.xhtml')
+	const region = page.getByRole('region', { name: 'highlights', exact: true })
+	await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeEnabled()
+	await page.getByRole('button', { name: 'Add note', exact: true }).click()
+	const bookNote = region.getByRole('textbox', { name: 'note', exact: true }).first()
+	await bookNote.fill('My private book note.')
+	await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+	const paragraph = page
+		.getByRole('article')
+		.getByRole('paragraph')
+		.filter({ hasText: 'Alice was beginning' })
+		.first()
+	await paragraph.scrollIntoViewIfNeeded()
+	const quote = await paragraph.evaluate((node) => {
+		const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+		let text = walker.nextNode()
+		while (text && (text.textContent?.length ?? 0) < 60) text = walker.nextNode()
+		if (!text) throw new Error('Missing book text')
+		const range = document.createRange()
+		range.setStart(text, 2)
+		range.setEnd(text, 52)
+		const selection = document.getSelection()
+		if (!selection) throw new Error('Missing native selection')
+		selection.removeAllRanges()
+		selection.addRange(range)
+		return range.toString()
+	})
+	await page.getByRole('button', { name: 'Add highlight', exact: true }).click()
+	const group = region.getByRole('group', { name: 'highlight', exact: true })
+	await expect(group.getByRole('blockquote')).toHaveText(quote)
+	await group.getByRole('button', { name: 'Add note', exact: true }).click()
+	await group.getByRole('textbox', { name: 'note', exact: true }).fill('My private passage note.')
+	await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+	await expect(region).toHaveAttribute('aria-busy', 'false')
+	await expect(page.getByRole('button', { name: 'Preview sharing', exact: true })).toHaveCount(0)
+	await page.goto(route + '?chapter=OPS%2Fchapter_002.xhtml')
+	await expect(bookNote).toHaveValue('My private book note.')
+	await expect(group).toHaveCount(0)
+	await page.goto(route + '?chapter=OPS%2Fchapter_001.xhtml')
+	await expect(group.getByRole('blockquote')).toHaveText(quote)
+	await expect(group.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
+		'My private passage note.'
+	)
+	await expect
+		.poll(() => page.evaluate(() => CSS.highlights.get('clipper-annotations')?.size))
+		.toBe(1)
+	await page.reload()
+	await expect(group.getByRole('blockquote')).toHaveText(quote)
+	await expect(bookNote).toHaveValue('My private book note.')
+	await readingControls(page)
+	await page.getByRole('link', { name: 'Open library', exact: true }).click()
+	await page.getByLabel('Import book', { exact: true }).setInputFiles({
+		name: 'repeat.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(new RegExp(route + '$'))
+	await page.goto(route + '?chapter=OPS%2Fchapter_001.xhtml')
+	await expect(group.getByRole('blockquote')).toHaveText(quote)
+	await expect(group.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
+		'My private passage note.'
+	)
+	await group.getByRole('button', { name: 'Remove note', exact: true }).click()
+	await expect(group.getByRole('textbox')).toHaveCount(0)
+	await group.getByRole('button', { name: 'Remove highlight', exact: true }).click()
+	await expect(group).toHaveCount(0)
+	await expect(bookNote).toHaveValue('My private book note.')
+})

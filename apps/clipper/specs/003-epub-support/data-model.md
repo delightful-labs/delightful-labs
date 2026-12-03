@@ -2,7 +2,8 @@
 
 Implementation of [spec.md](spec.md). B2 native storage and metadata projections
 are implemented. B3's import owner, B4's reader and the native file-selection
-consumer are also qualified; chapter positions and annotations remain B5.
+consumer, chapter positions and private annotations are also qualified. The first
+complete book flow passes cold offline browser restart and restored-profile sync.
 User-selected behavior is authoritative; qualification limits are recorded below.
 
 ## B2 implementation review
@@ -123,7 +124,7 @@ Complete app import/offline reading/annotations remain B3–B6.
 | Resource | Library, EPUB relationship, normalized archive path, supported media type, asset relationship and byte length | References stay within the owning library/book. Repeated use of one resource in a book does not duplicate its bytes. |
 | Asset | Existing native immutable byte record and storage-operation relationship | Original archives and extracted resources remain distinct byte payloads. Trash retains both. Chunking depends on qualified native payload limits. |
 | Highlight and Note | Existing Document relationship and note/highlight relationships | Private mutation eligibility does not depend on a public source URL. Preserve native text editing/conflict behavior. |
-| Highlight anchor | Highlight relationship, chapter relationship, text normalization version/hash and native text selector | Chapter belongs to the highlighted Document's EPUB. Never search a different chapter to repair a match. |
+| Highlight anchor | Highlight relationship; optional Document/EPUB/chapter references; text normalization version/hash and native text selector | Chapter belongs to the highlighted Document's EPUB. Never search a different chapter to repair a match. |
 
 The native schema can retain the current Article relation and add an EPUB relation,
 with owner permissions checking both relationship eligibility and exclusivity.
@@ -131,6 +132,20 @@ Project joined records into the existing library view plus reader capabilities;
 do not require all content to satisfy Article or CaptureDocument. Do not introduce
 a generic representation framework or expose backing foreign keys as public
 content identity. Native API verification must precede exact schema code.
+
+## Private book annotation sources
+
+Local book highlight and note sources are stored and exposed directly as `""`,
+as directed by the user on 2026-12-03. There is no null conversion or invented URL.
+Article source behavior remains compatible. Reuse Document-owned highlights and
+notes and native text editing/range APIs. Add optional immutable anchor references
+to Document, EPUB and chapter; native permissions qualify all three with supported
+existence predicates. The parent-key duplication avoids the installed SDK's
+unsupported correlated multi-hop permission checks. Current-chapter selection
+requires matching preparation/hash and never resolves another chapter's text.
+
+The additive migration `c8f9d08bfdaf → d2c88f38884b` leaves `highlights.source`
+and the existing range JSON schema unchanged. See [annotation evidence](contracts/worker.md#b5-annotation-qualification--2026-12-03).
 
 ## Reading location
 

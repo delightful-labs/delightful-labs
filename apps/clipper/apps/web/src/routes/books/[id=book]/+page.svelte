@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ReaderAnnotations from '../../../lib/annotations/ReaderAnnotations.svelte'
 	import { page } from '$app/state'
 	import { tick, untrack } from 'svelte'
 	import { Button, Details, Heading, StatusMessage } from 'delightful-ui'
@@ -31,8 +32,10 @@
 		fragment: string | undefined
 		requestId: string
 	}>()
+	let annotation = $state.raw<{ root: HTMLElement; requestId: string }>()
 	let surface: { requestId: string; detach: () => void } | undefined
 	function release(requestId: string | undefined) {
+		if (annotation?.requestId === requestId) annotation = undefined
 		if (!surface || surface.requestId !== requestId) return
 		const previous = surface
 		surface = undefined
@@ -98,6 +101,7 @@
 		const scroller = root.closest('main')
 		if (client && scroller && book.attachment) {
 			release(requestId)
+			annotation = { root, requestId }
 			surface = {
 				requestId,
 				detach: client.attach({ root, scroller }, book.content.book.id, book.attachment)
@@ -177,6 +181,14 @@
 							{#if book.next}<a href={book.next} rel="next">{action('next', 'chapter')}</a>{/if}
 						</nav>
 					</article>
+					{#key book.target?.requestId}
+						<ReaderAnnotations
+							{client}
+							documentId={id}
+							root={annotation?.root}
+							book={book.attachment}
+						/>
+					{/key}
 				</div>
 				<ReaderSettingsDrawer
 					bind:this={settingsDrawer}

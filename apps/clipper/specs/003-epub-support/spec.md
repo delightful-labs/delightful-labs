@@ -1,6 +1,6 @@
 # EPUB support
 
-**Status**: Draft | **Started**: 2026-12-01
+**Status**: First complete milestone implemented; release review open | **Started**: 2026-12-01
 
 ## User decisions
 
@@ -16,6 +16,8 @@
   sync to one library item with annotations from both devices. Saved reading
   position follows existing native sync behavior.
 - Keep feature requirements, planning, research and tasks in Clipper spec files.
+- Use an empty string directly for absent local-book annotation sources; do not
+  convert it to null in app projections.
 
 This feature expands the original product spec's deferred EPUB scope. Existing
 article behavior and shared engineering guidance continue to apply. Unselected
@@ -112,29 +114,34 @@ native field policy without a late import writing an initial zero over an edit.
 
 ## Proposed compatibility and exclusions
 
-Reflowable EPUB 2 and 3 are selected scope. Propose initial contents and
-previous/next chapter controls with Clipper typography.
-Retain the original file for reprocessing as selected by the user. Chapter controls
-and detailed content formatting remain proposals.
+Reflowable EPUB 2 and 3 are selected scope. The implementation provides contents
+and previous/next chapter controls with Clipper typography and retains the original
+file for reprocessing. The versioned structural preparation profile preserves
+readable text and supported raster resources; it strips publisher styling/scripts
+and omits SVG/MathML. The package contract records the exact supported profile
+and known refusals.
 
-Propose deferring URL/extension intake, fixed layout, DRM, book scripts, audio/video,
-media overlays, embedded fonts and public annotation sharing. Paging is explicitly
-later work. Define exact CSS/SVG/MathML and cross-chapter selection behavior before
-claiming compatibility. Library search integration is proposed follow-up work;
-it must not delay the first complete import/read/highlight/note milestone.
+URL/extension EPUB intake, fixed layout, DRM, book scripts, audio/video, media
+overlays, embedded fonts and public annotation sharing are outside the initial
+supported profile. Paging and cross-chapter selection remain later work. Library
+search integration remains follow-up work and does not delay the first complete
+import/read/highlight/note milestone.
 
 ## Success criteria
 
 The first milestone imports one supported local book, resumes it after a complete
 offline browser restart and restores a highlight with an editable note. Release
 qualification adds a representative EPUB corpus, second-device synchronization,
-accessibility and native failure/cancellation campaigns. Numeric size, memory and
-latency limits must be set before implementation; they are not yet qualified.
+accessibility and native failure/cancellation campaigns. Current byte/time bounds, the prepared-content profile and measured qualification
+are retained in [the package contract](contracts/package.md). Broader corpus,
+resource/accessibility and release review remain open.
 
 ## Open decisions
 
-Confirm detailed chapter boundary behavior and supported embedded resource types.
-The byte budgets in plan.md are proposed implementation limits. The
-Worker-compatible dependency recommendation is recorded
-in [research.md](research.md); package addition remains subject to dependency review.
-See [plan.md](plan.md) for the proposed implementation.
+The implemented reader selects one prepared chapter at a time; cross-chapter
+selection and paging remain later scope. The approved dependency is the thin
+EPUB.js package integration qualified in [the package contract](contracts/package.md).
+Current annotation and cold-offline evidence is recorded in
+[the Worker contract](contracts/worker.md#b5-annotation-qualification--2026-12-03).
+Complete the broader compatibility/accessibility and release review before claiming
+coverage beyond that evidence.

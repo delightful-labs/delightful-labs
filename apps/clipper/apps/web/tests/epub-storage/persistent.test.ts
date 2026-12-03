@@ -5,6 +5,11 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ReadTier } from 'jazz-tools'
 import { createActor, toPromise } from 'xstate'
+import { createAnnotationRecords } from '../../src/lib/backend/jazz/annotations.js'
+import {
+	annotationChapterSchema,
+	type AnnotationMutation
+} from '../../src/lib/annotations/schema.js'
 import { createReaderRecords } from '../../src/lib/backend/jazz/reader.js'
 import { encodeResumePosition, type BookResumePosition } from '../../src/lib/reader/schema.js'
 import {
@@ -126,7 +131,9 @@ for (const firstOnline of ['first', 'second'])
 				suffix: chapter.chapter.text.slice(90, 114),
 				interactedAt: new Date('2026-12-02T12:00:00.000Z')
 			}
-			const noteIds = [crypto.randomUUID(), crypto.randomUUID()]
+			const noteIds = [crypto.randomUUID(), crypto.randomUUID()],
+				highlightIds: string[] = [],
+				attachedIds: string[] = []
 			for (const [index, current] of [a, b].entries()) {
 				expect(
 					await current.db.one(app.epubs.where({ id: draft.epubId }), { tier: ReadTier.LocalFirst })
@@ -140,12 +147,57 @@ for (const firstOnline of ['first', 'second'])
 					{
 						libraryId: current.libraryId,
 						documentId: draft.documentId,
-						text: `Atomic import marker ${index}`
+						text: `Atomic import marker ${index}`,
+						source: ''
 					},
 					{ id: noteId }
 				)
 				await tx.commit().wait({ tier: 'local' })
-				if (index === 0) {
+				const annotations = createAnnotationRecords(current.db, current.libraryId, () => true)
+				const mutate = async (command: AnnotationMutation) => {
+					const prepared = await annotations.prepare(command)
+					const result = await toPromise(
+						createActor(annotations.stage, {
+							input: {
+								attempt: {
+									operationId: prepared.id,
+									workspaceId: prepared.id,
+									membershipId: prepared.id,
+									draft: prepared
+								}
+							}
+						}).start()
+					)
+					expect(result.settlement.kind).toBe('locallyPersisted')
+					return prepared.id
+				}
+				const highlightId = await mutate({
+					type: 'HIGHLIGHT',
+					documentId: draft.documentId,
+					chapter: annotationChapterSchema.parse({
+						...chapter.chapter,
+						id: chapter.id,
+						epubId: draft.epubId
+					}),
+					text: chapter.chapter.text,
+					start: 10 + index,
+					end: 60 + index
+				})
+				highlightIds.push(highlightId)
+				const attachedId = await mutate({
+					type: 'ADD_NOTE',
+					documentId: draft.documentId,
+					highlightId
+				})
+				attachedIds.push(attachedId)
+				await mutate({
+					type: 'EDIT_NOTE',
+					documentId: draft.documentId,
+					id: attachedId,
+					text: `Passage note ${index}`,
+					editedFrom: ''
+				})
+				{
 					const operationId = crypto.randomUUID()
 					const result = await toPromise(
 						createActor(createReaderRecords(current.db, current.libraryId, () => true).stage, {
@@ -157,19 +209,38 @@ for (const firstOnline of ['first', 'second'])
 									draft: {
 										documentId: draft.documentId,
 										field: 'position',
-										value: { ...anchor, progress: 0.6 }
+										value:
+											index === 0
+												? { ...anchor, progress: 0.6 }
+												: {
+														...anchor,
+														offset: 20,
+														quote: chapter.chapter.text.slice(20, 100),
+														prefix: chapter.chapter.text.slice(0, 20),
+														suffix: chapter.chapter.text.slice(100, 124),
+														interactedAt: new Date('2026-12-03T12:00:00.000Z'),
+														progress: 0.2
+													}
 									}
 								}
 							}
 						}).start()
 					)
 					expect(result.settlement.kind).toBe('locallyPersisted')
-					await current.db
-						.update(app.libraryDocuments, draft.documentId, {
-							favorite: true,
-							trashed: true
-						})
-						.wait({ tier: 'local' })
+					await mutate({
+						type: 'EDIT_NOTE',
+						documentId: draft.documentId,
+						id: noteId,
+						text: `After position ${index}`,
+						editedFrom: `Atomic import marker ${index}`
+					})
+					if (index === 0)
+						await current.db
+							.update(app.libraryDocuments, draft.documentId, {
+								favorite: true,
+								trashed: true
+							})
+							.wait({ tier: 'local' })
 				}
 			}
 			await Promise.all([first.close({ timeoutMs: 0 }), second.close({ timeoutMs: 0 })])
@@ -194,6 +265,18 @@ for (const firstOnline of ['first', 'second'])
 				const records = createEpubRecords(current.db, current.libraryId, () => true)
 				expect((await records.archive(draft.epubId))?.payload).toEqual(draft.archive)
 				expect(await records.chapters(draft.epubId)).toHaveLength(draft.chapters.length)
+				expect(
+					await current.db.all(app.highlights.where({ documentId: draft.documentId }), {
+						tier: ReadTier.LocalFirst
+					})
+				).toMatchObject([{ source: '' }])
+				expect(
+					await current.db.all(app.highlightAnchors.where({ documentId: draft.documentId }), {
+						tier: ReadTier.LocalFirst
+					})
+				).toMatchObject([
+					{ chapterId: chapter.id, epubId: draft.epubId, textHash: chapter.chapter.textHash }
+				])
 			}
 			service = await authority(directory, port)
 			expect(service.appId).toBe(appId)
@@ -207,8 +290,18 @@ for (const firstOnline of ['first', 'second'])
 							(await backend.all(app.notes.where({ documentId: draft.documentId }))).length,
 						{ timeout: 15000 }
 					)
-					.toBe(index + 1)
+					.toBe((index + 1) * 2)
+				const importedIndex = firstOnline === 'first' ? index : 1 - index
+				const markerId = noteIds[importedIndex]
+				if (!markerId) throw new Error('Missing replica marker')
+				await expect
+					.poll(async () => (await backend.one(app.notes.where({ id: markerId })))?.text)
+					.toBe(`After position ${importedIndex}`)
 			}
+			const winner = await backend.one(app.libraryDocuments.where({ id: draft.documentId }))
+			if (!winner?.epubResumePosition) throw new Error('Missing native resume winner')
+			expect([10, 20]).toContain(winner.epubResumePosition.offset)
+			expect(winner.readingProgress).toBe(winner.epubResumePosition.offset === 10 ? 0.6 : 0.2)
 			for (const current of reopened) {
 				await expect
 					.poll(
@@ -219,8 +312,8 @@ for (const firstOnline of ['first', 'second'])
 						{ timeout: 15000 }
 					)
 					.toMatchObject({
-						readingProgress: 0.6,
-						epubResumePosition: encodeResumePosition(anchor),
+						readingProgress: winner.readingProgress,
+						epubResumePosition: winner.epubResumePosition,
 						resumePosition: null,
 						favorite: true,
 						trashed: true
@@ -245,13 +338,29 @@ for (const firstOnline of ['first', 'second'])
 				).toHaveLength(draft.chapters.length)
 				expect(
 					(
+						await current.db.all(app.highlights.where({ documentId: draft.documentId }), {
+							tier: ReadTier.Remote
+						})
+					)
+						.map((highlight) => highlight.id)
+						.sort()
+				).toEqual([...highlightIds].sort())
+				expect(
+					(
+						await current.db.all(app.notes.where({ documentId: draft.documentId }), {
+							tier: ReadTier.Remote
+						})
+					).map((note) => note.source)
+				).toEqual(['', '', '', ''])
+				expect(
+					(
 						await current.db.all(app.notes.where({ documentId: draft.documentId }), {
 							tier: ReadTier.Remote
 						})
 					)
 						.map((note) => note.id)
 						.sort()
-				).toEqual([...noteIds].sort())
+				).toEqual([...noteIds, ...attachedIds].sort())
 			}
 		} finally {
 			try {

@@ -44,7 +44,11 @@ export type LibraryEvent =
 	| { type: 'CLOSE_BOOK'; requestId: string }
 	| ({ type: 'IMPORT_EPUB' } & import('../epub/contracts.js').EpubImportRequest)
 	| { type: 'CANCEL_IMPORT'; operationId: string }
-	| { type: 'ANNOTATION'; command: import('../annotations/schema.js').AnnotationCommand }
+	| {
+			type: 'ANNOTATION'
+			command: import('../annotations/schema.js').AnnotationCommand
+			book?: import('../epub/reader-contracts.js').BookAttachmentIdentity | undefined
+	  }
 	| { type: 'RETRY_IMAGE'; id: string }
 	| { type: 'IMAGE_ERROR'; id: string; url: string }
 	| {
