@@ -60,6 +60,7 @@ export function serveApplicationWorker(options: {
 						port: message.port,
 						fullscreen: message.fullscreen,
 						documentId: message.documentId,
+						...(message.book ? { book: message.book } : {}),
 						sources: [
 							...new Set(
 								message.images.flatMap((value) => {

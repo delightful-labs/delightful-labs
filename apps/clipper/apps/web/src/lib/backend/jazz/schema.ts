@@ -1,5 +1,8 @@
 import { epubSchema, epubChapterSchema, epubResourceSchema } from '../../epub/schema.js'
-import { encodedResumePositionSchema } from '../../reader/schema.js'
+import {
+	encodedResumePositionSchema,
+	encodedBookResumePositionSchema
+} from '../../reader/schema.js'
 import { preferenceSchemas, defaultPreferences } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
 import { nativeRangeSchema } from '../../annotations/schema.js'
@@ -108,6 +111,10 @@ export const schema = s.defineSchema({
 			sourceUrl: s.string().optional(),
 			readingProgress: s.float().default(0),
 			resumePosition: s.json(encodedResumePositionSchema.nullable()).optional().default(null),
+			epubResumePosition: s
+				.json(encodedBookResumePositionSchema.nullable())
+				.optional()
+				.default(null),
 			status: s.enum(...nativeEnumValues(documentReadingStatusSchema.options)).default('inbox'),
 			favorite: s.boolean().default(false),
 			trashed: s.boolean().default(false),

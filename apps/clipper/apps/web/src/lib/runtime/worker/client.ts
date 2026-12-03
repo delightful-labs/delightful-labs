@@ -228,7 +228,11 @@ export type LibraryClient = {
 	more: () => void
 	editTags: (id: string | undefined) => void
 	tags: (event: { type: 'RESET' } | { type: 'SELECT'; id: string; names: string[] }) => void
-	attach: (elements: ViewportElements, documentId: string) => () => void
+	attach: (
+		elements: ViewportElements,
+		documentId: string,
+		book?: import('../../epub/reader-contracts.js').BookAttachmentIdentity
+	) => () => void
 }
 export function openApplicationClient(input: Input) {
 	const actor = createActor(clientMachine, {
@@ -287,7 +291,7 @@ export function openApplicationClient(input: Input) {
 				more: () => post({ type: 'MORE', scope }),
 				editTags: (id) => post({ type: 'TAG_EDIT', scope, ...(id ? { id } : {}) }),
 				tags: (event) => post({ type: 'TAG_FORM', scope, requestId: crypto.randomUUID(), event }),
-				attach: (elements, documentId) => {
+				attach: (elements, documentId, book) => {
 					if (!actor.getSnapshot().matches('attached')) return () => {}
 					const channel = new MessageChannel()
 					const surface = serveReaderSurface(channel.port1, elements)
@@ -296,6 +300,7 @@ export function openApplicationClient(input: Input) {
 							type: 'ATTACH',
 							scope,
 							documentId,
+							...(book ? { book } : {}),
 							images: Array.from(
 								elements.root.querySelectorAll('img[data-clipper-image]'),
 								(image) => image.getAttribute('data-clipper-image') ?? ''

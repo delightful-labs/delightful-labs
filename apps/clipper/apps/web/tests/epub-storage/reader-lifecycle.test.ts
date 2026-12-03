@@ -112,6 +112,12 @@ const sut: TestSut<SnapshotFrom<typeof contract>, EventFrom<typeof contract>> = 
 							? { ...chapter.chapter, id: chapter.id, libraryId: firstId, epubId: book.epub.id }
 							: null
 					},
+					metrics: async () =>
+						draft.chapters.map(({ id, chapter }) => ({
+							...chapter,
+							id,
+							extent: chapter.text.length
+						})),
 					resources: async (_book, paths) =>
 						draft.prepared.resources.filter((resource) => paths.includes(resource.path))
 				}
@@ -190,6 +196,7 @@ it('refuses malformed chapter targets before native reads', async () => {
 			capability: {
 				isCurrent: () => true,
 				document,
+				metrics: async () => [],
 				chapter: async () => null,
 				resources: async () => null
 			}

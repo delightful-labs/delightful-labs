@@ -31,6 +31,13 @@
 		fragment: string | undefined
 		requestId: string
 	}>()
+	let surface: { requestId: string; detach: () => void } | undefined
+	function release(requestId: string | undefined) {
+		if (!surface || surface.requestId !== requestId) return
+		const previous = surface
+		surface = undefined
+		previous.detach()
+	}
 	const client = $derived(
 		binding &&
 			binding.owner === actor &&
@@ -74,15 +81,28 @@
 			active = false
 		}
 	})
-	function ready(root: HTMLElement, fragments?: ReadonlyMap<string, string>) {
+	function ready(
+		root: HTMLElement,
+		fragments: ReadonlyMap<string, string> | undefined,
+		requestId: string | undefined
+	) {
 		if (!binding || book?.kind !== 'available' || book.target?.requestId !== binding.requestId)
 			return
+		if (!requestId || requestId !== binding.requestId) return
 		const targetId = book.target.fragment ? fragments?.get(book.target.fragment) : undefined
 		const target = targetId ? root.ownerDocument.getElementById(targetId) : undefined
 		if (target && root.contains(target)) {
 			target.focus({ preventScroll: true })
 			target.scrollIntoView({ block: 'start' })
 		} else root.scrollIntoView({ block: 'start' })
+		const scroller = root.closest('main')
+		if (client && scroller && book.attachment) {
+			release(requestId)
+			surface = {
+				requestId,
+				detach: client.attach({ root, scroller }, book.content.book.id, book.attachment)
+			}
+		}
 	}
 	$effect(() => {
 		const owner = actor,
@@ -101,6 +121,7 @@
 			})
 			binding = { owner, id: documentId, chapter: path, fragment: targetFragment, requestId }
 			return () => {
+				release(requestId)
 				binding = undefined
 				owner.send({ type: 'CLOSE_BOOK', requestId })
 			}
@@ -131,6 +152,7 @@
 			<div class="reader-workspace">
 				<div class="reader-body" inert={settingsDrawer?.isModal() ?? false}>
 					{#if reading.message}<StatusMessage {...reading.message} />{/if}
+					{#if book.message}<StatusMessage {...book.message} />{/if}
 					<article>
 						<header class="article-header">
 							<Heading level="h1" size="xxl" align="center">{book.title}</Heading>
@@ -140,7 +162,12 @@
 						</header>
 						<ReaderView preferences={reading.preferences}>
 							{#key book.target?.requestId}{#key book.generation}
-									<SavedContent book={book.content} onready={ready} />
+									{@const requestId = book.target?.requestId}
+									<SavedContent
+										book={book.content}
+										onready={(root, fragments) => ready(root, fragments, requestId)}
+										onrelease={() => release(requestId)}
+									/>
 								{/key}{/key}
 						</ReaderView>
 						<nav class="chapter-navigation" aria-label={noun('chapter', 2)}>
@@ -157,6 +184,7 @@
 					bind:open={settingsOpen}
 					sourceUrl={undefined}
 					preferences={reading.preferences}
+					progress={book.progress}
 					focused={reading.focused}
 					enabled={reading.enabled}
 					headings={[]}

@@ -294,7 +294,7 @@ it('A → B → C retires Window resources before publishing the latest binding 
 	f.actor.send({
 		type: 'LIBRARY_OBSERVED',
 		generation: a.bindingGeneration,
-		facts: { library: c.library, active: false, documentId: undefined, tags: {} }
+		facts: { library: c.library, active: false, documentId: undefined, book: undefined, tags: {} }
 	})
 	expect(f.actor.getSnapshot().context.facts?.active).toBe(true)
 	expect(native.observeRecovery.mock.calls.map(([id]) => id)).toEqual(['A', 'C'])

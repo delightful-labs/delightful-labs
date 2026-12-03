@@ -7,6 +7,14 @@ import { createBookReaderCapability } from '../../src/lib/backend/jazz/epub-read
 import { insertPreparedEpub } from '../../src/lib/backend/jazz/epubs.js'
 import { bookReaderMachine, selectBookReaderView } from '../../src/lib/epub/reader-machine.js'
 import { draftFor } from './fixtures.js'
+import { createReaderRecords } from '../../src/lib/backend/jazz/reader.js'
+import {
+	encodeResumePosition,
+	type BookResumePosition,
+	type ResumePosition,
+	type ReaderChange,
+	type ReaderDocumentState
+} from '../../src/lib/reader/schema.js'
 
 let fixture: PolicyTestApp
 beforeAll(async () => {
@@ -62,6 +70,10 @@ for (const name of ['epubjs-alice', 'idpf-moby-dick', 'idpf-childrens-literature
 			const selected =
 				draft.prepared.chapters.find((chapter) => chapter.linear) ?? draft.prepared.chapters[0]
 			expect(first.view.title).toBe(draft.prepared.publication.metadata.title)
+			expect(first.view.attachment).toMatchObject({
+				requestId: first.requestId,
+				chapterId: draft.chapters.find((entry) => entry.chapter.path === selected?.path)?.id
+			})
 			expect(first.view.content.chapter).toMatchObject({
 				path: selected?.path,
 				html: selected?.html,
@@ -105,6 +117,7 @@ it('refuses document, chapter and raster reads from another library', async () =
 	const book = await own.capability.document(draft.documentId, signal)
 	if (!book) throw new Error('Missing owner book')
 	expect(await foreign.capability.document(draft.documentId, signal)).toBeNull()
+	expect(await foreign.capability.metrics(book, signal)).toBeNull()
 	expect(
 		await foreign.capability.chapter(book, draft.prepared.chapters[0]?.path ?? '', signal)
 	).toBeNull()
@@ -150,3 +163,125 @@ for (const partial of ['chapter', 'resource'])
 			await toPromise(actor)
 		}
 	})
+
+async function writePosition(s: Awaited<ReturnType<typeof owner>>, draft: ReaderChange) {
+	const operationId = crypto.randomUUID()
+	const result = await toPromise(
+		createActor(createReaderRecords(s.db, s.libraryId, () => true).stage, {
+			input: {
+				attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+			}
+		}).start()
+	)
+	if (result.settlement.kind === 'locallyPersisted') await result.settlement.workspace.global()
+	return result.settlement.kind
+}
+
+it('saves chapter-qualified positions with shared progress, observes them, resumes, and preserves article data on reimport', async () => {
+	const s = await owner('positions'),
+		draft = await draftFor(s.libraryId)
+	const tx = s.db.beginTransaction()
+	insertPreparedEpub(tx, draft)
+	await tx.commit().wait({ tier: 'global' })
+	const chapter = draft.chapters.find(
+		(entry) => entry.chapter.linear && entry.chapter.text.length > 200
+	)
+	if (!chapter) throw new Error('Missing readable chapter')
+	const anchor: BookResumePosition = {
+		version: 2,
+		chapterId: chapter.id,
+		path: chapter.chapter.path,
+		preparationVersion: chapter.chapter.preparationVersion,
+		textHash: chapter.chapter.textHash,
+		offset: 100,
+		quote: chapter.chapter.text.slice(100, 200),
+		prefix: chapter.chapter.text.slice(52, 100),
+		suffix: chapter.chapter.text.slice(200, 248),
+		interactedAt: new Date('2026-12-02T12:00:00.000Z')
+	}
+	const legacy = {
+		version: 1,
+		offset: 0,
+		quote: 'legacy',
+		prefix: '',
+		suffix: '',
+		interactedAt: '2026-11-01T12:00:00.000Z'
+	} satisfies {
+		version: 1
+		offset: number
+		quote: string
+		prefix: string
+		suffix: string
+		interactedAt: string
+	}
+	await s.db
+		.update(app.libraryDocuments, draft.documentId, { resumePosition: legacy })
+		.wait({ tier: 'global' })
+	for (const progress of [0.7, 0.2])
+		expect(
+			await writePosition(s, {
+				documentId: draft.documentId,
+				field: 'position',
+				value: { ...anchor, progress }
+			})
+		).toBe('locallyPersisted')
+	expect(await s.db.one(app.libraryDocuments.where({ id: draft.documentId }))).toMatchObject({
+		readingProgress: 0.2,
+		resumePosition: legacy,
+		epubResumePosition: encodeResumePosition(anchor)
+	})
+	const observed = Promise.withResolvers<ReaderDocumentState[]>()
+	const release = createReaderRecords(s.db, s.libraryId, () => true).capability.subscribeDocuments(
+		observed.resolve,
+		() => observed.reject(new Error('Observation failed'))
+	)
+	try {
+		expect(await observed.promise).toEqual([
+			{ id: draft.documentId, readingProgress: 0.2, resumePosition: anchor }
+		])
+	} finally {
+		release()
+	}
+	const actor = createActor(bookReaderMachine, { input: { capability: s.capability } }).start()
+	try {
+		const result = await read(actor, draft.documentId)
+		if (result.view.kind !== 'available') throw new Error('Saved book unavailable')
+		expect(result.view.content.chapter.path).toBe(anchor.path)
+	} finally {
+		actor.send({ type: 'SHUTDOWN' })
+		await toPromise(actor)
+	}
+	const repeated = s.db.beginTransaction()
+	insertPreparedEpub(repeated, draft)
+	await repeated.commit().wait({ tier: 'global' })
+	expect(await s.db.one(app.libraryDocuments.where({ id: draft.documentId }))).toMatchObject({
+		readingProgress: 0.2,
+		resumePosition: legacy,
+		epubResumePosition: encodeResumePosition(anchor)
+	})
+	const foreignDraft = await draftFor(s.libraryId, 'idpf-moby-dick')
+	const foreignTx = s.db.beginTransaction()
+	insertPreparedEpub(foreignTx, foreignDraft)
+	await foreignTx.commit().wait({ tier: 'global' })
+	const foreignChapter = foreignDraft.chapters[0]
+	if (!foreignChapter) throw new Error('Missing foreign chapter')
+	const invalidPositions: (BookResumePosition | ResumePosition)[] = [
+		{ ...anchor, chapterId: foreignChapter.id },
+		{ ...anchor, path: 'wrong.xhtml' },
+		{ ...anchor, textHash: '0'.repeat(64) },
+		{ ...anchor, version: 1 }
+	]
+	for (const invalid of invalidPositions) {
+		expect(
+			await writePosition(s, {
+				documentId: draft.documentId,
+				field: 'position',
+				value: { ...invalid, progress: 0.9 }
+			})
+		).not.toBe('locallyPersisted')
+		expect(await s.db.one(app.libraryDocuments.where({ id: draft.documentId }))).toMatchObject({
+			readingProgress: 0.2,
+			epubResumePosition: encodeResumePosition(anchor)
+		})
+	}
+})

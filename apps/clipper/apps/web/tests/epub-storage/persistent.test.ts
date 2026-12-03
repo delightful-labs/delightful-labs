@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { ReadTier } from 'jazz-tools'
+import { createActor, toPromise } from 'xstate'
+import { createReaderRecords } from '../../src/lib/backend/jazz/reader.js'
+import { encodeResumePosition, type BookResumePosition } from '../../src/lib/reader/schema.js'
 import {
 	createJazz,
 	createJazzClient,
@@ -107,6 +110,22 @@ for (const firstOnline of ['first', 'second'])
 			await b.db.one(app.libraries.where({ id: a.libraryId }), { tier: ReadTier.Remote })
 			await Promise.all([a.db.disconnect(), b.db.disconnect()])
 			const draft = await draftFor(a.libraryId)
+			const chapter = draft.chapters.find(
+				(entry) => entry.chapter.linear && entry.chapter.text.length > 100
+			)
+			if (!chapter) throw new Error('Missing position fixture chapter')
+			const anchor: BookResumePosition = {
+				version: 2,
+				chapterId: chapter.id,
+				path: chapter.chapter.path,
+				preparationVersion: chapter.chapter.preparationVersion,
+				textHash: chapter.chapter.textHash,
+				offset: 10,
+				quote: chapter.chapter.text.slice(10, 90),
+				prefix: chapter.chapter.text.slice(0, 10),
+				suffix: chapter.chapter.text.slice(90, 114),
+				interactedAt: new Date('2026-12-02T12:00:00.000Z')
+			}
 			const noteIds = [crypto.randomUUID(), crypto.randomUUID()]
 			for (const [index, current] of [a, b].entries()) {
 				expect(
@@ -126,14 +145,32 @@ for (const firstOnline of ['first', 'second'])
 					{ id: noteId }
 				)
 				await tx.commit().wait({ tier: 'local' })
-				if (index === 0)
+				if (index === 0) {
+					const operationId = crypto.randomUUID()
+					const result = await toPromise(
+						createActor(createReaderRecords(current.db, current.libraryId, () => true).stage, {
+							input: {
+								attempt: {
+									operationId,
+									workspaceId: operationId,
+									membershipId: operationId,
+									draft: {
+										documentId: draft.documentId,
+										field: 'position',
+										value: { ...anchor, progress: 0.6 }
+									}
+								}
+							}
+						}).start()
+					)
+					expect(result.settlement.kind).toBe('locallyPersisted')
 					await current.db
 						.update(app.libraryDocuments, draft.documentId, {
-							readingProgress: 0.6,
 							favorite: true,
 							trashed: true
 						})
 						.wait({ tier: 'local' })
+				}
 			}
 			await Promise.all([first.close({ timeoutMs: 0 }), second.close({ timeoutMs: 0 })])
 			first = undefined
@@ -143,6 +180,15 @@ for (const firstOnline of ['first', 'second'])
 			first = await createJazzClient(config('first'))
 			second = await createJazzClient(config('second'))
 			const reopened = [replica(first), replica(second)]
+			expect(
+				await replica(first).db.one(app.libraryDocuments.where({ id: draft.documentId }), {
+					tier: ReadTier.LocalFirst
+				})
+			).toMatchObject({
+				readingProgress: 0.6,
+				epubResumePosition: encodeResumePosition(anchor),
+				resumePosition: null
+			})
 			await Promise.all(reopened.map((current) => current.db.disconnect()))
 			for (const current of reopened) {
 				const records = createEpubRecords(current.db, current.libraryId, () => true)
@@ -172,7 +218,13 @@ for (const firstOnline of ['first', 'second'])
 							}),
 						{ timeout: 15000 }
 					)
-					.toMatchObject({ readingProgress: 0.6, favorite: true, trashed: true })
+					.toMatchObject({
+						readingProgress: 0.6,
+						epubResumePosition: encodeResumePosition(anchor),
+						resumePosition: null,
+						favorite: true,
+						trashed: true
+					})
 				expect(
 					await current.db.all(app.epubs.where({ libraryId: a.libraryId }), {
 						tier: ReadTier.Remote

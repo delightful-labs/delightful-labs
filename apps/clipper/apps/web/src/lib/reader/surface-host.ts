@@ -10,7 +10,9 @@ const command = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('VIEWPORT_OPEN'),
 		surfaceId: z.string().uuid(),
-		position: resumePositionSchema.optional()
+		position: resumePositionSchema.optional(),
+		textMode: z.literal('prepared').optional(),
+		preserveInitialScroll: z.boolean().optional()
 	}),
 	z.object({ type: z.enum(['DETACH', 'REFLOW']) }),
 	z.object({ type: z.literal('DISPOSE'), id: z.string().uuid().optional() }),
@@ -72,6 +74,8 @@ export function serveReaderSurface(port: MessagePort, elements: ViewportElements
 						...elements,
 						surfaceId: message.surfaceId,
 						position: message.position,
+						...(message.textMode ? { textMode: message.textMode } : {}),
+						...(message.preserveInitialScroll ? { preserveInitialScroll: true } : {}),
 						report: reportViewport
 					}
 				})

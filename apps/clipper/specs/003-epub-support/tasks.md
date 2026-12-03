@@ -101,7 +101,8 @@ picker/reader browser flows, two native-input contract scenarios, all 37 native
 tests, 991 unit tests and 40 component tests pass, along with all nine article
 reader browser regressions and the 45 package/browser cases. See
 [picker qualification](contracts/worker.md#file-picker-qualification--2026-12-02).
-B5/B6 remain open.
+B5 saved positions are implemented and qualified; private annotations and B6
+remain open. See [position qualification](contracts/worker.md#b5-position-qualification--2026-12-02).
 
 Each batch must leave existing article behavior usable. If B2's generated schema
 and consumers cannot be kept compatible within a small review, show that concrete
@@ -123,7 +124,7 @@ before B2 fixes the native schema.
 - [x] Expose local file selection with scoped opening, cancellation, failure
   feedback, exact-file reopening and ordinary Trash restoration.
 - [x] Open a book in the existing reader and navigate its chapters and contents.
-- [ ] Save and restore chapter-aware positions independent of visual layout.
+- [x] Save and restore chapter-aware positions independent of visual layout.
 - [ ] Extend private annotation admission and storage to books without source URLs.
 - [ ] Restore chapter-bound highlights and edit book/highlight notes.
 

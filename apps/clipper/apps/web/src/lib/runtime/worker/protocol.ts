@@ -4,7 +4,7 @@ import { organizationRequestSchema, libraryViews } from '../../capture/organizat
 import { uuidSchema } from '../../validation/values.js'
 import { readerPreferenceChangeSchema } from '../../reader/schema.js'
 import { epubImportRequestSchema } from '../../epub/contracts.js'
-import { bookRequestSchema } from '../../epub/reader-contracts.js'
+import { bookRequestSchema, bookAttachmentSchema } from '../../epub/reader-contracts.js'
 function identified<T extends string>(type: T) {
 	return z.object({ type: z.literal(type), id: uuidSchema })
 }
@@ -76,6 +76,7 @@ export const commandSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('TAG_EDIT'), scope: z.string().uuid(), id: uuidSchema.optional() }),
 	z.object({
 		type: z.literal('ATTACH'),
+		book: bookAttachmentSchema.optional(),
 		scope: z.string().uuid(),
 		documentId: z.string().uuid(),
 		images: z.array(z.string().max(24 * 1024)).max(250),

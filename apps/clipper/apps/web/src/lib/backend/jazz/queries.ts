@@ -7,6 +7,7 @@ export const documentsQuery = app.libraryDocuments
 		'sourceUrl',
 		'readingProgress',
 		'resumePosition',
+		'epubResumePosition',
 		'status',
 		'favorite',
 		'trashed',

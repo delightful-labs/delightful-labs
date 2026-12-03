@@ -18,7 +18,30 @@ export const bookRequestSchema = bookTargetSchema.extend({
 		.max(archivePathSchema.maxLength ?? 0)
 		.optional()
 })
-export const readerBookSchema = z.object({ id: documentFieldsSchema.shape.id, epub: epubSchema })
+export const readerBookSchema = z.object({
+	id: documentFieldsSchema.shape.id,
+	epub: epubSchema,
+	readingProgress: documentFieldsSchema.shape.readingProgress.default(0),
+	resumePosition: documentFieldsSchema.shape.resumePosition.default(null)
+})
+export const chapterMetricSchema = epubChapterSchema
+	.pick({
+		id: true,
+		path: true,
+		index: true,
+		linear: true,
+		preparationVersion: true,
+		textHash: true
+	})
+	.extend({ extent: z.number().int().min(0).max(defaultLimits.chapterTextUnits) })
+export const bookMetricsSchema = z.array(chapterMetricSchema).max(defaultLimits.entries)
+export const bookAttachmentSchema = z.object({
+	requestId: bookTargetSchema.shape.requestId,
+	generation: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+	chapterId: epubChapterSchema.shape.id
+})
+export type BookAttachmentIdentity = z.infer<typeof bookAttachmentSchema>
+export type BookMetrics = z.infer<typeof bookMetricsSchema>
 export const bookResourcePathsSchema = z.array(archivePathSchema).max(defaultLimits.entries)
 export const bookChapterPayloadSchema = z.object({
 	book: readerBookSchema,
@@ -32,6 +55,7 @@ export type BookChapter = z.infer<typeof epubChapterSchema>
 export type BookResource = z.infer<typeof preparedResourceSchema>
 export type BookReaderCapability = Pick<ReadCapabilities, 'isCurrent' | 'observeConnection'> & {
 	document: (id: string, signal: AbortSignal) => Promise<ReaderBook | null>
+	metrics: (book: ReaderBook, signal: AbortSignal) => Promise<BookMetrics | null>
 	chapter: (book: ReaderBook, path: string, signal: AbortSignal) => Promise<BookChapter | null>
 	resources: (
 		book: ReaderBook,

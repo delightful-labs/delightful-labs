@@ -3,10 +3,12 @@ import type { ReaderChange } from '../../reader/schema.js'
 import type { TransactionResource } from '../../backend/jazz/transaction.js'
 import { transactionDomainModel, domainContext } from './domain-model.js'
 import type { DomainRead, DomainReceipt } from './domain-model.js'
+import { readerPositionParentMatches } from '../../reader/position-parent.js'
 export type ReaderFacts = {
 	draft: ReaderChange
 	library: unknown
 	document: unknown
+	chapter?: unknown
 }
 type Mutation = (resource: TransactionResource, facts: ReaderFacts) => void
 export function createReaderDomain(io: {
@@ -26,7 +28,9 @@ export function createReaderDomain(io: {
 		},
 		guards: {
 			parentAvailable: (_, { facts }: { facts: ReaderFacts }) =>
-				!!facts.library && (facts.draft.documentId === null || !!facts.document),
+				!!facts.library &&
+				(facts.draft.documentId === null || !!facts.document) &&
+				readerPositionParentMatches(facts.draft, facts.document, facts.chapter),
 			positionChange: (_, { facts }: { facts: ReaderFacts }) => facts.draft.field === 'position'
 		}
 	})

@@ -6,7 +6,7 @@ import {
 } from '../../capture/library-index.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
-import { bookReaderMachine } from '../../epub/reader-machine.js'
+import { bookReaderMachine, selectBookReadingAttachment } from '../../epub/reader-machine.js'
 import type { EpubImportInput } from '../../epub/import-machine.js'
 import type { EpubImportOutcome, EpubImportResult } from '../../epub/contracts.js'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
@@ -186,6 +186,7 @@ export const libraryMachine = setup({
 	schemas: {
 		context: types<Context>(),
 		events: {
+			ATTACH_BOOK: types<EventPayload<Event, 'ATTACH_BOOK'>>(),
 			OPEN_BOOK: types<EventPayload<Event, 'OPEN_BOOK'>>(),
 			CLOSE_BOOK: types<EventPayload<Event, 'CLOSE_BOOK'>>(),
 			IMPORT_EPUB: types<EventPayload<Event, 'IMPORT_EPUB'>>(),
@@ -388,6 +389,30 @@ export const libraryMachine = setup({
 					)
 						return
 					enq.sendTo('annotations', command)
+				},
+				ATTACH_BOOK: ({ context, children, event, value }, enq) => {
+					const reading = selectBookReadingAttachment(
+						children.bookReader?.getSnapshot(),
+						event.target
+					)
+					if (
+						!reading ||
+						context.bookRequestId !== event.target.requestId ||
+						!context.capability?.isCurrent() ||
+						!matchesState({ running: { control: 'active' } }, value) ||
+						!matchesState({ running: { readerLifecycle: 'active' } }, value) ||
+						children.bookReader?.getSnapshot().context.content?.book.id !== event.documentId
+					) {
+						enq(() => event.surface.lifecycle?.released())
+						return
+					}
+					enq.sendTo('readerExperience', {
+						type: 'ATTACH_SURFACE',
+						surface: event.surface,
+						documentId: event.documentId,
+						sources: [],
+						book: reading.context
+					})
 				},
 				READER_EVENT: (args, enq) => {
 					const { context, event } = args
@@ -668,7 +693,7 @@ export const libraryMachine = setup({
 								onError: { target: 'failed' }
 							},
 							on: {
-								OPEN_BOOK: ({ context, event, value }, enq) => {
+								OPEN_BOOK: ({ context, children, event, value }, enq) => {
 									if (
 										!matchesState({ running: { control: 'active' } }, value) ||
 										!context.capability?.isCurrent() ||
@@ -676,14 +701,19 @@ export const libraryMachine = setup({
 									)
 										return
 									enq.raise({ type: 'CLOSE_READER' })
-									enq.sendTo('bookReader', event)
+									const resume = selectReaderExperience(children.readerExperience?.getSnapshot())
+										.positions[event.id]
+									enq.sendTo('bookReader', {
+										...event,
+										...(resume?.version === 2 ? { resume } : {})
+									})
 									return { context: { bookRequestId: event.requestId } }
 								},
 								CLOSE_BOOK: ({ context, event, value }, enq) => {
 									if (event.requestId !== context.bookRequestId) return
 									enq.sendTo('bookReader', event)
 									if (matchesState({ running: { readerLifecycle: 'active' } }, value))
-										enq.sendTo('readerExperience', { type: 'SHOW_CONTROLS' })
+										enq.sendTo('readerExperience', { type: 'DETACH' })
 									return { context: { bookRequestId: '' } }
 								},
 								OPEN: (_, enq) => {

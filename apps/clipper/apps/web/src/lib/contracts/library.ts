@@ -34,6 +34,12 @@ export type LibraryCapability = {
 	worker: QueueOpen
 }
 export type LibraryEvent =
+	| {
+			type: 'ATTACH_BOOK'
+			documentId: string
+			target: import('../epub/reader-contracts.js').BookAttachmentIdentity
+			surface: import('../reader/surface.js').ReaderSurface
+	  }
 	| ({ type: 'OPEN_BOOK' } & import('../epub/reader-contracts.js').BookTarget)
 	| { type: 'CLOSE_BOOK'; requestId: string }
 	| ({ type: 'IMPORT_EPUB' } & import('../epub/contracts.js').EpubImportRequest)

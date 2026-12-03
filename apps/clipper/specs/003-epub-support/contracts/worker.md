@@ -206,6 +206,106 @@ operation cannot later navigate merely because a late result arrived.
 
 ## Chapter commands and projections
 
+### B5 position implementation — 2026-12-02
+
+Migration finding: Jazz 2.0.0-beta.7's `migrations create` refuses changing the JSON
+Schema of `libraryDocuments.resumePosition`; it cannot preserve existing values
+while widening that column. Do not remove schema history, reset the column or
+patch the dependency to bypass this refusal. The smallest supported recommendation
+is a nullable EPUB resume field on the same Document, retaining the existing
+shared progress field/writer/transaction flow and the unchanged article field.
+The user approved this choice: add nullable `epubResumePosition` on the same
+Document row. Existing article positions remain in `resumePosition`; the Worker
+projects the applicable field into the common Document DTO. Native migration and
+integration qualification remain required before this batch is complete.
+
+The user's continuation after confirming the shared article/EPUB schema proceeds
+with saved positions and their tests, before the annotation batch. Retain article
+resume version 1 and its collapsed code-point coordinates. Add an EPUB version 2
+with chapter ID/path, preparation version/hash and prepared UTF-16 coordinates.
+Both variants use the shared Document readingProgress field, common resume DTO,
+reader observation, debounced writer, native transaction owner and settlement.
+The writer selects the applicable resume column and writes it with progress in
+one transaction. Neither variant erases or converts the other stored field.
+No new table, progress store, dependency or product wording is introduced.
+
+The book reader's existing read flow adds a scoped chapter-metrics read before
+selecting the target. Native selected chapter text yields bounded length/hash/ID
+facts in the Worker, without changing immutable content or adding a length column.
+Only those small facts and the current chapter reach the reader; the archive and
+other chapter text never reach the Window. Missing metrics withdraw progress
+capability rather than authorizing content repair. Explicit chapter/fragment
+targets precede resume; otherwise admit a matching version-2 chapter anchor or
+the first linear chapter. Opening and restoring never issue a position write.
+
+Extend the existing transferred reader-surface lease with request UUID,
+generation and chapter ID. The host and library validate that identity against
+the admitted book before forwarding Worker-owned chapter/text/length facts to
+the existing reader-experience child. That child retains these facts through
+viewport close, final measurement and native write settlement, including A→B→A
+replacement. Old route cleanup cannot detach a replacement attachment. The
+Window still owns only native DOM indexing, layout, scrolling and focus.
+
+The shared viewport has an explicit prepared-text coordinate mode; article mode
+is unchanged. Prepared DOM indexing follows the existing readableText projection,
+including structural newlines and UTF-16 units. The Worker checks measured extent
+and quote/context against the admitted chapter text before creating version 2.
+Calculate linear progress as `(preceding text units + measured offset)/total`,
+using the current chapter's extent at its observed end. Nonlinear/textless content
+does not overwrite the linear resume location or complete a book. Preserve explicit
+fragment scrolling on initial attachment and reflow from the observed local anchor.
+
+The shared native writer rechecks the book/chapter/library relationship and
+version/hash inside its existing transaction before staging the paired fields.
+Existing article writes and version-1 JSON remain compatible. A reader starts
+from one admitted resume snapshot; later remote observations update shared data
+without moving its active viewport. Cancellation/scope loss drain issued writes
+through existing ownership. Unknown settlement cannot be replayed as a new write.
+
+Qualify Unicode/newline coordinate agreement, native paired writes and foreign
+chapter refusal, stale attachment/final-result races, backwards reading, chapter
+and fragment precedence, typography reflow, immediate detach/reopen, restart and
+remote observation, with article regressions. Full cold-offline EPUB plus private
+highlights/notes remains subsequent B5/B6 work.
+
+### B5 position qualification — 2026-12-02
+
+The approved additive migration and common reader integration are implemented.
+Native generation is reproducible; the pending chain is
+`d2fa2be63a46 → 096bca89d5f1 → c8f9d08bfdaf`. Existing article JSON is unchanged.
+The new field defaults to null without any reset, conversion or dependency patch.
+
+Local qualification:
+
+- Three production picker/reader browser scenarios pass. The new real-Alice flow
+  measures a chapter while scrolling, observes a native version-2 anchor and
+  whole-book progress, preserves the passage through font/viewport changes,
+  reopens the bare Document URL at that passage, saves backward movement, and
+  gives explicit chapter/fragment navigation precedence over the saved location.
+- All nine article-reader browser regressions pass, including typography,
+  independent remote observations and persisted article locations after restart.
+- All 38 native storage/import/reader tests across seven files pass. New coverage
+  verifies paired book-anchor/progress writes, backward progress, native live
+  observation, matching resume selection, repeat-import preservation, and refusal
+  of mismatched chapter/path/hash and version-1 writes to books. The existing
+  persistent two-replica scenarios now save through the shared writer, close both
+  replicas and their authority, reopen offline, then verify the saved field and
+  shared progress converge in either synchronization order.
+- All 45 package/browser cases across Chromium, Firefox and WebKit and the packed
+  consumer pass. The four independent native convergence scenarios pass.
+- Prepared UTF-16/newline/Unicode coordinates and measurement qualification pass.
+  The shared reader regression verifies a retiring chapter's late final result
+  retains its original chapter identity and paired write through local settlement
+  before releasing its surface.
+- The Clipper unit/component suites, web/service-worker and extension types,
+  packed shared exports, lint/format and production build pass. Exact suite counts
+  are recorded in the PR alongside the final commit.
+
+This is saved-position qualification. EPUB private highlights/notes, full cold
+browser-process restart with the app/auth/Jazz endpoints unreachable, and the
+complete same-account device annotation flow remain B5/B6. Native replica restart
+is not claimed as that complete browser flow. No backend deployment was made.
+
 ### B4 reader implementation review
 
 The user's continuation after B3 starts the book-reader batch. Add one

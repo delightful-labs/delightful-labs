@@ -1,5 +1,6 @@
 import { test } from './seed-fixture.js'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import type { projectReaderState } from '../src/lib/reader/schema.js'
 import { createHash } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -189,4 +190,82 @@ test('refuses invalid local files with Worker feedback and clears the picker for
 	await expect(
 		page.getByRole('heading', { name: "Alice's Adventures in Wonderland", exact: true })
 	).toBeVisible()
+})
+
+async function readingState(page: Page): Promise<ReturnType<typeof projectReaderState>> {
+	return page.evaluate(async () => {
+		const path = '/tests/reader-driver.ts'
+		return (await import(/* @vite-ignore */ path)).readingState()
+	})
+}
+async function visibleBookParagraph(page: Page) {
+	return page.getByRole('main').evaluate((main) => {
+		const bounds = main.getBoundingClientRect()
+		return Array.from(main.querySelectorAll('article p')).find((paragraph) => {
+			const range = document.createRange()
+			range.selectNodeContents(paragraph)
+			return Array.from(range.getClientRects()).some(
+				(rect) => rect.bottom > bounds.top && rect.top < bounds.bottom
+			)
+		})?.textContent
+	})
+}
+
+test('saves a real chapter location and whole-book progress, restores on reopen and preserves the passage through reflow', async ({
+	page
+}) => {
+	await page.goto('/')
+	await page.getByLabel('Import book', { exact: true }).setInputFiles({
+		name: 'alice.epub',
+		mimeType: 'application/epub+zip',
+		buffer: Buffer.from(archive)
+	})
+	await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+	const route = new URL(page.url()).pathname,
+		id = route.split('/')[2]
+	if (!id) throw new Error('Missing book route')
+	await page.goto(route + '?chapter=OPS%2Fchapter_001.xhtml')
+	await expect(
+		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+	).toBeVisible()
+	await closeReadingControls(page)
+	await page.getByRole('main').hover({ position: { x: 2, y: 100 } })
+	await page.mouse.wheel(0, 2400)
+	await expect
+		.poll(() => page.getByRole('main').evaluate((main) => main.scrollTop))
+		.toBeGreaterThan(1500)
+	await expect.poll(async () => (await readingState(page)).positions[id]?.version).toBe(2)
+	const position = (await readingState(page)).positions[id]
+	if (position?.version !== 2) throw new Error('Missing chapter position')
+	expect(position.path).toBe('OPS/chapter_001.xhtml')
+	expect(position.progress).toBeGreaterThan(0)
+	expect(position.progress).toBeLessThan(1)
+	const paragraph = await visibleBookParagraph(page)
+	expect(paragraph).toBeTruthy()
+	const controls = await readingControls(page)
+	await controls.getByLabel('Font family', { exact: true }).selectOption('sans')
+	await controls.getByRole('slider', { name: 'Font size', exact: true }).press('End')
+	await closeReadingControls(page)
+	await expect.poll(() => visibleBookParagraph(page)).toBe(paragraph)
+	await page.setViewportSize({ width: 800, height: 700 })
+	await expect.poll(() => visibleBookParagraph(page)).toBe(paragraph)
+	await readingControls(page)
+	await page.getByRole('link', { name: 'Open library', exact: true }).click()
+	await page.getByRole('link', { name: "Alice's Adventures in Wonderland", exact: true }).click()
+	await expect(page).toHaveURL(new RegExp(route + '$'))
+	await expect.poll(() => visibleBookParagraph(page)).toBe(paragraph)
+	await expect
+		.poll(() => page.getByRole('main').evaluate((main) => main.scrollTop))
+		.toBeGreaterThan(1000)
+	await page.getByRole('main').hover({ position: { x: 2, y: 100 } })
+	await page.mouse.wheel(0, -1800)
+	await expect
+		.poll(async () => (await readingState(page)).progress[id])
+		.toBeLessThan(position.progress)
+	await page.goto(route + '?chapter=OPS%2Fchapter_002.xhtml')
+	await expect(page.getByRole('heading', { name: 'The Pool Of Tears', exact: true })).toBeVisible()
+	await page.goto(route + '?chapter=OPS%2Fchapter_001.xhtml#pgepubid00004')
+	await expect(
+		page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+	).toBeFocused()
 })

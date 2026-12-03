@@ -18,6 +18,8 @@ type ViewportReport = Extract<ReaderExperienceEvent, { type: 'MEASURE' | 'VIEWPO
 type Input = ViewportElements & {
 	surfaceId: string
 	position: ResumePosition | undefined
+	textMode?: 'prepared'
+	preserveInitialScroll?: boolean
 	report?: (event: ViewportReport) => void
 }
 type FrameEvent = { type: 'LAYOUT_FRAME' | 'PAINT_FRAME' | 'MEASURE_FRAME' }
@@ -245,7 +247,7 @@ export const viewportMachine = setup({
 		]
 		return {
 			...input,
-			index: readingTextIndex(input.root),
+			index: readingTextIndex(input.root, input.textMode === 'prepared'),
 			targets,
 			sizes: sizes(targets),
 			controller: undefined,
@@ -334,8 +336,24 @@ export const viewportMachine = setup({
 												onError: { target: '#reader-viewport.disposingFailure' }
 											},
 											on: {
-												LAYOUT_FRAME: { target: 'locatingAnchor' },
+												LAYOUT_FRAME: ({ context }) =>
+													context.preserveInitialScroll && !context.position
+														? { target: 'measuringInitial' }
+														: { target: 'locatingAnchor' },
 												USER_INTERACT: { target: 'reading' }
+											}
+										},
+										measuringInitial: {
+											invoke: {
+												src: 'measurement',
+												input: ({ context }) => context,
+												onError: { target: '#reader-viewport.disposingFailure' }
+											},
+											on: {
+												MEASURED: ({ event }) => ({
+													target: 'waitingForPaint',
+													context: { position: event.position }
+												})
 											}
 										},
 										locatingAnchor: {

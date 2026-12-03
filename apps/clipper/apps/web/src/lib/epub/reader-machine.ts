@@ -4,6 +4,8 @@ import { createLocalReadMachine } from '../machines/storage/local-read.js'
 import { stateFeedback, type WorkflowMessage } from '../contracts/feedback.js'
 import { action, noun, t } from '../localization/index.js'
 import { bookHref } from './routes.js'
+import { matchingBookResume, nativeBookResume, type BookReadingContext } from './position.js'
+import { bookResumePositionSchema, type BookResumePosition } from '../reader/schema.js'
 import {
 	bookTargetSchema,
 	bookRequestSchema,
@@ -13,7 +15,9 @@ import {
 	type ReaderBook,
 	type BookChapter,
 	type BookResource,
-	type BookChapterPayload
+	type BookChapterPayload,
+	type BookMetrics,
+	type BookAttachmentIdentity
 } from './reader-contracts.js'
 
 type Context = {
@@ -25,6 +29,8 @@ type Context = {
 	chapter: BookChapter | undefined
 	paths: string[]
 	content: BookChapterPayload | undefined
+	metrics: BookMetrics | undefined
+	resume: BookResumePosition | undefined
 }
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing book reader resource')
@@ -33,6 +39,7 @@ function required<T>(value: T | undefined): T {
 const document = createLocalReadMachine<ReaderBook>()
 const chapter = createLocalReadMachine<BookChapter>()
 const resources = createLocalReadMachine<BookResource[]>()
+const metrics = createLocalReadMachine<BookMetrics>()
 const index = createAsyncLogic({
 	run: async ({ input }: { input: string }) => preparedChapterResourcePaths(input)
 })
@@ -45,7 +52,7 @@ export const bookReaderMachine = setup({
 		output: types<{ outcome: 'released' }>(),
 		meta: types<import('../contracts/feedback.js').NamedState>(),
 		events: {
-			OPEN_BOOK: types<BookTarget>(),
+			OPEN_BOOK: types<BookTarget & { resume?: BookResumePosition }>(),
 			CLOSE_BOOK: types<{ requestId: string }>(),
 			CLEAR: types(),
 			SHUTDOWN: types()
@@ -54,10 +61,11 @@ export const bookReaderMachine = setup({
 			document: types<import('xstate').ActorRefFrom<typeof document>>(),
 			chapter: types<import('xstate').ActorRefFrom<typeof chapter>>(),
 			resources: types<import('xstate').ActorRefFrom<typeof resources>>(),
-			index: types<import('xstate').ActorRefFrom<typeof index>>()
+			index: types<import('xstate').ActorRefFrom<typeof index>>(),
+			metrics: types<import('xstate').ActorRefFrom<typeof metrics>>()
 		}
 	},
-	actors: { document, chapter, resources, index },
+	actors: { document, chapter, resources, index, metrics },
 	guards: {
 		current: ({ context }: { context: Context }) => context.capability?.isCurrent() === true,
 		validSpine: (_args: unknown, book: ReaderBook) =>
@@ -75,7 +83,9 @@ export const bookReaderMachine = setup({
 		path: '',
 		chapter: undefined,
 		paths: [],
-		content: undefined
+		content: undefined,
+		metrics: undefined,
+		resume: undefined
 	}),
 	on: {
 		OPEN_BOOK: (args) => {
@@ -104,7 +114,9 @@ export const bookReaderMachine = setup({
 					path: '',
 					chapter: undefined,
 					paths: [],
-					content: undefined
+					content: undefined,
+					metrics: undefined,
+					resume: bookResumePositionSchema.safeParse(args.event.resume).data
 				}
 			}
 		},
@@ -118,7 +130,9 @@ export const bookReaderMachine = setup({
 					path: '',
 					chapter: undefined,
 					paths: [],
-					content: undefined
+					content: undefined,
+					metrics: undefined,
+					resume: undefined
 				}
 			}
 		},
@@ -130,7 +144,9 @@ export const bookReaderMachine = setup({
 				path: '',
 				chapter: undefined,
 				paths: [],
-				content: undefined
+				content: undefined,
+				metrics: undefined,
+				resume: undefined
 			}
 		},
 		SHUTDOWN: { target: '.closed' }
@@ -162,13 +178,44 @@ export const bookReaderMachine = setup({
 								!args.guards.validSpine(args, book)
 							)
 								return { target: '#book-reader.unavailable' }
+							return { target: 'metrics', context: { book } }
+						},
+						onError: { target: '#book-reader.unavailable' }
+					}
+				},
+				metrics: {
+					invoke: {
+						id: 'metrics',
+						src: 'metrics',
+						input: ({ context }) => ({
+							isCurrent: required(context.capability).isCurrent,
+							...(context.capability?.observeConnection
+								? { observeConnection: context.capability.observeConnection }
+								: {}),
+							read: (signal: AbortSignal) =>
+								required(context.capability).metrics(required(context.book), signal)
+						}),
+						onDone: ({ context, event }) => {
+							const book = required(context.book),
+								target = required(context.target)
+							const metrics = event.output.row ?? undefined
+							const resume = matchingBookResume(
+								book,
+								metrics,
+								context.resume ?? book.resumePosition
+							)
 							const path =
-								args.context.target.chapter ??
+								target.chapter ??
+								(!target.fragment ? resume?.path : undefined) ??
 								book.epub.spine.find((entry) => entry.linear)?.path ??
 								book.epub.spine[0]?.path
-							if (!path || !book.epub.spine.some((entry) => entry.path === path))
+							if (
+								!context.capability?.isCurrent() ||
+								!path ||
+								!book.epub.spine.some((entry) => entry.path === path)
+							)
 								return { target: '#book-reader.unavailable' }
-							return { target: 'chapter', context: { book, path } }
+							return { target: 'chapter', context: { metrics, path, resume } }
 						},
 						onError: { target: '#book-reader.unavailable' }
 					}
@@ -250,7 +297,15 @@ export const bookReaderMachine = setup({
 		unavailable: {
 			meta: { name: t('status.unavailable_subject', { subject: noun('book') }), variant: 'error' },
 			entry: () => ({
-				context: { content: undefined, book: undefined, chapter: undefined, paths: [], path: '' }
+				context: {
+					content: undefined,
+					book: undefined,
+					chapter: undefined,
+					paths: [],
+					path: '',
+					metrics: undefined,
+					resume: undefined
+				}
 			})
 		},
 		closed: {
@@ -264,12 +319,55 @@ export const bookReaderMachine = setup({
 					book: undefined,
 					chapter: undefined,
 					paths: [],
-					path: ''
+					path: '',
+					metrics: undefined,
+					resume: undefined
 				}
 			})
 		}
 	}
 })
+
+/** Worker-only attachment facts; no other chapter's text crosses the DOM boundary. */
+export function selectBookReadingAttachment(
+	snapshot: SnapshotFrom<typeof bookReaderMachine> | undefined,
+	identity?: BookAttachmentIdentity
+): { identity: BookAttachmentIdentity; context: BookReadingContext } | undefined {
+	if (!snapshot?.matches('available') || !snapshot.context.capability?.isCurrent()) return undefined
+	const { content, metrics, target, generation, resume } = snapshot.context
+	if (!content || !metrics || !target) return undefined
+	const chapter = metrics.find(
+		(entry) => entry.id === content.chapter.id && entry.path === content.chapter.path
+	)
+	if (
+		!chapter ||
+		chapter.extent !== content.chapter.text.length ||
+		chapter.textHash !== content.chapter.textHash ||
+		chapter.preparationVersion !== content.chapter.preparationVersion
+	)
+		return undefined
+	const current = { requestId: target.requestId, generation, chapterId: chapter.id }
+	if (
+		identity &&
+		(identity.requestId !== current.requestId ||
+			identity.generation !== generation ||
+			identity.chapterId !== chapter.id)
+	)
+		return undefined
+	return {
+		identity: current,
+		context: {
+			chapter,
+			text: content.chapter.text,
+			preceding: metrics
+				.filter((entry) => entry.linear && entry.index < chapter.index)
+				.reduce((sum, entry) => sum + entry.extent, 0),
+			total: metrics.filter((entry) => entry.linear).reduce((sum, entry) => sum + entry.extent, 0),
+			resume: !target.chapter && !target.fragment ? nativeBookResume(resume) : undefined,
+			preserveInitialScroll: !!target.fragment
+		}
+	}
+}
 
 export type BookReaderView = {
 	target: BookTarget | undefined
@@ -280,6 +378,8 @@ export type BookReaderView = {
 	| {
 			kind: 'available'
 			content: BookChapterPayload
+			progress: number
+			attachment: BookAttachmentIdentity | undefined
 			contents: { label: string; href: string; depth: number }[]
 			previous: string | undefined
 			next: string | undefined
@@ -298,6 +398,7 @@ export function selectBookReaderView(
 	}
 	if (current && snapshot.matches('available') && snapshot.context.content) {
 		const content = snapshot.context.content
+		const attachment = selectBookReadingAttachment(snapshot)
 		const { spine, navigation, metadata } = content.book.epub
 		const paths = new Set(spine.map((chapter) => chapter.path))
 		const admitted = navigation.filter((entry) => paths.has(entry.path))
@@ -316,9 +417,12 @@ export function selectBookReaderView(
 		const next = spine[content.chapter.index + 1]
 		return {
 			...base,
+			message: attachment ? base.message : { text: t('reader.data_unavailable'), variant: 'error' },
 			title: metadata.title || base.title,
 			kind: 'available',
 			content,
+			progress: content.book.readingProgress,
+			attachment: attachment?.identity,
 			contents,
 			previous: previous ? bookHref(content.book.id, previous.path) : undefined,
 			next: next ? bookHref(content.book.id, next.path) : undefined

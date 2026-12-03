@@ -139,6 +139,15 @@ chapter relationship, normalization version, text hash, UTF-16 offset, exact quo
 prefix, suffix and interaction time. Persist the matching fraction in the same
 Document mutation. Date encoding follows the current boundary contract.
 
+The approved native layout uses nullable `epubResumePosition` for the EPUB variant
+and leaves article `resumePosition` unchanged on the same `libraryDocuments` row.
+Jazz 2.0.0-beta.7 rejects widening an existing JSON column while preserving its
+values. The additive migration `096bca89d5f1 → c8f9d08bfdaf` defaults only the new
+field to null; it does not convert or reset article positions. The Worker projects
+the applicable field into the existing common resume DTO, and the shared reader
+writer saves it atomically with `readingProgress`. The pending migration chain is
+`d2fa2be63a46 → 096bca89d5f1 → c8f9d08bfdaf`; no deployed backend was changed.
+
 Calculate progress from normalized readable text in linear spine order:
 
 `(length of preceding linear chapters + current chapter text offset) / total linear text length`
