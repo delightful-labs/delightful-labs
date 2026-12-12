@@ -444,8 +444,9 @@ for (const sample of compatibilityBooks)
 		await expect(note).toHaveValue('Keyboard book note.')
 		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
 		await page.reload()
+		// Reload starts a fresh Worker/WASM runtime before the note can be read.
+		await expect(page.getByRole('article')).toContainText(sample.chapterText, { timeout: 30000 })
 		await expect(note).toHaveValue('Keyboard book note.')
-		await expect(page.getByRole('article')).toContainText(sample.chapterText)
 		await expect
 			.poll(() => page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth))
 			.toBeLessThanOrEqual(1)
