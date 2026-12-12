@@ -1,3 +1,4 @@
+import { fixtureChangeMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation9 = async () => {
@@ -77,7 +78,5 @@ export const operation323 = async () => {
 		app.organizationMembers.where({ userId: snapshot.user.accountId })
 	)
 	if (!membership) throw new Error('Missing membership')
-	await snapshot.client.db
-		.update(app.organizationMembers, membership.id, { role: 'viewer' })
-		.wait({ tier: 'local' })
+	await fixtureChangeMember(membership.id, { role: 'viewer' })
 }

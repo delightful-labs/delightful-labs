@@ -1,18 +1,17 @@
 # Native invitation storage and qualification boundary
 
-> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction evidence
-> below is historical and does not qualify invitation behavior on the current SDK.
-> Beta.9 is the locally qualified SDK baseline. Invitation-specific authority
-> reads, staging and concurrency remain unqualified. Follow the
-> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
-> and Finance's [current sharing scope](../../../../../../apps/finance/specs/006-multiple-workspaces/spec.md#current-sharing-delivery-scope-2026-12-11).
-> Reuse supported Jazz serializable transactions and private invitation records.
-> Verify caller identity and explicitly authorize attributed backend access;
-> permission-scoped `forReqUser` cannot implement private-record redemption by
-> itself. Extend the existing owner for scoped grants to existing members and
-> required current-authority evidence. Do not hide policy decisions in read/stage
-> leaves or build another permission/transaction service. Qualify beta.9's exact
-> authority reads and concurrent acceptance before claiming endpoint readiness.
+> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction
+> material below is historical. Beta.9 native request admission and shared owner
+> bindings have local Finance and Clipper fixture qualification. See the
+> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11),
+> [current client composition](redemption-owner.md#current-client-sharing-composition-2026-12-12)
+> and Finance's [delivery evidence and remaining gate](../../../../../../apps/finance/specs/006-multiple-workspaces/quickstart.md#sharing-qualification-target).
+> Those results qualify named native/headless boundaries, not complete UI,
+> session integration, browser acceptance or all concurrency schedules. Use
+> native serializable transactions and private records; explicitly authorize
+> attributed backend access. Do not implement a competing transaction owner,
+> infer authorization from attribution, or publish a production recipe from
+> the historical method names below.
 
 ## Ownership and scope
 

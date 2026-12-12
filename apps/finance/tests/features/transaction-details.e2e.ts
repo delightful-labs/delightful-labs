@@ -32,7 +32,7 @@ for (const kind of ['expense', 'income']) {
 				main.getByRole('heading', { name: 'Transaction details', exact: true })
 			).toBeVisible()
 			await expect(
-				main.getByLabel('Account', { exact: true }).locator('option:checked')
+				main.getByRole('combobox', { name: 'Account', exact: true }).locator('option:checked')
 			).toHaveText('Detail account · USD')
 			await expect(
 				main.getByLabel('Category', { exact: true }).locator('option:checked')
@@ -162,16 +162,18 @@ for (const scenario of [
 				const main = subject.getByRole('main')
 				if (scenario.read) {
 					await expect(
-						main.getByLabel('Account', { exact: true }).locator('option:checked')
+						main.getByRole('combobox', { name: 'Account', exact: true }).locator('option:checked')
 					).toHaveText('Shared detail account · USD')
 					await expect(
 						main.getByRole('button', { name: 'Remove Shared detail tag', exact: true })
 					).toBeVisible()
 					await main.locator('summary').filter({ hasText: 'Metadata' }).click()
 					await expect(main.getByText('Shared author', { exact: true })).toHaveCount(
-						scenario.edit ? 1 : 2
+						scenario.mode === 'all' ? (scenario.edit ? 1 : 2) : 0
 					)
-					await expect(main.getByText(ownerId, { exact: true })).toHaveCount(0)
+					await expect(main.getByText(ownerId, { exact: true })).toHaveCount(
+						scenario.mode === 'selected' ? 2 : 0
+					)
 					if (scenario.edit) {
 						await expect(main.getByText('Detail editor', { exact: true })).toBeVisible()
 						await expect(main.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue(

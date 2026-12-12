@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
-import { createActor, setup, toPromise, types } from 'xstate'
+import { createActor, setup, toPromise, types, waitFor } from 'xstate'
+import {
+	createSharingMachine,
+	selectSharingView
+} from 'delightful-local-first/workspace/sharing/workflow'
+import {
+	captureInvitationSecret,
+	readInvitationSecret
+} from 'delightful-local-first/workspace/sharing/secrets'
+import type { SharingMessages } from 'delightful-local-first/workspace/sharing/contracts'
 import { createAuthorityClientOperation } from 'delightful-local-first/workspace/invitations/client'
 import {
 	authorityJson,
@@ -78,4 +87,67 @@ try {
 	})
 } finally {
 	actor.stop()
+}
+
+// Message descriptors and fixed app bundles remain consumer values, not library policy.
+type Notice = { id: string }
+const notices: SharingMessages<Notice> = {
+	loading: { id: 'loading' },
+	offline: { id: 'offline' },
+	sessionUnavailable: { id: 'session' },
+	unavailable: { id: 'unavailable' },
+	unknown: { id: 'unknown' },
+	saved: { id: 'saved' },
+	copied: { id: 'copied' },
+	failed: { id: 'failed' }
+}
+const secret = captureInvitationSecret('s'.repeat(43))
+let requests = 0
+const sharing = createActor(
+	createSharingMachine<'editor', Notice>({
+		messages: notices,
+		capability: {
+			assess: () => ({ kind: 'ready' }),
+			newOperationId: () => 'consumer-review',
+			copy: async () => {},
+			execute: async () => {
+				requests += 1
+				return {
+					kind: 'reviewed',
+					review: {
+						target: {
+							workspaceId: 'consumer-workspace',
+							scopeId: 'consumer-resource',
+							name: 'Consumer resource'
+						},
+						role: 'editor',
+						expiresAt: 100
+					}
+				}
+			}
+		}
+	}),
+	{
+		input: {
+			scope: { binding: {}, identityId: 'consumer-identity', generation: 1, authenticated: true },
+			online: true
+		}
+	}
+)
+try {
+	sharing.start()
+	sharing.send({ type: 'REVIEW', link: { invitationId: 'consumer-link', secret } })
+	await waitFor(sharing, (snapshot) => selectSharingView(snapshot, notices).canAccept)
+	assert.equal(requests, 1)
+	assert.equal(
+		JSON.stringify(selectSharingView(sharing.getSnapshot(), notices)).includes('s'.repeat(43)),
+		false
+	)
+	sharing.send({ type: 'CLOSE' })
+	assert.throws(() => readInvitationSecret(secret))
+	sharing.send({ type: 'SHUTDOWN' })
+	assert.deepEqual(await toPromise(sharing), { outcome: 'closed' })
+} finally {
+	sharing.stop()
+	secret.release()
 }

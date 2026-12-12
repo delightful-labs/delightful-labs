@@ -1,3 +1,4 @@
+import { createTransactionDeleteOwner, type TransactionDeleteView } from './transaction-delete.js'
 import { transactionTransferObservation } from './transfer-observation.js'
 import type { WorkerTransferFacts } from '../../contracts/worker-transfers.js'
 import type {
@@ -15,7 +16,7 @@ import {
 	findInternalTransferCounterparts,
 	type InternalTransferCandidate
 } from '#lib/domain/internal-transfer.js'
-import type { InternalTransfer } from '#lib/queries.js'
+import { app, type InternalTransfer } from '#lib/queries.js'
 import type {
 	TransactionEntryObservation,
 	TransactionEntryScope,
@@ -111,10 +112,17 @@ export function createTransactionEditMachine(
 	mutationGateway: TransferMutationGateway
 ) {
 	const formMachine = createScopedFormMachine(options)
+	const deleteOwner = createTransactionDeleteOwner(
+		(id) => db.delete(app.transactions, id).wait({ tier: 'local' }),
+		options.observe
+	)
+	const singleDelete = deleteOwner.logic
 	type FormEvent = import('xstate').SendableEventFromLogic<typeof formMachine>
 	type LinkActorInput = InternalTransferLinkInput
 	type UnlinkActorInput = InternalTransferUnlinkInput
 	type Context = {
+		singleDeleteView: TransactionDeleteView | undefined
+		singleDeleteObservation: TransactionEntryObservation | undefined
 		observation: FormObservation<TransactionEntryObservation>
 		scopeGeneration: number
 		formView: TransactionEntryView
@@ -141,6 +149,7 @@ export function createTransactionEditMachine(
 		| { type: 'SELECT_COUNTERPART'; candidateId: string }
 		| { type: 'LINK_COUNTERPART'; candidateId: string }
 		| { type: 'UNLINK_TRANSFER' }
+		| { type: 'DELETE_TRANSACTION' }
 		| { type: 'DELETE_LINKED_TRANSFER'; choice: InternalTransferDeleteChoice }
 		| { type: 'SCOPE_CHANGED' }
 		| { type: 'LINK_SUCCEEDED' }
@@ -149,6 +158,7 @@ export function createTransactionEditMachine(
 	const mutationRequest = createTransferOperationAttachment(mutationGateway)
 	const actors = {
 		form: formMachine,
+		singleDelete,
 		linkOperation: mutationRequest,
 		unlinkOperation: mutationRequest,
 		deleteOperation: mutationRequest
@@ -163,6 +173,7 @@ export function createTransactionEditMachine(
 		SELECT_COUNTERPART: types<EventPayload<Event, 'SELECT_COUNTERPART'>>(),
 		LINK_COUNTERPART: types<EventPayload<Event, 'LINK_COUNTERPART'>>(),
 		UNLINK_TRANSFER: types<EventPayload<Event, 'UNLINK_TRANSFER'>>(),
+		DELETE_TRANSACTION: types<EventPayload<Event, 'DELETE_TRANSACTION'>>(),
 		DELETE_LINKED_TRANSFER: types<EventPayload<Event, 'DELETE_LINKED_TRANSFER'>>(),
 		SCOPE_CHANGED: types<EventPayload<Event, 'SCOPE_CHANGED'>>(),
 		LINK_SUCCEEDED: types<EventPayload<Event, 'LINK_SUCCEEDED'>>(),
@@ -186,6 +197,7 @@ export function createTransactionEditMachine(
 			input: types<TransactionEntryObservation>(),
 			children: {
 				form: types<import('xstate').ActorRefFrom<(typeof actors)['form']>>(),
+				singleDelete: types<import('xstate').ActorRefFrom<typeof singleDelete>>(),
 				linkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['linkOperation']>>(),
 				unlinkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['unlinkOperation']>>(),
 				deleteOperation: types<import('xstate').ActorRefFrom<(typeof actors)['deleteOperation']>>(),
@@ -228,6 +240,7 @@ export function createTransactionEditMachine(
 				context.unlinkInput === undefined &&
 				context.deleteInput === undefined,
 			canForwardForm: ({ context }: { context: Context }) =>
+				!context.singleDeleteView?.pending &&
 				context.linkInput === undefined &&
 				context.unlinkInput === undefined &&
 				context.deleteInput === undefined,
@@ -238,6 +251,7 @@ export function createTransactionEditMachine(
 				transferCandidates(context.observation.facts, event.observation).length > 0,
 			canLink: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 				event.type === 'LINK_COUNTERPART' &&
+				!context.singleDeleteView?.pending &&
 				context.selectedCandidateId === event.candidateId &&
 				context.candidates.some(({ id }) => id === event.candidateId) &&
 				context.writableCandidateIds.has(event.candidateId) &&
@@ -247,6 +261,7 @@ export function createTransactionEditMachine(
 				Boolean(context.observation.facts.binding) &&
 				!context.observation.facts.transaction?.internalTransferId,
 			canUnlink: ({ context }: { context: Context }) =>
+				!context.singleDeleteView?.pending &&
 				Boolean(
 					context.linkedTransfer &&
 					context.unlinkWritable &&
@@ -260,6 +275,7 @@ export function createTransactionEditMachine(
 				),
 			canDelete: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 				event.type === 'DELETE_LINKED_TRANSFER' &&
+				!context.singleDeleteView?.pending &&
 				Boolean(
 					context.linkedTransfer &&
 					context.formView.fieldsEditable &&
@@ -293,6 +309,8 @@ export function createTransactionEditMachine(
 		id: 'transaction-edit-form',
 		context: ({ input }) => ({
 			observation: { revision: 0, facts: input },
+			singleDeleteView: undefined,
+			singleDeleteObservation: undefined,
 			scopeGeneration: 0,
 			formView: observingFormView,
 			transferObservation: undefined,
@@ -377,6 +395,7 @@ export function createTransactionEditMachine(
 								}
 								context = { ...args.context, ...patch }
 								enq.sendTo('scopedForm', { type: 'OBSERVE', observation: event.observation })
+								enq.sendTo('singleDelete', { type: 'OBSERVE', observation: event.observation })
 								if (changed) enq.raise({ type: 'SCOPE_CHANGED' })
 							}
 						}
@@ -395,6 +414,7 @@ export function createTransactionEditMachine(
 						return { context: { selectedCandidateId: args.event.candidateId } }
 					},
 					FORM: (args, enq) => {
+						if (args.context.singleDeleteView?.pending) return
 						const { event } = args
 						if (
 							matchesState({ running: { lifecycle: 'active' } }, args.value) &&
@@ -456,6 +476,54 @@ export function createTransactionEditMachine(
 								}
 							},
 							formClosed: { type: 'final' }
+						}
+					},
+					singleDeletion: {
+						initial: 'active',
+						invoke: {
+							id: 'singleDelete',
+							src: 'singleDelete',
+							input: ({ context }) => context.observation.facts,
+							onSnapshot: ({ context, event }) => {
+								const report = deleteOwner.selectReport(event.snapshot)
+								const observation = report.facts
+								return observation === context.observation.facts
+									? {
+											context: {
+												singleDeleteView: report.view,
+												singleDeleteObservation: observation
+											}
+										}
+									: undefined
+							},
+							onDone: { target: '.closed' },
+							onError: { target: '.closed', context: { singleDeleteView: undefined } }
+						},
+						states: {
+							active: {
+								on: {
+									DELETE_TRANSACTION: ({ context }, enq) => {
+										const id = context.observation.facts.transactionId
+										if (
+											!id ||
+											context.formView.activity.kind !== 'idle' ||
+											context.linkInput ||
+											context.unlinkInput ||
+											context.deleteInput ||
+											context.singleDeleteObservation !== context.observation.facts ||
+											!context.singleDeleteView?.available
+										)
+											return
+										enq.sendTo('singleDelete', { type: 'DELETE' })
+									},
+									SHUTDOWN: (_args, enq) => {
+										enq.sendTo('singleDelete', { type: 'SHUTDOWN' })
+										return { target: 'closing' }
+									}
+								}
+							},
+							closing: {},
+							closed: { type: 'final' }
 						}
 					},
 					transfer: {
@@ -1628,6 +1696,7 @@ export function createTransactionEditMachine(
 	type EditSnapshot = SnapshotFrom<typeof logic>
 	const selectFormView = (snapshot: EditSnapshot): TransactionEntryView => {
 		const operationPending =
+			snapshot.context.singleDeleteView?.pending ||
 			snapshot.context.linkInput !== undefined ||
 			snapshot.context.unlinkInput !== undefined ||
 			snapshot.context.deleteInput !== undefined
@@ -1657,6 +1726,10 @@ export function createTransactionEditMachine(
 		logic,
 		selectReport: (snapshot: EditSnapshot) => ({
 			observation: snapshot.context.observation.facts,
+			singleDelete:
+				snapshot.context.singleDeleteObservation === snapshot.context.observation.facts
+					? snapshot.context.singleDeleteView
+					: undefined,
 			form: selectFormView(snapshot),
 			state: selectTransferState(snapshot),
 			candidates: snapshot.context.candidates,

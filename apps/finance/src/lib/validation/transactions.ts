@@ -259,6 +259,9 @@ export const transactionLedgerRecordSchema = z.strictObject({
 	internalTransferId: z.uuid().nullable().default(null),
 	tagNames: z.array(appTagSchema.shape.name)
 })
+export const transactionDeleteSchema = z.strictObject({
+	transactionId: transactionLedgerRecordSchema.shape.id
+})
 export const transactionListRowSchema = transactionLedgerRecordSchema.pick({
 	id: true,
 	bookedOn: true,

@@ -1,3 +1,15 @@
+import {
+	createSharingMachine,
+	selectSharingView
+} from 'delightful-local-first/workspace/sharing/workflow'
+import type { SharingLink } from 'delightful-local-first/workspace/sharing/contracts'
+import type { AccountSharingBundle } from '../../validation/accounts.js'
+import {
+	financeSharingMessages,
+	type WorkerSharingMessage,
+	type WorkerSharingCommand,
+	type WorkerSharingView
+} from '../../contracts/worker-sharing.js'
 import { workerWorkspaceSeed } from '../workspaces/workspace-fake-data.js'
 import {
 	createWorkspaceCreationMachine,
@@ -44,10 +56,16 @@ const workspaceStartup = createWorkspaceStartupOwner<
 })
 
 type Input = {
-	observation: Pick<FinanceFormsObservation, 'profile' | 'navigation'>
+	observation: Pick<
+		FinanceFormsObservation,
+		'profile' | 'navigation' | 'creation' | 'accountAccess'
+	>
 	selectionRevision: number
+	offline: boolean
 }
 type Context = Input & {
+	sharing: WorkerSharingView | undefined
+	sharingGeneration: number
 	workspaceCreation: ReturnType<typeof selectWorkspaceCreationReport> | undefined
 	profileName: WorkerProfileForms['name'] | undefined
 	profileNameObservation: ProfileObservation | undefined
@@ -58,6 +76,34 @@ type Context = Input & {
 	initialization: InitializationResult | undefined
 }
 export function createFinanceIdentityControlsMachine(dependencies: FinanceIdentityDependencies) {
+	const sharing = createSharingMachine<AccountSharingBundle, WorkerSharingMessage>({
+		capability: dependencies.sharing,
+		messages: financeSharingMessages
+	})
+	function sharingScope(observation: Input['observation'], generation: number) {
+		const p = observation.profile
+		return p.sessionReady && p.binding === dependencies.binding && p.identityId
+			? {
+					binding: dependencies.binding,
+					identityId: p.identityId,
+					generation,
+					authenticated: dependencies.sharingSignedIn
+				}
+			: null
+	}
+	function changedSharingScope(context: Context, event: Input) {
+		const before = context.observation.creation,
+			after = event.observation.creation
+		return (
+			context.selectionRevision !== event.selectionRevision ||
+			before.organizationId !== after.organizationId ||
+			before.membership?.id !== after.membership?.id ||
+			before.membership?.role !== after.membership?.role ||
+			before.membership?.accountAccessMode !== after.membership?.accountAccessMode ||
+			context.observation.profile.sessionReady !== event.observation.profile.sessionReady ||
+			context.observation.profile.identityId !== event.observation.profile.identityId
+		)
+	}
 	const workspaceCreation = createWorkspaceCreationMachine(dependencies.db)
 	const profileName = createScopedFormMachine(dependencies.profile.name)
 	const profileAvatar = createScopedFormMachine(dependencies.profile.avatar)
@@ -77,6 +123,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 			context: types<Context>(),
 			output: types<{ outcome: 'closed' }>(),
 			internalEvents: {
+				SHARING_CLOSED: types(),
 				WORKSPACE_CREATION_CLOSED: types(),
 				PROFILE_NAME_CLOSED: types(),
 				PROFILE_AVATAR_CLOSED: types(),
@@ -88,6 +135,9 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 				WORKSPACE_INITIALIZATION_RESULT:
 					types<Omit<WorkspaceInitializationReport<InitializationResult>, 'type'>>(),
 				OBSERVE: types<Input>(),
+				BANK_NETWORK: types<{ offline: boolean }>(),
+				SHARING: types<{ command: WorkerSharingCommand }>(),
+				REVIEW_INVITATION: types<{ link: SharingLink }>(),
 				NAVIGATION_STATUS: types<{ report: NavigationReport }>(),
 				SELECT_WORKSPACE: types<{ workspaceId: string }>(),
 				NAVIGATE: types<{ destination: string; replace: boolean }>(),
@@ -97,6 +147,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 				SHUTDOWN: types()
 			},
 			children: {
+				sharing: types<import('xstate').ActorRefFrom<typeof sharing>>(),
 				workspaceCreation: types<import('xstate').ActorRefFrom<typeof workspaceCreation>>(),
 				profileName: types<import('xstate').ActorRefFrom<typeof profileName>>(),
 				profileAvatar: types<import('xstate').ActorRefFrom<typeof profileAvatar>>(),
@@ -106,6 +157,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 			}
 		},
 		actors: {
+			sharing,
 			workspaceCreation,
 			profileName,
 			profileAvatar,
@@ -118,6 +170,8 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 		initial: 'active',
 		context: ({ input }) => ({
 			...input,
+			sharing: undefined,
+			sharingGeneration: 0,
 			workspaceCreation: undefined,
 			profileName: undefined,
 			profileNameObservation: undefined,
@@ -128,7 +182,50 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 			initialization: undefined
 		}),
 		output: () => ({ outcome: 'closed' }),
+		on: { REVIEW_INVITATION: ({ event }, enq) => enq(() => event.link.secret.release()) },
 		invoke: [
+			{
+				id: 'sharing',
+				src: 'sharing',
+				input: ({ context }) => ({
+					scope: sharingScope(context.observation, context.sharingGeneration),
+					online: !context.offline
+				}),
+				onSnapshot: ({ context, event, value }, enq) => {
+					const view = selectSharingView<AccountSharingBundle, WorkerSharingMessage>(
+						event.snapshot,
+						financeSharingMessages
+					)
+					if (
+						matchesState('active', value) &&
+						view.accepted &&
+						view.accepted.operationId !== context.sharing?.accepted?.operationId
+					)
+						enq.sendTo('navigation', {
+							type: 'NAVIGATE',
+							destination: `/?workspace=${encodeURIComponent(view.accepted.workspaceId)}`,
+							replace: false
+						})
+					return {
+						context: {
+							sharing: {
+								...view,
+								review: view.review
+									? {
+											...view.review,
+											allowSettings: view.review.role === 'collaboratorWithSettings'
+										}
+									: null
+							}
+						}
+					}
+				},
+				onDone: ({ value }, enq) => {
+					if (!matchesState('closing', value)) return { target: '.failed' }
+					enq.raise({ type: 'SHARING_CLOSED' })
+				},
+				onError: { target: '.failed' }
+			},
 			{
 				id: 'workspaceCreation',
 				src: 'workspaceCreation',
@@ -231,6 +328,50 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 		states: {
 			active: {
 				on: {
+					REVIEW_INVITATION: ({ event }, enq) =>
+						enq.sendTo('sharing', { type: 'REVIEW', link: event.link }),
+					BANK_NETWORK: ({ context, event }, enq) => {
+						enq.sendTo('sharing', {
+							type: 'OBSERVE',
+							scope: sharingScope(context.observation, context.sharingGeneration),
+							online: !event.offline
+						})
+						return { context: { offline: event.offline } }
+					},
+					SHARING: ({ context, event }, enq) => {
+						const command = event.command,
+							source = context.observation.creation
+						if (command.type === 'OPEN') {
+							const account = source.accounts.find(
+								(row) =>
+									row.id === command.accountId && row.organizationId === source.organizationId
+							)
+							if (
+								!account ||
+								source.membership?.role !== 'owner' ||
+								source.membership.userId !== context.observation.profile.identityId
+							)
+								return
+							enq.sendTo('sharing', {
+								type: 'OPEN',
+								target: {
+									workspaceId: account.organizationId,
+									scopeId: account.id,
+									name: account.name
+								}
+							})
+							return
+						}
+						if (command.type === 'ISSUE') {
+							enq.sendTo('sharing', {
+								type: 'ISSUE',
+								role: command.allowSettings ? 'collaboratorWithSettings' : 'collaborator'
+							})
+							return
+						}
+						if (command.type === 'LEAVE' && command.workspaceId !== source.organizationId) return
+						enq.sendTo('sharing', command)
+					},
 					NAVIGATION_STATUS: ({ context, event }) =>
 						event.report.generation === context.observation.navigation.generation
 							? { context: { navigation: event.report } }
@@ -251,7 +392,14 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 							})
 						return { context: { initialization: event.initialization } }
 					},
-					OBSERVE: ({ event }, enq) => {
+					OBSERVE: ({ context, event }, enq) => {
+						const sharingGeneration =
+							context.sharingGeneration + (changedSharingScope(context, event) ? 1 : 0)
+						enq.sendTo('sharing', {
+							type: 'OBSERVE',
+							scope: sharingScope(event.observation, sharingGeneration),
+							online: !event.offline
+						})
 						enq.sendTo('workspaceCreation', {
 							type: 'OBSERVED',
 							binding: creationBinding(event.observation)
@@ -262,6 +410,8 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 						return {
 							context: {
 								observation: event.observation,
+								sharingGeneration,
+								offline: event.offline,
 								selectionRevision: event.selectionRevision
 							}
 						}
@@ -269,6 +419,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 					SHUTDOWN: ({ self }, enq) => {
 						const seed = self.getSnapshot().children.seed
 						if (seed?.getSnapshot().status === 'active') enq.sendTo(seed, { type: 'SHUTDOWN' })
+						enq.sendTo('sharing', { type: 'SHUTDOWN' })
 						enq.sendTo('initialization', { type: 'SHUTDOWN' })
 						enq.sendTo('workspaceCreation', { type: 'SHUTDOWN' })
 						enq.sendTo('profileName', { type: 'SHUTDOWN' })
@@ -283,6 +434,13 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 				on: { SHUTDOWN: {}, NAVIGATION_STATUS: {} },
 				onDone: { target: 'closed' },
 				states: {
+					sharing: {
+						initial: 'waiting',
+						states: {
+							waiting: { on: { SHARING_CLOSED: { target: 'closed' } } },
+							closed: { type: 'final' }
+						}
+					},
 					profileName: {
 						initial: 'waiting',
 						states: {
@@ -341,6 +499,29 @@ export function selectFinanceIdentityControls(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceIdentityControlsMachine>>
 ) {
 	const c = snapshot.context
+	const canOpenSharing =
+		c.observation.creation.membership?.role === 'owner' &&
+		c.observation.creation.membership.userId === c.observation.profile.identityId
+	const target = c.sharing?.target,
+		access = c.observation.accountAccess
+	const collaborators =
+		canOpenSharing && target && !access.loading && !access.failed
+			? access.grants.flatMap((grant) => {
+					const member = access.members.find(
+						(row) =>
+							row.userId === grant.userId &&
+							row.id === grant.membershipId &&
+							row.organizationId === target.workspaceId &&
+							row.accountAccessMode === 'selected' &&
+							row.role !== 'owner'
+					)
+					return grant.accountId === target.scopeId &&
+						grant.organizationId === target.workspaceId &&
+						member
+						? [{ userId: member.userId, name: member.displayName ?? null }]
+						: []
+				})
+			: []
 	return {
 		status:
 			snapshot.status === 'done' && snapshot.matches('closed')
@@ -350,6 +531,18 @@ export function selectFinanceIdentityControls(
 					: snapshot.matches('closing')
 						? 'closing'
 						: 'active',
+		sharing:
+			c.sharing && (!c.sharing.open || c.sharing.scopeGeneration === c.sharingGeneration)
+				? c.sharing
+				: undefined,
+		sharingObservation: c.observation,
+		selectionRevision: c.selectionRevision,
+		canOpenSharing,
+		collaborators,
+		canLeaveWorkspace: Boolean(
+			c.observation.creation.membership &&
+			c.observation.creation.membership.userId === c.observation.profile.identityId
+		),
 		workspaceCreation: c.workspaceCreation,
 		profileName: c.profileName,
 		profileNameObservation: c.profileNameObservation,

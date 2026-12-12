@@ -13,6 +13,7 @@ export const workerWorkspaceMember = z.strictObject({
 	organizationId: z.uuid(),
 	userId: z.uuid(),
 	profileId: z.uuid().nullable().default(null),
+	displayName: z.string().nullable().optional(),
 	role: z.enum(ORGANIZATION_ROLE),
 	accountAccessMode: z.enum(ACCOUNT_ACCESS)
 })

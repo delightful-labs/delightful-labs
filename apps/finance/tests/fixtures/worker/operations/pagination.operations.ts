@@ -89,18 +89,24 @@ export const operation380 = async (href: string) => {
 	const sourceId = new URL(href).searchParams.get('workspace')
 	if (!sourceId) throw new Error('Missing source scope')
 	const tx = db.beginTransaction()
+	const membershipId = crypto.randomUUID()
 	const destination = tx.insert(app.organizations, {
 		name: 'Batch replacement workspace',
 		kind: 'personal',
 		ownerId: snapshot.user.accountId,
-		defaultCurrency: 'USD'
+		defaultCurrency: 'USD',
+		initialMembershipId: membershipId
 	})
-	tx.insert(app.organizationMembers, {
-		organizationId: destination.id,
-		userId: snapshot.user.accountId,
-		role: 'owner',
-		accountAccessMode: 'all'
-	})
+	tx.insert(
+		app.organizationMembers,
+		{
+			organizationId: destination.id,
+			userId: snapshot.user.accountId,
+			role: 'owner',
+			accountAccessMode: 'all'
+		},
+		{ id: membershipId }
+	)
 	tx.insert(app.accounts, {
 		organizationId: destination.id,
 		name: 'Replacement ledger',

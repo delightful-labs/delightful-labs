@@ -1,4 +1,5 @@
 import type { OrganizationMember } from '#lib/queries.js'
+import { fixtureMember, fixtureGrant } from '../authority.js'
 
 type Scenario = {
 	name: string
@@ -76,22 +77,22 @@ export const operation76 = async ({
 		source: 'manual',
 		description: 'Other account fixture'
 	})
+	await tx.commit().wait({ tier: 'global' })
 	if (scenario.role)
-		tx.insert(app.organizationMembers, {
+		await fixtureMember({
 			organizationId: owner.organizationId,
 			userId: identity.userId,
 			role: scenario.role,
 			accountAccessMode: scenario.mode
 		})
 	if (scenario.grant)
-		tx.insert(app.accountMemberships, {
+		await fixtureGrant({
 			organizationId: owner.organizationId,
 			userId: identity.userId,
 			accountId: account.id,
 			access: scenario.grant,
 			canDelete: false
 		})
-	await tx.commit().wait({ tier: 'global' })
 	return { transactionId: transaction.id, hiddenId: hidden.id }
 }
 

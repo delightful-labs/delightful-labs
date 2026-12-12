@@ -1,3 +1,5 @@
+import { requestFinanceSharing } from './sharing.js'
+import { requestSharingClipboard } from './sharing-clipboard.js'
 import { workerTransferRecord } from '../../contracts/worker-transfers.js'
 import { createAccountDeleteGrantMachine } from '../../machines/accounts/account-delete-grants.js'
 import { workerWorkspaceMember, workerAccountGrant } from '../../contracts/worker-accounts.js'
@@ -44,12 +46,14 @@ export function createFinanceWorkerBinding({
 	db,
 	isCurrent,
 	identityId,
+	identityKind,
 	binding,
 	recovery
 }: {
 	db: Db
 	isCurrent: () => boolean
 	identityId: string
+	identityKind: 'device' | 'backend'
 	binding: object
 	recovery: { source: RecoveryScopeSource; capability: RecoveryPhraseCapability }
 }): FinanceWorkerCapabilities {
@@ -114,7 +118,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeWorkspaceMembers: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.organizationMembers.where({ organizationId: workspaceId }),
+				app.organizationMembers.where({ organizationId: workspaceId }).include({ profile: true }),
 				{
 					onUpdate: (rows) => {
 						if (!isCurrent()) {
@@ -128,6 +132,7 @@ export function createFinanceWorkerBinding({
 									organizationId: row.organizationId,
 									userId: row.userId,
 									profileId: row.profileId,
+									displayName: row.profile?.userId === row.userId ? row.profile.displayName : null,
 									role: row.role,
 									accountAccessMode: row.accountAccessMode
 								}))
@@ -321,6 +326,7 @@ export function createFinanceWorkerBinding({
 						'userId',
 						'accountId',
 						'access',
+						'canDelete',
 						'sharingBundle',
 						'membershipId'
 					),
@@ -329,11 +335,20 @@ export function createFinanceWorkerBinding({
 						if (isCurrent())
 							publish(
 								rows.map(
-									({ organizationId, userId, accountId, access, sharingBundle, membershipId }) => ({
+									({
 										organizationId,
 										userId,
 										accountId,
 										access,
+										canDelete,
+										sharingBundle,
+										membershipId
+									}) => ({
+										organizationId,
+										userId,
+										accountId,
+										access,
+										canDelete,
 										sharingBundle,
 										membershipId
 									})
@@ -519,6 +534,19 @@ export function createFinanceWorkerBinding({
 			reportDisposalFailure
 		) =>
 			createFinanceFormsMachine({
+				sharingSignedIn: identityKind === 'backend',
+				sharing: {
+					assess: (scope) =>
+						identityKind === 'backend' &&
+						isCurrent() &&
+						scope.binding === binding &&
+						scope.identityId === identityId
+							? { kind: 'ready' }
+							: { kind: 'blocked', reason: 'sessionUnavailable' },
+					newOperationId: () => crypto.randomUUID(),
+					execute: requestFinanceSharing,
+					copy: requestSharingClipboard
+				},
 				content: capabilities,
 				contentObserved,
 				reportDisposalFailure,

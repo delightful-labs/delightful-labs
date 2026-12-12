@@ -2,28 +2,24 @@
 	import { ACCOUNT_KIND } from '#lib/domain/account-kind.js'
 	import { Button, Table, StatusMessage } from 'delightful-ui'
 	import type { WorkerAccountArchiveView } from '#lib/contracts/worker-accounts.js'
-	import type { AccountMembership, OrganizationMember } from '#lib/queries.js'
 	import AccountArchiveFeedback from './AccountArchiveFeedback.svelte'
 	import AccountActionsDialog from './AccountActionsDialog.svelte'
 	import { m } from '#lib/paraglide/messages.js'
 	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
-	import type { ComponentProps } from 'svelte'
 
 	let {
 		view,
 		onArchive,
-		deleteGrantView,
-		onDeleteGrant,
-		balances,
-		grantQueries
+		canShare,
+		onShare,
+		balances
 	}: {
 		view: WorkerAccountArchiveView
 		onArchive: (accountId: string) => void
-		deleteGrantView: ComponentProps<typeof AccountActionsDialog>['deleteGrantView']
-		onDeleteGrant: (accountId: string, userId: string, canDelete: boolean) => void
+		canShare: boolean
+		onShare: (accountId: string) => void
 		balances: ReadonlyMap<string, bigint> | null
-		grantQueries: ComponentProps<typeof AccountActionsDialog>['grantQueries']
 	} = $props()
 
 	let selectedAccountId = $state<string | null>(null)
@@ -113,11 +109,10 @@
 			archiveAction={selectedAccount
 				? view.rows.find((row) => row.account.id === selectedAccount.id)?.action
 				: undefined}
-			{deleteGrantView}
-			{grantQueries}
+			{canShare}
 			bind:open={dialogOpen}
 			onArchive={() => selectedAccount && onArchive(selectedAccount.id)}
-			{onDeleteGrant}
+			onShare={() => selectedAccount && onShare(selectedAccount.id)}
 		/>
 	{/if}
 {/if}

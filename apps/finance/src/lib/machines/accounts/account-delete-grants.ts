@@ -13,7 +13,7 @@ export type DeleteGrantObservation = {
 	failed: boolean
 	membership: OrganizationMember | null | undefined
 	accounts: readonly Account[]
-	members: readonly OrganizationMember[]
+	members: readonly (OrganizationMember & { displayName?: string | null | undefined })[]
 	grants: readonly (Pick<
 		AccountMembership,
 		'id' | 'organizationId' | 'userId' | 'accountId' | 'access' | 'canDelete' | 'sharingBundle'

@@ -19,6 +19,7 @@ export type ArchiveObservation = {
 		userId: string
 		accountId: string
 		access: 'read' | 'write'
+		canDelete?: boolean | undefined
 		sharingBundle?: AccountSharingBundle | null
 		membershipId?: string | null | undefined
 	}[]

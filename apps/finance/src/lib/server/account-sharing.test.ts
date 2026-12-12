@@ -1,5 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createActor, toPromise } from 'xstate'
+import { createActor, toPromise, waitFor } from 'xstate'
+import {
+	createSharingMachine,
+	selectSharingView
+} from 'delightful-local-first/workspace/sharing/workflow'
+import {
+	captureInvitationSecret,
+	readInvitationSecret
+} from 'delightful-local-first/workspace/sharing/secrets'
+import type {
+	SharingLink,
+	SharingMessages,
+	SharingRequest
+} from 'delightful-local-first/workspace/sharing/contracts'
+import type { AccountSharingBundle } from '../validation/accounts.js'
+import { financeSharingRequest, parseFinanceSharingReply } from '../runtime/worker/sharing.js'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
 import { hashInvitationCode } from 'delightful-local-first/backend/jazz/invitation-authority'
 import { createFinanceAccountSharingAuthority } from './account-sharing.js'
@@ -8,7 +23,11 @@ import { createFinanceSharingHttpHandler } from './account-sharing-http.js'
 import { financeSharingAdministrationReceipt } from '../validation/account-sharing.js'
 import { financeSharingAdministrationRequest } from '../validation/account-sharing.js'
 import type { z } from 'zod'
-import { app } from '../queries.js'
+import { app, transactionDetailQuery } from '../queries.js'
+import { createTransactionEditFormOptions } from '../machines/transactions/transaction-entry.js'
+import { createTransactionEditMachine } from '../machines/transactions/transaction-edit.js'
+import { createTransactionDeleteOwner } from '../machines/transactions/transaction-delete.js'
+import type { TransactionEntryObservation } from '../contracts/transaction-entry-contract.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 
 type Binding = ReturnType<typeof createFinanceAccountSharingAuthority>
@@ -90,6 +109,36 @@ function administer(
 }
 async function client() {
 	return server.jazz.forReqUser(credentials())
+}
+async function nativeEditFacts(
+	recipient: Awaited<ReturnType<typeof client>>
+): Promise<TransactionEntryObservation> {
+	const [membership, transaction, accounts, categories, grants] = await Promise.all([
+		recipient.one(
+			app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId })
+		),
+		recipient.one(transactionDetailQuery.where({ id: transactionId })),
+		recipient.all(app.accounts),
+		recipient.all(app.categories),
+		recipient.all(app.accountMemberships.where({ userId: recipientId }))
+	])
+	if (!membership || !transaction) throw new Error('Missing native edit fixture')
+	return {
+		binding: recipient,
+		identityId: recipientId,
+		organizationId: workspaceId,
+		transactionId,
+		kind: 'expense',
+		sessionReady: true,
+		loading: false,
+		failed: false,
+		membership,
+		transaction,
+		accounts,
+		categories,
+		grants,
+		tags: []
+	}
 }
 
 beforeEach(async () => {
@@ -209,8 +258,45 @@ afterEach(async () => {
 })
 
 describe('Finance binding of the shared invitation authority', () => {
+	it('retains an issued native deletion through its own tombstone observation and shutdown', async () => {
+		await redeem()
+		const recipient = await client()
+		let facts = await nativeEditFacts(recipient)
+		const issued = Promise.withResolvers<void>(),
+			release = Promise.withResolvers<void>()
+		const owner = createTransactionDeleteOwner(
+			async (id) => {
+				await recipient.delete(app.transactions, id).wait({ tier: 'local' })
+				issued.resolve()
+				await release.promise
+			},
+			() => facts
+		)
+		const actor = createActor(owner.logic, { input: facts }).start()
+		try {
+			actor.send({ type: 'DELETE' })
+			await issued.promise
+			facts = { ...facts, transaction: null }
+			actor.send({ type: 'OBSERVE', observation: facts })
+			expect(owner.selectReport(actor.getSnapshot()).view.pending).toBe(true)
+			actor.send({ type: 'SHUTDOWN' })
+			expect(actor.getSnapshot().status).toBe('active')
+			release.resolve()
+			await toPromise(actor)
+			expect(actor.getSnapshot().context.request).toBeUndefined()
+			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).toBeNull()
+		} finally {
+			release.resolve()
+			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
+			await toPromise(actor)
+			actor.stop()
+		}
+	})
 	it('accepts one account with transaction deletion, then adds settings-enabled scope without replacing membership', async () => {
 		expect(workspaceId).not.toBe(recipientId)
+		const profile = await server.jazz.db
+			.insert(app.profiles, { userId: recipientId, displayName: 'Accepted collaborator' })
+			.wait({ tier: 'global' })
 		const recipient = await client()
 		expect(await recipient.all(app.accounts, { tier: 'remote' })).toEqual([])
 		const reviewer = createActor(binding.machine, {
@@ -240,7 +326,15 @@ describe('Finance binding of the shared invitation authority', () => {
 		const member = members[0]
 		if (!member) throw new Error('Missing accepted membership')
 		expect(members).toHaveLength(1)
-		expect(member).toMatchObject({ role: 'member', accountAccessMode: 'selected' })
+		expect(member).toMatchObject({
+			role: 'member',
+			accountAccessMode: 'selected',
+			profileId: profile.id
+		})
+		const owner = await server.jazz.forReqUser(credentials('owner'))
+		expect(
+			(await owner.one(app.profiles.where({ id: profile.id }), { tier: 'remote' }))?.displayName
+		).toBe('Accepted collaborator')
 		const grants = await server.jazz.db.all(app.accountMemberships.where({ userId: recipientId }), {
 			tier: 'remote'
 		})
@@ -260,7 +354,60 @@ describe('Finance binding of the shared invitation authority', () => {
 				.update(app.accounts, accountId, { name: 'Denied settings' })
 				.wait({ tier: 'global' })
 		).rejects.toThrow()
-		await recipient.delete(app.transactions, transactionId).wait({ tier: 'global' })
+		const transaction = await recipient.one(transactionDetailQuery.where({ id: transactionId }), {
+			tier: 'remote'
+		})
+		if (!transaction) throw new Error('Missing native transaction for deletion')
+		let facts: TransactionEntryObservation = {
+			binding: recipient,
+			identityId: recipientId,
+			organizationId: workspaceId,
+			transactionId,
+			kind: 'expense',
+			sessionReady: true,
+			loading: false,
+			failed: false,
+			membership: member,
+			grants: grants.map((grant) => ({ ...grant, canDelete: false })),
+			accounts: await recipient.all(app.accounts, { tier: 'remote' }),
+			categories: await recipient.all(app.categories, { tier: 'remote' }),
+			tags: [],
+			transaction
+		}
+		const options = createTransactionEditFormOptions({
+			binding: recipient,
+			db: recipient,
+			observe: () => facts
+		})
+		const edit = createTransactionEditMachine(options, recipient, {
+			captureScope: () => undefined,
+			send: () => {
+				throw new Error('Unexpected transfer operation')
+			}
+		})
+		const editor = createActor(edit.logic, { input: facts }).start()
+		try {
+			await waitFor(
+				editor,
+				(snapshot) => edit.selectReport(snapshot).singleDelete?.available === false
+			)
+			editor.send({ type: 'DELETE_TRANSACTION' })
+			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
+			facts = { ...facts, grants }
+			editor.send({ type: 'OBSERVE', observation: facts })
+			await waitFor(editor, (snapshot) =>
+				Boolean(edit.selectReport(snapshot).singleDelete?.available)
+			)
+			editor.send({ type: 'DELETE_TRANSACTION' })
+			await waitFor(
+				editor,
+				(snapshot) => edit.selectReport(snapshot).singleDelete?.feedback === 'saved'
+			)
+			editor.send({ type: 'SHUTDOWN' })
+			await toPromise(editor)
+		} finally {
+			editor.stop()
+		}
 		expect(
 			await server.jazz.db.one(app.transactions.where({ id: transactionId }), { tier: 'remote' })
 		).toBeFalsy()
@@ -456,6 +603,151 @@ describe('Finance binding of the shared invitation authority', () => {
 })
 
 describe('Finance binding of shared online administration', () => {
+	it('binds the shared interaction to native Finance review, uncertain acceptance, status, removal and departure', async () => {
+		const seed = server.jazz.db.beginTransaction()
+		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])
+			seed.insert(app.categories, {
+				organizationId: workspaceId,
+				name: kind + ' system',
+				kind,
+				isSystem: true
+			})
+		await seed.commit().wait({ tier: 'global' })
+		const handle = createFinanceSharingHttpHandler(server.jazz)
+		const messages: SharingMessages<string> = {
+			loading: 'test-loading',
+			offline: 'test-offline',
+			sessionUnavailable: 'test-session',
+			unavailable: 'test-unavailable',
+			unknown: 'test-unknown',
+			saved: 'test-saved',
+			copied: 'test-copied',
+			failed: 'test-failed'
+		}
+		let externalLink: SharingLink | undefined
+		const requests: { operationId: string; kind: string }[] = []
+		function interaction(user: string, identityId: string) {
+			const logic = createSharingMachine<AccountSharingBundle, string>({
+				messages,
+				capability: {
+					assess: () => ({ kind: 'ready' }),
+					newOperationId: () => crypto.randomUUID(),
+					execute: async (request: SharingRequest<AccountSharingBundle>) => {
+						const wire = financeSharingRequest(request)
+						requests.push({ operationId: wire.operationId, kind: wire.kind })
+						const incoming = httpRequest(wire, user)
+						incoming.headers.set('x-delightful-account-id', request.scope.identityId)
+						const response = await handle(incoming)
+						const body: unknown = await response.json()
+						// Fault injection after the real authority has confirmed, before the client sees its reply.
+						if (request.command.kind === 'accept') throw new Error('Test lost acceptance reply')
+						const reply = parseFinanceSharingReply(request, body)
+						if (!reply) throw new Error('Invalid native sharing reply')
+						return reply
+					},
+					copy: async (link) => {
+						externalLink = {
+							invitationId: link.invitationId,
+							secret: captureInvitationSecret(readInvitationSecret(link.secret))
+						}
+					}
+				}
+			})
+			const actor = createActor(logic, {
+				input: {
+					scope: { binding: {}, identityId, generation: 1, authenticated: true },
+					online: true
+				}
+			})
+			actor.start()
+			return {
+				actor,
+				view: () => selectSharingView(actor.getSnapshot(), messages),
+				settled: () =>
+					waitFor(
+						actor,
+						(s) =>
+							!s.matches('admitting') &&
+							!s.matches('generating') &&
+							!s.matches('operating') &&
+							!s.matches('copying')
+					)
+			}
+		}
+		const owner = interaction('owner', ownerId),
+			recipient = interaction('recipient', recipientId)
+		try {
+			const target = { workspaceId, scopeId: accountId, name: 'Ledger' }
+			owner.actor.send({ type: 'OPEN', target })
+			owner.actor.send({ type: 'ISSUE', role: 'collaborator' })
+			await owner.settled()
+			expect(owner.view().canCopy).toBe(true)
+			owner.actor.send({ type: 'COPY' })
+			await owner.settled()
+			owner.actor.send({ type: 'CLOSE' })
+			if (!externalLink) throw new Error('Missing external invitation link')
+			const receivedLink = externalLink
+			recipient.actor.send({ type: 'REVIEW', link: receivedLink })
+			await recipient.settled()
+			expect(recipient.view()).toMatchObject({
+				canAccept: true,
+				review: { target, role: 'collaborator' }
+			})
+			const recipientDb = await client()
+			expect(await recipientDb.all(app.accounts, { tier: 'remote' })).toEqual([])
+			recipient.actor.send({ type: 'ACCEPT' })
+			await recipient.settled()
+			expect(recipient.view()).toMatchObject({
+				canAccept: false,
+				canCheckStatus: true,
+				message: messages.unknown
+			})
+			expect(() => readInvitationSecret(receivedLink.secret)).toThrow()
+			recipient.actor.send({ type: 'CHECK_STATUS' })
+			await recipient.settled()
+			expect(recipient.view().accepted?.workspaceId).toBe(workspaceId)
+			const acceptance = requests.find((request) => request.kind === 'accept')
+			expect(requests.filter((request) => request.kind === 'acceptanceStatus')).toEqual([
+				{ kind: 'acceptanceStatus', operationId: acceptance?.operationId }
+			])
+			expect(
+				(await recipientDb.all(app.accounts, { tier: 'remote' })).map((row) => row.id)
+			).toEqual([accountId])
+			const grant = await server.jazz.db.one(
+				app.accountMemberships.where({ accountId, userId: recipientId })
+			)
+			expect(grant).toMatchObject({
+				canDelete: true,
+				access: 'write',
+				sharingBundle: 'collaborator'
+			})
+			owner.actor.send({ type: 'OPEN', target })
+			owner.actor.send({ type: 'REMOVE', subjectId: recipientId })
+			await owner.settled()
+			expect(owner.view().message).toBe(messages.saved)
+			expect(await recipientDb.all(app.accounts, { tier: 'remote' })).toEqual([])
+			recipient.actor.send({ type: 'CLOSE' })
+			recipient.actor.send({ type: 'LEAVE', workspaceId })
+			await recipient.settled()
+			expect(recipient.view().message).toBe(messages.saved)
+			expect(
+				await server.jazz.db.all(
+					app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId })
+				)
+			).toEqual([])
+		} finally {
+			owner.actor.send({ type: 'SHUTDOWN' })
+			recipient.actor.send({ type: 'SHUTDOWN' })
+			try {
+				await Promise.all([toPromise(owner.actor), toPromise(recipient.actor)])
+			} finally {
+				owner.actor.stop()
+				recipient.actor.stop()
+				externalLink?.secret.release()
+			}
+		}
+	})
+
 	it('runs the MVP issue, review, accept and remove-access flow through the shared HTTP owner', async () => {
 		const tx = server.jazz.db.beginTransaction()
 		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])

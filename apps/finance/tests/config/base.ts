@@ -14,6 +14,7 @@ export default defineConfig({
 	tsconfig: fileURLToPath(new URL('../tsconfig.json', import.meta.url)),
 	testMatch: '**/*.e2e.ts',
 	testIgnore: [
+		'**/sharing.e2e.ts',
 		'**/component-presentation.e2e.ts',
 		'**/pwa.e2e.ts',
 		'**/pwa-cold-start.e2e.ts',

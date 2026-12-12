@@ -853,6 +853,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 					const state = report.state
 					const view = workerTransferEditView.safeParse({
 						state,
+						...(report.singleDelete ? { singleDelete: report.singleDelete } : {}),
 						searchEnabled: ['searching', 'matches', 'empty', 'failed'].includes(state),
 						conflict: state === 'conflicted',
 						suggestions: report.candidates.flatMap((candidate) => {

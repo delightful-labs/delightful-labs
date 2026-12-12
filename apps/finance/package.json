@@ -28,6 +28,7 @@
 		"test:pwa": "playwright test --config tests/config/playwright.pwa.config.ts",
 		"test:auth": "playwright test --config tests/config/playwright.auth.config.ts",
 		"test:permissions": "playwright test --config tests/config/playwright.permissions.config.ts",
+		"test:sharing": "playwright test --config tests/config/playwright.sharing.config.ts",
 		"test:workspace": "playwright test --config tests/config/playwright.workspace.config.ts",
 		"check:tests": "tsc --project tests/tsconfig.json --noEmit",
 		"check:auth-build": "node --test tests/auth-metadata-build.test.mjs",

@@ -8,7 +8,9 @@
 	import WorkspaceNameForm from '#lib/components/workspaces/WorkspaceNameForm.svelte'
 	import WorkspaceCreation from '#lib/components/workspaces/WorkspaceCreation.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
-	import { Heading } from 'delightful-ui'
+	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
+	import { getLocale } from '#lib/paraglide/runtime.js'
+	import { Heading, Button } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
@@ -68,6 +70,20 @@
 			onrestore={(file, password) => client.startWorkspaceRestore(file, password, state.current)}
 			oncommand={(command) => client.workspaceRestoreCommand(command, state.current)}
 		/>
+	{/if}
+	{#if state.current.canLeaveWorkspace && state.current.selection.workspaceId}
+		<Button
+			type="button"
+			onclick={() => {
+				const workspaceId = state.current.selection.workspaceId
+				if (workspaceId) client.sharingCommand({ type: 'LEAVE', workspaceId }, state.current)
+			}}
+			>{formatSharingAction(
+				getLocale(),
+				'leave',
+				state.current.workspace?.row?.name ?? m['nouns.workspace']({ count: 1 })
+			)}</Button
+		>
 	{/if}
 	<WorkspaceCreation />
 </PageLayout>

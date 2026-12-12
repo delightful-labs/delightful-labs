@@ -1,6 +1,6 @@
 # Redemption transaction owner
 
-> Current status: client (33), adapter (18), owner (71), and native permission (15) tests pass.
+> Original redemption-owner qualification: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates
 > below record the sequence of implementation and qualification.
@@ -152,3 +152,36 @@ permissions, real bearer verification, concurrent redemption, or exclusive read 
 The earlier native transaction adapter tests remain separate evidence. Next, bind and qualify the
 native storage mapping and security boundaries before exposing an HTTP endpoint or UI. Invitation
 redemption remains an explicit operation; it adds no network dependency to ordinary app startup.
+
+## Current client sharing composition (2026-12-12)
+
+The finite client lifetime is now `createAuthorityClientOperation`, with the
+existing invitation factory preserving its public command/output protocol through
+a thin invoked adapter. Its generic output wraps safe identity separately from
+completion; no app invents another issued-request lifecycle. A shared bounded
+HTTP leaf and verified account-correlation header qualify transport admission.
+
+`createSharingMachine` composes this owner for an identity-lifetime interaction.
+It supports management, authenticated read-only review, explicit acceptance,
+issuance, copying, accepted-access removal, workspace departure and status lookup.
+The app supplies opaque fixed bundles, native-authority reply projection, current
+scope assessment, Window clipboard and caller message descriptors. It supplies
+no database schema or dynamic capability policy to the library.
+
+Idle/managing/reviewed/issued/uncertain/succeeded/unavailable states expose safe
+subjects, expiry, available actions and selected feedback. Generating/operating/
+copying own issued work. Close and scope replacement hide the public view
+immediately and drain an issued operation; shutdown keeps priority and joins that
+drain before terminal closure. Status retains the original operation ID and exact
+non-secret intent, never resubmits an acceptance code and never queues a write.
+
+Transient invitation handles keep codes outside actor input/context/inspection
+payloads and general app views. Only a selected transport/clipboard leaf may read
+a handle. Review retains it until explicit acceptance; unknown acceptance, normal
+completion, scope replacement, dismissal and shutdown release it. A late issued
+link during a drain is released before the owner acknowledges closure.
+Finance now attaches the owner to its identity shutdown barrier and consumes the
+shared dialog with private native bearer/clipboard transport. Its
+[application qualification](../../../../../../apps/finance/specs/006-multiple-workspaces/quickstart.md)
+records actual owner/recipient browser evidence and the remaining regression/CI
+gates. This does not ship sharing in Clipper's private production libraries.

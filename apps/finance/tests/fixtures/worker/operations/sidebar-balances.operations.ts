@@ -55,21 +55,27 @@ export const operation107 = async () => {
 	const snapshot = getCurrentJazzSession()?.getSnapshot()
 	if (!snapshot?.client || !snapshot.user) throw new Error('Missing session')
 	const db = snapshot.client.db
+	const membershipId = crypto.randomUUID()
 	const workspace = await db
 		.insert(app.organizations, {
 			name: 'Isolated balance workspace',
 			kind: 'business',
 			defaultCurrency: 'USD',
-			ownerId: snapshot.user.accountId
+			ownerId: snapshot.user.accountId,
+			initialMembershipId: membershipId
 		})
 		.wait({ tier: 'local' })
 	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId: snapshot.user.accountId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
+		.insert(
+			app.organizationMembers,
+			{
+				organizationId: workspace.id,
+				userId: snapshot.user.accountId,
+				role: 'owner',
+				accountAccessMode: 'all'
+			},
+			{ id: membershipId }
+		)
 		.wait({ tier: 'local' })
 	await db
 		.insert(app.accounts, {

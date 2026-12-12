@@ -60,7 +60,7 @@ for (const scenario of ['viewer', 'archived'] satisfies ('viewer' | 'archived')[
 				'Original memo'
 			)
 			await expect(
-				page.getByLabel('Account', { exact: true }).locator('option:checked')
+				page.getByRole('combobox', { name: 'Account', exact: true }).locator('option:checked')
 			).toHaveText('Editable ledger · USD')
 			await expect(page.getByRole('button', { name: 'Save Transaction', exact: true })).toHaveCount(
 				0
@@ -98,7 +98,9 @@ test(
 		const check = page.locator('[name="checkNumber"]')
 		await expect(check).toHaveValue('100')
 		await check.fill('101')
-		await page.getByLabel('Account', { exact: true }).selectOption(destinationAccountId)
+		await page
+			.getByRole('combobox', { name: 'Account', exact: true })
+			.selectOption(destinationAccountId)
 		await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 		await expect
 			.poll(() => persisted(page, seed.id))

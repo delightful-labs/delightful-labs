@@ -1,3 +1,4 @@
+import type { WorkerSharingCommand } from '../../contracts/worker-sharing.js'
 import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
 import type { WorkspaceLease } from 'delightful-local-first/workspace/contracts'
 import { createOrderedSignOutMachine } from 'delightful-local-first/session/sign-out/workflow'
@@ -539,6 +540,7 @@ export function createFinanceWorkerMachine({
 				SET_OVERVIEW_FILTERS: types<
 					WorkerCommandScope & { filters: Partial<TransactionListFilters> }
 				>(),
+				SHARING: types<WorkerCommandScope & { command: WorkerSharingCommand }>(),
 				SET_ACCOUNT_DELETE_GRANT: types<
 					WorkerCommandScope & { accountId: string; userId: string; canDelete: boolean }
 				>(),
@@ -1264,6 +1266,15 @@ export function createFinanceWorkerMachine({
 								ledgerPage: 1
 							}
 						}
+					},
+					SHARING: ({ context, event }, enq) => {
+						if (
+							!sameCommandScope(context, event) ||
+							!context.forms ||
+							context.forms.binding !== context.ready?.binding
+						)
+							return
+						enq.sendTo(context.forms.owner, { type: 'SHARING', command: event.command })
 					},
 					SET_ACCOUNT_DELETE_GRANT: ({ context, event }, enq) => {
 						if (
@@ -2170,6 +2181,17 @@ export function selectFinanceWorkerView(
 				(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
 			...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
 		},
+		sharing: group?.sharing ?? null,
+		canOpenSharing: group?.canOpenSharing ?? false,
+		sharingCollaborators: group?.sharingCollaborators ?? [],
+		canLeaveWorkspace: group?.canLeaveWorkspace ?? false,
+		canReviewInvitation:
+			snapshot.matches('running') &&
+			context.ready?.identityKind === 'backend' &&
+			Boolean(group?.sharing?.canReview) &&
+			!context.restoration &&
+			!authView.busy &&
+			!authView.confirmationRequired,
 		sessionRevision: context.sessionRevision,
 		transactionKind: context.transactionKind,
 		transactionId: context.transactionId,
@@ -2592,4 +2614,21 @@ export function selectFinanceBankAdmission(
 		snapshot.context.forms?.binding === snapshot.context.ready?.binding
 		? snapshot.context.forms?.owner
 		: undefined
+}
+
+/** Private bearer input admission before a transient handle is created. */
+export function selectFinanceSharingAdmission(
+	snapshot: SnapshotFrom<ReturnType<typeof createFinanceWorkerMachine>> | undefined,
+	scope: WorkerCommandScope
+) {
+	if (
+		!snapshot?.matches('running') ||
+		snapshot.context.ready?.identityKind !== 'backend' ||
+		!sameCommandScope(snapshot.context, scope) ||
+		!snapshot.context.forms ||
+		snapshot.context.forms.binding !== snapshot.context.ready.binding
+	)
+		return
+	const view = selectFinanceFormsView(snapshot.context.forms.owner.getSnapshot())
+	return view.sharing?.canReview ? snapshot.context.forms.owner : undefined
 }

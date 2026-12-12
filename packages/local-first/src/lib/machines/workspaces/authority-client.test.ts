@@ -21,6 +21,11 @@ const server = createServer(async (request, response) => {
 		response.destroy()
 		return
 	}
+	if (request.url === '/partial') {
+		response.setHeader('Content-Type', 'application/json')
+		response.write('{"operationId":')
+		return
+	}
 	if (request.url === '/failure') response.statusCode = 500
 	response.setHeader('Content-Type', request.url === '/html' ? 'text/html' : 'application/json')
 	if (request.url === '/oversized')
@@ -52,11 +57,12 @@ function parse(body: unknown): Reply | undefined {
 		? { ...reply }
 		: undefined
 }
-function send(path: string) {
+function send(path: string, timeoutMs = 30_000) {
 	return requestAuthority(
 		{
 			endpoint: origin + path,
 			accountId: 'expected-account',
+			timeoutMs,
 			body: { operationId: reply.operationId }
 		},
 		parse
@@ -89,14 +95,36 @@ describe('shared authority client exchange', () => {
 		valid: (request) => request.operationId.length > 0,
 		execute: (capability, request) => capability.execute(request)
 	})
-	function actorFor(path: string) {
+	function actorFor(path: string, timeoutMs = 30_000) {
 		return createActor(machine, {
 			input: {
 				request: { operationId: reply.operationId, workspaceId: 'workspace', path },
-				capability: { assess: () => ({ kind: 'ready' }), execute: (request) => send(request.path) }
+				capability: {
+					assess: () => ({ kind: 'ready' }),
+					execute: (request) => send(request.path, timeoutMs)
+				}
 			}
 		})
 	}
+	it.each(['/hold', '/partial'])(
+		'bounds a native %s response without replaying or confirming a write',
+		async (path) => {
+			held = Promise.withResolvers<ServerResponse>()
+			const before = received.length
+			const actor = actorFor(path, 1000)
+			try {
+				const result = await toPromise(actor.start())
+				expect(result.result).toEqual({ outcome: 'failed', settlement: { kind: 'unknown' } })
+				expect(received.length - before).toBe(1)
+				expect(actor.getSnapshot().context.resources).toEqual({
+					request: undefined,
+					capability: undefined
+				})
+			} finally {
+				actor.stop()
+			}
+		}
+	)
 	it('drains an issued workspace command during shutdown before clearing resources', async () => {
 		held = Promise.withResolvers<ServerResponse>()
 		const actor = actorFor('/hold')

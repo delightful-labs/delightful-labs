@@ -49,17 +49,16 @@ binds its schemas/policy; Clipper qualifies the same public owners in its fixtur
 Private invitation codes travel only in a URL fragment and an authenticated POST
 body; transport responses are non-cacheable and exclude raw native resources.
 
-The owner requested generic action templates with caller-populated localized
-subjects. Use `actions.copy_subject`, `actions.accept_subject`,
-`actions.remove_subject`, `actions.leave_subject`, `actions.check_subject` and
-`actions.share_subject`; no invitation-specific action variant is needed. Explicit
-invitation revocation is omitted. The remaining proposed private Local First
-catalog keys are `nouns.link`, `nouns.invitation`, `nouns.access`, `nouns.status`,
-`sharing.link_instructions`, `sharing.review`, `sharing.unavailable`,
-`sharing.sign_in_required`, `sharing.online_required`, `sharing.unknown_result`
-and `status.copied_subject`. Finance owns `sharing.permissions` and
-`sharing.allow_settings`. Their wording is pending the owner's explicit copy
-review; do not add these entries or generated output before approval.
+The owner approved generic action templates with caller-populated localized
+subjects: Share/Copy/Accept/Check/Leave `{subject}`. Existing app generic removal
+labels serve accepted-access removal. Explicit invitation revocation is omitted.
+The approved private Local First sharing copy is “This link expires in 7 days.”,
+“Allow changes to {subject}” (Finance supplies “Account settings”), and the noun
+forms “Link” / “Links”. Reuse existing loading, saved/error, offline, unavailable
+and unknown-save feedback. Omit the proposed longer instructions/review/permission
+paragraphs; they are not approved copy and are unnecessary for this MVP. The
+library exposes a locale-explicit label factory; consumers never import its
+private catalogs or generated modules.
 
 ## Client request ownership
 
@@ -78,9 +77,12 @@ exchange supplies same-origin cookie credentials, disables caching/redirects,
 checks the response media type and drains its native body. The current local
 account ID travels as a correlation header: native Jazz request attribution must
 verify the same account, and a mismatch refuses admission before acquisition.
-The header never grants authority or replaces native authentication.
+The header never grants authority or replaces native authentication. Sharing
+continues to require the app's signed-in login identity. The ready local device
+identity is insufficient, and the backend does not opt transient device accounts
+into privileged attribution.
 
-The app's existing identity owner will own the sharing interaction and this
+The app's existing identity owner owns the sharing interaction and this
 finite child; there is no new SDK session or component-owned write root. Review,
 issuance, acceptance, removal, departure and authenticated status can use the same
 finite lifetime, with Finance request/reply schemas and Clipper fixture bindings.
@@ -88,6 +90,53 @@ Private bearer input/output uses opaque transient custody at the worker boundary
 public app views and general route observations exclude it. DOM/clipboard effects
 remain Window capabilities. Normal local Finance readiness does not depend on
 this optional online administration workflow.
+
+## Sharing interaction ownership
+
+The fixed identity subtree owns one reusable Local First sharing interaction,
+independent of financial read leases. Its observed facts are the current binding,
+identity/generation and online state. Commands open management, review a private
+link, issue a fixed bundle, accept the reviewed link, remove accepted access, leave
+a workspace, copy a created link, check the original uncertain operation, close
+or shut down. Only the consumer's authority binding owns domain authorization.
+
+States are idle, managing, admitting/generating, operating, reviewed, issued,
+copying, uncertain, succeeded, unavailable and closed. The existing finite
+client operation owns each authenticated exchange. The interaction retains that
+child through close, scope invalidation and shutdown, with shutdown taking
+priority. Copying similarly drains its selected Window-only effect. A status
+check uses the original operation ID and safe exact intent, excludes the code,
+and cannot reissue a write. Network restoration never queues administration.
+
+Bearer codes live in private transient handles; only a selected HTTP/clipboard
+leaf reads them. Review retains the incoming handle for explicit acceptance.
+Acceptance completion, unknown-write transition, scope replacement, dismissal
+and shutdown release it. A late issued-link result during dismissal is released
+rather than published. The public view contains safe subjects/expiry, available
+actions and machine-selected caller message descriptors, never link/code handles
+or raw native results. Finance's binding validates/correlates the transport reply
+before converting it into these shared outcomes. The app's existing identity
+shutdown barrier includes the sharing owner; no independent component write root,
+SDK owner or session is introduced.
+
+## Native editor deletion and attribution
+
+Ordinary transaction deletion is a Finance feature attached to the existing
+transaction editor and financial drain. Its statechart is idle → assessing →
+operating (waiting/closing) → idle/closed. It validates the current exact record,
+membership-bound delete grant and identity scope before selecting one native
+`delete(...).wait({ tier: 'local' })` leaf. The expected tombstone does not cancel
+an already issued write. Scope generations suppress stale feedback; shutdown
+retains custody until local settlement. Linked transfers keep their existing
+ordered unlink/delete owner. Confirmation and ordinary saved/unknown/error copy
+reuse existing localized actions/messages.
+
+Acceptance links a new membership to the verified recipient's existing profile
+only when that serializable snapshot contains exactly one matching profile. It
+can fill an existing null link without changing an existing non-null link. The
+owner's native member/profile subscription publishes only the display name needed
+for the access list, with the account identity as fallback. Selected membership
+alone continues to withhold unrelated workspace profiles.
 
 ## Server administration ownership
 

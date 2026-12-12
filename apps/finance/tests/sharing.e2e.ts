@@ -1,0 +1,243 @@
+import { test, expect, type BrowserContext, type Page } from '@playwright/test'
+import { z } from 'zod'
+import { openAccountActions, openCreationModal } from './helpers/ui.js'
+
+const identity = z.strictObject({ accountId: z.uuid(), workspaceId: z.uuid() })
+async function signIn(context: BrowserContext, name: string, origin: string) {
+	const response = await context.request.post(`${origin}/__finance_fixture/authority`, {
+		headers: { origin },
+		data: { kind: 'session', name }
+	})
+	expect(response.status()).toBe(200)
+	return identity.parse(await response.json())
+}
+async function manage(page: Page, workspaceId: string, name: string) {
+	await page.goto(`/accounts?workspace=${workspaceId}`)
+	const actions = await openAccountActions(page, name)
+	await actions.getByRole('button', { name: `Share ${name}`, exact: true }).click()
+	const dialog = page.getByRole('dialog', { name, exact: true })
+	await expect(
+		dialog.getByRole('checkbox', { name: 'Allow changes to Account settings' })
+	).toBeVisible()
+	return dialog
+}
+
+async function createCategory(page: Page, workspaceId: string, name: string) {
+	await page.goto(`/settings/categories?workspace=${workspaceId}`)
+	const form = await openCreationModal(page, 'Add Category')
+	await form.getByLabel('Category name', { exact: true }).fill(name)
+	await form.getByRole('button', { name: 'Add Category', exact: true }).click()
+	await expect(form.getByRole('status')).toHaveText(`Category ${name} saved.`)
+	await form.getByRole('button', { name: 'Close', exact: true }).click()
+}
+async function addExpense(page: Page, workspaceId: string, category: string, description: string) {
+	await page.goto(`/expenses/new?workspace=${workspaceId}`)
+	await page
+		.getByRole('combobox', { name: 'Account', exact: true })
+		.selectOption({ label: 'Shared checking · USD' })
+	await page.getByLabel('Category', { exact: true }).selectOption({ label: category })
+	await page.getByLabel('Amount', { exact: true }).fill('12.34')
+	await page.getByLabel('Date', { exact: true }).fill('2026-12-12')
+	await page.getByLabel('Description', { exact: true }).fill(description)
+	await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+	await expect(page).toHaveURL((url) => url.pathname === '/expenses')
+}
+async function renameAndDelete(
+	page: Page,
+	workspaceId: string,
+	kind: 'categories' | 'tags',
+	name: string,
+	renamed: string
+) {
+	await page.goto(`/settings/${kind}?workspace=${workspaceId}`)
+	const row = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+	await row.getByRole('button', { name: `Edit ${name}`, exact: true }).click()
+	await row
+		.getByRole('textbox', { name: kind === 'categories' ? 'Categories' : 'Tags', exact: true })
+		.fill(renamed)
+	await row.getByRole('button', { name: 'Save', exact: true }).click()
+	const renamedRow = page
+		.getByRole('row')
+		.filter({ has: page.getByRole('rowheader', { name: renamed, exact: true }) })
+	await expect(renamedRow).toBeVisible()
+	await renamedRow.getByRole('button', { name: `Delete ${renamed}`, exact: true }).click()
+	await page
+		.getByRole('dialog', { name: `Delete ${renamed}`, exact: true })
+		.getByRole('button', { name: `Delete ${renamed}`, exact: true })
+		.click()
+	await expect(renamedRow).toHaveCount(0)
+}
+
+test('shares history and catalogs, supports collaborator edits, removes access, and permits leaving', async ({
+	browser,
+	baseURL
+}) => {
+	if (!baseURL) throw new Error('Missing isolated sharing origin')
+	const owner = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+	const recipient = await browser.newContext()
+	try {
+		const ownerIdentity = await signIn(owner, 'Sharing owner', baseURL)
+		const recipientIdentity = await signIn(recipient, 'Sharing recipient', baseURL)
+		const ownerPage = await owner.newPage()
+		const recipientPage = await recipient.newPage()
+		const errors: string[] = []
+		for (const page of [ownerPage, recipientPage])
+			page.on('pageerror', (error) =>
+				errors.push(error.message.replace(/[A-Za-z0-9_-]{43}/g, '[redacted]'))
+			)
+		await ownerPage.goto(`/accounts?workspace=${ownerIdentity.workspaceId}`)
+		const form = await openCreationModal(ownerPage, 'Add Account')
+		await form.getByLabel('Account name').fill('Shared checking')
+		await form.getByLabel('Account type').selectOption('bank')
+		await form.getByRole('button', { name: 'Add Account', exact: true }).click()
+		await expect(form.getByRole('status')).toHaveText('Account Shared checking saved.')
+		await form.getByRole('button', { name: 'Close', exact: true }).click()
+		console.log('Sharing browser: creating source catalogs')
+		await createCategory(ownerPage, ownerIdentity.workspaceId, 'Used category')
+		await createCategory(ownerPage, ownerIdentity.workspaceId, 'Private unused category')
+		console.log('Sharing browser: creating source history')
+		await addExpense(ownerPage, ownerIdentity.workspaceId, 'Used category', 'Owner history')
+		console.log('Sharing browser: issuing invitation')
+		const sharing = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
+		await expect(sharing.getByRole('checkbox')).not.toBeChecked()
+		await sharing.getByRole('button', { name: 'Share Shared checking', exact: true }).click()
+		await expect(sharing.getByText('This link expires in 7 days.', { exact: true })).toBeVisible()
+		await sharing.getByRole('button', { name: 'Copy Link', exact: true }).click()
+		await expect(sharing.getByRole('status')).toHaveText('Done')
+		// Keep the bearer in this private test variable; traces/screenshots are disabled.
+		const link = await ownerPage.evaluate(() => navigator.clipboard.readText())
+		expect(new URL(link).hash.length === 44).toBe(true)
+		await sharing.getByRole('button', { name: 'Close', exact: true }).click()
+		await recipientPage.goto(link)
+		const review = recipientPage.getByRole('dialog', { name: 'Shared checking', exact: true })
+		await expect(review).toBeVisible()
+		expect(new URL(recipientPage.url()).hash === '').toBe(true)
+		await expect(review.getByRole('checkbox')).not.toBeChecked()
+		await expect(review.getByRole('checkbox')).toBeDisabled()
+		await expect(
+			recipientPage.getByRole('main').getByRole('cell', { name: 'Shared checking', exact: true })
+		).toHaveCount(0)
+		await review.getByRole('button', { name: 'Accept Shared checking', exact: true }).click()
+		await expect(recipientPage).toHaveURL(
+			(url) => url.searchParams.get('workspace') === ownerIdentity.workspaceId
+		)
+		await recipientPage.goto(`/accounts?workspace=${ownerIdentity.workspaceId}`)
+		await expect(
+			recipientPage.getByRole('cell', { name: 'Shared checking', exact: true })
+		).toBeVisible()
+		const accountActions = await openAccountActions(recipientPage, 'Shared checking')
+		await expect(accountActions.getByRole('button', { name: 'Archive', exact: true })).toHaveCount(
+			0
+		)
+		await recipientPage.keyboard.press('Escape')
+		await recipientPage.goto(`/settings/categories?workspace=${ownerIdentity.workspaceId}`)
+		await expect(
+			recipientPage.getByRole('rowheader', { name: 'Used category', exact: true })
+		).toBeVisible()
+		await expect(
+			recipientPage.getByRole('rowheader', { name: 'Private unused category', exact: true })
+		).toHaveCount(0)
+		console.log('Sharing browser: editing shared catalogs')
+		await createCategory(recipientPage, ownerIdentity.workspaceId, 'Collaborator category')
+		await recipientPage.goto(`/settings/tags?workspace=${ownerIdentity.workspaceId}`)
+		const tag = await openCreationModal(recipientPage, 'Add Tag')
+		await tag.getByLabel('Tag name', { exact: true }).fill('Collaborator tag')
+		await tag.getByRole('button', { name: 'Add Tag', exact: true }).click()
+		await expect(tag.getByRole('status')).toHaveText('Tag Collaborator tag saved.')
+		await tag.getByRole('button', { name: 'Close', exact: true }).click()
+		console.log('Sharing browser: editing shared history')
+		await recipientPage.goto(`/expenses?workspace=${ownerIdentity.workspaceId}`)
+		await recipientPage.getByRole('link', { name: /Transaction details:.*Owner history/ }).click()
+		await recipientPage
+			.getByLabel('Memo (additional notes)', { exact: true })
+			.fill('Edited by collaborator')
+		await recipientPage.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+		await expect(recipientPage.getByText('Transaction saved.', { exact: true })).toBeVisible()
+		await recipientPage.reload()
+		await expect(recipientPage.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue(
+			'Edited by collaborator'
+		)
+		await recipientPage.getByRole('button', { name: 'Delete Transaction', exact: true }).click()
+		const deletion = recipientPage.getByRole('dialog', { name: 'Delete Transaction', exact: true })
+		await deletion.getByRole('button', { name: 'Delete Transaction', exact: true }).click()
+		await expect(recipientPage.getByText('Saved', { exact: true })).toBeVisible()
+		await recipientPage.goto(`/expenses?workspace=${ownerIdentity.workspaceId}`)
+		await expect(
+			recipientPage.getByRole('link', { name: /Transaction details:.*Owner history/ })
+		).toHaveCount(0)
+		await addExpense(
+			recipientPage,
+			ownerIdentity.workspaceId,
+			'Collaborator category',
+			'Collaborator entry'
+		)
+		await renameAndDelete(
+			recipientPage,
+			ownerIdentity.workspaceId,
+			'categories',
+			'Collaborator category',
+			'Renamed shared category'
+		)
+		await renameAndDelete(
+			recipientPage,
+			ownerIdentity.workspaceId,
+			'tags',
+			'Collaborator tag',
+			'Renamed shared tag'
+		)
+		await recipientPage.goto(`/expenses?workspace=${ownerIdentity.workspaceId}`)
+		await recipientPage
+			.getByRole('link', { name: /Transaction details:.*Collaborator entry/ })
+			.click()
+		await expect(
+			recipientPage
+				.getByRole('combobox', { name: 'Category', exact: true })
+				.locator('option:checked')
+		).toHaveText('Renamed shared category')
+		console.log('Sharing browser: removing access')
+		const management = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
+		const member = management.getByRole('listitem').filter({ hasText: 'Sharing recipient' })
+		await expect(member).toBeVisible()
+		await member.getByRole('button', { name: 'Remove Permission', exact: true }).click()
+		await expect(management.getByRole('status')).toHaveText('Saved')
+		await recipientPage.reload()
+		await expect(
+			recipientPage.getByRole('cell', { name: 'Shared checking', exact: true })
+		).toHaveCount(0)
+		await management.getByRole('button', { name: 'Close', exact: true }).click()
+		console.log('Sharing browser: accepting settings bundle')
+		const settingsOffer = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
+		await settingsOffer.getByRole('checkbox').check()
+		await settingsOffer.getByRole('button', { name: 'Share Shared checking', exact: true }).click()
+		await settingsOffer.getByRole('button', { name: 'Copy Link', exact: true }).click()
+		await expect(settingsOffer.getByRole('status')).toHaveText('Done')
+		const settingsLink = await ownerPage.evaluate(() => navigator.clipboard.readText())
+		await settingsOffer.getByRole('button', { name: 'Close', exact: true }).click()
+		await recipientPage.goto(settingsLink)
+		await expect(review.getByRole('checkbox')).toBeChecked()
+		await review.getByRole('button', { name: 'Accept Shared checking', exact: true }).click()
+		await expect(recipientPage).toHaveURL(
+			(url) => url.searchParams.get('workspace') === ownerIdentity.workspaceId
+		)
+		await recipientPage.goto(`/accounts?workspace=${ownerIdentity.workspaceId}`)
+		const permitted = await openAccountActions(recipientPage, 'Shared checking')
+		await expect(permitted.getByRole('button', { name: 'Archive', exact: true })).toBeEnabled()
+		await recipientPage.keyboard.press('Escape')
+		console.log('Sharing browser: leaving workspace')
+		await recipientPage.goto(`/settings/workspace?workspace=${ownerIdentity.workspaceId}`)
+		await recipientPage
+			.getByRole('button', { name: 'Leave Sharing owner workspace', exact: true })
+			.click()
+		await expect(
+			recipientPage.getByRole('option', { name: 'Sharing owner workspace', exact: true })
+		).toHaveCount(0)
+		await recipientPage.goto(`/accounts?workspace=${recipientIdentity.workspaceId}`)
+		await expect(recipientPage.getByText('Start with one place you keep money.')).toBeVisible()
+		expect(errors).toEqual([])
+	} finally {
+		await recipient.close()
+		await owner.close()
+	}
+})

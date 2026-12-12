@@ -1,3 +1,4 @@
+import { fixtureChangeMember } from '../authority.js'
 import type { Page } from '@playwright/test'
 
 import { fixtureWindow as window } from '../state.js'
@@ -148,7 +149,7 @@ export const operation19 = async (
 			})
 		)
 		if (!member) throw new Error('Missing membership')
-		await db.update(app.organizationMembers, member.id, { role: 'viewer' }).wait({ tier })
+		await fixtureChangeMember(member.id, { role: 'viewer' })
 	}
 	return {
 		id: saved.id,

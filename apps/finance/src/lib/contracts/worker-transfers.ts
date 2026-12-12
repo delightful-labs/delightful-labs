@@ -5,6 +5,12 @@ import {
 	currencyText
 } from '../validation/transactions.js'
 
+export const workerSingleDeleteView = z.strictObject({
+	available: z.boolean(),
+	pending: z.boolean(),
+	feedback: z.enum(['saved', 'unknown', 'denied']).nullable()
+})
+
 export const workerTransferRecord = z.strictObject({
 	id: z.uuid(),
 	organizationId: z.uuid(),
@@ -58,7 +64,9 @@ export type WorkerTransferFacts = {
 	failed: boolean
 }
 export const workerTransferEditCommand = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.enum(['ENABLE_SEARCH', 'DISABLE_SEARCH', 'UNLINK_TRANSFER']) }),
+	z.strictObject({
+		type: z.enum(['ENABLE_SEARCH', 'DISABLE_SEARCH', 'UNLINK_TRANSFER', 'DELETE_TRANSACTION'])
+	}),
 	z.strictObject({
 		type: z.enum(['SELECT_COUNTERPART', 'LINK_COUNTERPART']),
 		candidateId: z.uuid()
@@ -73,6 +81,7 @@ export const workerTransferEditCommand = z.discriminatedUnion('type', [
 ])
 export type WorkerTransferEditCommand = z.output<typeof workerTransferEditCommand>
 export const workerTransferEditView = z.strictObject({
+	singleDelete: workerSingleDeleteView.optional(),
 	state: z.enum(['unselected', 'searching', 'matches', 'empty', 'failed', 'linked', 'conflicted']),
 	searchEnabled: z.boolean(),
 	conflict: z.boolean(),

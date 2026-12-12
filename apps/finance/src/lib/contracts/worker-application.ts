@@ -1,3 +1,4 @@
+import { workerSharingCommand, workerSharingView } from './worker-sharing.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
 import { workerSamplesView } from './worker-forms.js'
@@ -145,6 +146,12 @@ export type WorkerOverviewView = z.output<typeof workerOverviewView>
 export type WorkerLedgerRecord = z.output<typeof transactionLedgerRecordSchema>
 export type WorkerLedgerView = z.output<typeof workerLedgerView>
 export const financeWorkerCommand = z.discriminatedUnion('type', [
+	z.strictObject({
+		type: z.literal('SHARING'),
+		sessionRevision,
+		selection: workerSelection,
+		command: workerSharingCommand
+	}),
 	z.strictObject({
 		type: z.literal('BEGIN_AUTH'),
 		sessionRevision,
@@ -450,6 +457,13 @@ export const workerClassificationView = z.strictObject({
 })
 export const financeWorkerView = z.strictObject({
 	auth: workerAuthView.optional(),
+	sharing: workerSharingView.nullable().default(null),
+	canOpenSharing: z.boolean().default(false),
+	sharingCollaborators: z
+		.array(z.strictObject({ userId: z.uuid(), name: z.string().nullable().default(null) }))
+		.default([]),
+	canLeaveWorkspace: z.boolean().default(false),
+	canReviewInvitation: z.boolean().default(false),
 	type: z.literal('VIEW'),
 	sessionRevision,
 	transactionKind: workerTransactionKind,

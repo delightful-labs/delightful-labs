@@ -1,3 +1,4 @@
+import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation17 = async (organizationId: string) => {
@@ -54,14 +55,12 @@ export const operation110 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	await db
 		.insert(app.categories, {
 			organizationId: org.id,
@@ -102,14 +101,12 @@ export const operation221 = async ({
 }) => {
 	const { app, db } = window.workspaceSettingsTest
 	if (role !== 'admin' && role !== 'member' && role !== 'viewer') throw new Error('Invalid role')
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
 	return (
 		await db
 			.insert(app.tags, {
@@ -331,14 +328,12 @@ export const operation588 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId: org.id,

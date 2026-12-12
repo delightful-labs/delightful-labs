@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureDeleteMember, fixtureChangeMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation11 = async (organizationId: string) => {
@@ -10,14 +11,12 @@ export const operation11 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: second.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: second.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId,
@@ -82,15 +81,13 @@ export const operation128 = async ({
 	profileId: string
 }) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			profileId,
-			role: 'member',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		profileId,
+		role: 'member',
+		accountAccessMode: 'all'
+	})
 }
 
 export const operation155 = async (owner: { profileId: string; userId: string }) => {
@@ -158,15 +155,13 @@ export const operation223 = async () => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: privateWorkspace.id,
-			userId,
-			profileId: profile.id,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: privateWorkspace.id,
+		userId,
+		profileId: profile.id,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	return { id: profile.id, userId }
 }
 
@@ -203,14 +198,12 @@ export const operation279 = async ({
 }) => {
 	const { app, db } = window.workspaceSettingsTest
 	if (role !== 'admin' && role !== 'member' && role !== 'viewer') throw new Error('Invalid role')
-	const membership = await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectProfile.userId,
-			role,
-			accountAccessMode: 'selected'
-		})
-		.wait({ tier: 'global' })
+	const membership = await fixtureMember({
+		organizationId,
+		userId: subjectProfile.userId,
+		role,
+		accountAccessMode: 'selected'
+	})
 	return membership.id
 }
 
@@ -227,7 +220,7 @@ export const operation306 = async ({
 	profileId: string
 }) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db.update(app.organizationMembers, membershipId, { profileId }).wait({ tier: 'global' })
+	await fixtureChangeMember(membershipId, { profileId })
 }
 
 export const operation317 = async (id: string) => {
@@ -244,7 +237,7 @@ export const operation326 = async (ownerId: string) => {
 
 export const operation333 = async (id: string) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db.delete(app.organizationMembers, id).wait({ tier: 'global' })
+	await fixtureDeleteMember(id)
 }
 
 export const operation340 = async (id: string) => {

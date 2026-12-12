@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation14 = async ({
@@ -126,14 +127,12 @@ export const operation157 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	return { id: transaction.id, otherId: org.id }
 }
 
@@ -169,14 +168,12 @@ export const operation271 = async ({
 	const { app, db } = window.workspaceSettingsTest
 	if (scenario.role !== 'viewer' && scenario.role !== 'member') throw new Error('Invalid role')
 	if (scenario.mode !== 'all' && scenario.mode !== 'selected') throw new Error('Invalid mode')
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role: scenario.role,
-			accountAccessMode: scenario.mode
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role: scenario.role,
+		accountAccessMode: scenario.mode
+	})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId,
@@ -186,15 +183,13 @@ export const operation271 = async ({
 		})
 		.wait({ tier: 'global' })
 	if (scenario.grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				userId: subjectId,
-				accountId: account.id,
-				access: 'read',
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			userId: subjectId,
+			accountId: account.id,
+			access: 'read',
+			canDelete: false
+		})
 	const category = await db.one(
 		app.categories.where({ organizationId, kind: 'expense', isSystem: true })
 	)

@@ -3,7 +3,16 @@ import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createActor, toPromise } from 'xstate'
+import { createActor, toPromise, waitFor } from 'xstate'
+import { z } from 'zod'
+import {
+	createSharingMachine,
+	selectSharingView
+} from 'delightful-local-first/workspace/sharing/workflow'
+import {
+	captureInvitationSecret,
+	readInvitationSecret
+} from 'delightful-local-first/workspace/sharing/secrets'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
 import {
 	clipperSharingAuthority,
@@ -26,7 +35,7 @@ let libraryId: string,
 	secondDocumentId: string,
 	foreignDocumentId: string
 let offerId: string, secondOfferId: string
-const code = 'synthetic-clipper-offer-secret'
+const code = 'c'.repeat(43)
 const actors = new Set<Owner>()
 const administrators = new Set<
 	ReturnType<typeof createActor<ReturnType<typeof clipperSharingAdministration>['machine']>>
@@ -151,6 +160,138 @@ afterEach(async () => {
 })
 
 describe('shared invitation owner with native Clipper library/document scope', () => {
+	it('reuses the identity sharing interaction for native Clipper review and explicit acceptance', async () => {
+		const handle = clipperSharingHttpHandler(server.jazz, (accountId, custody) =>
+			detached.push({ accountId, custody })
+		)
+		const schema = z.union([
+			z.strictObject({
+				operationId: z.uuid(),
+				invitationId: z.uuid(),
+				outcome: z.literal('reviewed'),
+				settlement: z.strictObject({ kind: z.literal('notStarted') }),
+				review: z.strictObject({
+					workspaceId: z.uuid(),
+					scopeId: z.uuid(),
+					subjectName: z.string(),
+					role: z.literal('collaborator'),
+					expiresAt: z.number().nullable()
+				})
+			}),
+			z.strictObject({
+				operationId: z.uuid(),
+				invitationId: z.uuid(),
+				outcome: z.literal('completed'),
+				settlement: z.strictObject({
+					kind: z.literal('confirmed'),
+					decision: z.strictObject({
+						outcome: z.enum(['joined', 'alreadyMember']),
+						membershipId: z.uuid()
+					})
+				})
+			})
+		])
+		const messages = {
+			loading: 'fixture-loading',
+		offline: 'fixture-offline',
+			sessionUnavailable: 'fixture-session',
+			unavailable: 'fixture-unavailable',
+			unknown: 'fixture-unknown',
+			saved: 'fixture-saved',
+			copied: 'fixture-copied',
+			failed: 'fixture-failed'
+		}
+		const incoming = { invitationId: offerId, secret: captureInvitationSecret(code) }
+		const actor = createActor(
+			createSharingMachine<'collaborator', string>({
+				messages,
+				capability: {
+					assess: () => ({ kind: 'ready' }),
+					newOperationId: () => crypto.randomUUID(),
+					copy: async () => {},
+					execute: async ({ operationId, command, scope }) => {
+						if (command.kind !== 'review' && command.kind !== 'accept')
+							throw new Error('Fixture command unavailable')
+						const response = await handle(
+							new Request(server.url + '/sharing-fixture', {
+								method: 'POST',
+								headers: {
+									origin: new URL(server.url).origin,
+									'content-type': 'application/json',
+									authorization: `Bearer ${server.bearer('recipient')}`,
+									'x-delightful-account-id': scope.identityId
+								},
+								body: JSON.stringify({
+									kind: command.kind,
+									operationId,
+									invitationId: command.link.invitationId,
+									code: readInvitationSecret(command.link.secret)
+								})
+							})
+						)
+						const body: unknown = await response.json()
+						const reply = schema.parse(body)
+						if (
+							reply.operationId !== operationId ||
+							reply.invitationId !== command.link.invitationId
+						)
+							throw new Error('Mismatched fixture operation')
+						if (reply.outcome === 'reviewed')
+							return {
+								kind: 'reviewed',
+								review: {
+									target: {
+										workspaceId: reply.review.workspaceId,
+										scopeId: reply.review.scopeId,
+										name: reply.review.subjectName
+									},
+									role: reply.review.role,
+									expiresAt: reply.review.expiresAt
+								}
+							}
+						return {
+							kind: 'accepted',
+							workspaceId: libraryId,
+							membershipId: reply.settlement.decision.membershipId
+						}
+					}
+				}
+			}),
+			{ input: { scope: { binding: {}, identityId: recipientId, generation: 1, authenticated: true }, online: true } }
+		)
+		const settled = () =>
+			waitFor(
+				actor,
+				(s) => !s.matches('admitting') && !s.matches('generating') && !s.matches('operating')
+			)
+		try {
+			actor.start()
+			actor.send({ type: 'REVIEW', link: incoming })
+			await settled()
+			expect(selectSharingView(actor.getSnapshot(), messages)).toMatchObject({
+				canAccept: true,
+				review: { target: { workspaceId: libraryId, scopeId: documentId }, role: 'collaborator' }
+			})
+			const recipient = await client()
+			expect(await recipient.all(app.libraryDocuments, { tier: 'remote' })).toEqual([])
+			actor.send({ type: 'ACCEPT' })
+			await settled()
+			expect(selectSharingView(actor.getSnapshot(), messages).accepted?.workspaceId).toBe(libraryId)
+			expect(
+				(await recipient.all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
+			).toEqual([documentId])
+			expect(() => readInvitationSecret(incoming.secret)).toThrow()
+		} finally {
+			actor.send({ type: 'SHUTDOWN' })
+			try {
+				await toPromise(actor)
+			} finally {
+				actor.stop()
+				incoming.secret.release()
+			}
+		}
+	})
+
 	it('uses the common HTTP owner for read-only review and explicit native acceptance', async () => {
 		const handle = clipperSharingHttpHandler(server.jazz, (accountId, custody) =>
 			detached.push({ accountId, custody })

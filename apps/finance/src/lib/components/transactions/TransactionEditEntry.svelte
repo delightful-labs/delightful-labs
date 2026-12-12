@@ -10,6 +10,7 @@
 	import TransactionForm from './TransactionForm.svelte'
 	import TransactionAttachments from './TransactionAttachments.svelte'
 	import InternalTransferDeleteActions from '../transfers/InternalTransferDeleteActions.svelte'
+	import TransactionDeleteActions from './TransactionDeleteActions.svelte'
 	import { StatusMessage } from 'delightful-ui'
 	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { transactionPages } from '#lib/domain/transaction-kind.js'
@@ -171,6 +172,12 @@
 				feedback={transfer?.deleteFeedback ?? null}
 				onDelete={(choice) => transferCommand({ type: 'DELETE_LINKED_TRANSFER', choice })}
 			/>
+			{#if transfer?.singleDelete}
+				<TransactionDeleteActions
+					view={transfer.singleDelete}
+					onDelete={() => transferCommand({ type: 'DELETE_TRANSACTION' })}
+				/>
+			{/if}
 		{/key}
 		{#if category}
 			<CategoryForm

@@ -52,7 +52,7 @@ for (const scenario of formScenarios) {
 				})
 				.click()
 			await expect(page).toHaveURL(`${scenario.path}?workspace=${firstWorkspaceId}`)
-			const account = page.getByLabel('Account', { exact: true })
+			const account = page.getByRole('combobox', { name: 'Account', exact: true })
 			const category = page.getByLabel('Category', { exact: true })
 			await expect(account.locator('option')).toHaveText([
 				'Select Account',
@@ -208,7 +208,7 @@ for (const scenario of formScenarios) {
 				organizationId: string,
 				categoryId: string
 			) {
-				await page.getByLabel('Account', { exact: true }).selectOption(accountId)
+				await page.getByRole('combobox', { name: 'Account', exact: true }).selectOption(accountId)
 				await page.getByLabel(/Amount/).fill('5.00')
 				await page.getByLabel('Memo (additional notes)', { exact: true }).fill(memo)
 				await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()

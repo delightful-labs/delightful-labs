@@ -476,6 +476,27 @@
 			"types": "./dist/machines/lifecycle/browser-worker-job.d.ts",
 			"default": "./dist/machines/lifecycle/browser-worker-job.js"
 		},
+		"./workspace/sharing/view": {
+			"types": "./dist/components/sharing/SharingView.svelte.d.ts",
+			"svelte": "./dist/components/sharing/SharingView.svelte",
+			"default": "./dist/components/sharing/SharingView.svelte"
+		},
+		"./workspace/sharing/messages": {
+			"types": "./dist/localization/sharing.d.ts",
+			"default": "./dist/localization/sharing.js"
+		},
+		"./workspace/sharing/contracts": {
+			"types": "./dist/contracts/workspace-sharing.d.ts",
+			"default": "./dist/contracts/workspace-sharing.js"
+		},
+		"./workspace/sharing/workflow": {
+			"types": "./dist/machines/workspaces/sharing.d.ts",
+			"default": "./dist/machines/workspaces/sharing.js"
+		},
+		"./workspace/sharing/secrets": {
+			"types": "./dist/machines/workspaces/invitation-secret.d.ts",
+			"default": "./dist/machines/workspaces/invitation-secret.js"
+		},
 		"./workspace/invitations/client": {
 			"types": "./dist/machines/workspaces/authority-client.d.ts",
 			"default": "./dist/machines/workspaces/authority-client.js"

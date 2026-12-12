@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation47 = async () => {
@@ -10,14 +11,12 @@ export const operation47 = async () => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	return org.id
 }
 
@@ -125,14 +124,12 @@ export const operation227 = async ({
 }) => {
 	const { app, db } = window.workspaceSettingsTest
 	if (role !== 'admin' && role !== 'member' && role !== 'viewer') throw new Error('Invalid role')
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
 	return (
 		await db
 			.insert(app.categories, {
@@ -191,14 +188,12 @@ export const operation348 = async ({
 	subjectId: string
 }) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role: 'viewer',
-			accountAccessMode: 'selected'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role: 'viewer',
+		accountAccessMode: 'selected'
+	})
 	const category = await db
 		.insert(app.categories, {
 			organizationId,
@@ -224,15 +219,13 @@ export const operation348 = async ({
 			})
 			.wait({ tier: 'global' })
 		if (name === 'Readable count account') {
-			await db
-				.insert(app.accountMemberships, {
-					organizationId,
-					userId: subjectId,
-					accountId: account.id,
-					access: 'read',
-					canDelete: false
-				})
-				.wait({ tier: 'global' })
+			await fixtureGrant({
+				organizationId,
+				userId: subjectId,
+				accountId: account.id,
+				access: 'read',
+				canDelete: false
+			})
 		}
 	}
 }

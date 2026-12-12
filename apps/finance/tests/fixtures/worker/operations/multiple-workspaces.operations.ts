@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureDeleteMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation75 = async () => {
@@ -189,15 +190,13 @@ export const operation541 = async () => {
 			defaultCurrency: 'USD'
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all',
-			profileId: null
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: workspace.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all',
+		profileId: null
+	})
 	return workspace.id
 }
 
@@ -267,7 +266,7 @@ export const operation678 = async () => {
 	const { db, app, userId } = window.workspaceSettingsTest
 	const member = (await db.all(app.organizationMembers.where({ userId })))[0]
 	if (!member) throw new Error('Missing membership')
-	await db.delete(app.organizationMembers, member.id).wait({ tier: 'global' })
+	await fixtureDeleteMember(member.id)
 	return member.organizationId
 }
 

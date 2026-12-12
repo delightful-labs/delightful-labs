@@ -1,3 +1,4 @@
+import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation10 = async () => {
@@ -10,14 +11,12 @@ export const operation10 = async () => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: workspace.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	return workspace.id
 }
 

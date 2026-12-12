@@ -7,6 +7,7 @@
 	} from '$app/env/public'
 	import { onMount, type Snippet } from 'svelte'
 	import { fromStore, readable } from 'svelte/store'
+	import WorkerSharing from '#lib/components/worker/WorkerSharing.svelte'
 	import WorkerImageEditor from '#lib/components/worker/WorkerImageEditor.svelte'
 	import { afterNavigate, goto, onNavigate } from '$app/navigation'
 	import { page } from '$app/state'
@@ -20,6 +21,7 @@
 	import AppDrawerStatus from '#lib/components/navigation/AppDrawerStatus.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
 	import WorkerAccounts from '#lib/components/worker/WorkerAccounts.svelte'
+	import { publicFinanceHref } from '#lib/runtime/worker/sharing-window.js'
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
 	import { setFinanceWorker, type FinanceWorkerClient } from '#lib/runtime/worker/context.js'
 
@@ -50,7 +52,7 @@
 			},
 			async (destination, signal, origin, replace = false) => {
 				signal.throwIfAborted()
-				if (`${location.pathname}${location.search}${location.hash}` !== origin) return
+				if (publicFinanceHref(new URL(location.href)) !== origin) return
 				await goto(destination, {
 					replace,
 					shallow: replace && new URL(destination, location.href).pathname === location.pathname,
@@ -87,6 +89,7 @@
 <DemoViewport enabled={PUBLIC_SIMPLEFIN_DEMO === 'true'} />
 <main id="main-content">
 	{#if client}
+		<WorkerSharing {client} />
 		<DeveloperMenu appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
 		<WorkerAccounts
 			view={client.view}

@@ -11,6 +11,8 @@ export type AuthorityClientRequest = Readonly<{
 	endpoint: string
 	accountId: string
 	body: unknown
+	/** A selected native I/O deadline; timeout leaves write settlement unknown. */
+	timeoutMs?: number
 }>
 /** One authenticated, non-cacheable HTTP exchange with bounded native body cleanup.
  * Consumer parsing must validate its schema and exact operation identity. The
@@ -19,7 +21,9 @@ export async function requestAuthority<Reply>(
 	request: AuthorityClientRequest,
 	parse: (body: unknown) => Reply | undefined
 ): Promise<Reply> {
+	const signal = AbortSignal.timeout(request.timeoutMs ?? 30_000)
 	const response = await fetch(request.endpoint, {
+		signal,
 		method: 'POST',
 		credentials: 'include',
 		cache: 'no-store',
@@ -32,7 +36,7 @@ export async function requestAuthority<Reply>(
 		if (!response.ok && response.status !== 401) throw new Error('Unconfirmed authority reply')
 		if (response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
 			throw new Error('Unconfirmed authority reply')
-		const reply = parse(await readAuthorityJson(response.body))
+		const reply = parse(await readAuthorityJson(response.body, signal))
 		if (reply === undefined) throw new Error('Unconfirmed authority reply')
 		return reply
 	} finally {

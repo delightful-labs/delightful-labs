@@ -23,7 +23,7 @@ test(
 		await page.goto('/expenses/new')
 		const main = page.getByRole('main')
 		await expect(main.getByLabel('Amount', { exact: true })).toBeEnabled()
-		await main.getByLabel('Account', { exact: true }).selectOption(seed.accountId)
+		await main.getByRole('combobox', { name: 'Account', exact: true }).selectOption(seed.accountId)
 		await main.getByLabel('Category', { exact: true }).selectOption(seed.categoryId)
 		await main.getByLabel('Amount', { exact: true }).fill('12.34')
 		await main.getByLabel('Description', { exact: true }).fill('Image receipt')

@@ -281,7 +281,7 @@ async function prepareSavedExpense(page: Page) {
 	if (!workspace) throw new Error('Expected scoped workspace')
 	await page.goto(`/expenses/new?workspace=${workspace}`)
 	await page
-		.getByLabel('Account', { exact: true })
+		.getByRole('combobox', { name: 'Account', exact: true })
 		.selectOption({ label: 'Silent remote ledger · USD' })
 	await page.getByLabel('Amount', { exact: true }).fill('12.34')
 	await page.getByLabel('Date', { exact: true }).fill('2026-03-10')

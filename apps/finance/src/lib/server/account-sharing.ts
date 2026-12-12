@@ -31,7 +31,8 @@ type Facts = Readonly<{
 	restoreStatus: 'active' | 'incomplete' | null
 	account: Readonly<{ id: string; organizationId: string; name: string }> | null
 	financialAccountId: string | null
-	member: Pick<OrganizationMember, 'id' | 'role' | 'accountAccessMode'> | null
+	member: Pick<OrganizationMember, 'id' | 'role' | 'accountAccessMode' | 'profileId'> | null
+	profileId: string | null
 	inviter: Pick<OrganizationMember, 'id' | 'organizationId' | 'userId' | 'role'> | null
 	inviterId: string | null
 	inviterMembershipId: string | null
@@ -63,7 +64,7 @@ async function readScope(
 	membership: InvitationAuthorityMember | null
 	policy: Facts
 } | null> {
-	const [workspace, account, members, grants, inviter] = await Promise.all([
+	const [workspace, account, members, grants, inviter, profiles] = await Promise.all([
 		tx.one(app.organizations.where({ id: scope.organizationId })),
 		tx.one(app.accounts.where({ id: scope.accountId })),
 		tx.all(app.organizationMembers.where({ organizationId: scope.organizationId, userId })),
@@ -76,7 +77,8 @@ async function readScope(
 		),
 		scope.inviterMembershipId
 			? tx.one(app.organizationMembers.where({ id: scope.inviterMembershipId }))
-			: null
+			: null,
+		tx.all(app.profiles.where({ userId }).select('id'))
 	])
 	if (members.length > 1 || grants.length > 1) return null
 	const restore = workspace?.restoreOperationId
@@ -98,8 +100,14 @@ async function readScope(
 				: null,
 			financialAccountId: scope.accountId,
 			member: member
-				? { id: member.id, role: member.role, accountAccessMode: member.accountAccessMode }
+				? {
+						id: member.id,
+						role: member.role,
+						accountAccessMode: member.accountAccessMode,
+						profileId: member.profileId
+					}
 				: null,
+			profileId: profiles.length === 1 ? (profiles[0]?.id ?? null) : null,
 			inviter: inviter
 				? {
 						id: inviter.id,
@@ -145,6 +153,7 @@ const emptyFacts: Facts = {
 	account: null,
 	financialAccountId: null,
 	member: null,
+	profileId: null,
 	inviter: null,
 	inviterId: null,
 	inviterMembershipId: null,
@@ -328,11 +337,14 @@ export function createFinanceAccountSharingAuthority(
 					{
 						organizationId: plan.workspaceId,
 						userId: plan.accountId,
+						profileId: plan.policy.profileId,
 						role: 'member',
 						accountAccessMode: 'selected'
 					},
 					{ id: plan.membershipId }
 				)
+			else if (plan.policy.member?.profileId === null && plan.policy.profileId)
+				tx.update(app.organizationMembers, plan.membershipId, { profileId: plan.policy.profileId })
 			const grant = tx.insert(app.accountMemberships, {
 				organizationId: plan.workspaceId,
 				accountId: financialAccountId,

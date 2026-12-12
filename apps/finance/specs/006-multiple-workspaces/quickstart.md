@@ -31,27 +31,41 @@ Local success means local durability; server-policy assertions require authorita
 
 ## Sharing qualification target
 
-Current beta.9 implementation qualification (local, December 12): the Finance
-suite passes 1,968 cases, Local First passes 1,447, and Clipper passes 1,010 plus
-40 component cases. Finance/Local First/DUI source checks, Finance browser-test
-types, Clipper web/extension checks, native Jazz generation, shared package/
-consumer checks and guidance checks pass. DUI's three focused manager browser
-cases pass, including protected system rows and deletion confirmation.
+Current beta.9 implementation qualification (local, December 12): Finance passes
+1,982 unit/native cases, Local First passes 1,462, and Clipper passes 1,011. The
+Finance application/service-worker/test types and Clipper web/extension checks
+pass. Shared packaging, strict publint, packed consumers, formatting and lint
+pass; the earlier 40 Clipper component and three DUI manager browser cases remain
+separate component evidence.
 
-Native Finance coverage exercises HTTP issue/review/explicit acceptance/access
-removal/status, first-sharing used-entry isolation, seven-day digest-only offers,
-minimal supporting-record visibility, ordinary catalog permissions and retained
-category deletion without losing history. Native Clipper qualifies the same
-shared HTTP and invitation owners with its real library/document schema in the
-isolated fixture. Private production Clipper schemas are unchanged.
+The isolated `pnpm test:sharing` browser flow uses two genuine Better Auth cookie
+sessions over Finance's existing native Jazz backend. It creates the account and
+history through the UI, issues/copies a seven-day link, reviews without granting
+access, explicitly accepts, and verifies used-category isolation. The recipient
+creates categories/tags, edits and deletes another author's transaction, creates
+new history, renames/deletes catalog entries and retains the deleted category's
+historical name. It then exercises named access removal, settings opt-in and
+voluntary workspace departure. No external OAuth-provider round trip is claimed
+by the synthetic session precondition.
 
-This is a backend/catalog qualification result, not complete MVP acceptance.
-The sharing UI, its private worker transport and full owner/recipient browser flow
-remain required. Historical browser fixtures that directly create or modify
-memberships/grants need trusted fixture setup under the new administration
-boundary before their runtime results can qualify this feature. No production
-store or live credential was used, and no deployment or ready-for-review claim
-is implied.
+Finance's identity owner now attaches the common interaction and shutdown barrier;
+the shared dialog binds a private Window/worker bearer and clipboard channel.
+Ordinary transaction deletion has a dedicated editor child that retains a native
+write through its expected tombstone and shutdown. Native coverage additionally
+qualifies lost-response recovery under the original operation ID, minimal
+supporting-record visibility, owner protection, digest-only offers and permanent
+issuer invalidation. Shared cases cover scope withdrawal, request/clipboard drain,
+secret release and offline status retention without queuing. Real HTTP cases bound
+connections that never answer or stop mid-body without confirming/replaying a write.
+Clipper exercises the same public interaction, HTTP and invitation owners with its
+actual library/document schema in an isolated fixture; its production private
+schemas remain unchanged.
+
+Browser fixtures now use the disposable E2E-only native authority for membership/
+grant preconditions, while protected-write attempts remain native client calls.
+The remaining broader permission/offline browser runs and hosted CI are distinct
+completion gates. No production store or live credential was used; local
+qualification does not imply deployment or safe-to-merge hosted checks.
 
 These are planned checks, not passing results or commands to run against user
 stores. Implement/review the beta.9 candidate and affected sharing slices before

@@ -21,20 +21,13 @@
 <PageLayout {navigation}>
 	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 2 })} />{/snippet}
 	<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
-	{#if state.current.accountArchive && state.current.accountAccess}
+	{#if state.current.accountArchive}
 		<AccountList
 			view={state.current.accountArchive}
 			{balances}
 			onArchive={(id) => client.archiveAccount(id, state.current)}
-			deleteGrantView={state.current.accountAccess}
-			onDeleteGrant={(accountId, userId, canDelete) =>
-				client.setAccountDeleteGrant(accountId, userId, canDelete, state.current)}
-			grantQueries={[
-				{
-					isLoading: state.current.accountAccess.loading,
-					error: state.current.accountAccess.failed ? true : null
-				}
-			]}
+			canShare={state.current.canOpenSharing}
+			onShare={(accountId) => client.sharingCommand({ type: 'OPEN', accountId }, state.current)}
 		/>
 	{/if}
 </PageLayout>

@@ -153,6 +153,10 @@ jobs:
             reuse_build: false
             config: tests/config/playwright.startup.config.ts
             selection: ''
+          - suite: sharing
+            reuse_build: false
+            config: tests/config/playwright.sharing.config.ts
+            selection: ''
     steps:
       - name: Require successful check selection
         if: ${{ needs.plan.result != 'success' }}

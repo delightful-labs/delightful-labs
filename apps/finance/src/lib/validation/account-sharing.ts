@@ -44,3 +44,71 @@ export const financeSharingAdministrationReceipt = z.union([
 export type FinanceSharingAdministrationReceipt = z.output<
 	typeof financeSharingAdministrationReceipt
 >
+
+const invitationDecision = z.union([
+	z.strictObject({ outcome: z.enum(['joined', 'alreadyMember']), membershipId: z.uuid() }),
+	z.strictObject({ outcome: z.enum(['invalid', 'expired', 'used', 'revoked', 'denied']) })
+])
+const invitationSettlement = z.union([
+	z.strictObject({ kind: z.enum(['notStarted', 'unknown']) }),
+	z.strictObject({ kind: z.literal('confirmed'), decision: invitationDecision })
+])
+const invitationReply = z.union([
+	invitationIdentity.extend({
+		outcome: z.literal('reviewed'),
+		review: z.strictObject({
+			workspaceId: z.uuid(),
+			scopeId: z.uuid(),
+			subjectName: z.string().max(1024),
+			role: accountSharingBundleSchema,
+			expiresAt: z.number().finite().nullable()
+		}),
+		settlement: z.strictObject({ kind: z.literal('notStarted') })
+	}),
+	invitationIdentity.extend({
+		outcome: z.literal('reconciled'),
+		status: z.union([
+			z.strictObject({
+				outcome: z.literal('accepted'),
+				workspaceId: z.uuid(),
+				membershipId: z.uuid()
+			}),
+			z.strictObject({ outcome: z.enum(['accessEnded', 'unresolved']) })
+		]),
+		settlement: z.strictObject({ kind: z.literal('notStarted') })
+	}),
+	invitationIdentity.extend({
+		outcome: z.enum([
+			'completed',
+			'invalidRequest',
+			'unauthenticated',
+			'unavailable',
+			'failed',
+			'cancelled',
+			'closed'
+		]),
+		settlement: invitationSettlement
+	})
+])
+const administrationReply = z.union([
+	identity.extend({
+		outcome: z.literal('completed'),
+		settlement: z.literal('confirmed'),
+		receipt: financeSharingAdministrationReceipt
+	}),
+	identity.extend({
+		outcome: z.enum([
+			'denied',
+			'invalidRequest',
+			'unauthenticated',
+			'unavailable',
+			'failed',
+			'cancelled',
+			'closed'
+		]),
+		settlement: z.enum(['notStarted', 'confirmed', 'rejected', 'unknown'])
+	})
+])
+/** Bounded client transport contract. Never admit native receipts or private record payloads. */
+export const financeSharingHttpReply = z.union([invitationReply, administrationReply])
+export type FinanceSharingHttpReply = z.output<typeof financeSharingHttpReply>

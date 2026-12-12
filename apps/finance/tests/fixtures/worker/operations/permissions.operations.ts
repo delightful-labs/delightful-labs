@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import type { InsertOf } from 'jazz-tools'
 
 import type { OrganizationMember } from '#lib/queries.js'
@@ -114,24 +115,20 @@ export const operation177 = async ({
 		})
 		.wait({ tier: 'global' })
 	if (role)
-		await db
-			.insert(app.organizationMembers, {
-				organizationId,
-				userId: subjectId,
-				role,
-				accountAccessMode: mode
-			})
-			.wait({ tier: 'global' })
+		await fixtureMember({
+			organizationId,
+			userId: subjectId,
+			role,
+			accountAccessMode: mode
+		})
 	if (grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				accountId: first.id,
-				userId: subjectId,
-				access: grant,
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			accountId: first.id,
+			userId: subjectId,
+			access: grant,
+			canDelete: false
+		})
 	return {
 		firstId: first.id,
 		secondId: second.id,
@@ -253,14 +250,12 @@ export const operation348 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: other.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: other.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const foreignTag = await db
 		.insert(app.tags, { organizationId: other.id, name: 'Foreign tag', kind: 'expense' })
 		.wait({ tier: 'global' })
@@ -336,14 +331,12 @@ export const operation461 = async ({
 }) => {
 	const { app, db } = window.workspacePermissionTest
 	if (role)
-		await db
-			.insert(app.organizationMembers, {
-				organizationId,
-				userId: subjectId,
-				role,
-				accountAccessMode: mode
-			})
-			.wait({ tier: 'global' })
+		await fixtureMember({
+			organizationId,
+			userId: subjectId,
+			role,
+			accountAccessMode: mode
+		})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId,
@@ -353,15 +346,13 @@ export const operation461 = async ({
 		})
 		.wait({ tier: 'global' })
 	if (grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				userId: subjectId,
-				accountId: account.id,
-				access: grant,
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			userId: subjectId,
+			accountId: account.id,
+			access: grant,
+			canDelete: false
+		})
 	const category = await db.one(
 		app.categories.where({ organizationId, kind: 'expense', isSystem: true }),
 		{ tier: 'remote' }
