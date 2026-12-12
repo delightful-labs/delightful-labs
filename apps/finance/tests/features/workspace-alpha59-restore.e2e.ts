@@ -122,10 +122,14 @@ for (const version of [1, 2]) {
 								(value) => value
 							)
 						)
-					// Only the explicitly approved legacy label changes; all other fields stay exact.
+					// Restore normalizes the legacy tag label and defaults old assignments to selected.
 					if (type === 'tags') expect(expected.map((row) => row.name)).toEqual(['  exact tag  '])
 					const targetExpected =
-						type === 'tags' ? expected.map((row) => ({ ...row, name: 'exact tag' })) : expected
+						type === 'tags'
+							? expected.map((row) => ({ ...row, name: 'exact tag' }))
+							: type === 'transactionTags'
+								? expected.map((row) => ({ ...row, assigned: true }))
+								: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
 						sorted(targetExpected)
 					)

@@ -128,7 +128,7 @@ const rows = {
 		organizationId: id,
 		transactionId: id,
 		tagId: id,
-		assigned: z.boolean().default(true)
+		assigned: z.boolean().optional()
 	}),
 	checks: row(check),
 	internalTransfers: row({
@@ -531,7 +531,10 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 		categories: decode('categories', rows.categories.extend({ name: entityNameText })),
 		tags: decode('tags', rows.tags.extend({ name: entityNameText })),
 		transactions: decode('transactions', rows.transactions),
-		transactionTags: decode('transactionTags', rows.transactionTags),
+		transactionTags: decode(
+			'transactionTags',
+			rows.transactionTags.extend({ assigned: z.boolean().default(true) })
+		),
 		checks: decode('checks', rows.checks.extend({ checkNumber: checkNumberText })),
 		internalTransfers: decode('internalTransfers', rows.internalTransfers),
 		transactionBatches: decode('transactionBatches', rows.transactionBatches),

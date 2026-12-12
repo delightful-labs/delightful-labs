@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { prepareBackupSubmission, takeBackupProtection } from './submission.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -18,7 +19,7 @@ import {
 import { createJazzArchiveExportMachine } from 'delightful-local-first/backup/export/workflow'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
-import type { ArchivePayload } from 'delightful-local-first/backup/archive'
+import { parseArchivePayload, type ArchivePayload } from 'delightful-local-first/backup/archive'
 import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 import {
@@ -29,6 +30,7 @@ import {
 } from '../machines/workspaces/workspace-backup.js'
 import {
 	decodeFinanceBackup,
+	validateFinanceBackup,
 	encodeAttachmentBytes,
 	financeBackupProfile,
 	readFinanceMetadata
@@ -376,6 +378,57 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it.each([1, 2])(
+		'decodes alpha.59 v%i assignments without changing the released archive',
+		async (version) => {
+			const payload = parseArchivePayload(
+				new Uint8Array(
+					await readFile(
+						new URL(
+							`../../../tests/fixtures/backup-compatibility/finance-alpha59-v${version}.expected.json`,
+							import.meta.url
+						)
+					)
+				)
+			)
+			const original = JSON.stringify(payload)
+			const links = payload.records.filter((row) => row.type === 'transactionTags')
+			expect(links.length).toBeGreaterThan(0)
+			expect(links.every((row) => row.fields.assigned === undefined)).toBe(true)
+			expect(validateFinanceBackup(payload)).toBe(true)
+			expect(decodeFinanceBackup(payload).transactionTags).toMatchObject(
+				links.map((row) => ({ id: row.id, assigned: true }))
+			)
+			for (const assigned of [true, false]) {
+				const explicit = {
+					...payload,
+					records: payload.records.map((row) =>
+						row.type === 'transactionTags'
+							? {
+									...row,
+									fields: { ...row.fields, assigned: { kind: 'boolean', value: assigned } }
+								}
+							: row
+					)
+				} satisfies ArchivePayload
+				expect(validateFinanceBackup(explicit)).toBe(true)
+				expect(
+					decodeFinanceBackup(explicit).transactionTags.every((row) => row.assigned === assigned)
+				).toBe(true)
+			}
+			const malformed = {
+				...payload,
+				records: payload.records.map((row) =>
+					row.type === 'transactionTags'
+						? { ...row, fields: { ...row.fields, assigned: { kind: 'text', value: 'true' } } }
+						: row
+				)
+			} satisfies ArchivePayload
+			expect(validateFinanceBackup(malformed)).toBe(false)
+			expect(JSON.stringify(payload)).toBe(original)
+		}
+	)
+
 	it('preflights restored labels without rewriting the accepted source archive', async () => {
 		const graph = await seed(),
 			h = capture(graph)
