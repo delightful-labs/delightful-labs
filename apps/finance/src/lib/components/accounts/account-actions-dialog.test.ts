@@ -36,7 +36,8 @@ const props = {
 				accountId: 'account',
 				userId: 'colleague',
 				access: 'read',
-				canDelete: true
+				canDelete: true,
+				sharingBundle: null
 			}
 		]
 	},

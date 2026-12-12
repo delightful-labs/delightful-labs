@@ -1,8 +1,13 @@
 import { schema as s } from 'jazz-tools'
-import { accountGrantAccessSchema, appAccountSchema } from '../validation/accounts.js'
+import {
+	accountGrantAccessSchema,
+	accountSharingBundleSchema,
+	appAccountSchema
+} from '../validation/accounts.js'
 
 const accountTypes = appAccountSchema.shape.kind.enum
 const grantAccess = accountGrantAccessSchema.enum
+const sharingBundles = accountSharingBundleSchema.enum
 
 export const accountsSchema = {
 	accounts: s.table(
@@ -25,7 +30,11 @@ export const accountsSchema = {
 			userId: s.uuid(),
 			accountId: s.uuid(),
 			access: s.enum(grantAccess.read, grantAccess.write),
-			canDelete: s.boolean()
+			canDelete: s.boolean(),
+			// Absent compatibility values confer no account-settings access.
+			sharingBundle: s
+				.enum(sharingBundles.collaborator, sharingBundles.collaboratorWithSettings)
+				.optional()
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),

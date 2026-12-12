@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
 import { ACCOUNT_ACCESS } from '../domain/account-access.js'
-import { accountGrantAccessSchema, persistedAccountSchema } from '../validation/accounts.js'
+import {
+	accountGrantAccessSchema,
+	accountSharingBundleSchema,
+	persistedAccountSchema
+} from '../validation/accounts.js'
 import { accountArchiveFeedback } from './account-archive-feedback.js'
 
 export const workerWorkspaceMember = z.strictObject({
@@ -18,7 +22,8 @@ export const workerAccountGrant = z.strictObject({
 	accountId: z.uuid(),
 	userId: z.uuid(),
 	access: accountGrantAccessSchema,
-	canDelete: z.boolean()
+	canDelete: z.boolean(),
+	sharingBundle: accountSharingBundleSchema.nullable().default(null)
 })
 export const workerAccountArchiveView = z.strictObject({
 	kind: z.enum([

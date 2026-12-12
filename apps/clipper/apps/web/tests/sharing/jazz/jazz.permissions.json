@@ -1,0 +1,102 @@
+{
+  "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
+  "$generated": {
+    "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
+    "sha256": "8756e74588d5fc3050872f9c3f0a833555b84d22030dba3d4442f6c62f3e0dfe"
+  },
+  "tables": {
+    "articleImages": { "read": "false" },
+    "articles": { "read": "false" },
+    "assets": { "read": "false" },
+    "better_auth_account": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "better_auth_atprotoSession": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "better_auth_atprotoState": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "better_auth_session": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "better_auth_user": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "better_auth_verification": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "documentCaptures": { "read": "false" },
+    "documentTags": { "read": "false" },
+    "epubChapters": { "read": "false" },
+    "epubResources": { "read": "false" },
+    "epubs": { "read": "false" },
+    "highlightAnchors": { "read": "false" },
+    "highlights": { "read": "false" },
+    "libraries": {
+      "read": {
+        "anyOf": [
+          "ownerId = session.user",
+          "exists sharingMembers(libraryId = this.id, accountId = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "libraryDocuments": {
+      "read": {
+        "anyOf": [
+          "exists libraries(id = this.libraryId, ownerId = session.user)",
+          "allowedTo.read(sharingGrants)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "notes": { "read": "false" },
+    "publications": { "read": "false" },
+    "sharingGrants": {
+      "read": {
+        "allOf": [
+          "accountId = session.user",
+          "exists sharingMembers(id = this.membershipId, libraryId = this.libraryId, accountId = session.user)",
+          "exists libraryDocuments(id = this.documentId, libraryId = this.libraryId)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "sharingMembers": {
+      "read": "accountId = session.user",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "sharingOffers": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "sharingRedemptions": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "sites": { "read": "false" },
+    "storageOperations": { "read": "false" },
+    "tags": { "read": "false" }
+  }
+}

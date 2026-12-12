@@ -16,7 +16,7 @@ Future workspaces support multiple owners, accepted ownership offers, last-owner
 ### Current scope and future decisions
 
 - **D3 approved**: The URL identifies the active workspace independently per tab. Reloads, bookmarks, direct links, and browser history retain that workspace context. Canonical URLs use native page paths with `?workspace=<uuid>` (for example `/expenses?workspace=<uuid>`). `/settings/workspace` is the chooser/create page; unscoped entry automatically selects an accessible workspace, preferring the profile’s initial workspace and otherwise using a stable workspace-ID order. The chooser remains available for switching and creation.
-- **Before sharing implementation**: Exact action/scope matrix and fixed bundles; owner-controlled offers/revocation; invitation delivery, verification and lifecycle; entry category/tag availability; accepted ownership and removal/rejoining rules. Editable roles, individual capability grants, delegation and archive/restore remain later increments under the current delivery scope.
+- **Sharing implementation**: Enforce the approved action/scope matrix, fixed bundles, owner-controlled offers/revocation, invitation lifecycle, account catalogs and accepted ownership/removal/rejoining rules. The initial product decision inventory below is resolved. Editable roles, individual capability grants, delegation and archive/restore remain later increments under the current delivery scope.
 - **Before future sharing/ownership work**: Verify Jazz-enforced effective-capability and ownership invariants and align the constitution, MVP requirements, and schema with the approved future model. Existing role policies are not an implemented capability-administration system.
 
 The requirements and approved future decisions below remain the product reference. [plan.md](plan.md) describes the completed architecture, [research.md](research.md) preserves useful SDK findings, and [quickstart.md](quickstart.md) describes validation. Deferred orchestration work remains in [008 tasks](../008-actor-orchestration/tasks.md).
@@ -31,8 +31,14 @@ that current storage policies satisfy the target sharing rules.
   explicit recipient acceptance, collaboration, owner-controlled access revocation
   and voluntary departure. Existing collaborators can accept access to another
   account without replacing their membership or losing existing grants.
-- Use fixed, application-defined role bundles with explicit account scope. Exact
-  bundles and independent delete/catalog powers require a reviewed access matrix.
+- Use fixed, application-defined role bundles with explicit account scope. The
+  initial collaborator bundle includes viewing, adding, editing and deleting
+  transactions in granted accounts, including transactions entered by others
+  (D34), plus creating categories/tags for the authorized shared-account entry
+  catalog (D36), and renaming/deleting existing account-catalog categories/tags
+  (D38). The full account catalog is available (D39). Account-settings access is
+  off by default and requires an explicit owner opt-in (D37); access administration
+  remains owner-controlled.
   Editable role definitions, arbitrary individual capability grants, collaborator
   invitations and sharing delegation are later increments. D14, D22–24, D27–28
   and D32 retain their eventual product semantics; their advanced administration
@@ -49,16 +55,45 @@ that current storage policies satisfy the target sharing rules.
   owns the evidence and hosted release boundary. SDK qualification does not prove
   future invitation/privacy/ownership workflows; those still require their own
   shared implementation and native acceptance evidence.
-- End-to-end encryption of shared finance records is undecided. If selected, use
-  native Jazz encrypted spaces, membership, delivery and rotation with boundaries
-  that preserve account privacy. Do not make an E2EE rollout or custom key system
-  an implicit prerequisite. Provider-credential encryption remains unchanged.
+- The first sharing release keeps the current encryption model (D35), with native
+  access policies controlling sharing and the backend able to read financial
+  records. E2EE is a separately scoped future decision. Provider-credential
+  encryption and passkey protection remain unchanged.
 
 The [cross-app structure and acceptance gate](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
 is mandatory for this feature. “Reusable” means one implementation exercised by
 Finance and a Clipper-shaped native binding, not a Finance implementation behind
 generic interfaces or a promise to extract it later. Clipper collaboration UI is
 not added to this release.
+
+### Initial sharing product decision inventory (2026-12-12)
+
+This is the complete known product-choice inventory for the current first-release
+scope, separate from engineering choices and already approved ownership/lifecycle
+requirements. All nine definite decision areas are resolved below. The owner
+confirmed there is no read-only access, so the conditional legacy read-only
+migration decision is not applicable (D43). Future editable roles, delegation and workspace
+archive/restore are outside this inventory.
+
+| Area                                   | Status                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Collaborator transaction deletion      | Resolved: allowed (D34).                                                                                                        |
+| Initial release encryption             | Resolved: keep current model (D35).                                                                                             |
+| Collaborator category/tag creation     | Resolved: allowed in the authorized entry catalog (D36).                                                                        |
+| Collaborator account-settings changes  | Resolved: off by default; explicit owner opt-in through a predefined bundle variant (D37).                                      |
+| Management of existing categories/tags | Resolved: collaborators may rename/delete account-catalog entries (D38).                                                        |
+| Entry catalog availability             | Resolved: all categories/tags in the shared account catalog, not unrelated workspace catalogs (D39).                            |
+| Invitation delivery                    | Resolved: copy a link and share it externally; no in-app messaging/email delivery requirement (D40).                            |
+| Recipient binding                      | Resolved: the simplest signed-in bearer-link flow; first signed-in holder explicitly accepting wins the single-use offer (D41). |
+| Invitation expiry                      | Resolved: seven days from authority-confirmed issuance, unless consumed or invalidated earlier (D42).                           |
+| Legacy viewer/read-only assignments    | Not applicable: owner confirms no read-only access exists; no read-only sharing tier (D43).                                     |
+
+Explicit acceptance, owner-only invitation/revocation, single consumption per
+offer, permanent pending-offer invalidation after authority loss, independent
+accepted access, multiple accepted owners and last-owner protection are already
+requirements. Their technical enforcement does not reopen product decisions.
+If implementation reveals a new product tradeoff, identify it explicitly as a
+change to this inventory rather than silently extending the decision count.
 
 ### Native Jazz implementation requirements
 
@@ -168,7 +203,7 @@ FR-015–025 and FR-029–040 describe target sharing, capability, ownership and
 - **FR-004**: Scope changes MUST prevent new work from stale workflows and clear transient credentials. Late results MUST NOT alter the replacement workspace. Issued writes MUST retain their original target and settle with truthful feedback.
 - **FR-005**: Existing locally available finance workflows MUST remain usable offline. Locally saved changes MUST NOT be presented as server-approved membership or ownership changes.
 - **FR-006**: Loading, unavailable data, access denial, query failure, and an accessible workspace with no accounts MUST have distinct outcomes. Missing query results alone MUST NOT establish revocation or authorize replacement creation.
-- **FR-007**: Membership and account-scope authorization MUST apply independently of which workspace is selected, with sharing capabilities and privacy governed by FR-015–019. Existing viewer/read-only requirements require alignment with D13 before sharing implementation. UI visibility alone MUST NOT enforce authorization.
+- **FR-007**: Membership and account-scope authorization MUST apply independently of which workspace is selected, with sharing capabilities and privacy governed by FR-015–019. No read-only sharing tier is offered; D43 confirms no existing read-only access requires migration. UI visibility alone MUST NOT enforce authorization.
 - **FR-008**: Workspace access MUST NOT grant another user's bank credential access. Selecting or creating a workspace MUST NOT trigger provider transaction fetching.
 - **FR-009**: Profiles MUST remain login-identity data reused across workspaces. If sharing ships, admitted memberships MUST link the corresponding profile for authorized attribution.
 - **FR-010**: Creation MUST validate a trimmed nonblank name and create a complete owner-accessible workspace with starter categories, without copying existing finances or replacing the login profile. Retrying one creation attempt MUST preserve its identity.
@@ -179,7 +214,7 @@ FR-015–025 and FR-029–040 describe target sharing, capability, ownership and
 
 - **FR-015**: Selected-account access MUST expose only granted financial accounts, their transactions, and supporting information needed to understand those transactions: categories/tags actually used on readable transactions, relevant author attribution, and related attachments when attachment support ships. Workspace membership alone MUST NOT expose unrelated category/tag catalogs, unrelated profiles, the full membership list, bank connection metadata, or other workspace-level business records. Provide only minimal workspace identity needed to identify the shared context.
 - **FR-016**: Summaries, balances, counts, and totals for a selected-account recipient MUST be derived only from their accessible accounts and readable records. Hidden-account information MUST NOT be disclosed through aggregates, related records, search, or direct record queries. This boundary MUST be enforced by data authorization, not only by hiding UI.
-- **FR-017**: Selected-account recipients who can enter transactions MUST have an explicitly authorized set of categories/tags available for entry. Sharing an account MUST NOT automatically expose the entire workspace catalog. Access levels MUST distinguish using that set for transaction entry from creating categories/tags or managing the available set. Account write access alone MUST NOT grant catalog-management powers. The exact role/capability assignments remain a separate decision before implementing shared transaction entry.
+- **FR-017**: Selected-account recipients MUST be able to use all categories/tags in the authorized catalog of each granted account (D39), create new entries there (D36), and rename/delete existing entries there (D38). Sharing MUST NOT expose unrelated workspace catalogs. Catalog scope and management MUST be enforced natively and MUST NOT confer account-settings or access-administration permissions.
 - **FR-018**: User-facing language MUST distinguish **Share account** (selected-account access) from **Share workspace** (broader workspace access). Internally, selected-account access remains workspace membership plus explicit account grants; it MUST NOT copy the account into a separate tenant or grant ownership/admin powers. Sharing remains deferred from the first release, but its initial tenancy/authorization design MUST accommodate this privacy boundary.
 
 - **FR-019**: Account sharing MUST grant the ability to view and add/edit transactions in the granted account; the sharing workflow MUST NOT offer a read-only access level. Category/tag creation and management remain separately controlled capabilities. This requirement does not by itself grant account-settings changes, transaction deletion, broader workspace administration, or catalog-management rights.
@@ -187,7 +222,7 @@ FR-015–025 and FR-029–040 describe target sharing, capability, ownership and
 - **FR-020**: Authorization MUST express permitted actions within explicit workspace/account scope and enforce them through native Jazz policies over app-owned memberships and grants. Roles represent named combinations of actions. The first sharing release uses fixed application-defined bundles; native role predicates are permitted when they implement the approved matrix. Editable bundles and arbitrary individual capability grants are deferred, not prerequisites. Later individual grants MUST require active membership and remain within their granted scope. A separate generic capability evaluator or policy service MUST NOT be required.
 - **FR-021**: Application eligibility and enforced data permissions MUST agree on the approved action/scope matrix. Prefer native Jazz permission advice where appropriate without treating it as remote authorization or blocking ordinary local-first work on freshness. Server-only administration MUST validate its own authorized policy because attributed backend access bypasses client permissions. Selected-account privacy remains mandatory. Later role/individual grants combine under FR-037; no parallel permission engine is implied.
 
-- **FR-022**: Shared access MUST use an invitation requiring explicit recipient acceptance under their login identity. The inviter specifies the financial-account scope and capabilities offered; an unaccepted invitation MUST NOT grant finance-data access. Recipient verification, delivery, expiry, cancellation, and redemption rules remain to be decided. Invitation UI remains outside the first release.
+- **FR-022**: Shared access MUST use an owner-issued, single-use invitation link requiring explicit acceptance under the recipient’s login identity. Owners copy the link for external sharing (D40). The invitation is not bound to a preselected recipient; the first signed-in holder who explicitly accepts receives exactly its stored account scope/bundle (D41). It expires seven days after authority-confirmed issuance (D42), or earlier on consumption, revocation or required inviter-authority loss. The secret remains transient URL-fragment/request material, never a replicated business field or a path/query/log value. Pending offers grant no finance access.
 
 - **FR-023**: A workspace MUST support multiple owners. An ownership change MUST NOT leave an existing workspace without an owner, including when owners concurrently leave, remove one another, or change ownership assignments. The last owner MUST NOT leave, be removed, or be demoted without another owner remaining. Ownership MUST govern ultimate workspace control and authority to grant powerful capabilities; an owner MAY remove another owner without the affected owner’s approval, provided at least one owner remains. The action MUST require clear confirmation explaining the loss of ownership/access. An existing owner MUST offer ownership, and the recipient MUST explicitly accept under their login identity before owner capabilities take effect. An unaccepted ownership offer MUST NOT count toward last-owner protection. Exact protected capabilities remain to be defined consistently with the capability model.
 
@@ -263,9 +298,9 @@ FR-015–025 and FR-029–040 describe target sharing, capability, ownership and
 
 - **D11 approved — Selected-account privacy**: Share the account and transaction-related supporting information, plus minimal workspace identity. Exclude unrelated finance/catalog data, full membership lists, bank connection details, and aggregates over hidden accounts. An explicitly authorized entry catalog remains to be designed for writers. This narrows existing workspace-wide category/tag, profile, and other member-readable policies; it is a target requirement, not a claim that current permissions already enforce it. Before implementation, align affected requirements/policies in `001-finance-mvp` and relevant authorization plans. The constitution's existing membership/role/account-grant rules remain in force.
 
-- **D12 approved in principle — Catalog capabilities**: Different access levels control whether a recipient can enter transactions using the authorized account catalog, create categories/tags, or manage that available catalog. D13 removes read-only sharing from this product model. These capabilities need not each become a new named role. Exact mappings to existing roles/account grants and whether creation and assignment are separate permissions remain unresolved. No blanket creation/management access is inferred from account write access.
+- **D12 approved in principle — Catalog capabilities**: Different access levels control whether a recipient can enter transactions using the authorized account catalog, create categories/tags, or manage that available catalog. D13 removes read-only sharing from this product model. These capabilities need not each become a new named role. The initial bundle and account catalog scope were subsequently resolved in D36–39; these remain distinct permissions in native policy.
 
-- **D13 approved — No read-only sharing**: Viewing and transaction entry/editing form the baseline account-sharing access level. Do not offer a view-only tier. Existing viewer roles and read-only account grants appear in the constitution and MVP requirements; align those artifacts before implementation rather than treating this future product decision as an implementation amendment. Handling legacy viewer/read grants remains a planning decision. Read-only states caused by unavailable data or denied access remain distinct from a shareable permission tier.
+- **D13 approved — No read-only sharing**: Viewing and transaction entry/editing form the baseline account-sharing access level. Do not offer a view-only tier. Existing viewer roles and read-only account grants appear in the constitution and MVP requirements; align those artifacts before implementation rather than treating this future product decision as an implementation amendment. D43 subsequently confirms there is no read-only access to migrate; no conditional legacy migration decision remains. Read-only states caused by unavailable data or denied access remain distinct from a shareable permission tier.
 
 - **D14 approved — Capabilities and role bundles**: Define authorization around scoped capabilities. Map capabilities to roles as named combinations later; allow new combinations and individual user grants. Existing owner/admin/member/viewer checks are current implementation facts, not the target extensibility model. Before implementation, align constitution/MVP role-based requirements and plan how the installed Jazz policy language enforces effective capabilities. Capability administration UI is not added to the first-release scope by this decision.
 
@@ -333,3 +368,76 @@ D25 permanent pending-offer invalidation and D26 independent accepted access rem
 in force. The proposed relaxation of permanent invalidation was not adopted.
 This design amendment alone did not upgrade Jazz; the subsequent beta.9
 implementation and local qualification are recorded in the SDK upgrade feature.
+
+### D34 approved — Collaborator transaction deletion (2026-12-12)
+
+The initial fixed collaborator bundle includes transaction deletion alongside
+view/add/edit, within the financial accounts shared with that collaborator.
+Deletion is not restricted to the transaction's author. Account settings, catalog
+management and access administration are separate permissions; this decision
+does not add them to the collaborator bundle. Existing financial integrity and
+cross-account authorization requirements continue to apply.
+
+### D35 approved — Current encryption model for initial sharing (2026-12-12)
+
+The first sharing release keeps the existing data protection model rather than
+requiring end-to-end encryption of shared financial records. Backend access to
+financial records remains possible under that model; native scoped authorization
+must still enforce selected-account privacy. No E2EE migration, key-distribution
+system or encrypted-space rollout is part of this release. Future E2EE requires
+its own reviewed scope and native Jazz qualification. Provider credentials retain
+their existing connecting-user/passkey protection and are not shared by this choice.
+
+### D36 approved — Collaborator category/tag creation (2026-12-12)
+
+The initial collaborator bundle may create new categories and tags for transaction
+entry within its authorized shared-account catalog. Creation does not grant
+management of existing catalog entries, account-settings changes or visibility
+into unrelated workspace catalogs. Renaming/deleting existing entries and full account-catalog availability were
+subsequently approved in D38–39.
+
+### D37 approved — Account settings require opt-in (2026-12-12)
+
+The default collaborator bundle excludes account-settings changes. An owner may
+explicitly opt into a predefined bundle variant that includes settings for the
+offered accounts. Transaction editing must not implicitly confer settings access.
+This is a fixed bundle choice, not arbitrary capability/role-definition editing.
+
+### D38 approved — Collaborator catalog management (2026-12-12)
+
+Collaborators may rename/delete existing categories and tags in the catalog of
+their shared accounts, in addition to creation. Financial integrity, required
+system records and ungranted account/catalog isolation remain enforced.
+
+### D39 approved — Entire account catalog (2026-12-12)
+
+The full catalog belonging to each shared account is available for entry and
+management. This does not expose an unrelated account or the entire workspace
+catalog. Current workspace-scoped catalog storage must be adapted to establish
+that account scope without resetting records or broadening unrelated access.
+
+### D40 approved — External link delivery (2026-12-12)
+
+The initial delivery flow lets the owner copy an invitation link and share it
+externally. Built-in email, messaging and recipient discovery are not required.
+
+### D41 approved — Signed-in bearer-link acceptance (2026-12-12)
+
+Use the simplest authenticated link flow: do not bind the offer to a named
+recipient in advance. A holder must sign in and explicitly accept; the first
+valid acceptance consumes the offer atomically. Copying the link is delegation
+of this one offer, not ongoing invitation authority. The server selects scope
+and bundle from its private offer, never from acceptance-body claims.
+
+### D42 approved — Seven-day invitation validity (2026-12-12)
+
+A pending offer expires 168 hours after authority-confirmed issuance, using server
+time. Expiry equality is expired. Consumption, revocation and required authority
+loss can end validity sooner; restoration does not revive an invalidated offer.
+
+### D43 confirmed — No read-only access migration (2026-12-12)
+
+The owner confirms there is no read-only access to migrate. Do not add a read-only
+sharing tier or treat historical schema enum values/test fixtures as evidence of
+live assignments. Preserve the existing prohibition on automatic privilege
+elevation or data resets; no additional read-only product decision is pending.

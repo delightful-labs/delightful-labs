@@ -14,7 +14,11 @@ import { parseArchivePayload, payloadLimits } from 'delightful-local-first/backu
 import { app } from '../queries.js'
 import { currencyText, dateOnlyText } from '../validation/transactions.js'
 import { syncOutcome, syncSettlement, syncFailureCode } from '../validation/bank-sync-log.js'
-import { accountGrantAccessSchema, appAccountSchema } from '../validation/accounts.js'
+import {
+	accountGrantAccessSchema,
+	accountSharingBundleSchema,
+	appAccountSchema
+} from '../validation/accounts.js'
 import { appWorkspaceSchema } from '../validation/identity.js'
 import { ACCOUNT_ACCESS } from '../domain/account-access.js'
 import { ORGANIZATION_ROLE } from '../domain/organization-role.js'
@@ -90,7 +94,8 @@ const rows = {
 		userId: id,
 		accountId: id,
 		access: accountGrantAccessSchema,
-		canDelete: z.boolean()
+		canDelete: z.boolean(),
+		sharingBundle: accountSharingBundleSchema.nullable().optional()
 	}),
 	categories: row({
 		organizationId: id,

@@ -31,6 +31,13 @@ export type InvitationAuthorityIdentity = Pick<
 	InvitationAuthorityRequest,
 	'operationId' | 'invitationId'
 >
+/** Authenticated recovery never resubmits an invitation secret. */
+export type InvitationAuthorityStatusRequest = InvitationAuthorityIdentity &
+	Readonly<{ kind: 'status' }>
+export type InvitationAuthorityPurpose = 'redeem' | 'status'
+export type InvitationAuthorityStatus =
+	| Readonly<{ outcome: 'accepted'; workspaceId: string; membershipId: string }>
+	| Readonly<{ outcome: 'accessEnded' | 'unresolved' }>
 export type InvitationAuthorityMember = Readonly<{
 	id: string
 	workspaceId: string
@@ -43,7 +50,7 @@ export type InvitationAuthorityEvidence = Readonly<{
 	accountId: string
 	membershipId: string
 }>
-export type InvitationAuthorityRecords<Role> = Readonly<{
+export type InvitationAuthorityRecords<Role, Policy = undefined> = Readonly<{
 	invitation: Readonly<{
 		id: string
 		workspaceId: string
@@ -55,13 +62,24 @@ export type InvitationAuthorityRecords<Role> = Readonly<{
 	}> | null
 	membership: InvitationAuthorityMember | null
 	evidence: InvitationAuthorityEvidence | null
+	/** Plain, transaction-coherent consumer facts for resource scope and authority.
+	 * Do not put native handles, request credentials or invitation codes here. */
+	policy: Policy
 }>
-export type InvitationAuthorityObservation<Role> =
-	| Readonly<{ outcome: 'observed'; records: InvitationAuthorityRecords<Role> }>
+export type InvitationAuthorityAssessment = Readonly<{
+	/** Current acceptance of this offer's scope, not merely workspace membership.
+	 * For reconciliation, it must match the operation evidence's exact grant. */
+	access: 'accepted' | 'missing'
+	/** Authorization for a new grant, independent of already accepted access. */
+	authority: 'allowed' | 'denied' | 'unavailable'
+}>
+export type InvitationAuthorityObservation<Role, Policy = undefined> =
+	| Readonly<{ outcome: 'observed'; records: InvitationAuthorityRecords<Role, Policy> }>
 	| Readonly<{ outcome: 'unavailable' }>
-/** An already-decided atomic batch: insert member, consume invitation, insert operation evidence. */
-export type InvitationAuthorityPlan<Role> = InvitationAuthorityEvidence &
-	Readonly<{ role: Role; acceptedAt: number }>
+/** An already-decided atomic batch: retain/create membership, add the offered
+ * scope, consume invitation and insert operation evidence without replacing other grants. */
+export type InvitationAuthorityPlan<Role, Policy = undefined> = InvitationAuthorityEvidence &
+	Readonly<{ role: Role; acceptedAt: number; membership: 'create' | 'existing'; policy: Policy }>
 export type InvitationAuthoritySettlement<Transaction, Write> =
 	| Readonly<{ kind: 'notStarted' }>
 	| Readonly<{
@@ -80,6 +98,12 @@ export type InvitationAuthoritySettlement<Transaction, Write> =
 /** Server-only output: the host MUST take ownership of retained resources; never serialize them. */
 export type InvitationAuthorityResult<Transaction, Write> = InvitationAuthorityIdentity &
 	(
+		| Readonly<{
+				outcome: 'reconciled'
+				status: InvitationAuthorityStatus
+				/** This lookup issued no write; it does not settle an absent original operation. */
+				settlement: { kind: 'notStarted' }
+		  }>
 		| Readonly<{
 				outcome: 'completed'
 				settlement: Extract<
@@ -104,17 +128,34 @@ export type InvitationAuthorityResult<Transaction, Write> = InvitationAuthorityI
 		  }>
 	)
 export type InvitationAuthorityEvent = { type: 'CANCEL' | 'SHUTDOWN' }
-export type InvitationAuthorityCapability<Credentials, Transaction, Write, Role> = Readonly<{
+export type InvitationAuthorityCapability<
+	Credentials,
+	Transaction,
+	Write,
+	Role,
+	Policy = undefined
+> = Readonly<{
 	admit: (credentials: Credentials) => Leaf<InvitationAuthorityAdmission<Transaction, Write>>
-	/** One coherent authority observation in this transaction. Unproven/partial reads are unavailable. */
+	/** One coherent authority observation in this transaction. Unproven/partial reads are unavailable.
+	 * Status reads use caller-scoped evidence/current access only, with invitation: null;
+	 * they must not depend on the private offer remaining present. */
 	read: (
 		transaction: Transaction,
 		identity: InvitationAuthorityIdentity,
+		accountId: string,
+		purpose: InvitationAuthorityPurpose
+	) => Leaf<InvitationAuthorityObservation<Role, Policy>>
+	/** Pure consumer policy, evaluated separately by the shared owner after secret
+	 * verification for redemption, or after own-evidence correlation for status.
+	 * Status assesses exact evidence scope/grant, independently of an invitation or
+	 * inviter's current authority. No I/O, clocks, writes or lifecycle belong here. */
+	assess: (
+		records: InvitationAuthorityRecords<Role, Policy>,
 		accountId: string
-	) => Leaf<InvitationAuthorityObservation<Role>>
+	) => InvitationAuthorityAssessment
 	verifyCode: (code: string, digest: string) => Leaf<boolean>
 	now: () => number
 	newMembershipId: () => Leaf<string>
 	/** Stage the plan unconditionally; no reads, new policy decisions or separate commits. */
-	stage: (transaction: Transaction, plan: InvitationAuthorityPlan<Role>) => Leaf<void>
+	stage: (transaction: Transaction, plan: InvitationAuthorityPlan<Role, Policy>) => Leaf<void>
 }>

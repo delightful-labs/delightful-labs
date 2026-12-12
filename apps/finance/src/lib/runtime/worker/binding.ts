@@ -159,7 +159,8 @@ export function createFinanceWorkerBinding({
 									userId: row.userId,
 									accountId: row.accountId,
 									access: row.access,
-									canDelete: row.canDelete
+									canDelete: row.canDelete,
+									sharingBundle: row.sharingBundle
 								}))
 							)
 						)
@@ -315,16 +316,17 @@ export function createFinanceWorkerBinding({
 			db.subscribe(
 				app.accountMemberships
 					.where({ organizationId: workspaceId, userId: identityId })
-					.select('organizationId', 'userId', 'accountId', 'access'),
+					.select('organizationId', 'userId', 'accountId', 'access', 'sharingBundle'),
 				{
 					onUpdate: (rows) => {
 						if (isCurrent())
 							publish(
-								rows.map(({ organizationId, userId, accountId, access }) => ({
+								rows.map(({ organizationId, userId, accountId, access, sharingBundle }) => ({
 									organizationId,
 									userId,
 									accountId,
-									access
+									access,
+									sharingBundle
 								}))
 							)
 						else failed()

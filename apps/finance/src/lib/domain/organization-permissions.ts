@@ -1,5 +1,6 @@
 import { ACCOUNT_ACCESS } from '#lib/domain/account-access.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
+import type { AccountSharingBundle } from '../validation/accounts.js'
 import type { OrganizationMember } from '../queries.js'
 
 export function canManageBankCredentials(
@@ -53,5 +54,30 @@ export function canEditCategoriesAndTags(
 		(membership.role === ORGANIZATION_ROLE.OWNER ||
 			membership.role === ORGANIZATION_ROLE.ADMIN ||
 			membership.role === ORGANIZATION_ROLE.MEMBER)
+	)
+}
+
+/** Local eligibility only; native Jazz policies enforce the corresponding write. */
+export function canEditAccountSettings(
+	membership: OrganizationMember | null | undefined,
+	organizationId: string | null,
+	accountId: string,
+	grants: readonly {
+		accountId: string
+		access: 'read' | 'write'
+		sharingBundle?: AccountSharingBundle | null
+	}[]
+): boolean {
+	if (membership?.organizationId !== organizationId) return false
+	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
+		return true
+	return (
+		membership.role === ORGANIZATION_ROLE.MEMBER &&
+		grants.some(
+			(grant) =>
+				grant.accountId === accountId &&
+				grant.access === 'write' &&
+				grant.sharingBundle === 'collaboratorWithSettings'
+		)
 	)
 }

@@ -3,6 +3,7 @@ import { createActor, waitFor, createAsyncLogic } from 'xstate'
 import { createInvitationAuthorityMachine } from './invitation-authority.js'
 import type {
 	InvitationAuthorityAdmission,
+	InvitationAuthorityAssessment,
 	InvitationAuthorityCapability,
 	InvitationAuthorityEvent,
 	InvitationAuthorityEvidence,
@@ -50,7 +51,8 @@ afterEach(() => {
 	active.clear()
 })
 function fixture(
-	change: Partial<{ operationId: string; invitationId: string; code: string }> = {}
+	change: Partial<{ operationId: string; invitationId: string; code: string }> = {},
+	purpose: 'redeem' | 'status' = 'redeem'
 ) {
 	const transaction = { token: {} },
 		write = { token: {} }
@@ -70,7 +72,7 @@ function fixture(
 		revoked: false,
 		consumed: null
 	}
-	const records: Records = { invitation, membership: null, evidence: null }
+	const records: Records = { invitation, membership: null, evidence: null, policy: undefined }
 	const transactions = {
 		retainDetached: vi.fn<Transactions['retainDetached']>(),
 		open: vi.fn<Transactions['open']>(() => transaction),
@@ -82,13 +84,23 @@ function fixture(
 	const capability = {
 		admit: vi.fn<Capability['admit']>(() => admission),
 		read: vi.fn<Capability['read']>(() => ({ outcome: 'observed', records })),
+		assess: vi.fn<Capability['assess']>((snapshot) => ({
+			access: snapshot.membership ? 'accepted' : 'missing',
+			authority: 'allowed'
+		})),
 		verifyCode: vi.fn<Capability['verifyCode']>(async () => true),
 		now: vi.fn<Capability['now']>(() => 1000),
 		newMembershipId: vi.fn<Capability['newMembershipId']>(async () => 'new-membership'),
 		stage: vi.fn<Capability['stage']>(async () => {})
 	}
 	const actor = createActor(createInvitationAuthorityMachine(capability), {
-		input: { credentials, request }
+		input: {
+			credentials,
+			request:
+				purpose === 'status'
+					? { kind: 'status', operationId: request.operationId, invitationId: request.invitationId }
+					: request
+		}
 	})
 	active.add(actor)
 	return {
@@ -128,6 +140,7 @@ function assertCleared(f: Fixture, snapshot: Snapshot) {
 		'request',
 		'admission',
 		'records',
+		'assessment',
 		'now',
 		'plan',
 		'decision'
@@ -212,7 +225,8 @@ describe('invitation authority resource owner', () => {
 		expect(f.capability.read).toHaveBeenCalledExactlyOnceWith(
 			f.transaction,
 			{ operationId: 'operation', invitationId: 'invitation' },
-			'verified-reader'
+			'verified-reader',
+			'redeem'
 		)
 		expect(f.capability.verifyCode).toHaveBeenCalledExactlyOnceWith(
 			'synthetic-private-code',
@@ -225,7 +239,9 @@ describe('invitation authority resource owner', () => {
 			workspaceId: 'notebook',
 			membershipId: 'new-membership',
 			role: 'editor',
-			acceptedAt: 1000
+			acceptedAt: 1000,
+			membership: 'create',
+			policy: undefined
 		})
 		expect(f.transactions.open).toHaveBeenCalledOnce()
 		expect(f.transactions.commit).toHaveBeenCalledExactlyOnceWith(f.transaction)
@@ -482,6 +498,141 @@ describe('invitation authority resource owner', () => {
 		assertNoWrites(f)
 		assertCleared(f, snapshot)
 	})
+	it('adds offered scope to an existing membership without creating or replacing it', async () => {
+		const f = fixture()
+		f.observe({ membership: member })
+		f.capability.assess.mockReturnValue({ access: 'missing', authority: 'allowed' })
+		f.actor.start()
+		const snapshot = await f.done()
+		expect(snapshot.output).toMatchObject({
+			settlement: { kind: 'confirmed', decision: { outcome: 'joined', membershipId: member.id } }
+		})
+		expect(f.capability.newMembershipId).not.toHaveBeenCalled()
+		expect(f.capability.stage).toHaveBeenCalledExactlyOnceWith(f.transaction, {
+			operationId: 'operation',
+			invitationId: 'invitation',
+			accountId: 'verified-reader',
+			workspaceId: 'notebook',
+			membershipId: member.id,
+			role: 'editor',
+			acceptedAt: 1000,
+			membership: 'existing',
+			policy: undefined
+		})
+		expect(f.transactions.commit).toHaveBeenCalledOnce()
+		assertCleared(f, snapshot)
+	})
+	it.each(['denied', 'unavailable'] satisfies InvitationAuthorityAssessment['authority'][])(
+		'refuses a new grant with %s authority even for an existing member',
+		async (authority) => {
+			const f = fixture()
+			f.observe({ membership: member })
+			f.capability.assess.mockReturnValue({ access: 'missing', authority })
+			f.actor.start()
+			const snapshot = await f.done()
+			expect(snapshot.output).toMatchObject(
+				authority === 'denied'
+					? {
+							outcome: 'completed',
+							settlement: { kind: 'confirmed', decision: { outcome: 'denied' } }
+						}
+					: { outcome: 'failed', settlement: { kind: 'notStarted' } }
+			)
+			expect(f.capability.newMembershipId).not.toHaveBeenCalled()
+			expect(f.transactions.rollback).toHaveBeenCalledOnce()
+			assertNoWrites(f)
+			assertCleared(f, snapshot)
+		}
+	)
+	it.each(['denied', 'unavailable'] satisfies InvitationAuthorityAssessment['authority'][])(
+		"preserves accepted scope independently of the inviter's %s authority",
+		async (authority) => {
+			const f = fixture()
+			f.observe({
+				membership: member,
+				invitation: { ...f.invitation, revoked: true, expiresAt: 0 }
+			})
+			f.capability.assess.mockReturnValue({ access: 'accepted', authority })
+			f.actor.start()
+			const snapshot = await f.done()
+			expect(snapshot.output).toMatchObject({
+				settlement: {
+					kind: 'confirmed',
+					decision: { outcome: 'alreadyMember', membershipId: member.id }
+				}
+			})
+			expect(f.capability.now).not.toHaveBeenCalled()
+			assertNoWrites(f)
+			assertCleared(f, snapshot)
+		}
+	)
+	it('does not replay old operation evidence when its scoped grant is gone but membership remains', async () => {
+		const f = fixture()
+		f.observe({ membership: member, evidence: evidence() })
+		f.capability.assess.mockReturnValue({ access: 'missing', authority: 'allowed' })
+		f.actor.start()
+		const snapshot = await f.done()
+		expect(snapshot.output).toMatchObject({
+			settlement: { kind: 'confirmed', decision: { outcome: 'denied' } }
+		})
+		expect(f.capability.newMembershipId).not.toHaveBeenCalled()
+		assertNoWrites(f)
+		assertCleared(f, snapshot)
+	})
+	it('fails closed on policy exceptions without retaining a secret or granting access', async () => {
+		const f = fixture()
+		f.capability.assess.mockImplementation(() => {
+			throw new Error(f.request.code)
+		})
+		f.actor.start()
+		const snapshot = await f.done()
+		expect(snapshot.output).toMatchObject({ outcome: 'failed', settlement: { kind: 'notStarted' } })
+		expect(f.transactions.rollback).toHaveBeenCalledOnce()
+		assertNoWrites(f)
+		assertCleared(f, snapshot)
+	})
+	it('refuses an accepted-access assessment without a matching membership', async () => {
+		const f = fixture()
+		f.capability.assess.mockReturnValue({ access: 'accepted', authority: 'allowed' })
+		f.actor.start()
+		const snapshot = await f.done()
+		expect(snapshot.output).toMatchObject({ outcome: 'failed', settlement: { kind: 'notStarted' } })
+		assertNoWrites(f)
+		assertCleared(f, snapshot)
+	})
+	it.each(interruptions)(
+		'drains assessment after $type before rolling back',
+		async ({ type, outcome }) => {
+			const f = fixture()
+			type AssessmentResult =
+				| { outcome: 'succeeded'; value: InvitationAuthorityAssessment }
+				| { outcome: 'failed' }
+			const pending = Promise.withResolvers<AssessmentResult>()
+			const logic = createInvitationAuthorityMachine(f.capability).provide({
+				actors: {
+					assess: createAsyncLogic<AssessmentResult, { records: Records; accountId: string }>({
+						run: () => pending.promise
+					})
+				}
+			})
+			const actor = createActor(logic, {
+				input: { credentials: f.credentials, request: f.request }
+			})
+			active.add(actor)
+			actor.start()
+			await waitFor(actor, (s) => s.matches({ running: { work: 'assessingAuthority' } }), {
+				timeout: 1000
+			})
+			actor.send({ type })
+			expect(f.transactions.rollback).not.toHaveBeenCalled()
+			pending.resolve({ outcome: 'succeeded', value: { access: 'missing', authority: 'allowed' } })
+			const snapshot = await waitFor(actor, (s) => s.status === 'done', { timeout: 1000 })
+			expect(snapshot.output).toMatchObject({ outcome, settlement: { kind: 'notStarted' } })
+			expect(f.transactions.rollback).toHaveBeenCalledOnce()
+			assertNoWrites(f)
+			assertCleared(f, snapshot)
+		}
+	)
 	it.each(['revoked', 'expired', 'used'] satisfies ('revoked' | 'expired' | 'used')[])(
 		'refuses a nonmember when the invitation is %s',
 		async (outcome) => {
@@ -841,4 +992,181 @@ it('retains invitation custody when the owner crashes after acquisition', async 
 	if (!receipt) throw new Error('Missing custody')
 	expect(await receipt.acquisition).toBe(f.transaction)
 	expect(f.transactions.rollback).not.toHaveBeenCalled()
+})
+
+describe('code-free authority status in the shared resource owner', () => {
+	function statusFixture(patch: Partial<Records> = {}) {
+		const f = fixture({}, 'status')
+		f.observe({ invitation: null, membership: member, evidence: evidence(), ...patch })
+		return f
+	}
+	function noMutation(f: Fixture) {
+		expect(f.capability.verifyCode).not.toHaveBeenCalled()
+		expect(f.capability.now).not.toHaveBeenCalled()
+		expect(f.capability.newMembershipId).not.toHaveBeenCalled()
+		expect(f.capability.stage).not.toHaveBeenCalled()
+		expect(f.transactions.commit).not.toHaveBeenCalled()
+		expect(f.transactions.confirm).not.toHaveBeenCalled()
+	}
+	it('returns only own exact accepted access without a code or private offer', async () => {
+		const f = statusFixture()
+		expect(f.actor.getSnapshot().context.request).toBeUndefined()
+		f.actor.start()
+		const result = await f.done()
+		expect(result.output).toEqual({
+			operationId: 'operation',
+			invitationId: 'invitation',
+			outcome: 'reconciled',
+			settlement: { kind: 'notStarted' },
+			status: { outcome: 'accepted', workspaceId: 'notebook', membershipId: member.id }
+		})
+		expect(f.capability.read).toHaveBeenCalledExactlyOnceWith(
+			f.transaction,
+			{ operationId: 'operation', invitationId: 'invitation' },
+			'verified-reader',
+			'status'
+		)
+		expect(f.transactions.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
+		noMutation(f)
+		assertCleared(f, result)
+	})
+	it('leaves absent evidence unresolved even with other current access', async () => {
+		const f = statusFixture({ evidence: null })
+		f.actor.start()
+		const result = await f.done()
+		expect(result.output).toMatchObject({
+			outcome: 'reconciled',
+			status: { outcome: 'unresolved' }
+		})
+		expect(JSON.stringify(result.output)).not.toContain('notebook')
+		expect(f.capability.assess).not.toHaveBeenCalled()
+		noMutation(f)
+	})
+	it.each([{ membership: null }, { membership: { ...member, id: 'replacement-membership' } }])(
+		'reports ended access after membership removal/replacement: %j',
+		async (patch) => {
+			const f = statusFixture(patch)
+			f.actor.start()
+			expect((await f.done()).output).toMatchObject({
+				outcome: 'reconciled',
+				status: { outcome: 'accessEnded' }
+			})
+			noMutation(f)
+		}
+	)
+	it('reports ended access when the exact scoped grant is missing, without checking inviter authority', async () => {
+		const f = statusFixture()
+		f.capability.assess.mockReturnValue({ access: 'missing', authority: 'unavailable' })
+		f.actor.start()
+		expect((await f.done()).output).toMatchObject({
+			outcome: 'reconciled',
+			status: { outcome: 'accessEnded' }
+		})
+		noMutation(f)
+	})
+	it.each([
+		{ accountId: 'other' },
+		{ operationId: 'other' },
+		{ invitationId: 'other' },
+		{ workspaceId: '' },
+		{ membershipId: '' }
+	])('refuses miscorrelated evidence before assessment: %j', async (patch) => {
+		const f = statusFixture({ evidence: evidence(patch) })
+		f.actor.start()
+		expect((await f.done()).output).toMatchObject({
+			outcome: 'failed',
+			settlement: { kind: 'notStarted' }
+		})
+		expect(f.capability.assess).not.toHaveBeenCalled()
+		noMutation(f)
+	})
+	it('refuses a status projection carrying a private invitation', async () => {
+		const f = statusFixture()
+		f.observe({ evidence: evidence(), membership: member })
+		f.actor.start()
+		expect((await f.done()).output).toMatchObject({ outcome: 'failed' })
+		noMutation(f)
+	})
+	it.each(interruptions)(
+		'drains status read on $type and suppresses its projection',
+		async (interruption) => {
+			const f = statusFixture()
+			const gate = Promise.withResolvers<InvitationAuthorityObservation<Role>>()
+			f.capability.read.mockReturnValue(gate.promise)
+			f.actor.start()
+			await f.at('reading')
+			f.actor.send({ type: interruption.type })
+			expect(f.transactions.rollback).not.toHaveBeenCalled()
+			gate.resolve({
+				outcome: 'observed',
+				records: { ...f.records, invitation: null, evidence: evidence(), membership: member }
+			})
+			const result = await f.done()
+			expect(result.output).toEqual({
+				operationId: 'operation',
+				invitationId: 'invitation',
+				outcome: interruption.outcome,
+				settlement: { kind: 'notStarted' }
+			})
+			expect(f.transactions.rollback).toHaveBeenCalledOnce()
+			noMutation(f)
+			assertCleared(f, result)
+		}
+	)
+	it.each(['unauthenticated', 'unavailable'] satisfies ('unauthenticated' | 'unavailable')[])(
+		'requires fresh authenticated admission: %s',
+		async (outcome) => {
+			const f = statusFixture()
+			f.capability.admit.mockReturnValue({ outcome })
+			f.actor.start()
+			expect((await f.done()).output).toMatchObject({ outcome, settlement: { kind: 'notStarted' } })
+			expect(f.transactions.open).not.toHaveBeenCalled()
+			noMutation(f)
+		}
+	)
+	it('refuses unavailable observations without reporting ended access', async () => {
+		const f = statusFixture()
+		f.capability.read.mockReturnValue({ outcome: 'unavailable' })
+		f.actor.start()
+		expect((await f.done()).output).toMatchObject({
+			outcome: 'failed',
+			settlement: { kind: 'notStarted' }
+		})
+		expect(f.capability.assess).not.toHaveBeenCalled()
+		noMutation(f)
+	})
+	it('sanitizes policy failure and releases the read transaction', async () => {
+		const f = statusFixture()
+		f.capability.assess.mockImplementation(() => {
+			throw new Error('synthetic-private-error')
+		})
+		f.actor.start()
+		const result = await f.done()
+		expect(result.output).toMatchObject({ outcome: 'failed', settlement: { kind: 'notStarted' } })
+		expect(JSON.stringify(result.output)).not.toContain('synthetic-private-error')
+		expect(f.transactions.rollback).toHaveBeenCalledOnce()
+		noMutation(f)
+	})
+	it.each([{ operationId: '' }, { invitationId: ' ' }])(
+		'rejects an empty status identity: %j',
+		async (change) => {
+			const f = fixture(change, 'status')
+			f.actor.start()
+			expect((await f.done()).output).toMatchObject({ outcome: 'invalidRequest' })
+			expect(f.capability.admit).not.toHaveBeenCalled()
+			noMutation(f)
+		}
+	)
+	it('retains unresolved cleanup instead of publishing accepted access', async () => {
+		const f = statusFixture()
+		f.transactions.rollback.mockResolvedValue(false)
+		f.actor.start()
+		const result = await f.done()
+		expect(result.output).toMatchObject({
+			outcome: 'failed',
+			settlement: { kind: 'unknown', retained: { transaction: f.transaction, write: undefined } }
+		})
+		expect(result.output).not.toHaveProperty('status')
+		noMutation(f)
+	})
 })

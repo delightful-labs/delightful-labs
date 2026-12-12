@@ -155,7 +155,8 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		userId: identityId,
 		accountId: g.expenseAccount,
 		access: 'write',
-		canDelete: true
+		canDelete: true,
+		sharingBundle: 'collaboratorWithSettings'
 	})
 	tx.insert(
 		app.categories,
@@ -436,6 +437,19 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 2 })
 			expect(payload.coverage.recordTypes).toContain('sourceDocuments')
 			expect(financeBackupProfile.validate(payload)).toBe(true)
+			expect(
+				payload.references.find((row) => row.type === 'accountMemberships')?.fields.sharingBundle
+			).toEqual({ kind: 'text', value: 'collaboratorWithSettings' })
+			const legacy = {
+				...payload,
+				references: payload.references.map((row) => {
+					if (row.type !== 'accountMemberships') return row
+					const { sharingBundle: _bundle, ...fields } = row.fields
+					return { ...row, fields }
+				})
+			}
+			expect(financeBackupProfile.validate(legacy)).toBe(true)
+
 			expect(new Set([...payload.records, ...payload.references].map((row) => row.type)).size).toBe(
 				19
 			)

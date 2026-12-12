@@ -1,0 +1,287 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+import type { Jazz } from 'jazz-tools/backend'
+import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
+import { createJazzInvitationAuthority } from 'delightful-local-first/backend/jazz/invitation-authority'
+import { createInvitationAuthorityMachine } from 'delightful-local-first/workspace/invitations/authority-workflow'
+import type {
+	DetachedTransaction,
+	InvitationAuthorityCapability
+} from 'delightful-local-first/workspace/invitations/authority-contracts'
+import { app } from './jazz/jazz.generated.js'
+
+type Tx = Transaction<'serializable'>
+type Credentials = Pick<Request, 'url' | 'method' | 'headers'>
+type Grant = Readonly<{
+	id: string
+	libraryId: string
+	documentId: string
+	accountId: string
+	membershipId: string
+}>
+type Facts = Readonly<{
+	library: Readonly<{ id: string; ownerId: string }> | null
+	document: Readonly<{ id: string; libraryId: string }> | null
+	documentId: string
+	inviterId: string | null
+	grant: Grant | null
+	evidenceGrantId: string | null
+}>
+type Capability = InvitationAuthorityCapability<
+	Credentials,
+	Tx,
+	SerializableWriteHandle,
+	'collaborator',
+	Facts
+>
+
+export function clipperSharingOwner(capability: Capability) {
+	return createInvitationAuthorityMachine<
+		Credentials,
+		Tx,
+		SerializableWriteHandle,
+		'collaborator',
+		Facts
+	>(capability)
+}
+
+export const codeDigest = (code: string) => createHash('sha256').update(code).digest('hex')
+
+/** Native effect/policy binding only. The imported Local First owner sequences
+ * admission, snapshot/assessment, staging, commit, confirmation and cancellation. */
+export function clipperSharingAuthority(
+	jazz: Jazz,
+	retain: (
+		accountId: string,
+		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
+	) => void
+) {
+	const native = createJazzInvitationAuthority(jazz, retain)
+	const capability: Capability = {
+		admit: native.admit,
+		read: async (tx, identity, accountId, purpose) => {
+			if (purpose === 'status') {
+				const proofs = await tx.all(
+					app.sharingRedemptions.where({
+						operationId: identity.operationId,
+						invitationId: identity.invitationId,
+						accountId
+					})
+				)
+				if (proofs.length > 1) return { outcome: 'unavailable' }
+				const proof = proofs[0]
+				if (!proof)
+					return {
+						outcome: 'observed',
+						records: {
+							invitation: null,
+							membership: null,
+							evidence: null,
+							policy: {
+								library: null,
+								document: null,
+								documentId: '',
+								inviterId: null,
+								grant: null,
+								evidenceGrantId: null
+							}
+						}
+					}
+				const [library, document, members, grants] = await Promise.all([
+					tx.one(app.libraries.where({ id: proof.libraryId })),
+					tx.one(app.libraryDocuments.where({ id: proof.documentId })),
+					tx.all(app.sharingMembers.where({ libraryId: proof.libraryId, accountId })),
+					tx.all(
+						app.sharingGrants.where({
+							libraryId: proof.libraryId,
+							documentId: proof.documentId,
+							accountId
+						})
+					)
+				])
+				if (members.length > 1 || grants.length > 1) return { outcome: 'unavailable' }
+				const member = members[0],
+					grant = grants[0]
+				return {
+					outcome: 'observed',
+					records: {
+						invitation: null,
+						membership: member
+							? { id: member.id, workspaceId: member.libraryId, accountId: member.accountId }
+							: null,
+						evidence: {
+							operationId: proof.operationId,
+							invitationId: proof.invitationId,
+							workspaceId: proof.libraryId,
+							accountId: proof.accountId,
+							membershipId: proof.membershipId
+						},
+						policy: {
+							library: library ? { id: library.id, ownerId: library.ownerId } : null,
+							document: document ? { id: document.id, libraryId: document.libraryId } : null,
+							documentId: proof.documentId,
+							inviterId: null,
+							grant: grant
+								? {
+										id: grant.id,
+										libraryId: grant.libraryId,
+										documentId: grant.documentId,
+										accountId: grant.accountId,
+										membershipId: grant.membershipId
+									}
+								: null,
+							evidenceGrantId: proof.grantId
+						}
+					}
+				}
+			}
+			const [offer, evidence] = await Promise.all([
+				tx.one(app.sharingOffers.where({ id: identity.invitationId })),
+				tx.all(app.sharingRedemptions.where({ operationId: identity.operationId, accountId }))
+			])
+			if (!offer || evidence.length > 1) return { outcome: 'unavailable' }
+			const [library, document, members, grants] = await Promise.all([
+				tx.one(app.libraries.where({ id: offer.libraryId })),
+				tx.one(app.libraryDocuments.where({ id: offer.documentId })),
+				tx.all(app.sharingMembers.where({ libraryId: offer.libraryId, accountId })),
+				tx.all(
+					app.sharingGrants.where({
+						libraryId: offer.libraryId,
+						documentId: offer.documentId,
+						accountId
+					})
+				)
+			])
+			if (members.length > 1 || grants.length > 1) return { outcome: 'unavailable' }
+			const member = members[0],
+				proof = evidence[0],
+				grant = grants[0]
+			const allConsumed =
+				offer.consumedAccountId !== null &&
+				offer.consumedOperationId !== null &&
+				offer.consumedMembershipId !== null
+			const noneConsumed =
+				offer.consumedAccountId === null &&
+				offer.consumedOperationId === null &&
+				offer.consumedMembershipId === null
+			if (!allConsumed && !noneConsumed) return { outcome: 'unavailable' }
+			return {
+				outcome: 'observed',
+				records: {
+					invitation: {
+						id: offer.id,
+						workspaceId: offer.libraryId,
+						role: offer.role,
+						codeDigest: offer.codeDigest,
+						expiresAt: offer.expiresAt,
+						revoked: offer.revoked,
+						consumed:
+							offer.consumedAccountId !== null &&
+							offer.consumedOperationId !== null &&
+							offer.consumedMembershipId !== null
+								? {
+										accountId: offer.consumedAccountId,
+										operationId: offer.consumedOperationId,
+										membershipId: offer.consumedMembershipId
+									}
+								: null
+					},
+					membership: member
+						? { id: member.id, workspaceId: member.libraryId, accountId: member.accountId }
+						: null,
+					evidence: proof
+						? {
+								operationId: proof.operationId,
+								invitationId: proof.invitationId,
+								workspaceId: proof.libraryId,
+								accountId: proof.accountId,
+								membershipId: proof.membershipId
+							}
+						: null,
+					policy: {
+						library: library ? { id: library.id, ownerId: library.ownerId } : null,
+						document: document ? { id: document.id, libraryId: document.libraryId } : null,
+						documentId: offer.documentId,
+						inviterId: offer.inviterId,
+						grant: grant
+							? {
+									id: grant.id,
+									libraryId: grant.libraryId,
+									documentId: grant.documentId,
+									accountId: grant.accountId,
+									membershipId: grant.membershipId
+								}
+							: null,
+						evidenceGrantId: proof?.grantId ?? null
+					}
+				}
+			}
+		},
+		assess: (records, accountId) => {
+			const facts = records.policy,
+				offer = records.invitation
+			const workspaceId = offer?.workspaceId ?? records.evidence?.workspaceId
+			const scopeMatches =
+				workspaceId !== undefined &&
+				facts.library?.id === workspaceId &&
+				facts.document?.id === facts.documentId &&
+				facts.document.libraryId === workspaceId
+			const grant = facts.grant
+			const accepted =
+				scopeMatches &&
+				!!grant &&
+				grant.libraryId === workspaceId &&
+				grant.documentId === facts.documentId &&
+				grant.accountId === accountId &&
+				grant.membershipId === records.membership?.id &&
+				(!records.evidence || grant.id === facts.evidenceGrantId)
+			return {
+				access: accepted ? 'accepted' : 'missing',
+				authority:
+					scopeMatches && facts.inviterId !== null && facts.library?.ownerId === facts.inviterId
+						? 'allowed'
+						: 'denied'
+			}
+		},
+		verifyCode: (code, digest) => {
+			const expected = Buffer.from(digest, 'hex'),
+				actual = Buffer.from(codeDigest(code), 'hex')
+			return expected.length === actual.length && timingSafeEqual(expected, actual)
+		},
+		now: () => Date.now(),
+		newMembershipId: () => crypto.randomUUID(),
+		stage: (tx, plan) => {
+			// Execute the membership choice already selected by the shared owner.
+			if (plan.membership === 'create')
+				tx.insert(
+					app.sharingMembers,
+					{
+						libraryId: plan.workspaceId,
+						accountId: plan.accountId
+					},
+					{ id: plan.membershipId }
+				)
+			const grant = tx.insert(app.sharingGrants, {
+				libraryId: plan.workspaceId,
+				documentId: plan.policy.documentId,
+				accountId: plan.accountId,
+				membershipId: plan.membershipId
+			})
+			tx.update(app.sharingOffers, plan.invitationId, {
+				consumedAccountId: plan.accountId,
+				consumedOperationId: plan.operationId,
+				consumedMembershipId: plan.membershipId
+			})
+			tx.insert(app.sharingRedemptions, {
+				libraryId: plan.workspaceId,
+				documentId: plan.policy.documentId,
+				invitationId: plan.invitationId,
+				operationId: plan.operationId,
+				accountId: plan.accountId,
+				membershipId: plan.membershipId,
+				grantId: grant.id,
+				acceptedAt: plan.acceptedAt
+			})
+		}
+	}
+	return { capability, machine: clipperSharingOwner(capability) }
+}

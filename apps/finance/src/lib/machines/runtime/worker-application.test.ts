@@ -2677,7 +2677,13 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.archiveWrite).not.toHaveBeenCalled()
 			last(f.memberships).publish({ ...owner, role: 'member', accountAccessMode: 'selected' })
 			last(f.grants).publish([
-				{ organizationId: b, userId, accountId: row('Wallet').id, access: 'write' }
+				{
+					organizationId: b,
+					userId,
+					accountId: row('Wallet').id,
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings'
+				}
 			])
 			f.actor.send({
 				type: 'ARCHIVE_ACCOUNT',
@@ -2688,6 +2694,23 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.archiveWrite).not.toHaveBeenCalled()
 			last(f.grants).publish([
 				{ organizationId: a, userId, accountId: row('Wallet').id, access: 'write' }
+			])
+			expect(f.view().accounts[0]?.archiveAction).toBe('unavailable')
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: f.view().sessionRevision,
+				accountId: row('Wallet').id,
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
+			})
+			expect(f.archiveWrite).not.toHaveBeenCalled()
+			last(f.grants).publish([
+				{
+					organizationId: a,
+					userId,
+					accountId: row('Wallet').id,
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings'
+				}
 			])
 			expect(f.view().accounts[0]?.archiveAction).toBe('available')
 			f.actor.send({

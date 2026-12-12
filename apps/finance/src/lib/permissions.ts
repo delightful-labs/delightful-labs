@@ -93,6 +93,21 @@ const canWriteAccount = (organizationId: s.Uuid, accountId: s.Uuid) =>
 		)
 	)
 
+const canEditAccountSettings = (organizationId: s.Uuid, accountId: s.Uuid) =>
+	anyOf(
+		isAdmin(organizationId),
+		allOf(
+			isOrganizationMemberWithRole(organizationId, 'member'),
+			exists.accountMemberships({
+				organizationId,
+				accountId,
+				userId: session.user,
+				access: 'write',
+				sharingBundle: 'collaboratorWithSettings'
+			})
+		)
+	)
+
 const canReadWorkspaceOrRestore = (organizationId: s.Uuid) =>
 	anyOf(isOrganizationMember(organizationId), ownsIncompleteRestore(organizationId))
 
@@ -436,7 +451,7 @@ export const permissions = definePermissions({
 				allOf(isAdmin(account.organizationId), { archivedAt: null }),
 				ownsIncompleteRestore(account.organizationId)
 			),
-		update: (account) => canWriteAccount(account.organizationId, account.id),
+		update: (account) => canEditAccountSettings(account.organizationId, account.id),
 		delete: false
 	},
 	batchTemplates: {

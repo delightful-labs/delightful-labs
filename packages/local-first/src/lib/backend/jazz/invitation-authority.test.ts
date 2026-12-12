@@ -34,7 +34,7 @@ afterAll(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 function adapter() {
-	const verify = vi.fn<Jazz['forReqUser']>().mockResolvedValue(db)
+	const verify = vi.fn<Jazz['withAttribution']>().mockResolvedValue(db)
 	const retain =
 		vi.fn<
 			(
@@ -48,7 +48,7 @@ function adapter() {
 	return {
 		verify,
 		retain,
-		authority: createJazzInvitationAuthority({ forReqUser: verify }, retain)
+		authority: createJazzInvitationAuthority({ withAttribution: verify }, retain)
 	}
 }
 function request() {
@@ -266,6 +266,7 @@ describe('native transaction custody handoff', () => {
 					await read.promise
 					return { outcome: 'unavailable' }
 				},
+				assess: () => ({ access: 'missing', authority: 'denied' }),
 				verifyCode: () => true,
 				now: () => 1000,
 				newMembershipId: () => 'member',

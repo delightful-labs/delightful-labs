@@ -15,19 +15,20 @@ below remains a record of existing behavior and does not qualify sharing. The
 control scope. Follow the shared state/resource rules; model app decisions in
 statecharts without reimplementing native Jazz transactions, permissions or keys.
 
-1. **Qualify beta.9 as a candidate.** Compare supported published APIs and the
-   existing beta.7 worker/extension patch, preserve data/identity and qualify offline
-   persistence, multi-tab writes and Vercel handover. Manifests remain beta.7 until
-   an actual upgrade; old alpha evidence is historical.
-2. **Review the fixed action/scope matrix.** Define initial bundles, account grants,
-   explicit delete/catalog/settings powers, entry catalog visibility, accepted
-   ownership and migration. Owner-initiated account invitations/revocation are the
-   first sharing increment. Broader workspace sharing UI, editable live bundles,
-   individual capability grants and collaborator delegation are later increments.
-3. **Resolve the encryption decision before encryption-dependent schema work.**
-   If E2EE is selected, evaluate native spaces/membership/delivery/rotation and
-   key-pending/device recovery against selected-account privacy and Finance queries.
-   Do not require encryption or alter provider-secret handling by implication.
+1. **Use the qualified beta.9 baseline.** The coordinated upgrade and hosted CI
+   qualification are complete; the SDK upgrade record owns evidence and remaining
+   production release limits. Invitation-specific native qualification remains
+   separate; old alpha evidence is historical.
+2. **Implement the approved action/scope matrix (D34–43).** Collaborators may
+   view/add/edit/delete transactions, create/rename/delete categories and tags,
+   and use the full catalog of each granted account. Account-settings access is
+   off by default, with explicit owner opt-in through a predefined bundle variant.
+   Offers/revocation remain owner-controlled. There is no read-only sharing tier
+   or existing read-only access to migrate. Broader workspace sharing UI, editable
+   bundles, individual grants and delegation remain later increments.
+3. **Keep the current encryption model for this release (D35).** Shared financial
+   record E2EE is future scope with separate native space/key/query qualification.
+   Preserve selected-account authorization and existing provider-secret protection.
 4. **Prove the supported authority mapping.** Verify login identity at the backend;
    use attributed backend authority only with explicit server authorization. Within
    one native serializable transaction read/check the offer, current authority,
@@ -46,8 +47,9 @@ statecharts without reimplementing native Jazz transactions, permissions or keys
    and app-owned. Align constitution/MVP, backups/restore, creator provenance,
    membership/grants, related-record reads, catalog scope and all mutation paths.
    Fix account-settings versus transaction-edit permission coupling. No reset or
-   automatic elevation of legacy viewers/read grants is permitted; resolve their
-   mapping before enabling sharing. Preserve bank credential isolation.
+   automatic access elevation is permitted. D43 confirms no existing read-only
+   access needs migration; remove obsolete viewer/read options without inventing
+   a legacy migration requirement. Preserve bank credential isolation.
 7. **Apply the cross-app structure gate before delivery.** Update the shared
    [responsibility map](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
    with exact public owners, Finance/Clipper bindings, removed duplicate code and
@@ -60,8 +62,10 @@ statecharts without reimplementing native Jazz transactions, permissions or keys
    cannot satisfy the gate, and adaptation must not require another workflow.
 8. **Deliver and qualify the vertical slice.** Owner offers an account, recipient
    signs in/reviews/accepts, full authorized history appears, collaboration works,
-   owner revokes or recipient leaves. Exact bundles, delivery/expiry/recipient
-   verification and user-facing wording need their own reviewed decisions. Qualify
+   owner revokes or recipient leaves. Use the approved bundles and a copied,
+   externally shared single-use link: the first signed-in holder explicitly
+   accepting wins, within seven days of authority-confirmed issuance (D40–42).
+   Product decisions are resolved; user-facing wording retains its review gate. Qualify
    the [sharing acceptance matrix](quickstart.md#sharing-qualification-target)
    including the mandatory Clipper-shaped binding of the same public workflow.
 
@@ -71,6 +75,37 @@ write rejection; it does not imply remote erasure. Unknown administration outcom
 retain their operation identity and require authenticated reconciliation, not
 blind replay. Implementation and dependent tests remain separate from this spec
 amendment; no sharing workflow or SDK upgrade is claimed as delivered.
+
+## Account-settings permission separation (December 12)
+
+The first Finance policy increment separates settings from transaction entry.
+Add an optional native `sharingBundle` value on account grants with the fixed
+`collaborator` and `collaboratorWithSettings` variants. Missing/null is settings
+off, preserving stored rows without a backfill or elevation. Existing owner/admin
+compatibility access remains until the accepted-ownership alignment; a member
+needs an explicit matching write grant with the settings-enabled bundle.
+Transaction-write predicates remain independent. Native account updates enforce
+this rule; client advice does not authorize the write.
+
+Keep the existing archive presentation/operation owners and their current
+admission → persist → settle/drain states. Replace only their eligibility facts
+with the settings predicate, including observed loss during an issued write.
+Forward the bundle in existing worker observations/DTOs and preserve it in the
+backup allowlist; old archives without it remain readable. No new editor,
+settings role-management UI, invitation endpoint or live data migration is added
+by this increment.
+
+Native qualification passes default denial, explicit opt-in, wrong-account denial,
+self-escalation refusal, membership loss, malformed read-grant denial and existing
+owner/admin compatibility. Archive/worker-owner tests qualify observed opt-in and
+withdrawal while an issued write drains. Backups retain the bundle as inert access
+reference metadata, and archives missing it still validate. All 1,938 Finance
+unit/native cases pass. Source/service-worker and test types plus native generated
+artifact/migration-graph checks pass. All 69 native browser-worker checks pass
+across Chromium, Firefox and WebKit. Changed files pass formatting; the full
+Finance formatter still flags four untouched tracked files (also failing at HEAD)
+and three ignored/generated Inlang files. This is not qualification of a live
+user-store migration or completed sharing delivery.
 
 ## URL and presentation
 

@@ -1,9 +1,123 @@
 # Invitation authority: admission and native transaction boundary
 
-> Current status: client (33), adapter (18), owner (71), and native permission (15) tests pass.
+## Beta.9 request-attribution continuation (December 12)
+
+Use the public `Jazz.withAttribution(request)` entry for the existing shared
+server adapter. `forReqUser` enforces the recipient's client policies and cannot
+read private offers. `withAttribution` verifies the request, retains backend
+authority and exposes the verified account through its scoped auth state. Do not
+opt device accounts into this boundary by default: Finance acceptance requires a
+login identity. The application owns authentication and the backend's lifetime;
+the adapter creates no session and closes no host-owned database.
+
+The existing resource owner retains the sequence: validate request → admit →
+acquire serializable transaction → read coherent offer/policy facts → verify code
+and decide eligibility → stage the selected batch → commit → authority wait.
+Cancellation before commit drains the selected leaf then rolls back; an issued
+commit retains its actual confirmed or unknown settlement and native custody.
+Attribution is provenance, not grant authorization. Consumer policy must be
+explicitly checked by the shared owner before staging, including current inviter
+authority and acceptance of additional scope by an existing member. No endpoint
+uses this adapter until that complete decision boundary is qualified.
+
+First qualify the corrected adapter using the published `startTestJazz` harness
+and its real authenticated bearer entry: deny private reads for `forReqUser`,
+prove the same request's attributed transaction reads the private record, confirm
+the write's native author, reject missing/invalid/unprovisioned callers and keep
+independent request identities separate. These are native boundary checks, not
+the Finance/Clipper cross-app acceptance gate or production sharing qualification.
+The schema/matrix and encryption decisions remain separate from this adapter.
+
+The alpha-era implementation and evidence below are historical. Their old method
+names and exclusive transaction wording do not define the beta.9 implementation.
+
+The corrected admission boundary passes 152 focused cases across client, owner,
+adapter, private-policy and native request tests, including six new native cases.
+The SDK test authenticator owns its opaque bearer registry; authentication is not
+stubbed at the adapter. The attributed transaction reads the private offer while
+`forReqUser` cannot, native edit provenance names each verified caller, missing/
+invalid/unprovisioned callers are refused, and private changes roll back. This
+does not qualify an external identity provider's token cryptography.
+
+### Scoped-offer owner extension
+
+Extend the existing authority contract with generic, consumer-typed policy facts
+on its coherent observation and selected plan. They contain native resource scope,
+accepted-grant identities and current inviter/authority evidence; Local First
+defines no financial account, document, role matrix or mirrored permission cache.
+An app's pure assessment returns two independent facts: whether the exact offered
+access is currently accepted and whether a new grant is authorized, denied or
+unavailable. The read leaf only acquires/projects the transaction snapshot; the
+shared owner's assessment state invokes the pure consumer policy separately.
+
+The owner sequence becomes read/correlate → verify code → assess offered access
+and authority → reconcile existing operation evidence → inspect accepted access →
+validate pending offer/revocation/expiry/consumption → admit a new grant → stage.
+Existing accepted access and exact operation evidence do not depend on the
+inviter's current authority. Evidence whose membership or scoped grant was removed
+must not regrant access. An existing membership without the offered scope continues
+through new-grant admission, retaining its ID and unrelated access. The selected
+plan explicitly identifies `create` versus `existing` membership; native staging
+inserts only the selected membership/grant/consumption/evidence batch, with no
+eligibility reads or role replacement hidden in that leaf.
+
+Acquisition, interruption priority, custody, rollback and authority confirmation
+continue to use the existing owner. No second session/transaction/reconciliation
+chart is introduced. Qualify new-member and existing-member acceptance, current
+access despite lost inviter authority, stale evidence after grant loss, denied/
+unavailable authority and interruption during assessment before app adoption.
+
+Before code-free recovery, the extended owner passed 162 focused cases and all 1,394 Local First unit/native
+cases. A fixture composed from Clipper's actual native library/document tables
+passes eight additional scenarios, including additional scope for an existing
+member, grant removal/replay refusal, single-use conflicts, membership phantoms
+and cross-library parent denial. Public consumers and existing Finance/Clipper
+worker checks pass. The [cross-app inventory](../../../../../../specs/003-shared-workspaces/implementation-inventory.md#invitation-authority-continuation-december-12)
+records exact imports, evidence and remaining delivery gates. Finance's shipping
+binding and HTTP endpoint remain unimplemented. The recovery increment below
+adds code-free status to this same owner and qualifies its native fixture binding;
+the earlier replay checks alone did not provide it.
+
+> Historical alpha review: client (33), adapter (18), owner (71), and native permission (15) tests passed.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates
 > below record the sequence of implementation and qualification.
+
+## Code-free recovery (December 12)
+
+The existing authority owner now accepts an explicit `status` request containing
+only operation/invitation identity and fresh request credentials. The host still
+owns one ready backend session; the same owner admits the verified caller, opens
+one serializable read snapshot and drains/rolls back it before returning. No code,
+secret verification, clock, ID generation, staging, commit or grant replay belongs
+to this branch. The consumer's snapshot leaf receives the request purpose so its
+status query can read only caller-scoped non-secret evidence and related current
+membership/grant facts, without loading a private invitation or digest.
+
+States after the shared read are `correlatingStatus` → the existing pure policy
+assessment → `checkingStatusAccess` → the existing rollback/finish path. Validate
+evidence against verified account, operation and invitation IDs before assessment.
+Only exact recorded membership and scope/grant acceptance can return `accepted`
+with workspace/membership IDs. Valid own evidence with ended access returns
+`accessEnded`, without restoring access. No evidence returns `unresolved`, equally
+for unknown IDs, another caller's evidence or pending/consumed/revoked offers; it
+is not proof that a write never happened or authorization to retry. Malformed,
+partial or unavailable observations return a sanitized failure, not a status.
+
+The server-only result adds a bounded `reconciled` projection only after cleanup;
+its `notStarted` settlement means this request issued no write, not that the
+original acceptance did not occur. Cancellation/shutdown drain current reads and
+cleanup and suppress this status projection. Failed cleanup retains actual native
+custody under the existing unknown-settlement contract. Both paths clear request
+credentials and snapshot/policy facts at completion. Native Clipper qualification covers no-code recovery, offer deletion, removed
+and replaced grants, foreign caller/identity guesses and absent evidence without
+mutation. Shared-owner tests also cover membership removal/replacement, invalid
+and miscorrelated inputs, unauthenticated/unavailable admission, unavailable reads,
+policy errors, cancellation/shutdown and failed cleanup. The 20 added owner cases
+pass within all 1,414 Local First unit/native cases; Clipper's ten native sharing
+cases pass. The packed public consumer also recovers through the same exported
+owner without a code or second staged batch. This implementation does not introduce an HTTP endpoint or authorize client-side serialization of
+server-only retained handles.
 
 ## First backend review scope
 

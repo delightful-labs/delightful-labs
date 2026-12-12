@@ -11,13 +11,17 @@ import {
 import type { InvitationDecision } from '../../contracts/workspace-invitation.js'
 import type {
 	InvitationAuthorityAdmission,
+	InvitationAuthorityAssessment,
 	InvitationAuthorityCapability,
 	InvitationAuthorityEvent,
 	InvitationAuthorityIdentity,
 	InvitationAuthorityPlan,
+	InvitationAuthorityPurpose,
 	InvitationAuthorityRecords,
 	InvitationAuthorityRequest,
 	InvitationAuthorityResult,
+	InvitationAuthorityStatus,
+	InvitationAuthorityStatusRequest,
 	InvitationAuthorityTransactions
 } from '../../contracts/workspace-invitation-authority.js'
 type Effect<Value> =
@@ -51,12 +55,16 @@ function matchesWorkspaceAccount(
 	return record.workspaceId === workspaceId && record.accountId === accountId
 }
 /** Server-only resource owner. The host receives and owns any unresolved transaction handoff. */
-export function createInvitationAuthorityMachine<Credentials, Transaction, Write, Role>(
-	capability: InvitationAuthorityCapability<Credentials, Transaction, Write, Role>
-) {
+export function createInvitationAuthorityMachine<
+	Credentials,
+	Transaction,
+	Write,
+	Role,
+	Policy = undefined
+>(capability: InvitationAuthorityCapability<Credentials, Transaction, Write, Role, Policy>) {
 	type Input = {
 		credentials: Credentials
-		request: InvitationAuthorityRequest
+		request: InvitationAuthorityRequest | InvitationAuthorityStatusRequest
 	}
 	type Admission = Extract<
 		InvitationAuthorityAdmission<Transaction, Write>,
@@ -75,11 +83,13 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 	type Context = {
 		custody: Custody
 		identity: InvitationAuthorityIdentity
+		purpose: InvitationAuthorityPurpose
 		request: InvitationAuthorityRequest | undefined
 		admission: Admission | undefined
-		records: InvitationAuthorityRecords<Role> | undefined
+		records: InvitationAuthorityRecords<Role, Policy> | undefined
+		assessment: InvitationAuthorityAssessment | undefined
 		now: number | undefined
-		plan: InvitationAuthorityPlan<Role> | undefined
+		plan: InvitationAuthorityPlan<Role, Policy> | undefined
 		decision: InvitationDecision | undefined
 		result: Result | undefined
 		resources: {
@@ -91,6 +101,31 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 	const records = (context: Context) => required(context.records)
 	const invitation = (context: Context) => required(records(context).invitation ?? undefined)
 	const admitted = (context: Context) => required(context.admission)
+	const plan = (context: Context, membershipId: string): InvitationAuthorityPlan<Role, Policy> => ({
+		...context.identity,
+		accountId: admitted(context).accountId,
+		workspaceId: invitation(context).workspaceId,
+		membershipId,
+		role: invitation(context).role,
+		acceptedAt: required(context.now),
+		membership: records(context).membership === null ? 'create' : 'existing',
+		policy: records(context).policy
+	})
+	const decision = (context: Context, value: InvitationDecision): Partial<Context> => ({
+		result: {
+			...context.identity,
+			outcome: 'completed',
+			settlement: { kind: 'confirmed', decision: value }
+		}
+	})
+	const status = (context: Context, value: InvitationAuthorityStatus): Partial<Context> => ({
+		result: {
+			...context.identity,
+			outcome: 'reconciled',
+			status: value,
+			settlement: { kind: 'notStarted' }
+		}
+	})
 	const actors = {
 		custodian: transactionCustodian<
 			Transaction,
@@ -130,12 +165,13 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 					transaction: Transaction
 					custody: Custody
 					identity: InvitationAuthorityIdentity
+					purpose: InvitationAuthorityPurpose
 					accountId: string
 				}
 			}) =>
 				effect(() =>
 					transactionCall(input.custody, () =>
-						capability.read(input.transaction, input.identity, input.accountId)
+						capability.read(input.transaction, input.identity, input.accountId, input.purpose)
 					)
 				)
 		}),
@@ -150,6 +186,13 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 			}) => effect(() => capability.verifyCode(input.code, input.digest))
 		}),
 		clock: createAsyncLogic({ run: () => effect(() => capability.now()) }),
+		assess: createAsyncLogic({
+			run: ({
+				input
+			}: {
+				input: { records: InvitationAuthorityRecords<Role, Policy>; accountId: string }
+			}) => effect(() => capability.assess(input.records, input.accountId))
+		}),
 		prepare: createAsyncLogic({ run: () => effect(() => capability.newMembershipId()) }),
 		stage: createAsyncLogic({
 			run: ({
@@ -157,7 +200,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 			}: {
 				input: {
 					transaction: Transaction
-					plan: InvitationAuthorityPlan<Role>
+					plan: InvitationAuthorityPlan<Role, Policy>
 					custody: Custody
 				}
 			}) =>
@@ -214,6 +257,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 			request: undefined,
 			admission: undefined,
 			records: undefined,
+			assessment: undefined,
 			now: undefined,
 			plan: undefined,
 			decision: undefined,
@@ -346,9 +390,11 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 				operationId: input.request.operationId,
 				invitationId: input.request.invitationId
 			},
-			request: { ...input.request },
+			purpose: 'kind' in input.request ? 'status' : 'redeem',
+			request: 'kind' in input.request ? undefined : { ...input.request },
 			admission: undefined,
 			records: undefined,
+			assessment: undefined,
 			now: undefined,
 			plan: undefined,
 			decision: undefined,
@@ -390,7 +436,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 									if (
 										context.identity.operationId.trim() &&
 										context.identity.invitationId.trim() &&
-										context.request?.code.trim()
+										(context.purpose === 'status' || context.request?.code.trim())
 									) {
 										return { target: 'admitting' }
 									}
@@ -535,6 +581,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 										transaction: required(context.resources.transaction),
 										custody: context.custody,
 										identity: context.identity,
+										purpose: context.purpose,
 										accountId: admitted(context).accountId
 									}),
 									onDone: (args) => {
@@ -575,6 +622,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 									if (args.guards.cancelling(args)) {
 										return { target: 'rollingBack' }
 									}
+									if (args.context.purpose === 'status') return { target: 'correlatingStatus' }
 									if (
 										(({ context }: typeof args) =>
 											records(context).invitation?.id !== context.identity.invitationId)(args)
@@ -669,6 +717,58 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 									return { target: 'verifyingCode' }
 								}
 							},
+							correlatingStatus: {
+								always: ({ context }) => {
+									const snapshot = records(context)
+									const evidence = snapshot.evidence
+									if (snapshot.invitation !== null)
+										return { target: 'rollingBack', context: patches.failure({ context }) }
+									if (!evidence)
+										return {
+											target: 'rollingBack',
+											context: status(context, { outcome: 'unresolved' })
+										}
+									if (
+										evidence.operationId !== context.identity.operationId ||
+										evidence.invitationId !== context.identity.invitationId ||
+										evidence.accountId !== admitted(context).accountId ||
+										!evidence.workspaceId.trim() ||
+										!evidence.membershipId.trim() ||
+										(snapshot.membership !== null &&
+											!matchesWorkspaceAccount(
+												snapshot.membership,
+												evidence.workspaceId,
+												admitted(context).accountId
+											))
+									)
+										return { target: 'rollingBack', context: patches.failure({ context }) }
+									return { target: 'assessingAuthority' }
+								}
+							},
+							checkingStatusAccess: {
+								always: (args) => {
+									if (args.guards.closing(args) || args.guards.cancelling(args))
+										return { target: 'rollingBack' }
+									const { context } = args
+									const evidence = required(records(context).evidence ?? undefined)
+									if (
+										required(context.assessment).access === 'accepted' &&
+										records(context).membership?.id === evidence.membershipId
+									)
+										return {
+											target: 'rollingBack',
+											context: status(context, {
+												outcome: 'accepted',
+												workspaceId: evidence.workspaceId,
+												membershipId: evidence.membershipId
+											})
+										}
+									return {
+										target: 'rollingBack',
+										context: status(context, { outcome: 'accessEnded' })
+									}
+								}
+							},
 							verifyingCode: {
 								invoke: {
 									src: 'verify',
@@ -689,7 +789,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 											}
 											_context = { ...args.context, ...patch }
 											return {
-												target: 'checkingEvidence',
+												target: 'assessingAuthority',
 												context: patch satisfies Partial<Context>
 											}
 										}
@@ -759,6 +859,34 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 									}
 								}
 							},
+							assessingAuthority: {
+								invoke: {
+									src: 'assess',
+									input: ({ context }) => ({
+										records: records(context),
+										accountId: admitted(context).accountId
+									}),
+									onDone: (args) => {
+										if (args.guards.closing(args) || args.guards.cancelling(args))
+											return { target: 'rollingBack' }
+										const output = args.event.output
+										if (
+											output.outcome !== 'succeeded' ||
+											(output.value.access === 'accepted' &&
+												records(args.context).membership === null)
+										)
+											return { target: 'rollingBack', context: patches.failure(args) }
+										return {
+											target:
+												args.context.purpose === 'status'
+													? 'checkingStatusAccess'
+													: 'checkingEvidence',
+											context: { assessment: output.value }
+										}
+									},
+									onError: (args) => ({ target: 'rollingBack', context: patches.failure(args) })
+								}
+							},
 							checkingEvidence: {
 								always: (args) => {
 									if (args.guards.closing(args)) {
@@ -772,6 +900,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 											const snapshot = records(context)
 											return (
 												snapshot.evidence !== null &&
+												required(context.assessment).access === 'accepted' &&
 												snapshot.membership?.id === snapshot.evidence.membershipId
 											)
 										})(args)
@@ -847,44 +976,16 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 								}
 							},
 							checkingMembership: {
-								always: (args) => {
-									if (
-										(({ context }: typeof args) => required(context.records).membership !== null)(
-											args
-										)
-									) {
-										let context = args.context
-										let patch: Partial<Context> = {}
-										patch = {
-											...patch,
-											...((args: { context: Context }): Partial<Context> => ({
-												result: {
-													...args.context.identity,
-													outcome: 'completed',
-													settlement: {
-														kind: 'confirmed',
-														decision: (({
-															context
-														}: {
-															context: Context
-														}): {
-															decision: InvitationDecision
-														} => ({
-															decision: ((context) => ({
-																outcome: 'alreadyMember',
-																membershipId: required(records(context).membership ?? undefined).id
-															}))(context)
-														}))(args).decision
-													}
-												}
-											}))({ ...args, context })
-										}
-										context = { ...args.context, ...patch }
+								always: ({ context }) => {
+									const member = records(context).membership
+									if (required(context.assessment).access === 'accepted' && member)
 										return {
 											target: 'rollingBack',
-											context: patch satisfies Partial<Context>
+											context: decision(context, {
+												outcome: 'alreadyMember',
+												membershipId: member.id
+											})
 										}
-									}
 									return { target: 'checkingRevocation' }
 								}
 							},
@@ -1051,6 +1152,22 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 											context: patch satisfies Partial<Context>
 										}
 									}
+									return { target: 'checkingAuthority' }
+								}
+							},
+							checkingAuthority: {
+								always: (args) => {
+									const authority = required(args.context.assessment).authority
+									if (authority === 'unavailable')
+										return { target: 'rollingBack', context: patches.failure(args) }
+									if (authority === 'denied')
+										return {
+											target: 'rollingBack',
+											context: decision(args.context, { outcome: 'denied' })
+										}
+									const member = records(args.context).membership
+									if (member)
+										return { target: 'staging', context: { plan: plan(args.context, member.id) } }
 									return { target: 'preparing' }
 								}
 							},
@@ -1072,19 +1189,7 @@ export function createInvitationAuthorityMachine<Credentials, Transaction, Write
 											return {
 												target: 'staging',
 												context: {
-													plan: (({ context, event }) => {
-														if (event.output.outcome !== 'succeeded')
-															throw new Error('Expected prepared membership identity')
-														const preparedInvitation = invitation(context)
-														return {
-															...context.identity,
-															accountId: admitted(context).accountId,
-															workspaceId: preparedInvitation.workspaceId,
-															membershipId: event.output.value,
-															role: preparedInvitation.role,
-															acceptedAt: required(context.now)
-														}
-													})(args)
+													plan: plan(args.context, event.output.value)
 												} satisfies Partial<Context>
 											}
 										}

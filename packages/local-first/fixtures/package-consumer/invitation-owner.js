@@ -34,13 +34,29 @@ const capability = {
 		credentials.proof === 'synthetic-proof'
 			? { outcome: 'admitted', accountId: 'test-app-reader', transactions }
 			: { outcome: 'unauthenticated' },
-	read: async (tx, identity, accountId) => {
+	read: async (tx, identity, accountId, purpose) => {
 		if (
 			tx !== transaction ||
 			identity.invitationId !== 'test-app-invite' ||
 			accountId !== 'test-app-reader'
 		)
 			throw new Error('Unexpected authority scope')
+		if (purpose === 'status') {
+			const accepted = staged.find(
+				(plan) => plan.operationId === identity.operationId && plan.accountId === accountId
+			)
+			return {
+				outcome: 'observed',
+				records: {
+					invitation: null,
+					policy: undefined,
+					membership: accepted
+						? { id: accepted.membershipId, workspaceId: accepted.workspaceId, accountId }
+						: null,
+					evidence: accepted ?? null
+				}
+			}
+		}
 		return {
 			outcome: 'observed',
 			records: {
@@ -54,10 +70,15 @@ const capability = {
 					consumed: null
 				},
 				membership: null,
-				evidence: null
+				evidence: null,
+				policy: undefined
 			}
 		}
 	},
+	assess: (records) => ({
+		access: records.evidence ? 'accepted' : 'missing',
+		authority: 'allowed'
+	}),
 	verifyCode: (code, digest) => code === 'synthetic-code' && digest === 'synthetic-digest',
 	now: () => 5000,
 	newMembershipId: () => 'test-app-membership',
@@ -105,4 +126,25 @@ try {
 		throw new Error('Packaged authority retained transient resources')
 } finally {
 	actor.stop()
+}
+
+const recovery = createActor(createInvitationAuthorityMachine(capability), {
+	input: {
+		credentials: { proof: 'synthetic-proof' },
+		request: { kind: 'status', operationId: 'test-app-redemption', invitationId: 'test-app-invite' }
+	}
+})
+try {
+	recovery.start()
+	const result = await toPromise(recovery)
+	if (
+		result.outcome !== 'reconciled' ||
+		result.status.outcome !== 'accepted' ||
+		result.status.workspaceId !== 'notebook' ||
+		result.status.membershipId !== 'test-app-membership' ||
+		staged.length !== 1
+	)
+		throw new Error('Packaged authority could not reconcile without replaying')
+} finally {
+	recovery.stop()
 }

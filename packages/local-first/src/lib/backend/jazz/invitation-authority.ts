@@ -2,10 +2,14 @@ import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'j
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
 import type { InvitationAuthorityAdmission } from '../../contracts/workspace-invitation-authority.js'
 
-type Client = Pick<Jazz, 'forReqUser'>
+type Client = Pick<Jazz, 'withAttribution'>
 type Admission = InvitationAuthorityAdmission<Transaction<'serializable'>, SerializableWriteHandle>
 
-/** Server-only adapter. The host retains its backend session and owns transaction sequencing. */
+/** Server-only request attribution. The host retains its backend session.
+ * Backend permissions bypass client policies: the authority owner must explicitly
+ * authorize the offer and selected grant in its transaction before staging writes.
+ * Device accounts are not opted in; admission requires the app's signed-in user.
+ */
 export function createJazzInvitationAuthority(
 	client: Client,
 	retainDetached: (
@@ -24,7 +28,7 @@ export function createJazzInvitationAuthority(
 					method: request.method,
 					headers: new Headers(request.headers)
 				})
-				const db = await client.forReqUser(captured)
+				const db = await client.withAttribution(captured)
 				const accountId = db.getAuthState().session?.user
 				if (!accountId) return { outcome: 'unauthenticated' }
 				return {

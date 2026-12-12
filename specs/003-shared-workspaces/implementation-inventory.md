@@ -1261,3 +1261,120 @@ The evidence covers these scenarios and the recorded bounded schedules. It does
 not claim every possible browser interleaving. Cross-app database/membership
 linking, management UI, sharing, invitations, deployment and merging remain
 outside this implementation goal.
+
+## Invitation authority continuation (December 12)
+
+This later, user-authorized sharing increment extends Local First's existing
+authority owner; it does not change the production adoption map above or enable
+Finance/Clipper sharing. The initial native boundary now has a concrete Clipper
+library/document binding instead of relying only on the older notebook example.
+
+| Responsibility | Shared implementation | Finance integration | Clipper integration |
+| --- | --- | --- | --- |
+| Verified request attribution and serializable transaction leaves | `backend/jazz/invitation-authority`, `createJazzInvitationAuthority`, using native `withAttribution` | The future sharing endpoint will bind its existing backend; no invitation endpoint is installed yet. | The isolated fixture binds `TestJazz.jazz` through exactly this public export. |
+| Acceptance, existing membership reuse, independent accepted access, code-free status, interruption and settlement | `workspace/invitations/authority-workflow`, `createInvitationAuthorityMachine` | The forthcoming financial-account binding must consume this same owner. | `apps/clipper/apps/web/tests/sharing/authority.ts` supplies typed library/document facts, pure assessment and native read/stage leaves; its factory calls this owner without another chart. |
+| Scope and current authority evidence | `workspace/invitations/authority-contracts`, consumer-typed `policy` facts and separate `assess` contract | Financial-account scope, accepted membership/grants, durable pending-offer invalidation and ownership rules remain app policies. | Fixture facts bind the actual library/document IDs, library owner, exact membership and accepted grant/evidence IDs. Workspace IDs deliberately differ from identity IDs. |
+| Native storage authorization | Consumer-owned native Jazz definitions and declarative policies | Finance now separates settings updates from transaction writing with optional fixed account-grant bundles; its native policy, archive owner, worker facts and backup allowlist implement that first increment. Account sharing still needs the remaining selected-scope/catalog/ownership alignment. D43 confirms no existing read-only access needs migration. | `tests/sharing/jazz/schema.ts` composes production Clipper's real tables and relations with explicitly fixture-only offers/members/grants/evidence. Native grant read policies validate both parent relationships; documents inherit that policy with `allowedTo.read`. |
+
+No Finance invitation runtime existed to delete, and none is introduced here.
+No session, transaction, cancellation or reconciliation chart is copied into an
+app. The small Clipper fixture bindings differ because they operate on actual
+library/document relationships; they contain no financial fields or copied
+authority workflow. Production Clipper's private owner policy, no-signup web
+startup and confirmed extension connection remain unchanged.
+
+Before the code-free recovery addition, native Clipper qualification passed eight cases: initial scoped acceptance,
+second scope with the exact original membership and grant retained, operation
+replay without duplicate effects, denial after grant loss, accepted access after
+inviter loss, permanently revoked pending offers after authority restoration,
+foreign-resource refusal, competing single-use acceptance, membership phantoms,
+direct self-grant denial and malformed cross-library parent denial. These are
+combined scenarios, not eight independent proofs of every possible schedule.
+The shared owner also passes 162 focused client/owner/adapter/native-policy cases;
+all 1,394 Local First unit/native cases and packed consumers pass.
+
+Full source/test/service-worker types pass for both apps and the library. Finance
+retains 1,929 passing unit/native cases and all 69 cross-browser worker-binding
+cases. Clipper retains 1,004 passing unit/native cases (including the eight new
+native sharing cases), 40 component cases, 31 real browser-worker cases and six
+native handover cases across Chromium, Firefox and WebKit. The Clipper fixture's
+test startup also checks its generated artifacts against the current production
+table definitions through the native CLI. Local formatting/lint, package
+consumers, guidance/link checks and whitespace checks pass. Hosted CI for this
+uncommitted continuation has not been run.
+
+This does not complete the cross-app delivery gate: Finance still needs its
+shipping binding, membership/ownership/data migration, fixed capability matrix,
+host transport for authenticated acceptance/status, endpoint/UI and full sharing
+acceptance tests. The existing client operation preserves unknown
+operation identity. Code-free recovery now uses the same authority owner as
+described below; an HTTP status endpoint is still not installed. D34 includes transaction deletion in Finance's initial
+collaborator bundle, and D35 keeps the current encryption model for initial
+sharing. The complete initial product decision inventory is now resolved in
+Finance spec 006 D34–43: transaction/catalog deletion and creation are allowed,
+account settings require owner opt-in, the full granted-account catalog is
+available, and externally copied single-use signed-in bearer links last seven
+days. The owner confirms there is no read-only access to migrate. These decisions
+still need implementation in Finance's native schema/policies; they do not reopen
+a product-decision gate. No access is elevated, production store migrated or
+collaboration UI exposed by this increment.
+
+
+### Code-free acceptance recovery
+
+`createInvitationAuthorityMachine` now also accepts an explicit `status` request
+with operation/invitation IDs and fresh credentials. Its existing admission,
+transaction custody, read, assessment, rollback and interruption paths remain the
+only workflow. The shared `read` contract receives `redeem` versus `status`;
+Clipper's status leaf queries caller-scoped non-secret redemption evidence and
+its current document/library/membership/grant relations without reading an offer
+or digest. The pure policy checks the exact recorded grant and parent IDs.
+
+The bounded result is `accepted` with workspace/membership identity, `accessEnded`
+without scope details, or `unresolved` when no own operation evidence is observed.
+Missing evidence never means safe-to-retry or a definite absence of the original
+write. A stale/replaced membership or grant never regrants access. Cancellation
+and shutdown drain the read and rollback, suppressing status output; unconfirmed
+cleanup retains the original native custody rather than pretending release.
+No status request verifies a code, stages data, generates IDs or issues a commit.
+
+All 1,414 Local First unit/native cases pass, including 20 new recovery cases.
+The Clipper native fixture now passes ten cases, adding deleted-offer recovery
+and caller/operation/invitation privacy checks, plus recovery assertions after
+scope removal/replacement. Native beta.9 admission is real test-auth registry
+admission, not external identity-provider cryptographic qualification. The packed
+consumer exercises recovery through public imports without replaying its staged
+batch. These results qualify the owner/binding boundary; Finance shipping schemas,
+policies, backend transport, UI and end-to-end sharing remain outstanding.
+
+
+### Finance settings policy increment
+
+Finance's account grant now has optional native `sharingBundle` values
+`collaborator` and `collaboratorWithSettings`. `permissions.ts` separates account
+updates from transaction writing: ordinary member grants default to settings off,
+and only the matching settings-enabled write grant opts in. Existing owner/admin
+compatibility remains explicit while the broader accepted-ownership migration is
+still outstanding. This does not add editable roles or an individual-capability
+engine. Native generation records one additive enum column with a null default in
+`20261212T084431-account-sharing-settings-a891af7b5bc8-a2ab3a8b0777.ts`; no other
+migration operation or live store change is included.
+
+The existing archive owner uses the corresponding local eligibility predicate
+both at admission and on observed permission changes while draining an issued
+write. The existing worker binding/DTO forwards this bundle; it adds no settings
+workflow or authority owner. The backup profile preserves it as inert reference
+metadata and accepts older archives without the field, without replaying access.
+These are Finance feature/policy leaves; the shared invitation/recovery lifecycle
+and Clipper binding above remain the reusable structure.
+
+All 1,938 Finance unit/native cases pass, including eight new native settings
+cases and an additional archive lifetime regression. Source/test/service-worker
+types and native generated-artifact checks pass. All 69 Finance browser-worker
+binding cases pass across Chromium, Firefox and WebKit. Clipper retains 1,006 passing
+unit/native cases and 40 component cases after code-free recovery; Local First
+retains 1,414 and passing packed consumers. Local First/Clipper format/lint and
+changed Finance-file formatting pass. Full Finance formatting reports four
+untouched tracked files already failing at HEAD and three ignored Inlang outputs;
+those are not rewritten by this feature. No hosted CI, deployment or existing
+user-store migration is claimed.

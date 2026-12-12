@@ -3,6 +3,7 @@ import { required } from '../bank-sync/identity.js'
 import { createAccountArchiveMachine, selectAccountArchiveView } from './account-archive.js'
 import {
 	createAccountArchiveOperation,
+	archiveAllowed,
 	type ArchiveObservation,
 	type ArchiveRequest
 } from './account-archive-operation.js'
@@ -48,6 +49,48 @@ function fixture() {
 }
 
 describe('account archive ownership and view', () => {
+	it('requires settings opt-in for a collaborator and withdraws it on observation', async () => {
+		const { observation } = fixture()
+		const member = {
+			...required(observation.membership),
+			role: 'member',
+			accountAccessMode: 'selected'
+		} satisfies NonNullable<ArchiveObservation['membership']>
+		const grant = {
+			organizationId: id(2),
+			userId: id(1),
+			accountId: id(3),
+			access: 'write'
+		} satisfies ArchiveObservation['grants'][number]
+		const disabled: ArchiveObservation = { ...observation, membership: member, grants: [grant] }
+		const enabled: ArchiveObservation = {
+			...disabled,
+			grants: [{ ...grant, sharingBundle: 'collaboratorWithSettings' }]
+		}
+		expect(archiveAllowed(disabled, id(3))).toBe(false)
+		expect(archiveAllowed(enabled, id(3))).toBe(true)
+		const write = Promise.withResolvers<void>()
+		let current = enabled
+		const persist = vi.fn(() => write.promise)
+		const actor = createActor(createAccountArchiveMachine(persist, () => current)).start()
+		try {
+			actor.send({ type: 'ARCHIVE', accountId: id(3) })
+			await waitFor(
+				actor,
+				(snapshot) => selectAccountArchiveView(snapshot).rows[0]?.action === 'archiving'
+			)
+			current = disabled
+			actor.send({ type: 'OBSERVE', observation: current })
+			write.resolve()
+			await waitFor(actor, (snapshot) => snapshot.context.result !== undefined)
+			expect(actor.getSnapshot().context.result?.outcome).toBe('scopeChanged')
+			expect(selectAccountArchiveView(actor.getSnapshot()).rows[0]?.action).toBe('unavailable')
+			expect(persist).toHaveBeenCalledOnce()
+		} finally {
+			actor.stop()
+		}
+	})
+
 	it('distinguishes blocked readiness and rejects direct submissions', () => {
 		const { observation } = fixture()
 		const persist = vi.fn(async () => {})
