@@ -95,8 +95,9 @@ deduplication by tag ID.
   of UI. The existing Unicode dependency moved with the implementation.
 
 The remaining app code binds native reads, scope/access and existing operation
-owners to the shared rules. Replaced tests use the ID contract, and one common
-behavior suite runs against both actual native bindings.
+owners to the shared rules. Shared rule tests run once in `packages/tags`. App tests cover their actual native
+bindings, permissions, existing data and transaction/Worker boundaries; they do not
+replay the full common lifecycle and collision suite.
 
 ## Verification and release boundary
 

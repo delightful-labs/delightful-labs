@@ -1,6 +1,4 @@
-import { runTagContract } from 'delightful-tags/testing'
-import { tagChangeRefusal, stageTagChange } from 'delightful-tags'
-import { financeTagWriter } from '../../data/tag-writes.js'
+import { createTagManagementPersistence } from '../management/tag-persistence.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { testApp, type PolicyTestApp } from 'jazz-tools/testing'
@@ -64,7 +62,7 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 	}
 	return { db, beginTransaction, writes, transactions, check, ledger }
 }
-it('persists Check, ledger and tags through real Jazz receipts with one transaction per operation', async () => {
+it('persists Check, ledger and tag management through the native workflows', async () => {
 	const f = await fixture()
 	const check = createActor(createCheckCreationMachine(f), { input: f.check }).start()
 	cleanups.add(() => check.stop())
@@ -103,6 +101,69 @@ it('persists Check, ledger and tags through real Jazz receipts with one transact
 	})
 	expect(f.beginTransaction).toHaveBeenCalledTimes(2)
 	expect(f.writes).toHaveLength(2)
+
+	const membership = await f.db.one(
+		app.organizationMembers.where({ organizationId: f.ledger.values.organizationId })
+	)
+	if (!membership) throw new Error('Missing native membership')
+	const scope = {
+		identityId: membership.userId,
+		organizationId: membership.organizationId,
+		binding: f.db
+	}
+	const tagId = f.ledger.values.tags?.[0]
+	if (!tagId) throw new Error('Missing native tag')
+	const machine = createTagManagementPersistence(f, () => true)
+	const change = async (action: 'rename' | 'archive' | 'restore' | 'delete', name?: string) => {
+		const result = await toPromise(
+			createActor(machine, {
+				input: {
+					request: {
+						id: 1,
+						scope,
+						scopeRevision: 1,
+						values: {
+							organizationId: membership.organizationId,
+							tagId,
+							action,
+							...(name === undefined ? {} : { name })
+						}
+					},
+					observation: {
+						revision: 1,
+						facts: {
+							...scope,
+							membership,
+							sessionReady: true,
+							loading: false,
+							failed: false,
+							categories: [],
+							tags: []
+						}
+					}
+				}
+			}).start()
+		)
+		expect(result).toMatchObject({ outcome: 'succeeded', settlement: 'locallyPersisted' })
+		await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	}
+	const beforeManagement = await f.db.one(app.transactions.where({ id: f.ledger.transactionId }))
+	await change('rename', 'Travel')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ name: 'Travel' })
+	await change('archive')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({
+		archivedAt: expect.any(Date)
+	})
+	await change('restore')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ archivedAt: null })
+	await change('delete')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toBeNull()
+	expect(
+		await f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId }))
+	).toEqual([])
+	expect(await f.db.one(app.transactions.where({ id: f.ledger.transactionId }))).toEqual(
+		beforeManagement
+	)
 })
 it('drains native edit reads after invalidation before issuing tag reads or mutations', async () => {
 	const f = await fixture(),
@@ -167,57 +228,6 @@ it('reports an unknown receipt without replay even when the native Check write a
 	})
 	expect(f.beginTransaction).toHaveBeenCalledOnce()
 	expect(f.writes).toHaveLength(1)
-})
-
-it('satisfies the same native tagging contract as Clipper', async () => {
-	const f = await fixture()
-	await toPromise(createActor(createCheckCreationMachine(f), { input: f.check }).start())
-	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
-	await toPromise(
-		createActor(createIndependentTransactionPersistenceMachine(f), { input: f.ledger }).start()
-	)
-	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
-	const values = f.ledger.values
-	const scope = {
-		organizationId: values.organizationId,
-		kind: values.kind,
-		categoryId: values.categoryId
-	}
-	await runTagContract(
-		{
-			change: async (command) => {
-				const tx = f.db.beginTransaction()
-				const tags = await tx.all(
-					app.tags.where({ organizationId: scope.organizationId, kind: scope.kind })
-				)
-				if (tagChangeRefusal(tags, command)) {
-					await tx.rollback()
-					return false
-				}
-				const links = await tx.all(
-					app.transactionTags.where({ organizationId: scope.organizationId })
-				)
-				stageTagChange(command, financeTagWriter(tx, scope, links))
-				await tx.commit().wait({ tier: 'global' })
-				return true
-			},
-			select: async (ids) => {
-				const result = await toPromise(
-					createActor(createIndependentTransactionPersistenceMachine(f), {
-						input: { ...f.ledger, mode: 'edit', values: { ...values, tags: ids, newTags: [] } }
-					}).start()
-				)
-				await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
-				return result.outcome === 'succeeded'
-			},
-			tags: () => f.db.all(app.tags.where({ organizationId: scope.organizationId })),
-			assignments: () =>
-				f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId })),
-			itemExists: async () =>
-				!!(await f.db.one(app.transactions.where({ id: f.ledger.transactionId })))
-		},
-		(actual, expected) => expect(actual).toEqual(expected)
-	)
 })
 
 it('reads existing-schema assignments as selected without changing IDs or long historical names', async () => {

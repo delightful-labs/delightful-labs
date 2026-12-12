@@ -33,8 +33,7 @@ test('new IDs are opaque and independent of names', () => {
 })
 function fixture() {
 	const tags = [],
-		links = [],
-		items = [{ id: 'item' }]
+		links = []
 	const writer = {
 		insertTag: (id, fields) => tags.push({ id, ...fields }),
 		updateTag: (id, fields) =>
@@ -48,11 +47,9 @@ function fixture() {
 				1
 			),
 		deleteAssignments: (tagId) => {
-			for (let i = links.length - 1; i >= 0; i--)
-				if (links[i].tagId === tagId) links.splice(i, 1)
+			for (let i = links.length - 1; i >= 0; i--) if (links[i].tagId === tagId) links.splice(i, 1)
 		},
-		insertAssignment: (id, tagId, assigned) =>
-			links.push({ id, tagId, assigned }),
+		insertAssignment: (id, tagId, assigned) => links.push({ id, tagId, assigned }),
 		updateAssignment: (id, assigned) => {
 			links.find((link) => link.id === id).assigned = assigned
 		}
@@ -67,7 +64,7 @@ function fixture() {
 		if (plan.outcome === 'blocked') return plan.reason
 		stageTagSelection(plan, writer)
 	}
-	return { tags, links, items, change, select }
+	return { tags, links, change, select }
 }
 test('one contract handles create, rename, archive, restore, name reuse and deletion', () => {
 	const f = fixture(),
@@ -77,6 +74,7 @@ test('one contract handles create, rename, archive, restore, name reuse and dele
 	const assignmentId = f.links[0].id
 	f.change({ action: 'rename', id, name: 'Travel' })
 	assert.equal(f.links[0].tagId, id)
+	assert.equal(f.tags[0].name, 'Travel')
 	f.change({ action: 'archive', id })
 	assert.equal(f.select([id]), undefined)
 	assert.equal(prepareTagSelection(f.tags, [], [id]).outcome, 'blocked')
@@ -85,6 +83,7 @@ test('one contract handles create, rename, archive, restore, name reuse and dele
 	assert.equal(f.change({ action: 'restore', id }), 'duplicateName')
 	f.change({ action: 'rename', id, name: 'Past trips' })
 	f.change({ action: 'restore', id })
+	assert.equal(f.change({ action: 'rename', id: other, name: 'Past trips' }), 'duplicateName')
 	f.select([])
 	assert.equal(f.links[0].assigned, false)
 	f.select([id])
@@ -92,8 +91,10 @@ test('one contract handles create, rename, archive, restore, name reuse and dele
 	assert.equal(f.links[0].assigned, true)
 	f.change({ action: 'delete', id })
 	assert.deepEqual(f.links, [])
-	assert.deepEqual(f.items, [{ id: 'item' }])
 	assert.equal(f.select([id]), 'unavailableReference')
+	const replacement = newTag('Past trips')
+	assert.equal(f.change({ action: 'create', ...replacement }), undefined)
+	assert.notEqual(replacement.id, id)
 })
 test('name reuse after rename preserves both relationships', () => {
 	const f = fixture(),
@@ -121,10 +122,34 @@ test('creation and assignment share validation without issuing effects on refusa
 		f.change({ action: 'create', id: crypto.randomUUID(), name: 'STRASSE' }),
 		'duplicateName'
 	)
+	assert.equal(tagSelectionChange([], [id, 'other']).kind, 'invalid')
 	assert.equal(tagSelectionChange([id], [id]).kind, 'unchanged')
 	assert.deepEqual(tagSelectionChange([id], []), {
 		kind: 'changed',
 		id,
 		assigned: false
 	})
+})
+
+test('selection preserves IDs for archived and equivalent names without staging unchanged links', () => {
+	const tags = [
+		{ id: 'archived', name: 'Straße', archivedAt: new Date() },
+		{ id: 'active', name: 'STRASSE' }
+	]
+	const links = tags.map((tag) => ({
+		id: 'link-' + tag.id,
+		tagId: tag.id,
+		assigned: true
+	}))
+	assert.deepEqual(prepareTagSelection(tags, links, ['archived', 'active']), {
+		outcome: 'eligible',
+		creations: [],
+		assignments: []
+	})
+	assert.deepEqual(prepareTagSelection(tags, [], ['active']), {
+		outcome: 'eligible',
+		creations: [],
+		assignments: [{ tagId: 'active', assigned: true }]
+	})
+	assert.equal(prepareTagSelection(tags, [], ['archived']).outcome, 'blocked')
 })

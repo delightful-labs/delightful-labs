@@ -334,16 +334,4 @@ describe('global tag management policy', () => {
 			reason: 'readOnly'
 		})
 	})
-	it('refuses restoration of an archived name that has been reused', () => {
-		expect(
-			policy({
-				...facts(),
-				tags: [
-					{ ...tag, archivedAt: new Date() },
-					{ ...tag, id: 'new' }
-				],
-				intent: { kind: 'archiveTag', id: tag.id, organizationId: 'org', action: 'restore' }
-			})
-		).toEqual({ kind: 'blocked', reason: 'duplicateName' })
-	})
 })

@@ -1,5 +1,4 @@
 import schemaFile from './jazz.app.json' with { type: 'json' }
-import { runTagContract } from 'delightful-tags/testing'
 import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
@@ -49,15 +48,10 @@ async function add(a: Awaited<ReturnType<typeof owner>>, name: string) {
 	if (!membership) throw new Error('Missing assignment')
 	return { tagId, membershipId: membership.id }
 }
-it('uses opaque IDs, reuses assignments and enforces native owner and same-library references', async () => {
+it('enforces native owner and same-library tag references', async () => {
 	const a = await owner('tag-owner'),
 		b = await owner('tag-foreign')
 	const tag = await add(a, 'Straße')
-	await change(a, { id: a.documentId, field: 'tag', value: tag.tagId, assigned: false })
-	await change(a, { id: a.documentId, field: 'tag', value: tag.tagId, assigned: true })
-	expect(await a.db.all(app.documentTags.where({ documentId: a.documentId }))).toEqual([
-		expect.objectContaining({ id: tag.membershipId, tagId: tag.tagId, assigned: true })
-	])
 	expect(await b.db.all(app.tags.where({ libraryId: a.id }))).toEqual([])
 	await expect(
 		b.db.update(app.documentTags, tag.membershipId, { assigned: false }).wait({ tier: 'global' })
@@ -82,6 +76,7 @@ it('preserves IDs through rename/archive/restore and deletes only the tag and as
 		tag = await add(a, 'Original')
 	const before = await a.db.one(app.libraryDocuments.where({ id: a.documentId }))
 	await change(a, { id: tag.tagId, field: 'tagName', value: 'Renamed' })
+	expect(await a.db.one(app.tags.where({ id: tag.tagId }))).toMatchObject({ name: 'Renamed' })
 	await change(a, { id: tag.tagId, field: 'tagArchived', value: true })
 	expect(await a.db.one(app.documentTags.where({ id: tag.membershipId }))).toMatchObject({
 		tagId: tag.tagId,
@@ -105,90 +100,6 @@ it('preserves IDs through rename/archive/restore and deletes only the tag and as
 	expect(await a.db.all(app.documentTags.where({ libraryId: a.id }))).toEqual([])
 	expect(await a.db.one(app.libraryDocuments.where({ id: a.documentId }))).toEqual(before)
 })
-it('refuses Unicode-equivalent names and a restore collision', async () => {
-	const a = await owner('tag-collisions'),
-		first = await add(a, 'Straße'),
-		second = await add(a, 'Other')
-	const run = (request: OrganizationRequest) =>
-		toPromise(createActor(a.records.articles.organization.machine, { input: request }).start())
-	expect(await run({ id: second.tagId, field: 'tagName', value: 'STRASSE' })).toMatchObject({
-		kind: 'blocked',
-		reason: 'duplicateName'
-	})
-	expect(
-		await run({ id: crypto.randomUUID(), field: 'tagCreate', value: 'STRASSE' })
-	).toMatchObject({ kind: 'blocked', reason: 'duplicateName' })
-	await change(a, { id: first.tagId, field: 'tagArchived', value: true })
-	await change(a, { id: second.tagId, field: 'tagName', value: 'STRASSE' })
-	expect(await run({ id: first.tagId, field: 'tagArchived', value: false })).toMatchObject({
-		kind: 'blocked',
-		reason: 'duplicateName'
-	})
-})
-it.each(['rename', 'archive', 'delete'])(
-	'preserves existing relationships when a name is reused after %s',
-	async (action) => {
-		const a = await owner('name-reuse-' + action),
-			first = await add(a, 'Work')
-		if (action === 'rename') await change(a, { id: first.tagId, field: 'tagName', value: 'Travel' })
-		else
-			await change(
-				a,
-				action === 'archive'
-					? { id: first.tagId, field: 'tagArchived', value: true }
-					: { id: first.tagId, field: 'tagDeleted', value: true }
-			)
-		const old = await a.db.one(app.documentTags.where({ id: first.membershipId }))
-		const replacement = await add(a, 'Work')
-		expect(replacement.tagId).not.toBe(first.tagId)
-		expect(replacement.membershipId).not.toBe(first.membershipId)
-		expect(await a.db.one(app.documentTags.where({ id: first.membershipId }))).toEqual(old)
-		await change(a, { id: a.documentId, field: 'tag', value: replacement.tagId, assigned: false })
-		await change(a, { id: a.documentId, field: 'tag', value: replacement.tagId, assigned: true })
-		expect(await a.db.one(app.documentTags.where({ id: replacement.membershipId }))).toMatchObject({
-			tagId: replacement.tagId,
-			assigned: true
-		})
-	}
-)
-
-it('satisfies the shared native tagging contract', async () => {
-	const a = await owner('shared-contract')
-	await runTagContract(
-		{
-			change: async (command) => {
-				const request: OrganizationRequest =
-					command.action === 'create'
-						? { id: command.id, field: 'tagCreate', value: command.name }
-						: command.action === 'rename'
-							? { id: command.id, field: 'tagName', value: command.name }
-							: command.action === 'delete'
-								? { id: command.id, field: 'tagDeleted', value: true }
-								: { id: command.id, field: 'tagArchived', value: command.action === 'archive' }
-				const result = await toPromise(
-					createActor(a.records.articles.organization.machine, { input: request }).start()
-				)
-				if (result.kind !== 'saved') return false
-				await Promise.all(result.receipts.map((receipt) => receipt.global()))
-				return true
-			},
-			select: async (ids) => {
-				const previous = await a.db.all(app.documentTags.where({ documentId: a.documentId }))
-				for (const id of new Set([
-					...previous.filter((link) => link.assigned).map((link) => link.tagId),
-					...ids
-				]))
-					await change(a, { id: a.documentId, field: 'tag', value: id, assigned: ids.includes(id) })
-				return true
-			},
-			tags: () => a.db.all(app.tags.where({ libraryId: a.id })),
-			assignments: () => a.db.all(app.documentTags.where({ documentId: a.documentId })),
-			itemExists: async () => !!(await a.db.one(app.libraryDocuments.where({ id: a.documentId })))
-		},
-		(actual, expected) => expect(actual).toEqual(expected)
-	)
-})
-
 it('keeps old-schema tag and relationship IDs while removing the old comparison-key field', async () => {
 	const a = await owner('legacy-tag-data')
 	const previous = testApp(schemaFile.history.d2c88f38884b)

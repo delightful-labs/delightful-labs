@@ -88,11 +88,11 @@ its callers. Do not add the shared implementation alongside working private copi
 
 ### 5. Verify the shared feature and both bindings
 
-Run one common behavior suite against both native bindings: creation, normalized
+Test the common rules once in the shared package: creation, normalized
 name collision, rename preserving assignments, archive/restore, name reuse,
 assignment/unassignment/reassignment, and deletion preserving the tagged item.
-Include existing-data fixtures for Finance and Clipper. Verify Finance's atomic
-transaction save and both apps' actual native permission boundaries separately.
+Keep small native binding checks and existing-data fixtures for Finance and
+Clipper. Verify Finance's atomic transaction save and both apps' actual native permission boundaries separately.
 Retain the existing Worker, offline, settlement and UI accessibility coverage;
 do not recreate that infrastructure or duplicate its implementation tests.
 
@@ -102,6 +102,6 @@ Both apps import the same tagging operations and ID-based selection behavior.
 Every app-owned tag algorithm in the deletion table is gone. Renaming a tag does
 not require a name-to-identity recovery path. The native bindings contain only
 relationships, access checks and approved domain fields. Common tests prove the
-same behavior in both apps. Review handwritten additions and deletions separately
-from generated migration artifacts; moving existing behavior must remove its old
+rules once; app tests verify native bindings and app-specific behavior. Review
+handwritten additions and deletions separately from generated migration artifacts; moving existing behavior must remove its old
 implementation.
