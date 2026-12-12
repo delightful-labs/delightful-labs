@@ -101,6 +101,7 @@
 					organizationId={liveView.current.selection.workspaceId}
 					accounts={entry.accounts}
 					categories={entry.categories}
+					catalogs={entry.catalogs}
 					tagSuggestions={entry.tagSuggestions}
 					defaultAccountId={entry.initialTransaction.accountId}
 					defaultCategoryId={entry.initialTransaction.categoryId}
@@ -176,6 +177,7 @@
 				bind:this={categoryModal}
 				{scope}
 				fixedKind={entry.kind}
+				catalogs={liveView.current.classification?.catalogs ?? []}
 				view={category}
 				onopen={() => categoryCommand({ type: 'OPEN' })}
 				onsubmit={(event) => {

@@ -1,3 +1,10 @@
+import { z } from 'zod'
+import type { OutputFrom } from 'xstate'
+import {
+	createAuthorityRequestHandler,
+	authorityJson
+} from 'delightful-local-first/workspace/invitations/http'
+import { invitationAuthorityReply } from 'delightful-local-first/backend/jazz/invitation-authority'
 import type { Jazz } from 'jazz-tools/backend'
 import {
 	PersistedWriteRejectedError,
@@ -31,7 +38,7 @@ type Grant = Readonly<{
 }>
 type Facts = Readonly<{
 	library: Readonly<{ id: string; ownerId: string }> | null
-	document: Readonly<{ id: string; libraryId: string }> | null
+	document: Readonly<{ id: string; libraryId: string; sourceUrl: string | null }> | null
 	documentId: string
 	inviterId: string | null
 	grant: Grant | null
@@ -128,7 +135,9 @@ export function clipperSharingAuthority(
 						},
 						policy: {
 							library: library ? { id: library.id, ownerId: library.ownerId } : null,
-							document: document ? { id: document.id, libraryId: document.libraryId } : null,
+							document: document
+								? { id: document.id, libraryId: document.libraryId, sourceUrl: document.sourceUrl }
+								: null,
 							documentId: proof.documentId,
 							inviterId: null,
 							grant: grant
@@ -210,7 +219,9 @@ export function clipperSharingAuthority(
 						: null,
 					policy: {
 						library: library ? { id: library.id, ownerId: library.ownerId } : null,
-						document: document ? { id: document.id, libraryId: document.libraryId } : null,
+						document: document
+							? { id: document.id, libraryId: document.libraryId, sourceUrl: document.sourceUrl }
+							: null,
 						documentId: offer.documentId,
 						inviterId: offer.inviterId,
 						grant: grant
@@ -253,6 +264,13 @@ export function clipperSharingAuthority(
 						: 'denied'
 			}
 		},
+		describe: (records) =>
+			records.policy.document
+				? {
+						scopeId: records.policy.document.id,
+						subjectName: records.policy.document.sourceUrl ?? records.policy.document.id
+					}
+				: null,
 		verifyCode: verifyInvitationCode,
 		now: () => Date.now(),
 		newMembershipId: () => crypto.randomUUID(),
@@ -291,6 +309,43 @@ export function clipperSharingAuthority(
 		}
 	}
 	return { capability, machine: clipperSharingOwner(capability) }
+}
+
+/** Fixture-only HTTP binding of the same public transport and native owner as Finance. */
+export function clipperSharingHttpHandler(
+	jazz: Jazz,
+	retain: Parameters<typeof clipperSharingAuthority>[1]
+) {
+	const binding = clipperSharingAuthority(jazz, retain)
+	const schema = z.strictObject({
+		kind: z.enum(['review', 'accept']),
+		operationId: z.uuid(),
+		invitationId: z.uuid(),
+		code: z.string().min(1).max(8192)
+	})
+	return createAuthorityRequestHandler<z.output<typeof schema>, OutputFrom<typeof binding.machine>>(
+		{
+			parse: (body) => {
+				const parsed = schema.safeParse(body)
+				return parsed.success ? parsed.data : undefined
+			},
+			spawn: (spawn, { credentials, request }) =>
+				spawn(binding.machine, {
+					input: {
+						credentials,
+						request:
+							request.kind === 'review'
+								? request
+								: {
+										operationId: request.operationId,
+										invitationId: request.invitationId,
+										code: request.code
+									}
+					}
+				}),
+			respond: (output) => authorityJson(invitationAuthorityReply(output, retain))
+		}
+	)
 }
 
 type AdministrationRequest = Readonly<{

@@ -47,17 +47,23 @@
 			<CategoryList
 				categories={data.categories}
 				counts={new Map(data.counts)}
-				archivableCategoryIds={data.archivableCategoryIds}
+				manageableCategoryIds={data.manageableCategoryIds}
 				archiveView={data.forms.archiveCategory}
-				onArchive={(categoryId) =>
+				onManage={(change) =>
 					send('archiveCategory', {
 						type: 'SUBMIT',
-						values: { categoryId, organizationId: view.selection.workspaceId }
+						values: {
+							categoryId: change.id,
+							organizationId: view.selection.workspaceId,
+							action: change.action,
+							...(change.name !== undefined ? { name: change.name } : {})
+						}
 					})}
 			/>
 		</QueryContent>
 		<CategoryForm
 			{scope}
+			catalogs={data.catalogs}
 			view={data.forms.createCategory}
 			onopen={() => send('createCategory', { type: 'OPEN' })}
 			onsubmit={(event) => submit('createCategory', event)}
@@ -85,6 +91,7 @@
 		{/key}
 		<TagForm
 			{scope}
+			catalogs={data.catalogs}
 			view={data.forms.createTag}
 			categories={data.categoryOptions}
 			onopen={() => send('createTag', { type: 'OPEN' })}

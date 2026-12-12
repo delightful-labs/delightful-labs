@@ -6,7 +6,12 @@ import { createActor } from 'xstate'
 import { deferred } from '../../../../tests/helpers/deferred.js'
 import { createInvitationAuthorityMachine } from '../../machines/workspaces/invitation-authority.js'
 import type { SerializableWriteHandle } from 'jazz-tools'
-import { createJazzInvitationAuthority } from './invitation-authority.js'
+import {
+	createJazzInvitationAuthority,
+	createInvitationCode,
+	invitationAuthorityReply,
+	verifyInvitationCode
+} from './invitation-authority.js'
 
 // This is a native delegation fixture, not the future invitation schema or its access policy.
 const app = testApp({ tables: { notes: { columns: { text: 'string' } } } })
@@ -66,6 +71,59 @@ async function admitted() {
 }
 
 describe('Jazz invitation authority boundary', () => {
+	it('transfers unknown native custody before returning a transport-safe reply', async () => {
+		const transaction = { nativeOnly: 'private transaction' },
+			write = { nativeOnly: 'private write' }
+		const retain =
+			vi.fn<
+				(
+					accountId: string,
+					custody: import('../../contracts/transaction-custody.js').DetachedTransaction<
+						typeof transaction,
+						{ write: typeof write }
+					>
+				) => void
+			>()
+		const reply = invitationAuthorityReply(
+			{
+				operationId: 'original-operation',
+				invitationId: 'original-invitation',
+				outcome: 'failed',
+				settlement: {
+					kind: 'unknown',
+					retained: {
+						accountId: 'verified-account',
+						transaction,
+						write,
+						access: { confirm: async () => {}, rollback: async () => false }
+					}
+				}
+			},
+			retain
+		)
+		expect(reply).toEqual({
+			operationId: 'original-operation',
+			invitationId: 'original-invitation',
+			outcome: 'failed',
+			settlement: { kind: 'unknown' }
+		})
+		expect(JSON.stringify(reply)).not.toContain('private')
+		expect(retain).toHaveBeenCalledOnce()
+		const held = retain.mock.calls[0]?.[1]
+		if (!held) throw new Error('Missing retained custody')
+		expect(await held.acquisition).toBe(transaction)
+		expect((await held.commit)?.write).toBe(write)
+	})
+	it('generates an opaque URL-safe invitation secret with a separate verifiable digest', () => {
+		const first = createInvitationCode()
+		const second = createInvitationCode()
+		expect(first.code).toMatch(/^[A-Za-z0-9_-]{43}$/)
+		expect(first.code).not.toBe(second.code)
+		expect(first.digest).not.toContain(first.code)
+		expect(verifyInvitationCode(first.code, first.digest)).toBe(true)
+		expect(verifyInvitationCode(second.code, first.digest)).toBe(false)
+	})
+
 	it('is lazy and delegates one request admission without trusting body identity', async () => {
 		const f = adapter()
 		expect(f.verify).not.toHaveBeenCalled()

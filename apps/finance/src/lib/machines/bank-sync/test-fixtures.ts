@@ -23,14 +23,15 @@ export const connection: Connection = {
 	lastError: null,
 	claimedAt: new Date('2026-10-17T00:00:00Z')
 }
-export const account: Account = {
+export const account = {
 	id: id(4),
 	organizationId: id(2),
 	name: 'Checking',
 	kind: 'bank',
 	currency: 'USD',
-	archivedAt: null
-}
+	archivedAt: null,
+	catalogScope: null
+} satisfies Account
 export const source: BankSource = {
 	userId: id(1),
 	organizationId: id(2),

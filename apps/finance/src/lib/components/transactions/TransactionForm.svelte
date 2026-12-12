@@ -38,6 +38,7 @@
 		accounts,
 		defaultAccountId,
 		categories,
+		catalogs = [],
 		defaultCategoryId,
 		tagSuggestions,
 		view,
@@ -90,6 +91,9 @@
 		accounts: readonly Account[]
 		defaultAccountId: Account['id'] | undefined
 		categories: readonly Category[]
+		catalogs?: readonly import('zod').output<
+			typeof import('../../contracts/worker-application.js').workerTransactionCatalog
+		>[]
 		defaultCategoryId: Category['id'] | undefined
 		tagSuggestions: readonly Pick<Tag, 'id' | 'name'>[]
 		view: TransactionEntryView
@@ -128,6 +132,11 @@
 	const resetRevision = $derived(view.draftRevision)
 	let activeCheckFieldsKey = $state('')
 	let selectedAccountId = $state('')
+	const selectedCatalog = $derived(
+		catalogs.find((catalog) => catalog.accountId === selectedAccountId)
+	)
+	const categoryOptions = $derived(selectedCatalog?.categories ?? categories)
+	const suggestions = $derived(selectedCatalog?.tagSuggestions ?? tagSuggestions)
 	const selectedAccountCurrency = $derived(
 		accounts.find((account) => account.id === selectedAccountId)?.currency ??
 			initialTransaction?.currency ??
@@ -142,7 +151,7 @@
 			!category ||
 			!element ||
 			appliedCategoryId === category.id ||
-			!categories.some((row) => row.id === category.id)
+			!categoryOptions.some((row) => row.id === category.id)
 		)
 			return
 		untrack(() => {
@@ -229,12 +238,15 @@
 					aria-invalid={fieldInvalid(issues, 'categoryId') || undefined}
 					name="categoryId"
 					required
-					defaultValue={initialTransaction?.categoryId ?? defaultCategoryId ?? ''}
+					defaultValue={initialTransaction?.categoryId ??
+						selectedCatalog?.defaultCategoryId ??
+						defaultCategoryId ??
+						''}
 				>
 					<option value="" disabled>
 						{m['actions.select_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 					</option>
-					{#if initialTransaction && !categories.some((category) => category.id === initialTransaction?.categoryId)}
+					{#if initialTransaction && !categoryOptions.some((category) => category.id === initialTransaction?.categoryId)}
 						<option value={initialTransaction.categoryId} disabled
 							>{initialTransaction.categoryName ??
 								m['status.unavailable_subject']({
@@ -242,7 +254,7 @@
 								})}</option
 						>
 					{/if}
-					{#each categories as category (category.id)}
+					{#each categoryOptions as category (category.id)}
 						<option value={category.id}>
 							{category.name}
 						</option>
@@ -352,7 +364,7 @@
 				{#if organizationId}
 					<TransactionTagInput
 						{organizationId}
-						suggestions={tagSuggestions}
+						{suggestions}
 						initialTags={initialTransaction?.tags ?? []}
 						initialOptions={initialTransaction?.tagOptions ?? []}
 						disabled={!form.fieldsEditable}

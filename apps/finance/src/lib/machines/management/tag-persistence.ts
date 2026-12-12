@@ -2,7 +2,7 @@ import { financeTagWriter } from '../../data/tag-writes.js'
 import { tagChangeRefusal, stageTagChange, type TagChange } from 'delightful-tags'
 import { app } from '../../queries.js'
 import { sameManagementScope, managementScope } from './management.js'
-import { canEditCategoriesAndTags } from '../../domain/organization-permissions.js'
+import { canEditCatalog } from '../../domain/organization-permissions.js'
 import { tagArchiveSchema } from '../../validation/tags.js'
 import type { z } from 'zod'
 import type {
@@ -14,19 +14,24 @@ import type {
 	ManagementScope,
 	ManagementObservation,
 	ManagementReason,
-	TagManagementValue
+	ClassificationManagementValue
 } from '../../contracts/management-contract.js'
 import { createFinancePersistence } from '../persistence/domain-transaction.js'
 import type { FinanceTransactionDb } from '../persistence/domain-transaction.js'
 type Values = z.output<typeof tagArchiveSchema>
 type Input = FormOperationInput<Values, ManagementScope, ManagementObservation>
-type Result = FormOperationResult<TagManagementValue, ManagementReason>
+type Result = FormOperationResult<ClassificationManagementValue, ManagementReason>
 export function createTagManagementPersistence(db: FinanceTransactionDb, isCurrent: () => boolean) {
 	return createFinancePersistence(db, {
 		isCurrentObservation: (input, { facts }: FormObservation<ManagementObservation>) =>
 			sameManagementScope(input.request.scope, managementScope(facts)) &&
 			!!facts.organizationId &&
-			canEditCategoriesAndTags(facts.membership, facts.organizationId),
+			canEditCatalog(
+				facts.membership,
+				facts.organizationId,
+				facts.tags.find((tag) => tag.id === input.request.values.tagId)?.catalogAccountId ?? null,
+				facts.grants
+			),
 		parse: (input: Input) => ({
 			...input,
 			request: { ...input.request, values: tagArchiveSchema.parse(input.request.values) }
@@ -49,7 +54,9 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 					!isCurrent() || !row
 						? 'unavailableReference'
 						: tagChangeRefusal(
-								tags.filter((tag) => tag.kind === row.kind),
+								tags.filter(
+									(tag) => tag.kind === row.kind && tag.catalogAccountId === row.catalogAccountId
+								),
 								change(values)
 							)
 				return reason ? { outcome: 'blocked', reason } : { outcome: 'eligible' }

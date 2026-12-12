@@ -19,7 +19,9 @@ export const categories: Category[] = [
 		name: 'Expense',
 		kind: 'expense',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		catalogAccountId: null,
+		deleted: false
 	},
 	{
 		id: '66666666-6666-4666-8666-666666666666',
@@ -27,7 +29,9 @@ export const categories: Category[] = [
 		name: 'Income',
 		kind: 'income',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		catalogAccountId: null,
+		deleted: false
 	}
 ]
 export function seedFixture() {

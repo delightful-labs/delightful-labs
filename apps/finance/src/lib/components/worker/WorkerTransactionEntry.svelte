@@ -73,6 +73,7 @@
 				accounts={entry.accounts}
 				defaultAccountId={entry.defaultAccountId ?? undefined}
 				categories={entry.categories}
+				catalogs={entry.catalogs}
 				defaultCategoryId={entry.defaultCategoryId ?? undefined}
 				tagSuggestions={entry.tagSuggestions}
 				view={entry.form}

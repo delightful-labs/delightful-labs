@@ -3,6 +3,7 @@ import type { Db as JazzDb } from 'jazz-tools'
 import {
 	archiveAccount,
 	archiveCategory,
+	manageCategory,
 	createTag,
 	createCategory,
 	createAccount,
@@ -32,7 +33,8 @@ describe('createAccount', () => {
 		name: 'Checking',
 		kind: 'bank',
 		currency: 'USD',
-		archivedAt: null
+		archivedAt: null,
+		catalogScope: null
 	}
 	it('writes the selected workspace and USD currency, then waits for local persistence', async () => {
 		const wait = vi.fn().mockResolvedValue(account)
@@ -41,6 +43,7 @@ describe('createAccount', () => {
 			account
 		)
 		expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.accounts, {
+			catalogScope: null,
 			organizationId: organization.id,
 			name: 'Checking',
 			kind: 'bank',
@@ -134,6 +137,20 @@ describe('archiveAccount', () => {
 })
 
 describe('category persistence', () => {
+	it('retires a category with one local update while preserving its identity and history', async () => {
+		const wait = vi.fn(async () => {})
+		const db = { update: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'update'>
+		await manageCategory(db, 'category', {
+			categoryId: organizationId,
+			organizationId,
+			action: 'delete'
+		})
+		expect(db.update).toHaveBeenCalledExactlyOnceWith(app.categories, 'category', {
+			deleted: true,
+			archivedAt: expect.any(Date)
+		})
+		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
+	})
 	it('creates a trimmed non-system category in the selected workspace and waits locally', async () => {
 		const wait = vi.fn().mockResolvedValue({ id: 'category' })
 		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
@@ -141,11 +158,13 @@ describe('category persistence', () => {
 			id: 'category'
 		})
 		expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.categories, {
+			catalogAccountId: null,
 			organizationId: organization.id,
 			name: 'Food',
 			kind: 'expense',
 			isSystem: false,
-			archivedAt: null
+			archivedAt: null,
+			deleted: false
 		})
 		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
 	})
@@ -193,6 +212,7 @@ describe('tag persistence', () => {
 			expect(db.insert).toHaveBeenCalledExactlyOnceWith(
 				app.tags,
 				{
+					catalogAccountId: null,
 					organizationId: organization.id,
 					name: 'Garden',
 					kind: 'expense',

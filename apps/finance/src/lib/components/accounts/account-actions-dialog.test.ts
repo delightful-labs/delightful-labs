@@ -10,7 +10,8 @@ const props = {
 		name: 'Cash',
 		kind: 'cash',
 		currency: 'USD',
-		archivedAt: null
+		archivedAt: null,
+		catalogScope: null
 	},
 	archiveAction: 'available',
 	deleteGrantView: {

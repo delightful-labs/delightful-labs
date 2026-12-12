@@ -29,7 +29,7 @@ type Grant = Readonly<{
 type Facts = Readonly<{
 	workspace: Readonly<{ id: string; restoreOperationId: string | null }> | null
 	restoreStatus: 'active' | 'incomplete' | null
-	account: Readonly<{ id: string; organizationId: string }> | null
+	account: Readonly<{ id: string; organizationId: string; name: string }> | null
 	financialAccountId: string | null
 	member: Pick<OrganizationMember, 'id' | 'role' | 'accountAccessMode'> | null
 	inviter: Pick<OrganizationMember, 'id' | 'organizationId' | 'userId' | 'role'> | null
@@ -93,7 +93,9 @@ async function readScope(
 				? { id: workspace.id, restoreOperationId: workspace.restoreOperationId }
 				: null,
 			restoreStatus: restore?.workspaceId === scope.organizationId ? restore.status : null,
-			account: account ? { id: account.id, organizationId: account.organizationId } : null,
+			account: account
+				? { id: account.id, organizationId: account.organizationId, name: account.name }
+				: null,
 			financialAccountId: scope.accountId,
 			member: member
 				? { id: member.id, role: member.role, accountAccessMode: member.accountAccessMode }
@@ -311,6 +313,10 @@ export function createFinanceAccountSharingAuthority(
 			}
 		},
 		assess,
+		describe: (records) =>
+			records.policy.account
+				? { scopeId: records.policy.account.id, subjectName: records.policy.account.name }
+				: null,
 		verifyCode: verifyInvitationCode,
 		now: () => Date.now(),
 		newMembershipId: () => crypto.randomUUID(),

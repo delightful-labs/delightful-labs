@@ -36,6 +36,7 @@ export type IndependentTransactionResult =
 			reason?: 'linkedTransferRequiresUnlink'
 	  }
 type Plan = {
+	catalogAccountId: string | null
 	moveCheck?: { id: string; accountId: string } | undefined
 	row: {
 		organizationId: string
@@ -83,15 +84,27 @@ function planTransaction(
 		paymentMethod: values.paymentMethod,
 		checkId: values.checkId
 	}
-	return { row, selection }
+	return { row, selection, catalogAccountId: null }
 }
 const read = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) =>
-		input.tx.all(
-			app.tags.where({ organizationId: input.values.organizationId, kind: input.values.kind }),
-			{ tier: 'local-first' }
-		)
+	run: async ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) => {
+		const [tags, category] = await Promise.allSettled([
+			Promise.resolve().then(() =>
+				input.tx.all(
+					app.tags.where({ organizationId: input.values.organizationId, kind: input.values.kind }),
+					{ tier: 'local-first' }
+				)
+			),
+			Promise.resolve().then(() =>
+				input.tx.one(app.categories.where({ id: input.values.categoryId }), { tier: 'local-first' })
+			)
+		])
+		if (tags.status === 'rejected') throw tags.reason
+		if (category.status === 'rejected') throw category.reason
+		return { tags: tags.value, category: category.value }
+	}
 })
+
 const readEdit = createAsyncLogic({
 	run: async ({ input }: { input: { tx: Transaction; id: string } }) => {
 		const results = await Promise.allSettled([
@@ -148,11 +161,13 @@ const prepare = createAsyncLogic({
 		input: {
 			values: IndependentTransaction
 			tags: readonly Tag[]
+			catalogAccountId: string | null
 			edit: EditSnapshot | undefined
 			moveCheck: Check | undefined
 		}
 	}) => {
 		const plan = planTransaction(input.values, input.tags, input.edit?.links)
+		plan.catalogAccountId = input.catalogAccountId
 		plan.moveCheck = input.moveCheck
 			? { id: input.moveCheck.id, accountId: input.values.accountId }
 			: undefined
@@ -173,7 +188,9 @@ function stageTags({ tx, plan, transactionId }: StageInput) {
 			{
 				organizationId: plan.row.organizationId,
 				kind: plan.row.kind,
-				categoryId: plan.row.categoryId
+				categoryId: plan.row.categoryId,
+				catalogAccountId: plan.catalogAccountId,
+				accountId: plan.row.accountId
 			},
 			[],
 			transactionId
@@ -207,6 +224,7 @@ type Context = {
 	transactionId: string
 	values: IndependentTransaction
 	tags: readonly Tag[]
+	catalogAccountId: string | null
 	edit: EditSnapshot | undefined
 	moveCheck: Check | undefined
 	plan: Plan | undefined
@@ -241,6 +259,7 @@ const domain = setup({
 		transactionId: input.attempt.draft.transactionId,
 		values: input.attempt.draft.values,
 		tags: [],
+		catalogAccountId: null,
 		edit: undefined,
 		moveCheck: undefined,
 		plan: undefined,
@@ -400,7 +419,25 @@ const domain = setup({
 									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
 										return { target: 'blocked' }
 									}
-									return { target: 'assessingTags', context: { tags: args.event.output } }
+									const category = args.event.output.category
+									if (
+										!category ||
+										category.organizationId !== args.context.values.organizationId ||
+										category.kind !== args.context.values.kind ||
+										category.deleted ||
+										category.archivedAt !== null
+									)
+										return { target: 'blocked' }
+									const scope = category.catalogAccountId
+									if (scope !== null && scope !== args.context.values.accountId)
+										return { target: 'blocked' }
+									return {
+										target: 'assessingTags',
+										context: {
+											catalogAccountId: scope,
+											tags: args.event.output.tags.filter((tag) => tag.catalogAccountId === scope)
+										}
+									}
 								},
 								onError: { target: 'blocked' }
 							}
@@ -411,6 +448,7 @@ const domain = setup({
 								input: ({ context }) => ({
 									values: required(context.values),
 									tags: context.tags,
+									catalogAccountId: context.catalogAccountId,
 									edit: context.edit,
 									moveCheck: context.moveCheck
 								}),

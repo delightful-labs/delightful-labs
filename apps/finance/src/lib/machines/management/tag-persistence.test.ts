@@ -10,6 +10,7 @@ function fixture() {
 		throw new Error('No native runtime in this unit fixture')
 	})
 	const tag = {
+		catalogAccountId: null,
 		id: crypto.randomUUID(),
 		organizationId: crypto.randomUUID(),
 		name: 'Garden',
@@ -45,6 +46,8 @@ function fixture() {
 			observation: {
 				revision: 1,
 				facts: {
+					accounts: [],
+					grants: [],
 					...scope,
 					sessionReady: true,
 					membership: {

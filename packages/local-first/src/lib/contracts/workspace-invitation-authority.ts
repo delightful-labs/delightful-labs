@@ -34,7 +34,10 @@ export type InvitationAuthorityIdentity = Pick<
 /** Authenticated recovery never resubmits an invitation secret. */
 export type InvitationAuthorityStatusRequest = InvitationAuthorityIdentity &
 	Readonly<{ kind: 'status' }>
-export type InvitationAuthorityPurpose = 'redeem' | 'status'
+/** Reviewing a bearer link is authenticated and read-only; acceptance is a later command. */
+export type InvitationAuthorityReviewRequest = InvitationAuthorityRequest &
+	Readonly<{ kind: 'review' }>
+export type InvitationAuthorityPurpose = 'redeem' | 'status' | 'review'
 export type InvitationAuthorityStatus =
 	| Readonly<{ outcome: 'accepted'; workspaceId: string; membershipId: string }>
 	| Readonly<{ outcome: 'accessEnded' | 'unresolved' }>
@@ -96,8 +99,23 @@ export type InvitationAuthoritySettlement<Transaction, Write> =
 			}>
 	  }>
 /** Server-only output: the host MUST take ownership of retained resources; never serialize them. */
-export type InvitationAuthorityResult<Transaction, Write> = InvitationAuthorityIdentity &
+export type InvitationAuthorityResult<
+	Transaction,
+	Write,
+	Role = unknown
+> = InvitationAuthorityIdentity &
 	(
+		| Readonly<{
+				outcome: 'reviewed'
+				review: Readonly<{
+					workspaceId: string
+					scopeId: string
+					subjectName: string
+					role: Role
+					expiresAt: number | null
+				}>
+				settlement: { kind: 'notStarted' }
+		  }>
 		| Readonly<{
 				outcome: 'reconciled'
 				status: InvitationAuthorityStatus
@@ -128,6 +146,37 @@ export type InvitationAuthorityResult<Transaction, Write> = InvitationAuthorityI
 		  }>
 	)
 export type InvitationAuthorityEvent = { type: 'CANCEL' | 'SHUTDOWN' }
+/** Bounded transport output. All native receipts remain in the host's custody. */
+export type InvitationAuthorityReply<Role> = InvitationAuthorityIdentity &
+	(
+		| Readonly<{
+				outcome: 'reviewed'
+				review: {
+					workspaceId: string
+					scopeId: string
+					subjectName: string
+					role: Role
+					expiresAt: number | null
+				}
+				settlement: { kind: 'notStarted' }
+		  }>
+		| Readonly<{
+				outcome: 'reconciled'
+				status: InvitationAuthorityStatus
+				settlement: { kind: 'notStarted' }
+		  }>
+		| Readonly<{
+				outcome:
+					| 'completed'
+					| 'invalidRequest'
+					| 'unauthenticated'
+					| 'unavailable'
+					| 'failed'
+					| 'cancelled'
+					| 'closed'
+				settlement: import('./workspace-invitation.js').InvitationSettlement
+		  }>
+	)
 export type InvitationAuthorityCapability<
 	Credentials,
 	Transaction,
@@ -153,6 +202,10 @@ export type InvitationAuthorityCapability<
 		records: InvitationAuthorityRecords<Role, Policy>,
 		accountId: string
 	) => InvitationAuthorityAssessment
+	/** Pure bounded display projection, called only after code, scope and authority checks. */
+	describe?: (
+		records: InvitationAuthorityRecords<Role, Policy>
+	) => Readonly<{ scopeId: string; subjectName: string }> | null
 	verifyCode: (code: string, digest: string) => Leaf<boolean>
 	now: () => number
 	newMembershipId: () => Leaf<string>
@@ -185,15 +238,22 @@ export type WorkspaceAdministrationCapability<
 	Records,
 	Receipt,
 	Write,
-	Plan = Records
+	Plan = Records,
+	Preparation = never
 > = Pick<InvitationAuthorityTransactions<Transaction, Write>, 'commit' | 'confirm' | 'rollback'> &
 	Readonly<{
 		admit: (credentials: Credentials) => Leaf<InvitationAuthorityAdmission<Transaction, Write>>
+		/** State-owned transient generation after admission; never stage an offer here. */
+		preparation?: Readonly<{
+			required: (request: Request) => boolean
+			generate: (request: Request, accountId: string) => Leaf<Preparation>
+		}>
 		read: (transaction: Transaction, request: Request, accountId: string) => Leaf<Records>
 		assess: (
 			records: Records,
 			request: Request,
-			accountId: string
+			accountId: string,
+			preparation: Preparation | undefined
 		) => WorkspaceAdministrationAssessment<Plan>
 		/** Apply only the plan selected by the policy statechart; no policy, reads or commit here. */
 		stage: (transaction: Transaction, plan: Plan) => Leaf<Receipt>

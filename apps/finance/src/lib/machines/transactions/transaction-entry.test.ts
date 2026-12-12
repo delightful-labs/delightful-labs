@@ -4,7 +4,8 @@ import {
 	selectTransactionEntryAvailability,
 	transactionEntryScope,
 	sameTransactionEntryScope,
-	applicableTransactionTags
+	applicableTransactionTags,
+	applicableTransactionCategories
 } from './transaction-entry.js'
 import type { TransactionEntryObservation } from '#lib/contracts/transaction-entry-contract.js'
 import type { Tag } from '#lib/queries.js'
@@ -37,7 +38,8 @@ function facts(): TransactionEntryObservation {
 				name: 'Wallet',
 				kind: 'cash',
 				currency: 'USD',
-				archivedAt: null
+				archivedAt: null,
+				catalogScope: null
 			}
 		],
 		categories: [
@@ -47,7 +49,9 @@ function facts(): TransactionEntryObservation {
 				name: 'Food',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				catalogAccountId: null,
+				deleted: false
 			}
 		],
 		tags: []
@@ -64,6 +68,35 @@ function readiness(observation: TransactionEntryObservation) {
 }
 
 describe('transaction entry availability', () => {
+	it('selects the account catalog and rejects a private category in a shared-account intent', () => {
+		const f = facts(),
+			account = f.accounts[0],
+			category = f.categories[0]
+		if (!account || !category) throw new Error('Missing catalog fixture')
+		const scoped = { ...category, id: crypto.randomUUID(), catalogAccountId: account.id }
+		const intent = {
+			organizationId,
+			accountId: account.id,
+			categoryId: category.id,
+			kind: 'expense',
+			bookedOn: '2026-12-12',
+			money: { amountMinor: 1234, currency: 'USD' },
+			source: { source: 'manual' },
+			paymentMethod: null,
+			checkId: null
+		} satisfies NonNullable<TransactionEntryObservation['intent']>
+		const observation: TransactionEntryObservation = {
+			...f,
+			accounts: [{ ...account, catalogScope: 'account' }],
+			categories: [category, scoped],
+			intent
+		}
+		expect(applicableTransactionCategories(observation, account.id)).toEqual([scoped])
+		expect(readiness(observation)).toEqual({ kind: 'blocked', reason: 'unavailableReference' })
+		expect(readiness({ ...observation, intent: { ...intent, categoryId: scoped.id } })).toEqual({
+			kind: 'ready'
+		})
+	})
 	it('requires an active session, workspace, writable account, and category', () => {
 		expect(readiness(facts())).toEqual({ kind: 'ready' })
 		expect(readiness({ ...facts(), sessionReady: false })).toEqual({
@@ -100,7 +133,8 @@ describe('transaction entry availability', () => {
 			name: 'Food',
 			kind: 'expense',
 			categoryId: null,
-			archivedAt: null
+			archivedAt: null,
+			catalogAccountId: null
 		} satisfies Tag
 		const observation = {
 			...facts(),

@@ -1,14 +1,62 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual, randomBytes } from 'node:crypto'
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
 import type {
 	InvitationAuthorityAdmission,
+	InvitationAuthorityResult,
+	InvitationAuthorityReply,
+	DetachedTransaction,
 	InvitationAuthorityTransactions
 } from '../../contracts/workspace-invitation-authority.js'
+
+/** Host transfer/projection only. Never serialize a native authority result directly. */
+export function invitationAuthorityReply<Transaction, Write, Role>(
+	result: InvitationAuthorityResult<Transaction, Write, Role>,
+	retain: (accountId: string, custody: DetachedTransaction<Transaction, { write: Write }>) => void
+): InvitationAuthorityReply<Role> {
+	const identity = { operationId: result.operationId, invitationId: result.invitationId }
+	if (result.outcome === 'reviewed')
+		return {
+			...identity,
+			outcome: 'reviewed',
+			review: result.review,
+			settlement: { kind: 'notStarted' }
+		}
+	if (result.outcome === 'reconciled')
+		return {
+			...identity,
+			outcome: 'reconciled',
+			status: result.status,
+			settlement: { kind: 'notStarted' }
+		}
+	const settlement = result.settlement
+	if (settlement.kind === 'unknown') {
+		const held = settlement.retained
+		retain(held.accountId, {
+			acquisition: Promise.resolve(held.transaction),
+			pending: undefined,
+			commit: held.write === undefined ? undefined : Promise.resolve({ write: held.write })
+		})
+	}
+	return {
+		...identity,
+		outcome: result.outcome,
+		settlement:
+			settlement.kind === 'confirmed'
+				? { kind: 'confirmed', decision: settlement.decision }
+				: { kind: settlement.kind }
+	}
+}
 
 /** Server-only bearer-code helpers shared by native consumer bindings. */
 export const hashInvitationCode = (code: string): string =>
 	createHash('sha256').update(code).digest('hex')
+
+/** One server-only generation leaf. Persist the digest; return the code only after confirmation. */
+export function createInvitationCode(): Readonly<{ code: string; digest: string }> {
+	const code = randomBytes(32).toString('base64url')
+	return { code, digest: hashInvitationCode(code) }
+}
 
 export function verifyInvitationCode(code: string, digest: string): boolean {
 	const expected = Buffer.from(digest, 'hex')

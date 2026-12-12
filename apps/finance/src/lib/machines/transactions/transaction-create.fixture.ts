@@ -45,7 +45,8 @@ export function creationFacts(binding: object): TransactionEntryObservation {
 				name: 'Ledger',
 				kind: 'cash',
 				currency: 'USD',
-				archivedAt: null
+				archivedAt: null,
+				catalogScope: null
 			}
 		],
 		categories: [
@@ -55,7 +56,9 @@ export function creationFacts(binding: object): TransactionEntryObservation {
 				name: 'Food',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				catalogAccountId: null,
+				deleted: false
 			}
 		],
 		tags: []
@@ -84,6 +87,9 @@ export function creationFixture() {
 		vi.spyOn(transaction, 'update').mockImplementation(update)
 		vi.spyOn(transaction, 'delete').mockImplementation(remove)
 		vi.spyOn(transaction, 'all').mockImplementation(all)
+		vi.spyOn(transaction, 'one').mockImplementation(
+			async () => creationFacts({}).categories[0] ?? null
+		)
 		vi.spyOn(transaction, 'rollback').mockImplementation(rollback)
 		vi.spyOn(transaction, 'commit').mockImplementation(commit)
 		transactions.push(transaction)

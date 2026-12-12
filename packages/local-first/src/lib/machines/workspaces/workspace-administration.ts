@@ -23,7 +23,8 @@ export function createWorkspaceAdministrationMachine<
 	Records,
 	Receipt,
 	Write,
-	Plan = Records
+	Plan = Records,
+	Preparation = never
 >(
 	capability: WorkspaceAdministrationCapability<
 		Credentials,
@@ -32,14 +33,15 @@ export function createWorkspaceAdministrationMachine<
 		Records,
 		Receipt,
 		Write,
-		Plan
+		Plan,
+		Preparation
 	>
 ) {
 	type Admission = Extract<
 		InvitationAuthorityAdmission<Transaction, Write>,
 		{ outcome: 'admitted' }
 	>
-	type Draft = AdministrationDraft<Request, Transaction, Write>
+	type Draft = AdministrationDraft<Request, Transaction, Write, Preparation>
 	type Result = WorkspaceAdministrationResult<Receipt>
 	type Context = {
 		identity: WorkspaceAdministrationIdentity
@@ -47,6 +49,7 @@ export function createWorkspaceAdministrationMachine<
 			credentials: Credentials | undefined
 			request: Request | undefined
 			admission: Admission | undefined
+			preparation: Preparation | undefined
 		}
 		result: Result | undefined
 	}
@@ -95,6 +98,10 @@ export function createWorkspaceAdministrationMachine<
 	const admit = createAsyncLogic<InvitationAuthorityAdmission<Transaction, Write>, Credentials>({
 		run: async ({ input }) => capability.admit(input)
 	})
+	const prepare = createAsyncLogic<Preparation, { request: Request; accountId: string }>({
+		run: async ({ input }) =>
+			required(capability.preparation).generate(input.request, input.accountId)
+	})
 	return setup({
 		schemas: {
 			input: types<{ credentials: Credentials; request: Request }>(),
@@ -102,12 +109,17 @@ export function createWorkspaceAdministrationMachine<
 			output: types<Result>(),
 			events: { CANCEL: types(), SHUTDOWN: types() }
 		},
-		actors: { admit, transaction }
+		actors: { admit, prepare, transaction }
 	}).createMachine({
 		id: 'workspace-administration',
 		context: ({ input }) => ({
 			identity: { operationId: input.request.operationId, workspaceId: input.request.workspaceId },
-			resources: { credentials: input.credentials, request: input.request, admission: undefined },
+			resources: {
+				credentials: input.credentials,
+				request: input.request,
+				admission: undefined,
+				preparation: undefined
+			},
 			result: undefined
 		}),
 		initial: 'validating',
@@ -161,7 +173,7 @@ export function createWorkspaceAdministrationMachine<
 								}
 							}
 						return {
-							target: 'transacting',
+							target: 'choosingPreparation',
 							context: {
 								resources: { ...context.resources, admission: event.output, credentials: undefined }
 							}
@@ -189,6 +201,63 @@ export function createWorkspaceAdministrationMachine<
 					closing: { on: { CANCEL: {}, SHUTDOWN: {} } }
 				}
 			},
+			choosingPreparation: {
+				type: 'choice',
+				choice: ({ context }) =>
+					capability.preparation?.required(required(context.resources.request))
+						? { target: 'preparing' }
+						: { target: 'transacting' }
+			},
+			preparing: {
+				initial: 'waiting',
+				invoke: {
+					src: 'prepare',
+					input: ({ context }) => ({
+						request: required(context.resources.request),
+						accountId: required(context.resources.admission).accountId
+					}),
+					onDone: ({ context, event, value }) => {
+						if (matchesState({ preparing: 'closing' }, value))
+							return {
+								target: 'done',
+								context: {
+									result: { ...context.identity, outcome: 'closed', settlement: 'notStarted' }
+								}
+							}
+						if (matchesState({ preparing: 'cancelling' }, value))
+							return {
+								target: 'done',
+								context: {
+									result: { ...context.identity, outcome: 'cancelled', settlement: 'notStarted' }
+								}
+							}
+						return {
+							target: 'transacting',
+							context: { resources: { ...context.resources, preparation: event.output } }
+						}
+					},
+					onError: ({ context, value }) => ({
+						target: 'done',
+						context: {
+							result: {
+								...context.identity,
+								outcome: matchesState({ preparing: 'closing' }, value)
+									? 'closed'
+									: matchesState({ preparing: 'cancelling' }, value)
+										? 'cancelled'
+										: 'unavailable',
+								settlement: 'notStarted'
+							}
+						}
+					})
+				},
+				on: { CANCEL: { target: '.cancelling' }, SHUTDOWN: { target: '.closing' } },
+				states: {
+					waiting: {},
+					cancelling: { on: { CANCEL: {} } },
+					closing: { on: { CANCEL: {}, SHUTDOWN: {} } }
+				}
+			},
 			transacting: {
 				invoke: {
 					id: 'transaction',
@@ -200,7 +269,8 @@ export function createWorkspaceAdministrationMachine<
 							membershipId: context.identity.operationId,
 							draft: {
 								request: required(context.resources.request),
-								admission: required(context.resources.admission)
+								admission: required(context.resources.admission),
+								preparation: context.resources.preparation
 							}
 						}
 					}),
@@ -226,7 +296,12 @@ export function createWorkspaceAdministrationMachine<
 				type: 'final',
 				entry: () => ({
 					context: {
-						resources: { credentials: undefined, request: undefined, admission: undefined }
+						resources: {
+							credentials: undefined,
+							request: undefined,
+							admission: undefined,
+							preparation: undefined
+						}
 					}
 				})
 			}

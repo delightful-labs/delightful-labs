@@ -52,7 +52,7 @@ afterEach(() => {
 })
 function fixture(
 	change: Partial<{ operationId: string; invitationId: string; code: string }> = {},
-	purpose: 'redeem' | 'status' = 'redeem'
+	purpose: 'redeem' | 'status' | 'review' = 'redeem'
 ) {
 	const transaction = { token: {} },
 		write = { token: {} }
@@ -89,6 +89,10 @@ function fixture(
 			authority: 'allowed'
 		})),
 		verifyCode: vi.fn<Capability['verifyCode']>(async () => true),
+		describe: vi.fn<NonNullable<Capability['describe']>>(() => ({
+			scopeId: 'library',
+			subjectName: 'Shared library'
+		})),
 		now: vi.fn<Capability['now']>(() => 1000),
 		newMembershipId: vi.fn<Capability['newMembershipId']>(async () => 'new-membership'),
 		stage: vi.fn<Capability['stage']>(async () => {})
@@ -99,7 +103,9 @@ function fixture(
 			request:
 				purpose === 'status'
 					? { kind: 'status', operationId: request.operationId, invitationId: request.invitationId }
-					: request
+					: purpose === 'review'
+						? { ...request, kind: 'review' }
+						: request
 		}
 	})
 	active.add(actor)
@@ -214,6 +220,54 @@ function pause(f: Fixture, phase: Phase) {
 }
 
 describe('invitation authority resource owner', () => {
+	it('reviews verified scope without staging, consuming or committing the offer', async () => {
+		const f = fixture({}, 'review')
+		f.actor.start()
+		const snapshot = await f.done()
+		expect(snapshot.output).toEqual({
+			operationId: 'operation',
+			invitationId: 'invitation',
+			outcome: 'reviewed',
+			settlement: { kind: 'notStarted' },
+			review: {
+				workspaceId: 'notebook',
+				scopeId: 'library',
+				subjectName: 'Shared library',
+				role: 'editor',
+				expiresAt: 2000
+			}
+		})
+		expect(f.transactions.rollback).toHaveBeenCalledOnce()
+		expect(f.transactions.commit).not.toHaveBeenCalled()
+		expect(f.capability.stage).not.toHaveBeenCalled()
+		expect(f.capability.newMembershipId).not.toHaveBeenCalled()
+		assertCleared(f, snapshot)
+	})
+	it.each(['code', 'expired', 'revoked', 'consumed', 'authority'])(
+		'does not disclose review details for %s refusal',
+		async (reason) => {
+			const f = fixture({}, 'review')
+			if (reason === 'code') f.capability.verifyCode.mockResolvedValue(false)
+			if (reason === 'expired') f.observe({ invitation: { ...f.invitation, expiresAt: 1000 } })
+			if (reason === 'revoked') f.observe({ invitation: { ...f.invitation, revoked: true } })
+			if (reason === 'consumed')
+				f.observe({
+					invitation: {
+						...f.invitation,
+						consumed: { accountId: 'someone', operationId: 'other', membershipId: 'other-member' }
+					}
+				})
+			if (reason === 'authority')
+				f.capability.assess.mockReturnValue({ access: 'missing', authority: 'denied' })
+			f.actor.start()
+			const snapshot = await f.done()
+			expect(snapshot.output?.outcome).not.toBe('reviewed')
+			expect(f.capability.describe).not.toHaveBeenCalled()
+			expect(f.capability.stage).not.toHaveBeenCalled()
+			expect(f.transactions.commit).not.toHaveBeenCalled()
+			assertCleared(f, snapshot)
+		}
+	)
 	it('stages one verified plan in one transaction and acknowledges only authority confirmation', async () => {
 		const f = fixture(),
 			confirmation = Promise.withResolvers<void>()

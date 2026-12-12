@@ -441,3 +441,14 @@ The owner confirms there is no read-only access to migrate. Do not add a read-on
 sharing tier or treat historical schema enum values/test fixtures as evidence of
 live assignments. Preserve the existing prohibition on automatic privilege
 elevation or data resets; no additional read-only product decision is pending.
+
+### MVP catalog initialization and invitation controls (2026-12-12)
+
+The owner selected first-sharing initialization from categories/tags used by the
+account's history plus required system categories. Unused workspace entries stay
+private; later entries belong to the account's full isolated catalog.
+
+Explicit invitation revocation is outside the MVP. Seven-day expiry, single use
+and permanent invalidation on required issuer-authority loss remain mandatory.
+This scope reduction does not remove owner revocation of accepted account access
+or voluntary departure.

@@ -6,6 +6,7 @@ export const tagsSchema = {
 	tags: s.table(
 		{
 			organizationId: s.uuid(),
+			catalogAccountId: s.uuid().optional(),
 			name: tagFields(s).name.transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			categoryId: s.uuid().optional(),
@@ -13,6 +14,7 @@ export const tagsSchema = {
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
+			catalogAccount: s.rel('accounts', 'catalogAccountId'),
 			category: s.rel('categories', 'categoryId'),
 			transactionTags: s.reverse('transactionTags', 'tag')
 		}

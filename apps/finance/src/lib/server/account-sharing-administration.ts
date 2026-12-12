@@ -1,23 +1,31 @@
 import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
 import type { Jazz } from 'jazz-tools/backend'
-import { createJazzInvitationAuthority } from 'delightful-local-first/backend/jazz/invitation-authority'
+import {
+	createJazzInvitationAuthority,
+	createInvitationCode
+} from 'delightful-local-first/backend/jazz/invitation-authority'
 import { createWorkspaceAdministrationMachine } from 'delightful-local-first/workspace/invitations/authority-workflow'
 import type {
 	DetachedTransaction,
 	WorkspaceAdministrationCapability
 } from 'delightful-local-first/workspace/invitations/authority-contracts'
-import type { FinanceSharingAdministrationRequest } from '../validation/account-sharing.js'
+import { readAccountCatalog, stageAccountCatalog } from './account-catalog.js'
+import type {
+	FinanceSharingAdministrationReceipt,
+	FinanceSharingAdministrationRequest
+} from '../validation/account-sharing.js'
 import {
 	assessFinanceSharingAdministration,
 	type FinanceAdministrationFacts,
-	type FinanceAdministrationPlan
+	type FinanceAdministrationPlan,
+	type FinanceOfferPreparation
 } from '../machines/accounts/account-sharing-administration-policy.js'
 import { app } from '../queries.js'
 
 type Request = FinanceSharingAdministrationRequest
 type Tx = Transaction<'serializable'>
-type Receipt = { outcome: 'applied' | 'unresolved' }
+type Receipt = FinanceSharingAdministrationReceipt
 type Capability = WorkspaceAdministrationCapability<
 	Pick<globalThis.Request, 'url' | 'method' | 'headers'>,
 	Request,
@@ -25,7 +33,8 @@ type Capability = WorkspaceAdministrationCapability<
 	FinanceAdministrationFacts,
 	Receipt,
 	SerializableWriteHandle,
-	FinanceAdministrationPlan
+	FinanceAdministrationPlan,
+	FinanceOfferPreparation
 >
 
 /** Finance supplies native leaves only; shared owners admit, sequence, drain and retain. */
@@ -39,6 +48,18 @@ export function createFinanceSharingAdministration(
 	const native = createJazzInvitationAuthority(jazz, retain)
 	const capability: Capability = {
 		...native,
+		preparation: {
+			required: (request) => request.kind === 'issueOffer',
+			generate: () => {
+				const secret = createInvitationCode()
+				return {
+					invitationId: crypto.randomUUID(),
+					code: secret.code,
+					digest: secret.digest,
+					expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+				}
+			}
+		},
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,
 		read: async (tx, request, userId) => {
 			const proofRows = await tx.all(
@@ -48,14 +69,15 @@ export function createFinanceSharingAdministration(
 					operationId: request.operationId
 				})
 			)
-			const proofs = proofRows.map(({ kind, accountId, subjectId, invitationId }) => ({
+			const proofs = proofRows.map(({ kind, accountId, subjectId, invitationId, bundle }) => ({
 				kind,
 				accountId,
 				subjectId,
-				invitationId
+				invitationId,
+				bundle
 			}))
 
-			const [workspace, members, grants, offers, account, offer] = await Promise.all([
+			const [workspace, members, grants, offers, account, offer, catalog] = await Promise.all([
 				tx.one(app.organizations.where({ id: request.workspaceId })),
 				tx.all(app.organizationMembers.where({ organizationId: request.workspaceId })),
 				tx.all(app.accountMemberships.where({ organizationId: request.workspaceId })),
@@ -66,11 +88,14 @@ export function createFinanceSharingAdministration(
 						revoked: false
 					})
 				),
-				request.kind === 'revokeAccount'
+				request.kind === 'revokeAccount' || request.kind === 'issueOffer'
 					? tx.one(app.accounts.where({ id: request.accountId }))
 					: null,
 				request.kind === 'revokeOffer'
 					? tx.one(app.accountShareOffers.where({ id: request.invitationId }))
+					: null,
+				request.kind === 'issueOffer'
+					? readAccountCatalog(tx, request.workspaceId, request.accountId)
 					: null
 			])
 			const restore = workspace?.restoreOperationId
@@ -90,12 +115,17 @@ export function createFinanceSharingAdministration(
 				grants: grants.map(({ id, userId, accountId }) => ({ id, userId, accountId })),
 				pendingOffers: offers.map(({ id, inviterMembershipId }) => ({ id, inviterMembershipId })),
 				accountMatches: account?.organizationId === request.workspaceId,
+				accountActive: account?.archivedAt === null,
+				catalog,
 				offerMatches: offer?.organizationId === request.workspaceId,
 				proofs
 			}
 		},
 		assess: assessFinanceSharingAdministration,
 		stage: (tx, plan) => {
+			for (const catalog of plan.catalogs) stageAccountCatalog(tx, catalog)
+			for (const offer of plan.offers)
+				tx.insert(app.accountShareOffers, offer.values, { id: offer.id })
 			for (const id of plan.grantIds) tx.delete(app.accountMemberships, id)
 			for (const id of plan.membershipIds) tx.delete(app.organizationMembers, id)
 			for (const id of plan.offerIds) tx.update(app.accountShareOffers, id, { revoked: true })

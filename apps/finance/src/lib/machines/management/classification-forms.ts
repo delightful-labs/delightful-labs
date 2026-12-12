@@ -21,10 +21,11 @@ type Dependencies<Result, Values> = {
 	binding: object
 	observe: () => ManagementObservation
 	create: (organizationId: string, values: Values) => Promise<Result>
-	archive: (id: string) => Promise<unknown>
 }
 export function createCategoryManagementFormOptions(
-	dependencies: Dependencies<Category, z.output<typeof categoryFormSchema>>
+	dependencies: Dependencies<Category, z.output<typeof categoryFormSchema>> & {
+		manage: (id: string, values: z.output<typeof categoryArchiveSchema>) => Promise<unknown>
+	}
 ) {
 	const formOptions = createManagementFormOptions(dependencies)
 
@@ -36,7 +37,8 @@ export function createCategoryManagementFormOptions(
 			intent: {
 				kind: 'createCategory',
 				name: request.values.name,
-				categoryKind: request.values.kind
+				categoryKind: request.values.kind,
+				catalogAccountId: request.values.catalogAccountId ?? null
 			}
 		}),
 		write: async ({ request }) => {
@@ -53,21 +55,29 @@ export function createCategoryManagementFormOptions(
 			intent: {
 				kind: 'archiveCategory',
 				id: request.values.categoryId,
-				organizationId: request.values.organizationId
+				organizationId: request.values.organizationId,
+				...(request.values.action ? { action: request.values.action } : {}),
+				...(request.values.name !== undefined ? { name: request.values.name } : {})
 			}
 		}),
 		write: async ({ request, observation }) => {
 			const row = observation.facts.categories.find((row) => row.id === request.values.categoryId)
 			if (!row) throw new Error('Missing authorized record')
-			await dependencies.archive(row.id)
-			return row.name
+			await dependencies.manage(row.id, request.values)
+			return {
+				name: request.values.name ?? row.name,
+				message:
+					(request.values.action ?? 'archive') === 'archive'
+						? 'status.archived_subject_name'
+						: 'status.saved_subject_name'
+			} satisfies import('../../contracts/management-contract.js').ClassificationManagementValue
 		}
 	})
 	return { create: options, archive: archiveOptions }
 }
 
 export function createTagManagementFormOptions(
-	dependencies: Omit<Dependencies<Tag, z.output<typeof tagFormSchema>>, 'archive'> & {
+	dependencies: Dependencies<Tag, z.output<typeof tagFormSchema>> & {
 		persistence: ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>
 	}
 ) {
@@ -82,7 +92,8 @@ export function createTagManagementFormOptions(
 				kind: 'createTag',
 				name: request.values.name,
 				tagKind: request.values.kind,
-				categoryId: request.values.categoryId
+				categoryId: request.values.categoryId,
+				catalogAccountId: request.values.catalogAccountId ?? null
 			}
 		}),
 		write: async ({ request }) => {
@@ -93,7 +104,7 @@ export function createTagManagementFormOptions(
 	})
 	const archiveOptions = formOptions<
 		z.output<typeof tagArchiveSchema>,
-		import('../../contracts/management-contract.js').TagManagementValue,
+		import('../../contracts/management-contract.js').ClassificationManagementValue,
 		SnapshotFrom<ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>>
 	>({
 		schema: tagArchiveSchema,

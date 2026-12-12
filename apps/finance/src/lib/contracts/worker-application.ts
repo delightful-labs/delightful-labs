@@ -360,10 +360,17 @@ export const financeWorkerOpen = z.strictObject({
 	scope: z.string().trim().min(1).max(8192),
 	environment: z.string().min(1).max(8192)
 })
+export const workerTransactionCatalog = z.strictObject({
+	accountId: z.uuid(),
+	categories: z.array(workerTransactionCategory),
+	defaultCategoryId: z.uuid().nullable(),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() }))
+})
 export const workerTransactionEntry = z.strictObject({
 	kind: workerTransactionKind,
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
+	catalogs: z.array(workerTransactionCatalog).default([]),
 	categories: z.array(workerTransactionCategory),
 	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
@@ -415,6 +422,15 @@ export const financeNavigationRequest = z.strictObject({
 export const financeNavigationReply = z.strictObject({ outcome: z.enum(['completed', 'failed']) })
 export const workerClassificationView = z.strictObject({
 	forms: workerClassificationForms,
+	catalogs: z
+		.array(
+			z.strictObject({
+				catalogAccountId: z.uuid().nullable(),
+				name: z.string(),
+				categories: z.array(workerTransactionCategory)
+			})
+		)
+		.default([]),
 	countsLoading: z.boolean(),
 	categories: z.array(workerTransactionCategory),
 	tags: z.array(workerTagRecord),
@@ -429,6 +445,7 @@ export const workerClassificationView = z.strictObject({
 		])
 	),
 	archivableCategoryIds: z.array(z.uuid()),
+	manageableCategoryIds: z.array(z.uuid()).default([]),
 	deletableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({

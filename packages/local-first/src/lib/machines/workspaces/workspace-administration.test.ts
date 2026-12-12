@@ -17,7 +17,8 @@ type Capability = WorkspaceAdministrationCapability<
 	{ allowed: boolean },
 	Receipt,
 	Write,
-	Receipt
+	Receipt,
+	string
 >
 const actors = new Set<{ stop: () => void }>()
 afterEach(() => {
@@ -43,6 +44,12 @@ function fixture() {
 	const capability = {
 		...transactions,
 		admit: vi.fn<Capability['admit']>(() => admission),
+		preparation: {
+			required: vi.fn(() => false),
+			generate: vi.fn<(request: Request, accountId: string) => string | Promise<string>>(
+				() => 'transient-code-material'
+			)
+		},
 		read: vi.fn<Capability['read']>(() => ({ allowed: true })),
 		assess: vi.fn<Capability['assess']>((records, request) =>
 			records.allowed
@@ -85,13 +92,66 @@ describe('shared workspace administration admission and transaction composition'
 		})
 		expect(f.transactions.confirm).toHaveBeenCalledExactlyOnceWith(f.write)
 		// Pure policy calculations may repeat; their selected plan is staged once.
-		expect(f.capability.assess).toHaveBeenCalledWith({ allowed: true }, f.request, 'verified-user')
+		expect(f.capability.assess).toHaveBeenCalledWith(
+			{ allowed: true },
+			f.request,
+			'verified-user',
+			undefined
+		)
 		expect(f.actor.getSnapshot().context.resources).toEqual({
 			credentials: undefined,
 			request: undefined,
-			admission: undefined
+			admission: undefined,
+			preparation: undefined
 		})
 		expect(JSON.stringify(f.actor.getSnapshot().output)).not.toContain('private-credential')
+	})
+	it('generates transient issuance material after verification and passes it only to policy selection', async () => {
+		const f = fixture()
+		f.capability.preparation.required.mockReturnValue(true)
+		f.actor.start()
+		expect(await toPromise(f.actor)).toMatchObject({
+			outcome: 'completed',
+			settlement: 'confirmed'
+		})
+		expect(f.capability.preparation.generate).toHaveBeenCalledExactlyOnceWith(
+			f.request,
+			'verified-user'
+		)
+		expect(f.capability.assess).toHaveBeenCalledWith(
+			{ allowed: true },
+			f.request,
+			'verified-user',
+			'transient-code-material'
+		)
+		expect(f.actor.getSnapshot().context.resources.preparation).toBeUndefined()
+		expect(JSON.stringify(f.actor.getSnapshot().output)).not.toContain('transient-code-material')
+	})
+	it('drains cancelled generation, clears it and opens no transaction after a late result', async () => {
+		const f = fixture()
+		const pending = Promise.withResolvers<string>()
+		f.capability.preparation.required.mockReturnValue(true)
+		f.capability.preparation.generate.mockReturnValue(pending.promise)
+		f.actor.start()
+		await waitFor(f.actor, (snapshot) => snapshot.matches('preparing'))
+		f.actor.send({ type: 'CANCEL' })
+		f.actor.send({ type: 'SHUTDOWN' })
+		f.actor.send({ type: 'CANCEL' })
+		expect(f.actor.getSnapshot().status).toBe('active')
+		pending.resolve('late-private-code')
+		expect(await toPromise(f.actor)).toMatchObject({ outcome: 'closed', settlement: 'notStarted' })
+		expect(f.transactions.open).not.toHaveBeenCalled()
+		expect(f.actor.getSnapshot().context.resources.preparation).toBeUndefined()
+	})
+	it('refuses generation failure without opening a native transaction or exposing the failure', async () => {
+		const f = fixture()
+		f.capability.preparation.required.mockReturnValue(true)
+		f.capability.preparation.generate.mockRejectedValue(new Error('private generation failure'))
+		f.actor.start()
+		const output = await toPromise(f.actor)
+		expect(output).toMatchObject({ outcome: 'unavailable', settlement: 'notStarted' })
+		expect(JSON.stringify(output)).not.toContain('private generation failure')
+		expect(f.transactions.open).not.toHaveBeenCalled()
 	})
 	it('refuses unauthenticated administration without opening a transaction', async () => {
 		const f = fixture()

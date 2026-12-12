@@ -743,19 +743,32 @@ function stageRecovery(
 	for (const { id, archivedAt, ...row } of graph.accounts)
 		tx.insert(
 			app.accounts,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				catalogScope: row.catalogScope ?? null,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.categories)
 		tx.insert(
 			app.categories,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				deleted: row.deleted ?? false,
+				catalogAccountId: row.catalogAccountId ?? null,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.tags)
 		tx.insert(
 			app.tags,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				catalogAccountId: row.catalogAccountId ?? null,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, ...row } of graph.checks) tx.insert(app.checks, row, { id })

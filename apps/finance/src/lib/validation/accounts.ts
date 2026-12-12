@@ -11,6 +11,7 @@ export type AccountCurrency = z.output<typeof accountCurrencySchema>
 
 export const appAccountSchema = z.strictObject({
 	organizationId: z.uuid(),
+	catalogScope: z.literal('account').nullable().default(null),
 	name: entityNameText,
 	kind: z.enum([ACCOUNT_KIND.CASH, ACCOUNT_KIND.BANK, ACCOUNT_KIND.CARD]),
 	currency: accountCurrencySchema.default('USD'),

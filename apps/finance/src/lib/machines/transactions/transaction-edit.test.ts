@@ -48,6 +48,7 @@ function fixture() {
 		grants: [],
 		accounts: [
 			{
+				catalogScope: null,
 				id: expenseAccountId,
 				organizationId,
 				name: 'Expense account',
@@ -58,12 +59,14 @@ function fixture() {
 		],
 		categories: [
 			{
+				catalogAccountId: null,
 				id: 'expense-category',
 				organizationId,
 				name: 'Category',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				deleted: false
 			}
 		],
 		tags: [],

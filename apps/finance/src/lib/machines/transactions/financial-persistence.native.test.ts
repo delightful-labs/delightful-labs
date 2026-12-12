@@ -133,6 +133,8 @@ it('persists Check, ledger and tag management through the native workflows', asy
 						revision: 1,
 						facts: {
 							...scope,
+							accounts: [],
+							grants: [],
 							membership,
 							sessionReady: true,
 							loading: false,

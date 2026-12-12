@@ -42,7 +42,9 @@ const input: Input = {
 			name: 'Expense',
 			kind: 'expense',
 			isSystem: true,
-			archivedAt: null
+			catalogAccountId: null,
+			archivedAt: null,
+			deleted: false
 		},
 		{
 			id: id(7),
@@ -50,7 +52,9 @@ const input: Input = {
 			name: 'Income',
 			kind: 'income',
 			isSystem: true,
-			archivedAt: null
+			catalogAccountId: null,
+			archivedAt: null,
+			deleted: false
 		}
 	],
 	raw: { id: 'transaction', amount: '-12.34', posted: 1792000000, description: 'Imported expense' }
@@ -80,6 +84,21 @@ function start(current: Input = input, rows: TransactionRow[] = []) {
 }
 
 describe('transaction import decisions', () => {
+	it('uses the shared account system category while private workspace categories remain available', async () => {
+		const scoped = input.categories.map((row) => ({
+			...row,
+			id: crypto.randomUUID(),
+			catalogAccountId: account.id
+		}))
+		const { actor, persist } = start({
+			...input,
+			account: { ...account, catalogScope: 'account' },
+			categories: [...input.categories, ...scoped]
+		})
+		await expect(toPromise(actor)).resolves.toEqual({ kind: 'imported' })
+		expect(actor.getSnapshot().context.values?.categoryId).toBe(scoped[0]?.id)
+		expect(persist).toHaveBeenCalledOnce()
+	})
 	it.each([
 		{ reason: 'invalidSchema', change: { raw: {} } },
 		{ reason: 'pending', change: { raw: { ...raw, pending: true } } },

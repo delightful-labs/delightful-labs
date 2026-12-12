@@ -25,7 +25,8 @@ function fixture() {
 				name: 'Checking',
 				kind: 'bank',
 				currency: 'USD',
-				archivedAt: null
+				archivedAt: null,
+				catalogScope: null
 			}
 		],
 		membership: {

@@ -102,3 +102,39 @@ The pinned beta.9 core permission compiler does not support the attempted
 negative membership predicate with a correlated `id != checkedRow.id`; the
 immutable reference uses supported native equality instead. No SDK patch or
 second ownership service is introduced.
+
+### Account catalog boundary
+
+Categories and tags carry a nullable `catalogAccountId`; null retains the private
+workspace catalog, and an account UUID identifies that account's complete catalog.
+Accounts carry nullable `catalogScope: 'account'` to distinguish an isolated entry
+catalog from the existing workspace catalog. Client settings edits cannot change
+this operational scope. Scope is native data, not a synchronized UI selection.
+
+Categories also have native `deleted: false` by default. Deletion retires a
+non-system category with an archive timestamp while retaining its identity for
+historical transactions and tags. Retired categories are absent from management
+and entry choices and cannot be edited or restored. Native client physical
+deletion is denied. Beta.9 permits dangling category references and cannot
+compile negative-existence protection, so this avoids both data loss and an
+online-only deletion workaround. Backups and first-sharing copies retain these
+historical records; legacy archives without the field decode as undeleted.
+
+Native reads permit an account catalog through that same account's read access.
+Private workspace catalog reads require whole-workspace access; historical
+supporting categories/tags may additionally inherit readable transaction access.
+Creating/managing scoped entries requires account transaction-write access and
+matching organization/account parents, independently of optional account settings.
+After isolation, new transaction/category/tag references must use that account's
+catalog; an owner cannot accidentally attach a hidden workspace entry instead.
+Existing null-scope accounts and their transactions keep their current references.
+
+Financial archives preserve these non-secret scope fields and remap catalog
+account references during restore. Private invitation/action evidence remains
+excluded. The owner approved first-sharing initialization from entries used by the account's
+history plus required system categories; unused workspace entries remain private.
+Adding nullable scope fields alone performs no copying, reset, active grant or
+automatic access elevation. Tag assignments additionally carry a nullable account
+reference so the pinned native policy compiler can validate both transaction and
+tag scope through supported direct predicates; old null assignments remain valid
+only for an account still using the workspace catalog.

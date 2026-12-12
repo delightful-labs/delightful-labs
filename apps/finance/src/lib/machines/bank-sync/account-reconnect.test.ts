@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, createAsyncLogic, toPromise, waitFor } from 'xstate'
-import type { Account } from '#lib/queries.js'
+import { app } from '#lib/queries.js'
+import type { RowOf } from 'jazz-tools'
+type Account = RowOf<typeof app.accounts>
 import { stableUuid } from '#lib/data.js'
 import { createAccountReconnectMachine } from './account-reconnect.js'
 import { mappingFixture, provider, work, link } from './mapping.fixture.js'

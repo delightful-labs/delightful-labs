@@ -7,6 +7,7 @@ import { createActor, toPromise } from 'xstate'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
 import {
 	clipperSharingAuthority,
+	clipperSharingHttpHandler,
 	clipperSharingAdministration,
 	clipperSharingOwner,
 	codeDigest
@@ -150,6 +151,38 @@ afterEach(async () => {
 })
 
 describe('shared invitation owner with native Clipper library/document scope', () => {
+	it('uses the common HTTP owner for read-only review and explicit native acceptance', async () => {
+		const handle = clipperSharingHttpHandler(server.jazz, (accountId, custody) =>
+			detached.push({ accountId, custody })
+		)
+		const identity = { operationId: crypto.randomUUID(), invitationId: offerId, code }
+		const call = (kind: 'review' | 'accept') =>
+			new Request(server.url + '/sharing-fixture', {
+				method: 'POST',
+				headers: {
+					origin: new URL(server.url).origin,
+					'content-type': 'application/json',
+					authorization: `Bearer ${server.bearer('recipient')}`
+				},
+				body: JSON.stringify({ ...identity, kind })
+			})
+		expect(await (await handle(call('review'))).json()).toMatchObject({
+			outcome: 'reviewed',
+			review: { scopeId: documentId, role: 'collaborator' }
+		})
+		const recipient = await client()
+		expect(await recipient.all(app.libraryDocuments, { tier: 'remote' })).toEqual([])
+		expect(
+			(await server.jazz.db.one(app.sharingOffers.where({ id: offerId })))?.consumedAccountId
+		).toBeNull()
+		expect(await (await handle(call('accept'))).json()).toMatchObject({
+			outcome: 'completed',
+			settlement: { kind: 'confirmed', decision: { outcome: 'joined' } }
+		})
+		expect(
+			(await recipient.all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
+		).toEqual([documentId])
+	})
 	it('grants only the offered real document and preserves an existing membership for another offer', async () => {
 		expect(libraryId).not.toBe(ownerId)
 		const recipient = await client()

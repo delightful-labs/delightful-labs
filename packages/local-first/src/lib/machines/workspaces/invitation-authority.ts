@@ -23,6 +23,7 @@ import type {
 	InvitationAuthorityResult,
 	InvitationAuthorityStatus,
 	InvitationAuthorityStatusRequest,
+	InvitationAuthorityReviewRequest,
 	InvitationAuthorityTransactions
 } from '../../contracts/workspace-invitation-authority.js'
 type Effect<Value> =
@@ -65,7 +66,10 @@ export function createInvitationAuthorityMachine<
 >(capability: InvitationAuthorityCapability<Credentials, Transaction, Write, Role, Policy>) {
 	type Input = {
 		credentials: Credentials
-		request: InvitationAuthorityRequest | InvitationAuthorityStatusRequest
+		request:
+			| InvitationAuthorityRequest
+			| InvitationAuthorityStatusRequest
+			| InvitationAuthorityReviewRequest
 	}
 	type Admission = Extract<
 		InvitationAuthorityAdmission<Transaction, Write>,
@@ -74,7 +78,7 @@ export function createInvitationAuthorityMachine<
 		}
 	>
 	type Transactions = InvitationAuthorityTransactions<Transaction, Write>
-	type Result = InvitationAuthorityResult<Transaction, Write>
+	type Result = InvitationAuthorityResult<Transaction, Write, Role>
 	type Custody = TransactionCustody<
 		Transaction,
 		Readonly<{
@@ -195,6 +199,10 @@ export function createInvitationAuthorityMachine<
 			}) => effect(() => capability.assess(input.records, input.accountId))
 		}),
 		prepare: createAsyncLogic({ run: () => effect(() => capability.newMembershipId()) }),
+		describe: createAsyncLogic({
+			run: ({ input }: { input: InvitationAuthorityRecords<Role, Policy> }) =>
+				effect(() => capability.describe?.(input) ?? null)
+		}),
 		stage: createAsyncLogic({
 			run: ({
 				input
@@ -391,8 +399,8 @@ export function createInvitationAuthorityMachine<
 				operationId: input.request.operationId,
 				invitationId: input.request.invitationId
 			},
-			purpose: 'kind' in input.request ? 'status' : 'redeem',
-			request: 'kind' in input.request ? undefined : { ...input.request },
+			purpose: 'kind' in input.request ? input.request.kind : 'redeem',
+			request: 'code' in input.request ? { ...input.request } : undefined,
 			admission: undefined,
 			records: undefined,
 			assessment: undefined,
@@ -978,6 +986,7 @@ export function createInvitationAuthorityMachine<
 							},
 							checkingMembership: {
 								always: ({ context }) => {
+									if (context.purpose === 'review') return { target: 'checkingRevocation' }
 									const member = records(context).membership
 									if (required(context.assessment).access === 'accepted' && member)
 										return {
@@ -1166,10 +1175,43 @@ export function createInvitationAuthorityMachine<
 											target: 'rollingBack',
 											context: decision(args.context, { outcome: 'denied' })
 										}
+									if (args.context.purpose === 'review') return { target: 'describing' }
 									const member = records(args.context).membership
 									if (member)
 										return { target: 'staging', context: { plan: plan(args.context, member.id) } }
 									return { target: 'preparing' }
+								}
+							},
+							describing: {
+								invoke: {
+									src: 'describe',
+									input: ({ context }) => records(context),
+									onDone: (args) => {
+										if (args.guards.closing(args) || args.guards.cancelling(args))
+											return { target: 'rollingBack' }
+										const output = args.event.output
+										if (output.outcome !== 'succeeded' || !output.value)
+											return { target: 'rollingBack', context: patches.failure(args) }
+										const offer = invitation(args.context)
+										return {
+											target: 'rollingBack',
+											context: {
+												result: {
+													...args.context.identity,
+													outcome: 'reviewed',
+													review: {
+														workspaceId: offer.workspaceId,
+														scopeId: output.value.scopeId,
+														subjectName: output.value.subjectName,
+														role: offer.role,
+														expiresAt: offer.expiresAt
+													},
+													settlement: { kind: 'notStarted' }
+												}
+											}
+										}
+									},
+									onError: (args) => ({ target: 'rollingBack', context: patches.failure(args) })
 								}
 							},
 							preparing: {

@@ -13,6 +13,7 @@
 		name: string
 		archived: boolean
 		deletable?: boolean
+		readonly?: boolean
 	}
 	let {
 		rows,
@@ -117,7 +118,7 @@
 					<th scope="row">{row.name}</th>
 					{#if details}{@render details(row.id)}{/if}
 					<td>
-						{#if !readonly}
+						{#if !readonly && !row.readonly}
 							{#if editing === row.id}
 								<form
 									onsubmit={(event) => {

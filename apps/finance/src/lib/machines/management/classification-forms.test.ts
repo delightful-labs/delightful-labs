@@ -23,7 +23,9 @@ function fixture(held = false) {
 		name: 'Food',
 		kind: 'expense',
 		isSystem: false,
-		archivedAt: null
+		archivedAt: null,
+		catalogAccountId: null,
+		deleted: false
 	} satisfies ManagementObservation['categories'][number]
 	const tag = {
 		id: crypto.randomUUID(),
@@ -31,9 +33,12 @@ function fixture(held = false) {
 		name: 'Groceries',
 		kind: 'expense',
 		categoryId: category.id,
-		archivedAt: null
+		archivedAt: null,
+		catalogAccountId: null
 	} satisfies ManagementObservation['tags'][number]
 	let observation: ManagementObservation = {
+		accounts: [],
+		grants: [],
 		binding,
 		identityId,
 		organizationId,
@@ -57,18 +62,27 @@ function fixture(held = false) {
 		async (organizationId, values) => {
 			entered.resolve()
 			if (held) await release.promise
-			return { ...category, ...values, organizationId, id: crypto.randomUUID() }
+			return {
+				...category,
+				...values,
+				catalogAccountId: values.catalogAccountId ?? null,
+				organizationId,
+				id: crypto.randomUUID()
+			}
 		}
 	)
 	const createTag = vi.fn<Parameters<typeof createTagManagementFormOptions>[0]['create']>(
 		async (organizationId, values) => ({
 			...tag,
 			...values,
+			catalogAccountId: values.catalogAccountId ?? null,
 			organizationId,
 			id: crypto.randomUUID()
 		})
 	)
-	const archiveCategory = vi.fn(async (_id: string) => {})
+	const archiveCategory = vi.fn<
+		Parameters<typeof createCategoryManagementFormOptions>[0]['manage']
+	>(async () => {})
 	const tx = new Transaction('mergeable', () => {
 		throw new Error('No native runtime in this unit fixture')
 	})
@@ -83,7 +97,7 @@ function fixture(held = false) {
 			binding,
 			observe: () => observation,
 			create: createCategory,
-			archive: archiveCategory
+			manage: archiveCategory
 		}),
 		tags: createTagManagementFormOptions({
 			binding,
@@ -139,7 +153,10 @@ it('routes all four forms and projects their existing DTOs through one public re
 		}
 		expect(f.createCategory).toHaveBeenCalledOnce()
 		expect(f.createTag).toHaveBeenCalledOnce()
-		expect(f.archiveCategory).toHaveBeenCalledWith(f.category.id)
+		expect(f.archiveCategory).toHaveBeenCalledWith(f.category.id, {
+			categoryId: f.category.id,
+			organizationId: f.category.organizationId
+		})
 		expect(f.updateTag).toHaveBeenCalledExactlyOnceWith(app.tags, f.tag.id, {
 			archivedAt: expect.any(Date)
 		})

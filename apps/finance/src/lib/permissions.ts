@@ -178,20 +178,40 @@ const canEditAccountSettings = (organizationId: s.Uuid, accountId: s.Uuid) =>
 		)
 	)
 
-const canReadWorkspaceOrRestore = (organizationId: s.Uuid) =>
-	anyOf(isOrganizationMember(organizationId), ownsIncompleteRestore(organizationId))
+const canReadWholeWorkspaceOrRestore = (organizationId: s.Uuid) =>
+	anyOf(
+		isAdmin(organizationId),
+		hasMembershipScope(organizationId, 'member', 'all'),
+		hasMembershipScope(organizationId, 'viewer', 'all'),
+		ownsIncompleteRestore(organizationId)
+	)
 
 const canWriteAllAccountsOrRestore = (organizationId: s.Uuid) =>
 	anyOf(canWriteAllAccounts(organizationId), ownsIncompleteRestore(organizationId))
-
-const canEditWorkspaceData = (organizationId: s.Uuid) =>
-	anyOf(isAdmin(organizationId), isOrganizationMemberWithRole(organizationId, 'member'))
 
 const activeAccountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 	exists.accounts({ id: accountId, organizationId, archivedAt: null })
 
 const accountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 	exists.accounts({ id: accountId, organizationId })
+
+const canReadCatalog = (organizationId: s.Uuid, catalogAccountId: s.Uuid) =>
+	anyOf(
+		allOf({ catalogAccountId: null }, canReadWholeWorkspaceOrRestore(organizationId)),
+		allOf(
+			accountMatches(catalogAccountId, organizationId),
+			canReadAccountOrRestore(organizationId, catalogAccountId)
+		)
+	)
+
+const canEditCatalog = (organizationId: s.Uuid, catalogAccountId: s.Uuid) =>
+	anyOf(
+		allOf({ catalogAccountId: null }, canWriteAllAccounts(organizationId)),
+		allOf(
+			accountMatches(catalogAccountId, organizationId),
+			canWriteAccount(organizationId, catalogAccountId)
+		)
+	)
 
 const ownedRestoreSource = (sourceFileId: s.Uuid, workspaceId: s.Uuid) =>
 	allOf(
@@ -416,20 +436,29 @@ const categoryMatches = (
 	kind: s.Operand<'expense' | 'income', 'enum'>
 ) => exists.categories({ id: categoryId, organizationId, kind })
 
-const optionalCategoryMatches = (
+const accountCategoryMatches = (
 	categoryId: s.Uuid,
 	organizationId: s.Uuid,
-	kind: s.Operand<'expense' | 'income', 'enum'>
-) => anyOf({ categoryId: null }, categoryMatches(categoryId, organizationId, kind))
-
-const validOptionalCategoryKind = (
-	categoryId: s.Uuid,
-	organizationId: s.Uuid,
+	accountId: s.Uuid,
 	kind: s.Operand<'expense' | 'income', 'enum'>
 ) =>
-	allOf(
-		anyOf({ kind: 'expense' }, { kind: 'income' }),
-		optionalCategoryMatches(categoryId, organizationId, kind)
+	anyOf(
+		exists.categories({ id: categoryId, organizationId, kind, catalogAccountId: accountId }),
+		allOf(
+			exists.accounts({ id: accountId, organizationId, catalogScope: null }),
+			exists.categories({ id: categoryId, organizationId, kind, catalogAccountId: null })
+		)
+	)
+
+const optionalCatalogCategoryMatches = (
+	categoryId: s.Uuid,
+	organizationId: s.Uuid,
+	catalogAccountId: s.Uuid,
+	kind: s.Operand<'expense' | 'income', 'enum'>
+) =>
+	anyOf(
+		{ categoryId: null },
+		exists.categories({ id: categoryId, organizationId, catalogAccountId, kind })
 	)
 
 const fileMatches = (fileId: s.Uuid, transactionId: s.Uuid) =>
@@ -443,11 +472,58 @@ const transactionTagTargetsMatch = (
 	organizationId: s.Uuid,
 	kind: 'expense' | 'income',
 	tagId: s.Uuid,
-	kind2: 'expense' | 'income'
+	kind2: 'expense' | 'income',
+	accountId: s.Uuid
 ) =>
-	allOf(
-		exists.transactions({ id: transactionId, organizationId, kind }),
-		exists.tags({ id: tagId, organizationId, kind: kind2, archivedAt: null })
+	anyOf(
+		allOf(
+			exists.transactions({ id: transactionId, organizationId, accountId, kind }),
+			anyOf(
+				exists.tags({
+					id: tagId,
+					organizationId,
+					kind: kind2,
+					archivedAt: null,
+					catalogAccountId: accountId
+				}),
+				allOf(
+					exists.accounts({ id: accountId, organizationId, catalogScope: null }),
+					exists.tags({
+						id: tagId,
+						organizationId,
+						kind: kind2,
+						archivedAt: null,
+						catalogAccountId: null
+					})
+				)
+			)
+		),
+		allOf(
+			{ accountId: null },
+			exists(
+				from
+					.transactions()
+					.join(from.accounts(), {
+						on: [
+							['transactions.accountId', 'accounts.id'],
+							['transactions.organizationId', 'accounts.organizationId']
+						]
+					})
+					.where({
+						'transactions.id': transactionId,
+						'transactions.organizationId': organizationId,
+						'transactions.kind': typed.text(kind),
+						'accounts.catalogScope': null
+					})
+			),
+			exists.tags({
+				id: tagId,
+				organizationId,
+				kind: kind2,
+				archivedAt: null,
+				catalogAccountId: null
+			})
+		)
 	)
 
 const validCheckReference = (checkId: s.Uuid, organizationId: s.Uuid, accountId: s.Uuid) =>
@@ -478,7 +554,10 @@ const transactionWriteReferencesValid = (
 	allOf(
 		canWriteAccount(organizationId, accountId),
 		allOf(
-			exists.categories({ id: categoryId, organizationId, kind, archivedAt: null }),
+			allOf(
+				accountCategoryMatches(categoryId, organizationId, accountId, kind),
+				exists.categories({ id: categoryId, archivedAt: null })
+			),
 			exists.accounts({ id: accountId, organizationId, currency, archivedAt: null })
 		),
 		{ checkDetailsId: null },
@@ -526,24 +605,52 @@ export const permissions = definePermissions({
 				allOf(isAdmin(account.organizationId), { archivedAt: null }),
 				ownsIncompleteRestore(account.organizationId)
 			),
-		update: (account) => canEditAccountSettings(account.organizationId, account.id),
+		updateIf: (account) => canEditAccountSettings(account.organizationId, account.id),
+		updateTo: (account, old) =>
+			allOf(canEditAccountSettings(account.organizationId, account.id), {
+				organizationId: old.organizationId,
+				catalogScope: old.catalogScope
+			}),
 		delete: false
 	},
 	batchTemplates: {
-		read: (batchTemplate) => canReadWorkspaceOrRestore(batchTemplate.organizationId),
+		read: (batchTemplate) => canReadWholeWorkspaceOrRestore(batchTemplate.organizationId),
 		insert: (batchTemplate) => canWriteAllAccountsOrRestore(batchTemplate.organizationId),
 		update: (batchTemplate) => canWriteAllAccounts(batchTemplate.organizationId),
 		delete: (batchTemplate) => isAdmin(batchTemplate.organizationId)
 	},
 	categories: {
-		read: (category) => canReadWorkspaceOrRestore(category.organizationId),
+		read: (category) =>
+			anyOf(
+				canReadCatalog(category.organizationId, category.catalogAccountId),
+				allOf({ catalogAccountId: null }, allowedTo.read(category.transactions))
+			),
 		insert: (category) =>
 			anyOf(
-				canEditWorkspaceData(category.organizationId),
+				allOf(canEditCatalog(category.organizationId, category.catalogAccountId), {
+					isSystem: false,
+					deleted: false
+				}),
+				allOf(isAdmin(category.organizationId), { catalogAccountId: null, deleted: false }),
 				ownsIncompleteRestore(category.organizationId)
 			),
-		update: (category) => allOf(canEditWorkspaceData(category.organizationId), { isSystem: false }),
-		delete: (category) => allOf(isAdmin(category.organizationId), { isSystem: false })
+		updateIf: (category) =>
+			allOf(canEditCatalog(category.organizationId, category.catalogAccountId), {
+				isSystem: false,
+				deleted: false
+			}),
+		updateTo: (category, old) =>
+			allOf(
+				canEditCatalog(category.organizationId, category.catalogAccountId),
+				anyOf({ deleted: false }, ne(category.archivedAt, null)),
+				{
+					organizationId: old.organizationId,
+					catalogAccountId: old.catalogAccountId,
+					kind: old.kind,
+					isSystem: old.isSystem
+				}
+			),
+		delete: false
 	},
 	checkDetails: {
 		read: false,
@@ -910,6 +1017,12 @@ export const permissions = definePermissions({
 						on: [['organizationMembers.organizationId', '__join_0.organizationId']]
 					})
 					.where({ 'organizationMembers.profileId': outer('id'), '__join_0.userId': session.user })
+					.where(
+						anyOf(
+							{ '__join_0.role': [typed.text('owner'), typed.text('admin')] },
+							{ '__join_0.accountAccessMode': typed.text('all') }
+						)
+					)
 			)
 		),
 		insert: mine,
@@ -1048,29 +1161,41 @@ export const permissions = definePermissions({
 			)
 	},
 	tags: {
-		read: (tag) => canReadWorkspaceOrRestore(tag.organizationId),
-		insert: (tag) =>
+		read: (tag) =>
 			anyOf(
-				allOf(
-					canEditWorkspaceData(tag.organizationId),
-					validOptionalCategoryKind(tag.categoryId, tag.organizationId, tag.kind)
+				canReadCatalog(tag.organizationId, tag.catalogAccountId),
+				allOf({ catalogAccountId: null }, allowedTo.read(tag.transactionTags))
+			),
+		insert: (tag) =>
+			allOf(
+				anyOf(
+					canEditCatalog(tag.organizationId, tag.catalogAccountId),
+					ownsIncompleteRestore(tag.organizationId)
 				),
-				allOf(
-					ownsIncompleteRestore(tag.organizationId),
-					optionalCategoryMatches(tag.categoryId, tag.organizationId, tag.kind)
+				optionalCatalogCategoryMatches(
+					tag.categoryId,
+					tag.organizationId,
+					tag.catalogAccountId,
+					tag.kind
 				)
 			),
-		updateIf: (tag) => canEditWorkspaceData(tag.organizationId),
+		updateIf: (tag) => canEditCatalog(tag.organizationId, tag.catalogAccountId),
 		updateTo: (tag, old) =>
 			allOf(
-				canEditWorkspaceData(tag.organizationId),
-				validOptionalCategoryKind(tag.categoryId, tag.organizationId, tag.kind),
+				canEditCatalog(tag.organizationId, tag.catalogAccountId),
+				optionalCatalogCategoryMatches(
+					tag.categoryId,
+					tag.organizationId,
+					tag.catalogAccountId,
+					tag.kind
+				),
 				{
 					organizationId: old.organizationId,
-					kind: old.kind
+					kind: old.kind,
+					catalogAccountId: old.catalogAccountId
 				}
 			),
-		delete: (tag) => isAdmin(tag.organizationId)
+		delete: (tag) => canEditCatalog(tag.organizationId, tag.catalogAccountId)
 	},
 	transactionAttachments: {
 		read: (transactionAttachment) => allowedTo.read(transactionAttachment.transaction),
@@ -1091,7 +1216,7 @@ export const permissions = definePermissions({
 		delete: (transactionAttachment) => allowedTo.update(transactionAttachment.transaction)
 	},
 	transactionBatches: {
-		read: (transactionBatch) => canReadWorkspaceOrRestore(transactionBatch.organizationId),
+		read: (transactionBatch) => canReadWholeWorkspaceOrRestore(transactionBatch.organizationId),
 		insert: (transactionBatch) => canWriteAllAccountsOrRestore(transactionBatch.organizationId),
 		update: (transactionBatch) => canWriteAllAccounts(transactionBatch.organizationId),
 		delete: (transactionBatch) => isAdmin(transactionBatch.organizationId)
@@ -1101,7 +1226,12 @@ export const permissions = definePermissions({
 			allOf(
 				allowedTo.read(transactionTag.transaction),
 				transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
-				tagMatches(transactionTag.tagId, transactionTag.organizationId)
+				tagMatches(transactionTag.tagId, transactionTag.organizationId),
+				anyOf(
+					{ accountId: null },
+					transactionTag.transaction.where({ accountId: transactionTag.accountId }),
+					canReadAccountOrRestore(transactionTag.organizationId, transactionTag.accountId)
+				)
 			),
 		insert: (transactionTag) =>
 			anyOf(
@@ -1113,14 +1243,16 @@ export const permissions = definePermissions({
 							transactionTag.organizationId,
 							'expense',
 							transactionTag.tagId,
-							'expense'
+							'expense',
+							transactionTag.accountId
 						),
 						transactionTagTargetsMatch(
 							transactionTag.transactionId,
 							transactionTag.organizationId,
 							'income',
 							transactionTag.tagId,
-							'income'
+							'income',
+							transactionTag.accountId
 						)
 					)
 				),
@@ -1134,7 +1266,12 @@ export const permissions = definePermissions({
 		updateTo: (link, old) =>
 			allOf(
 				allowedTo.update(link.transaction),
-				{ organizationId: old.organizationId, transactionId: old.transactionId, tagId: old.tagId },
+				{
+					organizationId: old.organizationId,
+					transactionId: old.transactionId,
+					tagId: old.tagId,
+					accountId: old.accountId
+				},
 				transactionMatches(link.transactionId, link.organizationId),
 				tagMatches(link.tagId, link.organizationId),
 				anyOf(
@@ -1144,14 +1281,16 @@ export const permissions = definePermissions({
 						link.organizationId,
 						'expense',
 						link.tagId,
-						'expense'
+						'expense',
+						link.accountId
 					),
 					transactionTagTargetsMatch(
 						link.transactionId,
 						link.organizationId,
 						'income',
 						link.tagId,
-						'income'
+						'income',
+						link.accountId
 					)
 				)
 			),

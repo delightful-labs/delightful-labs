@@ -159,11 +159,14 @@ function fixture(
 		id: crypto.randomUUID(),
 		organizationId,
 		isSystem: false,
-		archivedAt: null
+		archivedAt: null,
+		catalogAccountId: null,
+		deleted: false
 	}))
 	const createTagWrite = vi.fn<Parameters<typeof createTagManagementFormOptions>[0]['create']>(
 		async (organizationId, values) => ({
 			...values,
+			catalogAccountId: null,
 			id: crypto.randomUUID(),
 			organizationId,
 			archivedAt: null
@@ -181,6 +184,7 @@ function fixture(
 			...values,
 			organizationId,
 			id: crypto.randomUUID(),
+			catalogScope: null,
 			archivedAt: null
 		})
 	)
@@ -247,7 +251,14 @@ function fixture(
 			queries.push({
 				workspaceId,
 				publish: (rows) =>
-					publish(rows.map((row) => ({ ...row, organizationId: workspaceId, archivedAt: null }))),
+					publish(
+						rows.map((row) => ({
+							...row,
+							organizationId: workspaceId,
+							archivedAt: null,
+							catalogScope: null
+						}))
+					),
 				failed,
 				release
 			})
@@ -282,7 +293,9 @@ function fixture(
 					name: 'Expense',
 					kind: 'expense',
 					archivedAt: null,
-					isSystem: true
+					isSystem: true,
+					catalogAccountId: null,
+					deleted: false
 				},
 				{
 					id: '50000000-0000-4000-8000-000000000002',
@@ -290,7 +303,9 @@ function fixture(
 					name: 'Income',
 					kind: 'income',
 					archivedAt: null,
-					isSystem: true
+					isSystem: true,
+					catalogAccountId: null,
+					deleted: false
 				}
 			])
 			return () => {}
@@ -375,7 +390,7 @@ function fixture(
 							binding,
 							observe: () => observe().classification,
 							create: createCategoryWrite,
-							archive: archiveCategoryWrite
+							manage: archiveCategoryWrite
 						}),
 						tags: createTagManagementFormOptions({
 							binding,
@@ -1950,7 +1965,9 @@ describe('Finance worker ownership and selected accounts', () => {
 				organizationId,
 				id: crypto.randomUUID(),
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				catalogAccountId: null,
+				deleted: false
 			}
 		})
 		try {
@@ -2203,7 +2220,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.actor.getSnapshot().context.forms?.owner).toBe(owner)
 			expect(f.view().accountCreation).toBeNull()
 			expect(f.queries).toHaveLength(1)
-			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null })
+			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null, catalogScope: null })
 			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
 			last(f.directory).publish([{ id: a, name: 'A' }])
 			last(f.queries).publish([])
@@ -2212,7 +2229,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.view().accountCreation?.feedback.kind).toBe('none')
 			expect(f.createWrite).toHaveBeenCalledOnce()
 		} finally {
-			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null })
+			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null, catalogScope: null })
 			f.stop()
 		}
 	})
@@ -2250,13 +2267,23 @@ describe('Finance worker ownership and selected accounts', () => {
 				).toBe(true)
 			)
 			expect(f.nativeClose).not.toHaveBeenCalled()
-			created.resolve({ ...row('New save'), organizationId: a, archivedAt: null })
+			created.resolve({
+				...row('New save'),
+				organizationId: a,
+				archivedAt: null,
+				catalogScope: null
+			})
 			await waitFor(f.actor, (s) => s.status === 'done')
 			expect(f.nativeClose).toHaveBeenCalledOnce()
 			expect(f.createWrite).toHaveBeenCalledOnce()
 		} finally {
 			archived.resolve()
-			created.resolve({ ...row('New save'), organizationId: a, archivedAt: null })
+			created.resolve({
+				...row('New save'),
+				organizationId: a,
+				archivedAt: null,
+				catalogScope: null
+			})
 			f.stop()
 		}
 	})
@@ -2294,7 +2321,9 @@ describe('Finance worker ownership and selected accounts', () => {
 				.children.queries?.send({
 					type: 'ACCOUNTS',
 					binding: firstBinding,
-					rows: [{ ...row('stale report'), organizationId: a, archivedAt: null }]
+					rows: [
+						{ ...row('stale report'), organizationId: a, archivedAt: null, catalogScope: null }
+					]
 				})
 			expect(f.view().accounts).toMatchObject([row('B')])
 			f.select(a, 3)

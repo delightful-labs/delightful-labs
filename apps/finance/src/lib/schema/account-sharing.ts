@@ -10,7 +10,8 @@ export const accountSharingSchema = {
 			organizationId: s.uuid(),
 			userId: s.uuid(),
 			operationId: s.string(),
-			kind: s.enum('revokeAccount', 'leaveWorkspace', 'removeMember', 'revokeOffer'),
+			kind: s.enum('revokeAccount', 'leaveWorkspace', 'removeMember', 'revokeOffer', 'issueOffer'),
+			bundle: s.enum(bundles.collaborator, bundles.collaboratorWithSettings).optional(),
 			accountId: s.uuid().optional(),
 			subjectId: s.uuid().optional(),
 			invitationId: s.uuid().optional()

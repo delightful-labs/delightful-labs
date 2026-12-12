@@ -322,11 +322,14 @@ Inside a form, each committed tag submits a separate field under `name`; read ta
 
 `TagManager` renders searchable active/archived/all views and emits typed
 `rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
-Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable`), localized
+Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable` and `readonly`), localized
 `labels`, operation `disabled` state and an optional `details(id)` snippet for
 domain-specific information. Applications own creation forms, validation,
 authorization, persistence and outcome feedback. Renaming retains the draft until
 the caller updates the row or the user cancels; failed writes do not discard it.
+Row `readonly` hides mutation controls for protected entries while retaining the
+row and its details. The top-level `readonly` still applies to every row. These
+are presentation inputs; applications enforce permissions at their data boundary.
 
 `delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
 `tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison

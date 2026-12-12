@@ -38,7 +38,8 @@ const facts: TransactionEntryObservation = {
 			name: 'Wallet',
 			kind: 'cash',
 			currency: 'USD',
-			archivedAt: null
+			archivedAt: null,
+			catalogScope: null
 		}
 	],
 	categories: [
@@ -48,7 +49,9 @@ const facts: TransactionEntryObservation = {
 			name: 'Food',
 			kind: 'expense',
 			isSystem: false,
-			archivedAt: null
+			archivedAt: null,
+			catalogAccountId: null,
+			deleted: false
 		}
 	],
 	tags: []

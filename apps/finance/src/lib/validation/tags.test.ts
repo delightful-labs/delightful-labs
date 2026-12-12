@@ -7,6 +7,7 @@ const tagId = '22222222-2222-4222-8222-222222222222'
 describe('tag validation', () => {
 	it('trims names and defaults to uncategorized and active', () => {
 		expect(appTagSchema.parse({ organizationId, kind: 'expense', name: '  Garden  ' })).toEqual({
+			catalogAccountId: null,
 			organizationId,
 			name: 'Garden',
 			kind: 'expense',

@@ -31,6 +31,28 @@ Local success means local durability; server-policy assertions require authorita
 
 ## Sharing qualification target
 
+Current beta.9 implementation qualification (local, December 12): the Finance
+suite passes 1,968 cases, Local First passes 1,437, and Clipper passes 1,010 plus
+40 component cases. Finance/Local First/DUI source checks, Finance browser-test
+types, Clipper web/extension checks, native Jazz generation, shared package/
+consumer checks and guidance checks pass. DUI's three focused manager browser
+cases pass, including protected system rows and deletion confirmation.
+
+Native Finance coverage exercises HTTP issue/review/explicit acceptance/access
+removal/status, first-sharing used-entry isolation, seven-day digest-only offers,
+minimal supporting-record visibility, ordinary catalog permissions and retained
+category deletion without losing history. Native Clipper qualifies the same
+shared HTTP and invitation owners with its real library/document schema in the
+isolated fixture. Private production Clipper schemas are unchanged.
+
+This is a backend/catalog qualification result, not complete MVP acceptance.
+The sharing UI, its private worker transport and full owner/recipient browser flow
+remain required. Historical browser fixtures that directly create or modify
+memberships/grants need trusted fixture setup under the new administration
+boundary before their runtime results can qualify this feature. No production
+store or live credential was used, and no deployment or ready-for-review claim
+is implied.
+
 These are planned checks, not passing results or commands to run against user
 stores. Implement/review the beta.9 candidate and affected sharing slices before
 new runtime tests under the shared testing rules. Use disposable native authorities

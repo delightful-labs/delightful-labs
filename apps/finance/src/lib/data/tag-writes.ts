@@ -4,7 +4,9 @@ import { app, type Tag } from '../queries.js'
 /** Native relationships and Finance's approved classification fields only. */
 export function financeTagWriter(
 	tx: Pick<Transaction<'mergeable'>, 'insert' | 'update' | 'delete'>,
-	scope: Pick<Tag, 'organizationId' | 'kind' | 'categoryId'>,
+	scope: Pick<Tag, 'organizationId' | 'kind' | 'categoryId' | 'catalogAccountId'> & {
+		accountId?: string
+	},
 	links: readonly { id: string; tagId: string }[] = [],
 	transactionId?: string
 ): TagWriter & AssignmentWriter {
@@ -16,6 +18,7 @@ export function financeTagWriter(
 					organizationId: scope.organizationId,
 					kind: scope.kind,
 					categoryId: scope.categoryId,
+					catalogAccountId: scope.catalogAccountId ?? null,
 					...values
 				},
 				{ id }
@@ -29,7 +32,13 @@ export function financeTagWriter(
 			if (!transactionId) throw new Error('Missing assignment target')
 			tx.insert(
 				app.transactionTags,
-				{ organizationId: scope.organizationId, transactionId, tagId, assigned },
+				{
+					organizationId: scope.organizationId,
+					accountId: scope.accountId ?? null,
+					transactionId,
+					tagId,
+					assigned
+				},
 				{ id }
 			)
 		},

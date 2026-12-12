@@ -20,7 +20,9 @@ const category = {
 	name: 'Food',
 	kind: 'expense',
 	isSystem: false,
-	archivedAt: null
+	archivedAt: null,
+	catalogAccountId: null,
+	deleted: false
 } satisfies ManagementObservation['categories'][number]
 const tag = {
 	id: 'tag',
@@ -28,10 +30,13 @@ const tag = {
 	name: 'Groceries',
 	kind: 'expense',
 	categoryId: 'category',
-	archivedAt: null
+	archivedAt: null,
+	catalogAccountId: null
 } satisfies ManagementObservation['tags'][number]
 function facts(): ManagementObservation {
 	return {
+		accounts: [],
+		grants: [],
 		binding,
 		identityId: 'user',
 		organizationId: 'org',
@@ -56,6 +61,66 @@ function policy(f: ManagementObservation) {
 	).readiness
 }
 describe('category/tag policy', () => {
+	it('lets a collaborator manage their full account catalog and rejects private or stale membership scope', () => {
+		const f = facts()
+		if (!f.membership) throw new Error('Missing membership')
+		const account = {
+			id: 'account',
+			organizationId: 'org',
+			name: 'Shared',
+			kind: 'cash',
+			currency: 'USD',
+			archivedAt: null,
+			catalogScope: 'account'
+		} satisfies ManagementObservation['accounts'][number]
+		const observation: ManagementObservation = {
+			...f,
+			membership: { ...f.membership, role: 'member', accountAccessMode: 'selected' },
+			accounts: [account],
+			grants: [{ accountId: account.id, access: 'write', membershipId: f.membership.id }],
+			categories: [{ ...category, catalogAccountId: account.id }],
+			tags: [{ ...tag, catalogAccountId: account.id }],
+			intent: { kind: 'archiveTag', id: tag.id, organizationId: 'org', action: 'delete' }
+		}
+		expect(policy(observation)).toEqual({ kind: 'ready' })
+		expect(
+			policy({
+				...observation,
+				grants: [{ accountId: account.id, access: 'write', membershipId: 'retired' }]
+			})
+		).toEqual({ kind: 'blocked', reason: 'readOnly' })
+		expect(
+			policy({
+				...observation,
+				intent: { kind: 'createCategory', categoryKind: 'expense', name: 'Food' }
+			})
+		).toEqual({ kind: 'blocked', reason: 'readOnly' })
+		expect(
+			policy({
+				...observation,
+				intent: {
+					kind: 'createTag',
+					tagKind: 'expense',
+					name: 'New',
+					categoryId: category.id,
+					catalogAccountId: account.id
+				}
+			})
+		).toEqual({ kind: 'ready' })
+		expect(
+			policy({
+				...observation,
+				categories: [category],
+				intent: {
+					kind: 'createTag',
+					tagKind: 'expense',
+					name: 'New',
+					categoryId: category.id,
+					catalogAccountId: account.id
+				}
+			})
+		).toEqual({ kind: 'blocked', reason: 'unavailableReference' })
+	})
 	it.each([
 		[{ sessionReady: false }, 'sessionUnavailable'],
 		[{ binding: {} }, 'sessionUnavailable'],

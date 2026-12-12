@@ -231,7 +231,17 @@ export function createTransactionImportMachine(dependencies: Dependencies) {
 				entry: (args) => {
 					const { context } = args
 					return {
-						context: { category: context.categories.find((row) => row.kind === context.kind) }
+						context: {
+							category: context.categories.find(
+								(row) =>
+									row.kind === context.kind &&
+									row.isSystem &&
+									row.archivedAt === null &&
+									row.organizationId === context.account.organizationId &&
+									row.catalogAccountId ===
+										(context.account.catalogScope === 'account' ? context.account.id : null)
+							)
+						}
 					}
 				},
 				always: (args) => {

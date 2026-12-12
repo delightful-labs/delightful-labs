@@ -71,8 +71,20 @@ export function canEditCategoriesAndTags(
 		membership?.organizationId === organizationId &&
 		(membership.role === ORGANIZATION_ROLE.OWNER ||
 			membership.role === ORGANIZATION_ROLE.ADMIN ||
-			membership.role === ORGANIZATION_ROLE.MEMBER)
+			(membership.role === ORGANIZATION_ROLE.MEMBER &&
+				membership.accountAccessMode === ACCOUNT_ACCESS.ALL))
 	)
+}
+
+export function canEditCatalog(
+	membership: OrganizationMember | null | undefined,
+	organizationId: string | null,
+	catalogAccountId: string | null,
+	grants: Parameters<typeof canWriteAccount>[3]
+) {
+	return catalogAccountId === null
+		? canEditCategoriesAndTags(membership, organizationId)
+		: canWriteAccount(membership, organizationId, catalogAccountId, grants)
 }
 
 /** Local eligibility only; native Jazz policies enforce the corresponding write. */

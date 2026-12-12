@@ -16,6 +16,7 @@
 		onreset,
 		onRetryReadiness,
 		fixedKind,
+		catalogs = [],
 		trigger
 	}: {
 		scope: unknown
@@ -25,6 +26,7 @@
 		onreset: (event: Event) => void
 		onRetryReadiness: () => void
 		fixedKind?: Category['kind']
+		catalogs?: readonly { catalogAccountId: string | null; name: string }[]
 		trigger?: Snippet<[() => void, boolean]>
 	} = $props()
 	let modal: { openModal: () => void } | undefined = $state()
@@ -63,6 +65,19 @@
 	{onreset}
 >
 	{#snippet fields(form)}
+		{#if catalogs.length > 0}
+			<Select
+				label={m['nouns.account']({ count: 1 })}
+				id="category-catalog"
+				name="catalogAccountId"
+				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
+				disabled={!form.fieldsEditable}
+			>
+				{#each catalogs as catalog (catalog.catalogAccountId)}
+					<option value={catalog.catalogAccountId ?? ''}>{catalog.name}</option>
+				{/each}
+			</Select>
+		{/if}
 		<InputText
 			label={m['labels.subject_name']({ subject: m['nouns.category']({ count: 1 }) })}
 			id="category-name"

@@ -3,6 +3,20 @@ import { expect, test } from '@playwright/test'
 test.beforeEach(async ({ page }) => {
 	await page.goto('/iframe.html?id=management-tags--management&viewMode=story')
 })
+test('keeps protected rows visible without mutation controls', async ({
+	page
+}) => {
+	await page.goto('/iframe.html?id=management-tags--protected&viewMode=story')
+	const protectedRow = page.getByRole('row', {
+		name: 'System category',
+		exact: true
+	})
+	await expect(protectedRow).toBeVisible()
+	await expect(protectedRow.getByRole('button')).toHaveCount(0)
+	await expect(
+		page.getByRole('button', { name: 'Edit Custom category', exact: true })
+	).toBeVisible()
+})
 test('searches labels and preserves the same record through rename and archive/restore', async ({
 	page
 }) => {

@@ -83,7 +83,8 @@ const account: Account = {
 	name: 'Wallet',
 	kind: 'cash',
 	currency: 'USD',
-	archivedAt: null
+	archivedAt: null,
+	catalogScope: null
 }
 
 describe('account creation scoped adoption', () => {

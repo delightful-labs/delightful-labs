@@ -40,6 +40,7 @@ export const request: AccountWrite = {
 		name: provider.name,
 		kind: 'bank',
 		currency: 'USD',
+		catalogScope: null,
 		archivedAt: null
 	}
 }

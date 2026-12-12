@@ -205,16 +205,22 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 		!canWriteAccount(membership, request.organizationId, incomeAccount.id, grants)
 	)
 		return { outcome: 'denied' }
-	const expenseCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: EXPENSE,
-		categories
-	})
-	const incomeCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: INCOME,
-		categories
-	})
+	const expenseCategory = defaultTransactionCategory(
+		{
+			organizationId: request.organizationId,
+			kind: EXPENSE,
+			categories
+		},
+		expenseAccount.catalogScope === 'account' ? expenseAccount.id : null
+	)
+	const incomeCategory = defaultTransactionCategory(
+		{
+			organizationId: request.organizationId,
+			kind: INCOME,
+			categories
+		},
+		incomeAccount.catalogScope === 'account' ? incomeAccount.id : null
+	)
 	if (!expenseCategory || !incomeCategory) return { outcome: 'unavailable' }
 	return {
 		outcome: 'eligible',

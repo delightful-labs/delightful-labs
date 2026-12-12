@@ -349,16 +349,26 @@ export function createInternalTransferEntryAvailability(binding: object) {
 						return { target: 'insufficientAccounts' }
 					}
 					if (
-						!defaultTransactionCategory({
-							organizationId: context.observation.facts.organizationId,
-							kind: EXPENSE,
-							categories: context.observation.facts.categories
-						}) ||
-						!defaultTransactionCategory({
-							organizationId: context.observation.facts.organizationId,
-							kind: INCOME,
-							categories: context.observation.facts.categories
-						})
+						!writableAccounts(context.observation.facts).some((account) =>
+							defaultTransactionCategory(
+								{
+									organizationId: context.observation.facts.organizationId,
+									kind: EXPENSE,
+									categories: context.observation.facts.categories
+								},
+								account.catalogScope === 'account' ? account.id : null
+							)
+						) ||
+						!writableAccounts(context.observation.facts).some((account) =>
+							defaultTransactionCategory(
+								{
+									organizationId: context.observation.facts.organizationId,
+									kind: INCOME,
+									categories: context.observation.facts.categories
+								},
+								account.catalogScope === 'account' ? account.id : null
+							)
+						)
 					) {
 						return { target: 'noCategories' }
 					}

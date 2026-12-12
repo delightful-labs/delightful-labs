@@ -6,7 +6,8 @@ import type {
 	WorkspaceAdministrationIdentity
 } from '../../contracts/workspace-invitation-authority.js'
 
-export type AdministrationDraft<Request, Transaction, Write> = {
+export type AdministrationDraft<Request, Transaction, Write, Preparation = never> = {
+	preparation: Preparation | undefined
 	request: Request
 	admission: Extract<InvitationAuthorityAdmission<Transaction, Write>, { outcome: 'admitted' }>
 }
@@ -25,7 +26,8 @@ export function createAdministrationDomain<
 	Records,
 	Receipt,
 	Write,
-	Plan
+	Plan,
+	Preparation
 >(
 	capability: WorkspaceAdministrationCapability<
 		Credentials,
@@ -34,10 +36,14 @@ export function createAdministrationDomain<
 		Records,
 		Receipt,
 		Write,
-		Plan
+		Plan,
+		Preparation
 	>
 ) {
-	type Input = TransactionDomainInput<AdministrationDraft<Request, Transaction, Write>, Transaction>
+	type Input = TransactionDomainInput<
+		AdministrationDraft<Request, Transaction, Write, Preparation>,
+		Transaction
+	>
 	type Context = {
 		input: Input
 		facts: { records: Records | undefined; plan: Plan | undefined; receipt: Receipt | undefined }
@@ -91,7 +97,8 @@ export function createAdministrationDomain<
 					const assessment = capability.assess(
 						required(context.facts.records),
 						draft.request,
-						draft.admission.accountId
+						draft.admission.accountId,
+						draft.preparation
 					)
 					if (assessment.outcome === 'blocked') {
 						enq(() => context.input.owner.send({ type: 'PREPARED', assessment }))

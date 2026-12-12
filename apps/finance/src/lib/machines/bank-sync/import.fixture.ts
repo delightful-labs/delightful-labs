@@ -27,7 +27,10 @@ type TransactionMachine = ReturnType<typeof createTransactionImportMachine>
 type YieldLogic = CallbackActorLogic<{ type: 'CONTINUE' }>
 type PersistInput = import('./import-transaction.js').TransactionPersistInput
 type OutcomeInput = import('./operation.js').OperationOutcomeInput
-export const accounts = [account, { ...account, id: id(14), name: 'Savings' }]
+export const accounts: RowOf<typeof app.accounts>[] = [
+	account,
+	{ ...account, id: id(14), name: 'Savings' }
+]
 export const categories: RowOf<typeof app.categories>[] = [
 	{
 		id: id(6),
@@ -35,7 +38,9 @@ export const categories: RowOf<typeof app.categories>[] = [
 		name: 'Expense',
 		kind: 'expense',
 		isSystem: true,
-		archivedAt: null
+		catalogAccountId: null,
+		archivedAt: null,
+		deleted: false
 	},
 	{
 		id: id(7),
@@ -43,7 +48,9 @@ export const categories: RowOf<typeof app.categories>[] = [
 		name: 'Income',
 		kind: 'income',
 		isSystem: true,
-		archivedAt: null
+		catalogAccountId: null,
+		archivedAt: null,
+		deleted: false
 	}
 ]
 export const raw = (identity: string) => ({

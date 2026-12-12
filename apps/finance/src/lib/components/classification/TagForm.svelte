@@ -14,7 +14,8 @@
 		onsubmit,
 		onreset,
 		onRetryReadiness,
-		categories
+		categories,
+		catalogs = []
 	}: {
 		scope: unknown
 		view: ManagementView<Tag>
@@ -23,15 +24,26 @@
 		onreset: (event: Event) => void
 		onRetryReadiness: () => void
 		categories: readonly Category[]
+		catalogs?: readonly {
+			catalogAccountId: string | null
+			name: string
+			categories: readonly Category[]
+		}[]
 	} = $props()
 	let kind = $state<string>(EXPENSE)
 	let categoryId = $state('')
+	let catalogAccountId = $state('')
+	const categoryOptions = $derived(
+		catalogs.find((catalog) => (catalog.catalogAccountId ?? '') === catalogAccountId)?.categories ??
+			categories
+	)
 	const draftRevision = $derived(view.draftRevision)
 	$effect(() => {
 		void scope
 		void draftRevision
 		kind = EXPENSE
 		categoryId = ''
+		catalogAccountId = catalogs[0]?.catalogAccountId ?? ''
 	})
 </script>
 
@@ -54,6 +66,23 @@
 	{onreset}
 >
 	{#snippet fields(form)}
+		{#if catalogs.length > 0}
+			<Select
+				label={m['nouns.account']({ count: 1 })}
+				id="tag-catalog"
+				name="catalogAccountId"
+				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
+				bind:value={catalogAccountId}
+				disabled={!form.fieldsEditable}
+				onchange={() => {
+					categoryId = ''
+				}}
+			>
+				{#each catalogs as catalog (catalog.catalogAccountId)}
+					<option value={catalog.catalogAccountId ?? ''}>{catalog.name}</option>
+				{/each}
+			</Select>
+		{/if}
 		<InputText
 			label={m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })}
 			id="tag-name"
@@ -92,7 +121,7 @@
 			<option value=""
 				>{m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</option
 			>
-			{#each categories.filter((category) => category.kind === kind) as category (category.id)}
+			{#each categoryOptions.filter((category) => category.kind === kind) as category (category.id)}
 				<option value={category.id}
 					>{category.name} ({category.kind === EXPENSE
 						? m['nouns.expense']({ count: 2 })

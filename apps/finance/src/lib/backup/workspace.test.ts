@@ -390,6 +390,57 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it('preserves account catalog scope and rejects active references across catalogs', async () => {
+		const graph = await seed()
+		const links = await writer.all(app.transactionTags.where({ transactionId: graph.expense }))
+		const tx = writer.beginTransaction()
+		tx.update(app.accounts, graph.expenseAccount, { catalogScope: 'account' })
+		tx.update(app.categories, graph.expenseCategory, {
+			catalogAccountId: graph.expenseAccount,
+			isSystem: false,
+			deleted: true,
+			archivedAt: new Date(2)
+		})
+		tx.update(app.tags, graph.tag, { catalogAccountId: graph.expenseAccount })
+		for (const link of links)
+			tx.update(app.transactionTags, link.id, { accountId: graph.expenseAccount })
+		await tx.commit().wait({ tier: 'global' })
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing scoped archive')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		const decoded = decodeFinanceBackup(payload)
+		expect(decoded.accounts.find((row) => row.id === graph.expenseAccount)?.catalogScope).toBe(
+			'account'
+		)
+		expect(
+			decoded.categories.find((row) => row.id === graph.expenseCategory)?.catalogAccountId
+		).toBe(graph.expenseAccount)
+		expect(decoded.categories.find((row) => row.id === graph.expenseCategory)).toMatchObject({
+			deleted: true,
+			archivedAt: new Date(2)
+		})
+		expect(decoded.tags[0]?.catalogAccountId).toBe(graph.expenseAccount)
+		expect(decoded.transactionTags[0]?.accountId).toBe(graph.expenseAccount)
+		const foreign = {
+			...payload,
+			records: payload.records.map((row) =>
+				row.type === 'tags'
+					? {
+							...row,
+							fields: {
+								...row.fields,
+								catalogAccountId: { kind: 'reference', type: 'accounts', id: graph.incomeAccount }
+							}
+						}
+					: row
+			)
+		} satisfies ArchivePayload
+		expect(validateFinanceBackup(foreign)).toBe(false)
+		await h.request.release()
+	})
 	it.each([1, 2])(
 		'decodes alpha.59 v%i assignments without changing the released archive',
 		async (version) => {

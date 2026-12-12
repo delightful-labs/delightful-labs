@@ -2,7 +2,10 @@
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
-	import type { ManagementView, TagManagementValue } from '#lib/contracts/management-contract.js'
+	import type {
+		ManagementView,
+		ClassificationManagementValue
+	} from '#lib/contracts/management-contract.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import { formReasonText } from '#lib/forms/form-messages.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
@@ -16,7 +19,7 @@
 		tags: readonly Tag[]
 		categoryNames: ReadonlyMap<string, string>
 		deletableTagIds?: readonly string[] | undefined
-		archiveView: ManagementView<TagManagementValue>
+		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
 			id: string
 			action: 'rename' | 'archive' | 'restore' | 'delete'

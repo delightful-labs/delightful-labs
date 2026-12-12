@@ -2,12 +2,20 @@ import { initialTransition, setup, types } from 'xstate'
 import type { InsertOf, RowOf } from 'jazz-tools'
 import type { WorkspaceAdministrationAssessment } from 'delightful-local-first/workspace/invitations/authority-contracts'
 import type { app, OrganizationMember } from '../../queries.js'
-import type { FinanceSharingAdministrationRequest } from '../../validation/account-sharing.js'
+import {
+	assessAccountCatalog,
+	type AccountCatalogFacts,
+	type AccountCatalogCopy
+} from './account-catalog-policy.js'
+import type {
+	FinanceSharingAdministrationReceipt,
+	FinanceSharingAdministrationRequest
+} from '../../validation/account-sharing.js'
 
 type Request = FinanceSharingAdministrationRequest
 type Proof = Pick<
 	RowOf<typeof app.accountShareActions>,
-	'kind' | 'accountId' | 'subjectId' | 'invitationId'
+	'kind' | 'accountId' | 'subjectId' | 'invitationId' | 'bundle'
 >
 export type FinanceAdministrationFacts = {
 	published: boolean
@@ -15,17 +23,32 @@ export type FinanceAdministrationFacts = {
 	grants: Pick<RowOf<typeof app.accountMemberships>, 'id' | 'userId' | 'accountId'>[]
 	pendingOffers: Pick<RowOf<typeof app.accountShareOffers>, 'id' | 'inviterMembershipId'>[]
 	accountMatches: boolean
+	accountActive: boolean
+	catalog: AccountCatalogFacts | null
 	offerMatches: boolean
 	proofs: Proof[]
 }
 export type FinanceAdministrationPlan = Readonly<{
+	catalogs: readonly AccountCatalogCopy[]
+	offers: readonly { id: string; values: InsertOf<typeof app.accountShareOffers> }[]
 	grantIds: readonly string[]
 	membershipIds: readonly string[]
 	offerIds: readonly string[]
 	actions: readonly InsertOf<typeof app.accountShareActions>[]
-	receipt: { outcome: 'applied' | 'unresolved' }
+	receipt: FinanceSharingAdministrationReceipt
 }>
-type Input = { facts: FinanceAdministrationFacts; request: Request; userId: string }
+export type FinanceOfferPreparation = Readonly<{
+	invitationId: string
+	code: string
+	digest: string
+	expiresAt: number
+}>
+type Input = {
+	facts: FinanceAdministrationFacts
+	request: Request
+	userId: string
+	preparation: FinanceOfferPreparation | undefined
+}
 type Context = Input & {
 	result: WorkspaceAdministrationAssessment<FinanceAdministrationPlan> | undefined
 }
@@ -35,15 +58,29 @@ function required<T>(value: T | undefined): T {
 	return value
 }
 function emptyPlan(outcome: 'applied' | 'unresolved'): FinanceAdministrationPlan {
-	return { grantIds: [], membershipIds: [], offerIds: [], actions: [], receipt: { outcome } }
+	return {
+		catalogs: [],
+		offers: [],
+		grantIds: [],
+		membershipIds: [],
+		offerIds: [],
+		actions: [],
+		receipt: { outcome }
+	}
 }
 function sameIntent(proof: Proof, request: Request) {
+	if (request.kind === 'status') return true
+	if (request.kind === 'issueOffer')
+		return (
+			proof.kind === request.kind &&
+			proof.accountId === request.accountId &&
+			proof.bundle === request.bundle
+		)
 	return (
-		request.kind === 'status' ||
-		(proof.kind === request.kind &&
-			proof.accountId === ('accountId' in request ? request.accountId : null) &&
-			proof.subjectId === ('subjectId' in request ? request.subjectId : null) &&
-			proof.invitationId === ('invitationId' in request ? request.invitationId : null))
+		proof.kind === request.kind &&
+		proof.accountId === ('accountId' in request ? request.accountId : null) &&
+		proof.subjectId === ('subjectId' in request ? request.subjectId : null) &&
+		proof.invitationId === ('invitationId' in request ? request.invitationId : null)
 	)
 }
 function member(context: Context, userId: string) {
@@ -61,9 +98,16 @@ function action(context: Context): InsertOf<typeof app.accountShareActions> {
 		userId: context.userId,
 		operationId: request.operationId,
 		kind: request.kind,
-		accountId: request.kind === 'revokeAccount' ? request.accountId : null,
+		accountId:
+			request.kind === 'revokeAccount' || request.kind === 'issueOffer' ? request.accountId : null,
+		bundle: request.kind === 'issueOffer' ? request.bundle : null,
 		subjectId: 'subjectId' in request ? request.subjectId : null,
-		invitationId: request.kind === 'revokeOffer' ? request.invitationId : null
+		invitationId:
+			request.kind === 'revokeOffer'
+				? request.invitationId
+				: request.kind === 'issueOffer'
+					? required(context.preparation).invitationId
+					: null
 	}
 }
 
@@ -125,11 +169,67 @@ export const financeSharingAdministrationPolicy = setup({
 		choosingOwnerAction: {
 			type: 'choice',
 			choice: ({ context }) => {
+				if (context.request.kind === 'issueOffer') return { target: 'checkingIssuanceScope' }
 				if (context.request.kind === 'revokeOffer') return { target: 'checkingOfferScope' }
 				if (context.request.kind === 'removeMember') return { target: 'checkingSubject' }
 				return { target: 'checkingAccountScope' }
 			}
 		},
+		checkingIssuanceScope: {
+			type: 'choice',
+			choice: ({ context }) =>
+				context.facts.accountMatches &&
+				context.facts.accountActive &&
+				context.facts.catalog !== null &&
+				context.preparation !== undefined
+					? { target: 'planningIssuance' }
+					: { target: 'denied' }
+		},
+		planningIssuance: {
+			always: ({ context }) => {
+				const request = context.request
+				if (request.kind !== 'issueOffer') throw new Error('Expected offer issuance')
+				const catalog = assessAccountCatalog(required(context.facts.catalog ?? undefined))
+				if (catalog.outcome !== 'ready') return { target: 'denied' }
+				const preparation = required(context.preparation)
+				const inviter = required(member(context, context.userId))
+				return {
+					target: 'issuancePlanned',
+					context: {
+						result: {
+							outcome: 'eligible',
+							plan: {
+								...emptyPlan('applied'),
+								catalogs: catalog.copies,
+								offers: [
+									{
+										id: preparation.invitationId,
+										values: {
+											organizationId: request.workspaceId,
+											accountId: request.accountId,
+											inviterId: context.userId,
+											inviterMembershipId: inviter.id,
+											bundle: request.bundle,
+											codeDigest: preparation.digest,
+											expiresAt: new Date(preparation.expiresAt),
+											revoked: false
+										}
+									}
+								],
+								actions: [action(context)],
+								receipt: {
+									outcome: 'issued',
+									invitationId: preparation.invitationId,
+									code: preparation.code,
+									expiresAt: preparation.expiresAt
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		issuancePlanned: { type: 'final' },
 		checkingSubject: {
 			type: 'choice',
 			choice: ({ context }) =>
@@ -249,9 +349,15 @@ export const financeSharingAdministrationPolicy = setup({
 export function assessFinanceSharingAdministration(
 	facts: FinanceAdministrationFacts,
 	request: Request,
-	userId: string
+	userId: string,
+	preparation: FinanceOfferPreparation | undefined
 ) {
 	return required(
-		initialTransition(financeSharingAdministrationPolicy, { facts, request, userId })[0].output
+		initialTransition(financeSharingAdministrationPolicy, {
+			facts,
+			request,
+			userId,
+			preparation
+		})[0].output
 	)
 }

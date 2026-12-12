@@ -291,6 +291,7 @@ function project(
 			rows.accounts.map((row) => ({
 				...business(row),
 				id: mapped('accounts', row.id),
+				catalogScope: row.catalogScope ?? null,
 				organizationId: workspaceId,
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
@@ -300,6 +301,8 @@ function project(
 				...business(row),
 				id: mapped('categories', row.id),
 				organizationId: workspaceId,
+				catalogAccountId: optional('accounts', row.catalogAccountId ?? null),
+				deleted: row.deleted ?? false,
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
 		),
@@ -308,6 +311,7 @@ function project(
 				...business(row),
 				id: mapped('tags', row.id),
 				organizationId: workspaceId,
+				catalogAccountId: optional('accounts', row.catalogAccountId ?? null),
 				categoryId: optional('categories', row.categoryId),
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
@@ -350,6 +354,7 @@ function project(
 			rows.transactionTags.map((row) => ({
 				...business(row),
 				id: mapped('transactionTags', row.id),
+				accountId: optional('accounts', row.accountId ?? null),
 				organizationId: workspaceId,
 				transactionId: mapped('transactions', row.transactionId),
 				tagId: mapped('tags', row.tagId),

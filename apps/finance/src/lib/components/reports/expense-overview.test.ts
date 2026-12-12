@@ -45,7 +45,9 @@ function overview(transactions: TransactionRow[], transfers: WorkerTransferRecor
 				name: id === 'food' ? 'Food' : 'Travel',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				catalogAccountId: null,
+				deleted: false
 			}))
 		}),
 		{ start: '2026-09-24', end: '2026-10-23', query: '', categoryId: '', currency: 'USD' },

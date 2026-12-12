@@ -24,6 +24,43 @@ approved Jazz synchronization limits. Native privacy, pending-offer invalidation
 ownership protection and the common Finance/Clipper lifecycle remain required.
 Public routes/UI and their end-to-end qualification belong in this same MVP PR.
 
+The owner removed explicit invitation revocation from the MVP. Do not add its
+control or public command. Seven-day expiry, single use and automatic permanent
+invalidation on issuer-authority loss still apply. Removing accepted account
+access and voluntary departure remain in scope. Existing private policy coverage
+for offer revocation is not a requirement to expose that administration feature.
+
+## Invitation review and HTTP boundary
+
+Extend the shared invitation authority with a `review` purpose. It follows the
+same verified admission, coherent read, code verification, app-scope assessment,
+revocation, trusted-clock expiry and consumption checks as redemption. Only then
+does a pure consumer projection select the bounded scope ID/name and offered
+bundle for display. The owner rolls back its read-only transaction before output;
+review never creates membership, consumes the link, stages or commits. Explicit
+acceptance remains a separate redemption under the signed-in identity, with all
+checks repeated coherently. Code and credentials clear at their existing lifetime
+boundaries. Cancellation and disconnect drain the same acquired resource owner.
+
+The HTTP host owns request parsing, same-origin admission, a fixed authority child,
+bounded response projection and disconnect shutdown. It does not serialize native
+authority results or move transaction custody into a handler promise. Finance
+binds its schemas/policy; Clipper qualifies the same public owners in its fixture.
+Private invitation codes travel only in a URL fragment and an authenticated POST
+body; transport responses are non-cacheable and exclude raw native resources.
+
+The owner requested generic action templates with caller-populated localized
+subjects. Use `actions.copy_subject`, `actions.accept_subject`,
+`actions.remove_subject`, `actions.leave_subject`, `actions.check_subject` and
+`actions.share_subject`; no invitation-specific action variant is needed. Explicit
+invitation revocation is omitted. The remaining proposed private Local First
+catalog keys are `nouns.link`, `nouns.invitation`, `nouns.access`, `nouns.status`,
+`sharing.link_instructions`, `sharing.review`, `sharing.unavailable`,
+`sharing.sign_in_required`, `sharing.online_required`, `sharing.unknown_result`
+and `status.copied_subject`. Finance owns `sharing.permissions` and
+`sharing.allow_settings`. Their wording is pending the owner's explicit copy
+review; do not add these entries or generated output before approval.
+
 ## Server administration ownership
 
 Invitation issuance, revocation and voluntary departure use a shared Local First
@@ -58,6 +95,58 @@ rejected/unknown settlement. It never serializes credentials, native resources,
 raw errors or coherent policy records. Terminal context clears credentials,
 request and admission. Existing transaction custody retains unresolved writes;
 status reconciliation must use the original operation identity, never blind retry.
+
+## Invitation issuance ownership
+
+Extend the existing shared administration owner with optional, state-owned
+preparation after verified admission and before transaction acquisition. The
+`choosingPreparation` state skips it for commands that need no generated data;
+`preparing` invokes one credential-generation leaf and drains cancellation or
+shutdown before proceeding. Generated material stays transient in the admitted
+request lifetime and clears with the other terminal resources. Native receipt
+custody and the existing transaction/domain owners remain the only write lifetime.
+
+Finance issuance uses a fresh random bearer code, a digest-only persisted offer,
+an opaque invitation ID and a trusted server deadline seven days from issuance.
+The effect-free policy chart checks coherent current ownership, account parent
+scope, account publication and catalog readiness before selecting one plan. The
+selected batch includes any first-sharing catalog isolation, the private offer
+and actor/operation-scoped issuance evidence. Accepted access remains a later,
+explicit signed-in redemption. Recovering an issuance outcome does not generate
+a replacement offer or return a newly generated code for an existing offer;
+missing evidence remains unresolved.
+
+The owner selected the initial catalog-copy policy: copy entries used by the
+account's full history plus required system categories, keeping unused workspace
+entries private. This includes parents of used tags and historical unassigned tag
+links needed to preserve the existing graph. Later entries belong to the isolated
+account catalog. Do not expose issuance until scope permissions and atomic first-
+sharing initialization have native qualification.
+
+Catalog selection stays in the existing worker form and persistence owners.
+Transaction availability selects categories/tags for the intent's account;
+the worker publishes per-account options for native form selection. Validation
+and paired-transfer assessment choose system categories in each endpoint's
+namespace. Classification intents carry the selected catalog account, and the
+existing availability chart checks its account grant before creation or row
+management. Name collisions are local to a catalog and transaction kind.
+The existing domain-transaction owner retains tag-management reads, assessment,
+staging and settlement. No new catalog runtime or transaction owner is needed.
+Archives preserve and validate catalog parents, active assignment scope and
+legacy null-scope rows; restore remaps all account references into its private
+destination without restoring sharing offers or live grants.
+
+Category management uses the existing scoped-form owner for guarded eligibility,
+selected rename/archive/restore/delete, settlement and interruption. Each action
+issues one native update; no acquired read/check/write transaction is needed.
+A native `deleted` flag retires a category while retaining its history and tag
+references. Deleted entries cannot be restored or edited; required system
+categories remain protected. Physical client deletion is denied because beta.9
+allows dangling references and cannot compile the required negative existence
+predicate. Archives and first-sharing copies preserve retained category records.
+DUI's existing manager can render both kinds of catalog entries with per-row
+readonly presentation for protected system categories; financial policy stays
+in the worker and native schema.
 
 ## Account-sharing plan: native Jazz
 

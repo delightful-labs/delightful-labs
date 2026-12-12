@@ -84,6 +84,7 @@ const rows = {
 	profiles: row({ userId: id, displayName: text.nullable() }),
 	accounts: row({
 		organizationId: id,
+		catalogScope: z.literal('account').nullable().optional(),
 		name: text.min(1),
 		kind: appAccountSchema.shape.kind,
 		currency: currencyText,
@@ -100,13 +101,16 @@ const rows = {
 	}),
 	categories: row({
 		organizationId: id,
+		catalogAccountId: id.nullable().optional(),
 		name: text.min(1),
 		kind,
 		isSystem: z.boolean(),
+		deleted: z.boolean().optional(),
 		archivedAt: z.date().nullable()
 	}),
 	tags: row({
 		organizationId: id,
+		catalogAccountId: id.nullable().optional(),
 		name: text.min(1),
 		kind,
 		categoryId: id.nullable(),
@@ -132,6 +136,7 @@ const rows = {
 	}),
 	transactionTags: row({
 		organizationId: id,
+		accountId: id.nullable().optional(),
 		transactionId: id,
 		tagId: id,
 		assigned: z.boolean().optional()
@@ -215,6 +220,7 @@ const inert = new Set<string>([
 const targets: Record<string, string> = {
 	organizationId: 'organizations',
 	accountId: 'accounts',
+	catalogAccountId: 'accounts',
 	categoryId: 'categories',
 	profileId: 'profiles',
 	membershipId: 'organizationMembers',
@@ -371,6 +377,8 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 					if (
 						account?.currency !== value.currency ||
 						category?.kind !== value.kind ||
+						(category?.catalogAccountId ?? null) !==
+							(account?.catalogScope === 'account' ? account.id : null) ||
 						(value.source === 'simplefin' && !value.externalId)
 					)
 						return false
@@ -390,15 +398,38 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 						return false
 				}
 				if (
+					type === 'categories' &&
+					value.deleted === true &&
+					(value.isSystem === true || value.archivedAt === null)
+				)
+					return false
+				if (
+					(type === 'categories' || type === 'tags') &&
+					value.catalogAccountId != null &&
+					get('accounts', value.catalogAccountId)?.catalogScope !== 'account'
+				)
+					return false
+				if (
 					type === 'tags' &&
 					value.categoryId &&
-					get('categories', value.categoryId)?.kind !== value.kind
+					(get('categories', value.categoryId)?.kind !== value.kind ||
+						(get('categories', value.categoryId)?.catalogAccountId ?? null) !==
+							(value.catalogAccountId ?? null))
 				)
 					return false
 				if (type === 'transactionTags') {
 					const tx = get('transactions', value.transactionId),
 						tag = get('tags', value.tagId)
-					if (tx?.kind !== tag?.kind || (tag?.categoryId && tag.categoryId !== tx?.categoryId))
+					const account = get('accounts', tx?.accountId)
+					if (
+						tx?.kind !== tag?.kind ||
+						(value.assigned !== false &&
+							((tag?.categoryId && tag.categoryId !== tx?.categoryId) ||
+								(value.accountId != null && value.accountId !== tx?.accountId) ||
+								(account?.catalogScope === 'account' && value.accountId !== account.id) ||
+								(tag?.catalogAccountId ?? null) !==
+									(account?.catalogScope === 'account' ? account.id : null)))
+					)
 						return false
 				}
 				if (

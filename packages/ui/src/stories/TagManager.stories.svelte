@@ -2,6 +2,22 @@
 	import { defineMeta } from '@storybook/addon-svelte-csf'
 	import { tagComparisonKey } from 'delightful-tags'
 	import TagManager from '#lib/Components/TagManager.svelte'
+	import type { ComponentProps } from 'svelte'
+	const labels: ComponentProps<typeof TagManager>['labels'] = {
+		name: 'Tags',
+		search: 'Search tags',
+		filter: 'Archive status',
+		actions: 'Actions',
+		active: 'Default (not archived)',
+		archived: 'Archived only',
+		all: 'All',
+		edit: (name) => `Edit ${name}`,
+		save: 'Save',
+		archive: (name) => `Archive ${name}`,
+		restore: (name) => `Restore ${name}`,
+		delete: (name) => `Delete ${name}`,
+		cancel: 'Cancel'
+	}
 	const { Story } = defineMeta({
 		title: 'Management/Tags',
 		component: TagManager
@@ -20,21 +36,7 @@
 		<TagManager
 			normalizeTag={tagComparisonKey}
 			{rows}
-			labels={{
-				name: 'Tags',
-				search: 'Search tags',
-				filter: 'Archive status',
-				actions: 'Actions',
-				active: 'Default (not archived)',
-				archived: 'Archived only',
-				all: 'All',
-				edit: (name) => `Edit ${name}`,
-				save: 'Save',
-				archive: (name) => `Archive ${name}`,
-				restore: (name) => `Restore ${name}`,
-				delete: (name) => `Delete ${name}`,
-				cancel: 'Cancel'
-			}}
+			{labels}
 			onchange={(change) => {
 				rows =
 					change.action === 'delete'
@@ -57,3 +59,20 @@
 		/>
 	{/snippet}
 </Story>
+
+<Story
+	name="Protected"
+	args={{
+		rows: [
+			{
+				id: 'system',
+				name: 'System category',
+				archived: false,
+				readonly: true
+			},
+			{ id: 'custom', name: 'Custom category', archived: false }
+		],
+		labels,
+		onchange: () => {}
+	}}
+/>

@@ -34,6 +34,7 @@ function fixture(
 		throw new Error('Fixture must not open a Jazz runtime')
 	})
 	const expenseAccount = {
+		catalogScope: null,
 		id: expenseAccountId,
 		organizationId,
 		name: 'Checking',
@@ -42,6 +43,7 @@ function fixture(
 		archivedAt: null
 	}
 	const incomeAccount = {
+		catalogScope: null,
 		id: incomeAccountId,
 		organizationId,
 		name: 'Card',
@@ -58,20 +60,24 @@ function fixture(
 		accountAccessMode: 'all'
 	}
 	const expenseCategory = {
+		catalogAccountId: null,
 		id: '99999999-9999-4999-8999-999999999999',
 		organizationId,
 		name: 'Expense',
 		kind: 'expense',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		deleted: false
 	}
 	const incomeCategory = {
+		catalogAccountId: null,
 		id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 		organizationId,
 		name: 'Income',
 		kind: 'income',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		deleted: false
 	}
 	const one = vi
 		.spyOn(tx, 'one')

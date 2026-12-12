@@ -26,7 +26,7 @@ import type {
 } from '../workspaces/workspace-restore.js'
 import type { WorkerWorkspaceCreationCommand } from '../../contracts/worker-forms.js'
 import { classificationCounts } from '../../domain/classification-counts.js'
-import { selectManagementArchiveIds } from '../management/management.js'
+import { managementCatalogs, selectManagementArchiveIds } from '../management/management.js'
 import type { ClassificationForm } from '../../contracts/worker-forms.js'
 import { orderAccounts } from '../accounts/account-order.js'
 import type { AccountOrderStorage } from '../../contracts/worker-forms.js'
@@ -91,7 +91,8 @@ import { EXPENSE, type TransactionKind } from '../../domain/transaction-kind.js'
 import {
 	writableTransactionAccounts,
 	applicableTransactionCategories,
-	applicableTransactionTags
+	applicableTransactionTags,
+	transactionCatalogs
 } from '../transactions/transaction-entry.js'
 import { calculateAccountBalances } from '../../domain/account-balances.js'
 import { emptyLedgerFilters, selectWorkerLedger } from './worker-ledger.js'
@@ -342,6 +343,8 @@ function formsObservation(context: Context): FinanceFormsObservation {
 		},
 		classification: {
 			binding: creation.binding,
+			accounts: context.facts?.accounts ?? [],
+			grants: context.facts?.grants ?? [],
 			identityId: creation.identityId,
 			organizationId: creation.organizationId,
 			sessionReady: creation.sessionReady,
@@ -2259,8 +2262,12 @@ export function selectFinanceWorkerView(
 			group?.classification && observations.classification.binding
 				? {
 						forms: group.classification,
+						catalogs: managementCatalogs(
+							observations.classification,
+							context.facts?.workspace?.name ?? ''
+						),
 						countsLoading: context.facts?.transactions == null,
-						categories: [...observations.classification.categories],
+						categories: observations.classification.categories.filter((row) => !row.deleted),
 						tags: [...observations.classification.tags],
 						categoryOptions: observations.classification.categories.filter((c) => !c.archivedAt),
 						counts: [
@@ -2275,11 +2282,18 @@ export function selectFinanceWorkerView(
 							observations.classification.binding,
 							'archiveCategory'
 						),
-						deletableTagIds: ['owner', 'admin'].includes(
-							observations.classification.membership?.role ?? ''
+						manageableCategoryIds: selectManagementArchiveIds(
+							observations.classification,
+							observations.classification.binding,
+							'archiveCategory',
+							'delete'
+						),
+						deletableTagIds: selectManagementArchiveIds(
+							observations.classification,
+							observations.classification.binding,
+							'archiveTag',
+							'delete'
 						)
-							? observations.classification.tags.map((tag) => tag.id)
-							: []
 					}
 				: null,
 		accountOrder: group?.order
@@ -2332,6 +2346,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.edit,
 						accounts: transactionAccounts,
+						catalogs: transactionCatalogs(observations.edit),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2378,6 +2393,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.transaction,
 						accounts: transactionAccounts,
+						catalogs: transactionCatalogs(transactionFacts),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2465,7 +2481,7 @@ export function selectFinanceFormObservations(
 			membership: undefined
 		},
 		order: { key: null, ids: [] },
-		classification: { ...archive, categories: [], tags: [] },
+		classification: { ...archive, categories: [], tags: [], accounts: [] },
 		navigation: {
 			pathname: '/',
 			search: '',
