@@ -16,7 +16,6 @@ import { categoryFormSchema, categoryArchiveSchema } from '../../validation/cate
 import { tagFormSchema, tagArchiveSchema } from '../../validation/tags.js'
 import type { Category, Tag } from '../../queries.js'
 import type { ManagementObservation } from '../../contracts/management-contract.js'
-import type { FormOperationInput } from '../../contracts/form-contract.js'
 import type { z } from 'zod'
 type Dependencies<Result, Values> = {
 	binding: object
@@ -68,8 +67,8 @@ export function createCategoryManagementFormOptions(
 }
 
 export function createTagManagementFormOptions(
-	dependencies: Dependencies<Tag, z.output<typeof tagFormSchema>> & {
-		persistence?: ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>
+	dependencies: Omit<Dependencies<Tag, z.output<typeof tagFormSchema>>, 'archive'> & {
+		persistence: ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>
 	}
 ) {
 	const formOptions = createManagementFormOptions(dependencies)
@@ -109,26 +108,7 @@ export function createTagManagementFormOptions(
 				...(request.values.name !== undefined ? { name: request.values.name } : {})
 			}
 		}),
-		...(dependencies.persistence
-			? { persistence: dependencies.persistence }
-			: {
-					write: async ({
-						request,
-						observation
-					}: FormOperationInput<
-						z.output<typeof tagArchiveSchema>,
-						import('../../contracts/management-contract.js').ManagementScope,
-						ManagementObservation
-					>) => {
-						const row = observation.facts.tags.find((row) => row.id === request.values.tagId)
-						if (!row) throw new Error('Missing authorized record')
-						await dependencies.archive(row.id)
-						return {
-							name: row.name,
-							message: 'status.archived_subject_name'
-						} satisfies import('../../contracts/management-contract.js').TagManagementValue
-					}
-				})
+		persistence: dependencies.persistence
 	})
 	return { create: options, archive: archiveOptions }
 }

@@ -20,6 +20,23 @@ import { setup, types, initialTransition } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
+/** Finance selects its kind namespace; shared code owns name equivalence. */
+export function tagNameCollision(
+	tags: ManagementObservation['tags'],
+	kind: ManagementObservation['tags'][number]['kind'],
+	name: string,
+	excludeId?: string
+) {
+	const key = tagComparisonKey(name)
+	return tags.some(
+		(tag) =>
+			tag.id !== excludeId &&
+			tag.kind === kind &&
+			!tag.archivedAt &&
+			tagComparisonKey(tag.name) === key
+	)
+}
+
 export function managementScope(facts: ManagementObservation): ManagementScope {
 	return {
 		identityId: facts.identityId,
@@ -113,16 +130,7 @@ export function createManagementAvailability(binding: object) {
 						(intent.action === 'rename' || intent.action === 'restore')
 					) {
 						const tag = f.tags.find((tag) => tag.id === intent.id)
-						if (
-							tag &&
-							f.tags.some(
-								(other) =>
-									other.id !== tag.id &&
-									other.kind === tag.kind &&
-									!other.archivedAt &&
-									tagComparisonKey(other.name) === tagComparisonKey(intent.name ?? tag.name)
-							)
-						)
+						if (tag && tagNameCollision(f.tags, tag.kind, intent.name ?? tag.name, tag.id))
 							return { target: 'duplicateName' }
 					}
 					if (
@@ -139,12 +147,10 @@ export function createManagementAvailability(binding: object) {
 						return { target: 'unavailableReference' }
 					if (
 						intent?.kind === 'createTag' &&
-						f.tags.some(
-							(tag) =>
-								tag.organizationId === f.organizationId &&
-								tag.kind === intent.tagKind &&
-								tag.archivedAt === null &&
-								tagComparisonKey(tag.name) === tagComparisonKey(intent.name)
+						tagNameCollision(
+							f.tags.filter((tag) => tag.organizationId === f.organizationId),
+							intent.tagKind,
+							intent.name
 						)
 					)
 						return { target: 'duplicateName' }

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { scopedId } from './scoped-id.js'
-import { tagComparisonKey } from 'delightful-ui/tags'
+import { tagComparisonKey, normalizeTagName } from 'delightful-ui/tags'
 export { tagComparisonKey } from 'delightful-ui/tags'
 import { lowercaseUuidSchema } from '../validation/values.js'
 import type { LibraryArticle } from '../contracts/articles.js'
@@ -9,7 +9,7 @@ export const tagNameSchema = z
 	.string()
 	.max(256)
 	.refine((value) => !/[\uD800-\uDFFF]/u.test(value))
-	.transform((value) => value.trim().normalize('NFC'))
+	.transform(normalizeTagName)
 	.refine((value) => Array.from(value).length >= 1 && Array.from(value).length <= 64)
 export function isValidTagName(value: string) {
 	return tagNameSchema.safeParse(value).success

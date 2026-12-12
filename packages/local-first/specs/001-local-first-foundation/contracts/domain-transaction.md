@@ -6,6 +6,13 @@ that chart with the existing DLF transaction owner. It opens one transaction;
 it does not copy or replace acquisition, commit, local persistence, rollback or
 detached custody.
 
+For a single native read → assess → stage operation, use the existing
+`createWorkspaceCreationTransaction` from `workspace/creation/workflow` directly.
+Its `stage(transaction, attempt, records)` callback receives the same records as
+`assess`; keep mutations in that selected leaf instead of adding a domain actor
+solely to retain a snapshot. Finance and Clipper tag management use this path.
+The shared owner retains acquisition, cancellation, commit, rollback and settlement.
+
 ## Public contracts
 
 Import `createDomainTransaction` from `delightful-local-first/transactions/workflow`

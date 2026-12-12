@@ -187,6 +187,13 @@ IDs. If a birth-name ID belongs to a renamed, archived or natively deleted tag,
 deliberate reuse gets the current operation's separate UUID. Native deleted-row
 queries distinguish reuse from resurrection. The additive migration introduces
 only nullable `tags.archivedAt`; it does not rewrite existing IDs or reset data.
+Its `from`/`to` witnesses contain only the affected tag table, including the native
+library reference. Jazz generation verifies that this compact migration produces
+the same application/schema/permissions artifacts as the original full-table stub.
+The current snapshot remains the baseline for the next `migrations create`.
+The superseded full snapshot is omitted: the pinned SDK derives its schema from
+that baseline and the migration witnesses. `generate --check` verifies identical
+historical/runtime artifacts, and `migrations create` reports no pending change.
 Global deletion removes observed assignments and the vocabulary in one native
 transaction; native tag existence checks reject later stale assignments. Selected
 filters follow the stable ID when a name changes.
@@ -202,6 +209,16 @@ rename, archive and deletion, including subsequent unassignment/reassignment.
 Finance admits a new assignment to the active namesake even when an archived
 record has the same comparison key. Editing an existing transaction instead
 retains its original archived tag ID; name reuse never moves that history.
+
+Both apps use the shared name comparison and display-name normalizer. Finance
+uses one kind-scoped collision rule for admission and transaction checks. Its tag
+form requires the transaction persistence implementation; the former archive-only
+fallback and data helper have been removed. The existing Finance persistence owner
+handles access observations directly, without a tag-specific forwarding actor.
+Both tag adapters now use the existing shared native transaction workflow directly.
+The two additional tag domain statecharts are removed. Its staging callback receives
+the same records that passed assessment; app code supplies only scoped reads,
+eligibility and native mutations. DUI reuses its RadioGroup/RadioItem for filtering.
 
 Each app checks collisions in its existing ownership namespace. Local mergeable
 transactions do not establish global uniqueness across disconnected replicas;
@@ -237,7 +254,16 @@ not silently truncate or invalidate Finance labels.
 
 ## Verification
 
-The implementation at `7f7cc05f4822d51ff860d16155ea7f00fa059f7a` passed all
+The 2026-12-11 consolidation passed local checks: Finance's 1,939 unit/native
+cases; Clipper's 1,000 unit/native and 34 component cases; Local First's 1,378
+cases and complete package-consumer qualification; and both TagManager Chromium
+scenarios. Finance, Clipper web/extension, UI and Local First type checks pass.
+Jazz generation remains unchanged after minimizing the migration witnesses and
+omitting the redundant old snapshot. Migration creation reports no pending change.
+These local results do not replace hosted or broader release qualification.
+
+Historical qualification before the consolidation: the implementation at
+`7f7cc05f4822d51ff860d16155ea7f00fa059f7a` passed all
 required hosted workflows:
 
 - [Finance qualification](https://github.com/delightful-labs/delightful-labs/actions/runs/46916074813):

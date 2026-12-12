@@ -48,7 +48,14 @@ function fixture() {
 				facts: {
 					...scope,
 					sessionReady: true,
-					membership: null,
+					membership: {
+						id: crypto.randomUUID(),
+						organizationId: tag.organizationId,
+						userId: scope.identityId,
+						role: 'owner',
+						accountAccessMode: 'all',
+						profileId: null
+					},
 					loading: false,
 					failed: false,
 					categories: [],
@@ -106,5 +113,23 @@ it('retains an issued write through shutdown and reports its actual settlement',
 	expect(f.rollback).not.toHaveBeenCalled()
 	settled.resolve()
 	expect(await finished).toMatchObject({ outcome: 'closed', settlement: 'locallyPersisted' })
+	expect(f.commit).toHaveBeenCalledOnce()
+})
+
+it('retains settlement ownership after an observation revokes management access', async () => {
+	const f = fixture()
+	const settled = Promise.withResolvers<void>()
+	f.wait.mockImplementation(() => settled.promise)
+	const input = f.input('archive')
+	const actor = createActor(f.machine, { input }).start()
+	const finished = toPromise(actor)
+	await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+	actor.send({
+		type: 'OBSERVE',
+		observation: { ...input.observation, facts: { ...input.observation.facts, membership: null } }
+	})
+	expect(f.rollback).not.toHaveBeenCalled()
+	settled.resolve()
+	expect(await finished).toMatchObject({ outcome: 'scopeChanged', settlement: 'locallyPersisted' })
 	expect(f.commit).toHaveBeenCalledOnce()
 })

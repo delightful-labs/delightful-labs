@@ -1,5 +1,5 @@
 import type { Db } from 'jazz-tools'
-import { app, type Category, type Tag } from '../queries.js'
+import { app, type Category } from '../queries.js'
 import { appCategorySchema } from '../validation/categories.js'
 import { appTagSchema } from '../validation/tags.js'
 
@@ -26,8 +26,4 @@ export function createTag(
 ) {
 	const tag = appTagSchema.parse({ organizationId, name, kind, categoryId })
 	return db.insert(app.tags, tag).wait({ tier: 'local' })
-}
-
-export function archiveTag(db: Pick<Db, 'update'>, tagId: Tag['id']) {
-	return db.update(app.tags, tagId, { archivedAt: new Date() }).wait({ tier: 'local' })
 }

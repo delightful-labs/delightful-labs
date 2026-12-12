@@ -131,7 +131,7 @@ describe('private workspace creation transaction ownership', () => {
 		})
 		expect(f.capability.readLocal).toHaveBeenCalledWith(f.transaction, f.attempt)
 		expect(f.capability.assess).toHaveBeenCalledWith(f.records, f.attempt)
-		expect(f.capability.stage).toHaveBeenCalledWith(f.transaction, f.attempt)
+		expect(f.capability.stage).toHaveBeenCalledWith(f.transaction, f.attempt, f.records)
 		expect(f.capability.commit).toHaveBeenCalledExactlyOnceWith(f.transaction)
 		expect(f.capability.persistLocal).toHaveBeenCalledExactlyOnceWith(f.write)
 		expect(f.capability.rollback).not.toHaveBeenCalled()

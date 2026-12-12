@@ -15,12 +15,7 @@ import {
 	createCategoryManagementFormOptions,
 	createTagManagementFormOptions
 } from '../../machines/management/classification-forms.js'
-import {
-	createCategory,
-	archiveCategory,
-	createTag,
-	archiveTag
-} from '../../data/classification.js'
+import { createCategory, archiveCategory, createTag } from '../../data/classification.js'
 import { createWorkspaceNavigationMachine } from '../../machines/workspaces/workspace-navigation.js'
 import type {
 	RecoveryScope,
@@ -601,11 +596,7 @@ export function createFinanceWorkerBinding({
 								categoryId: row.categoryId ?? null,
 								archivedAt: row.archivedAt ?? null
 							})
-						},
-						archive: (id) =>
-							isCurrent()
-								? archiveTag(db, id)
-								: Promise.reject(new Error('Finance classification binding retired'))
+						}
 					})
 				},
 				navigation: createWorkspaceNavigationMachine(db, (destination, signal, origin, replace) => {

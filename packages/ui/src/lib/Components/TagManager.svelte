@@ -5,6 +5,8 @@
 	import InputText from './Inputs/InputText.svelte'
 	import Dialog from './Dialog.svelte'
 	import Table from './Table.svelte'
+	import RadioGroup from './Inputs/RadioGroup.svelte'
+	import RadioItem from './Inputs/RadioItem.svelte'
 	import { tagComparisonKey } from '../tags.js'
 
 	type Row = {
@@ -48,7 +50,6 @@
 		details?: Snippet<[string]>
 		headers?: Snippet
 	} = $props()
-	const filterGroup = $props.id()
 	let search = $state('')
 	let filter = $state('active')
 	let editing = $state<string>()
@@ -95,33 +96,11 @@
 	bind:value={search}
 />
 {#if rows.length}
-	<fieldset>
-		<legend>{labels.filter}</legend>
-		<label
-			><input
-				type="radio"
-				name={filterGroup}
-				bind:group={filter}
-				value="active"
-			/>{labels.active}</label
-		>
-		<label
-			><input
-				type="radio"
-				name={filterGroup}
-				bind:group={filter}
-				value="archived"
-			/>{labels.archived}</label
-		>
-		<label
-			><input
-				type="radio"
-				name={filterGroup}
-				bind:group={filter}
-				value="all"
-			/>{labels.all}</label
-		>
-	</fieldset>
+	<RadioGroup label={labels.filter} bind:value={filter}>
+		<RadioItem value="active">{labels.active}</RadioItem>
+		<RadioItem value="archived">{labels.archived}</RadioItem>
+		<RadioItem value="all">{labels.all}</RadioItem>
+	</RadioGroup>
 	<Table caption={labels.name}>
 		<thead
 			><tr
