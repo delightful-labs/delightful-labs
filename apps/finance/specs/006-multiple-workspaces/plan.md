@@ -6,6 +6,62 @@ future sharing decisions. [data-model.md](data-model.md) and the
 [research.md](research.md) records SDK constraints; [quickstart.md](quickstart.md) covers validation.
 The completed implementation task list and superseded actor proposal have been removed.
 
+## Account-sharing plan: native Jazz
+
+This is the current sharing plan; the create-and-switch architecture/evidence
+below remains a record of existing behavior and does not qualify sharing. The
+[amended spec](spec.md#current-sharing-delivery-scope-2026-12-11) and
+[target data model](data-model.md#target-sharing-model-native-jazz-2026-12-11)
+control scope. Follow the shared state/resource rules; model app decisions in
+statecharts without reimplementing native Jazz transactions, permissions or keys.
+
+1. **Qualify beta.9 as a candidate.** Compare supported published APIs and the
+   existing beta.7 worker/extension patch, preserve data/identity and qualify offline
+   persistence, multi-tab writes and Vercel handover. Manifests remain beta.7 until
+   an actual upgrade; old alpha evidence is historical.
+2. **Review the fixed action/scope matrix.** Define initial bundles, account grants,
+   explicit delete/catalog/settings powers, entry catalog visibility, accepted
+   ownership and migration. Owner-initiated account invitations/revocation are the
+   first sharing increment. Broader workspace sharing UI, editable live bundles,
+   individual capability grants and collaborator delegation are later increments.
+3. **Resolve the encryption decision before encryption-dependent schema work.**
+   If E2EE is selected, evaluate native spaces/membership/delivery/rotation and
+   key-pending/device recovery against selected-account privacy and Finance queries.
+   Do not require encryption or alter provider-secret handling by implication.
+4. **Prove the supported authority mapping.** Verify login identity at the backend;
+   use attributed backend authority only with explicit server authorization. Within
+   one native serializable transaction read/check the offer, current authority,
+   membership/grants and evidence, then stage grant/consumption/evidence and await
+   authority acceptance. Test additional-account offers to existing collaborators,
+   conflicting acceptance, last-owner changes and lost-response reconciliation.
+   No direct client mutation may bypass online administration or ownership rules.
+5. **Extend Local First's existing owners.** Reuse invitation scope/cancellation,
+   secret cleanup, settlement and workspace leases. Add bounded app policy inputs
+   and scoped-offer/grant evidence; do not hide business decisions inside read/stage
+   leaves or build a second authorization/transaction/selection service. Prefer
+   native canRead/canInsert/canUpdate/canDelete advice through worker adapters for
+   applicable UI actions; it is advisory and must not introduce remote preflight
+   for ordinary offline edits. Privileged actions require server-owned checks.
+6. **Migrate Finance policies and data safely.** Keep schemas/policy helpers native
+   and app-owned. Align constitution/MVP, backups/restore, creator provenance,
+   membership/grants, related-record reads, catalog scope and all mutation paths.
+   Fix account-settings versus transaction-edit permission coupling. No reset or
+   automatic elevation of legacy viewers/read grants is permitted; resolve their
+   mapping before enabling sharing. Preserve bank credential isolation.
+7. **Deliver and qualify the vertical slice.** Owner offers an account, recipient
+   signs in/reviews/accepts, full authorized history appears, collaboration works,
+   owner revokes or recipient leaves. Exact bundles, delivery/expiry/recipient
+   verification and user-facing wording need their own reviewed decisions. Qualify
+   the [sharing acceptance matrix](quickstart.md#sharing-qualification-target)
+   and a non-finance consumer of the same supported Local First workflow.
+
+Keep D25's permanent pending-offer invalidation and D26's independent accepted
+access. Revocation follows Jazz propagation, cached/offline limits and later
+write rejection; it does not imply remote erasure. Unknown administration outcomes
+retain their operation identity and require authenticated reconciliation, not
+blind replay. Implementation and dependent tests remain separate from this spec
+amendment; no sharing workflow or SDK upgrade is claimed as delivered.
+
 ## URL and presentation
 
 Native SvelteKit file-based routes use `?workspace=<uuid>`; `/settings/workspace` is the single

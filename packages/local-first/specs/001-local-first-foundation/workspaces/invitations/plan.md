@@ -1,5 +1,19 @@
 # Invitation redemption: first boundary
 
+> Current continuation (2026-12-11): the alpha.59/exclusive-transaction evidence
+> below is historical and does not qualify the current beta SDK. Beta.7 remains
+> pinned; beta.9 is the candidate to qualify. Follow the
+> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
+> and Finance's [current sharing scope](../../../../../../apps/finance/specs/006-multiple-workspaces/spec.md#current-sharing-delivery-scope-2026-12-11).
+> Reuse supported Jazz serializable transactions and private invitation records.
+> Verify caller identity and explicitly authorize attributed backend access;
+> permission-scoped `forReqUser` cannot implement private-record redemption by
+> itself. Extend the existing owner for scoped grants to existing members and
+> required current-authority evidence. Do not hide policy decisions in read/stage
+> leaves or build another permission/transaction service. Qualify beta.9's exact
+> authority reads and concurrent acceptance before claiming endpoint readiness.
+
+
 > Current status: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates

@@ -44,3 +44,34 @@ Transaction reads repeat atomic eligibility checks after acquisition; preflight 
 One commit creates the complete new workspace, including the profile/marker only during bootstrap.
 Stable IDs do not authorize blind inserts over existing records, imply global serialization, or prove
 remote acceptance. Failed/unknown settlement never silently generates a replacement attempt.
+
+## Target sharing model: native Jazz (2026-12-11)
+
+This section describes the next design, not existing schema or an approved data
+migration. [Current scope](spec.md#current-sharing-delivery-scope-2026-12-11) governs
+which administration features ship first. Preserve all existing workspace/account
+IDs, money, history, files and provider provenance.
+
+| Responsibility | Native representation and invariant |
+| --- | --- |
+| Workspace membership | App-owned membership relation to the authenticated Jazz account. Membership alone grants no selected-account finance access. |
+| Ownership | Accepted owner memberships or a reviewed ownership relation; several owners are possible. Pending offers are not owners. Qualify last-owner protection in a serializable transaction and remove creator-based re-entry. Existing ownerId requires an additive compatibility plan and must not remain a competing authority source. |
+| Fixed role bundles | App-defined native role values/policy helpers plus explicit account scope implement the reviewed action matrix. Delete, settings/catalog changes and administration are distinct from transaction entry/editing. No editable role-definition tables or arbitrary individual capability-grant tables are required initially. |
+| Selected-account grants | Explicit organization/account/recipient relationships; acceptance adds the offered scope without replacing unrelated grants or an existing membership. Native policies check membership and scope together. |
+| Supporting records | Relation-backed read policies expose only required transaction categories/tags, authorized entry catalogs, attribution and attachments. Separate private fields into separately protected rows where whole-row visibility would disclose unrelated data. |
+| Invitations and ownership offers | Private app-owned offer records with offered scope/bundle, inviter identity, validity/expiry/revocation, recipient constraints where selected, code digest and consumption evidence. Codes are transient bearer material, not ordinary replicated business data. Exact delivery and recipient binding remain undecided. |
+| Authority-loss invalidation | Native authority-transaction updates must durably invalidate affected pending offers, or use a reviewed monotonic authority binding. Loss/restoration must not revive an offer. Accepted grants never require the inviter to remain authorized. |
+| Redemption evidence | Non-secret, authenticated-recipient/operation-scoped evidence written atomically with grants and consumption. Return only bounded status projections; do not expose private digests or transaction handles. |
+
+Use supported native serializable transactions for acceptance and concurrent
+ownership/access administration. All participating checks and writes must share
+the transaction's coherent authority observation; qualify absence and conflicts.
+Native IDs and optimistic completion are not uniqueness or acceptance guarantees.
+No new application transaction service or general permission cache is mandated.
+
+E2EE of shared finance records is undecided. If selected, use native encrypted
+spaces/membership/key lifecycle and validate account-level separation; a workspace
+key must not become a path to decrypt ungranted accounts. E2EE membership is not
+Finance's action permission model. It does not replace the existing connecting-user,
+passkey-protected provider-credential boundary. Schema/query/device compatibility
+must be established before an encryption migration is specified.

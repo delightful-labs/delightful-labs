@@ -28,3 +28,38 @@ Production compilation and shell/offline checks use `pnpm build` and `playwright
 a disposable Jazz server. Follow that config's preview setup; a build without a reachable Jazz URL
 proves compilation only, not fresh-identity runtime behavior. Builds/tests do not deploy migrations.
 Local success means local durability; server-policy assertions require authoritative reads/waits.
+
+## Sharing qualification target
+
+These are planned checks, not passing results or commands to run against user
+stores. Implement/review the beta.9 candidate and affected sharing slices before
+new runtime tests under the shared testing rules. Use disposable native authorities
+and independent identities, not only mocked permission helpers.
+
+- Qualify beta.9 compatibility with existing data, patched dedicated-worker/web/
+  extension topology, offline reopen, concurrent tabs and Vercel handover.
+- Compare the reviewed fixed-bundle/account-scope matrix against native permission
+  advice and direct read/insert/update/delete outcomes. Advice can be unavailable
+  or superseded and cannot replace authority acceptance. Ordinary offline edits
+  remain locally usable without online administration or remote permission advice.
+- Accept an account offer as a new member and as an existing collaborator; preserve
+  unrelated grants. Refuse forged grants, codes, recipient identities and direct
+  collaborator invite/delegation/revocation requests in the first release.
+- Race independent acceptances, access reductions and owner removals. Enforce single
+  consumption, permanent offer invalidation after inviter loss/restoration and at
+  least one accepted owner. Pending owners and creator provenance confer no access.
+- Interrupt before commit, after issuance and after server acceptance but before
+  response. Reconcile by authenticated operation evidence; do not automatically
+  replay, infer no-write from a missing local row or report false cancellation.
+- Prove selected-account privacy through direct queries, related files/catalogs/
+  author profiles, search, balances and counts. Check transaction edit versus
+  delete/account-settings/catalog rights, transfer boundaries and full history.
+- Revoke/leave with another device offline: do not promise cached-data erasure;
+  observed loss withdraws application capabilities and authority rejects queued
+  unauthorized writes as appropriate on reconnect. No provider credential is shared.
+- If E2EE is chosen, qualify native key delivery/rotation and device recovery,
+  account-specific spaces, key-pending behavior and removal with offline devices.
+  Otherwise encryption is not part of this release's acceptance claim.
+- Run the same shared workflow with an unrelated app schema and preserve Finance/
+  Clipper workspace startup/selection/resource cleanup. Similar interfaces over
+  duplicated orchestration do not establish reuse.
