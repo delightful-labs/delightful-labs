@@ -25,6 +25,7 @@ export async function expectLibraryReady(page: Page) {
 }
 
 export async function expectLibrarySynced(page: Page) {
+	if (new URL(page.url()).pathname === '/') await expectLibraryReady(page)
 	const toggle = page
 		.getByRole('button', { name: /^(Show|Close) account$/ })
 		.and(page.locator('[aria-controls]'))
