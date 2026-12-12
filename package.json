@@ -26,7 +26,7 @@
     "epub:check": "pnpm --filter delightful-epub check",
     "epub:build": "pnpm --filter delightful-epub build",
     "epub:verify": "pnpm --filter delightful-epub verify",
-    "build:libraries": "pnpm ui:package && pnpm dlf:package && pnpm epub:build",
+    "build:libraries": "pnpm --filter delightful-tags package && pnpm ui:package && pnpm dlf:package && pnpm epub:build",
     "finance:dev": "pnpm --filter delightful-finances dev",
     "finance:check": "pnpm --filter delightful-finances check",
     "finance:test": "pnpm --filter delightful-finances test:unit --run",
@@ -43,6 +43,8 @@
     "clipper:test:e2e": "pnpm --filter delightful-clipper test:e2e",
     "monorepo:check-links": "node scripts/monorepo/check-links.mjs",
     "monorepo:check-guidance": "node scripts/monorepo/check-guidance.mjs",
-    "monorepo:test-tooling": "node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs"
+    "monorepo:test-tooling": "node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs",
+    "tags:check": "pnpm --filter delightful-tags check",
+    "tags:test": "pnpm --filter delightful-tags test"
   }
 }

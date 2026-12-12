@@ -67,7 +67,9 @@ export function createCategoryManagementFormOptions(
 }
 
 export function createTagManagementFormOptions(
-	dependencies: Dependencies<Tag, z.output<typeof tagFormSchema>>
+	dependencies: Omit<Dependencies<Tag, z.output<typeof tagFormSchema>>, 'archive'> & {
+		persistence: ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>
+	}
 ) {
 	const formOptions = createManagementFormOptions(dependencies)
 
@@ -89,7 +91,11 @@ export function createTagManagementFormOptions(
 			return dependencies.create(id, request.values)
 		}
 	})
-	const archiveOptions = formOptions({
+	const archiveOptions = formOptions<
+		z.output<typeof tagArchiveSchema>,
+		import('../../contracts/management-contract.js').TagManagementValue,
+		SnapshotFrom<ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>>
+	>({
 		schema: tagArchiveSchema,
 		successContent: 'retain',
 		assessmentObservation: ({ request, observation }) => ({
@@ -97,15 +103,12 @@ export function createTagManagementFormOptions(
 			intent: {
 				kind: 'archiveTag',
 				id: request.values.tagId,
-				organizationId: request.values.organizationId
+				organizationId: request.values.organizationId,
+				action: request.values.action,
+				...(request.values.name !== undefined ? { name: request.values.name } : {})
 			}
 		}),
-		write: async ({ request, observation }) => {
-			const row = observation.facts.tags.find((row) => row.id === request.values.tagId)
-			if (!row) throw new Error('Missing authorized record')
-			await dependencies.archive(row.id)
-			return row.name
-		}
+		persistence: dependencies.persistence
 	})
 	return { create: options, archive: archiveOptions }
 }

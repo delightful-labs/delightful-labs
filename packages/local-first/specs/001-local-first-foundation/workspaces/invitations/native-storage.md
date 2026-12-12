@@ -13,7 +13,6 @@
 > leaves or build another permission/transaction service. Qualify beta.9's exact
 > authority reads and concurrent acceptance before claiming endpoint readiness.
 
-
 ## Ownership and scope
 
 This is the next review task after the qualified generic redemption owner. Keep the native

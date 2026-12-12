@@ -65,17 +65,24 @@
 			onRetryReadiness={() => send('createCategory', { type: 'RETRY_READINESS' })}
 		/>
 	{:else}
-		<TagList
-			tags={data.tags}
-			categoryNames={new Map(data.categories.map((category) => [category.id, category.name]))}
-			archivableTagIds={data.archivableTagIds}
-			archiveView={data.forms.archiveTag}
-			onArchive={(tagId) =>
-				send('archiveTag', {
-					type: 'SUBMIT',
-					values: { tagId, organizationId: view.selection.workspaceId }
-				})}
-		/>
+		{#key scope}
+			<TagList
+				tags={data.tags}
+				categoryNames={new Map(data.categories.map((category) => [category.id, category.name]))}
+				deletableTagIds={data.deletableTagIds}
+				archiveView={data.forms.archiveTag}
+				onManage={(change) =>
+					send('archiveTag', {
+						type: 'SUBMIT',
+						values: {
+							tagId: change.id,
+							organizationId: view.selection.workspaceId,
+							action: change.action,
+							...(change.name !== undefined ? { name: change.name } : {})
+						}
+					})}
+			/>
+		{/key}
 		<TagForm
 			{scope}
 			view={data.forms.createTag}

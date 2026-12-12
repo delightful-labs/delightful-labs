@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import { defineMeta } from '@storybook/addon-svelte-csf'
+	import { newTag, tagComparisonKey } from 'delightful-tags'
 	import TagInput from '#lib/Components/Inputs/TagInput.svelte'
 	import Button from '#lib/Components/Button.svelte'
 
@@ -22,6 +23,9 @@
 </script>
 
 <script lang="ts">
+	const originalId = '00000000-0000-4000-8000-000000000001'
+	let choices = $state([{ value: originalId, label: 'Work' }])
+	let selectedIds = $state([originalId])
 	let tags = $state<string[] | undefined>()
 	let submitted = $state('No submission yet.')
 
@@ -106,6 +110,44 @@
 				<Button type="reset">Reset</Button>
 			</div>
 			<output aria-label="Current tags">{JSON.stringify(tags)}</output>
+			<pre aria-live="polite">{submitted}</pre>
+		</form>
+	{/snippet}
+</Story>
+
+<Story name="Stable IDs">
+	{#snippet template(args)}
+		<form onsubmit={submit}>
+			<TagInput
+				{...args}
+				options={choices}
+				bind:value={selectedIds}
+				defaultValue={[originalId]}
+				normalizeTag={tagComparisonKey}
+				invalidMessage="Enter tag"
+				oncreate={(name) => {
+					const tag = newTag(name)
+					if (!tag) return
+					const option = { value: tag.id, label: tag.name }
+					choices = [...choices, option]
+					return option
+				}}
+				onreset={() => {
+					choices = choices.filter((option) => option.value === originalId)
+				}}
+			/>
+			<Button
+				type="button"
+				onclick={() => {
+					choices = choices.map((option) =>
+						option.value === originalId
+							? { ...option, label: 'Travel' }
+							: option
+					)
+				}}>Rename Work</Button
+			>
+			<Button type="submit">Submit</Button><Button type="reset">Reset</Button>
+			<output aria-label="Selected IDs">{JSON.stringify(selectedIds)}</output>
 			<pre aria-live="polite">{submitted}</pre>
 		</form>
 	{/snippet}

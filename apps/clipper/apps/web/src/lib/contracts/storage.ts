@@ -28,7 +28,11 @@ export type PreparedSave = {
 }
 export type SaveResult =
 	| { kind: 'saved'; operationId: string; receipts: SyncReceipt[] }
-	| { kind: 'failed' | 'unknown' | 'interrupted' | 'scopeChanged' | 'blocked'; operationId: string }
+	| {
+			kind: 'failed' | 'unknown' | 'interrupted' | 'scopeChanged' | 'blocked'
+			operationId: string
+			reason?: 'duplicateName' | 'unavailableReference' | 'invalidName'
+	  }
 export type StageResult = WorkspaceCreationResult<PreparedSave, SyncReceipt>
 export type StageInput = { attempt: WorkspaceCreationAttempt<PreparedSave> }
 export type StageRef = import('xstate').ActorInstance<

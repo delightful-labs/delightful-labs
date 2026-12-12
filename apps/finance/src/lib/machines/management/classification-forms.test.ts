@@ -1,4 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { Transaction } from 'jazz-tools'
+import { app } from '../../queries.js'
+import { createTagManagementPersistence } from './tag-persistence.js'
+import { expect, it, vi, afterEach } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
 import {
 	createClassificationOwner,
@@ -7,6 +10,8 @@ import {
 } from './classification-forms.js'
 import type { ManagementObservation } from '../../contracts/management-contract.js'
 import type { ClassificationForm, WorkerFormCommand } from '../../contracts/worker-forms.js'
+
+afterEach(() => vi.restoreAllMocks())
 
 function fixture(held = false) {
 	const binding = {},
@@ -63,8 +68,16 @@ function fixture(held = false) {
 			id: crypto.randomUUID()
 		})
 	)
-	const archiveCategory = vi.fn(async (_id: string) => {}),
-		archiveTag = vi.fn(async (_id: string) => {})
+	const archiveCategory = vi.fn(async (_id: string) => {})
+	const tx = new Transaction('mergeable', () => {
+		throw new Error('No native runtime in this unit fixture')
+	})
+	vi.spyOn(tx, 'all').mockResolvedValue([{ ...tag, transactionTags: [] }])
+	const updateTag = vi.spyOn(tx, 'update').mockImplementation(() => {})
+	vi.spyOn(tx, 'commit').mockImplementation(
+		vi.fn().mockReturnValue({ wait: vi.fn(async () => {}) })
+	)
+	vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const owner = createClassificationOwner({
 		categories: createCategoryManagementFormOptions({
 			binding,
@@ -76,7 +89,7 @@ function fixture(held = false) {
 			binding,
 			observe: () => observation,
 			create: createTag,
-			archive: archiveTag
+			persistence: createTagManagementPersistence({ beginTransaction: () => tx }, () => true)
 		})
 	})
 	const actor = createActor(owner.logic, { input: observation }).start()
@@ -89,7 +102,7 @@ function fixture(held = false) {
 		createCategory,
 		createTag,
 		archiveCategory,
-		archiveTag,
+		updateTag,
 		view: () => owner.selectReport(actor.getSnapshot()).view,
 		report: () => owner.selectReport(actor.getSnapshot()),
 		observe: (next: ManagementObservation) => {
@@ -127,7 +140,9 @@ it('routes all four forms and projects their existing DTOs through one public re
 		expect(f.createCategory).toHaveBeenCalledOnce()
 		expect(f.createTag).toHaveBeenCalledOnce()
 		expect(f.archiveCategory).toHaveBeenCalledWith(f.category.id)
-		expect(f.archiveTag).toHaveBeenCalledWith(f.tag.id)
+		expect(f.updateTag).toHaveBeenCalledExactlyOnceWith(app.tags, f.tag.id, {
+			archivedAt: expect.any(Date)
+		})
 		f.actor.send({ type: 'SHUTDOWN' })
 		expect(await toPromise(f.actor)).toEqual({ outcome: 'closed' })
 	} finally {

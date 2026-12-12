@@ -86,7 +86,6 @@ not authorize production publication or a schema reset.
       worker/native behavior. Record shared imports, replaced duplicate code and
       product reasons for differences; an unrelated fixture alone is insufficient.
 
-
 - [ ] Implement the exact native read/stage mapping against the disposable host schema; present
       implementation for review before tests. Preserve the existing statechart's resource ownership.
 - [ ] Qualify coherent authority reads, trustworthy absence, duplicate/corrupt record handling and

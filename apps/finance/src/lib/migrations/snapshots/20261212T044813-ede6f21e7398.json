@@ -1737,6 +1737,17 @@
         "name": "tagId",
         "nullable": false,
         "references": "tags"
+      },
+      {
+        "column_type": {
+          "type": "Boolean"
+        },
+        "default": {
+          "type": "Boolean",
+          "value": true
+        },
+        "name": "assigned",
+        "nullable": false
       }
     ],
     "relations": {

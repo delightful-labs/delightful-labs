@@ -3,7 +3,6 @@ import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { app, type Check } from '#lib/queries.js'
-import { normalizedName } from '#lib/domain/names.js'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
 import {
 	desiredCheck,
@@ -71,8 +70,7 @@ function matchingLedger(context: Context) {
 	const previous = context.checkpoint?.submitted
 	const row = context.observed?.[0]
 	if (!previous || !row) return false
-	const names = (values: readonly string[]) =>
-		JSON.stringify([...new Set(values.map(normalizedName))].sort())
+	const sortedTagIds = (values: readonly string[]) => JSON.stringify([...new Set(values)].sort())
 	return (
 		row.organizationId === previous.organizationId &&
 		row.accountId === previous.accountId &&
@@ -98,8 +96,8 @@ function matchingLedger(context: Context) {
 				link.tag?.organizationId === row.organizationId &&
 				link.tag.kind === row.kind
 		) &&
-		names(row.tags.flatMap((link) => (link.tag ? [link.tag.name] : []))) ===
-			names(previous.tags ?? [])
+		sortedTagIds(row.tags.flatMap((link) => (link.tag && link.assigned ? [link.tag.id] : []))) ===
+			sortedTagIds(previous.tags ?? [])
 	)
 }
 function checkCompatible(context: Context) {

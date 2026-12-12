@@ -140,6 +140,9 @@ importers:
       delightful-local-first:
         specifier: workspace:*
         version: file:packages/local-first(78dd5eae0472bbe7dc0704ef9881ef46)
+      delightful-tags:
+        specifier: workspace:*
+        version: link:../../../../packages/tags
       delightful-ui:
         specifier: workspace:*
         version: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
@@ -251,6 +254,9 @@ importers:
       delightful-local-first:
         specifier: workspace:*
         version: file:packages/local-first(b3445a70d937680cf4f6bbfea486d3eb)
+      delightful-tags:
+        specifier: workspace:*
+        version: link:../../packages/tags
       delightful-ui:
         specifier: workspace:*
         version: file:packages/ui(svelte@5.57.2(@typescript-eslint/types@8.71.2))
@@ -522,6 +528,16 @@ importers:
         specifier: 6.0.0-beta.1
         version: 6.0.0-beta.1
 
+  packages/tags:
+    dependencies:
+      unicode-case-folding:
+        specifier: 1.1.2
+        version: 1.1.2
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   packages/ui:
     dependencies:
       tdesign-icons-svg:
@@ -579,6 +595,9 @@ importers:
       '@xstate/test':
         specifier: 2.0.0-beta.0
         version: 2.0.0-beta.0(fast-check@4.10.2)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@22.20.5)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)))(xstate@6.0.0-beta.1)(zod@4.6.7)
+      delightful-tags:
+        specifier: workspace:*
+        version: link:../tags
       eslint:
         specifier: ^10.12.0
         version: 10.12.0(jiti@2.7.0)
@@ -11305,4 +11324,3 @@ snapshots:
       vfile-message: 4.0.4
 
   web-namespaces@2.0.1: {}
-

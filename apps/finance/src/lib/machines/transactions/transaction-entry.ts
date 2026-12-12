@@ -7,7 +7,7 @@ import type { TransactionSaveDb } from './transaction-save.js'
 import { transferEditRequiresUnlink } from '#lib/contracts/transaction-save-contract.js'
 import { workspaceHref } from '../../domain/workspace-routes.js'
 import { parseAmountMinor } from '#lib/domain/money.js'
-import { normalizedName } from '#lib/domain/names.js'
+import { prepareTagSelection } from 'delightful-tags'
 import type {
 	FormCapability,
 	FormChildEvent,
@@ -220,29 +220,24 @@ export function createTransactionEntryAvailability(binding: object) {
 				}
 			},
 			checkingTags: {
-				always: (args) => {
-					if (
-						(({
-							context: {
-								observation: { facts: f }
-							}
-						}) =>
-							(f.intent?.tags ?? []).some(
-								(name) =>
-									!f.transaction?.tags?.some(
-										(link) => link.tag && normalizedName(link.tag.name) === normalizedName(name)
-									) &&
-									applicableTransactionTags(f).filter(
-										(tag) => normalizedName(tag.name) === normalizedName(name)
-									).length > 1
-							))(args)
-					) {
-						return { target: 'ambiguousTagName' }
-					}
-					return { target: 'ready' }
+				always: ({ context }) => {
+					const f = context.observation.facts
+					const links = (f.transaction?.tags ?? []).map((link) => ({
+						id: link.id,
+						tagId: link.tagId,
+						assigned: link.assigned
+					}))
+					const plan = prepareTagSelection(
+						f.tags.filter((tag) => tag.kind === f.kind && tag.organizationId === f.organizationId),
+						links,
+						f.intent?.tags ?? [],
+						f.intent?.newTags ?? []
+					)
+					return plan.outcome === 'blocked'
+						? { target: 'unavailableReference' }
+						: { target: 'ready' }
 				}
 			},
-			ambiguousTagName: {},
 			sessionUnavailable: {},
 			selectWorkspace: {},
 			loadFailed: {},
@@ -417,7 +412,7 @@ export function createTransactionEditFormOptions(
 			if (files.length !== selected.length || files.length > 0) return false
 			const values = draft
 			const amount = parseAmountMinor(values.amount, original.money.currency)
-			const names = (values: readonly string[]) => [...new Set(values.map(normalizedName))].sort()
+			const sortedTagIds = (values: readonly string[]) => [...new Set(values)].sort()
 			return (
 				values.accountId === original.accountId &&
 				values.categoryId === original.categoryId &&
@@ -426,7 +421,8 @@ export function createTransactionEditFormOptions(
 				values.bookedOn === original.bookedOn &&
 				(values.description ?? '').trim() === (original.description ?? '') &&
 				(values.memo ?? '').trim() === (original.memo ?? '') &&
-				JSON.stringify(names(values.tags ?? [])) === JSON.stringify(names(original.tags ?? [])) &&
+				JSON.stringify(sortedTagIds(values.tags ?? [])) ===
+					JSON.stringify(sortedTagIds(original.tags ?? [])) &&
 				(values.paymentMethod || null) === original.paymentMethod &&
 				(original.paymentMethod !== PAYMENT_METHOD.CHECK ||
 					(original.check.kind === 'existing' &&
@@ -465,7 +461,8 @@ function transactionAsInput(
 						externalId: transaction.externalId ?? ''
 					} satisfies TransactionSaveValues['source'])
 				: ({ source: TRANSACTION_SOURCE.MANUAL } satisfies TransactionSaveValues['source']),
-		tags: transaction.tags?.flatMap((link) => (link.tag ? [link.tag.name] : [])) ?? []
+		tags:
+			transaction.tags?.flatMap((link) => (link.tag && link.assigned ? [link.tag.id] : [])) ?? []
 	}
 	if (transaction.paymentMethod === PAYMENT_METHOD.CHECK && transaction.checkId)
 		return {

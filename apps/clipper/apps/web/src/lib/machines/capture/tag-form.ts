@@ -1,15 +1,30 @@
+import type { NewTag } from 'delightful-tags'
 import type { EventPayload } from '../events.js'
 import { types, setup, type ActorRef, type Snapshot, type SnapshotFrom } from 'xstate'
 
 import type { LibraryEvent } from '../../contracts/library.js'
-import { tagSelectionChange, type Tag, type TagSelectionChange } from '../../capture/tags.js'
+import { tagSelectionChange, type Tag } from '../../capture/tags.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import { t, noun } from '../../localization/index.js'
 export type TagFormEvent =
-	| { type: 'SELECT'; id: string; names: string[]; previous: Tag[]; enabled: boolean }
+	| {
+			type: 'SELECT'
+			id: string
+			ids: string[]
+			newTag?: NewTag | undefined
+			previous: Tag[]
+			enabled: boolean
+	  }
 	| { type: 'RESET' }
 type Library = Pick<ActorRef<Snapshot<unknown>, LibraryEvent>, 'send'>
-type Context = { library: Library; id: string; change: TagSelectionChange; revision: number }
+type TagSelectionChange = ReturnType<typeof tagSelectionChange>
+type Context = {
+	library: Library
+	id: string
+	change: TagSelectionChange
+	newTag: NewTag | undefined
+	revision: number
+}
 function membership(change: TagSelectionChange) {
 	if (change.kind !== 'changed') throw new Error('Expected one tag membership change')
 	return change
@@ -39,6 +54,7 @@ export const tagFormMachine = tagFormModel.createMachine({
 	context: ({ input }) => ({
 		library: input.library,
 		id: '',
+		newTag: undefined,
 		change: { kind: 'unchanged' },
 		revision: 0
 	}),
@@ -53,7 +69,11 @@ export const tagFormMachine = tagFormModel.createMachine({
 				target: '.validating',
 				context: {
 					id: event.id,
-					change: tagSelectionChange(event.previous, event.names),
+					change: tagSelectionChange(
+						event.previous.map((tag) => tag.id),
+						event.ids
+					),
+					newTag: event.newTag,
 					revision: args.context.revision + 1
 				}
 			}
@@ -73,7 +93,10 @@ export const tagFormMachine = tagFormModel.createMachine({
 						request: {
 							id: context.id,
 							field: 'tag',
-							value: membership(context.change).name,
+							value: membership(context.change).id,
+							...(context.newTag?.id === membership(context.change).id
+								? { name: context.newTag.name }
+								: {}),
 							assigned: membership(context.change).assigned
 						}
 					} satisfies LibraryEvent)

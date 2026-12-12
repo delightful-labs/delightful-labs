@@ -14,7 +14,6 @@ import {
 	sqlite
 } from 'jazz-tools/backend'
 import type { BackendClientSession, JazzClientConfig } from 'jazz-tools/backend'
-import { tagIdentity } from '../../capture/tags.js'
 import { ReadTier, type Db } from 'jazz-tools'
 import { app } from './jazz.generated.js'
 import permissions from './jazz.permissions.json' with { type: 'json' }
@@ -128,10 +127,32 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 		)
 		if (other.kind !== 'saved') throw new Error('Expected second saved Document')
 		await Promise.all(other.receipts.map((receipt) => receipt.global()))
+		const toggleId = crypto.randomUUID(),
+			sharedTagId = crypto.randomUUID()
 		await organize(firstDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Toggle',
+			value: sharedTagId,
+			name: 'Straße',
+			assigned: true
+		})
+		const sharedLink = await firstDb.one(
+			app.documentTags.where({ documentId: saved.operationId, tagId: sharedTagId }),
+			{ tier: ReadTier.Remote }
+		)
+		if (!sharedLink) throw new Error('Missing shared assignment')
+		const shared = { tagId: sharedTagId, membershipId: sharedLink.id }
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: sharedTagId,
+			assigned: false
+		})
+		await organize(firstDb, owner, {
+			id: saved.operationId,
+			field: 'tag',
+			value: toggleId,
+			name: 'Toggle',
 			assigned: true
 		})
 		second = await createJazzClient(config('second'))
@@ -157,47 +178,49 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 		await organize(firstDb, owner, { id: other.operationId, field: 'status', value: 'later' })
 		await organize(secondDb, owner, { id: other.operationId, field: 'status', value: 'archive' })
 
-		// Same unseen key/name and membership created independently on disconnected replicas.
+		// Both replicas select the same persisted tag ID while offline.
 		await organize(firstDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Straße',
+			value: sharedTagId,
 			assigned: true
 		})
 		await organize(secondDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'STRASSE',
+			value: sharedTagId,
 			assigned: true
 		})
 		await organize(firstDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Red',
+			value: crypto.randomUUID(),
+			name: 'Red',
 			assigned: true
 		})
 		await organize(secondDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Blue',
+			value: crypto.randomUUID(),
+			name: 'Blue',
 			assigned: true
 		})
 		await organize(firstDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Toggle',
+			value: toggleId,
 			assigned: false
 		})
 		await organize(firstDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Toggle',
+			value: toggleId,
 			assigned: true
 		})
 		await organize(secondDb, owner, {
 			id: saved.operationId,
 			field: 'tag',
-			value: 'Toggle',
+			value: toggleId,
 			assigned: false
 		})
 
@@ -300,7 +323,6 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 			trashed: true
 		})
 
-		const shared = await tagIdentity(owner, saved.operationId, 'Straße')
 		for (const db of [reopenedFirst, reopenedSecond]) {
 			expect(
 				await db.one(app.documentTags.where({ id: shared.membershipId }), {
@@ -407,7 +429,7 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 							.filter(
 								(row) =>
 									row.tagId !== shared.tagId &&
-									a.find((tag) => tag.id === row.tagId)?.key !== 'cf-1.1.2:toggle'
+									a.find((tag) => tag.id === row.tagId)?.name !== 'Toggle'
 							)
 							.every((row) => row.assigned)
 					}

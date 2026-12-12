@@ -221,3 +221,21 @@ it('retains the issued identity when shutdown precedes operation admission', asy
 	)
 	expect(stage).not.toHaveBeenCalled()
 })
+
+it('returns actionable invalid-name feedback without issuing a global write', async () => {
+	const stage = vi.fn<import('./organize.js').OrganizationStage>(() => {
+		throw new Error('Invalid names must not reach native staging')
+	})
+	const machine = createOrganizationMachine(
+		stage,
+		() => true,
+		(request) => prepareOrganizationDraft('library', request)
+	)
+	const result = await toPromise(
+		createActor(machine, {
+			input: { id: crypto.randomUUID(), field: 'tagCreate', value: '   ' }
+		}).start()
+	)
+	expect(result).toMatchObject({ kind: 'blocked', reason: 'invalidName' })
+	expect(stage).not.toHaveBeenCalled()
+})

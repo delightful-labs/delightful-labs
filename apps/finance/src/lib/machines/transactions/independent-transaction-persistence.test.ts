@@ -25,7 +25,8 @@ const input: IndependentTransactionInput = {
 		source: { source: 'manual' },
 		paymentMethod: 'check',
 		checkId: '55555555-5555-4555-8555-555555555555',
-		tags: [' Garden ']
+		tags: ['66666666-6666-4666-8666-666666666666'],
+		newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
 	}
 }
 const cleanups: (() => void)[] = []
@@ -96,7 +97,8 @@ describe('independent transaction persistence', () => {
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.transactionTags,
-			expect.objectContaining({ organizationId, transactionId })
+			expect.objectContaining({ organizationId, transactionId, assigned: true }),
+			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -107,11 +109,16 @@ describe('independent transaction persistence', () => {
 		f.all.mockResolvedValue([existingTag])
 		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
 		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
-		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
-			organizationId,
-			transactionId,
-			tagId: existingTag.id
-		})
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			{
+				organizationId,
+				transactionId,
+				tagId: existingTag.id,
+				assigned: true
+			},
+			expect.objectContaining({ id: expect.any(String) })
+		)
 	})
 
 	it('rejects a selected tag archived before transaction persistence', async () => {
@@ -141,20 +148,6 @@ describe('independent transaction persistence', () => {
 			{ outcome: 'failed', settlement: 'notStarted' }
 		)
 		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
-
-	it('rolls back ambiguous tags without staging writes', async () => {
-		const f = fixture()
-		f.all.mockResolvedValue([
-			existingTag,
-			{ ...existingTag, id: '88888888-8888-4888-8888-888888888888', name: ' garden ' }
-		])
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
 })
 
