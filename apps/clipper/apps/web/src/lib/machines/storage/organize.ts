@@ -1,4 +1,5 @@
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
+import { ZodError } from 'zod'
 import { identityLogic } from '../identity.js'
 import type { EventPayload } from '../events.js'
 import {
@@ -11,18 +12,18 @@ import {
 } from 'xstate'
 
 import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
-import { tagIdentity } from '../../capture/tags.js'
+import { tagNameSchema } from '../../capture/tags.js'
+import { isTagManagementRequest } from '../../capture/organization.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 import type { SaveResult, SyncReceipt } from '../../contracts/storage.js'
-export type OrganizationDraft =
-	| Exclude<OrganizationRequest, { field: 'tag' }>
-	| (Extract<OrganizationRequest, { field: 'tag' }> & Awaited<ReturnType<typeof tagIdentity>>)
+export type OrganizationDraft = OrganizationRequest
 export async function prepareOrganizationDraft(
-	libraryId: string,
+	_libraryId: string,
 	request: OrganizationRequest
 ): Promise<OrganizationDraft> {
-	if (request.field !== 'tag') return request
-	return { ...request, ...(await tagIdentity(libraryId, request.id, request.value)) }
+	if (request.field === 'tagName' || request.field === 'tagCreate')
+		return { ...request, value: tagNameSchema.parse(request.value) }
+	return request
 }
 export type OrganizationStageResult = WorkspaceCreationResult<OrganizationDraft, SyncReceipt>
 export type OrganizationStage = (
@@ -101,10 +102,28 @@ export function createOrganizationMachine(
 			return { target: 'writing', context: { draft: args.event.output } }
 		},
 		onError: (
-			args: PreparationArgs
-		): { target: '#organization-save.interrupted' | '#organization-save.failed' } => {
+			args: PreparationArgs & { context: Context; event: { error: unknown } }
+		): {
+			target: '#organization-save.interrupted' | '#organization-save.failed'
+			context?: { result: SaveResult }
+		} => {
 			if (args.guards.stopping(args) || args.guards.stale())
 				return { target: '#organization-save.interrupted' }
+			if (
+				args.event.error instanceof ZodError &&
+				args.context.request &&
+				(isTagManagementRequest(args.context.request) || args.context.request.field === 'tag')
+			)
+				return {
+					target: '#organization-save.failed',
+					context: {
+						result: {
+							kind: 'blocked',
+							operationId: args.context.operationId,
+							reason: 'invalidName'
+						}
+					}
+				}
 			return { target: '#organization-save.failed' }
 		}
 	}
@@ -184,6 +203,25 @@ export function createOrganizationMachine(
 										if (args.guards.stale()) {
 											return { target: '#organization-save.interrupted' }
 										}
+										if (
+											output.outcome === 'blocked' &&
+											args.context.request !== undefined &&
+											(isTagManagementRequest(args.context.request) ||
+												args.context.request.field === 'tag')
+										)
+											return {
+												target: '#organization-save.failed',
+												context: {
+													result: {
+														kind: 'blocked',
+														operationId: args.context.operationId,
+														reason:
+															output.reason === 'duplicateName'
+																? 'duplicateName'
+																: 'unavailableReference'
+													}
+												}
+											}
 										if (output?.settlement.kind === 'locallyPersisted') {
 											return {
 												target: '#organization-save.saved',
@@ -248,7 +286,10 @@ export function createOrganizationMachine(
 				entry: (args) => {
 					return {
 						context: {
-							result: { kind: 'failed', operationId: args.context.operationId },
+							result: args.context.result ?? {
+								kind: 'failed',
+								operationId: args.context.operationId
+							},
 							request: undefined,
 							draft: undefined
 						}

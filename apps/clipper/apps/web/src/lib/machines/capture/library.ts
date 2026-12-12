@@ -25,6 +25,7 @@ import type { FakeDataOutcome } from '../../samples/machine.js'
 
 import {
 	canRequestOrganization,
+	isTagManagementRequest,
 	libraryViews,
 	matchesLibraryFilter
 } from '../../capture/organization.js'
@@ -64,6 +65,8 @@ function savedResult(value: ArticleSaveResult | FakeDataOutcome) {
 	return result
 }
 type Event =
+	| { type: 'TAG_ROWS'; rows: import('../../capture/tags.js').NativeTag[] }
+	| { type: 'TAG_ROWS_FAILED' }
 	| LibraryEvent
 	| { type: 'CAPTURE_UPDATED' | 'CAPTURE_SAVED' }
 	| { type: 'WATCH_RECEIPTS'; result: ArticleSaveResult }
@@ -79,6 +82,8 @@ type LibraryInput = LibraryCapability & {
 	reportDisposalFailure?: (error: unknown) => void
 }
 type Context = {
+	managedTags: import('../../capture/tags.js').NativeTag[]
+
 	bookRequestId: string
 	epubRequest: EpubImportInput | undefined
 	epubGeneration: number
@@ -141,6 +146,12 @@ function organizationStatuses(context: Context, documentId: string) {
 		.map(([operationId]) => context.sync[operationId])
 }
 const actors = {
+	tagSubscription: createCallbackLogic<never, LibraryInput | undefined>(({ input, sendBack }) =>
+		input?.subscribeTags?.(
+			(rows) => sendBack({ type: 'TAG_ROWS', rows }),
+			() => sendBack({ type: 'TAG_ROWS_FAILED' })
+		)
+	),
 	bookReader: bookReaderMachine,
 	epubImport: createOwnedOperation<EpubImportInput, EpubImportOutcome, { type: 'SHUTDOWN' }>(),
 	annotations: annotationsMachine,
@@ -190,6 +201,8 @@ export const libraryMachine = setup({
 	schemas: {
 		context: types<Context>(),
 		events: {
+			TAG_ROWS: types<{ rows: import('../../capture/tags.js').NativeTag[] }>(),
+			TAG_ROWS_FAILED: types(),
 			ATTACH_BOOK: types<EventPayload<Event, 'ATTACH_BOOK'>>(),
 			OPEN_BOOK: types<EventPayload<Event, 'OPEN_BOOK'>>(),
 			CLOSE_BOOK: types<EventPayload<Event, 'CLOSE_BOOK'>>(),
@@ -234,6 +247,7 @@ export const libraryMachine = setup({
 		meta: types<Meta>(),
 		tags: types<string>(),
 		children: {
+			tagSubscription: types<import('xstate').ActorRefFrom<typeof actors.tagSubscription>>(),
 			bookReader: types<import('xstate').ActorRefFrom<typeof bookReaderMachine>>(),
 			epubImport: types<import('xstate').ActorRefFrom<(typeof actors)['epubImport']>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
@@ -327,6 +341,7 @@ export const libraryMachine = setup({
 		readerGeneration: 0,
 		reader: undefined,
 		rows: [],
+		managedTags: [],
 		rowIndex: emptyLibraryIndex(),
 		listFailed: false,
 		sync: {},
@@ -339,6 +354,14 @@ export const libraryMachine = setup({
 		running: {
 			type: 'parallel',
 			invoke: [
+				{
+					id: 'tagSubscription',
+					src: 'tagSubscription',
+					input: ({ context }) => context.capability,
+					onError: (_, enq) => {
+						enq.raise({ type: 'TAG_ROWS_FAILED' })
+					}
+				},
 				{
 					id: 'worker',
 					src: 'worker',
@@ -853,6 +876,20 @@ export const libraryMachine = setup({
 						closed: {}
 					}
 				},
+				globalTagAvailability: {
+					initial: 'observing',
+					on: {
+						TAG_ROWS: ({ context, event }) => ({
+							target: '.ready',
+							context: {
+								managedTags: event.rows,
+								selectedTags: context.selectedTags
+							}
+						}),
+						TAG_ROWS_FAILED: () => ({ target: '.failed', context: { managedTags: [] } })
+					},
+					states: { observing: {}, ready: {}, failed: {} }
+				},
 				epubImport: {
 					initial: 'idle',
 					on: {
@@ -966,7 +1003,9 @@ export const libraryMachine = setup({
 									!matchesState({ running: { organization: 'writing' } }, args.value) &&
 									!!context.capability?.spawnOrganization &&
 									matchesState({ running: { collectionLifecycle: 'active' } }, args.value) &&
-									canRequestOrganization(context.rows, event.request)
+									canRequestOrganization(context.rows, event.request) &&
+									(!isTagManagementRequest(event.request) ||
+										matchesState({ running: { globalTagAvailability: 'ready' } }, args.value))
 								)
 							)
 								return
@@ -1056,6 +1095,11 @@ export const libraryMachine = setup({
 										return { target: 'unknown' }
 									}
 									if (event.actorId === context.organizationRef?.id) {
+										const result = saveOutcome(event.output)
+										if (result.kind === 'blocked' && result.reason === 'invalidName')
+											return { target: 'tagInvalidName' }
+										if (result.kind === 'blocked' && result.reason === 'duplicateName')
+											return { target: 'tagConflict' }
 										return { target: 'failed' }
 									}
 								},
@@ -1113,6 +1157,16 @@ export const libraryMachine = setup({
 									}
 								}
 							}
+						},
+						tagInvalidName: {
+							meta: {
+								channel: 'organization',
+								name: t('forms.enter_subject', { subject: noun('tag') }),
+								variant: 'error'
+							}
+						},
+						tagConflict: {
+							meta: { channel: 'organization', name: t('forms.duplicate_name'), variant: 'error' }
 						},
 						unknown: {
 							meta: {
@@ -1252,6 +1306,7 @@ export const libraryMachine = setup({
 									const patch = {
 										reader: undefined,
 										rows: [],
+										managedTags: [],
 										rowIndex: emptyLibraryIndex(),
 										query: '',
 										selectedTags: [],
@@ -1669,6 +1724,7 @@ export const libraryMachine = setup({
 						organizationOperations: {},
 						reader: undefined,
 						rows: [],
+						managedTags: [],
 						rowIndex: emptyLibraryIndex(),
 						selectedTags: [],
 						query: '',
@@ -1873,6 +1929,15 @@ export function selectLibraryView(
 		search,
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
 		tags: visible ? (c.rows[0]?.tagVocabulary ?? []) : [],
+		canManageTags:
+			visible &&
+			!!c.capability?.spawnOrganization &&
+			snapshot.matches({ running: { collectionLifecycle: 'active' } }) &&
+			snapshot.matches({ running: { globalTagAvailability: 'ready' } }) &&
+			!snapshot.matches({ running: { organization: 'writing' } }),
+		managedTags: visible
+			? c.managedTags.map(({ id, name, archivedAt }) => ({ id, name, archived: !!archivedAt }))
+			: [],
 		organizationMessage: stateFeedback(meta, 'organization'),
 		bookMessage: stateFeedback(meta, 'book'),
 		canOrganize:

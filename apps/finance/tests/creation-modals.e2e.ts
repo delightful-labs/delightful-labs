@@ -32,7 +32,15 @@ for (const entity of ['category', 'tag']) {
 			await dialog.getByRole('button', { name: label, exact: true }).click()
 			await expect(dialog.getByRole('alert').locator('p')).toHaveText(errors)
 
-			const savedName = `${entity}-${'longname'.repeat(16)}`
+			const longName = `${entity}-${'longname'.repeat(16)}`
+			const savedName = category ? longName : longName.slice(0, 64)
+			if (!category) {
+				await name.fill(`${savedName}x`)
+				await dialog.getByRole('button', { name: label, exact: true }).click()
+				await expect(dialog.getByRole('alert').locator('p')).toHaveText(errors)
+				await expect(name).toHaveValue(`${savedName}x`)
+				await expect(dialog.getByRole('status')).toHaveCount(0)
+			}
 			await name.fill(savedName)
 			await dialog.getByRole('button', { name: label, exact: true }).click()
 			await expect(dialog.getByRole('status')).toContainText(savedName)

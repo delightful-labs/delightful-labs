@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "d1d906c05f584daa3bde3ec17f9846359e0ce8e17d48704121fe49fcd34c0310"
+    "sha256": "a1320af25a7fe534a54b09d1c26ff84b3ab694ce43264d973605fb0aecf1bcc4"
   },
   "tables": {
     "accountMemberships": {
@@ -1180,6 +1180,34 @@
             ]
           }
         ]
+      },
+      "update": {
+        "old": "allowedTo.update(transaction)",
+        "new": {
+          "allOf": [
+            "allowedTo.update(transaction)",
+            "exists transactionTags(id = this.id, organizationId = this.organizationId, transactionId = this.transactionId, tagId = this.tagId)",
+            "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
+            "exists tags(id = this.tagId, organizationId = this.organizationId)",
+            {
+              "anyOf": [
+                "assigned = false",
+                {
+                  "allOf": [
+                    "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'expense')",
+                    "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null)"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'income')",
+                    "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null)"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
       },
       "delete": {
         "allOf": [

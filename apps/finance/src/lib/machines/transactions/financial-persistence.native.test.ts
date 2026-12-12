@@ -1,6 +1,8 @@
+import { createTagManagementPersistence } from '../management/tag-persistence.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import type { PolicyTestApp } from 'jazz-tools/testing'
+import { testApp, type PolicyTestApp } from 'jazz-tools/testing'
+import schemaFile from '../../jazz.app.json' with { type: 'json' }
 import { createFinancePolicyFixture } from '../../../../tests/fixtures/finance-policy.js'
 import type { QueryBuilder, QueryOptions } from 'jazz-tools/backend'
 import { app } from '#lib/queries.js'
@@ -41,6 +43,7 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 		id: crypto.randomUUID(),
 		values: { organizationId, accountId, checkNumber: '101', checkDate: '2026-10-23' }
 	}
+	const tagId = crypto.randomUUID()
 	const ledger: IndependentTransactionInput = {
 		transactionId: crypto.randomUUID(),
 		values: {
@@ -53,12 +56,13 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 			source: { source: 'manual' },
 			paymentMethod: 'check',
 			checkId: check.id,
-			tags: ['Garden']
+			tags: [tagId],
+			newTags: [{ id: tagId, name: 'Garden' }]
 		}
 	}
 	return { db, beginTransaction, writes, transactions, check, ledger }
 }
-it('persists Check, ledger and tags through real Jazz receipts with one transaction per operation', async () => {
+it('persists Check, ledger and tag management through the native workflows', async () => {
 	const f = await fixture()
 	const check = createActor(createCheckCreationMachine(f), { input: f.check }).start()
 	cleanups.add(() => check.stop())
@@ -97,6 +101,69 @@ it('persists Check, ledger and tags through real Jazz receipts with one transact
 	})
 	expect(f.beginTransaction).toHaveBeenCalledTimes(2)
 	expect(f.writes).toHaveLength(2)
+
+	const membership = await f.db.one(
+		app.organizationMembers.where({ organizationId: f.ledger.values.organizationId })
+	)
+	if (!membership) throw new Error('Missing native membership')
+	const scope = {
+		identityId: membership.userId,
+		organizationId: membership.organizationId,
+		binding: f.db
+	}
+	const tagId = f.ledger.values.tags?.[0]
+	if (!tagId) throw new Error('Missing native tag')
+	const machine = createTagManagementPersistence(f, () => true)
+	const change = async (action: 'rename' | 'archive' | 'restore' | 'delete', name?: string) => {
+		const result = await toPromise(
+			createActor(machine, {
+				input: {
+					request: {
+						id: 1,
+						scope,
+						scopeRevision: 1,
+						values: {
+							organizationId: membership.organizationId,
+							tagId,
+							action,
+							...(name === undefined ? {} : { name })
+						}
+					},
+					observation: {
+						revision: 1,
+						facts: {
+							...scope,
+							membership,
+							sessionReady: true,
+							loading: false,
+							failed: false,
+							categories: [],
+							tags: []
+						}
+					}
+				}
+			}).start()
+		)
+		expect(result).toMatchObject({ outcome: 'succeeded', settlement: 'locallyPersisted' })
+		await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	}
+	const beforeManagement = await f.db.one(app.transactions.where({ id: f.ledger.transactionId }))
+	await change('rename', 'Travel')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ name: 'Travel' })
+	await change('archive')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({
+		archivedAt: expect.any(Date)
+	})
+	await change('restore')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ archivedAt: null })
+	await change('delete')
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toBeNull()
+	expect(
+		await f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId }))
+	).toEqual([])
+	expect(await f.db.one(app.transactions.where({ id: f.ledger.transactionId }))).toEqual(
+		beforeManagement
+	)
 })
 it('drains native edit reads after invalidation before issuing tag reads or mutations', async () => {
 	const f = await fixture(),
@@ -161,4 +228,66 @@ it('reports an unknown receipt without replay even when the native Check write a
 	})
 	expect(f.beginTransaction).toHaveBeenCalledOnce()
 	expect(f.writes).toHaveLength(1)
+})
+
+it('reads existing-schema assignments as selected without changing IDs or long historical names', async () => {
+	const f = await fixture()
+	const previous = testApp(schemaFile.history.a891af7b5bc8)
+	const tagId = crypto.randomUUID(),
+		linkId = crypto.randomUUID(),
+		name = 'a'.repeat(80)
+	const values = f.ledger.values
+	await f.db
+		.insert(
+			previous.tags,
+			{
+				organizationId: values.organizationId,
+				kind: 'expense',
+				name,
+				categoryId: null,
+				archivedAt: null
+			},
+			{ id: tagId }
+		)
+		.wait({ tier: 'global' })
+	await f.db
+		.insert(
+			app.transactions,
+			{
+				organizationId: values.organizationId,
+				accountId: values.accountId,
+				categoryId: values.categoryId,
+				kind: 'expense',
+				amountMinor: 100,
+				currency: 'USD',
+				bookedOn: '2026-12-12',
+				source: 'manual'
+			},
+			{ id: f.ledger.transactionId }
+		)
+		.wait({ tier: 'global' })
+	await f.db
+		.insert(
+			previous.transactionTags,
+			{ organizationId: values.organizationId, transactionId: f.ledger.transactionId, tagId },
+			{ id: linkId }
+		)
+		.wait({ tier: 'global' })
+	expect(await f.db.one(app.transactionTags.where({ id: linkId }))).toMatchObject({
+		tagId,
+		assigned: true
+	})
+	const actor = createActor(createIndependentTransactionPersistenceMachine(f), {
+		input: {
+			...f.ledger,
+			mode: 'edit',
+			values: { ...values, paymentMethod: null, checkId: null, tags: [tagId], newTags: [] }
+		}
+	}).start()
+	expect(await toPromise(actor)).toMatchObject({ outcome: 'succeeded' })
+	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ id: tagId, name })
+	expect(
+		await f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId }))
+	).toEqual([expect.objectContaining({ id: linkId, tagId, assigned: true })])
 })

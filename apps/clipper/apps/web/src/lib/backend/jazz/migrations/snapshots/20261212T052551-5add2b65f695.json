@@ -658,6 +658,10 @@
         "column_type": {
           "type": "Boolean"
         },
+        "default": {
+          "type": "Boolean",
+          "value": true
+        },
         "name": "assigned",
         "nullable": false
       }
@@ -1611,11 +1615,6 @@
         "kind": "reverse",
         "table": "documentCaptures",
         "relation": "document"
-      },
-      "sharingGrants": {
-        "kind": "reverse",
-        "table": "sharingGrants",
-        "relation": "document"
       }
     }
   },
@@ -2007,249 +2006,6 @@
       }
     }
   },
-  "sharingGrants": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "libraryId",
-        "nullable": false,
-        "references": "libraries"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "documentId",
-        "nullable": false,
-        "references": "libraryDocuments"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "membershipId",
-        "nullable": false,
-        "references": "sharingMembers"
-      }
-    ],
-    "relations": {
-      "library": {
-        "kind": "forward",
-        "table": "libraries",
-        "column": "libraryId"
-      },
-      "document": {
-        "kind": "forward",
-        "table": "libraryDocuments",
-        "column": "documentId"
-      },
-      "membership": {
-        "kind": "forward",
-        "table": "sharingMembers",
-        "column": "membershipId"
-      }
-    }
-  },
-  "sharingMembers": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "libraryId",
-        "nullable": false,
-        "references": "libraries"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": false
-      }
-    ],
-    "relations": {
-      "library": {
-        "kind": "forward",
-        "table": "libraries",
-        "column": "libraryId"
-      }
-    }
-  },
-  "sharingOffers": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "libraryId",
-        "nullable": false,
-        "references": "libraries"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "documentId",
-        "nullable": false,
-        "references": "libraryDocuments"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "inviterId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "codeDigest",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "collaborator"
-          ]
-        },
-        "name": "role",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Double"
-        },
-        "name": "expiresAt",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Boolean"
-        },
-        "name": "revoked",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "consumedAccountId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "consumedOperationId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "consumedMembershipId",
-        "nullable": true
-      }
-    ],
-    "relations": {
-      "library": {
-        "kind": "forward",
-        "table": "libraries",
-        "column": "libraryId"
-      },
-      "document": {
-        "kind": "forward",
-        "table": "libraryDocuments",
-        "column": "documentId"
-      }
-    }
-  },
-  "sharingRedemptions": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "libraryId",
-        "nullable": false,
-        "references": "libraries"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "documentId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "invitationId",
-        "nullable": false,
-        "references": "sharingOffers"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "operationId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "membershipId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "grantId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Double"
-        },
-        "name": "acceptedAt",
-        "nullable": false
-      }
-    ],
-    "relations": {
-      "library": {
-        "kind": "forward",
-        "table": "libraries",
-        "column": "libraryId"
-      },
-      "offer": {
-        "kind": "forward",
-        "table": "sharingOffers",
-        "column": "invitationId"
-      }
-    }
-  },
   "sites": {
     "columns": [
       {
@@ -2336,15 +2092,15 @@
         "column_type": {
           "type": "Text"
         },
-        "name": "key",
+        "name": "name",
         "nullable": false
       },
       {
         "column_type": {
-          "type": "Text"
+          "type": "Timestamp"
         },
-        "name": "name",
-        "nullable": false
+        "name": "archivedAt",
+        "nullable": true
       }
     ],
     "relations": {

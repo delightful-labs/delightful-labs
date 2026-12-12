@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "fb68d8174fbc0f4b17d83d49369853421cd8d40d13c81a0a0f2e85dd7de96f1f"
+    "sha256": "3a7ac7ac848f6c18feed7309ae00a7fb8a1d1a09f1948ec492c55cdedf56fc7f"
   },
   "tables": {
     "articleImages": {
@@ -155,7 +155,7 @@
         "libraryId": "uuid",
         "documentId": "uuid",
         "tagId": "uuid",
-        "assigned": "boolean"
+        "assigned": { "type": "boolean", "default": true }
       },
       "relations": {
         "document": { "rel": "libraryDocuments", "column": "documentId" },
@@ -676,7 +676,7 @@
       "relations": { "library": { "rel": "libraries", "column": "libraryId" } }
     },
     "tags": {
-      "columns": { "libraryId": "uuid", "key": "string", "name": "string" },
+      "columns": { "libraryId": "uuid", "name": "string", "archivedAt": "timestamp?" },
       "relations": {
         "library": { "rel": "libraries", "column": "libraryId" },
         "memberships": { "reverse": "documentTags", "relation": "tag" }

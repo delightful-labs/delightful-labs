@@ -1,3 +1,4 @@
+import { createTagManagementPersistence } from '../management/tag-persistence.js'
 import type { Db } from 'jazz-tools'
 import { createAccountDeleteGrantMachine } from '../accounts/account-delete-grants.js'
 import { createWorkspaceBackupMachine } from '../workspaces/workspace-backup.js'
@@ -169,7 +170,6 @@ function fixture(
 		})
 	)
 	const archiveCategoryWrite = vi.fn(async (_id: string) => {})
-	const archiveTagWrite = vi.fn(async (_id: string) => {})
 
 	const accountOrderRead = vi.fn(async (_key: string): Promise<readonly string[]> => [])
 	const accountOrderWrite = vi.fn(async (_key: string, _ids: readonly string[]) => {})
@@ -381,7 +381,7 @@ function fixture(
 							binding,
 							observe: () => observe().classification,
 							create: createTagWrite,
-							archive: archiveTagWrite
+							persistence: createTagManagementPersistence(formDb, () => true)
 						})
 					},
 					observe,
@@ -479,7 +479,6 @@ function fixture(
 		createCategoryWrite,
 		createTagWrite,
 		archiveCategoryWrite,
-		archiveTagWrite,
 		navigate,
 		recoveryRead,
 		saveProfileName,

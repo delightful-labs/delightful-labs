@@ -183,7 +183,7 @@ export const operation172 = async (id: string) => {
 		externalId: row?.externalId,
 		paymentMethod: row?.paymentMethod,
 		checkId: row?.checkId,
-		links: links.map(({ id, tagId }) => ({ id, tagId })),
+		links: links.filter((link) => link.assigned).map(({ id, tagId }) => ({ id, tagId })),
 		transfers: transfers.map(({ expenseTransactionId, incomeTransactionId }) => ({
 			expenseTransactionId,
 			incomeTransactionId

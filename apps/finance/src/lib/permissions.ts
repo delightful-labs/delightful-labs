@@ -1040,6 +1040,31 @@ export const permissions = definePermissions({
 					tagMatches(transactionTag.tagId, transactionTag.organizationId)
 				)
 			),
+		updateIf: (link) => allowedTo.update(link.transaction),
+		updateTo: (link, old) =>
+			allOf(
+				allowedTo.update(link.transaction),
+				{ organizationId: old.organizationId, transactionId: old.transactionId, tagId: old.tagId },
+				transactionMatches(link.transactionId, link.organizationId),
+				tagMatches(link.tagId, link.organizationId),
+				anyOf(
+					{ assigned: false },
+					transactionTagTargetsMatch(
+						link.transactionId,
+						link.organizationId,
+						'expense',
+						link.tagId,
+						'expense'
+					),
+					transactionTagTargetsMatch(
+						link.transactionId,
+						link.organizationId,
+						'income',
+						link.tagId,
+						'income'
+					)
+				)
+			),
 		delete: (transactionTag) =>
 			allOf(
 				allowedTo.update(transactionTag.transaction),

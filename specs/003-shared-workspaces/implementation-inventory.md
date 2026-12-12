@@ -1300,8 +1300,7 @@ native sharing cases), 40 component cases, 31 real browser-worker cases and six
 native handover cases across Chromium, Firefox and WebKit. The Clipper fixture's
 test startup also checks its generated artifacts against the current production
 table definitions through the native CLI. Local formatting/lint, package
-consumers, guidance/link checks and whitespace checks pass. Hosted CI for this
-uncommitted continuation has not been run.
+consumers, guidance/link checks and whitespace checks pass. Hosted CI for this continuation is tracked separately by its PR checks.
 
 This does not complete the cross-app delivery gate: Finance still needs its
 shipping binding, membership/ownership/data migration, fixed capability matrix,
@@ -1357,7 +1356,7 @@ and only the matching settings-enabled write grant opts in. Existing owner/admin
 compatibility remains explicit while the broader accepted-ownership migration is
 still outstanding. This does not add editable roles or an individual-capability
 engine. Native generation records one additive enum column with a null default in
-`20261212T084431-account-sharing-settings-a891af7b5bc8-a2ab3a8b0777.ts`; no other
+`20261212T120507-account-sharing-settings-ede6f21e7398-8251b52aee48.ts`; no other
 migration operation or live store change is included.
 
 The existing archive owner uses the corresponding local eligibility predicate
@@ -1368,7 +1367,7 @@ metadata and accepts older archives without the field, without replaying access.
 These are Finance feature/policy leaves; the shared invitation/recovery lifecycle
 and Clipper binding above remain the reusable structure.
 
-All 1,938 Finance unit/native cases pass, including eight new native settings
+All 1,944 Finance unit/native cases pass, including eight new native settings
 cases and an additional archive lifetime regression. Source/test/service-worker
 types and native generated-artifact checks pass. All 69 Finance browser-worker
 binding cases pass across Chromium, Firefox and WebKit. Clipper retains 1,006 passing
@@ -1378,3 +1377,13 @@ changed Finance-file formatting pass. Full Finance formatting reports four
 untouched tracked files already failing at HEAD and three ignored Inlang outputs;
 those are not rewritten by this feature. No hosted CI, deployment or existing
 user-store migration is claimed.
+
+
+The settings migration is based on the shared-tag schema (`ede6f21e7398`) now
+present on main, so it retains tag-assignment defaults and adds only the nullable
+bundle column. The Clipper sharing fixture baseline was regenerated from that
+current production schema; it remains disposable and is not a Clipper data
+migration. After this integration, all 4,404 Local First/Finance/Clipper unit,
+native and component cases, packed consumers and app/service-worker/test types
+pass. Earlier browser-worker results above predate this integration; they were
+not rerun during PR preparation.

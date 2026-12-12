@@ -6,8 +6,8 @@ export default m.defineMigration({
 			sharingBundle: m.add.enum('collaborator', 'collaboratorWithSettings', { default: null })
 		}
 	},
-	fromHash: 'a891af7b5bc8',
-	toHash: 'a2ab3a8b0777',
+	fromHash: 'ede6f21e7398',
+	toHash: '8251b52aee48',
 	from: {
 		accountMemberships: s.table(
 			{
@@ -282,7 +282,8 @@ export default m.defineMigration({
 			{
 				organizationId: s.uuid(),
 				transactionId: s.uuid(),
-				tagId: s.uuid()
+				tagId: s.uuid(),
+				assigned: s.boolean().default(true)
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),
@@ -566,7 +567,8 @@ export default m.defineMigration({
 			{
 				organizationId: s.uuid(),
 				transactionId: s.uuid(),
-				tagId: s.uuid()
+				tagId: s.uuid(),
+				assigned: s.boolean().default(true)
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),

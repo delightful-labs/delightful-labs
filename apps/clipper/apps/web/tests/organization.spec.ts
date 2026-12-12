@@ -1,6 +1,11 @@
+import {
+	expectLibraryReady,
+	expectLibrarySynced,
+	readRecoveryPhrase,
+	restoreAccount
+} from './account-ui.js'
 import { test, closeSeedReplica } from './seed-fixture.js'
 import { openArticleActions } from './article-actions.js'
-import { expectLibrarySynced, readRecoveryPhrase, restoreAccount } from './account-ui.js'
 import { readingControls } from './reader-ui.js'
 import { closeLibraryPopovers, openLibraryFilters } from './library-popovers.js'
 import { openAddLink } from './add-link.js'
@@ -301,7 +306,7 @@ test('native status radios support keyboard navigation and mobile wrapping while
 	await page.setViewportSize({ width: 390, height: 844 })
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const inbox = await supplied(page, 'radio-inbox')
 	const archived = await supplied(page, 'radio-archive')
 	await (
@@ -351,7 +356,7 @@ for (const width of [1440, 390]) {
 		await page.setViewportSize({ width, height: 900 })
 		await closeSeedReplica(page)
 		await page.goto('/')
-		await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+		await expectLibraryReady(page)
 		const first = await supplied(page, `popover-first-${width}`)
 		const second = await supplied(page, `popover-second-${width}`)
 		const trigger = first.getByRole('button', { name: 'Article actions', exact: true })

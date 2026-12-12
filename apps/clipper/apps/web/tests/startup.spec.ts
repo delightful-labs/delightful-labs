@@ -1,3 +1,4 @@
+import { expectLibraryReady } from './account-ui.js'
 import { test, closeSeedReplica } from './seed-fixture.js'
 import { expect } from '@playwright/test'
 import { startLocalJazzServer } from './browser-core.js'
@@ -40,7 +41,7 @@ test('populated restart bounds rendering, starts search on demand and reads dire
 	})
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const ids = await page.evaluate(async () => {
 		const path = '/tests/startup-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedStartupLibrary(120)

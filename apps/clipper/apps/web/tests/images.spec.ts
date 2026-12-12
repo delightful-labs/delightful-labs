@@ -1,5 +1,10 @@
+import {
+	expectLibraryReady,
+	expectLibrarySynced,
+	readRecoveryPhrase,
+	restoreAccount
+} from './account-ui.js'
 import { test, closeSeedReplica } from './seed-fixture.js'
-import { expectLibrarySynced, readRecoveryPhrase, restoreAccount } from './account-ui.js'
 import { readingControls } from './reader-ui.js'
 import { openAddLink } from './add-link.js'
 import type { ArticleImage } from '../src/lib/images/schema.js'
@@ -107,7 +112,7 @@ async function png(page: Page, width = 3000, height = 1000, mediaType = 'image/p
 async function seed(page: Page, urls: string[]) {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	// Keep fixture history independently of a reload's partially hydrated library.
 	const previous = seededArticles.get(page) ?? new Set<string>()
 	const url = 'https://example.com/images-' + crypto.randomUUID()

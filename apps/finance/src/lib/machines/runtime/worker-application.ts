@@ -2275,11 +2275,11 @@ export function selectFinanceWorkerView(
 							observations.classification.binding,
 							'archiveCategory'
 						),
-						archivableTagIds: selectManagementArchiveIds(
-							observations.classification,
-							observations.classification.binding,
-							'archiveTag'
+						deletableTagIds: ['owner', 'admin'].includes(
+							observations.classification.membership?.role ?? ''
 						)
+							? observations.classification.tags.map((tag) => tag.id)
+							: []
 					}
 				: null,
 		accountOrder: group?.order
@@ -2333,7 +2333,10 @@ export function selectFinanceWorkerView(
 						form: forms.edit,
 						accounts: transactionAccounts,
 						categories: applicableTransactionCategories(transactionFacts),
-						tagSuggestions: applicableTransactionTags(transactionFacts).map((tag) => tag.name),
+						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
+							id,
+							name
+						})),
 						defaultAccountId: edited?.accountId ?? null,
 						defaultCategoryId: edited?.categoryId ?? null,
 						initialTransaction: edited
@@ -2357,7 +2360,14 @@ export function selectFinanceWorkerView(
 												}
 											}
 										: {}),
-									tags: edited.tags?.flatMap((link) => (link.tag ? [link.tag.name] : [])) ?? []
+									tags:
+										edited.tags?.flatMap((link) =>
+											link.tag && link.assigned ? [link.tag.id] : []
+										) ?? [],
+									tagOptions:
+										edited.tags?.flatMap((link) =>
+											link.tag && link.assigned ? [{ id: link.tag.id, name: link.tag.name }] : []
+										) ?? []
 								}
 							: null
 					}
@@ -2369,7 +2379,10 @@ export function selectFinanceWorkerView(
 						form: forms.transaction,
 						accounts: transactionAccounts,
 						categories: applicableTransactionCategories(transactionFacts),
-						tagSuggestions: applicableTransactionTags(transactionFacts).map((tag) => tag.name),
+						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
+							id,
+							name
+						})),
 						defaultAccountId:
 							transactionAccounts.find(
 								(account) =>

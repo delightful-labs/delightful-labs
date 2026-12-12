@@ -9,7 +9,6 @@ import {
 } from './library.js'
 import { testLibraryCapability } from './library.test-support.js'
 import { createSearchWorkerMachine } from '../../search/worker-machine.js'
-import { tagKey } from '../../capture/tags.js'
 import type { LibraryArticle } from '../../contracts/articles.js'
 const a = crypto.randomUUID(),
 	b = crypto.randomUUID(),
@@ -24,7 +23,7 @@ const candidate = {
 	provenance: '{}',
 	imagesMissing: false
 }
-const tag = { key: tagKey('Reading'), name: 'Reading' }
+const tag = { id: crypto.randomUUID(), name: 'Reading' }
 const rows: LibraryArticle[] = [
 	{
 		readingProgress: 0,
@@ -135,10 +134,10 @@ it('combines real indexed text matches with status, Favorites, tag AND filters a
 	expect(progressed.search.ids).toBe(full.search.ids)
 	expect(progressed.rows.find((row) => row.id === a)?.readingProgress).toBe(0.4)
 	expect(full.rows.find((row) => row.id === a)?.readingProgress).toBe(0)
-	actor.send({ type: 'TAG_FILTER', keys: [tag.key] })
-	actor.send({ type: 'TAG_FILTER', keys: [tag.key, tagKey('Absent')] })
+	actor.send({ type: 'TAG_FILTER', keys: [tag.id] })
+	actor.send({ type: 'TAG_FILTER', keys: [tag.id, crypto.randomUUID()] })
 	expect(selectLibraryView(actor.getSnapshot(), true, 1).total).toBe(0)
-	actor.send({ type: 'TAG_FILTER', keys: [tag.key] })
+	actor.send({ type: 'TAG_FILTER', keys: [tag.id] })
 	actor.send({ type: 'FILTER', view: 'later', favorites: true })
 	expect(selectLibraryView(actor.getSnapshot()).rows).toEqual([])
 	actor.send({ type: 'FILTER', view: 'trash', favorites: true })

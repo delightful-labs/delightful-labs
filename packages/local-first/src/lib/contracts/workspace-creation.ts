@@ -53,7 +53,12 @@ export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, 
 			records: Records,
 			attempt: WorkspaceCreationAttempt<Draft>
 		) => WorkspaceCreationAssessment
-		stage: (transaction: Transaction, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<Workspace>
+		/** Stage against the same records that passed assessment. */
+		stage: (
+			transaction: Transaction,
+			attempt: WorkspaceCreationAttempt<Draft>,
+			records: Records
+		) => Leaf<Workspace>
 		commit: (transaction: Transaction) => Leaf<Write>
 		rollback: (transaction: Transaction) => Leaf<boolean>
 		/** Classify explicit native rejection; unknown issue/settlement remains unresolved. */

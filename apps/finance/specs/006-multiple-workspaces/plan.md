@@ -99,8 +99,8 @@ Native qualification passes default denial, explicit opt-in, wrong-account denia
 self-escalation refusal, membership loss, malformed read-grant denial and existing
 owner/admin compatibility. Archive/worker-owner tests qualify observed opt-in and
 withdrawal while an issued write drains. Backups retain the bundle as inert access
-reference metadata, and archives missing it still validate. All 1,938 Finance
-unit/native cases pass. Source/service-worker and test types plus native generated
+reference metadata, and archives missing it still validate. All 1,944 Finance
+unit/native cases pass after integrating the shared-tag schema. Source/service-worker and test types plus native generated
 artifact/migration-graph checks pass. All 69 native browser-worker checks pass
 across Chromium, Firefox and WebKit. Changed files pass formatting; the full
 Finance formatter still flags four untouched tracked files (also failing at HEAD)

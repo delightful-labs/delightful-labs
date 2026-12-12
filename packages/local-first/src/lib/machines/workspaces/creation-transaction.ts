@@ -86,8 +86,12 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 					transaction: Transaction
 					attempt: Attempt
 					custody: Custody
+					records: Records
 				}
-			}) => transactionCall(input.custody, () => capability.stage(input.transaction, input.attempt))
+			}) =>
+				transactionCall(input.custody, () =>
+					capability.stage(input.transaction, input.attempt, input.records)
+				)
 		}),
 		commit: createAsyncLogic({
 			run: ({
@@ -369,7 +373,10 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 							staging: {
 								invoke: {
 									src: actors.stage,
-									input: transactionInput,
+									input: ({ context }) => ({
+										...transactionInput({ context }),
+										records: required(context.resources.records)
+									}),
 									onDone: (args) => {
 										return {
 											target: 'checkingBeforeCommit',

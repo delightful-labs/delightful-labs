@@ -58,14 +58,13 @@ it('updates content, organization, creation order, membership and vocabulary wit
 		{
 			id: tagId,
 			libraryId,
-			key: 'cf-1.1.2:work',
 			name: 'Work',
 			memberships: [{ id: crypto.randomUUID(), libraryId, documentId: a.id, tagId, assigned: true }]
 		}
 	]
 	const first = projectCollection([a, b], tags, emptyCollectionProjection())
 	expect(first.rows.map((row) => row.id)).toEqual([b.id, a.id])
-	expect(first.rows[1]?.tags).toEqual([{ key: 'cf-1.1.2:work', name: 'Work' }])
+	expect(first.rows[1]?.tags).toEqual([{ id: tagId, name: 'Work' }])
 	const changed = projectCollection(
 		[
 			{
@@ -89,7 +88,7 @@ it('updates content, organization, creation order, membership and vocabulary wit
 			status: 'archive',
 			favorite: true,
 			tags: [],
-			tagVocabulary: [{ key: 'cf-1.1.2:work', name: 'Work' }]
+			tagVocabulary: [{ id: tagId, name: 'Work' }]
 		})
 	])
 	expect(first.rows[1]).toMatchObject({
@@ -119,8 +118,10 @@ it('retains metadata, readability and tag indexes for progress and replaces only
 	const unreadable = reconcileLibraryIndex(favorite, [{ ...row, readable: false }])
 	expect(unreadable.readable[row.id]).toBe(false)
 	expect(first.readable[row.id]).toBe(true)
-	const tagged = reconcileLibraryIndex(first, [{ ...row, tags: [{ key: 'work', name: 'Work' }] }])
-	expect(tagged.tags[row.id]).toEqual([{ key: 'work', name: 'Work' }])
+	const tagged = reconcileLibraryIndex(first, [
+		{ ...row, tags: [{ id: 'work-tag', name: 'Work' }] }
+	])
+	expect(tagged.tags[row.id]).toEqual([{ id: 'work-tag', name: 'Work' }])
 	expect(first.tags[row.id]).toEqual([])
 	expect(indexedRow([], reconcileLibraryIndex(tagged, []), row.id)).toBeUndefined()
 })

@@ -41,17 +41,6 @@
         },
         "name": "canDelete",
         "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "collaborator",
-            "collaboratorWithSettings"
-          ]
-        },
-        "name": "sharingBundle",
-        "nullable": true
       }
     ],
     "relations": {
@@ -1748,6 +1737,17 @@
         "name": "tagId",
         "nullable": false,
         "references": "tags"
+      },
+      {
+        "column_type": {
+          "type": "Boolean"
+        },
+        "default": {
+          "type": "Boolean",
+          "value": true
+        },
+        "name": "assigned",
+        "nullable": false
       }
     ],
     "relations": {

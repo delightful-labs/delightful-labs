@@ -6,7 +6,6 @@ import type { LibraryRender } from '../runtime/worker/views.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 import { selectLibraryView } from '../machines/capture/library.js'
 import { selectBookReaderView } from '../epub/reader-machine.js'
-import { tagKey } from '../capture/tags.js'
 
 const cleanups: (() => Promise<void>)[] = []
 const dialogMethods = new Map<string, PropertyDescriptor | undefined>()
@@ -48,7 +47,7 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 		createdAt: '',
 		failure: null,
 		readingProgress: 0,
-		tags: options.selected ? [{ key: tagKey(options.selected), name: options.selected }] : []
+		tags: options.selected ? [{ id: crypto.randomUUID(), name: options.selected }] : []
 	}
 	let view: LibraryRender = {
 		bookReader: selectBookReaderView(undefined),
@@ -146,7 +145,12 @@ it('keeps a retained validation error out of the current chip announcement', asy
 	f.add.click()
 	await tick()
 	flushSync()
-	expect(f.tags).toHaveBeenLastCalledWith({ type: 'SELECT', id: f.row.id, names: ['Valid'] })
+	expect(f.tags).toHaveBeenLastCalledWith({
+		type: 'SELECT',
+		id: f.row.id,
+		ids: [expect.any(String)],
+		newTag: { id: expect.any(String), name: 'Valid' }
+	})
 	expect(f.target.querySelector('[role="status"]')?.textContent).toContain('tag Valid selected.')
 	expect(f.target.querySelector('[role="status"]')?.textContent).not.toContain('Enter tag')
 	f.clearError()

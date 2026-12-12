@@ -72,6 +72,9 @@ Run `pnpm monorepo:check-guidance` after changing guidance or moving records.
 - Local First: [packages/local-first/AGENTS.md](packages/local-first/AGENTS.md),
   its scoped constitution, foundation contracts and local feature selector.
 
+- Tags: [packages/tags/README.md](packages/tags/README.md), shared tagging domain
+  rules and native mutation staging for Finance and Clipper; generic UI stays in DUI.
+
 ## Working in the workspace
 
 Use Node 24.22.2 and pnpm 10.28.0. Root default dev/check/test/build commands invoke
