@@ -2,7 +2,7 @@
 
 **Feature Branch**: `feature/multiple-workspaces`
 **Created**: 2026-10-20
-**Status**: Create-and-switch functionality complete and reviewed, including query-based selection and the follow-up code review fixes. Sharing and ownership administration remain future work.
+**Status**: Create-and-switch functionality complete and reviewed, including query-based selection and the follow-up code review fixes. Account-sharing design is active; sharing and ownership administration are not implemented. The first sharing release uses native Jazz authorization, fixed role bundles and owner-initiated account offers.
 **Input**: Start a spec for working with multiple workspaces, review existing specs and Jazz code, and identify the decisions needed.
 
 ## Review summary
@@ -16,10 +16,80 @@ Future workspaces support multiple owners, accepted ownership offers, last-owner
 ### Current scope and future decisions
 
 - **D3 approved**: The URL identifies the active workspace independently per tab. Reloads, bookmarks, direct links, and browser history retain that workspace context. Canonical URLs use native page paths with `?workspace=<uuid>` (for example `/expenses?workspace=<uuid>`). `/settings/workspace` is the chooser/create page; unscoped entry automatically selects an accessible workspace, preferring the profile’s initial workspace and otherwise using a stable workspace-ID order. The chooser remains available for switching and creation.
-- **Before sharing implementation**: Exact capability definitions and initial role bundles; grant/delegation authority; invitation delivery, verification and lifecycle; entry category/tag availability and management; archive/removal/rejoining details.
+- **Before sharing implementation**: Exact action/scope matrix and fixed bundles; owner-controlled offers/revocation; invitation delivery, verification and lifecycle; entry category/tag availability; accepted ownership and removal/rejoining rules. Editable roles, individual capability grants, delegation and archive/restore remain later increments under the current delivery scope.
 - **Before future sharing/ownership work**: Verify Jazz-enforced effective-capability and ownership invariants and align the constitution, MVP requirements, and schema with the approved future model. Existing role policies are not an implemented capability-administration system.
 
 The requirements and approved future decisions below remain the product reference. [plan.md](plan.md) describes the completed architecture, [research.md](research.md) preserves useful SDK findings, and [quickstart.md](quickstart.md) describes validation. Deferred orchestration work remains in [008 tasks](../008-actor-orchestration/tasks.md).
+
+## Current sharing delivery scope (2026-12-11)
+
+This amendment adopts native Jazz policies/transactions and narrows the first
+sharing release. It does not reopen completed create-and-switch work or claim
+that current storage policies satisfy the target sharing rules.
+
+- The first sharing release supports owner-initiated selected-account invitations,
+  explicit recipient acceptance, collaboration, owner-controlled access revocation
+  and voluntary departure. Existing collaborators can accept access to another
+  account without replacing their membership or losing existing grants.
+- Use fixed, application-defined role bundles with explicit account scope. Exact
+  bundles and independent delete/catalog powers require a reviewed access matrix.
+  Editable role definitions, arbitrary individual capability grants, collaborator
+  invitations and sharing delegation are later increments. D14, D22–24, D27–28
+  and D32 retain their eventual product semantics; their advanced administration
+  is not a prerequisite for the initial sharing release.
+- Broader Share workspace controls and workspace archive/restore remain later
+  increments. Accepted multiple ownership, last-owner protection and removal
+  without creator re-entry remain policy/migration requirements before sharing
+  is enabled; this scope amendment does not weaken those guarantees.
+- Keep FR-033/D25: authority loss permanently invalidates affected pending offers.
+  Checking only current authority at acceptance is insufficient after authority
+  was lost and restored. Already accepted access stays independent of the inviter.
+- Jazz beta.9 is the candidate for qualification; beta.7 remains the repository's
+  pinned runtime until an actual upgrade. Check the existing worker/extension
+  patch and preserved data before claiming the candidate is qualified.
+- End-to-end encryption of shared finance records is undecided. If selected, use
+  native Jazz encrypted spaces, membership, delivery and rotation with boundaries
+  that preserve account privacy. Do not make an E2EE rollout or custom key system
+  an implicit prerequisite. Provider-credential encryption remains unchanged.
+
+The [cross-app structure and acceptance gate](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
+is mandatory for this feature. “Reusable” means one implementation exercised by
+Finance and a Clipper-shaped native binding, not a Finance implementation behind
+generic interfaces or a promise to extract it later. Clipper collaboration UI is
+not added to this release.
+
+### Native Jazz implementation requirements
+
+- Consumer-owned native tables and declarative Jazz policies are the authorization
+  boundary. Capabilities describe permitted actions, not a required standalone
+  evaluator, universal schema, materialized permission cache or policy service.
+  Roles may be stored as native values and checked by policy helpers when they
+  implement the reviewed capability matrix. Future combinations must remain
+  possible without requiring a dynamic role-management platform in the first release.
+- Prefer native permission advice (`canRead`, `canInsert`, `canUpdate`, `canDelete`)
+  through the existing worker/integration boundary where appropriate for UI actions.
+  Advice can be unavailable and is not an authority guarantee. Do not add network
+  preflight to ordinary offline financial work or assume advice can admit an
+  invitation recipient who cannot yet read the target. Privileged server operations
+  must explicitly validate their own policy; attributed backend access bypasses
+  client permissions.
+- Use private invitation records and authenticated backend redemption following
+  Jazz's native recipe. One serializable transaction rechecks current offer and
+  authority, membership/grants and operation evidence, stages the selected changes
+  and consumes the offer. Server acceptance, not local staging, establishes success.
+  Last-owner and competing access changes use native serializable invariants too.
+  No custom lock, transaction service or automatic replay is required by this spec.
+- Reuse Local First's invitation and workspace owners for interaction, scope,
+  cancellation and settlement. Extend their supported boundaries for scoped offers
+  and existing-member grants. Finance owns schemas, financial policies, catalogs,
+  provider secrets and routes. Shared implementation does not imply shared app data.
+- Connected queries follow Jazz permission propagation. Disconnected devices can
+  retain cached rows and queue ordinary edits; unauthorized writes may be rejected
+  and reverted on reconnect. Do not promise instant offline revocation or removal
+  of previously copied data. Preserve unknown outcomes for interrupted administration.
+
+[Research](research.md#latest-published-jazz-follow-up) records package/API evidence;
+[plan](plan.md#account-sharing-plan-native-jazz) records the implementation sequence.
 
 ## User Scenarios & Testing
 
@@ -50,9 +120,9 @@ A user creates another named workspace for finances they want to keep separate f
 2. **Given** creation is interrupted or retried, **When** the user resumes the same attempt, **Then** it does not create duplicate workspaces or duplicate starter records.
 3. **Given** creation fails or is rejected, **When** feedback appears, **Then** it distinguishes locally saved work from confirmed remote acceptance and preserves access to existing workspaces.
 
-### User Story 3 - Work with other people (Future required functionality; outside first release)
+### User Story 3 - Share a financial account (Next sharing release; not implemented)
 
-An authorized manager grants another login identity access to a workspace with an explicit role and account scope.
+A workspace owner offers another login identity selected-account access using a fixed role bundle. The recipient explicitly accepts before gaining access.
 
 **Why this priority**: Sharing is distinct from owning several workspaces and adds membership, identity-discovery, and ownership policy decisions.
 **Independent Test**: Admit another identity, exercise approved sharing capabilities and selected-account permissions, then remove access and observe the result on another device.
@@ -66,6 +136,11 @@ An authorized manager grants another login identity access to a workspace with a
 
 5. **Given** Checking is shared but Savings is not, **When** the recipient queries finance data, **Then** they can read Checking and its transactions, used categories/tags, and relevant attribution, but cannot read Savings, its transactions, unused catalog entries, or workspace-wide totals.
 6. **Given** a summary includes shared and unshared accounts, **When** the recipient views totals, **Then** totals use only accounts they can access and disclose no hidden-account values or counts.
+
+7. **Given** a collaborator already has Checking, **When** they accept an owner’s offer for Savings, **Then** Savings is added atomically without replacing membership or removing Checking access.
+8. **Given** an inviter loses and later regains required authority before acceptance, **When** the old offer is redeemed, **Then** it remains invalid; previously accepted collaborator access remains independent.
+9. **Given** concurrent acceptance or owner-removal requests, **When** they settle, **Then** native authority confirmation preserves a single consumption per offer and at least one accepted owner; lost responses remain unknown until authenticated reconciliation.
+10. **Given** the first sharing release, **When** a collaborator attempts invitation, delegation or another person’s access removal through a direct request, **Then** it is denied regardless of UI visibility.
 
 ### Edge Cases
 
@@ -83,7 +158,7 @@ An authorized manager grants another login identity access to a workspace with a
 
 ### Functional Requirements
 
-FR-015–025 and FR-029–037 describe approved future sharing, capability, ownership and lifecycle requirements. They inform the foundation but are not implemented by the completed create-and-switch release.
+FR-015–025 and FR-029–040 describe target sharing, capability, ownership and lifecycle requirements. The current sharing delivery scope above distinguishes the first sharing increment from later administration. None is implemented merely by the completed create-and-switch release.
 
 - **FR-001**: A workspace MUST remain the organization tenancy boundary. Selecting a workspace MUST NOT switch login identity, merge data, or move records.
 - **FR-002**: Users MUST be able to select among their accessible workspaces using the existing Current workspace control. The selected workspace MUST be identifiable throughout scoped finance workflows.
@@ -107,8 +182,8 @@ FR-015–025 and FR-029–037 describe approved future sharing, capability, owne
 
 - **FR-019**: Account sharing MUST grant the ability to view and add/edit transactions in the granted account; the sharing workflow MUST NOT offer a read-only access level. Category/tag creation and management remain separately controlled capabilities. This requirement does not by itself grant account-settings changes, transaction deletion, broader workspace administration, or catalog-management rights.
 
-- **FR-020**: Authorization decisions MUST evaluate capabilities within an explicit scope rather than hardcode role names. Roles MUST represent named combinations of capabilities; the model MUST support additional role combinations and individual capability grants to users without rewriting feature authorization around each role. Individual grants MUST require active membership and MUST NOT expand access beyond their explicitly granted workspace/account scope.
-- **FR-021**: Role-derived and individually granted capabilities MUST use one effective-authorization model for both application decisions and enforced data permissions. Capability checks MUST preserve the selected-account privacy boundary. The first release need not provide role/capability administration UI, but its design MUST accommodate this model. Capabilities combine additively under FR-037. Exact capability definitions, role bundles, grant-management authority, and detailed revocation workflows remain to be specified.
+- **FR-020**: Authorization MUST express permitted actions within explicit workspace/account scope and enforce them through native Jazz policies over app-owned memberships and grants. Roles represent named combinations of actions. The first sharing release uses fixed application-defined bundles; native role predicates are permitted when they implement the approved matrix. Editable bundles and arbitrary individual capability grants are deferred, not prerequisites. Later individual grants MUST require active membership and remain within their granted scope. A separate generic capability evaluator or policy service MUST NOT be required.
+- **FR-021**: Application eligibility and enforced data permissions MUST agree on the approved action/scope matrix. Prefer native Jazz permission advice where appropriate without treating it as remote authorization or blocking ordinary local-first work on freshness. Server-only administration MUST validate its own authorized policy because attributed backend access bypasses client permissions. Selected-account privacy remains mandatory. Later role/individual grants combine under FR-037; no parallel permission engine is implied.
 
 - **FR-022**: Shared access MUST use an invitation requiring explicit recipient acceptance under their login identity. The inviter specifies the financial-account scope and capabilities offered; an unaccepted invitation MUST NOT grant finance-data access. Recipient verification, delivery, expiry, cancellation, and redemption rules remain to be decided. Invitation UI remains outside the first release.
 
@@ -128,19 +203,23 @@ FR-015–025 and FR-029–037 describe approved future sharing, capability, owne
 
 - **FR-030**: Transaction-editing capability MUST permit editing readable transactions within the granted account regardless of who originally entered them, while preserving original author attribution. Editing MUST remain subject to current membership, account scope, validation, and workspace lifecycle restrictions. This capability MUST NOT implicitly include transaction deletion or access to another account.
 
-- **FR-031**: Deleting transactions MUST require a distinct, explicitly scoped capability. Adding/editing capability alone MUST NOT permit deletion. The deletion capability MAY be included in a role bundle or individually granted under the effective-capability model; it MUST remain subject to active membership, granted account scope, and workspace lifecycle restrictions.
+- **FR-031**: Deleting transactions MUST require a distinct, explicitly scoped permission. Adding/editing alone MUST NOT permit deletion. A fixed bundle MAY include delete permission only when explicitly identified in the approved access matrix. Arbitrary individual delete grants are deferred with individual-capability administration. All deletion remains subject to active membership, account scope and workspace lifecycle restrictions.
 
-- **FR-032**: Inviting others to a financial account MUST require a separate scoped sharing capability. Account collaboration, transaction editing/deletion, or catalog management alone MUST NOT authorize onward sharing. An authorized inviter MUST NOT offer account access or capabilities beyond their own effective authorized scope. Invitations MUST still require recipient acceptance under FR-022. Granting the recipient permission to invite others MUST require separate, explicitly scoped delegation authority; possessing a sharing capability MUST NOT imply that authority or ownership. Delegation MUST remain within the grantor’s authorized account scope. Who can grant delegation authority, whether that authority can itself be delegated, and pending-invitation behavior after inviter access changes remain to be defined.
+- **FR-032**: In the first sharing release, only workspace owners may issue financial-account invitations; collaborators receive no onward-sharing or delegation authority. Later collaborator invitations MUST require a separate scoped sharing permission, MUST NOT exceed the inviter’s effective authorized scope/capabilities, and MUST require recipient acceptance. Granting onward-sharing authority to a recipient MUST require separate scoped delegation authority; sharing authority alone MUST NOT confer it or ownership. Advanced grant/delegation rules require a later reviewed design.
 
 - **FR-033**: An unaccepted invitation MUST be invalidated if its inviter loses membership, account scope, invitation authority, or any grant/delegation authority required for the offered access. Acceptance MUST revalidate current authority and MUST NOT grant access from an invalidated invitation. The recipient MUST obtain a new invitation from a currently authorized person; later restoration of the original inviter’s access MUST NOT revive the invalidated invitation. This requirement does not determine revocation of already accepted grants.
 
 - **FR-034**: Once an invitation is validly accepted, the recipient’s membership and scoped grants MUST remain independent of the inviter’s continued membership or authority. The inviter leaving or losing access MUST NOT automatically revoke the recipient’s accepted access. Recipient access remains subject to explicit authorized revocation, their own departure, and applicable workspace lifecycle restrictions. Invitation provenance MUST NOT become a continuing authorization dependency.
 
-- **FR-035**: Removing another person’s access to a financial account MUST require a separate, explicitly scoped revocation capability. Invitation or sharing-delegation capability alone MUST NOT authorize removal. Account-scoped revocation MUST NOT remove workspace ownership, terminate access to unrelated accounts, or grant broader membership-administration powers. Owner removal remains governed by FR-023 and the approved ownership rules. Exact revocation authority boundaries and initial capability bundles remain to be defined.
+- **FR-035**: In the first sharing release, workspace owners control account-access revocation; collaborators may leave voluntarily but cannot remove another person’s access. Revocation MUST preserve unrelated account grants and MUST NOT implicitly remove ownership or grant broader administration. Later delegated revocation requires a separate explicitly scoped permission independent of invitation/delegation authority. Owner removal remains governed by FR-023.
 
-- **FR-036**: Sharing and permission changes MUST require an internet connection and server acceptance before the app reports completion or grants new effective access. This includes invitations/acceptance, ownership offers/acceptance/removal, membership departure/removal, and role or individual-capability changes. The initial sharing design MUST NOT offer offline queuing of these requests. Pending or failed requests MUST NOT be described as completed; loss of connectivity during a request requires truthful pending/unknown outcome handling and reconciliation rather than blind replay. Ordinary authorized finance entry MUST remain local-first. Initial owner membership created atomically with a new owned workspace remains part of workspace creation, not the deferred sharing workflow.
+- **FR-036**: Sharing and permission changes MUST require an internet connection and server acceptance before the app reports completion or grants new effective access. This is an administration guarantee, not a claim that Jazz hides optimistic staging automatically: implementations MUST withhold admitted application access until confirmation and reconcile refusal/unknown settlement. This includes invitations/acceptance, ownership offers/acceptance/removal, membership departure/removal, and role or individual-capability changes. The initial sharing design MUST NOT offer offline queuing of these requests. Pending or failed requests MUST NOT be described as completed; loss of connectivity during a request requires truthful pending/unknown outcome handling and reconciliation rather than blind replay. Ordinary authorized finance entry MUST remain local-first. Initial owner membership created atomically with a new owned workspace remains part of workspace creation, not the deferred sharing workflow.
 
-- **FR-037**: Effective capabilities MUST be additive: combine capabilities supplied by applicable role bundles and individual grants within their authorized scopes. Explicit per-user denial overrides MUST NOT be supported initially. Removing an individual grant MUST NOT remove the same capability when another applicable role or grant still supplies it. To remove a role-provided capability, change the role assignment or bundle through authorized administration. Active membership, account-access boundaries, ownership protections, and workspace lifecycle restrictions remain mandatory constraints, not denial overrides.
+- **FR-037**: When additional role assignments or individual grants are introduced, their permissions MUST combine additively within authorized scopes. Explicit per-user denial overrides are excluded. Removing one source MUST NOT remove permission still supplied by another. The first sharing release need not implement arbitrary individual grants, editable bundles or multi-role administration to satisfy this future extension requirement. Active membership, account scope, ownership and lifecycle restrictions remain mandatory constraints.
+
+- **FR-038**: Invitation acceptance MUST use authenticated backend admission and one native serializable transaction for the coherent authority read, authorization checks, membership/scoped-grant changes, offer consumption and non-secret operation evidence. An existing workspace membership alone MUST NOT short-circuit a new account offer. Unknown outcomes require authenticated reconciliation without blind replay; private codes/digests and privileged resources MUST NOT enter public projections.
+- **FR-039**: Ownership/access administration MUST enforce concurrency-sensitive invariants through supported Jazz serializable transactions and verified authority acceptance. Last-owner checks, stale-offer rejection and authority changes MUST be qualified with independent clients. Stable IDs, local permission advice and optimistic writes alone are insufficient; no custom lock or transaction protocol is mandated.
+- **FR-040**: Local First MUST provide the reusable invitation/access-change operation lifecycle and existing workspace lease invalidation through supported app bindings. Consumer apps MUST retain their native schemas, policy definitions and domain resource cleanup. Common sequencing/protocols MUST remain one implementation under the cross-app structure gate; app adapters MUST NOT contain duplicate lifecycle orchestration. E2EE, if separately selected, MUST first use native Jazz membership/key APIs with privacy-appropriate spaces; sharing MUST NOT distribute provider credentials or their keys.
 
 ### Key Entities
 
@@ -148,8 +227,8 @@ FR-015–025 and FR-029–037 describe approved future sharing, capability, owne
 - **Organization membership**: Association of a login identity and workspace, with role, account access mode, and profile reference.
 - **Account grant**: Explicit account read/write access for a workspace member; never a substitute for membership.
 - **Capability**: A specific authorized action with a workspace or financial-account scope.
-- **Role**: A named bundle of capabilities; role names do not replace capability checks.
-- **Individual capability grant**: An explicitly scoped capability assigned to a user independently of their role bundle, requiring active workspace membership.
+- **Role**: A named action bundle, fixed in the first sharing release and mapped to native Jazz policies. Editable live bundles are a later increment.
+- **Individual capability grant** (deferred): A later explicitly scoped action grant independent of the role bundle, requiring active workspace membership. Account scope grants remain part of the first release.
 - **Workspace selection**: The current navigation scope, separate from login identity, membership, and persisted finance data.
 - **Invitation** (future sharing): An offer of scoped capabilities requiring explicit recipient acceptance before access is granted; recipient verification and lifecycle details remain undecided.
 
@@ -238,3 +317,16 @@ FR-015–025 and FR-029–037 describe approved future sharing, capability, owne
 - **D31 approved — Access after owner removal**: Removing another owner's ownership MUST explicitly specify whether the affected person retains identified collaborator access or loses workspace access entirely. Show the resulting access before confirmation. Retained collaborator capabilities MUST be explicitly selected or identified; removal MUST NOT silently grant replacement access. Existing owner-removal authority, confirmation, last-owner protection, and online access-administration requirements remain applicable. This resolves D15's previously open question about retained lower access.
 
 - **D32 approved — Live role bundles**: Changes to a role's capability bundle MUST apply to everyone currently assigned that role. Before confirmation, show the resulting effective-access changes, including contributions from individual grants and other applicable role assignments. Individual grants remain additive under D28; removing a role-provided capability MUST NOT remove the same capability supplied independently. Role-bundle editing requires authorized online access administration under FR-036; exact bundles and bundle-management authority remain deferred.
+
+### D33 approved — Native Jazz alignment and staged sharing (2026-12-11)
+
+The user approved updating the specs after reviewing native Jazz alignment and
+owner-initiated sharing with fixed bundles. The current sharing scope and
+FR-020–021, FR-031–032, FR-035 and FR-037 supersede earlier wording only as to
+implementation prescription and initial delivery sequencing. D14/D22–24/D27–28/D32
+remain the later product direction; they do not require a universal evaluator,
+dynamic roles or delegated collaboration in the first sharing release. D11/D13,
+accepted multiple ownership, last-owner protection, explicit acceptance,
+D25 permanent pending-offer invalidation and D26 independent accepted access remain
+in force. The proposed relaxation of permanent invalidation was not adopted.
+Jazz beta.9 is a qualification candidate, not an installed or qualified upgrade.

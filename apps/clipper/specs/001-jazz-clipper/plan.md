@@ -13,6 +13,29 @@ design work; it does not mark workspace adoption implemented.
 **Baseline**: `main` (implementation through feature branches/PRs) · **Updated**: 2026-11-05 · **Spec**: [spec.md](spec.md)
 **Status**: Foundation, URL-first capture, saved reader/offline shell and Chromium direct extension clipping are implemented. PR #13 is merged and user-verified. Basic organization is merged in PR #14 and DUI radio/list refinements in PR #15 (`72b6fc9`). The merged PR #16 search/article-tags/Trash batch is described in [search-tags-trash.md](search-tags-trash.md), including approved action/noun composition and silent search preparation; see [library-organization.md](library-organization.md) for the state/resource model and the handoff for qualification. Reader experience is merged in PR #17 (`89ad4e7`); the bounded image batch follows [offline-images.md](offline-images.md), reusing native byte assets and the existing authenticated public-source gateway. Full runtime/release qualification remains open; see [tasks.md](tasks.md) and [implementation-handoff.md](implementation-handoff.md) for delivered evidence and the next-thread entry point.
 
+## Shared collaboration structure (2026-12-11)
+
+Finance account sharing must follow the same
+[cross-app structure and acceptance gate](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
+as Clipper's workspace foundation. Future Clipper collaboration consumes the same
+Local First invitation/access/transaction owners and protocols; app-specific table
+names, scope and feature availability do not authorize separate lifecycle charts.
+Before the Finance sharing slice is complete, qualify a Clipper library/document
+native binding of those public owners in isolation and run affected actual Clipper
+web/extension worker/native regressions. Generic notebook fixtures alone do not
+prove compatibility with this app.
+
+Current startup/resource ownership already uses shared Local First exports in
+`root-bootstrap.ts` and `workspace-library.ts`. Preserve this structure. Private
+library ownership in `backend/jazz/library-binding.ts` and `permissions.ts` remains
+current product policy; future membership changes, record construction and the
+remaining identity-equals-library assumptions require an explicit feature design.
+Any sharing extension in qualification fixtures must remain isolated and must not
+weaken production private access or migrate existing roots. Web no-signup startup,
+confirmed extension sign-in, capture/reader drains and their actual lifetimes remain
+app feature/host bindings to the common owners. This adds an architectural gate,
+not Clipper collaboration UI or a change to its MVP scope.
+
 ## Document-owned reading position
 
 Follow the [November 30 owner decision](data-model.md#single-saved-reading-position-owner-decision-2026-11-30):

@@ -9,6 +9,23 @@ intended. Behavior changes are acceptable. Earlier implementation choices and
 tests included assumptions about Jazz and must not become requirements merely
 because we already implemented them.
 
+## Sharing follow-up candidate (2026-12-11)
+
+The account-sharing investigation verified the live npm `latest` tag and published
+beta.7/beta.9 declarations: beta.9 is latest, published December 9. It is the next
+qualification candidate, not an implemented upgrade or a replacement for the
+beta.7 evidence recorded here. See [current findings](../../apps/finance/specs/006-multiple-workspaces/research.md#latest-published-jazz-follow-up).
+
+Before relying on beta.9 for sharing, review the existing beta.7 patch against
+supported upstream worker/extension APIs and qualify retained identity/data,
+offline persistence, multi-tab writes, Vercel handovers and native authorization/
+serializable concurrency. Beta.8/9 improve E2EE member-key delivery, multi-tab
+writes and handovers; native membership/rotation already existed in beta.7.
+Use native policies, transactions and optional encryption rather than adding
+compensating infrastructure from old alpha assumptions. Encrypted finance scope
+remains undecided and provider-secret requirements remain unchanged. No install,
+patch change, production cutover or history truncation is performed by this spec.
+
 ## Outcome and scope
 
 Finance, Clipper web and extension, and Local First adopt a coherent Jazz beta
