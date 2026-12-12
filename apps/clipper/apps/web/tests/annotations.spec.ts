@@ -27,7 +27,10 @@ test.afterAll(async () => {
 async function seed(page: Page) {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	// Cold Worker/WASM initialization can outlast Playwright's five-second interaction budget.
+	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible({
+		timeout: 15000
+	})
 	const id = await page.evaluate(async () => {
 		const path = '/tests/reader-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedReader(
