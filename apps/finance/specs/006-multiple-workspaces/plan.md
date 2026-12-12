@@ -6,6 +6,24 @@ future sharing decisions. [data-model.md](data-model.md) and the
 [research.md](research.md) records SDK constraints; [quickstart.md](quickstart.md) covers validation.
 The completed implementation task list and superseded actor proposal have been removed.
 
+## MVP delivery workflow
+
+Keep all account-sharing implementation on `feat/shared-invitation-authority`
+and in draft PR #65. Do not open additional incremental PRs or mark this PR ready
+until the complete MVP works end to end. The owner explicitly selected this
+workflow on December 12 after the backend work was split across PRs; #66 is
+consolidated into #65. Prefer the simplest supported implementation and focused
+coverage of normal use, financial integrity and essential access denial rather
+than expanding scope to every possible edge case.
+
+The ready-for-review gate is one usable flow: an owner copies a seven-day invite,
+a signed-in recipient explicitly accepts the selected account scope, authorized
+history and transaction/category/tag collaboration work, settings stay off unless
+opted in, and owner revocation/voluntary departure remove future access under the
+approved Jazz synchronization limits. Native privacy, pending-offer invalidation,
+ownership protection and the common Finance/Clipper lifecycle remain required.
+Public routes/UI and their end-to-end qualification belong in this same MVP PR.
+
 ## Account-sharing plan: native Jazz
 
 This is the current sharing plan; the create-and-switch architecture/evidence
