@@ -4,7 +4,7 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
-		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy cookie baseLocale --emit-ts-declarations",
+		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy cookie baseLocale --emit-ts-declarations && node ../../scripts/monorepo/check-generated-messages.mjs ./src/lib/paraglide/messages.js navigation.skip_to_main_content nouns.account",
 		"dev": "pnpm jazz:generate && vite dev",
 		"dev:network": "pnpm jazz:generate && vite dev --host 0.0.0.0",
 		"dev:agent": "pnpm jazz:generate && vite dev --config vite.e2e.config.ts --port 5180",

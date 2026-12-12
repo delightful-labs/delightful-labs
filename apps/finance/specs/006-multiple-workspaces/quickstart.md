@@ -80,6 +80,13 @@ A new full hosted run remains a completion gate after these CI corrections.
 No production store or live credential was used; local
 qualification does not imply deployment or safe-to-merge hosted checks.
 
+Hosted runs exposed Paraglide reporting success after a plugin CDN download
+failed, leaving an empty message namespace in otherwise successful artifacts.
+Finance and Local First now run the same generated-export check after their
+compiler command, so packaging fails immediately when required existing message
+functions are absent. The tooling suite covers valid and empty compiled modules;
+both real catalogs pass the check. This adds no catalog entries or dependencies.
+
 These are planned checks, not passing results or commands to run against user
 stores. Implement/review the beta.9 candidate and affected sharing slices before
 new runtime tests under the shared testing rules. Use disposable native authorities
