@@ -136,7 +136,8 @@ export const operation177 = async ({
 		firstId: first.id,
 		secondId: second.id,
 		transactionId: transaction.id,
-		connectionId: connection.id
+		connectionId: connection.id,
+		categoryId: category.id
 	}
 }
 
@@ -170,30 +171,50 @@ export const operation263 = async ({
 export const operation298 = async ({
 	id,
 	organizationId,
-	read
+	read,
+	categoryId
 }: {
 	id: string
 	organizationId: string
 	read: boolean
+	categoryId: string
 }) => {
 	const { app, db } = window.workspacePermissionTest
-	try {
-		if (read) {
-			await db.update(app.accounts, id, { name: 'Changed by subject' }).wait({ tier: 'global' })
-		} else {
-			await db
-				.insert(app.accounts, {
-					organizationId,
-					name: 'Forbidden account',
-					kind: 'bank',
-					currency: 'USD'
-				})
-				.wait({ tier: 'global' })
+	const outcome = async (write: () => PromiseLike<unknown>) => {
+		try {
+			await write()
+			return 'accepted'
+		} catch (error) {
+			return error instanceof Error ? error.message : 'unknown-error'
 		}
-		return 'accepted'
-	} catch (error) {
-		return error instanceof Error ? error.message : 'unknown-error'
 	}
+	const transaction = await outcome(() =>
+		db
+			.insert(app.transactions, {
+				organizationId,
+				accountId: id,
+				categoryId,
+				kind: 'expense',
+				amountMinor: 200,
+				currency: 'USD',
+				bookedOn: '2026-10-13',
+				source: 'manual'
+			})
+			.wait({ tier: 'global' })
+	)
+	const settings = await outcome(() =>
+		read
+			? db.update(app.accounts, id, { name: 'Changed by subject' }).wait({ tier: 'global' })
+			: db
+					.insert(app.accounts, {
+						organizationId,
+						name: 'Forbidden account',
+						kind: 'bank',
+						currency: 'USD'
+					})
+					.wait({ tier: 'global' })
+	)
+	return { transaction, settings }
 }
 
 export const operation325 = async (id: string) => {
