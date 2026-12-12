@@ -48,12 +48,22 @@ statecharts without reimplementing native Jazz transactions, permissions or keys
    Fix account-settings versus transaction-edit permission coupling. No reset or
    automatic elevation of legacy viewers/read grants is permitted; resolve their
    mapping before enabling sharing. Preserve bank credential isolation.
-7. **Deliver and qualify the vertical slice.** Owner offers an account, recipient
+7. **Apply the cross-app structure gate before delivery.** Update the shared
+   [responsibility map](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
+   with exact public owners, Finance/Clipper bindings, removed duplicate code and
+   product reasons for retained leaves. Exercise the same invitation/access owner
+   against a Clipper library/document native binding in isolation. Clipper's current
+   private-owner policies and identity-ID canonical library are not proof of future
+   membership sharing; qualify explicit fixture-only extensions without migrating
+   user data or shipping the feature. Keep affected actual Clipper web/extension
+   worker/native regression coverage alongside Finance. A generic fixture alone
+   cannot satisfy the gate, and adaptation must not require another workflow.
+8. **Deliver and qualify the vertical slice.** Owner offers an account, recipient
    signs in/reviews/accepts, full authorized history appears, collaboration works,
    owner revokes or recipient leaves. Exact bundles, delivery/expiry/recipient
    verification and user-facing wording need their own reviewed decisions. Qualify
    the [sharing acceptance matrix](quickstart.md#sharing-qualification-target)
-   and a non-finance consumer of the same supported Local First workflow.
+   including the mandatory Clipper-shaped binding of the same public workflow.
 
 Keep D25's permanent pending-offer invalidation and D26's independent accepted
 access. Revocation follows Jazz propagation, cached/offline limits and later

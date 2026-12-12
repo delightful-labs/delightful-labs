@@ -60,6 +60,9 @@ and independent identities, not only mocked permission helpers.
 - If E2EE is chosen, qualify native key delivery/rotation and device recovery,
   account-specific spaces, key-pending behavior and removal with offline devices.
   Otherwise encryption is not part of this release's acceptance claim.
-- Run the same shared workflow with an unrelated app schema and preserve Finance/
-  Clipper workspace startup/selection/resource cleanup. Similar interfaces over
-  duplicated orchestration do not establish reuse.
+- Run the same public workflow with a Clipper library/document native binding under
+  the shared cross-app structure gate, plus affected actual web/extension worker/
+  native regressions. Keep fixture-only sharing-policy extensions isolated from
+  production private libraries. A notebook or unrelated app fixture is supplemental;
+  similar interfaces over duplicated orchestration do not establish reuse. Record
+  exact shared imports, app leaves, removed duplicates and product reasons for differences.

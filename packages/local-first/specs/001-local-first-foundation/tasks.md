@@ -81,7 +81,10 @@ not authorize production publication or a schema reset.
       invariants remain consumer policies, not generic library role definitions.
 - [ ] Prefer native declarative policy/advice and serializable transaction APIs;
       do not create a second capability engine, lock or transaction protocol.
-      Verify a non-finance schema uses the same supported operation lifecycle.
+      Verify a Clipper library/document native binding uses the same public owner
+      under the shared cross-app structure gate; preserve actual web/extension
+      worker/native behavior. Record shared imports, replaced duplicate code and
+      product reasons for differences; an unrelated fixture alone is insufficient.
 
 
 - [ ] Implement the exact native read/stage mapping against the disposable host schema; present

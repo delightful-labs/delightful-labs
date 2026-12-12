@@ -145,8 +145,16 @@ protocol. Statecharts retain application admission, cancellation and cleanup dec
 
 Finance's first adoption uses fixed bundles and owner-issued account offers;
 individual grants/editable bundles/delegation are later Finance increments.
-No Finance policy becomes a library-wide role requirement. A non-finance consumer
-must use the same operation lifecycle with its own schema/policy binding.
+No Finance policy becomes a library-wide role requirement. Follow the shared
+[cross-app structure and acceptance gate](../../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11):
+Finance and a Clipper library/document native binding must exercise the same
+public operation owner and protocol. An unrelated generic fixture alone is not
+proof that Clipper can adopt it. The gate preserves actual Clipper web/extension
+worker lifetimes and private policies without shipping unapproved sharing UI.
+Consumers bind schema/effect leaves and actual product policy; they must not
+implement separate session/transaction/reconciliation/invalidation charts behind
+matching interfaces. When Clipper ships collaboration it must consume these same
+owners, extending their shared API if needed instead of copying the Finance path.
 
 Encryption is opt-in product scope. If used, native encrypted spaces, membership,
 key delivery/rotation and device recovery own those mechanisms. Integrations retain

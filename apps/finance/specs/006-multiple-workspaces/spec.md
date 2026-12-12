@@ -52,6 +52,12 @@ that current storage policies satisfy the target sharing rules.
   that preserve account privacy. Do not make an E2EE rollout or custom key system
   an implicit prerequisite. Provider-credential encryption remains unchanged.
 
+The [cross-app structure and acceptance gate](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
+is mandatory for this feature. “Reusable” means one implementation exercised by
+Finance and a Clipper-shaped native binding, not a Finance implementation behind
+generic interfaces or a promise to extract it later. Clipper collaboration UI is
+not added to this release.
+
 ### Native Jazz implementation requirements
 
 - Consumer-owned native tables and declarative Jazz policies are the authorization
@@ -213,7 +219,7 @@ FR-015–025 and FR-029–040 describe target sharing, capability, ownership and
 
 - **FR-038**: Invitation acceptance MUST use authenticated backend admission and one native serializable transaction for the coherent authority read, authorization checks, membership/scoped-grant changes, offer consumption and non-secret operation evidence. An existing workspace membership alone MUST NOT short-circuit a new account offer. Unknown outcomes require authenticated reconciliation without blind replay; private codes/digests and privileged resources MUST NOT enter public projections.
 - **FR-039**: Ownership/access administration MUST enforce concurrency-sensitive invariants through supported Jazz serializable transactions and verified authority acceptance. Last-owner checks, stale-offer rejection and authority changes MUST be qualified with independent clients. Stable IDs, local permission advice and optimistic writes alone are insufficient; no custom lock or transaction protocol is mandated.
-- **FR-040**: Local First MUST provide the reusable invitation/access-change operation lifecycle and existing workspace lease invalidation through supported app bindings. Consumer apps MUST retain their native schemas, policy definitions and domain resource cleanup. E2EE, if separately selected, MUST first use native Jazz membership/key APIs with privacy-appropriate spaces; sharing MUST NOT distribute provider credentials or their keys.
+- **FR-040**: Local First MUST provide the reusable invitation/access-change operation lifecycle and existing workspace lease invalidation through supported app bindings. Consumer apps MUST retain their native schemas, policy definitions and domain resource cleanup. Common sequencing/protocols MUST remain one implementation under the cross-app structure gate; app adapters MUST NOT contain duplicate lifecycle orchestration. E2EE, if separately selected, MUST first use native Jazz membership/key APIs with privacy-appropriate spaces; sharing MUST NOT distribute provider credentials or their keys.
 
 ### Key Entities
 
