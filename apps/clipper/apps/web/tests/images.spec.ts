@@ -1,4 +1,9 @@
-import { expectLibraryReady, expectLibrarySynced, readRecoveryPhrase, restoreAccount } from './account-ui.js'
+import {
+	expectLibraryReady,
+	expectLibrarySynced,
+	readRecoveryPhrase,
+	restoreAccount
+} from './account-ui.js'
 import { test, closeSeedReplica } from './seed-fixture.js'
 import { readingControls } from './reader-ui.js'
 import { openAddLink } from './add-link.js'
