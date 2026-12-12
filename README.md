@@ -7,13 +7,14 @@ The UI library is at [`packages/ui`](packages/ui/README.md). The Local First sou
 [migration implementation record](specs/002-monorepo-agent-guidance/implementation.md).
 
 Ongoing development for all apps and libraries belongs in
-`delightful-labs/delightful-labs`, using feature branches and PRs targeting `master`.
+`delightful-labs/delightful-labs`, using feature branches and PRs targeting `main`.
 The core migration and application hosting handoff are complete. The
 [closeout record](specs/002-monorepo-agent-guidance/closeout.md) is the current
 status and outstanding-work inventory; older slice records retain historical
 evidence. Source repositories remain available and unarchived for history and
-their explicitly retained work. Finance's application-worker migration is deferred,
-and public extension release is out of scope for now.
+their explicitly retained work. Finance's application worker is implemented; its qualification is recorded in
+[the worker handoff](apps/finance/specs/013-local-first-startup/worker-migration-tasks.md#current-source-and-verification-status--november-19).
+Public extension release remains out of scope for now.
 
 Use Node 24.22.2 (`nvm use`) and pnpm 10.28.0. From this directory:
 

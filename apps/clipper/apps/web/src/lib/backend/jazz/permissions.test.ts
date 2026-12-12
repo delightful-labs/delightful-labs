@@ -1,12 +1,11 @@
+import { createClipperPolicyFixture } from './policy.test-support.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createPolicyTestApp } from 'jazz-tools/testing'
 import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()

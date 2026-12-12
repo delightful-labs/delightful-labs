@@ -2,7 +2,7 @@
 
 **Feature Branch**: `001-finance-mvp`
 **Created**: 2026-10-11
-**Status**: Draft
+**Status**: Core MVP implemented; deferred scope and remaining verification are tracked in [tasks.md](tasks.md).
 **Input**: Migrate the finance tracking app plan into an implementable MVP specification.
 
 **Current SimpleFIN authority**: The constitution and [002-manual-bank-sync](../002-manual-bank-sync/spec.md) supersede the original server-worker proposal. Setup, discovery, and synchronization are explicit client-initiated operations with passkey-protected credentials.

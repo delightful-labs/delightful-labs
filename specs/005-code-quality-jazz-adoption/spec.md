@@ -144,3 +144,10 @@ The [native attachment cleanup](../005-jazz-beta-upgrade/spec.md#native-attachme
 removes manual part storage across upload, replacement, previews and backup/restore.
 The owner selected table removal with native generated history; no permanent legacy
 reader or actual database reset is included.
+
+## Follow-up status and coverage audit
+
+The [December 2 spec audit](spec-audit.md) inventories every feature area, records
+confirmed status/ownership drift and identifies genuine remaining product and
+qualification work. Shared native fixture setup preserves per-suite authorities
+and domain assertions; similar tests at different runtime boundaries are retained.

@@ -1,18 +1,17 @@
+import { createClipperPolicyFixture } from './policy.test-support.js'
 import { newDocumentValues } from './document-values.js'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
-import { createPolicyTestApp } from 'jazz-tools/testing'
 import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
 import type { WriteHandle } from 'jazz-tools'
 import type { SyncReceipt } from '../../contracts/storage.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
 import type { TransactionResource } from './transaction.js'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()

@@ -92,8 +92,9 @@ This retains Website and its UI workspace dependency, including UI packaging,
 while avoiding unrelated apps' installation and preparation scripts. It uses the
 canonical workspace lockfile. CI retains its full workspace installation and checks.
 
-The build is deployable output, not evidence of a hosted release. The repository is linked to the `delightful-labs` Vercel project for preview
-verification. Both custom domains are attached, but DNS still points to Netlify. No Leaflet publishing credentials are stored in the app.
+The approved Vercel production/DNS/HTTPS handoff is recorded in the monorepo
+[hosting closeout](../../specs/002-monorepo-agent-guidance/closeout.md). A new build
+alone does not establish release acceptance. No Leaflet publishing credentials are stored in the app.
 
 The Vercel connection is authorized for the selected team/project. If using
 the CLI, link before `vercel env pull .env.local` and keep preview configuration
@@ -120,8 +121,9 @@ for concurrency, availability, and validation details.
 All six original public posts are quietly published in the owner’s Leaflet
 publication. Native feeds, aliases, legacy redirects and preserved assets are
 implemented. Canonical alignment is deferred; no publication URL was changed.
-See the [cutover runbook](specs/001-homepage-native-blog/cutover.md) for the pending
-PR merge, production checks, DNS change and rollback. Keep Netlify available.
+See the [cutover runbook](specs/001-homepage-native-blog/cutover.md) for the original
+procedure and rollback. The hosting move is complete; [T017](specs/001-homepage-native-blog/tasks.md)
+retains the remaining final-origin article/feed acceptance scope. Keep the recorded rollback available.
 
 See [the spec](specs/001-homepage-native-blog/spec.md),
 [implementation plan](specs/001-homepage-native-blog/plan.md),
