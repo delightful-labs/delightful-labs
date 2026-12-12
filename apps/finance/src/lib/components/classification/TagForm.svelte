@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte'
 	import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { InputText, Select } from 'delightful-ui'
 	import type { Tag, Category } from '#lib/queries.js'
@@ -34,6 +33,7 @@
 	let kind = $state<string>(EXPENSE)
 	let categoryId = $state('')
 	let catalogAccountId = $state('')
+	const defaultCatalogAccountId = $derived(catalogs[0]?.catalogAccountId ?? '')
 	const categoryOptions = $derived(
 		catalogs.find((catalog) => (catalog.catalogAccountId ?? '') === catalogAccountId)?.categories ??
 			categories
@@ -44,7 +44,7 @@
 		void draftRevision
 		kind = EXPENSE
 		categoryId = ''
-		catalogAccountId = untrack(() => catalogs[0]?.catalogAccountId ?? '')
+		catalogAccountId = defaultCatalogAccountId
 	})
 </script>
 
