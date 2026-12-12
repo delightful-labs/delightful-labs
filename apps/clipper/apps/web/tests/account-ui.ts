@@ -17,6 +17,13 @@ async function followSidebarLink(page: Page, name: string) {
 		.click({ timeout: 10000 })
 }
 
+/** Initial Worker/WASM setup has its own budget; interactions and sync keep their shorter checks. */
+export async function expectLibraryReady(page: Page) {
+	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible({
+		timeout: 30000
+	})
+}
+
 export async function expectLibrarySynced(page: Page) {
 	const toggle = page
 		.getByRole('button', { name: /^(Show|Close) account$/ })

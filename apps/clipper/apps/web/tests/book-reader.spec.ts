@@ -1,3 +1,4 @@
+import { expectLibraryReady } from './account-ui.js'
 import { test } from './seed-fixture.js'
 import { expect, type Page } from '@playwright/test'
 import type { projectReaderState } from '../src/lib/reader/schema.js'
@@ -63,7 +64,7 @@ test('imports a real book through Workers and reads chapters, images, contents a
 		}
 	})
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const input = page.getByLabel('Import book', { exact: true })
 	await expect(input).toBeEnabled()
 	await input.setInputFiles({

@@ -1,12 +1,13 @@
-import { test, closeSeedReplica } from './seed-fixture.js'
-import { openArticleActions } from './article-actions.js'
 import {
+	expectLibraryReady,
 	expectLibrarySynced,
 	openAccountSettings,
 	openAllArticles,
 	readRecoveryPhrase,
 	restoreAccount
 } from './account-ui.js'
+import { test, closeSeedReplica } from './seed-fixture.js'
+import { openArticleActions } from './article-actions.js'
 import { readingControls } from './reader-ui.js'
 import { openAddLink } from './add-link.js'
 import { expect, chromium } from '@playwright/test'
@@ -53,15 +54,13 @@ test('starts locally without signup, reloads and restores the same account into 
 	await page.goto('/')
 	// Cold module/WASM startup must reach the usable local library before the
 	// separate remote-acceptance assertion starts its timeout.
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible({
-		timeout: 30000
-	})
+	await expectLibraryReady(page)
 	await expect(page.getByRole('button', { name: 'Create account', exact: true })).toHaveCount(0)
 	await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0)
 	await expectLibrarySynced(page)
 	await closeSeedReplica(page)
 	await page.reload()
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	await expect(page.getByText('Private library synced.', { exact: true })).toHaveCount(0)
 	const phrase = await readRecoveryPhrase(page)
 	const second = await browser.newContext()
@@ -1023,7 +1022,7 @@ test('Add link is available only on the landing page, including after reader rel
 }) => {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	await expect(page.getByRole('button', { name: 'Add link', exact: true })).toBeVisible()
 	await page.evaluate(async () => {
 		const path = '/tests/article-driver.ts'
