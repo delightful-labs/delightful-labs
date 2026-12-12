@@ -17,25 +17,37 @@ if (
     "Pass a Jazz source checkout, optionally followed by --output NEW_FILE",
   );
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const commit = "d415f2a323ae0b8c5b131a2b72025ffdb49144a1";
+const commit = "7c98522e8f82cb0280a22af5d98ac02396284612";
 const helper = execFileSync(
   "git",
   ["-C", resolve(source), "show", commit + ":dev/artifacts/wasm-glue-abi.mjs"],
   { encoding: "utf8" },
 );
-const { assertWasmGlueInstantiates, assertWasmGlueAbi } = await import(
+const { assertWasmGlueInstantiates, assertWasmGluePairs } = await import(
   "data:text/javascript;base64," + Buffer.from(helper).toString("base64")
 );
 const consumer = createRequire(join(root, "packages/local-first/package.json"));
 const sdkFile = consumer.resolve("jazz-tools/package.json");
 const sdk = dirname(sdkFile);
 const require = createRequire(sdkFile);
-assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.7");
-assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.7");
+assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.9");
+assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.9");
 assert.equal(require("esbuild/package.json").version, "0.27.7");
 const { build, transform } = require("esbuild");
 const wasmEntry = require.resolve("jazz-wasm");
-const wasm = await readFile(join(dirname(wasmEntry), "jazz_wasm_bg.wasm"));
+const plainEntry = require.resolve("jazz-wasm/plain");
+// Follow beta.9's upstream broker build: check each glue independently, then
+// verify the minified worker pairs both glues with their own native binaries.
+const builds = await Promise.all(
+  [
+    { label: "full", entry: wasmEntry, binary: "jazz_wasm_bg.wasm" },
+    { label: "plain", entry: plainEntry, binary: "jazz_wasm_plain_bg.wasm" },
+  ].map(async ({ label, entry, binary }) => ({
+    label,
+    entry,
+    bytes: await readFile(join(dirname(entry), binary)),
+  })),
+);
 const configuration = {
   absWorkingDir: root,
   stdin: {
@@ -53,10 +65,19 @@ const configuration = {
   platform: "browser",
   target: "es2022",
   legalComments: "none",
-  alias: { "jazz-wasm": wasmEntry },
+  alias: { "jazz-wasm": wasmEntry, "jazz-wasm/plain": plainEntry },
 };
-const readable = await build(configuration);
-await assertWasmGlueInstantiates(wasm, readable.outputFiles[0].text);
+for (const { entry, bytes } of builds) {
+  const readable = await build({
+    entryPoints: [entry],
+    write: false,
+    bundle: true,
+    format: "esm",
+    platform: "browser",
+    target: "es2022",
+  });
+  await assertWasmGlueInstantiates(bytes, readable.outputFiles[0].text);
+}
 // Without identifier minification in the first pass, esbuild embeds working-
 // directory-relative module paths as lazy initializer names. A second pass
 // preserves those names, making the artifact depend on the build machine.
@@ -67,7 +88,7 @@ const minified = await transform(bundled.outputFiles[0].text, {
   legalComments: "none",
   minify: true,
 });
-assertWasmGlueAbi(wasm, minified.code);
+assertWasmGluePairs(builds, minified.code);
 const independent = await build({
   ...configuration,
   absWorkingDir: sdk,
@@ -94,7 +115,7 @@ else
   ]) {
     const installed = createRequire(join(root, path, "package.json"));
     const directory = dirname(installed.resolve("jazz-tools/package.json"));
-    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.7");
+    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.9");
     assert.ok(
       (await readFile(
         join(directory, "dist/worker/jazz-broker-worker.js"),
@@ -104,5 +125,5 @@ else
     );
   }
 console.log(
-  "Beta broker: native WASM instantiation, minified ABI and reproducible build verified",
+  "Beta broker: full/plain WASM instantiation, paired minified ABI and reproducible build verified",
 );

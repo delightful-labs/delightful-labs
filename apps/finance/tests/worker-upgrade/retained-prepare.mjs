@@ -21,15 +21,16 @@ assert.equal(
 	JSON.parse(readFileSync(join(artifact, 'sdk-metadata.json'), 'utf8')).version,
 	sdkVersion
 )
-assert.equal(sdkVersion, '2.0.0-beta.7')
-assert.ok(identity[sdkVersion].schemas.some((schema) => schema.hash === identity.alpha60))
+assert.equal(sdkVersion, '2.0.0-beta.9')
+const producerHash = clipper ? identity.producerSchemaHash : identity.alpha60
+assert.ok(identity[sdkVersion].schemas.some((schema) => schema.hash === producerHash))
 assert.deepEqual(identity[sdkVersion], identity['2.0.0-alpha.67'])
 const sdk = createRequire(tools.resolve('jazz-tools/package.json'))
 const { build } = sdk('esbuild')
 const directory = mkdtempSync(join(tmpdir(), 'finance-retained-readers-'))
 for (const [name, version] of [
 	['alpha67', '2.0.0-alpha.67'],
-	['beta7', sdkVersion]
+	['candidate', sdkVersion]
 ]) {
 	const path = join(directory, name)
 	mkdirSync(path)
@@ -58,8 +59,8 @@ for (const [name, version] of [
 		'supportedArchitectures:\n  os: [current, linux]\n  cpu: [current, x64]\n  libc: [glibc]\n'
 	)
 	execFileSync('pnpm', ['install', '--ignore-scripts'], { cwd: path, stdio: 'inherit' })
-	// Both readers use the same current app. Historical alpha.60 production and
-	// archive compatibility are qualified separately by the schema runner.
+	// Both readers use the same current app. The schema runner separately checks
+	// Finance’s frozen alpha.60 producer and Clipper’s current-schema beta.7 producer.
 	const contents = `export { app } from ${JSON.stringify(join(artifact, schemaPath, entry))};\nexport { default as permissions } from ${JSON.stringify(join(artifact, schemaPath, 'jazz.permissions.json'))} with { type: 'json' };`
 	await build({
 		stdin: { contents, resolveDir: path },
@@ -86,7 +87,7 @@ execFileSync(
 		'--exclude=*win32*',
 		'--exclude=*.map',
 		'alpha67',
-		'beta7',
+		'candidate',
 		'retained-compare.mjs'
 	],
 	{ cwd: directory, stdio: 'inherit' }

@@ -26,7 +26,7 @@ if (
 )
 	throw new Error('Choose --schema, --clipper-schema or --worker')
 const selectedVersion = process.argv.find((argument) => argument.startsWith('--sdk='))?.slice(6)
-const sdkVersion = '2.0.0-beta.7'
+const sdkVersion = '2.0.0-beta.9'
 if (selectedVersion !== undefined && selectedVersion !== sdkVersion)
 	throw new Error(`The maintained candidate is jazz-tools@${sdkVersion}`)
 const directory = mkdtempSync(join(tmpdir(), `finance-jazz-${sdkVersion.replace('2.0.0-', '')}-`))
@@ -59,7 +59,7 @@ if (!schemaOnly) {
 run('tar', ['-czf', join(directory, 'candidate-sdk.tgz'), '-C', candidate, 'package'])
 
 // Pack the current built public libraries without generation/prepack hooks.
-for (const name of ['local-first', 'ui']) {
+for (const name of ['local-first', 'ui', ...(schemaScope === 'clipper' ? ['epub'] : [])]) {
 	writeFileSync(
 		join(directory, `pack-${name}.log`),
 		execFileSync(

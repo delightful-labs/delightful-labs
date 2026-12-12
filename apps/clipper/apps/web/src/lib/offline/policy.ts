@@ -42,7 +42,7 @@ export function shellPolicy(
 		immutable: new Set(immutablePaths),
 		runtime: new Set(
 			immutablePaths.filter((value) =>
-				/\/(?:jazz_wasm_bg[^/]*\.wasm|jazz-broker-worker[^/]*\.js)$/.test(value)
+				/\/(?:jazz_wasm(?:_plain)?_bg[^/]*\.wasm|jazz-broker-worker[^/]*\.js)$/.test(value)
 			)
 		)
 	}

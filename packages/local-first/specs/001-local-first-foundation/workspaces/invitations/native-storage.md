@@ -1,8 +1,9 @@
 # Native invitation storage and qualification boundary
 
-> Current continuation (2026-12-11): the alpha.59/exclusive-transaction evidence
-> below is historical and does not qualify the current beta SDK. Beta.7 remains
-> pinned; beta.9 is the candidate to qualify. Follow the
+> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction evidence
+> below is historical and does not qualify invitation behavior on the current SDK.
+> Beta.9 is the locally qualified SDK baseline. Invitation-specific authority
+> reads, staging and concurrency remain unqualified. Follow the
 > [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
 > and Finance's [current sharing scope](../../../../../../apps/finance/specs/006-multiple-workspaces/spec.md#current-sharing-delivery-scope-2026-12-11).
 > Reuse supported Jazz serializable transactions and private invitation records.

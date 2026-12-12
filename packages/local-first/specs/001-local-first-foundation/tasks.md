@@ -68,7 +68,8 @@ was removed there; this follow-up retains the existing journal and SDK boundarie
 
 ## Invitation redemption: next, in dependency order
 
-Current continuation: qualify beta.9 (beta.7 remains pinned), use the
+Current continuation: beta.9 is the qualified SDK baseline; qualify the remaining
+invitation-specific native mapping/concurrency separately. Use the
 [native sharing boundary](contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
 and preserve recorded alpha qualification as historical evidence. These tasks do
 not authorize production publication or a schema reset.
