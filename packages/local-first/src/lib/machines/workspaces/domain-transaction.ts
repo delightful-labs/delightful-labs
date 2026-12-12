@@ -63,7 +63,7 @@ function createDomainTransactionController<
 	Child extends TransactionDomainChild<Receipt>
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
-	lifecycle: DomainTransactionLifecycle<Resource, Write>,
+	lifecycle: DomainTransactionLifecycle<Resource, Write, Draft>,
 	options: DomainTransactionOptions<Child>
 ) {
 	type Attempt = WorkspaceCreationAttempt<Draft>
@@ -86,6 +86,9 @@ function createDomainTransactionController<
 		Write
 	>({
 		...lifecycle,
+		open: (attempt) => lifecycle.open({ ...attempt, draft: attempt.draft.request }),
+		retainDetached: (custody, attempt) =>
+			lifecycle.retainDetached(custody, { ...attempt, draft: attempt.draft.request }),
 		readLocal: (resource, attempt) => requestRead(attempt.draft.domain, resource),
 		assess: (assessment) => assessment,
 		stage: (_resource, attempt) => requestStage(attempt.draft.domain)
@@ -334,7 +337,7 @@ export function createDomainTransaction<
 	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child>,
-	lifecycle: DomainTransactionLifecycle<Resource, Write>,
+	lifecycle: DomainTransactionLifecycle<Resource, Write, Draft>,
 	options: DomainTransactionOptions<Child> = {}
 ) {
 	type Input = { attempt: WorkspaceCreationAttempt<Draft> }

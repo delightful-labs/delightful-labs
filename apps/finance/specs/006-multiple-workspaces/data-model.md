@@ -76,3 +76,29 @@ key must not become a path to decrypt ungranted accounts. E2EE membership is not
 Finance's action permission model. It does not replace the existing connecting-user,
 passkey-protected provider-credential boundary. Schema/query/device compatibility
 must be established before an encryption migration is specified.
+
+### Native administration implementation boundary
+
+`accountShareActions` holds private actor/operation/workspace-scoped evidence for
+account revocation, workspace departure, member removal and offer revocation.
+It records exact command scope for authenticated reconciliation. Reusing an
+operation identity with changed intent is denied; missing evidence stays
+unresolved and does not authorize automatic replay. These rows, private offers
+and redemption evidence are excluded from financial archive exports.
+
+`organizations.initialMembershipId` is immutable bootstrap provenance, populated
+by current private creation and restore staging. Only that original membership
+ID may be inserted by the client; live grants, member removal and role changes
+are backend administration. Native deleted IDs cannot be reused, so creator
+provenance cannot restore a removed owner's access. The additive migration gives
+existing workspaces a null reservation while preserving their current accepted
+memberships. Older client versions must update before creating new workspaces;
+new creation and restore owners set the reservation without rewriting stored
+creation journal payloads. Restore regenerates this destination reference rather
+than importing authority from an archive. Self-owned profile linkage remains an
+ordinary local edit; native policy keeps its role, scope and identity unchanged.
+
+The pinned beta.9 core permission compiler does not support the attempted
+negative membership predicate with a correlated `id != checkedRow.id`; the
+immutable reference uses supported native equality instead. No SDK patch or
+second ownership service is introduced.

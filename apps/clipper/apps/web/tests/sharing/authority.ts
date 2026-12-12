@@ -1,14 +1,22 @@
 import type { Jazz } from 'jazz-tools/backend'
-import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
+import {
+	PersistedWriteRejectedError,
+	type SerializableWriteHandle,
+	type Transaction
+} from 'jazz-tools'
 import {
 	createJazzInvitationAuthority,
 	hashInvitationCode,
 	verifyInvitationCode
 } from 'delightful-local-first/backend/jazz/invitation-authority'
-import { createInvitationAuthorityMachine } from 'delightful-local-first/workspace/invitations/authority-workflow'
+import {
+	createInvitationAuthorityMachine,
+	createWorkspaceAdministrationMachine
+} from 'delightful-local-first/workspace/invitations/authority-workflow'
 import type {
 	DetachedTransaction,
-	InvitationAuthorityCapability
+	InvitationAuthorityCapability,
+	WorkspaceAdministrationCapability
 } from 'delightful-local-first/workspace/invitations/authority-contracts'
 import { app } from './jazz/jazz.generated.js'
 
@@ -283,4 +291,72 @@ export function clipperSharingAuthority(
 		}
 	}
 	return { capability, machine: clipperSharingOwner(capability) }
+}
+
+type AdministrationRequest = Readonly<{
+	operationId: string
+	workspaceId: string
+	documentId: string
+	subjectId: string
+	kind: 'revoke' | 'leave'
+}>
+type AdministrationFacts = Readonly<{
+	ownerId: string | null
+	documentMatches: boolean
+	grants: readonly { id: string }[]
+}>
+type AdministrationCapability = WorkspaceAdministrationCapability<
+	Credentials,
+	AdministrationRequest,
+	Tx,
+	AdministrationFacts,
+	{ removed: number },
+	SerializableWriteHandle,
+	readonly { id: string }[]
+>
+
+/** Fixture-only actual Clipper binding of the same public administration composition. */
+export function clipperSharingAdministration(
+	jazz: Jazz,
+	retain: (
+		accountId: string,
+		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
+	) => void
+) {
+	const native = createJazzInvitationAuthority(jazz, retain)
+	const capability: AdministrationCapability = {
+		...native,
+		isRejected: (error) => error instanceof PersistedWriteRejectedError,
+		read: async (tx, request) => {
+			const [library, document, grants] = await Promise.all([
+				tx.one(app.libraries.where({ id: request.workspaceId })),
+				tx.one(app.libraryDocuments.where({ id: request.documentId })),
+				tx.all(
+					app.sharingGrants.where({
+						libraryId: request.workspaceId,
+						documentId: request.documentId,
+						accountId: request.subjectId
+					})
+				)
+			])
+			return {
+				ownerId: library?.ownerId ?? null,
+				documentMatches: document?.libraryId === request.workspaceId,
+				grants: grants.map(({ id }) => ({ id }))
+			}
+		},
+		assess: (facts, request, accountId) =>
+			facts.ownerId !== null &&
+			facts.documentMatches &&
+			(request.kind === 'revoke'
+				? facts.ownerId === accountId
+				: request.subjectId === accountId && facts.ownerId !== accountId)
+				? { outcome: 'eligible', plan: facts.grants }
+				: { outcome: 'blocked', reason: 'scopeDenied' },
+		stage: (tx, plan) => {
+			for (const grant of plan) tx.delete(app.sharingGrants, grant.id)
+			return { removed: plan.length }
+		}
+	}
+	return { capability, machine: createWorkspaceAdministrationMachine(capability) }
 }

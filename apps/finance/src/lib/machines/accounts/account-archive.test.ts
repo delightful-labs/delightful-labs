@@ -91,6 +91,53 @@ describe('account archive ownership and view', () => {
 		}
 	})
 
+	it('withdraws settings eligibility when membership is replaced before the old grant observation changes', async () => {
+		const { observation } = fixture()
+		const membership = {
+			...required(observation.membership),
+			role: 'member',
+			accountAccessMode: 'selected'
+		} satisfies NonNullable<ArchiveObservation['membership']>
+		const enabled: ArchiveObservation = {
+			...observation,
+			membership,
+			grants: [
+				{
+					organizationId: id(2),
+					userId: id(1),
+					accountId: id(3),
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings',
+					membershipId: membership.id
+				}
+			]
+		}
+		const replaced: ArchiveObservation = { ...enabled, membership: { ...membership, id: id(9) } }
+		expect(archiveAllowed(enabled, id(3))).toBe(true)
+		expect(archiveAllowed(replaced, id(3))).toBe(false)
+		const write = Promise.withResolvers<void>()
+		let current = enabled
+		const actor = createActor(
+			createAccountArchiveMachine(
+				() => write.promise,
+				() => current
+			)
+		).start()
+		try {
+			actor.send({ type: 'ARCHIVE', accountId: id(3) })
+			await waitFor(
+				actor,
+				(snapshot) => selectAccountArchiveView(snapshot).rows[0]?.action === 'archiving'
+			)
+			current = replaced
+			actor.send({ type: 'OBSERVE', observation: current })
+			write.resolve()
+			await waitFor(actor, (snapshot) => snapshot.context.result !== undefined)
+			expect(actor.getSnapshot().context.result?.outcome).toBe('scopeChanged')
+		} finally {
+			actor.stop()
+		}
+	})
 	it('distinguishes blocked readiness and rejects direct submissions', () => {
 		const { observation } = fixture()
 		const persist = vi.fn(async () => {})

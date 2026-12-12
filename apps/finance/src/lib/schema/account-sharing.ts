@@ -5,6 +5,18 @@ const bundles = accountSharingBundleSchema.enum
 
 /** Private backend records; they confer no access until the shared owner commits acceptance. */
 export const accountSharingSchema = {
+	accountShareActions: s.table(
+		{
+			organizationId: s.uuid(),
+			userId: s.uuid(),
+			operationId: s.string(),
+			kind: s.enum('revokeAccount', 'leaveWorkspace', 'removeMember', 'revokeOffer'),
+			accountId: s.uuid().optional(),
+			subjectId: s.uuid().optional(),
+			invitationId: s.uuid().optional()
+		},
+		{ organization: s.rel('organizations', 'organizationId') }
+	),
 	accountShareOffers: s.table(
 		{
 			organizationId: s.uuid(),

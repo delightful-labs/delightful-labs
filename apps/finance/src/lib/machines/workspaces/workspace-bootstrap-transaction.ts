@@ -51,9 +51,13 @@ const transaction = createWorkspaceCreationTransaction<
 			{ userId: request.workspace.ownerId, initialWorkspaceId: request.organizationId },
 			{ id: request.profileId }
 		)
-		const workspace = resource.insert(app.organizations, request.workspace, {
-			id: request.organizationId
-		})
+		const workspace = resource.insert(
+			app.organizations,
+			{ ...request.workspace, initialMembershipId: request.membershipId },
+			{
+				id: request.organizationId
+			}
+		)
 		resource.insert(
 			app.organizationMembers,
 			{

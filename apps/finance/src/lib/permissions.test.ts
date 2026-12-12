@@ -1314,12 +1314,12 @@ describe('linked transaction deletion permissions', () => {
 			})
 		)
 		if (!sourceGrant) throw new Error('Missing selected member source grant')
-		await db
-			.update(app.accountMemberships, sourceGrant.id, {
+		await fixture.seed((seed) =>
+			seed.update(app.accountMemberships, sourceGrant.id, {
 				access: 'write',
 				canDelete: expenseCanDelete
 			})
-			.wait({ tier: 'global' })
+		)
 		const destinationGrant = await db.one(
 			app.accountMemberships.where({
 				organizationId,
@@ -1328,23 +1328,23 @@ describe('linked transaction deletion permissions', () => {
 			})
 		)
 		if (destinationGrant) {
-			await db
-				.update(app.accountMemberships, destinationGrant.id, {
+			await fixture.seed((seed) =>
+				seed.update(app.accountMemberships, destinationGrant.id, {
 					access: 'write',
 					canDelete: incomeCanDelete
 				})
-				.wait({ tier: 'global' })
+			)
 			return
 		}
-		await db
-			.insert(app.accountMemberships, {
+		await fixture.seed((seed) =>
+			seed.insert(app.accountMemberships, {
 				organizationId,
 				accountId: otherAccountId,
 				userId: selectedMemberId,
 				access: 'write',
 				canDelete: incomeCanDelete
 			})
-			.wait({ tier: 'global' })
+		)
 	}
 
 	async function seedTransferPair() {
@@ -1442,9 +1442,9 @@ describe('linked transaction deletion permissions', () => {
 			})
 		)
 		if (!incomeGrant) throw new Error('Missing selected member income grant')
-		await db
-			.update(app.accountMemberships, incomeGrant.id, { access: 'read' })
-			.wait({ tier: 'global' })
+		await fixture.seed((seed) =>
+			seed.update(app.accountMemberships, incomeGrant.id, { access: 'read' })
+		)
 		await clearTransferMarkers(db, linkedExpenseId, linkedIncomeId)
 
 		await expect(

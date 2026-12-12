@@ -37,7 +37,9 @@ export type TransactionEntryObservation = TransactionEntryScope & {
 	loading: boolean
 	failed: boolean
 	membership: OrganizationMember | null | undefined
-	grants: readonly Pick<AccountMembership, 'accountId' | 'access'>[]
+	grants: readonly (Pick<AccountMembership, 'accountId' | 'access'> & {
+		membershipId?: AccountMembership['membershipId'] | undefined
+	})[]
 	accounts: readonly Account[]
 	categories: readonly Category[]
 	tags: readonly Tag[]

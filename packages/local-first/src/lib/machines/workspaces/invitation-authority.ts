@@ -1,3 +1,4 @@
+export { createWorkspaceAdministrationMachine } from './workspace-administration.js'
 import { matchesState, type StateValue, types, createAsyncLogic, setup } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'

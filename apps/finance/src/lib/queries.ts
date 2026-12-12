@@ -2,8 +2,11 @@ import type { RowOf } from 'jazz-tools'
 import { app } from './jazz.generated.js'
 export { app } from './jazz.generated.js'
 
-// Workspace business data excludes operational restore metadata.
-export type Organization = Omit<RowOf<typeof app.organizations>, 'restoreOperationId'>
+// Workspace business data excludes restore and bootstrap provenance.
+export type Organization = Omit<
+	RowOf<typeof app.organizations>,
+	'restoreOperationId' | 'initialMembershipId'
+>
 export type OrganizationMember = RowOf<typeof app.organizationMembers>
 export type AccountMembership = RowOf<typeof app.accountMemberships>
 export type Account = RowOf<typeof app.accounts>

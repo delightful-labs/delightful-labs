@@ -703,7 +703,11 @@ function stageRecovery(
 		const { id, ...root } = graph.workspace
 		tx.insert(
 			app.organizations,
-			{ ...root, restoreOperationId: intent.operation.operationId },
+			{
+				...root,
+				restoreOperationId: intent.operation.operationId,
+				initialMembershipId: graph.member.id
+			},
 			{ id }
 		)
 		tx.insert(

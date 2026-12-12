@@ -20,6 +20,7 @@ export type ArchiveObservation = {
 		accountId: string
 		access: 'read' | 'write'
 		sharingBundle?: AccountSharingBundle | null
+		membershipId?: string | null | undefined
 	}[]
 }
 export type ArchiveRequest = {

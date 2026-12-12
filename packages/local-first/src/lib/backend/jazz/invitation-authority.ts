@@ -1,7 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
-import type { InvitationAuthorityAdmission } from '../../contracts/workspace-invitation-authority.js'
+import type {
+	InvitationAuthorityAdmission,
+	InvitationAuthorityTransactions
+} from '../../contracts/workspace-invitation-authority.js'
 
 /** Server-only bearer-code helpers shared by native consumer bindings. */
 export const hashInvitationCode = (code: string): string =>
@@ -31,7 +34,16 @@ export function createJazzInvitationAuthority(
 		>
 	) => void
 ) {
+	const transactions = {
+		commit: (transaction) => ({ write: transaction.commit() }),
+		confirm: (write) => write.wait(),
+		rollback: (transaction) => transaction.rollback()
+	} satisfies Pick<
+		InvitationAuthorityTransactions<Transaction<'serializable'>, SerializableWriteHandle>,
+		'commit' | 'confirm' | 'rollback'
+	>
 	return {
+		...transactions,
 		async admit(request: Pick<Request, 'url' | 'method' | 'headers'>): Promise<Admission> {
 			try {
 				// Capture before awaiting verification; later host Headers changes cannot replace the caller.
@@ -48,9 +60,7 @@ export function createJazzInvitationAuthority(
 					transactions: {
 						open: () => db.beginSerializableTransaction(),
 						retainDetached: (custody) => retainDetached(accountId, custody),
-						commit: (transaction) => ({ write: transaction.commit() }),
-						confirm: (write) => write.wait(),
-						rollback: (transaction) => transaction.rollback()
+						...transactions
 					}
 				}
 			} catch (error) {

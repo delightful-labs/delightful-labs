@@ -23,7 +23,8 @@ export const workerAccountGrant = z.strictObject({
 	userId: z.uuid(),
 	access: accountGrantAccessSchema,
 	canDelete: z.boolean(),
-	sharingBundle: accountSharingBundleSchema.nullable().default(null)
+	sharingBundle: accountSharingBundleSchema.nullable().default(null),
+	membershipId: z.uuid().nullable().optional()
 })
 export const workerAccountArchiveView = z.strictObject({
 	kind: z.enum([

@@ -46,9 +46,13 @@ async function readLocal(transaction: Transaction, { draft: attempt }: Attempt) 
 /** Unconditional staging only. The shared statechart has already assessed snapshot eligibility. */
 function stage(transaction: Transaction, { draft }: Attempt) {
 	const attempt = workspaceCreationAttemptSchema.parse(draft)
-	const workspace = transaction.insert(app.organizations, attempt.workspace, {
-		id: attempt.organizationId
-	})
+	const workspace = transaction.insert(
+		app.organizations,
+		{ ...attempt.workspace, initialMembershipId: attempt.membershipId },
+		{
+			id: attempt.organizationId
+		}
+	)
 	transaction.insert(
 		app.organizationMembers,
 		{

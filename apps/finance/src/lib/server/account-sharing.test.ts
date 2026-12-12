@@ -3,19 +3,26 @@ import { createActor, toPromise } from 'xstate'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
 import { hashInvitationCode } from 'delightful-local-first/backend/jazz/invitation-authority'
 import { createFinanceAccountSharingAuthority } from './account-sharing.js'
+import { createFinanceSharingAdministration } from './account-sharing-administration.js'
+import { financeSharingAdministrationRequest } from '../validation/account-sharing.js'
+import type { z } from 'zod'
 import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 
 type Binding = ReturnType<typeof createFinanceAccountSharingAuthority>
 type Owner = ReturnType<typeof createActor<Binding['machine']>>
+type Administration = ReturnType<typeof createFinanceSharingAdministration>
+type Administrator = ReturnType<typeof createActor<Administration['machine']>>
 let server: TestJazz
 let binding: Binding
+let administration: Administration
 let ownerId: string, recipientId: string, otherId: string
 let workspaceId: string, ownerMembershipId: string, accountId: string, secondAccountId: string
 let foreignWorkspaceId: string, foreignAccountId: string, categoryId: string, transactionId: string
 let offerId: string, secondOfferId: string
 const code = 'synthetic-finance-account-offer'
 const actors = new Set<Owner>()
+const administrators = new Set<Administrator>()
 const detached: unknown[] = []
 
 function credentials(user: string | null = 'recipient') {
@@ -49,6 +56,17 @@ function status(invitationId: string, operationId: string, user = 'recipient') {
 		}
 	})
 	actors.add(actor)
+	actor.start()
+	return toPromise(actor)
+}
+function administer(
+	request: z.output<typeof financeSharingAdministrationRequest>,
+	user: string | null = 'owner'
+) {
+	const actor = createActor(administration.machine, {
+		input: { credentials: credentials(user), request }
+	})
+	administrators.add(actor)
 	actor.start()
 	return toPromise(actor)
 }
@@ -146,6 +164,9 @@ beforeEach(async () => {
 		)
 	}
 	await tx.commit().wait({ tier: 'global' })
+	administration = createFinanceSharingAdministration(server.jazz, (userId, custody) =>
+		detached.push({ userId, custody })
+	)
 	binding = createFinanceAccountSharingAuthority(server.jazz, (accountId, custody) =>
 		detached.push({ accountId, custody })
 	)
@@ -154,11 +175,16 @@ afterEach(async () => {
 	try {
 		for (const actor of actors)
 			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
+		for (const actor of administrators)
+			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
 		await Promise.all([...actors].map((actor) => toPromise(actor)))
+		await Promise.all([...administrators].map((actor) => toPromise(actor)))
 		expect(detached).toEqual([])
 	} finally {
 		for (const actor of actors) actor.stop()
 		actors.clear()
+		for (const actor of administrators) actor.stop()
+		administrators.clear()
 		detached.length = 0
 		await server?.stop()
 	}
@@ -228,6 +254,64 @@ describe('Finance binding of the shared invitation authority', () => {
 		expect(await recipient.all(app.accountShareOffers, { tier: 'remote' })).toEqual([])
 		expect(await recipient.all(app.accountShareRedemptions, { tier: 'remote' })).toEqual([])
 	})
+	it('does not reactivate an accepted grant when the same user rejoins with a new membership', async () => {
+		await redeem(secondOfferId)
+		const recipient = await client()
+		const grant = await server.jazz.db.one(
+			app.accountMemberships.where({ userId: recipientId, accountId: secondAccountId }),
+			{ tier: 'remote' }
+		)
+		if (!grant?.membershipId) throw new Error('Missing bound grant')
+		const staleTransaction = await server.jazz.db
+			.insert(app.transactions, {
+				organizationId: workspaceId,
+				accountId: secondAccountId,
+				categoryId,
+				kind: 'expense',
+				amountMinor: 125,
+				currency: 'USD',
+				bookedOn: '2026-12-12',
+				source: 'manual'
+			})
+			.wait({ tier: 'global' })
+		await recipient
+			.update(app.accounts, secondAccountId, { name: 'Before leaving' })
+			.wait({ tier: 'global' })
+		await server.jazz.db
+			.delete(app.organizationMembers, grant.membershipId)
+			.wait({ tier: 'global' })
+		await server.jazz.db
+			.insert(app.organizationMembers, {
+				organizationId: workspaceId,
+				userId: recipientId,
+				role: 'member',
+				accountAccessMode: 'selected'
+			})
+			.wait({ tier: 'global' })
+		expect(await recipient.all(app.accounts, { tier: 'remote' })).toEqual([])
+		await expect(
+			recipient.delete(app.transactions, staleTransaction.id).wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			recipient
+				.update(app.accounts, secondAccountId, { name: 'Stale settings' })
+				.wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			recipient
+				.insert(app.transactions, {
+					organizationId: workspaceId,
+					accountId: secondAccountId,
+					categoryId,
+					kind: 'expense',
+					amountMinor: 100,
+					currency: 'USD',
+					bookedOn: '2026-12-12',
+					source: 'manual'
+				})
+				.wait({ tier: 'global' })
+		).rejects.toThrow()
+	})
 	it('recovers without a code after offer deletion and never restores a removed grant', async () => {
 		const operationId = crypto.randomUUID()
 		await redeem(offerId, operationId)
@@ -294,4 +378,189 @@ describe('Finance binding of the shared invitation authority', () => {
 			).toEqual([])
 		}
 	)
+})
+
+describe('Finance binding of shared online administration', () => {
+	it('revokes only the selected account and reconciles its original operation without restoring access', async () => {
+		await redeem()
+		await redeem(secondOfferId)
+		const recipient = await client()
+		const operationId = crypto.randomUUID()
+		const request = {
+			kind: 'revokeAccount',
+			operationId,
+			workspaceId,
+			accountId,
+			subjectId: recipientId
+		} satisfies z.output<typeof financeSharingAdministrationRequest>
+		expect(await administer(request)).toMatchObject({
+			outcome: 'completed',
+			settlement: 'confirmed',
+			receipt: { outcome: 'applied' }
+		})
+		expect((await recipient.all(app.accounts, { tier: 'remote' })).map((row) => row.id)).toEqual([
+			secondAccountId
+		])
+		expect(await administer({ kind: 'status', operationId, workspaceId })).toMatchObject({
+			receipt: { outcome: 'applied' }
+		})
+		expect(await administer(request)).toMatchObject({ receipt: { outcome: 'applied' } })
+		expect(
+			await server.jazz.db.all(app.accountShareActions.where({ userId: ownerId, operationId }), {
+				tier: 'remote'
+			})
+		).toHaveLength(1)
+		expect(await administer({ ...request, accountId: secondAccountId })).toMatchObject({
+			outcome: 'denied'
+		})
+		expect(
+			await administer({ kind: 'status', operationId, workspaceId }, 'recipient')
+		).toMatchObject({ receipt: { outcome: 'unresolved' } })
+		expect(await recipient.all(app.accountShareActions, { tier: 'remote' })).toEqual([])
+	})
+	it('lets an accepted collaborator leave and recover the result after membership has ended', async () => {
+		await redeem()
+		const operationId = crypto.randomUUID()
+		expect(
+			await administer({ kind: 'leaveWorkspace', operationId, workspaceId }, 'recipient')
+		).toMatchObject({ outcome: 'completed', settlement: 'confirmed' })
+		const recipient = await client()
+		expect(await recipient.all(app.accounts, { tier: 'remote' })).toEqual([])
+		expect(await recipient.all(app.organizations, { tier: 'remote' })).toEqual([])
+		expect(
+			await administer({ kind: 'status', operationId, workspaceId }, 'recipient')
+		).toMatchObject({ receipt: { outcome: 'applied' } })
+	})
+	it('denies unsigned callers, collaborator administration and last-owner departure', async () => {
+		await redeem()
+		const revoke = {
+			kind: 'revokeAccount',
+			operationId: crypto.randomUUID(),
+			workspaceId,
+			accountId,
+			subjectId: recipientId
+		} satisfies z.output<typeof financeSharingAdministrationRequest>
+		expect(await administer(revoke, null)).toMatchObject({ outcome: 'unauthenticated' })
+		expect(await administer(revoke, 'recipient')).toMatchObject({ outcome: 'denied' })
+		expect(
+			await administer({ kind: 'leaveWorkspace', operationId: crypto.randomUUID(), workspaceId })
+		).toMatchObject({ outcome: 'denied' })
+		expect(
+			await administer({
+				kind: 'removeMember',
+				operationId: crypto.randomUUID(),
+				workspaceId,
+				subjectId: ownerId
+			})
+		).toMatchObject({ outcome: 'denied' })
+		expect(
+			(await (await client()).all(app.accounts, { tier: 'remote' })).map((row) => row.id)
+		).toEqual([accountId])
+	})
+	it('permanently invalidates pending offers when an owner is removed, independently of accepted access', async () => {
+		await redeem()
+		await server.jazz.db
+			.insert(app.organizationMembers, {
+				organizationId: workspaceId,
+				userId: otherId,
+				role: 'owner',
+				accountAccessMode: 'all'
+			})
+			.wait({ tier: 'global' })
+		expect(
+			await administer(
+				{ kind: 'removeMember', operationId: crypto.randomUUID(), workspaceId, subjectId: ownerId },
+				'other'
+			)
+		).toMatchObject({ outcome: 'completed', settlement: 'confirmed' })
+		expect(
+			(await (await client()).all(app.accounts, { tier: 'remote' })).map((row) => row.id)
+		).toEqual([accountId])
+		expect(
+			(
+				await server.jazz.db.one(app.accountShareOffers.where({ id: secondOfferId }), {
+					tier: 'remote'
+				})
+			)?.revoked
+		).toBe(true)
+		// Native deleted IDs cannot be reused. Restoring this user as an owner must not reactivate the pending offer.
+		await server.jazz.db
+			.insert(app.organizationMembers, {
+				organizationId: workspaceId,
+				userId: ownerId,
+				role: 'owner',
+				accountAccessMode: 'all'
+			})
+			.wait({ tier: 'global' })
+		expect(await redeem(secondOfferId)).toMatchObject({
+			settlement: { decision: { outcome: 'revoked' } }
+		})
+	})
+	it('prevents clients from bypassing online administration or restoring creator access', async () => {
+		await redeem()
+		const owner = await server.jazz.forReqUser(credentials('owner'))
+		const grant = await server.jazz.db.one(app.accountMemberships.where({ userId: recipientId }), {
+			tier: 'remote'
+		})
+		if (!grant) throw new Error('Missing accepted grant')
+		await expect(
+			owner.update(app.accountMemberships, grant.id, { canDelete: false }).wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			owner.delete(app.accountMemberships, grant.id).wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			owner
+				.update(app.organizationMembers, ownerMembershipId, { role: 'member' })
+				.wait({ tier: 'global' })
+		).rejects.toThrow()
+		await expect(
+			owner.delete(app.organizationMembers, ownerMembershipId).wait({ tier: 'global' })
+		).rejects.toThrow()
+		await server.jazz.db
+			.insert(app.organizationMembers, {
+				organizationId: workspaceId,
+				userId: otherId,
+				role: 'owner',
+				accountAccessMode: 'all'
+			})
+			.wait({ tier: 'global' })
+		await administer(
+			{ kind: 'removeMember', workspaceId, operationId: crypto.randomUUID(), subjectId: ownerId },
+			'other'
+		)
+		await expect(
+			owner
+				.insert(app.organizationMembers, {
+					organizationId: workspaceId,
+					userId: ownerId,
+					role: 'owner',
+					accountAccessMode: 'all'
+				})
+				.wait({ tier: 'global' })
+		).rejects.toThrow()
+		expect(await owner.all(app.accounts, { tier: 'remote' })).toEqual([])
+	})
+	it('revokes an unused offer and refuses a foreign offer scope', async () => {
+		expect(
+			await administer(
+				{
+					kind: 'revokeOffer',
+					operationId: crypto.randomUUID(),
+					workspaceId: foreignWorkspaceId,
+					invitationId: offerId
+				},
+				'other'
+			)
+		).toMatchObject({ outcome: 'denied' })
+		expect(
+			await administer({
+				kind: 'revokeOffer',
+				operationId: crypto.randomUUID(),
+				workspaceId,
+				invitationId: offerId
+			})
+		).toMatchObject({ outcome: 'completed' })
+		expect(await redeem()).toMatchObject({ settlement: { decision: { outcome: 'revoked' } } })
+	})
 })

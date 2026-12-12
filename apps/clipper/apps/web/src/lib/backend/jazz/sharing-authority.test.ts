@@ -7,6 +7,7 @@ import { createActor, toPromise } from 'xstate'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
 import {
 	clipperSharingAuthority,
+	clipperSharingAdministration,
 	clipperSharingOwner,
 	codeDigest
 } from '../../../../tests/sharing/authority.js'
@@ -26,6 +27,9 @@ let libraryId: string,
 let offerId: string, secondOfferId: string
 const code = 'synthetic-clipper-offer-secret'
 const actors = new Set<Owner>()
+const administrators = new Set<
+	ReturnType<typeof createActor<ReturnType<typeof clipperSharingAdministration>['machine']>>
+>()
 const releases = new Set<() => void>()
 const detached: unknown[] = []
 
@@ -131,11 +135,16 @@ afterEach(async () => {
 	try {
 		for (const actor of actors)
 			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
+		for (const actor of administrators)
+			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
 		await Promise.all([...actors].map((actor) => toPromise(actor)))
+		await Promise.all([...administrators].map((actor) => toPromise(actor)))
 		expect(detached).toEqual([])
 	} finally {
 		for (const actor of actors) actor.stop()
 		actors.clear()
+		for (const actor of administrators) actor.stop()
+		administrators.clear()
 		await server?.stop()
 	}
 })
@@ -418,5 +427,64 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		expect(await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })).toHaveLength(1)
 		expect(await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })).toHaveLength(1)
 		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
+	})
+})
+
+describe('Clipper binding of shared workspace administration', () => {
+	it.each(['revoke', 'leave'] satisfies ('revoke' | 'leave')[])(
+		'removes only selected document access through %s',
+		async (kind) => {
+			await toPromise(start())
+			await toPromise(start(secondOfferId))
+			const administration = clipperSharingAdministration(server.jazz, (accountId, custody) =>
+				detached.push({ accountId, custody })
+			)
+			const actor = createActor(administration.machine, {
+				input: {
+					credentials: request(kind === 'revoke' ? 'owner' : 'recipient'),
+					request: {
+						kind,
+						operationId: crypto.randomUUID(),
+						workspaceId: libraryId,
+						documentId,
+						subjectId: recipientId
+					}
+				}
+			})
+			administrators.add(actor)
+			actor.start()
+			expect(await toPromise(actor)).toMatchObject({
+				outcome: 'completed',
+				settlement: 'confirmed',
+				receipt: { removed: 1 }
+			})
+			expect(
+				(await (await client()).all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
+			).toEqual([secondDocumentId])
+		}
+	)
+	it('denies a collaborator revoking another user through the same owner', async () => {
+		await toPromise(start())
+		const administration = clipperSharingAdministration(server.jazz, (accountId, custody) =>
+			detached.push({ accountId, custody })
+		)
+		const actor = createActor(administration.machine, {
+			input: {
+				credentials: request(),
+				request: {
+					kind: 'revoke',
+					operationId: crypto.randomUUID(),
+					workspaceId: libraryId,
+					documentId,
+					subjectId: otherId
+				}
+			}
+		})
+		administrators.add(actor)
+		actor.start()
+		expect(await toPromise(actor)).toMatchObject({ outcome: 'denied', settlement: 'notStarted' })
+		expect(
+			(await (await client()).all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
+		).toEqual([documentId])
 	})
 })

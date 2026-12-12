@@ -50,6 +50,35 @@ const isOrganizationMember = (organizationId: s.Uuid) =>
 const ownsIncompleteRestore = (workspaceId: s.Uuid) =>
 	exists.restoreOperations({ workspaceId, ownerId: session.user, status: 'incomplete' })
 
+// Grants issued by sharing are bound to the accepted membership, not just a user.
+// Null references preserve pre-sharing grants without changing their stored scope.
+const boundAccountGrants = (organizationId: s.Uuid, accountId: s.Uuid) =>
+	from
+		.accountMemberships()
+		.join(from.organizationMembers('grantMember'), {
+			on: [
+				['accountMemberships.membershipId', 'grantMember.id'],
+				['accountMemberships.organizationId', 'grantMember.organizationId'],
+				['accountMemberships.userId', 'grantMember.userId']
+			]
+		})
+		.where({
+			'accountMemberships.organizationId': organizationId,
+			'accountMemberships.accountId': accountId,
+			'accountMemberships.userId': session.user
+		})
+
+const hasAccountReadGrant = (organizationId: s.Uuid, accountId: s.Uuid) =>
+	anyOf(
+		exists.accountMemberships({
+			organizationId,
+			accountId,
+			userId: session.user,
+			membershipId: null
+		}),
+		exists(boundAccountGrants(organizationId, accountId))
+	)
+
 const canReadAccountOrRestore = (organizationId: s.Uuid, accountId: s.Uuid) =>
 	anyOf(
 		anyOf(
@@ -58,10 +87,7 @@ const canReadAccountOrRestore = (organizationId: s.Uuid, accountId: s.Uuid) =>
 				hasMembershipScope(organizationId, 'member', 'all'),
 				hasMembershipScope(organizationId, 'viewer', 'all')
 			),
-			allOf(
-				isOrganizationMember(organizationId),
-				exists.accountMemberships({ organizationId, accountId, userId: session.user })
-			)
+			allOf(isOrganizationMember(organizationId), hasAccountReadGrant(organizationId, accountId))
 		),
 		ownsIncompleteRestore(organizationId)
 	)
@@ -81,7 +107,57 @@ const hasSelectedAccountScope = (organizationId: s.Uuid) =>
 	})
 
 const hasAccountWriteGrant = (organizationId: s.Uuid, accountId: s.Uuid) =>
-	exists.accountMemberships({ organizationId, accountId, userId: session.user, access: 'write' })
+	anyOf(
+		exists.accountMemberships({
+			organizationId,
+			accountId,
+			userId: session.user,
+			access: 'write',
+			membershipId: null
+		}),
+		exists(
+			boundAccountGrants(organizationId, accountId).where({
+				'accountMemberships.access': typed.text('write'),
+				'grantMember.role': typed.text('member')
+			})
+		)
+	)
+
+const hasAccountDeleteGrant = (organizationId: s.Uuid, accountId: s.Uuid) =>
+	anyOf(
+		exists.accountMemberships({
+			organizationId,
+			accountId,
+			userId: session.user,
+			canDelete: true,
+			membershipId: null
+		}),
+		exists(
+			boundAccountGrants(organizationId, accountId).where({
+				'accountMemberships.canDelete': true,
+				'grantMember.role': typed.text('member')
+			})
+		)
+	)
+
+const hasAccountSettingsGrant = (organizationId: s.Uuid, accountId: s.Uuid) =>
+	anyOf(
+		exists.accountMemberships({
+			organizationId,
+			accountId,
+			userId: session.user,
+			access: 'write',
+			sharingBundle: 'collaboratorWithSettings',
+			membershipId: null
+		}),
+		exists(
+			boundAccountGrants(organizationId, accountId).where({
+				'accountMemberships.access': typed.text('write'),
+				'accountMemberships.sharingBundle': typed.text('collaboratorWithSettings'),
+				'grantMember.role': typed.text('member')
+			})
+		)
+	)
 
 const canWriteAccount = (organizationId: s.Uuid, accountId: s.Uuid) =>
 	anyOf(
@@ -98,13 +174,7 @@ const canEditAccountSettings = (organizationId: s.Uuid, accountId: s.Uuid) =>
 		isAdmin(organizationId),
 		allOf(
 			isOrganizationMemberWithRole(organizationId, 'member'),
-			exists.accountMemberships({
-				organizationId,
-				accountId,
-				userId: session.user,
-				access: 'write',
-				sharingBundle: 'collaboratorWithSettings'
-			})
+			hasAccountSettingsGrant(organizationId, accountId)
 		)
 	)
 
@@ -438,13 +508,16 @@ const transferReferencesTransaction = (
 
 export const permissions = definePermissions({
 	...authPermissions,
+	accountShareActions: { read: false, insert: false, update: false, delete: false },
 	accountShareOffers: { read: false, insert: false, update: false, delete: false },
 	accountShareRedemptions: { read: false, insert: false, update: false, delete: false },
 	accountMemberships: {
 		read: (accountMembership) => canReadMembership(accountMembership.organizationId),
-		insert: (accountMembership) => isAdmin(accountMembership.organizationId),
-		update: (accountMembership) => isAdmin(accountMembership.organizationId),
-		delete: (accountMembership) => isAdmin(accountMembership.organizationId)
+		// Restored grant metadata is inert until publication and requires the restore owner.
+		// Live access changes are owned by authenticated, authority-confirmed administration.
+		insert: (accountMembership) => ownsIncompleteRestore(accountMembership.organizationId),
+		update: false,
+		delete: false
 	},
 	accounts: {
 		read: (account) => canReadAccountOrRestore(account.organizationId, account.id),
@@ -787,17 +860,31 @@ export const permissions = definePermissions({
 		read: (organizationMember) => canReadMembership(organizationMember.organizationId),
 		insert: (organizationMember) =>
 			allOf(
-				anyOf(
-					isAdmin(organizationMember.organizationId),
-					allOf(
-						{ userId: session.user, role: 'owner' },
-						organizationMember.organization.where(ownerIsMe)
-					)
-				),
+				{ userId: session.user, role: 'owner', accountAccessMode: 'all' },
+				// Only the initial private owner may bootstrap. Creator provenance cannot
+				// re-enter an existing workspace after accepted ownership has changed.
+				organizationMember.organization.where({
+					ownerId: session.user,
+					initialMembershipId: organizationMember.id
+				}),
 				workspacePublished(organizationMember.organizationId)
 			),
-		update: (organizationMember) => isAdmin(organizationMember.organizationId),
-		delete: (organizationMember) => canReadMembership(organizationMember.organizationId)
+		updateIf: mine,
+		updateTo: (organizationMember, old) =>
+			allOf(
+				mine,
+				{
+					organizationId: old.organizationId,
+					userId: old.userId,
+					role: old.role,
+					accountAccessMode: old.accountAccessMode
+				},
+				anyOf(
+					{ profileId: null },
+					exists.profiles({ id: organizationMember.profileId, userId: session.user })
+				)
+			),
+		delete: false
 	},
 	organizations: {
 		read: (organization) => isOrganizationMember(organization.id),
@@ -806,6 +893,7 @@ export const permissions = definePermissions({
 		updateTo: (organization, old) =>
 			allOf(
 				isAdmin(organization.id),
+				{ ownerId: old.ownerId, initialMembershipId: old.initialMembershipId },
 				anyOf(allOf({ restoreOperationId: null }, workspacePublished(organization.id)), {
 					restoreOperationId: old.restoreOperationId
 				})
@@ -1175,12 +1263,7 @@ export const permissions = definePermissions({
 					allOf(
 						isOrganizationMemberWithRole(transaction.organizationId, 'member'),
 						hasSelectedAccountScope(transaction.organizationId),
-						exists.accountMemberships({
-							organizationId: transaction.organizationId,
-							accountId: transaction.accountId,
-							userId: session.user,
-							canDelete: true
-						})
+						hasAccountDeleteGrant(transaction.organizationId, transaction.accountId)
 					)
 				),
 				{ internalTransferId: null }

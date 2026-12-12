@@ -24,6 +24,41 @@ approved Jazz synchronization limits. Native privacy, pending-offer invalidation
 ownership protection and the common Finance/Clipper lifecycle remain required.
 Public routes/UI and their end-to-end qualification belong in this same MVP PR.
 
+## Server administration ownership
+
+Invitation issuance, revocation and voluntary departure use a shared Local First
+administration composition. Its input is a validated operation/workspace identity,
+request credentials and consumer request data. It validates identity, admits the
+verified caller, then invokes the existing authority-required native transaction
+owner for coherent reads, pure policy assessment, selected staging, commit and
+confirmation. Finance supplies only its schema reads, policy and selected writes;
+Clipper can bind the same composition without another resource lifecycle.
+
+The composition states are `validating`, `admitting`, `transacting` and `done`.
+The transaction uses Local First's existing `createDomainTransaction` and native
+creation-transaction custody owner; it does not acquire/commit through a second
+administration protocol. Its shared domain child reads one coherent snapshot,
+selects one immutable policy plan, reports `PREPARED`, waits for `STAGE`, and
+applies that plan. It never recomputes the policy in the write adapter.
+
+Finance's effect-free policy chart explicitly routes evidence/intent recovery,
+workspace publication, current membership, owner-only commands, subject/account/
+offer scope and last-owner protection. Separate final states select account
+revocation, membership removal (including departure), offer revocation, already
+applied, unresolved and denied outcomes. The native stage leaf only iterates the
+selected grant/member/offer/evidence batches. Clipper's isolated actual-schema
+fixture uses the same shared admission/domain/transaction owners for its scoped
+revocation and departure, with a small pure library policy guard.
+
+Cancellation/shutdown during admission drains that admission and prevents native
+transaction acquisition; during transaction work they forward to the existing
+owner, which drains issued work or rolls back unissued staging. Output contains
+only operation identity, bounded consumer receipt and confirmed/not-started/
+rejected/unknown settlement. It never serializes credentials, native resources,
+raw errors or coherent policy records. Terminal context clears credentials,
+request and admission. Existing transaction custody retains unresolved writes;
+status reconciliation must use the original operation identity, never blind retry.
+
 ## Account-sharing plan: native Jazz
 
 This is the current sharing plan; the create-and-switch architecture/evidence

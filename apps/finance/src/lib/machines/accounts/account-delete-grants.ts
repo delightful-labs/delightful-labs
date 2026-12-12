@@ -14,10 +14,10 @@ export type DeleteGrantObservation = {
 	membership: OrganizationMember | null | undefined
 	accounts: readonly Account[]
 	members: readonly OrganizationMember[]
-	grants: readonly Pick<
+	grants: readonly (Pick<
 		AccountMembership,
 		'id' | 'organizationId' | 'userId' | 'accountId' | 'access' | 'canDelete' | 'sharingBundle'
-	>[]
+	> & { membershipId?: AccountMembership['membershipId'] | undefined })[]
 }
 
 export type GrantWrite =

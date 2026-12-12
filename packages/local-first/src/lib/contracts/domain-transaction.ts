@@ -28,16 +28,27 @@ export type TransactionDomainSpawner<
 	Receipt,
 	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>
 > = (spawn: TransactionChildSpawner, input: TransactionDomainInput<Draft, Resource>) => Child
-export type DomainTransactionLifecycle<Resource, Write> = {
-	retainDetached: RetainDetachedTransaction<Resource, Write>
-	open: () => Resource | PromiseLike<Resource>
+export type DomainTransactionLifecycle<Resource, Write, Draft = unknown> = {
+	retainDetached: (
+		custody: Parameters<RetainDetachedTransaction<Resource, Write>>[0],
+		attempt: TransactionAttempt<Draft>
+	) => void
+	open: (attempt: TransactionAttempt<Draft>) => Resource | PromiseLike<Resource>
 	commit: (resource: Resource) => Write | PromiseLike<Write>
-	persistLocal: (write: Write) => void | PromiseLike<void>
 	rollback: (resource: Resource) => boolean | PromiseLike<boolean>
 	isRejected?: (error: unknown) => boolean
 	/** Retain uncertain issued writes instead of attempting local rollback. */
 	cleanupAfterIssue?: 'retain'
-}
+} & (
+	| { persistLocal: (write: Write) => void | PromiseLike<void>; authority?: never }
+	| {
+			persistLocal?: never
+			authority: {
+				confirm: (write: Write) => void | PromiseLike<void>
+				isRejected: (error: unknown) => boolean
+			}
+	  }
+)
 
 /** Optional forwarding for domain charts with explicit interruption/drain states. */
 export type DomainTransactionOptions<Child> = {

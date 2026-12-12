@@ -17,7 +17,11 @@ export function canWriteAccount(
 	membership: OrganizationMember | null | undefined,
 	organizationId: string | null,
 	accountId: string,
-	grants: readonly { accountId: string; access: 'read' | 'write' }[]
+	grants: readonly {
+		accountId: string
+		access: 'read' | 'write'
+		membershipId?: string | null | undefined
+	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
 	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
@@ -26,7 +30,12 @@ export function canWriteAccount(
 		membership.role === ORGANIZATION_ROLE.MEMBER &&
 		(membership.accountAccessMode === ACCOUNT_ACCESS.ALL ||
 			(membership.accountAccessMode === ACCOUNT_ACCESS.SELECTED &&
-				grants.some((grant) => grant.accountId === accountId && grant.access === 'write')))
+				grants.some(
+					(grant) =>
+						grant.accountId === accountId &&
+						grant.access === 'write' &&
+						(!grant.membershipId || grant.membershipId === membership.id)
+				)))
 	)
 }
 
@@ -34,14 +43,23 @@ export function canDeleteAccount(
 	membership: OrganizationMember | null | undefined,
 	organizationId: string | null,
 	accountId: string,
-	grants: readonly { accountId: string; canDelete: boolean }[]
+	grants: readonly {
+		accountId: string
+		canDelete: boolean
+		membershipId?: string | null | undefined
+	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
 	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
 		return true
 	return (
 		membership.role === ORGANIZATION_ROLE.MEMBER &&
-		grants.some((grant) => grant.accountId === accountId && grant.canDelete)
+		grants.some(
+			(grant) =>
+				grant.accountId === accountId &&
+				grant.canDelete &&
+				(!grant.membershipId || grant.membershipId === membership.id)
+		)
 	)
 }
 
@@ -66,6 +84,7 @@ export function canEditAccountSettings(
 		accountId: string
 		access: 'read' | 'write'
 		sharingBundle?: AccountSharingBundle | null
+		membershipId?: string | null | undefined
 	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
@@ -77,7 +96,8 @@ export function canEditAccountSettings(
 			(grant) =>
 				grant.accountId === accountId &&
 				grant.access === 'write' &&
-				grant.sharingBundle === 'collaboratorWithSettings'
+				grant.sharingBundle === 'collaboratorWithSettings' &&
+				(!grant.membershipId || grant.membershipId === membership.id)
 		)
 	)
 }

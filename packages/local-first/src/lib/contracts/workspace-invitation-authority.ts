@@ -159,3 +159,43 @@ export type InvitationAuthorityCapability<
 	/** Stage the plan unconditionally; no reads, new policy decisions or separate commits. */
 	stage: (transaction: Transaction, plan: InvitationAuthorityPlan<Role, Policy>) => Leaf<void>
 }>
+
+/** One online access-administration command. Consumer schemas own its domain payload. */
+export type WorkspaceAdministrationIdentity = Readonly<{ operationId: string; workspaceId: string }>
+export type WorkspaceAdministrationResult<Receipt> = WorkspaceAdministrationIdentity &
+	(
+		| Readonly<{ outcome: 'completed'; settlement: 'confirmed'; receipt: Receipt }>
+		| Readonly<{
+				outcome: 'denied' | 'invalidRequest' | 'unauthenticated' | 'unavailable'
+				settlement: 'notStarted'
+		  }>
+		| Readonly<{
+				outcome: 'failed' | 'cancelled' | 'closed'
+				settlement: 'notStarted' | 'confirmed' | 'rejected' | 'unknown'
+		  }>
+	)
+/** Consumer leaves bind schema and policy; the existing transaction owner retains all native custody. */
+export type WorkspaceAdministrationAssessment<Plan> =
+	| Readonly<{ outcome: 'eligible'; plan: Plan }>
+	| Readonly<{ outcome: 'blocked'; reason: string }>
+export type WorkspaceAdministrationCapability<
+	Credentials,
+	Request extends WorkspaceAdministrationIdentity,
+	Transaction,
+	Records,
+	Receipt,
+	Write,
+	Plan = Records
+> = Pick<InvitationAuthorityTransactions<Transaction, Write>, 'commit' | 'confirm' | 'rollback'> &
+	Readonly<{
+		admit: (credentials: Credentials) => Leaf<InvitationAuthorityAdmission<Transaction, Write>>
+		read: (transaction: Transaction, request: Request, accountId: string) => Leaf<Records>
+		assess: (
+			records: Records,
+			request: Request,
+			accountId: string
+		) => WorkspaceAdministrationAssessment<Plan>
+		/** Apply only the plan selected by the policy statechart; no policy, reads or commit here. */
+		stage: (transaction: Transaction, plan: Plan) => Leaf<Receipt>
+		isRejected: (error: unknown) => boolean
+	}>
