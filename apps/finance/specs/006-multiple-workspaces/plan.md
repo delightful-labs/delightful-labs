@@ -61,6 +61,34 @@ and `status.copied_subject`. Finance owns `sharing.permissions` and
 `sharing.allow_settings`. Their wording is pending the owner's explicit copy
 review; do not add these entries or generated output before approval.
 
+## Client request ownership
+
+Generalize the existing finite invitation-redemption operation in Local First;
+keep its public invitation adapter and command protocol. The shared owner admits
+a captured request using pure identity/shape/readiness projections, then invokes
+one selected authenticated request. Its states remain validating, assessing,
+issued request/control, and bounded terminal outcomes. Cancellation, identity or
+scope invalidation, and shutdown before issue prevent the request. After issue
+they retain the invocation until it settles, with shutdown taking precedence.
+Exceptions after issue mean unknown settlement, never automatic retry. Terminal
+context clears request and capability while retaining only safe identity and the
+selected confirmation/unknown result. Consumer-bound response parsing enforces
+operation identity before a confirmation can be exposed. A shared bounded HTTP
+exchange supplies same-origin cookie credentials, disables caching/redirects,
+checks the response media type and drains its native body. The current local
+account ID travels as a correlation header: native Jazz request attribution must
+verify the same account, and a mismatch refuses admission before acquisition.
+The header never grants authority or replaces native authentication.
+
+The app's existing identity owner will own the sharing interaction and this
+finite child; there is no new SDK session or component-owned write root. Review,
+issuance, acceptance, removal, departure and authenticated status can use the same
+finite lifetime, with Finance request/reply schemas and Clipper fixture bindings.
+Private bearer input/output uses opaque transient custody at the worker boundary;
+public app views and general route observations exclude it. DOM/clipboard effects
+remain Window capabilities. Normal local Finance readiness does not depend on
+this optional online administration workflow.
+
 ## Server administration ownership
 
 Invitation issuance, revocation and voluntary departure use a shared Local First

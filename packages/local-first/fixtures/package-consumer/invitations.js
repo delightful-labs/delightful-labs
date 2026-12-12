@@ -40,7 +40,7 @@ try {
 	)
 		throw new Error('Packaged redemption lost authority confirmation or correlation')
 	const context = actor.getSnapshot().context
-	if (context.request !== undefined || context.capability !== undefined)
+	if (context.input !== undefined)
 		throw new Error('Packaged redemption retained transient resources')
 } finally {
 	actor.stop()

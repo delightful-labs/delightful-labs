@@ -32,7 +32,7 @@ Local success means local durability; server-policy assertions require authorita
 ## Sharing qualification target
 
 Current beta.9 implementation qualification (local, December 12): the Finance
-suite passes 1,968 cases, Local First passes 1,437, and Clipper passes 1,010 plus
+suite passes 1,968 cases, Local First passes 1,447, and Clipper passes 1,010 plus
 40 component cases. Finance/Local First/DUI source checks, Finance browser-test
 types, Clipper web/extension checks, native Jazz generation, shared package/
 consumer checks and guidance checks pass. DUI's three focused manager browser

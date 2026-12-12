@@ -71,6 +71,20 @@ async function admitted() {
 }
 
 describe('Jazz invitation authority boundary', () => {
+	it('refuses a different verified cookie identity than the client scope claim', async () => {
+		const f = adapter()
+		const call = request()
+		call.headers.set('x-delightful-account-id', 'different-local-account')
+		expect(await f.authority.admit(call)).toEqual({ outcome: 'unauthenticated' })
+		expect(f.verify).toHaveBeenCalledOnce()
+	})
+	it('accepts the expected scope only after native caller verification', async () => {
+		const f = adapter()
+		const call = request()
+		call.headers.set('x-delightful-account-id', accountId)
+		expect(await f.authority.admit(call)).toMatchObject({ outcome: 'admitted', accountId })
+		expect(f.verify).toHaveBeenCalledOnce()
+	})
 	it('transfers unknown native custody before returning a transport-safe reply', async () => {
 		const transaction = { nativeOnly: 'private transaction' },
 			write = { nativeOnly: 'private write' }

@@ -1,4 +1,5 @@
 import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
+import { readAuthorityJson } from './authority-json.js'
 import type { OwnedOperationSpawner } from '../../contracts/owned-operation.js'
 import { createOwnedOperation } from '../lifecycle/owned-operation.js'
 
@@ -27,40 +28,6 @@ function required<T>(value: T | undefined): T {
 	return value
 }
 
-/** A bounded native body read. No authentication, policy or application work lives here. */
-async function readBody(request: Request): Promise<unknown> {
-	const reader = request.body?.getReader()
-	if (!reader) throw new Error('Missing request body')
-	const chunks: Uint8Array[] = []
-	let size = 0
-	const cancel = () => {
-		void reader.cancel().catch(() => {})
-	}
-	request.signal.addEventListener('abort', cancel, { once: true })
-	try {
-		request.signal.throwIfAborted()
-		for (;;) {
-			const result = await reader.read()
-			request.signal.throwIfAborted()
-			if (result.done) break
-			size += result.value.length
-			if (size > 16_384) throw new Error('Request body too large')
-			chunks.push(result.value)
-		}
-		const body = new Uint8Array(size)
-		let offset = 0
-		for (const chunk of chunks) {
-			body.set(chunk, offset)
-			offset += chunk.length
-		}
-		return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body))
-	} finally {
-		request.signal.removeEventListener('abort', cancel)
-		await reader.cancel().catch(() => {})
-		reader.releaseLock()
-	}
-}
-
 /** Same HTTP lifecycle for every consumer; native transaction lifetime stays with its authority child. */
 export function createAuthorityRequestMachine<RequestValue, Output>(
 	configuration: AuthorityHttpConfiguration<RequestValue, Output>
@@ -74,7 +41,9 @@ export function createAuthorityRequestMachine<RequestValue, Output>(
 		Output,
 		Shutdown
 	>()
-	const read = createAsyncLogic({ run: ({ input }: { input: Request }) => readBody(input) })
+	const read = createAsyncLogic({
+		run: ({ input }: { input: Request }) => readAuthorityJson(input.body, input.signal)
+	})
 	const parse = createAsyncLogic({
 		run: async ({ input }: { input: unknown }) => configuration.parse(input)
 	})

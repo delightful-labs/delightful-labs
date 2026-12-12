@@ -1,0 +1,143 @@
+import { createServer, type ServerResponse } from 'node:http'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createActor, toPromise } from 'xstate'
+import { createAuthorityClientOperation, requestAuthority } from './authority-client.js'
+
+type Reply = { operationId: string; outcome: 'applied' }
+const reply = { operationId: 'original-operation', outcome: 'applied' } satisfies Reply
+const received: { accountId: string | undefined; body: string }[] = []
+let origin: string
+let held: ReturnType<typeof Promise.withResolvers<ServerResponse>>
+const server = createServer(async (request, response) => {
+	let body = ''
+	for await (const chunk of request) body += chunk
+	const accountId = request.headers['x-delightful-account-id']
+	received.push({ accountId: typeof accountId === 'string' ? accountId : undefined, body })
+	if (request.url === '/hold') {
+		held.resolve(response)
+		return
+	}
+	if (request.url === '/disconnect') {
+		response.destroy()
+		return
+	}
+	if (request.url === '/failure') response.statusCode = 500
+	response.setHeader('Content-Type', request.url === '/html' ? 'text/html' : 'application/json')
+	if (request.url === '/oversized')
+		response.end(JSON.stringify({ operationId: 'x'.repeat(20_000) }))
+	else if (request.url === '/malformed') response.end(Uint8Array.from([0xff, 0xfe]))
+	else if (request.url === '/mismatched')
+		response.end(JSON.stringify({ ...reply, operationId: 'other-operation' }))
+	else response.end(JSON.stringify(reply))
+})
+beforeAll(async () => {
+	await new Promise<void>((resolve, reject) => {
+		server.once('error', reject)
+		server.listen(0, '127.0.0.1', resolve)
+	})
+	const address = server.address()
+	if (!address || typeof address === 'string') throw new Error('Missing disposable HTTP endpoint')
+	origin = `http://127.0.0.1:${address.port}`
+})
+afterAll(async () => {
+	server.closeAllConnections()
+	await new Promise<void>((resolve, reject) =>
+		server.close((error) => (error ? reject(error) : resolve()))
+	)
+})
+function parse(body: unknown): Reply | undefined {
+	if (typeof body !== 'object' || body === null || !('operationId' in body) || !('outcome' in body))
+		return
+	return body.operationId === reply.operationId && body.outcome === reply.outcome
+		? { ...reply }
+		: undefined
+}
+function send(path: string) {
+	return requestAuthority(
+		{
+			endpoint: origin + path,
+			accountId: 'expected-account',
+			body: { operationId: reply.operationId }
+		},
+		parse
+	)
+}
+
+describe('shared authority client exchange', () => {
+	it('sends the current account correlation and exact intent using a native HTTP request', async () => {
+		expect(await send('/success')).toEqual(reply)
+		expect(received.at(-1)).toEqual({
+			accountId: 'expected-account',
+			body: JSON.stringify({ operationId: reply.operationId })
+		})
+	})
+	it.each(['/html', '/oversized', '/malformed', '/mismatched', '/failure'])(
+		'refuses an unconfirmed %s reply',
+		async (path) => {
+			await expect(send(path)).rejects.toThrow()
+		}
+	)
+	type Request = { operationId: string; workspaceId: string; path: string }
+	type Identity = Pick<Request, 'operationId' | 'workspaceId'>
+	type Capability = {
+		assess: () => { kind: 'ready' }
+		execute: (request: Request) => Promise<Reply>
+	}
+	const machine = createAuthorityClientOperation<Identity, Request, Reply, Capability>({
+		capture: (request) => ({ ...request }),
+		identity: ({ operationId, workspaceId }) => ({ operationId, workspaceId }),
+		valid: (request) => request.operationId.length > 0,
+		execute: (capability, request) => capability.execute(request)
+	})
+	function actorFor(path: string) {
+		return createActor(machine, {
+			input: {
+				request: { operationId: reply.operationId, workspaceId: 'workspace', path },
+				capability: { assess: () => ({ kind: 'ready' }), execute: (request) => send(request.path) }
+			}
+		})
+	}
+	it('drains an issued workspace command during shutdown before clearing resources', async () => {
+		held = Promise.withResolvers<ServerResponse>()
+		const actor = actorFor('/hold')
+		try {
+			actor.start()
+			const response = await held.promise
+			actor.send({ type: 'SHUTDOWN' })
+			actor.send({ type: 'CANCEL' })
+			expect(actor.getSnapshot().status).toBe('active')
+			response.setHeader('Content-Type', 'application/json')
+			response.end(JSON.stringify(reply))
+			const result = await toPromise(actor)
+			expect(result).toEqual({
+				identity: { operationId: reply.operationId, workspaceId: 'workspace' },
+				result: { outcome: 'closed', settlement: { kind: 'confirmed', decision: reply } }
+			})
+			expect(actor.getSnapshot().context.resources).toEqual({
+				request: undefined,
+				capability: undefined
+			})
+		} finally {
+			actor.stop()
+		}
+	})
+	it('keeps the original operation unknown after disconnect without replaying it', async () => {
+		const before = received.length
+		const actor = actorFor('/disconnect')
+		try {
+			actor.start()
+			const result = await toPromise(actor)
+			expect(result).toEqual({
+				identity: { operationId: reply.operationId, workspaceId: 'workspace' },
+				result: { outcome: 'failed', settlement: { kind: 'unknown' } }
+			})
+			expect(received.length - before).toBe(1)
+			expect(actor.getSnapshot().context.resources).toEqual({
+				request: undefined,
+				capability: undefined
+			})
+		} finally {
+			actor.stop()
+		}
+	})
+})

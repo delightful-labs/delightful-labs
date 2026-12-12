@@ -102,6 +102,10 @@ export function createJazzInvitationAuthority(
 				const db = await client.withAttribution(captured)
 				const accountId = db.getAuthState().session?.user
 				if (!accountId) return { outcome: 'unauthenticated' }
+				// A client scope claim can refuse a stale cookie binding; it never supplies authority.
+				const expectedAccountId = captured.headers.get('x-delightful-account-id')
+				if (expectedAccountId !== null && expectedAccountId !== accountId)
+					return { outcome: 'unauthenticated' }
 				return {
 					outcome: 'admitted',
 					accountId,

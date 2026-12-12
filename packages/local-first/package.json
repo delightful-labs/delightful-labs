@@ -476,6 +476,10 @@
 			"types": "./dist/machines/lifecycle/browser-worker-job.d.ts",
 			"default": "./dist/machines/lifecycle/browser-worker-job.js"
 		},
+		"./workspace/invitations/client": {
+			"types": "./dist/machines/workspaces/authority-client.d.ts",
+			"default": "./dist/machines/workspaces/authority-client.js"
+		},
 		"./workspace/invitations/http": {
 			"types": "./dist/machines/workspaces/authority-request.d.ts",
 			"default": "./dist/machines/workspaces/authority-request.js"
