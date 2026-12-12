@@ -1,0 +1,4 @@
+{
+	"extends": "../../tsconfig.json",
+	"include": ["tests/epub-convergence/**/*.ts", "vitest.epub.config.ts"]
+}

@@ -2,7 +2,7 @@
 // this separate from CI selection: test-only changes still need their checks.
 const roots = [
 	'apps/clipper/apps/web/', 'apps/clipper/apps/extension/', 'apps/clipper/',
-	'apps/website/', 'apps/finance/', 'packages/local-first/', 'packages/ui/',
+	'apps/website/', 'apps/finance/', 'packages/local-first/', 'packages/ui/', 'packages/epub/',
 ]
 
 // These run only in CI/the pre-install deployment gate, not in app builds.
@@ -25,6 +25,7 @@ export function verificationOnlyPath(path, project) {
 	if (local.startsWith('static/')) return false
 	if (root && (local.startsWith('tests/') || local.startsWith('__tests__/'))) return true
 	if (root === 'packages/local-first/' && local.startsWith('fixtures/')) return true
+	if (root === 'packages/epub/' && local.startsWith('fixtures/')) return true
 	if (root === 'apps/finance/' && local.startsWith('tooling/worker-state-tests/')) return true
 	if ((root || path.startsWith('scripts/')) && /\.(?:test|spec|test-support)\.[cm]?[jt]sx?$/u.test(local)) return true
 	// UI Storybook is itself hosted: its inputs are deployable for UI, but do
@@ -39,4 +40,5 @@ export function verificationOnlyPath(path, project) {
 	// by the production compiler, packaging, or service worker builds.
 	return root === 'apps/finance/' && /^(?:vite\.(?:e2e|worker-proof)\.config\.ts|tsconfig\.worker-(?:host|proof)\.json|\.full-e2e(?:-retry)?\.config\.ts)$/u.test(local)
 		|| root === 'packages/local-first/' && /^tsconfig\.(?:xstate|sign-out)-tests\.json$/u.test(local)
+		|| root === 'apps/clipper/apps/web/' && /^tsconfig\.epub-(?:proof|storage)\.json$/u.test(local)
 }

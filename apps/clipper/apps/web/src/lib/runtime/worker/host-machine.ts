@@ -108,6 +108,7 @@ type Event =
 			type: 'ATTACH_BOUND'
 			scope: string
 			documentId: string
+			book?: import('../../epub/reader-contracts.js').BookAttachmentIdentity
 			sources: string[]
 			surface?: ReaderSurface
 			port?: MessagePort
@@ -228,7 +229,12 @@ export const workerHostMachine = setup({
 			event.type === 'ATTACH_BOUND' &&
 			event.scope === context.scope &&
 			context.facts?.active === true &&
-			context.facts.documentId === event.documentId,
+			context.facts.documentId === event.documentId &&
+			(event.book
+				? event.book.requestId === context.facts.book?.requestId &&
+					event.book.generation === context.facts.book.generation &&
+					event.book.chapterId === context.facts.book.chapterId
+				: context.facts.book === undefined),
 		currentLibrary: ({ context, event }: { context: Context; event: Event }) =>
 			'scope' in event &&
 			event.scope === context.scope &&
@@ -550,6 +556,7 @@ export const workerHostMachine = setup({
 											? workspaceLibraryCommands(context.activeBinding.commands)
 											: undefined,
 									documentId: event.documentId,
+									...(event.book ? { book: event.book } : {}),
 									sources: event.sources,
 									deadlineMs: context.input.closePolicy?.surfaceMs ?? REALM_CLOSE_POLICY.surfaceMs,
 									onBlocked: () =>

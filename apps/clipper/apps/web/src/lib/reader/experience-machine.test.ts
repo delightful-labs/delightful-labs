@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor, SimulatedClock } from 'xstate'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { readerExperienceMachine, selectReaderExperience } from '../machines/reader/experience.js'
-import type { ReaderChange, ReadingPosition, ReadingMeasurement } from './schema.js'
+import type { ReaderChange, ArticleReadingPosition, ReadingMeasurement } from './schema.js'
 import { defaultPreferences } from './preferences.js'
 import type { SyncReceipt } from '../contracts/storage.js'
 import type { ReaderCapability } from '../contracts/reader.js'
@@ -14,7 +14,7 @@ import {
 } from './viewport.test-support.js'
 beforeEach(installViewportDOM)
 const documentId = crypto.randomUUID()
-const position = (offset = 10): ReadingPosition => ({
+const position = (offset = 10): ArticleReadingPosition => ({
 	version: 1,
 	offset,
 	quote: 'read',
@@ -23,13 +23,13 @@ const position = (offset = 10): ReadingPosition => ({
 	progress: offset / 100,
 	interactedAt: new Date()
 })
-function measurement(position: ReadingPosition): ReadingMeasurement {
+function measurement(position: ArticleReadingPosition): ReadingMeasurement {
 	const { progress, ...locator } = position
 	return { ...locator, extent: 100, atEnd: progress === 1 }
 }
 function serveViewportPeer(
 	port: MessagePort,
-	command: (type: string, settle: (position: ReadingPosition) => void) => void
+	command: (type: string, settle: (position: ArticleReadingPosition) => void) => void
 ) {
 	let surfaceId: string
 	port.onmessage = ({ data }) => {
@@ -382,7 +382,7 @@ it('restores once, ignores late remote positions, preserves the current anchor o
 		dom = viewportDOM()
 	const first = dom.position(10),
 		remote = dom.position(70)
-	const row = (value: ReadingPosition) => {
+	const row = (value: ArticleReadingPosition) => {
 		const { progress, ...resumePosition } = value
 		return { id: documentId, readingProgress: progress, resumePosition }
 	}
@@ -828,4 +828,98 @@ it('accepts lower saved progress from native observations without a sticky maxim
 	expect(selectReaderExperience(actor.getSnapshot()).progress[documentId]).toBe(0.2)
 	actor.send({ type: 'SHUTDOWN' })
 	await toPromise(actor)
+})
+
+it('qualifies a late final book measurement with the retiring chapter and drains its paired write before release', async () => {
+	const persisted = Promise.withResolvers<void>(),
+		detached = Promise.withResolvers<void>()
+	const f = fixture(() => persisted.promise),
+		a = new MessageChannel(),
+		b = new MessageChannel()
+	const released = vi.fn(),
+		opened = vi.fn()
+	const book = {
+		chapter: {
+			id: crypto.randomUUID(),
+			path: 'OPS/first.xhtml',
+			index: 1,
+			linear: true,
+			preparationVersion: 'structural-1',
+			textHash: '1'.repeat(64),
+			extent: 100
+		},
+		text: 'x'.repeat(10) + 'read' + 'y'.repeat(86),
+		preceding: 100,
+		total: 200,
+		resume: undefined,
+		preserveInitialScroll: false
+	} satisfies import('../epub/position.js').BookReadingContext
+	const next = {
+		...book,
+		chapter: { ...book.chapter, id: crypto.randomUUID(), path: 'OPS/next.xhtml' },
+		preceding: 0
+	}
+	const fullscreen = {
+		supported: () => false,
+		active: () => false,
+		enter: async () => {},
+		exit: async () => {},
+		observe: () => () => {}
+	}
+	serveViewportPeer(a.port1, (type, settle) => {
+		if (type === 'VIEWPORT_OPEN') opened('first')
+		if (type === 'DETACH') void detached.promise.then(() => settle(position(10)))
+	})
+	serveViewportPeer(b.port1, (type, settle) => {
+		if (type === 'VIEWPORT_OPEN') opened('next')
+		if (type === 'DETACH') settle(position(10))
+	})
+	try {
+		f.actor.send({
+			type: 'ATTACH_SURFACE',
+			documentId,
+			sources: [],
+			book,
+			surface: {
+				viewport: { port: a.port2 },
+				fullscreen,
+				lifecycle: { accepted: vi.fn(), released }
+			}
+		})
+		await vi.waitFor(() => expect(opened).toHaveBeenCalledWith('first'))
+		f.actor.send({
+			type: 'ATTACH_SURFACE',
+			documentId,
+			sources: [],
+			book: next,
+			surface: { viewport: { port: b.port2 }, fullscreen }
+		})
+		detached.resolve()
+		await vi.waitFor(() => expect(opened).toHaveBeenCalledWith('next'))
+		await vi.waitFor(() =>
+			expect(f.writes).toContainEqual({
+				documentId,
+				field: 'position',
+				value: expect.objectContaining({
+					version: 2,
+					chapterId: book.chapter.id,
+					path: book.chapter.path,
+					progress: 0.55
+				})
+			})
+		)
+		expect(released).not.toHaveBeenCalled()
+		persisted.resolve()
+		await vi.waitFor(() => expect(released).toHaveBeenCalledOnce())
+		f.actor.send({ type: 'SHUTDOWN' })
+		await waitFor(f.actor, (snapshot) => snapshot.status === 'done', { timeout: 1000 })
+	} finally {
+		detached.resolve()
+		persisted.resolve()
+		f.actor.stop()
+		a.port1.close()
+		a.port2.close()
+		b.port1.close()
+		b.port2.close()
+	}
 })

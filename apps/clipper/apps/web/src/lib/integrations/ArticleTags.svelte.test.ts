@@ -5,6 +5,7 @@ import type { LibraryClient } from '../runtime/worker/client.js'
 import type { LibraryRender } from '../runtime/worker/views.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 import { selectLibraryView } from '../machines/capture/library.js'
+import { selectBookReaderView } from '../epub/reader-machine.js'
 import { tagKey } from '../capture/tags.js'
 
 const cleanups: (() => Promise<void>)[] = []
@@ -50,6 +51,8 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 		tags: options.selected ? [{ key: tagKey(options.selected), name: options.selected }] : []
 	}
 	let view: LibraryRender = {
+		bookReader: selectBookReaderView(undefined),
+		bookRevision: '',
 		scope: crypto.randomUUID(),
 		accountScope: crypto.randomUUID(),
 		rows: [row],

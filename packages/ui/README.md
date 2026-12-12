@@ -248,6 +248,25 @@ Values stay as date-only strings; the library performs no Date or timezone conve
 
 A custom square image picker with a plus icon and cropped preview. The visible `label` is associated with the native file input. A persistent button below the square displays `uploadLabel` (default `Upload`) to choose an image and `removeLabel` (default `Remove`) after selection. Supply these props to customize or translate each label. The control keeps the same size in both states. Click the square to choose or replace an image. Supports a bindable `File | null`, native form submission, required validation, disabled state, and form reset. Customize the tile size with `--dui-avatar-size` (default `8rem`). Selecting a file does not upload it to a server.
 
+## InputFile
+
+```svelte
+<InputFile
+	label="Import book"
+	name="book"
+	accept=".epub,application/epub+zip"
+	bind:value
+/>
+```
+
+Choose one local file using a labeled native input. The optional bindable value
+is a `File` or `null`; parent updates synchronize the native selection, and native
+form reset clears it. Native attributes and callbacks pass through, including
+`name`, `id`, `accept`, `required`, `disabled` and accessibility attributes.
+Supply a localized label. The browser supplies the file-selector button wording.
+The caller owns validation and any import/upload operation; `accept` is a picker
+hint. This primitive creates no preview or object URL.
+
 ## InputImage
 
 ```svelte

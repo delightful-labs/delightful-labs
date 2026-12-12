@@ -10,6 +10,7 @@ import { readCaptureResponse } from '../../machines/capture/article-worker-io.js
 import { machineDiagnostics } from '../../diagnostics/inspect.js'
 import { debugEnabled } from '../../diagnostics/logger.js'
 import type { LibraryRecords } from './records.js'
+import { createEpubImportMachine } from '../../epub/import-machine.js'
 /** Binding only. The library owns saving, worker lifetime and SDK leaf resources. */
 export function createLibraryCapability(
 	records: LibraryRecords,
@@ -21,6 +22,17 @@ export function createLibraryCapability(
 	) => Promise<Response>,
 	cacheNamespace: string
 ): LibraryCapability {
+	const epubImport = createEpubImportMachine({
+		libraryId: records.articles.libraryId,
+		isCurrent: records.isCurrent,
+		lookup: records.epubs.lookup,
+		spawnStorage: (spawn, input) => spawn(records.epubs.stage, { input }),
+		spawnRestore: (spawn, input) => spawn(records.articles.organization.machine, { input }),
+		openParser: () =>
+			new Worker(new URL('../../runtime/worker/epub-parser-worker.ts', import.meta.url), {
+				type: 'module'
+			})
+	})
 	const workerMachine = createArticleWorkerHostMachine({
 		libraryId: records.articles.libraryId,
 		isCurrent: records.isCurrent,
@@ -36,6 +48,8 @@ export function createLibraryCapability(
 		failure: (spawn, input) => spawn(records.articles.failure, { input })
 	})
 	return {
+		bookReader: records.bookReader,
+		spawnEpubImport: (spawn, input) => spawn(epubImport, { input }),
 		reader: records.reader.capability,
 		publicationCleanup: records.publicationCleanup,
 		annotations: {

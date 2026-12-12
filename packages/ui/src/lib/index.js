@@ -40,6 +40,7 @@ import AvatarImageTile from './Components/Inputs/AvatarImageTile.svelte'
 import InputImages from './Components/Inputs/InputImages.svelte'
 import InputAvatar from './Components/Inputs/InputAvatar.svelte'
 import InputImage from './Components/Inputs/InputImage.svelte'
+import InputFile from './Components/Inputs/InputFile.svelte'
 import InputDate from './Components/Inputs/InputDate.svelte'
 import TagInput from './Components/Inputs/TagInput.svelte'
 
@@ -65,6 +66,7 @@ export {
 	InputCurrency,
 	InputDate,
 	InputImage,
+	InputFile,
 	InputAvatar,
 	InputImages,
 	AvatarImageTile,

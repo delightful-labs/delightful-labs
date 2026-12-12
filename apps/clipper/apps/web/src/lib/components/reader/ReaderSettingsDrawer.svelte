@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Drawer } from 'delightful-ui'
+	import type { Snippet } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	import type { ReaderHeading } from '../../reader/structure.js'
@@ -12,6 +13,7 @@
 		sourceUrl,
 		preferences,
 		progress,
+		contents,
 		focused,
 		enabled,
 		headings,
@@ -24,7 +26,8 @@
 		open?: boolean
 		sourceUrl: string | undefined
 		preferences: ReaderPreferences
-		progress: number
+		progress?: number | undefined
+		contents?: Snippet<[() => void]> | undefined
 		focused: boolean
 		enabled: boolean
 		headings: ReaderHeading[]
@@ -70,6 +73,7 @@
 		{sourceUrl}
 		{preferences}
 		{progress}
+		{contents}
 		{enabled}
 		{headings}
 		onchange={(change) => {

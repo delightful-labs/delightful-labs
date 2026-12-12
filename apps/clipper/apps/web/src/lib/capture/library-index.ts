@@ -22,6 +22,7 @@ function sameTags(a: Tag[] | undefined, b: Tag[] | undefined) {
 function sameMetadata(a: LibraryMetadata, b: LibraryMetadata) {
 	return (
 		a.id === b.id &&
+		a.contentKind === b.contentKind &&
 		a.title === b.title &&
 		a.url === b.url &&
 		a.excerpt === b.excerpt &&

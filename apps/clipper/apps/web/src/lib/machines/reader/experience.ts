@@ -26,13 +26,14 @@ import { syncOwnerMachine } from '../storage/sync-owner.js'
 import type { SyncReport } from '../../contracts/storage.js'
 import { t } from '../../localization/index.js'
 import { stateFeedback } from '../../contracts/feedback.js'
+import { positionFromBookMeasurement, type BookReadingContext } from '../../epub/position.js'
 
 type Input = {
 	capability: ReaderCapability | undefined
 	viewportReplyTimeoutMs?: number
 	now?: () => number
 }
-type Attachment = { documentId: string; surface: ReaderSurface }
+type Attachment = { documentId: string; surface: ReaderSurface; book?: BookReadingContext }
 type OwnedAttachment = Attachment & { id: string }
 export type ReaderExperienceEvent =
 	| { type: 'MEASURE'; position: ReadingMeasurement; surfaceId: string }
@@ -126,6 +127,19 @@ function retireAttachments(context: Context) {
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Reading resource unavailable')
 	return value
+}
+function measuredPosition(attachment: OwnedAttachment, measurement: ReadingMeasurement) {
+	return attachment.book
+		? positionFromBookMeasurement(attachment.book, measurement)
+		: positionFromMeasurement(measurement)
+}
+function viewportResume(context: Context) {
+	const attachment = required(context.attachment)
+	if (attachment.book) return attachment.book.resume
+	const position = projectReaderState(context.preferences, context.documents).positions[
+		attachment.documentId
+	]
+	return position?.version === 1 ? position : undefined
 }
 function replaceDesired(queue: ReaderChange[], change: ReaderChange) {
 	return [...queue.filter((item) => readerChangeKey(item) !== readerChangeKey(change)), change]
@@ -716,7 +730,11 @@ export const readerExperienceMachine = model.createMachine({
 								reenter: true,
 								context: {
 									...retireAttachments(context),
-									pendingAttachment: { surface: event.surface, documentId: event.documentId }
+									pendingAttachment: {
+										surface: event.surface,
+										documentId: event.documentId,
+										...(event.book ? { book: event.book } : {})
+									}
 								}
 							}
 						}
@@ -764,7 +782,8 @@ export const readerExperienceMachine = model.createMachine({
 										context: {
 											pendingAttachment: {
 												surface: event.surface,
-												documentId: event.documentId
+												documentId: event.documentId,
+												...(event.book ? { book: event.book } : {})
 											}
 										}
 									}
@@ -849,13 +868,21 @@ export const readerExperienceMachine = model.createMachine({
 									surfaceId: required(context.attachment).id,
 									replyTimeoutMs: context.viewportReplyTimeoutMs ?? READER_REPLY_TIMEOUT_MS,
 									now: context.now ?? monotonicNow,
-									position: projectReaderState(context.preferences, context.documents).positions[
-										required(context.attachment).documentId
-									]
+									position: viewportResume(context),
+									...(context.attachment?.book
+										? {
+												textMode: 'prepared',
+												preserveInitialScroll: context.attachment.book.preserveInitialScroll
+											}
+										: {})
 								}),
 								onError: { target: '.unavailable' },
 								onDone: (args) => {
 									const { event } = args
+									const measured = readingMeasurementSchema.safeParse(event.output.position)
+									const position = measured.success
+										? measuredPosition(required(args.context.attachment), measured.data)
+										: undefined
 									if (event.output.outcome !== 'closed')
 										return {
 											target: args.guards.closing(args) ? 'detached' : 'failed',
@@ -866,18 +893,17 @@ export const readerExperienceMachine = model.createMachine({
 										args.context.documents.some(
 											(document) => document.id === args.context.attachment?.documentId
 										) &&
-										readingMeasurementSchema.safeParse(event.output.position).success &&
+										position &&
 										!matchesState({ active: { writer: 'uncertain' } }, args.value)
 									) {
 										return {
 											target: 'detached',
-											context: (({ context, event }) => {
+											context: (({ context }) => {
 												const documentId = required(context.attachment).documentId
-												const position = positionFromMeasurement(required(event.output.position))
 												const change: ReaderChange = {
 													documentId,
 													field: 'position',
-													value: position
+													value: required(position)
 												}
 												return {
 													queue: replaceDesired(context.queue, change),
@@ -924,7 +950,11 @@ export const readerExperienceMachine = model.createMachine({
 									return {
 										target: args.guards.viewportUnavailable(args) ? '.unavailable' : '.closing',
 										context: {
-											pendingAttachment: { surface: event.surface, documentId: event.documentId },
+											pendingAttachment: {
+												surface: event.surface,
+												documentId: event.documentId,
+												...(event.book ? { book: event.book } : {})
+											},
 											retiringSurfaces: context.pendingAttachment
 												? [...context.retiringSurfaces, context.pendingAttachment.surface]
 												: context.retiringSurfaces
@@ -965,7 +995,11 @@ export const readerExperienceMachine = model.createMachine({
 											)
 												return
 											const documentId = required(args.context.attachment).documentId
-											const position = positionFromMeasurement(event.position)
+											const position = measuredPosition(
+												required(args.context.attachment),
+												event.position
+											)
+											if (!position) return
 											enq.raise({
 												type: 'CHANGE',
 												change: {

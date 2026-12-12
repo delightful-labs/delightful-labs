@@ -1,7 +1,7 @@
-import type { CaptureDocument, LibraryArticle } from '../contracts/articles.js'
+import type { LibraryDocument, LibraryArticle } from '../contracts/articles.js'
 import { projectLibraryArticles } from './library-articles.js'
 import { indexNativeTags, type NativeTag } from './tags.js'
-type Entry = { document: CaptureDocument; base: LibraryArticle; view: LibraryArticle }
+type Entry = { document: LibraryDocument; base: LibraryArticle; view: LibraryArticle }
 export type CollectionProjection = {
 	entries: ReadonlyMap<string, Entry>
 	base: LibraryArticle[]
@@ -12,8 +12,10 @@ export type CollectionProjection = {
 export function emptyCollectionProjection(): CollectionProjection {
 	return { entries: new Map(), base: [], rows: [], tags: undefined, tagIndex: indexNativeTags([]) }
 }
-function sameMetadata(a: CaptureDocument, b: CaptureDocument) {
+function sameMetadata(a: LibraryDocument, b: LibraryDocument) {
 	return (
+		a.epub?.id === b.epub?.id &&
+		a.epub?.metadata.title === b.epub?.metadata.title &&
 		a.sourceUrl === b.sourceUrl &&
 		a.status === b.status &&
 		a.trashed === b.trashed &&
@@ -26,14 +28,14 @@ function sameMetadata(a: CaptureDocument, b: CaptureDocument) {
 		a.attachment?.text === b.attachment?.text
 	)
 }
-function oneRow(document: CaptureDocument) {
+function oneRow(document: LibraryDocument) {
 	const row = projectLibraryArticles([document])[0]
 	if (!row) throw new Error('Missing collection projection')
 	return row
 }
 /** Full native snapshots require a scan; unchanged derived rows remain immutable and shared. */
 export function projectCollection(
-	documents: CaptureDocument[],
+	documents: LibraryDocument[],
 	tags: readonly NativeTag[],
 	previous: CollectionProjection
 ): CollectionProjection {

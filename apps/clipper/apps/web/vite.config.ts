@@ -32,6 +32,9 @@ export default defineConfig(({ command, mode }) => {
 		optimizeDeps: {
 			exclude: ['delightful-ui', 'jazz-wasm', 'microlighter'],
 			include: [
+				'delightful-epub',
+				'delightful-epub/contracts',
+				'delightful-epub/prepared',
 				'@atcute/lexicons/syntax',
 				'minisearch',
 				'@mozilla/readability',

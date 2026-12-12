@@ -1,0 +1,52 @@
+{
+	"name": "delightful-epub",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@10.28.0",
+	"engines": {
+		"node": ">=24.22.2 <25"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./contracts": {
+			"types": "./dist/contracts.d.ts",
+			"default": "./dist/contracts.js"
+		},
+		"./prepared": {
+			"types": "./dist/prepared.d.ts",
+			"default": "./dist/prepared.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"check": "tsc --noEmit",
+		"build": "tsc",
+		"format": "oxfmt .",
+		"format:check": "oxfmt --check .",
+		"lint": "oxlint --deny-warnings .",
+		"check:consumer": "tsc --project fixtures/tsconfig.json",
+		"verify": "pnpm format:check && pnpm lint && pnpm check && pnpm build && pnpm check:consumer",
+		"prepare": "pnpm build"
+	},
+	"dependencies": {
+		"epubjs": "0.3.93",
+		"@zip.js/zip.js": "2.25.1",
+		"@xmldom/xmldom": "0.9.12",
+		"hast-util-from-html": "2.1.0",
+		"hast-util-sanitize": "5.0.2",
+		"hast-util-to-html": "9.0.7",
+		"xstate": "6.0.0-beta.1",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"typescript": "6.0.3",
+		"oxfmt": "0.73.0",
+		"oxlint": "1.88.0"
+	}
+}

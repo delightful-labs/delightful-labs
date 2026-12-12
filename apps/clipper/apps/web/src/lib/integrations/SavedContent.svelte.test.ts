@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte'
 import SavedContentHost from './fixtures/SavedContentHost.svelte'
 import type SavedContent from './SavedContent.svelte'
+import { bookContentFixture } from '../epub/fixtures.test-support.js'
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
@@ -132,4 +133,41 @@ it('owns footnote preview within saved content and clears it before content repl
 	expect(f.hide).toHaveBeenCalled()
 	await f.dispose()
 	expect(f.release).toHaveBeenCalledTimes(2)
+})
+
+it('retains a book DOM lease during unrelated updates and releases image URLs on replacement and unmount', async () => {
+	// jsdom has no native image URL lifecycle; browser tests cover actual image decoding.
+	let sequence = 0
+	const create = vi.fn(() => `blob:book-fixture-${++sequence}`),
+		revoke = vi.fn()
+	for (const [name, value] of Object.entries({
+		createObjectURL: create,
+		revokeObjectURL: revoke
+	})) {
+		const previous = Object.getOwnPropertyDescriptor(URL, name)
+		Object.defineProperty(URL, name, { configurable: true, value })
+		cleanups.push(() => {
+			if (previous) Object.defineProperty(URL, name, previous)
+			else Reflect.deleteProperty(URL, name)
+		})
+	}
+	const f = fixture(),
+		book = bookContentFixture()
+	f.update({ book })
+	const heading = f.target.querySelector('h2')
+	expect(heading?.textContent).toBe('Reader text')
+	expect(f.target.querySelector('img')?.getAttribute('src')).toBe('blob:book-fixture-1')
+	f.update({ onready: vi.fn() })
+	expect(f.target.querySelector('h2')).toBe(heading)
+	expect(create).toHaveBeenCalledOnce()
+	expect(revoke).not.toHaveBeenCalled()
+	f.update({ book: { ...book } })
+	expect(heading?.isConnected).toBe(false)
+	expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:book-fixture-1')
+	expect(f.target.querySelector('img')?.getAttribute('src')).toBe('blob:book-fixture-2')
+	await f.dispose()
+	expect(revoke.mock.calls.map(([url]) => url)).toEqual([
+		'blob:book-fixture-1',
+		'blob:book-fixture-2'
+	])
 })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lowercaseUuidSchema } from '../validation/values.js'
+import { archivePathSchema, preparedChapterSchema } from 'delightful-epub/contracts'
 
 import { defaultPreferences, preferenceSchemas } from './preferences.js'
 import type { ReaderPreferences } from './preferences.js'
@@ -16,6 +17,18 @@ export const resumePositionSchema = z.object({
 	interactedAt: z.date()
 })
 export type ResumePosition = z.infer<typeof resumePositionSchema>
+export const bookResumePositionSchema = resumePositionSchema.extend({
+	version: z.literal(2),
+	chapterId: lowercaseUuidSchema,
+	path: archivePathSchema,
+	preparationVersion: preparedChapterSchema.shape.preparationVersion,
+	textHash: preparedChapterSchema.shape.textHash
+})
+export type BookResumePosition = z.infer<typeof bookResumePositionSchema>
+export const documentResumePositionSchema = z.discriminatedUnion('version', [
+	resumePositionSchema,
+	bookResumePositionSchema
+])
 export const readingMeasurementSchema = resumePositionSchema
 	.extend({
 		extent: z.number().int().min(1).max(10_000_000),
@@ -24,26 +37,64 @@ export const readingMeasurementSchema = resumePositionSchema
 	.refine((value) => value.offset < value.extent)
 export type ReadingMeasurement = z.infer<typeof readingMeasurementSchema>
 /** The worker applies this same calculation to scrolling and final detach measurements. */
-export function positionFromMeasurement(value: ReadingMeasurement): ReadingPosition {
+export function positionFromMeasurement(value: ReadingMeasurement) {
 	const { extent, atEnd, ...position } = readingMeasurementSchema.parse(value)
-	return positionSchema.parse({ ...position, progress: atEnd ? 1 : position.offset / extent })
+	return articlePositionSchema.parse({
+		...position,
+		progress: atEnd ? 1 : position.offset / extent
+	})
 }
-export const positionSchema = resumePositionSchema.extend({ progress: readingProgressSchema })
+const articlePositionSchema = resumePositionSchema.extend({ progress: readingProgressSchema })
+export type ArticleReadingPosition = z.infer<typeof articlePositionSchema>
+export const bookPositionSchema = bookResumePositionSchema.extend({
+	progress: readingProgressSchema
+})
+export const positionSchema = z.discriminatedUnion('version', [
+	articlePositionSchema,
+	bookPositionSchema
+])
 export type ReadingPosition = z.infer<typeof positionSchema>
 export const encodedResumePositionSchema = resumePositionSchema.extend({
 	interactedAt: z.iso.datetime()
 })
-export function encodeResumePosition(position: z.infer<typeof resumePositionSchema>) {
+export const encodedBookResumePositionSchema = bookResumePositionSchema.extend({
+	interactedAt: z.iso.datetime()
+})
+const encodedDocumentResumePositionSchema = z.discriminatedUnion('version', [
+	encodedResumePositionSchema,
+	encodedBookResumePositionSchema
+])
+export function encodeResumePosition(
+	position: ResumePosition
+): z.infer<typeof encodedResumePositionSchema>
+export function encodeResumePosition(
+	position: BookResumePosition
+): z.infer<typeof encodedBookResumePositionSchema>
+export function encodeResumePosition(
+	position: z.infer<typeof documentResumePositionSchema>
+): z.infer<typeof encodedDocumentResumePositionSchema>
+export function encodeResumePosition(position: z.infer<typeof documentResumePositionSchema>) {
 	return { ...position, interactedAt: position.interactedAt.toISOString() }
 }
 export function decodeResumePosition(value: unknown) {
-	const position = encodedResumePositionSchema.parse(value)
-	return resumePositionSchema.parse({ ...position, interactedAt: new Date(position.interactedAt) })
+	const position = encodedDocumentResumePositionSchema.parse(value)
+	return documentResumePositionSchema.parse({
+		...position,
+		interactedAt: new Date(position.interactedAt)
+	})
 }
 /** Native JSON stays encoded in storage and exposes the existing Date DTO. */
 export const storedResumePositionSchema = encodedResumePositionSchema
 	.nullable()
-	.transform((value) => (value === null ? null : decodeResumePosition(value)))
+	.transform((value) =>
+		value === null ? null : resumePositionSchema.parse(decodeResumePosition(value))
+	)
+export const storedBookResumePositionSchema = encodedBookResumePositionSchema
+	.nullable()
+	.default(null)
+	.transform((value) =>
+		value === null ? null : bookResumePositionSchema.parse(decodeResumePosition(value))
+	)
 const preferenceChangeSchema = z.object({ documentId: z.null() })
 export const readerPreferenceChangeSchema = z.discriminatedUnion('field', [
 	preferenceChangeSchema.extend({ field: z.literal('theme'), value: preferenceSchemas.theme }),
@@ -79,7 +130,7 @@ export function sameReaderField(a: ReaderChange, b: ReaderChange) {
 export const readerDocumentStateSchema = z.object({
 	id: lowercaseUuidSchema,
 	readingProgress: readingProgressSchema,
-	resumePosition: resumePositionSchema.nullable()
+	resumePosition: documentResumePositionSchema.nullable()
 })
 export type ReaderDocumentState = z.infer<typeof readerDocumentStateSchema>
 export function projectReaderState(

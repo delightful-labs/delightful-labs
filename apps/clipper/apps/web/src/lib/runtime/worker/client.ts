@@ -144,7 +144,10 @@ const clientMachine = setup({
 						context: (({ context, event }) => {
 							const message = event.message
 							const waiting =
-								(message.type === 'LIBRARY' && message.event.type === 'ORGANIZE') ||
+								(message.type === 'LIBRARY' &&
+									(message.event.type === 'ORGANIZE' ||
+										message.event.type === 'IMPORT_EPUB' ||
+										message.event.type === 'CANCEL_IMPORT')) ||
 								(message.type === 'TAG_FORM' && message.event.type === 'SELECT')
 							return {
 								annotationPending:
@@ -225,7 +228,11 @@ export type LibraryClient = {
 	more: () => void
 	editTags: (id: string | undefined) => void
 	tags: (event: { type: 'RESET' } | { type: 'SELECT'; id: string; names: string[] }) => void
-	attach: (elements: ViewportElements, documentId: string) => () => void
+	attach: (
+		elements: ViewportElements,
+		documentId: string,
+		book?: import('../../epub/reader-contracts.js').BookAttachmentIdentity
+	) => () => void
 }
 export function openApplicationClient(input: Input) {
 	const actor = createActor(clientMachine, {
@@ -252,6 +259,13 @@ export function openApplicationClient(input: Input) {
 					view: {
 						...view.view,
 						canOrganize: context.pending.length ? false : view.view.canOrganize,
+						epubImport: view.view.epubImport
+							? {
+									...view.view.epubImport,
+									canImport: context.pending.length ? false : view.view.epubImport.canImport,
+									canCancel: context.pending.length ? false : view.view.epubImport.canCancel
+								}
+							: undefined,
 						annotations: awaitingAnnotation
 							? { ...view.view.annotations, pending: true, message: undefined }
 							: view.view.annotations
@@ -277,7 +291,7 @@ export function openApplicationClient(input: Input) {
 				more: () => post({ type: 'MORE', scope }),
 				editTags: (id) => post({ type: 'TAG_EDIT', scope, ...(id ? { id } : {}) }),
 				tags: (event) => post({ type: 'TAG_FORM', scope, requestId: crypto.randomUUID(), event }),
-				attach: (elements, documentId) => {
+				attach: (elements, documentId, book) => {
 					if (!actor.getSnapshot().matches('attached')) return () => {}
 					const channel = new MessageChannel()
 					const surface = serveReaderSurface(channel.port1, elements)
@@ -286,6 +300,7 @@ export function openApplicationClient(input: Input) {
 							type: 'ATTACH',
 							scope,
 							documentId,
+							...(book ? { book } : {}),
 							images: Array.from(
 								elements.root.querySelectorAll('img[data-clipper-image]'),
 								(image) => image.getAttribute('data-clipper-image') ?? ''
@@ -302,8 +317,15 @@ export function openApplicationClient(input: Input) {
 				client,
 				update: (next: LibraryRender) => {
 					const reader = next.readerRevision === view.readerRevision ? view.reader : next.reader
+					const bookReader =
+						next.bookRevision === view.bookRevision &&
+						next.bookReader.kind === 'available' &&
+						view.bookReader.kind === 'available'
+							? { ...next.bookReader, content: view.bookReader.content }
+							: next.bookReader
 					view = {
 						...next,
+						bookReader,
 						reader:
 							reader?.kind === 'available'
 								? { ...reader, progress: readingProgressSchema.parse(next.readerProgress) }

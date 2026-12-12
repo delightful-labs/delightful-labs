@@ -11,6 +11,14 @@ export type FakeDataRef = ActorInstance<
 >
 export type FakeDataSpawner = import('../machines/children.js').ChildSpawner
 export type LibraryCapability = {
+	bookReader?: import('../epub/reader-contracts.js').BookReaderCapability
+	spawnEpubImport?: (
+		spawn: SaveSpawner,
+		request: import('../epub/import-machine.js').EpubImportInput
+	) => ActorInstance<
+		Snapshot<import('../epub/contracts.js').EpubImportOutcome>,
+		{ type: 'SHUTDOWN' }
+	>
 	publicationCleanup?: import('../backend/jazz/publication-cleanup.js').PublicationCleanupCapability
 	annotations?: import('../backend/jazz/annotations.js').AnnotationCapability
 	images?: import('./images.js').ImageCapability
@@ -26,7 +34,21 @@ export type LibraryCapability = {
 	worker: QueueOpen
 }
 export type LibraryEvent =
-	| { type: 'ANNOTATION'; command: import('../annotations/schema.js').AnnotationCommand }
+	| {
+			type: 'ATTACH_BOOK'
+			documentId: string
+			target: import('../epub/reader-contracts.js').BookAttachmentIdentity
+			surface: import('../reader/surface.js').ReaderSurface
+	  }
+	| ({ type: 'OPEN_BOOK' } & import('../epub/reader-contracts.js').BookTarget)
+	| { type: 'CLOSE_BOOK'; requestId: string }
+	| ({ type: 'IMPORT_EPUB' } & import('../epub/contracts.js').EpubImportRequest)
+	| { type: 'CANCEL_IMPORT'; operationId: string }
+	| {
+			type: 'ANNOTATION'
+			command: import('../annotations/schema.js').AnnotationCommand
+			book?: import('../epub/reader-contracts.js').BookAttachmentIdentity | undefined
+	  }
 	| { type: 'RETRY_IMAGE'; id: string }
 	| { type: 'IMAGE_ERROR'; id: string; url: string }
 	| {
