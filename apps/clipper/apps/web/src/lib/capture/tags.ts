@@ -1,64 +1,31 @@
 import { z } from 'zod'
-import { scopedId } from './scoped-id.js'
-import { tagComparisonKey, normalizeTagName } from 'delightful-ui/tags'
-export { tagComparisonKey } from 'delightful-ui/tags'
+import { normalizeTagName, isValidTagName } from 'delightful-tags'
+export { tagComparisonKey, tagSelectionChange } from 'delightful-tags'
+export type { Tag } from 'delightful-tags'
 import { lowercaseUuidSchema } from '../validation/values.js'
 import type { LibraryArticle } from '../contracts/articles.js'
-/** The package's pinned folding table is part of durable key version 1; do not upgrade it silently. */
-export const tagNameSchema = z
-	.string()
-	.max(256)
-	.refine((value) => !/[\uD800-\uDFFF]/u.test(value))
-	.transform(normalizeTagName)
-	.refine((value) => Array.from(value).length >= 1 && Array.from(value).length <= 64)
-export function isValidTagName(value: string) {
-	return tagNameSchema.safeParse(value).success
-}
-export function tagKey(name: string) {
-	return 'cf-1.1.2:' + tagComparisonKey(tagNameSchema.parse(name))
-}
-export type Tag = Pick<z.infer<typeof tagSchema>, 'key' | 'name'>
+
+export const tagNameSchema = z.string().refine(isValidTagName).transform(normalizeTagName)
+export { isValidTagName }
 export const tagRequestSchema = z.object({
 	id: lowercaseUuidSchema,
 	field: z.literal('tag'),
-	value: tagNameSchema,
-	assigned: z.boolean()
+	value: lowercaseUuidSchema,
+	assigned: z.boolean(),
+	name: tagNameSchema.optional()
 })
-export function matchesTags(row: Pick<LibraryArticle, 'tags'>, keys: readonly string[]) {
-	return keys.every((key) => row.tags?.some((tag) => tag.key === key))
+export function matchesTags(row: Pick<LibraryArticle, 'tags'>, ids: readonly string[]) {
+	return ids.every((id) => row.tags?.some((tag) => tag.id === id))
 }
-
-export type TagSelectionChange =
-	| { kind: 'invalid' | 'unchanged' }
-	| { kind: 'changed'; name: string; assigned: boolean }
-const tagSelectionSchema = z.array(tagNameSchema).max(4096)
-/** DUI emits a complete selection; native membership changes remain one desired-value operation. */
-export function tagSelectionChange(previous: readonly Tag[], names: unknown): TagSelectionChange {
-	const parsed = tagSelectionSchema.safeParse(names)
-	if (!parsed.success) return { kind: 'invalid' }
-	const before = new Map(previous.map((tag) => [tag.key, tag.name]))
-	const after = new Map(parsed.data.map((name) => [tagKey(name), name]))
-	const added = [...after].filter(([key]) => !before.has(key))
-	const removed = [...before].filter(([key]) => !after.has(key))
-	if (!added.length && !removed.length) return { kind: 'unchanged' }
-	if (added.length + removed.length !== 1) return { kind: 'invalid' }
-	const item = added[0] ?? removed[0]
-	if (!item) return { kind: 'invalid' }
-	return { kind: 'changed', name: item[1], assigned: added.length === 1 }
-}
-
-export const tagSchema = z
-	.object({
-		id: lowercaseUuidSchema,
-		libraryId: lowercaseUuidSchema,
-		key: z.string().min(1).max(512),
-		name: tagNameSchema,
-		archivedAt: z.date().nullable().optional()
-	})
-	.refine((row) => row.key === tagKey(row.name))
+export const tagSchema = z.object({
+	id: lowercaseUuidSchema,
+	libraryId: lowercaseUuidSchema,
+	name: z.string().transform(normalizeTagName),
+	archivedAt: z.date().nullable().optional()
+})
 export const tagMembershipSchema = z.object({
-	id: tagSchema.shape.id,
-	libraryId: tagSchema.shape.libraryId,
+	id: lowercaseUuidSchema,
+	libraryId: lowercaseUuidSchema,
 	documentId: lowercaseUuidSchema,
 	tagId: lowercaseUuidSchema,
 	assigned: z.boolean()
@@ -66,37 +33,20 @@ export const tagMembershipSchema = z.object({
 export const nativeTagSchema = tagSchema
 	.safeExtend({ memberships: z.array(tagMembershipSchema) })
 	.refine((row) =>
-		row.memberships.every((item) => item.tagId === row.id && item.libraryId === row.libraryId)
+		row.memberships.every((link) => link.tagId === row.id && link.libraryId === row.libraryId)
 	)
 export type NativeTag = z.infer<typeof nativeTagSchema>
-export function tagVocabularyId(libraryId: string, key: string) {
-	return scopedId(['clipper.tag.1', libraryId, key])
-}
-export async function tagIdentity(libraryId: string, documentId: string, name: string) {
-	const key = tagKey(name)
-	const tagId = await tagVocabularyId(libraryId, key)
-	const membershipId = await scopedId(['clipper.document-tag.1', libraryId, documentId, key])
-	return { key, tagId, membershipId }
-}
-/** Native tags are indexed once for each actual vocabulary/membership observation. */
 export function indexNativeTags(tags: readonly NativeTag[]) {
-	const ordered = [...tags].sort((a, b) => a.key.localeCompare(b.key) || a.id.localeCompare(b.id))
-	const vocabulary: Tag[] = []
-	const seen = new Set<string>()
-	for (const tag of ordered) {
-		if (tag.archivedAt || seen.has(tag.key)) continue
-		seen.add(tag.key)
-		vocabulary.push({ key: tag.key, name: tag.name })
-	}
-	const assigned = new Map<string, Tag[]>()
-	const empty: Tag[] = []
+	const ordered = [...tags].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+	const vocabulary = ordered.filter((tag) => !tag.archivedAt).map(({ id, name }) => ({ id, name }))
+	const assigned = new Map<string, { id: string; name: string }[]>()
+	const empty: { id: string; name: string }[] = []
 	for (const tag of ordered)
-		for (const membership of tag.memberships) {
-			if (!membership.assigned) continue
-			const values = assigned.get(membership.documentId) ?? []
-			if (!values.some((item) => item.key === tag.key))
-				values.push({ key: tag.key, name: tag.name })
-			assigned.set(membership.documentId, values)
+		for (const link of tag.memberships) {
+			if (!link.assigned) continue
+			const values = assigned.get(link.documentId) ?? []
+			if (!values.some((item) => item.id === tag.id)) values.push({ id: tag.id, name: tag.name })
+			assigned.set(link.documentId, values)
 		}
 	return { vocabulary, assigned, empty }
 }

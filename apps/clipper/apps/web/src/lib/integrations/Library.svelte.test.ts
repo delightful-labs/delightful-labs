@@ -6,7 +6,6 @@ import type { LibraryRender } from '../runtime/worker/views.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 import { selectLibraryView } from '../machines/capture/library.js'
 import { selectTagFormView } from '../machines/capture/tag-form.js'
-import { tagKey } from '../capture/tags.js'
 
 const cleanups: (() => void | Promise<void>)[] = []
 beforeEach(() => {
@@ -168,7 +167,7 @@ it('renders the supplied initial view and sends search and filter intents to its
 
 it('updates projected filters and forwards search retry without reconstructing its message', () => {
 	const f = fixture()
-	const key = tagKey('Topic')
+	const key = crypto.randomUUID()
 	f.publish({
 		...f.view,
 		filters: {
@@ -180,7 +179,7 @@ it('updates projected filters and forwards search retry without reconstructing i
 		},
 		view: {
 			...f.view.view,
-			tags: [{ key, name: 'Topic' }],
+			tags: [{ id: key, name: 'Topic' }],
 			search: {
 				...f.view.view.search,
 				canRetry: true,
@@ -227,7 +226,7 @@ it('keeps a filtered-out article in its open tag editor and restores heading foc
 	expect(f.editTags).toHaveBeenLastCalledWith(f.first.id)
 	f.publish({
 		...f.view,
-		tagArticle: { ...f.first, tags: [{ name: 'Pinned', key: tagKey('Pinned') }] },
+		tagArticle: { ...f.first, tags: [{ name: 'Pinned', id: crypto.randomUUID() }] },
 		view: { ...f.view.view, rows: [] }
 	})
 	expect(f.target.querySelector('dialog[open]')?.textContent).toContain('Pinned')

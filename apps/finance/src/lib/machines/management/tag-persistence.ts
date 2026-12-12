@@ -1,5 +1,7 @@
+import { financeTagWriter } from '../../data/tag-writes.js'
+import { tagChangeRefusal, stageTagChange, type TagChange } from 'delightful-tags'
 import { app } from '../../queries.js'
-import { sameManagementScope, managementScope, tagNameCollision } from './management.js'
+import { sameManagementScope, managementScope } from './management.js'
 import { canEditCategoriesAndTags } from '../../domain/organization-permissions.js'
 import { tagArchiveSchema } from '../../validation/tags.js'
 import type { z } from 'zod'
@@ -41,29 +43,30 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 						.include({ transactionTags: true })
 				),
 			assess: (tags, { draft }) => {
-				const values = draft.request.values
-				const row = tags.find((tag) => tag.id === values.tagId)
-				return isCurrent() &&
-					row &&
-					(!(values.action === 'rename' || values.action === 'restore') ||
-						!tagNameCollision(tags, row.kind, values.name ?? row.name, row.id))
-					? { outcome: 'eligible' }
-					: { outcome: 'blocked', reason: 'unavailableReference' }
+				const values = draft.request.values,
+					row = tags.find((tag) => tag.id === values.tagId)
+				const reason =
+					!isCurrent() || !row
+						? 'unavailableReference'
+						: tagChangeRefusal(
+								tags.filter((tag) => tag.kind === row.kind),
+								change(values)
+							)
+				return reason ? { outcome: 'blocked', reason } : { outcome: 'eligible' }
 			},
 			stage: (tx, { draft }, tags) => {
 				if (!isCurrent()) throw new Error('Finance tag scope expired')
-				const values = draft.request.values
-				const row = tags.find((tag) => tag.id === values.tagId)
+				const values = draft.request.values,
+					row = tags.find((tag) => tag.id === values.tagId)
 				if (!row) throw new Error('Missing tag')
-				if (values.action === 'delete') {
-					for (const link of row.transactionTags) tx.delete(app.transactionTags, link.id)
-					tx.delete(app.tags, row.id)
-				} else if (values.action === 'rename' && values.name !== undefined)
-					tx.update(app.tags, row.id, { name: values.name })
-				else
-					tx.update(app.tags, row.id, {
-						archivedAt: values.action === 'archive' ? new Date() : null
-					})
+				stageTagChange(
+					change(values),
+					financeTagWriter(
+						tx,
+						row,
+						row.transactionTags.map((link) => ({ id: link.id, tagId: row.id }))
+					)
+				)
 				return { id: row.id }
 			}
 		},
@@ -88,4 +91,10 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 					? { outcome: 'failed', code: 'operationFailed', settlement: result.settlement }
 					: { outcome: result.outcome, settlement: result.settlement }
 	})
+}
+
+function change(values: Values): TagChange {
+	if (values.action === 'rename')
+		return { action: 'rename', id: values.tagId, name: values.name ?? '' }
+	return { action: values.action, id: values.tagId }
 }

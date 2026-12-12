@@ -300,8 +300,12 @@ test(
 		await financeFixture(page, 'features/tags.e2e:539', tagId)
 		await main.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 		await expect(
-			main.getByRole('alert').filter({ hasText: 'Could not save Transaction.' })
-		).toHaveText('Could not save Transaction.')
+			main
+				.getByRole('alert')
+				.filter({ hasText: 'A selected record is no longer available in this workspace.' })
+		).toHaveText(
+			'A selected record is no longer available in this workspace. Select an available record and try again.'
+		)
 		const partial = await financeFixture(page, 'features/tags.e2e:547', organizationId)
 		expect(partial).toBe(0)
 		await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('5')

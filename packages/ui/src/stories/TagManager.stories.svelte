@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import { defineMeta } from '@storybook/addon-svelte-csf'
+	import { tagComparisonKey } from 'delightful-tags'
 	import TagManager from '#lib/Components/TagManager.svelte'
 	const { Story } = defineMeta({
 		title: 'Management/Tags',
@@ -17,6 +18,7 @@
 <Story name="Management">
 	{#snippet template()}
 		<TagManager
+			normalizeTag={tagComparisonKey}
 			{rows}
 			labels={{
 				name: 'Tags',

@@ -12,25 +12,18 @@ import {
 } from 'xstate'
 
 import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
-import { tagIdentity, tagNameSchema } from '../../capture/tags.js'
+import { tagNameSchema } from '../../capture/tags.js'
 import { isTagManagementRequest } from '../../capture/organization.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 import type { SaveResult, SyncReceipt } from '../../contracts/storage.js'
-export type OrganizationDraft =
-	| Exclude<OrganizationRequest, { field: 'tag' }>
-	| (Extract<OrganizationRequest, { field: 'tag' }> & Awaited<ReturnType<typeof tagIdentity>>)
+export type OrganizationDraft = OrganizationRequest
 export async function prepareOrganizationDraft(
-	libraryId: string,
+	_libraryId: string,
 	request: OrganizationRequest
 ): Promise<OrganizationDraft> {
-	if (request.field === 'tagCreate') {
-		const value = tagNameSchema.parse(request.value)
-		const identity = await tagIdentity(libraryId, request.id, value)
-		return { ...request, id: identity.tagId, value }
-	}
-	if (request.field === 'tagName') return { ...request, value: tagNameSchema.parse(request.value) }
-	if (request.field !== 'tag') return request
-	return { ...request, ...(await tagIdentity(libraryId, request.id, request.value)) }
+	if (request.field === 'tagName' || request.field === 'tagCreate')
+		return { ...request, value: tagNameSchema.parse(request.value) }
+	return request
 }
 export type OrganizationStageResult = WorkspaceCreationResult<OrganizationDraft, SyncReceipt>
 export type OrganizationStage = (
@@ -119,7 +112,7 @@ export function createOrganizationMachine(
 			if (
 				args.event.error instanceof ZodError &&
 				args.context.request &&
-				isTagManagementRequest(args.context.request)
+				(isTagManagementRequest(args.context.request) || args.context.request.field === 'tag')
 			)
 				return {
 					target: '#organization-save.failed',
@@ -213,7 +206,8 @@ export function createOrganizationMachine(
 										if (
 											output.outcome === 'blocked' &&
 											args.context.request !== undefined &&
-											isTagManagementRequest(args.context.request)
+											(isTagManagementRequest(args.context.request) ||
+												args.context.request.field === 'tag')
 										)
 											return {
 												target: '#organization-save.failed',

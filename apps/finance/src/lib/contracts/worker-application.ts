@@ -365,7 +365,7 @@ export const workerTransactionEntry = z.strictObject({
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
 	categories: z.array(workerTransactionCategory),
-	tagSuggestions: z.array(z.string()),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
 	defaultCategoryId: z.uuid().nullable()
 })
@@ -385,7 +385,8 @@ export const workerTransactionInitial = transactionLedgerRecordSchema
 		paymentMethod: z.enum(PAYMENT_METHOD).nullable(),
 		checkId: z.uuid().nullable(),
 		check: z.object({ checkNumber: z.string(), checkDate: z.string() }).optional(),
-		tags: z.array(z.string())
+		tags: z.array(z.uuid()),
+		tagOptions: z.array(z.object({ id: z.uuid(), name: z.string() })).optional()
 	})
 export const workerTransactionEdit = workerTransactionEntry.extend({
 	transactionId: z.uuid(),

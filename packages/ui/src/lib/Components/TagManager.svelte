@@ -7,7 +7,6 @@
 	import Table from './Table.svelte'
 	import RadioGroup from './Inputs/RadioGroup.svelte'
 	import RadioItem from './Inputs/RadioItem.svelte'
-	import { tagComparisonKey } from '../tags.js'
 
 	type Row = {
 		id: string
@@ -17,6 +16,7 @@
 	}
 	let {
 		rows,
+		normalizeTag = (value: string) => value.toLowerCase(),
 		labels,
 		disabled = false,
 		readonly = false,
@@ -25,6 +25,7 @@
 		headers
 	}: {
 		rows: readonly Row[]
+		normalizeTag?: (value: string) => string
 		labels: {
 			name: string
 			search: string
@@ -60,7 +61,7 @@
 		rows.filter(
 			(row) =>
 				(filter === 'all' || row.archived === (filter === 'archived')) &&
-				tagComparisonKey(row.name).includes(tagComparisonKey(search))
+				normalizeTag(row.name).includes(normalizeTag(search))
 		)
 	)
 	let searchInput = $state<HTMLInputElement>()

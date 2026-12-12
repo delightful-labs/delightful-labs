@@ -224,7 +224,11 @@ export type LibraryClient = {
 	authorizePublication: (did: string) => void
 	more: () => void
 	editTags: (id: string | undefined) => void
-	tags: (event: { type: 'RESET' } | { type: 'SELECT'; id: string; names: string[] }) => void
+	tags: (
+		event:
+			| { type: 'RESET' }
+			| { type: 'SELECT'; id: string; ids: string[]; newTag?: import('delightful-tags').NewTag }
+	) => void
 	attach: (elements: ViewportElements, documentId: string) => () => void
 }
 export function openApplicationClient(input: Input) {

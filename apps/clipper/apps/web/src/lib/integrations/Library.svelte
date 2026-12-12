@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tagComparisonKey } from 'delightful-tags'
 	import { untrack } from 'svelte'
 	import { createAttachmentKey } from 'svelte/attachments'
 	import type { LibraryClient } from '../runtime/worker/client.js'
@@ -137,6 +138,7 @@
 			<Button type="submit" disabled={!view.canManageTags}>{action('add', 'tag')}</Button>
 		</form>
 		<TagManager
+			normalizeTag={tagComparisonKey}
 			rows={view.managedTags}
 			disabled={!view.canManageTags}
 			labels={{

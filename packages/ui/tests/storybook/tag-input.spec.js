@@ -174,3 +174,42 @@ test('default comparison still rejects case-insensitive duplicates and preserves
 	).toHaveCount(1)
 	await expect(input).toHaveValue('WORK')
 })
+
+test('uses IDs through rename, name reuse, form submission and reset', async ({
+	page
+}) => {
+	await page.goto('/iframe.html?id=inputs-tags--stable-i-ds&viewMode=story')
+	const id = '00000000-0000-4000-8000-000000000001'
+	await page.getByRole('button', { name: 'Rename Work', exact: true }).click()
+	await expect(
+		page.getByRole('button', { name: 'Remove Travel', exact: true })
+	).toBeVisible()
+	await expect(page.getByLabel('Selected IDs')).toHaveText(JSON.stringify([id]))
+	const input = page.getByRole('combobox', { name: 'Tags' })
+	await input.fill('Work')
+	await input.press('Enter')
+	await expect(
+		page.getByRole('button', { name: 'Remove Work', exact: true })
+	).toBeVisible()
+	await page.getByRole('button', { name: 'Submit', exact: true }).click()
+	const selected = JSON.parse(await page.getByLabel('Selected IDs').innerText())
+	expect(selected).toHaveLength(2)
+	expect(selected[0]).toBe(id)
+	expect(selected[1]).not.toBe(id)
+	expect(
+		await page
+			.locator('input[type="hidden"][name="tags"]')
+			.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('value')))
+	).toEqual(selected)
+	await input.fill('a'.repeat(65))
+	await input.press('Enter')
+	await expect(
+		page.getByRole('status').filter({ hasText: 'Enter tag' })
+	).toBeVisible()
+	await expect(input).toHaveAttribute('aria-invalid', 'true')
+	await page.getByRole('button', { name: 'Reset', exact: true }).click()
+	await expect(page.getByLabel('Selected IDs')).toHaveText(JSON.stringify([id]))
+	await expect(
+		page.getByRole('button', { name: 'Remove Work', exact: true })
+	).toHaveCount(0)
+})

@@ -1,4 +1,4 @@
-import { tagComparisonKey } from 'delightful-ui/tags'
+import { tagNameCollision as sharedTagNameCollision } from 'delightful-tags'
 import type { Snapshot } from 'xstate'
 import type { FormPersistence } from '../forms/scoped-form-write.js'
 import { normalizedName } from '#lib/domain/names.js'
@@ -27,13 +27,10 @@ export function tagNameCollision(
 	name: string,
 	excludeId?: string
 ) {
-	const key = tagComparisonKey(name)
-	return tags.some(
-		(tag) =>
-			tag.id !== excludeId &&
-			tag.kind === kind &&
-			!tag.archivedAt &&
-			tagComparisonKey(tag.name) === key
+	return sharedTagNameCollision(
+		tags.filter((tag) => tag.kind === kind),
+		name,
+		excludeId
 	)
 }
 

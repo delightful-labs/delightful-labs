@@ -658,6 +658,10 @@
         "column_type": {
           "type": "Boolean"
         },
+        "default": {
+          "type": "Boolean",
+          "value": true
+        },
         "name": "assigned",
         "nullable": false
       }
@@ -1571,13 +1575,6 @@
         "name": "libraryId",
         "nullable": false,
         "references": "libraries"
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "key",
-        "nullable": false
       },
       {
         "column_type": {

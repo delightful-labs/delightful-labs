@@ -1,6 +1,6 @@
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
-import { normalizeTagName } from 'delightful-ui/tags'
+import { normalizeTagName, isValidTagName } from 'delightful-tags'
 const tagNameText = z.string().transform(normalizeTagName).pipe(z.string().min(1))
 
 export const appTagSchema = z.strictObject({
@@ -13,6 +13,7 @@ export const appTagSchema = z.strictObject({
 
 export const tagFormSchema = appTagSchema
 	.pick({ name: true, kind: true, categoryId: true })
+	.extend({ name: z.string().refine(isValidTagName).transform(normalizeTagName) })
 	.extend({
 		categoryId: z.union([z.literal('').transform(() => null), appTagSchema.shape.categoryId])
 	})
@@ -23,6 +24,6 @@ export const tagArchiveSchema = appTagSchema
 	.extend({
 		tagId: z.uuid(),
 		action: z.enum(['archive', 'restore', 'rename', 'delete']).default('archive'),
-		name: tagNameText.optional()
+		name: z.string().refine(isValidTagName).transform(normalizeTagName).optional()
 	})
 	.refine((value) => value.action !== 'rename' || value.name !== undefined)

@@ -190,13 +190,17 @@ describe('tag persistence', () => {
 			).resolves.toEqual({
 				id: 'tag'
 			})
-			expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.tags, {
-				organizationId: organization.id,
-				name: 'Garden',
-				kind: 'expense',
-				categoryId,
-				archivedAt: null
-			})
+			expect(db.insert).toHaveBeenCalledExactlyOnceWith(
+				app.tags,
+				{
+					organizationId: organization.id,
+					name: 'Garden',
+					kind: 'expense',
+					categoryId,
+					archivedAt: null
+				},
+				expect.objectContaining({ id: expect.any(String) })
+			)
 			expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
 		}
 	)

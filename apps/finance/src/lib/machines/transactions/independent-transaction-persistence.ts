@@ -1,11 +1,11 @@
+import { financeTagWriter } from '../../data/tag-writes.js'
 import type { PaymentMethod } from '#lib/domain/payment-method.js'
 import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transaction-source.js'
 import type { TransactionKind } from '#lib/domain/transaction-kind.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
-import { tagComparisonKey as normalizedName } from 'delightful-ui/tags'
-import { appTagSchema } from '#lib/validation/tags.js'
+import { prepareTagSelection, stageTagSelection, type SelectionPlan } from 'delightful-tags'
 import { independentTransactionSchema } from '#lib/validation/transactions.js'
 import type { IndependentTransaction } from '#lib/domain/transaction.js'
 import type { FormInterruption, FormSettlement } from '#lib/contracts/form-contract.js'
@@ -52,95 +52,20 @@ type Plan = {
 		paymentMethod: PaymentMethod | null
 		checkId: string | null
 	}
-	remove: string[]
-	tags: { id: string; values: ReturnType<typeof appTagSchema.parse> | undefined }[]
+	selection: Extract<SelectionPlan, { outcome: 'eligible' }>
 }
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing transaction resource')
 	return value
 }
 
-function hasArchivedSelection(
-	values: IndependentTransaction,
-	tags: readonly Tag[],
-	retained: readonly Tag[]
-) {
-	const names = values.tags ?? []
-	const retainedNames = new Set(retained.map((tag) => normalizedName(tag.name)))
-	return names.some(
-		(name) =>
-			!retainedNames.has(normalizedName(name)) &&
-			!tags.some(
-				(tag) =>
-					tag.organizationId === values.organizationId &&
-					tag.kind === values.kind &&
-					!tag.archivedAt &&
-					normalizedName(tag.name) === normalizedName(name)
-			) &&
-			tags.some(
-				(tag) =>
-					tag.organizationId === values.organizationId &&
-					tag.kind === values.kind &&
-					Boolean(tag.archivedAt) &&
-					normalizedName(tag.name) === normalizedName(name)
-			)
-	)
-}
-function hasAmbiguousSelection(
-	values: IndependentTransaction,
-	tags: readonly Tag[],
-	retained: readonly Tag[]
-) {
-	const names = values.tags ?? []
-	if (
-		names.some(
-			(name) =>
-				retained.filter((tag) => normalizedName(tag.name) === normalizedName(name)).length > 1
-		)
-	)
-		return true
-	return names.some(
-		(name) =>
-			!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&
-			tags.filter(
-				(tag) =>
-					tag.organizationId === values.organizationId &&
-					tag.kind === values.kind &&
-					!tag.archivedAt &&
-					normalizedName(tag.name) === normalizedName(name)
-			).length > 1
-	)
-}
-
 function planTransaction(
 	values: IndependentTransaction,
 	tags: readonly Tag[],
-	retained: readonly Tag[] = []
+	links: readonly { id: string; tagId: string; assigned: boolean }[] = []
 ): Plan {
-	const names = values.tags ?? []
-	const active = tags.filter(
-		(tag) =>
-			tag.organizationId === values.organizationId && tag.kind === values.kind && !tag.archivedAt
-	)
-	const additions = names.map((name) => {
-		const tag = [...retained, ...active].find(
-			(candidate) => normalizedName(candidate.name) === normalizedName(name)
-		)
-		return {
-			id: tag?.id ?? crypto.randomUUID(),
-			values: tag
-				? undefined
-				: appTagSchema.parse({
-						organizationId: values.organizationId,
-						kind: values.kind,
-						name,
-						categoryId: values.categoryId
-					})
-		}
-	})
-	const uniqueTags = additions.filter(
-		(tag, index) => additions.findIndex((candidate) => candidate.id === tag.id) === index
-	)
+	const selection = prepareTagSelection(tags, links, values.tags ?? [], values.newTags ?? [])
+	if (selection.outcome !== 'eligible') throw new Error(selection.reason)
 	const row: Plan['row'] = {
 		organizationId: values.organizationId,
 		accountId: values.accountId,
@@ -158,7 +83,7 @@ function planTransaction(
 		paymentMethod: values.paymentMethod,
 		checkId: values.checkId
 	}
-	return { row, tags: uniqueTags, remove: [] }
+	return { row, selection }
 }
 const read = createAsyncLogic({
 	run: ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) =>
@@ -227,20 +152,10 @@ const prepare = createAsyncLogic({
 			moveCheck: Check | undefined
 		}
 	}) => {
-		const retained = input.tags.filter(
-			(tag) =>
-				tag.organizationId === input.values.organizationId &&
-				tag.kind === input.values.kind &&
-				input.edit?.links.some((link) => link.tagId === tag.id)
-		)
-		const plan = planTransaction(input.values, input.tags, retained)
+		const plan = planTransaction(input.values, input.tags, input.edit?.links)
 		plan.moveCheck = input.moveCheck
 			? { id: input.moveCheck.id, accountId: input.values.accountId }
 			: undefined
-		const desired = new Set(plan.tags.map((tag) => tag.id))
-		plan.remove =
-			input.edit?.links.filter((link) => !desired.has(link.tagId)).map((link) => link.id) ?? []
-		plan.tags = plan.tags.filter((tag) => !input.edit?.links.some((link) => link.tagId === tag.id))
 		return Promise.resolve(plan)
 	}
 })
@@ -251,15 +166,19 @@ type StageInput = {
 	edit?: EditSnapshot | undefined
 }
 function stageTags({ tx, plan, transactionId }: StageInput) {
-	for (const id of plan.remove) tx.delete(app.transactionTags, id)
-	for (const tag of plan.tags) {
-		if (tag.values) tx.insert(app.tags, tag.values, { id: tag.id })
-		tx.insert(app.transactionTags, {
-			organizationId: plan.row.organizationId,
-			transactionId,
-			tagId: tag.id
-		})
-	}
+	stageTagSelection(
+		plan.selection,
+		financeTagWriter(
+			tx,
+			{
+				organizationId: plan.row.organizationId,
+				kind: plan.row.kind,
+				categoryId: plan.row.categoryId
+			},
+			[],
+			transactionId
+		)
+	)
 }
 const stage = createAsyncLogic({
 	run: ({ input }: { input: StageInput }) => {
@@ -294,14 +213,6 @@ type Context = {
 	blockedReason: string
 }
 const actors = { read, readEdit, readMoveCheck, prepare, stage, update }
-function retainedTags(context: Context) {
-	return context.tags.filter(
-		(tag) =>
-			tag.organizationId === context.values.organizationId &&
-			tag.kind === context.values.kind &&
-			context.edit?.links.some((link) => link.tagId === tag.id)
-	)
-}
 const domain = setup({
 	schemas: {
 		context: types<Context>(),
@@ -364,23 +275,16 @@ const domain = setup({
 						},
 						assessingTags: {
 							type: 'choice',
-							choice: (args) => {
-								if (
-									args.guards.interrupted(args) ||
-									hasArchivedSelection(
-										args.context.values,
-										args.context.tags,
-										retainedTags(args.context)
-									) ||
-									hasAmbiguousSelection(
-										args.context.values,
-										args.context.tags,
-										retainedTags(args.context)
-									)
-								)
-									return { target: 'blocked' }
-								return { target: 'planning' }
-							}
+							choice: (args) =>
+								args.guards.interrupted(args) ||
+								prepareTagSelection(
+									args.context.tags,
+									args.context.edit?.links ?? [],
+									args.context.values.tags ?? [],
+									args.context.values.newTags ?? []
+								).outcome === 'blocked'
+									? { target: 'blocked' }
+									: { target: 'planning' }
 						},
 						ready: {
 							entry: ({ context }, enq) => {

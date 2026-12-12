@@ -741,10 +741,7 @@ export const libraryMachine = setup({
 							target: '.ready',
 							context: {
 								managedTags: event.rows,
-								selectedTags: context.selectedTags.map((key) => {
-									const old = context.managedTags.find((tag) => tag.key === key)
-									return event.rows.find((tag) => tag.id === old?.id)?.key ?? key
-								})
+								selectedTags: context.selectedTags
 							}
 						}),
 						TAG_ROWS_FAILED: () => ({ target: '.failed', context: { managedTags: [] } })

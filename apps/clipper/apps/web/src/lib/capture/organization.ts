@@ -1,6 +1,7 @@
+import type { TagChange } from 'delightful-tags'
 import { documentReadingStatusSchema } from './document-schema.js'
 import { z } from 'zod'
-import { tagRequestSchema, tagKey } from './tags.js'
+import { tagRequestSchema } from './tags.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 export const articleStatuses = documentReadingStatusSchema.options
 export const libraryViewSchema = z.enum(['all', ...articleStatuses, 'trash'])
@@ -37,37 +38,13 @@ export function isTagManagementRequest(request: OrganizationRequest) {
 		request.field === 'tagDeleted'
 	)
 }
-/** The native transaction supplies the current vocabulary in this library. */
-export function tagManagementRefusal(
-	request: OrganizationRequest,
-	tags: readonly {
-		id: string
-		key: string
-		archivedAt?: Date | null
-		$deletedAt?: Date | null
-	}[]
-) {
-	const row = tags.find((tag) => tag.id === request.id)
-	if (request.field !== 'tagCreate' && (!row || row.$deletedAt)) return 'unavailableReference'
-	if (
-		request.field !== 'tagCreate' &&
-		request.field !== 'tagName' &&
-		!(request.field === 'tagArchived' && !request.value)
-	)
-		return undefined
-	const key =
-		request.field === 'tagCreate' || request.field === 'tagName' ? tagKey(request.value) : row?.key
-	if (
-		tags.some(
-			(tag) =>
-				(request.field === 'tagCreate' || tag.id !== request.id) &&
-				!tag.$deletedAt &&
-				!tag.archivedAt &&
-				tag.key === key
-		)
-	)
-		return 'duplicateName'
-
+export function tagManagementChange(request: OrganizationRequest): TagChange | undefined {
+	if (request.field === 'tagCreate')
+		return { action: 'create', id: request.id, name: request.value }
+	if (request.field === 'tagName') return { action: 'rename', id: request.id, name: request.value }
+	if (request.field === 'tagArchived')
+		return { action: request.value ? 'archive' : 'restore', id: request.id }
+	if (request.field === 'tagDeleted') return { action: 'delete', id: request.id }
 	return undefined
 }
 

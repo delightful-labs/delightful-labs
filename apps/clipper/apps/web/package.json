@@ -38,7 +38,8 @@
 		"zod": "4.6.7",
 		"better-auth": "1.7.22",
 		"@kingironman2011/better-auth-bsky": "0.3.2",
-		"unicode-case-folding": "1.1.2"
+		"unicode-case-folding": "1.1.2",
+		"delightful-tags": "workspace:*"
 	},
 	"devDependencies": {
 		"@opentelemetry/api": "1.9.1",

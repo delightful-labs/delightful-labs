@@ -282,6 +282,15 @@ Optional `normalizeTag(tag)` supplies the comparison key used consistently for d
 
 Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply translated `addLabel`, `removeLabel(tag)`, `selectedTagsLabel`, `addedMessage(tag)`, `removedMessage(tag)`, and `duplicateMessage(tag)` text. These labels and message callbacks are required. `id` and `placeholder` are optional.
 
+For stable identities, supply `options={[{ value: tag.id, label: tag.name }]}`.
+Bound values and hidden form fields then contain IDs; chips, matching and messages
+use labels. `oncreate(name)` may allocate and return an option for a new creation
+intent. The caller owns persistence; the control performs no asynchronous writes.
+Returning undefined refuses creation, preserves the draft, marks it invalid and
+announces optional `invalidMessage`.
+`onreset()` lets callers clear pending creation metadata after an uncanceled reset.
+Without `options`, the existing string-value API is unchanged.
+
 Committed tags render as a named list. Additions and removals are announced through a polite status region; duplicate feedback is also visible and leaves the draft intact. Editing the draft or resetting clears feedback. After removal, focus moves to the next remove button, then the previous one if the last tag was removed, or to the input when no tags remain.
 
 Optional `instructions` and `errorMessage` render visible text linked to the input. `errorMessage` marks the input invalid by default; an explicit `aria-invalid` takes precedence. `aria-describedby` accepts IDs for application-provided descriptions and is combined with internal help, error, and duplicate-feedback IDs. The application owns validation; no minimum tag count is enforced.
@@ -300,10 +309,10 @@ domain-specific information. Applications own creation forms, validation,
 authorization, persistence and outcome feedback. Renaming retains the draft until
 the caller updates the row or the user cancels; failed writes do not discard it.
 
-`delightful-ui/tags` exports `normalizeTagName` (trim and Unicode NFC) and
-`tagComparisonKey` (version-pinned full Unicode case folding). Apps may supply the
-latter to `TagInput.normalizeTag` so suggestions and writes compare names alike.
-The folding dependency is pinned because Clipper persists its comparison keys.
+`delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
+`tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison
+function to `TagInput.normalizeTag` and `TagManager.normalizeTag` so controls and
+writes compare names alike. Tag identity is independent of display names.
 
 ## FieldFeedback
 

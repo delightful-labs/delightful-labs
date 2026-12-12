@@ -1,6 +1,10 @@
+import { runTagContract } from 'delightful-tags/testing'
+import { tagChangeRefusal, stageTagChange } from 'delightful-tags'
+import { financeTagWriter } from '../../data/tag-writes.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import type { PolicyTestApp } from 'jazz-tools/testing'
+import { testApp, type PolicyTestApp } from 'jazz-tools/testing'
+import schemaFile from '../../jazz.app.json' with { type: 'json' }
 import { createFinancePolicyFixture } from '../../../../tests/fixtures/finance-policy.js'
 import type { QueryBuilder, QueryOptions } from 'jazz-tools/backend'
 import { app } from '#lib/queries.js'
@@ -41,6 +45,7 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 		id: crypto.randomUUID(),
 		values: { organizationId, accountId, checkNumber: '101', checkDate: '2026-10-23' }
 	}
+	const tagId = crypto.randomUUID()
 	const ledger: IndependentTransactionInput = {
 		transactionId: crypto.randomUUID(),
 		values: {
@@ -53,7 +58,8 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 			source: { source: 'manual' },
 			paymentMethod: 'check',
 			checkId: check.id,
-			tags: ['Garden']
+			tags: [tagId],
+			newTags: [{ id: tagId, name: 'Garden' }]
 		}
 	}
 	return { db, beginTransaction, writes, transactions, check, ledger }
@@ -161,4 +167,117 @@ it('reports an unknown receipt without replay even when the native Check write a
 	})
 	expect(f.beginTransaction).toHaveBeenCalledOnce()
 	expect(f.writes).toHaveLength(1)
+})
+
+it('satisfies the same native tagging contract as Clipper', async () => {
+	const f = await fixture()
+	await toPromise(createActor(createCheckCreationMachine(f), { input: f.check }).start())
+	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	await toPromise(
+		createActor(createIndependentTransactionPersistenceMachine(f), { input: f.ledger }).start()
+	)
+	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	const values = f.ledger.values
+	const scope = {
+		organizationId: values.organizationId,
+		kind: values.kind,
+		categoryId: values.categoryId
+	}
+	await runTagContract(
+		{
+			change: async (command) => {
+				const tx = f.db.beginTransaction()
+				const tags = await tx.all(
+					app.tags.where({ organizationId: scope.organizationId, kind: scope.kind })
+				)
+				if (tagChangeRefusal(tags, command)) {
+					await tx.rollback()
+					return false
+				}
+				const links = await tx.all(
+					app.transactionTags.where({ organizationId: scope.organizationId })
+				)
+				stageTagChange(command, financeTagWriter(tx, scope, links))
+				await tx.commit().wait({ tier: 'global' })
+				return true
+			},
+			select: async (ids) => {
+				const result = await toPromise(
+					createActor(createIndependentTransactionPersistenceMachine(f), {
+						input: { ...f.ledger, mode: 'edit', values: { ...values, tags: ids, newTags: [] } }
+					}).start()
+				)
+				await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+				return result.outcome === 'succeeded'
+			},
+			tags: () => f.db.all(app.tags.where({ organizationId: scope.organizationId })),
+			assignments: () =>
+				f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId })),
+			itemExists: async () =>
+				!!(await f.db.one(app.transactions.where({ id: f.ledger.transactionId })))
+		},
+		(actual, expected) => expect(actual).toEqual(expected)
+	)
+})
+
+it('reads existing-schema assignments as selected without changing IDs or long historical names', async () => {
+	const f = await fixture()
+	const previous = testApp(schemaFile.history.a891af7b5bc8)
+	const tagId = crypto.randomUUID(),
+		linkId = crypto.randomUUID(),
+		name = 'a'.repeat(80)
+	const values = f.ledger.values
+	await f.db
+		.insert(
+			previous.tags,
+			{
+				organizationId: values.organizationId,
+				kind: 'expense',
+				name,
+				categoryId: null,
+				archivedAt: null
+			},
+			{ id: tagId }
+		)
+		.wait({ tier: 'global' })
+	await f.db
+		.insert(
+			app.transactions,
+			{
+				organizationId: values.organizationId,
+				accountId: values.accountId,
+				categoryId: values.categoryId,
+				kind: 'expense',
+				amountMinor: 100,
+				currency: 'USD',
+				bookedOn: '2026-12-12',
+				source: 'manual'
+			},
+			{ id: f.ledger.transactionId }
+		)
+		.wait({ tier: 'global' })
+	await f.db
+		.insert(
+			previous.transactionTags,
+			{ organizationId: values.organizationId, transactionId: f.ledger.transactionId, tagId },
+			{ id: linkId }
+		)
+		.wait({ tier: 'global' })
+	expect(await f.db.one(app.transactionTags.where({ id: linkId }))).toMatchObject({
+		tagId,
+		assigned: true
+	})
+	const actor = createActor(createIndependentTransactionPersistenceMachine(f), {
+		input: {
+			...f.ledger,
+			mode: 'edit',
+			values: { ...values, paymentMethod: null, checkId: null, tags: [tagId], newTags: [] }
+		}
+	}).start()
+	expect(await toPromise(actor)).toMatchObject({ outcome: 'succeeded' })
+	await Promise.all(f.writes.map((write) => write.wait({ tier: 'global' })))
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ id: tagId, name })
+	expect(
+		await f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId }))
+	).toEqual([expect.objectContaining({ id: linkId, tagId, assigned: true })])
 })

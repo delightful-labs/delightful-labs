@@ -1,3 +1,7 @@
+<script module lang="ts">
+	import { newTag, type NewTag } from 'delightful-tags'
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte'
 	import type { LibraryClient } from '../runtime/worker/client.js'
@@ -25,12 +29,13 @@
 	const client = untrack(() => actor)
 	const send = (event: Parameters<LibraryClient['tags']>[0]) => client.tags(event)
 	const form = $derived($client.tagForm)
+	let creation: NewTag | undefined
 	let inputHost = $state<HTMLDivElement>()
 	let pendingFocus = $state<{ target: HTMLElement; keys: string[] }>()
 	$effect(() => {
 		if (!enabled || !pendingFocus) return
 		const pending = pendingFocus
-		const selected = (row?.tags ?? []).map((tag) => tagComparisonKey(tag.name)).sort()
+		const selected = (row?.tags ?? []).map((tag) => tag.id).sort()
 		if (
 			selected.length !== pending.keys.length ||
 			selected.some((key, index) => key !== pending.keys[index])
@@ -59,6 +64,7 @@
 			<div bind:this={inputHost} oninput={() => send({ type: 'RESET' })}>
 				<TagInput
 					normalizeTag={tagComparisonKey}
+					invalidMessage={t('forms.enter_subject', { subject: noun('tag') })}
 					label={noun('tag', 2)}
 					addLabel={action('add', 'tag')}
 					removeLabel={(name) => t('actions.remove_name', { name })}
@@ -68,20 +74,33 @@
 						t('status.removed_subject_name', { subject: noun('tag'), name })}
 					duplicateMessage={(name) =>
 						t('errors.already_selected_subject_name', { subject: noun('tag'), name })}
-					suggestions={tags.map((tag) => tag.name)}
+					options={[...tags, ...(row?.tags ?? [])].map((tag) => ({
+						value: tag.id,
+						label: tag.name
+					}))}
+					oncreate={(name) => {
+						creation = newTag(name)
+						return creation ? { value: creation.id, label: creation.name } : undefined
+					}}
 					readonly={!enabled}
 					{...form.message ? { errorMessage: form.message.text } : {}}
 					bind:value={
 						() => {
 							void form.revision
-							return article.tags?.map((tag) => tag.name) ?? []
+							return article.tags?.map((tag) => tag.id) ?? []
 						},
-						(names) => {
+						(ids) => {
 							pendingFocus =
 								document.activeElement instanceof HTMLElement
-									? { target: document.activeElement, keys: names.map(tagComparisonKey).sort() }
+									? { target: document.activeElement, keys: [...ids].sort() }
 									: undefined
-							send({ type: 'SELECT', id: article.id, names })
+							send({
+								type: 'SELECT',
+								id: article.id,
+								ids,
+								...(creation ? { newTag: creation } : {})
+							})
+							creation = undefined
 						}
 					}
 				/>

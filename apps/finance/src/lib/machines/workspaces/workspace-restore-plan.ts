@@ -352,7 +352,8 @@ function project(
 				id: mapped('transactionTags', row.id),
 				organizationId: workspaceId,
 				transactionId: mapped('transactions', row.transactionId),
-				tagId: mapped('tags', row.tagId)
+				tagId: mapped('tags', row.tagId),
+				assigned: row.assigned
 			}))
 		),
 		transfers: ordered(

@@ -99,7 +99,12 @@ describe('sample transaction batches', () => {
 		const actor = createActor(
 			createSampleTransactionsMachine({
 				logic: f.machine,
-				prepare: () => f.input({ ...f.input().request.values, tags: ['Garden'] }),
+				prepare: () =>
+					f.input({
+						...f.input().request.values,
+						tags: ['66666666-6666-4666-8666-666666666666'],
+						newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
+					}),
 				result: (output) => output,
 				recipient: (actor) => actor
 			})

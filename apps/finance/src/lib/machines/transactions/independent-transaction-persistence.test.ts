@@ -25,7 +25,8 @@ const input: IndependentTransactionInput = {
 		source: { source: 'manual' },
 		paymentMethod: 'check',
 		checkId: '55555555-5555-4555-8555-555555555555',
-		tags: [' Garden ']
+		tags: ['66666666-6666-4666-8666-666666666666'],
+		newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
 	}
 }
 const cleanups: (() => void)[] = []
@@ -96,7 +97,8 @@ describe('independent transaction persistence', () => {
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.transactionTags,
-			expect.objectContaining({ organizationId, transactionId })
+			expect.objectContaining({ organizationId, transactionId, assigned: true }),
+			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -107,11 +109,16 @@ describe('independent transaction persistence', () => {
 		f.all.mockResolvedValue([existingTag])
 		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
 		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
-		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
-			organizationId,
-			transactionId,
-			tagId: existingTag.id
-		})
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			{
+				organizationId,
+				transactionId,
+				tagId: existingTag.id,
+				assigned: true
+			},
+			expect.objectContaining({ id: expect.any(String) })
+		)
 	})
 
 	it('rejects a selected tag archived before transaction persistence', async () => {
@@ -136,11 +143,16 @@ describe('independent transaction persistence', () => {
 		f.all.mockResolvedValue([archived, existingTag])
 		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
 		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
-		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
-			organizationId,
-			transactionId,
-			tagId: existingTag.id
-		})
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			{
+				organizationId,
+				transactionId,
+				tagId: existingTag.id,
+				assigned: true
+			},
+			expect.objectContaining({ id: expect.any(String) })
+		)
 	})
 
 	it('does not query tags when no tags are selected', async () => {
@@ -160,25 +172,32 @@ describe('independent transaction persistence', () => {
 		expect(f.beginTransaction).not.toHaveBeenCalled()
 	})
 
-	it('rolls back ambiguous tags without staging writes', async () => {
+	it('selects the requested ID when another record has the same name', async () => {
 		const f = fixture()
 		f.all.mockResolvedValue([
 			existingTag,
-			{ ...existingTag, id: '88888888-8888-4888-8888-888888888888', name: ' garden ' }
+			{ ...existingTag, id: crypto.randomUUID(), name: 'garden' }
 		])
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
+		expect(await toPromise(f.start())).toMatchObject({ outcome: 'succeeded' })
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			expect.objectContaining({ tagId: existingTag.id }),
+			expect.any(Object)
+		)
+		expect(f.rollback).not.toHaveBeenCalled()
 	})
 })
 
 describe('linked transaction edit safety', () => {
 	function linkedEditFixture(
 		marker: string | null,
-		links: { id: string; organizationId: string; transactionId: string; tagId: string }[] = []
+		links: {
+			id: string
+			organizationId: string
+			transactionId: string
+			tagId: string
+			assigned: boolean
+		}[] = []
 	) {
 		const f = fixture()
 		const existing = {
@@ -222,12 +241,20 @@ describe('linked transaction edit safety', () => {
 		const archived = { ...existingTag, archivedAt: new Date('2026-10-23') }
 		const replacement = { ...existingTag, id: crypto.randomUUID() }
 		const f = linkedEditFixture(null, [
-			{ id: crypto.randomUUID(), organizationId, transactionId, tagId: archived.id }
+			{ id: crypto.randomUUID(), organizationId, transactionId, tagId: archived.id, assigned: true }
 		])
 		f.all.mockResolvedValue([replacement, archived])
 		const remove = vi.spyOn(f.tx, 'delete').mockImplementation(() => {})
 		vi.spyOn(f.tx, 'update').mockImplementation(() => {})
-		await expect(toPromise(f.start({ ...input, mode: 'edit' }))).resolves.toMatchObject({
+		await expect(
+			toPromise(
+				f.start({
+					...input,
+					mode: 'edit',
+					values: { ...input.values, tags: [archived.id], newTags: [] }
+				})
+			)
+		).resolves.toMatchObject({
 			outcome: 'succeeded'
 		})
 		expect(remove).not.toHaveBeenCalled()
@@ -235,13 +262,14 @@ describe('linked transaction edit safety', () => {
 		expect(f.commit).toHaveBeenCalledOnce()
 	})
 
-	it('refuses an edit that would collapse two retained Unicode-equivalent tag identities', async () => {
+	it('retains two selected IDs even when their display names compare equally', async () => {
 		const other = { ...existingTag, id: crypto.randomUUID(), name: 'STRASSE' }
 		const links = [existingTag, other].map((tag) => ({
 			id: crypto.randomUUID(),
 			organizationId,
 			transactionId,
-			tagId: tag.id
+			tagId: tag.id,
+			assigned: true
 		}))
 		const f = linkedEditFixture(null, links)
 		f.all.mockResolvedValue([{ ...existingTag, name: 'Straße' }, other])
@@ -252,14 +280,14 @@ describe('linked transaction edit safety', () => {
 				f.start({
 					...input,
 					mode: 'edit',
-					values: { ...input.values, tags: ['Straße', 'STRASSE'] }
+					values: { ...input.values, tags: [existingTag.id, other.id], newTags: [] }
 				})
 			)
-		).toMatchObject({ outcome: 'failed' })
+		).toMatchObject({ outcome: 'succeeded' })
 		expect(remove).not.toHaveBeenCalled()
-		expect(update).not.toHaveBeenCalled()
-		expect(f.commit).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledOnce()
+		expect(update).toHaveBeenCalledOnce()
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(f.rollback).not.toHaveBeenCalled()
 	})
 
 	it('allows metadata edits while retaining the linked pair', async () => {

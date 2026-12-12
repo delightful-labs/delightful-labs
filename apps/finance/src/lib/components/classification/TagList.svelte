@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
 	import type { ManagementView, TagManagementValue } from '#lib/contracts/management-contract.js'
@@ -36,6 +37,7 @@
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.tag']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	normalizeTag={tagComparisonKey}
 	rows={tags.map((tag) => ({
 		id: tag.id,
 		name: tag.name,

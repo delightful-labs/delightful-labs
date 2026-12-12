@@ -124,7 +124,12 @@ const rows = {
 		externalId: text.nullable(),
 		batchId: id.nullable()
 	}),
-	transactionTags: row({ organizationId: id, transactionId: id, tagId: id }),
+	transactionTags: row({
+		organizationId: id,
+		transactionId: id,
+		tagId: id,
+		assigned: z.boolean().default(true)
+	}),
 	checks: row(check),
 	internalTransfers: row({
 		organizationId: id,

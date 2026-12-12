@@ -1,3 +1,4 @@
+import { tagFields, assignmentFields } from 'delightful-tags/schema'
 import { encodedResumePositionSchema } from '../../reader/schema.js'
 import { preferenceSchemas, defaultPreferences } from '../../reader/preferences.js'
 import { schema as s } from 'jazz-tools'
@@ -92,14 +93,12 @@ export const schema = s.defineSchema({
 	tags: s.table(
 		{
 			libraryId: s.uuid(),
-			key: s.string(),
-			name: s.string(),
-			archivedAt: s.timestamp().optional()
+			...tagFields(s)
 		},
 		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
 	),
 	documentTags: s.table(
-		{ libraryId: s.uuid(), documentId: s.uuid(), tagId: s.uuid(), assigned: s.boolean() },
+		{ libraryId: s.uuid(), documentId: s.uuid(), ...assignmentFields(s) },
 		{
 			library: s.rel('libraries', 'libraryId'),
 			document: s.rel('libraryDocuments', 'documentId'),

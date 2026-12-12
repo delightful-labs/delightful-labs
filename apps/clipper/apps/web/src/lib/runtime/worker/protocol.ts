@@ -82,7 +82,8 @@ export const commandSchema = z.discriminatedUnion('type', [
 			z.object({
 				type: z.literal('SELECT'),
 				id: z.string().uuid(),
-				names: z.array(z.string().max(256)).max(65)
+				ids: z.array(z.string().uuid()).max(4096),
+				newTag: z.object({ id: z.string().uuid(), name: z.string().max(256) }).optional()
 			})
 		])
 	})

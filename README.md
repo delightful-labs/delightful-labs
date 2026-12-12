@@ -1,7 +1,8 @@
 # Delightful Labs workspace
 
 A pnpm workspace containing the website at [`apps/website`](apps/website/README.md).
-The UI library is at [`packages/ui`](packages/ui/README.md). The Local First source is at
+Shared tagging lives in [`packages/tags`](packages/tags/README.md) (`pnpm tags:check`,
+`pnpm tags:test`). The UI library is at [`packages/ui`](packages/ui/README.md). The Local First source is at
 [`packages/local-first`](packages/local-first/README.md). Finance is at [`apps/finance`](apps/finance/README.md); Clipper web and extension are at `apps/clipper/apps/web` and
 `apps/clipper/apps/extension`. Progress is tracked in the
 [migration implementation record](specs/002-monorepo-agent-guidance/implementation.md).

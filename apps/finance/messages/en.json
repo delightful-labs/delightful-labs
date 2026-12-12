@@ -525,7 +525,6 @@
 		"mutation_rejected": "A change was rejected while syncing. Your data reflects the latest accepted changes."
 	},
 	"tags": {
-		"ambiguous_name": "More than one active tag has this name for this transaction type. Resolve the duplicate tags before saving.",
 		"kind_unassigned": "Type unassigned; unavailable for new transactions until migration."
 	},
 	"transactions": {
