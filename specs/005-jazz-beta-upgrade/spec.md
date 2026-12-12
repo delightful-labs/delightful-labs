@@ -889,3 +889,20 @@ for access denial, financial values, offline recovery or native cleanup were wea
 The artifact count changes follow the actual native package's two WASM variants.
 No live deployment, hosted Vercel session handover, E2EE feature rollout or account
 sharing implementation is claimed by this upgrade qualification.
+
+### Hosted CI follow-up (December 12)
+
+The first PR run stopped Local First at formatting in three changed Markdown
+records and failed 50 Finance restore browser cases because the isolated Vite
+server allowed only the full WASM directory. Beta.9 selects its plain build for
+that unconfigured browser fixture. Allow both SDK-owned directories and use the
+shared alias helper in the restore, backup and handover fixtures too. The complete
+Finance restore experiment now passes locally: 107 cases, including all three
+browser engines and retained recovery across process restarts. Local First's full
+format and lint checks pass.
+
+The hosted Clipper web run also failed four book-reader cases (one transient
+position observation and three pending note receipts). All six book-reader cases
+pass locally with CI settings, both with a warm optimizer and a newly created
+optimizer cache. Hosted verification remains required; those local runs do not
+establish a fix for the hosted reader failures.
