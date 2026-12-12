@@ -438,6 +438,8 @@ const transferReferencesTransaction = (
 
 export const permissions = definePermissions({
 	...authPermissions,
+	accountShareOffers: { read: false, insert: false, update: false, delete: false },
+	accountShareRedemptions: { read: false, insert: false, update: false, delete: false },
 	accountMemberships: {
 		read: (accountMembership) => canReadMembership(accountMembership.organizationId),
 		insert: (accountMembership) => isAdmin(accountMembership.organizationId),

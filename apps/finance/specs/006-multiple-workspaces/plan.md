@@ -107,6 +107,34 @@ Finance formatter still flags four untouched tracked files (also failing at HEAD
 and three ignored/generated Inlang files. This is not qualification of a live
 user-store migration or completed sharing delivery.
 
+## Finance native invitation binding
+
+Bind Finance's real organizations, organizationMembers and accountMemberships to
+Local First's existing invitation authority owner. Add private accountShareOffers
+and accountShareRedemptions tables plus an optional membershipId on account grants.
+New accepted grants bind to that exact membership, use a fixed collaborator bundle
+and include transaction deletion. Existing owned-workspace data and legacy grants
+remain intact; no schema reset or implicit access elevation is part of this step.
+Private offer/evidence tables deny direct client reads and writes.
+
+The same shared statechart owns request validation, verified admission, one native
+serializable snapshot, secret verification, pure Finance assessment, selected
+membership/grant/consumption/evidence staging, authority confirmation, recovery and
+cleanup. Finance supplies native read/stage leaves and plain scoped facts only;
+there is no Finance invitation chart. Status reads own non-secret evidence and
+current access, independent of a private offer's presence. The shared server
+adapter also owns the common code-digest comparison used by both bindings.
+
+The binding assesses account/organization parent identity, publication of restored
+workspaces, exact current membership/grant evidence and current accepted inviter
+ownership. It preserves existing membership and unrelated account grants. Pending
+offer invalidation remains an atomic requirement of the later ownership/revocation
+transport; an invitation records its issuing owner-membership identity as well.
+The first focused native checks cover successful account acceptance, an additional
+account for the same member, settings opt-in, caller/secret refusal and status after
+access removal. Broader Finance catalog privacy and server-only administration
+alignment still precede exposing public issuance/acceptance routes or sharing UI.
+
 ## URL and presentation
 
 Native SvelteKit file-based routes use `?workspace=<uuid>`; `/settings/workspace` is the single

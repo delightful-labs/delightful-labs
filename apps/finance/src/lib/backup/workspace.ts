@@ -94,6 +94,7 @@ const rows = {
 		userId: id,
 		accountId: id,
 		access: accountGrantAccessSchema,
+		membershipId: id.nullable().optional(),
 		canDelete: z.boolean(),
 		sharingBundle: accountSharingBundleSchema.nullable().optional()
 	}),
@@ -216,6 +217,7 @@ const targets: Record<string, string> = {
 	accountId: 'accounts',
 	categoryId: 'categories',
 	profileId: 'profiles',
+	membershipId: 'organizationMembers',
 	transactionId: 'transactions',
 	tagId: 'tags',
 	checkId: 'checks',

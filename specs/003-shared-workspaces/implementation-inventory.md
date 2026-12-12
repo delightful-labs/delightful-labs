@@ -1272,11 +1272,11 @@ library/document binding instead of relying only on the older notebook example.
 | Responsibility | Shared implementation | Finance integration | Clipper integration |
 | --- | --- | --- | --- |
 | Verified request attribution and serializable transaction leaves | `backend/jazz/invitation-authority`, `createJazzInvitationAuthority`, using native `withAttribution` | The future sharing endpoint will bind its existing backend; no invitation endpoint is installed yet. | The isolated fixture binds `TestJazz.jazz` through exactly this public export. |
-| Acceptance, existing membership reuse, independent accepted access, code-free status, interruption and settlement | `workspace/invitations/authority-workflow`, `createInvitationAuthorityMachine` | The forthcoming financial-account binding must consume this same owner. | `apps/clipper/apps/web/tests/sharing/authority.ts` supplies typed library/document facts, pure assessment and native read/stage leaves; its factory calls this owner without another chart. |
+| Acceptance, existing membership reuse, independent accepted access, code-free status, interruption and settlement | `workspace/invitations/authority-workflow`, `createInvitationAuthorityMachine` | `apps/finance/src/lib/server/account-sharing.ts` now binds the same owner to real Finance membership/account-grant tables; public routes remain pending. | `apps/clipper/apps/web/tests/sharing/authority.ts` supplies typed library/document facts, pure assessment and native read/stage leaves; its factory calls this owner without another chart. |
 | Scope and current authority evidence | `workspace/invitations/authority-contracts`, consumer-typed `policy` facts and separate `assess` contract | Financial-account scope, accepted membership/grants, durable pending-offer invalidation and ownership rules remain app policies. | Fixture facts bind the actual library/document IDs, library owner, exact membership and accepted grant/evidence IDs. Workspace IDs deliberately differ from identity IDs. |
 | Native storage authorization | Consumer-owned native Jazz definitions and declarative policies | Finance now separates settings updates from transaction writing with optional fixed account-grant bundles; its native policy, archive owner, worker facts and backup allowlist implement that first increment. Account sharing still needs the remaining selected-scope/catalog/ownership alignment. D43 confirms no existing read-only access needs migration. | `tests/sharing/jazz/schema.ts` composes production Clipper's real tables and relations with explicitly fixture-only offers/members/grants/evidence. Native grant read policies validate both parent relationships; documents inherit that policy with `allowedTo.read`. |
 
-No Finance invitation runtime existed to delete, and none is introduced here.
+The initial continuation introduced no Finance invitation runtime. The native Finance binding added below still introduces no app-owned invitation chart or public route.
 No session, transaction, cancellation or reconciliation chart is copied into an
 app. The small Clipper fixture bindings differ because they operate on actual
 library/document relationships; they contain no financial fields or copied
@@ -1387,3 +1387,42 @@ migration. After this integration, all 4,404 Local First/Finance/Clipper unit,
 native and component cases, packed consumers and app/service-worker/test types
 pass. Earlier browser-worker results above predate this integration; they were
 not rerun during PR preparation.
+
+
+### Finance native acceptance binding
+
+`createFinanceAccountSharingAuthority` in `apps/finance/src/lib/server/account-sharing.ts`
+binds the same public Local First adapter and authority owner already exercised
+by Clipper. Finance supplies one coherent snapshot projection, pure account/owner
+assessment and the selected native staging batch. It creates no SDK session and
+retains no alternate transaction or reconciliation lifecycle.
+
+Private `accountShareOffers` and `accountShareRedemptions` records deny all client
+reads/writes. Acceptance creates a selected member when needed and a write/delete
+account grant tied to that exact membership; accepting another account preserves
+the original membership and grants. The fixed bundle controls settings opt-in.
+The additive migration adds only these tables and a nullable membership reference
+on existing grants. Backups retain that reference as inert metadata, accept older
+archives without it and exclude private invitation digests. The existing grant
+control observes only the native fields it uses rather than requiring every new
+backend-only column in its worker DTO.
+
+Both Finance and Clipper now use the public server-only `hashInvitationCode` and
+`verifyInvitationCode` helpers from `backend/jazz/invitation-authority`. Digest
+verification is not implemented differently in the apps. Five native Finance
+cases qualify normal acceptance/additional scope, deletion of another author's
+transaction, account-settings opt-in, wrong-secret/unsigned refusal, scope/owner
+refusal and code-free status after offer/grant removal. All 1,949 Finance cases,
+1,414 Local First cases, 1,006 Clipper unit/native and 40 component cases pass
+(4,409 total), along with package consumers and app/service-worker/test types.
+The eight archive browser cases and nine workspace-permission cases corrected
+for settings opt-in also pass; their fixes are pushed separately to PR #65. The
+permission probe now tests actual transaction entry separately from settings
+updates instead of using account renaming as a transaction-write proxy.
+
+This binding is not installed as a public endpoint. Finance's account/catalog
+privacy and online administration/accepted-ownership alignment still precede
+issuance/acceptance UI. Ownership changes must durably invalidate affected pending
+offers in their authority transaction; checking an issuer's current role alone
+does not claim to satisfy that requirement. No live user store is opened/reset
+or migrated by this increment.

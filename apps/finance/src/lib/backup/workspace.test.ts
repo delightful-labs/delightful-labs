@@ -158,7 +158,18 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		accountId: g.expenseAccount,
 		access: 'write',
 		canDelete: true,
-		sharingBundle: 'collaboratorWithSettings'
+		sharingBundle: 'collaboratorWithSettings',
+		membershipId: g.member
+	})
+	tx.insert(app.accountShareOffers, {
+		organizationId,
+		accountId: g.expenseAccount,
+		inviterId: identityId,
+		inviterMembershipId: g.member,
+		bundle: 'collaborator',
+		codeDigest: 'private-invitation-digest-not-for-export',
+		expiresAt: new Date(0),
+		revoked: false
 	})
 	tx.insert(
 		app.categories,
@@ -493,11 +504,16 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			expect(
 				payload.references.find((row) => row.type === 'accountMemberships')?.fields.sharingBundle
 			).toEqual({ kind: 'text', value: 'collaboratorWithSettings' })
+			expect(
+				payload.references.find((row) => row.type === 'accountMemberships')?.fields.membershipId
+			).toEqual({ kind: 'reference', type: 'organizationMembers', id: graph.member })
+			expect(JSON.stringify(payload)).not.toContain('private-invitation-digest-not-for-export')
+
 			const legacy = {
 				...payload,
 				references: payload.references.map((row) => {
 					if (row.type !== 'accountMemberships') return row
-					const { sharingBundle: _bundle, ...fields } = row.fields
+					const { sharingBundle: _bundle, membershipId: _membership, ...fields } = row.fields
 					return { ...row, fields }
 				})
 			}

@@ -31,6 +31,7 @@ export const accountsSchema = {
 			accountId: s.uuid(),
 			access: s.enum(grantAccess.read, grantAccess.write),
 			canDelete: s.boolean(),
+			membershipId: s.uuid().optional(),
 			// Absent compatibility values confer no account-settings access.
 			sharingBundle: s
 				.enum(sharingBundles.collaborator, sharingBundles.collaboratorWithSettings)
@@ -38,7 +39,8 @@ export const accountsSchema = {
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
-			account: s.rel('accounts', 'accountId')
+			account: s.rel('accounts', 'accountId'),
+			membership: s.rel('organizationMembers', 'membershipId')
 		}
 	)
 }

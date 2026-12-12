@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "a1320af25a7fe534a54b09d1c26ff84b3ab694ce43264d973605fb0aecf1bcc4"
+    "sha256": "42bc83557d79f301f4cad533d01cfe18b5417b247fedc63700029e38b48e5c56"
   },
   "tables": {
     "accountMemberships": {
@@ -35,6 +35,18 @@
           "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
         ]
       }
+    },
+    "accountShareOffers": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountShareRedemptions": {
+      "read": "false",
+      "insert": "false",
+      "update": "false",
+      "delete": "false"
     },
     "accounts": {
       "read": {

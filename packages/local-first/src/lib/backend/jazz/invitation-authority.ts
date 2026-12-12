@@ -1,6 +1,17 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
 import type { InvitationAuthorityAdmission } from '../../contracts/workspace-invitation-authority.js'
+
+/** Server-only bearer-code helpers shared by native consumer bindings. */
+export const hashInvitationCode = (code: string): string =>
+	createHash('sha256').update(code).digest('hex')
+
+export function verifyInvitationCode(code: string, digest: string): boolean {
+	const expected = Buffer.from(digest, 'hex')
+	const actual = Buffer.from(hashInvitationCode(code), 'hex')
+	return expected.length === actual.length && timingSafeEqual(expected, actual)
+}
 
 type Client = Pick<Jazz, 'withAttribution'>
 type Admission = InvitationAuthorityAdmission<Transaction<'serializable'>, SerializableWriteHandle>

@@ -1,7 +1,10 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import type { Jazz } from 'jazz-tools/backend'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
-import { createJazzInvitationAuthority } from 'delightful-local-first/backend/jazz/invitation-authority'
+import {
+	createJazzInvitationAuthority,
+	hashInvitationCode,
+	verifyInvitationCode
+} from 'delightful-local-first/backend/jazz/invitation-authority'
 import { createInvitationAuthorityMachine } from 'delightful-local-first/workspace/invitations/authority-workflow'
 import type {
 	DetachedTransaction,
@@ -44,7 +47,7 @@ export function clipperSharingOwner(capability: Capability) {
 	>(capability)
 }
 
-export const codeDigest = (code: string) => createHash('sha256').update(code).digest('hex')
+export const codeDigest = hashInvitationCode
 
 /** Native effect/policy binding only. The imported Local First owner sequences
  * admission, snapshot/assessment, staging, commit, confirmation and cancellation. */
@@ -242,11 +245,7 @@ export function clipperSharingAuthority(
 						: 'denied'
 			}
 		},
-		verifyCode: (code, digest) => {
-			const expected = Buffer.from(digest, 'hex'),
-				actual = Buffer.from(codeDigest(code), 'hex')
-			return expected.length === actual.length && timingSafeEqual(expected, actual)
-		},
+		verifyCode: verifyInvitationCode,
 		now: () => Date.now(),
 		newMembershipId: () => crypto.randomUUID(),
 		stage: (tx, plan) => {
