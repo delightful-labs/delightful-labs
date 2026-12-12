@@ -2,6 +2,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { createAuthorityClientOperation, requestAuthority } from './authority-client.js'
+import type { InvitationEvent } from '../../contracts/workspace-invitation.js'
 
 type Reply = { operationId: string; outcome: 'applied' }
 const reply = { operationId: 'original-operation', outcome: 'applied' } satisfies Reply
@@ -125,30 +126,58 @@ describe('shared authority client exchange', () => {
 			}
 		}
 	)
-	it('drains an issued workspace command during shutdown before clearing resources', async () => {
-		held = Promise.withResolvers<ServerResponse>()
-		const actor = actorFor('/hold')
-		try {
-			actor.start()
-			const response = await held.promise
-			actor.send({ type: 'SHUTDOWN' })
-			actor.send({ type: 'CANCEL' })
-			expect(actor.getSnapshot().status).toBe('active')
-			response.setHeader('Content-Type', 'application/json')
-			response.end(JSON.stringify(reply))
-			const result = await toPromise(actor)
-			expect(result).toEqual({
-				identity: { operationId: reply.operationId, workspaceId: 'workspace' },
-				result: { outcome: 'closed', settlement: { kind: 'confirmed', decision: reply } }
-			})
-			expect(actor.getSnapshot().context.resources).toEqual({
-				request: undefined,
-				capability: undefined
-			})
-		} finally {
-			actor.stop()
+	const interruptions = [
+		{ events: [{ type: 'CANCEL' }], outcome: 'cancelled' },
+		{
+			events: [{ type: 'CANCEL' }, { type: 'INVALIDATE' }, { type: 'CANCEL' }],
+			outcome: 'scopeChanged'
+		},
+		{
+			events: [{ type: 'SHUTDOWN' }, { type: 'CANCEL' }, { type: 'INVALIDATE' }],
+			outcome: 'closed'
+		},
+		{
+			events: [
+				{ type: 'CANCEL' },
+				{ type: 'INVALIDATE' },
+				{ type: 'SHUTDOWN' },
+				{ type: 'CANCEL' }
+			],
+			outcome: 'closed'
 		}
-	})
+	] satisfies {
+		events: InvitationEvent[]
+		outcome: 'cancelled' | 'scopeChanged' | 'closed'
+	}[]
+	it.each(interruptions)(
+		'drains an issued command with $outcome priority',
+		async ({ events, outcome }) => {
+			held = Promise.withResolvers<ServerResponse>()
+			const actor = actorFor('/hold')
+			const before = received.length
+			try {
+				actor.start()
+				const response = await held.promise
+				for (const event of events) actor.send(event)
+				expect(actor.getSnapshot().status).toBe('active')
+				expect(actor.getSnapshot().context.resources.request).toBeDefined()
+				response.setHeader('Content-Type', 'application/json')
+				response.end(JSON.stringify(reply))
+				const result = await toPromise(actor)
+				expect(result).toEqual({
+					identity: { operationId: reply.operationId, workspaceId: 'workspace' },
+					result: { outcome, settlement: { kind: 'confirmed', decision: reply } }
+				})
+				expect(received.length - before).toBe(1)
+				expect(actor.getSnapshot().context.resources).toEqual({
+					request: undefined,
+					capability: undefined
+				})
+			} finally {
+				actor.stop()
+			}
+		}
+	)
 	it('keeps the original operation unknown after disconnect without replaying it', async () => {
 		const before = received.length
 		const actor = actorFor('/disconnect')

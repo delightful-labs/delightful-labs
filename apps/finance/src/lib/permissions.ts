@@ -195,9 +195,9 @@ const activeAccountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 const accountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 	exists.accounts({ id: accountId, organizationId })
 
-const canReadCatalog = (organizationId: s.Uuid, catalogAccountId: s.Uuid) =>
+const canReadCatalog = (organizationId: s.Uuid, catalogAccountId: s.ValueHandle<unknown, 'uuid'>) =>
 	anyOf(
-		allOf({ catalogAccountId: null }, canReadWholeWorkspaceOrRestore(organizationId)),
+		allOf(eq(catalogAccountId, null), canReadWholeWorkspaceOrRestore(organizationId)),
 		allOf(
 			accountMatches(catalogAccountId, organizationId),
 			canReadAccountOrRestore(organizationId, catalogAccountId)
@@ -1227,6 +1227,13 @@ export const permissions = definePermissions({
 				allowedTo.read(transactionTag.transaction),
 				transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
 				tagMatches(transactionTag.tagId, transactionTag.organizationId),
+				// An inactive workspace link must not make its private tag readable
+				// through tags.read inheritance. Scoped inactive links remain available
+				// to their catalog editors for native reassignment.
+				anyOf(
+					{ assigned: true },
+					canReadCatalog(transactionTag.organizationId, transactionTag.accountId)
+				),
 				anyOf(
 					{ accountId: null },
 					transactionTag.transaction.where({ accountId: transactionTag.accountId }),

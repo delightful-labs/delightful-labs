@@ -57,7 +57,7 @@ function fixture(change: Partial<InvitationRequest<Scope>> = {}) {
 		issued: () => {
 			const operation = actor.getSnapshot().children.operation
 			if (!operation) throw new Error('Missing invitation operation')
-			return waitFor(operation, (s) => s.matches({ redeeming: { request: 'pending' } }), {
+			return waitFor(operation, (s) => s.matches({ redeeming: 'active' }), {
 				timeout: 1000
 			})
 		},

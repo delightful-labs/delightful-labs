@@ -44,8 +44,10 @@ for authenticated reconciliation after an unknown result; it must not silently r
 The scope contains the host's opaque identity/workspace/attachment correlation. The host forwards
 INVALIDATE immediately on scope/access replacement and requests SHUTDOWN before stopping the actor.
 
-State sequence: validating -> assessing -> redeeming (parallel control and request) -> resolving ->
-terminal. Invalid IDs/empty codes never issue. Assessment is a pure local readiness verdict, not
+State sequence: validating -> assessing -> redeeming -> terminal. The redeeming parent invokes one
+request; child states retain active/cancelling/invalidated/closing intent without leaving that parent.
+Completion selects the terminal outcome with closing before invalidation before cancellation.
+Invalid IDs/empty codes never issue. Assessment is a pure local readiness verdict, not
 remote discovery or permission enforcement. It can block unavailable identity/authority before any
 call. Browser online status cannot establish authority reachability. Only an explicit invocation
 of this operation performs the authenticated request; normal startup/read/save paths do not invoke it.

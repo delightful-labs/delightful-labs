@@ -52,7 +52,9 @@ function required<T>(value: T | undefined): T {
 const inCatalog = (scope: string | null, facts: AccountCatalogFacts) =>
 	scope === facts.accountId || (facts.scope === null && scope === null)
 function usedTags(facts: AccountCatalogFacts) {
-	const ids = new Set(facts.assignments.map((row) => row.tagId))
+	// Native unassignment retains the link with assigned=false. That retained
+	// relationship must not publish a removed workspace tag or its private parent.
+	const ids = new Set(facts.assignments.filter((row) => row.assigned).map((row) => row.tagId))
 	return facts.tags.filter(
 		(tag) =>
 			tag.organizationId === facts.organizationId &&

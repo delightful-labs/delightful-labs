@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { Button, Dialog, StatusMessage } from 'delightful-ui'
-	import type { z } from 'zod'
-	import type { workerSingleDeleteView } from '../../contracts/worker-transfers.js'
+	import type { WorkerSingleDeleteView } from '../../contracts/worker-transfers.js'
 	import { m } from '../../paraglide/messages.js'
-	let { view, onDelete }: { view: z.output<typeof workerSingleDeleteView>; onDelete: () => void } =
-		$props()
+	let { view, onDelete }: { view: WorkerSingleDeleteView; onDelete: () => void } = $props()
 	let open = $state(false)
 	const label = $derived(
 		m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 1 }) })
@@ -16,14 +14,8 @@
 
 {#if view.available}<Button type="button" onclick={() => (open = true)}>{label}</Button>{/if}
 <StatusMessage
-	text={view.feedback === 'saved'
-		? m['status.saved']()
-		: view.feedback === 'unknown'
-			? m['forms.unknown']()
-			: view.feedback === 'denied'
-				? m['errors.unexpected_title']()
-				: ''}
-	variant={view.feedback === 'saved' ? 'success' : view.feedback ? 'error' : 'info'}
+	text={view.feedback ? m[view.feedback.key]() : ''}
+	variant={view.feedback?.variant ?? 'info'}
 />
 {#if open}
 	<Dialog heading={label} bind:open closedby="any">

@@ -76,7 +76,7 @@ function fixture(online = true) {
 async function issued(f: ReturnType<typeof fixture>) {
 	const child = await waitFor(f.actor, (s) => s.matches('operating'))
 	if (!child.children.operation) throw new Error('Missing authority child')
-	await waitFor(child.children.operation, (s) => s.matches({ redeeming: { request: 'pending' } }))
+	await waitFor(child.children.operation, (s) => s.matches({ redeeming: 'active' }))
 }
 
 describe('identity-owned sharing interaction', () => {

@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "21299533a76ea332e832c7adcd551195f0929a7465020245c339066d368780b4"
+    "sha256": "7bdcaf411fc8405fd4f2abc02afc1b22826bbcd0205ed6f8cc40ad9eab77b5b8"
   },
   "tables": {
     "accountMemberships": {
@@ -1585,6 +1585,70 @@
           "allowedTo.read(transaction)",
           "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
           "exists tags(id = this.tagId, organizationId = this.organizationId)",
+          {
+            "anyOf": [
+              "assigned = true",
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      "accountId = null",
+                      {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                            ]
+                          },
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
+                          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists accounts(id = this.accountId, organizationId = this.organizationId)",
+                      {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                                  {
+                                    "anyOf": [
+                                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
+                                      "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
           {
             "anyOf": [
               "accountId = null",

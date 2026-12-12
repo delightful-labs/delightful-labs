@@ -8,8 +8,14 @@ import {
 export const workerSingleDeleteView = z.strictObject({
 	available: z.boolean(),
 	pending: z.boolean(),
-	feedback: z.enum(['saved', 'unknown', 'denied']).nullable()
+	feedback: z
+		.strictObject({
+			key: z.enum(['status.saved', 'forms.unknown', 'errors.unexpected_title']),
+			variant: z.enum(['success', 'error'])
+		})
+		.nullable()
 })
+export type WorkerSingleDeleteView = z.output<typeof workerSingleDeleteView>
 
 export const workerTransferRecord = z.strictObject({
 	id: z.uuid(),

@@ -1,4 +1,4 @@
-import { matchesState, type StateValue, types, createAsyncLogic, setup } from 'xstate'
+import { matchesState, types, createAsyncLogic, setup } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'
 import type { InvitationEvent, InvitationReadiness } from '../../contracts/workspace-invitation.js'
@@ -113,122 +113,17 @@ export function createAuthorityClientOperation<
 			input: types<Input>(),
 			output: types<AuthorityClientResult<Identity, Reply>>()
 		},
-		actors,
-		guards: {
-			closing: ({ value }: { value: StateValue }) =>
-				matchesState({ redeeming: { control: 'closing' } }, value),
-			invalidated: ({ value }: { value: StateValue }) =>
-				matchesState({ redeeming: { control: 'invalidated' } }, value),
-			cancelling: ({ value }: { value: StateValue }) =>
-				matchesState({ redeeming: { control: 'cancelling' } }, value)
-		}
+		actors
 	})
 
-	type CompletionEntry = Extract<
-		NonNullable<Parameters<typeof model.createStateConfig>[0]['entry']>,
-		(...args: never[]) => unknown
-	>
-	type CompletionArgs = Pick<Parameters<CompletionEntry>[0], 'context' | 'actions'>
-	type CompletionQueue = Parameters<CompletionEntry>[1]
-	const finalizers = {
-		completed: (args) => {
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: (({ context }): AuthorityClientCompletion<Reply> => {
-							if (context.operation.settlement.kind !== 'confirmed')
-								throw new Error('Expected authority confirmation')
-							return {
-								outcome: 'completed',
-								settlement: context.operation.settlement
-							}
-						})(args)
-					}
-				} satisfies Partial<Context>
+	function finish(context: Context, result: AuthorityClientCompletion<Reply>) {
+		return {
+			context: {
+				resources: { request: undefined, capability: undefined },
+				operation: { settlement: context.operation.settlement, result }
 			}
-		},
-		invalid: (args) => {
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: {
-							outcome: 'invalid',
-							settlement: { kind: 'notStarted' }
-						}
-					}
-				} satisfies Partial<Context>
-			}
-		},
-		failed: (args) => {
-			const { context } = args
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: {
-							outcome: 'failed',
-							settlement: {
-								kind: context.operation.settlement.kind === 'notStarted' ? 'notStarted' : 'unknown'
-							}
-						}
-					}
-				} satisfies Partial<Context>
-			}
-		},
-		cancelled: (args) => {
-			const { context } = args
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: {
-							outcome: 'cancelled',
-							settlement: context.operation.settlement
-						}
-					}
-				} satisfies Partial<Context>
-			}
-		},
-		scopeChanged: (args) => {
-			const { context } = args
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: {
-							outcome: 'scopeChanged',
-							settlement: context.operation.settlement
-						}
-					}
-				} satisfies Partial<Context>
-			}
-		},
-		closed: (args) => {
-			const { context } = args
-			return {
-				context: {
-					resources: { request: undefined, capability: undefined },
-					operation: {
-						settlement: args.context.operation.settlement,
-						result: {
-							outcome: 'closed',
-							settlement: context.operation.settlement
-						}
-					}
-				} satisfies Partial<Context>
-			}
-		}
-	} satisfies Record<
-		string,
-		(args: CompletionArgs, enq: CompletionQueue) => void | { context?: Partial<Context> }
-	>
+		} satisfies { context: Partial<Context> }
+	}
 
 	return model.createMachine({
 		id: 'authority-client-operation',
@@ -286,15 +181,11 @@ export function createAuthorityClientOperation<
 									resources: { request: undefined, capability: undefined },
 									operation: {
 										settlement: context.operation.settlement,
-										result: (({ event }): AuthorityClientCompletion<Reply> => {
-											if (event.output.kind !== 'blocked')
-												throw new Error('Expected blocked invitation readiness')
-											return {
-												outcome: 'blocked',
-												reason: event.output.reason,
-												settlement: { kind: 'notStarted' }
-											}
-										})(args)
+										result: {
+											outcome: 'blocked',
+											reason: event.output.reason,
+											settlement: { kind: 'notStarted' }
+										}
 									}
 								} satisfies Partial<Context>
 							}
@@ -308,106 +199,93 @@ export function createAuthorityClientOperation<
 				}
 			},
 			redeeming: {
-				type: 'parallel',
+				initial: 'active',
+				// The parent owns the issued request. Interruption changes only its child
+				// state, so the native request settles before this owner releases it.
+				on: {
+					CANCEL: { target: '.cancelling' },
+					INVALIDATE: { target: '.invalidated' },
+					SHUTDOWN: { target: '.closing' }
+				},
 				states: {
-					control: {
-						initial: 'active',
-						on: {
-							CANCEL: { target: '.cancelling' },
-							INVALIDATE: { target: '.invalidated' },
-							SHUTDOWN: { target: '.closing' }
-						},
-						states: {
-							active: {},
-							cancelling: { on: { CANCEL: {} } },
-							invalidated: { on: { CANCEL: {}, INVALIDATE: {} } },
-							closing: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: {} } }
+					active: {},
+					cancelling: { on: { CANCEL: {} } },
+					invalidated: { on: { CANCEL: {}, INVALIDATE: {} } },
+					closing: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: {} } }
+				},
+				invoke: {
+					src: 'redeem',
+					input: ({ context }) => ({
+						request: required(context.resources.request),
+						capability: required(context.resources.capability)
+					}),
+					onDone: ({ context, event, value }) => {
+						const update = {
+							context: { operation: { ...context.operation, settlement: event.output } }
 						}
+						if (matchesState({ redeeming: 'closing' }, value))
+							return { ...update, target: 'closed' }
+						if (matchesState({ redeeming: 'invalidated' }, value))
+							return { ...update, target: 'scopeChanged' }
+						if (matchesState({ redeeming: 'cancelling' }, value))
+							return { ...update, target: 'cancelled' }
+						if (event.output.kind === 'confirmed') return { ...update, target: 'completed' }
+						return { ...update, target: 'failed' }
 					},
-					request: {
-						initial: 'pending',
-						states: {
-							pending: {
-								invoke: {
-									src: 'redeem',
-									input: ({ context }) => ({
-										request: required(context.resources.request),
-										capability: required(context.resources.capability)
-									}),
-									onDone: (args) => {
-										return {
-											target: 'resolving',
-											context: {
-												operation: { ...args.context.operation, settlement: args.event.output }
-											} satisfies Partial<Context>
-										}
-									},
-									onError: ({ context }) => {
-										return {
-											target: 'resolving',
-											context: {
-												operation: { ...context.operation, settlement: { kind: 'unknown' } }
-											} satisfies Partial<Context>
-										}
-									}
-								}
-							},
-							resolving: {
-								always: (args) => {
-									if (matchesState({ redeeming: { control: 'closing' } }, args.value)) {
-										return {
-											target: '#authority-client-operation.closed'
-										}
-									}
-									if (matchesState({ redeeming: { control: 'invalidated' } }, args.value)) {
-										return {
-											target: '#authority-client-operation.scopeChanged'
-										}
-									}
-									if (matchesState({ redeeming: { control: 'cancelling' } }, args.value)) {
-										return {
-											target: '#authority-client-operation.cancelled'
-										}
-									}
-									if (args.context.operation.settlement.kind === 'confirmed') {
-										return {
-											target: '#authority-client-operation.completed'
-										}
-									}
-
-									return {
-										target: '#authority-client-operation.failed'
-									}
-								}
+					onError: ({ context, value }) => {
+						const update = {
+							context: {
+								operation: { ...context.operation, settlement: { kind: 'unknown' } }
 							}
-						}
+						} satisfies { context: Partial<Context> }
+						if (matchesState({ redeeming: 'closing' }, value))
+							return { ...update, target: 'closed' }
+						if (matchesState({ redeeming: 'invalidated' }, value))
+							return { ...update, target: 'scopeChanged' }
+						if (matchesState({ redeeming: 'cancelling' }, value))
+							return { ...update, target: 'cancelled' }
+						return { ...update, target: 'failed' }
 					}
 				}
 			},
 			completed: {
 				type: 'final',
-				entry: finalizers.completed
+				entry: ({ context }) => {
+					const settlement = context.operation.settlement
+					if (settlement.kind !== 'confirmed') throw new Error('Expected authority confirmation')
+					return finish(context, { outcome: 'completed', settlement })
+				}
 			},
 			invalid: {
 				type: 'final',
-				entry: finalizers.invalid
+				entry: ({ context }) =>
+					finish(context, { outcome: 'invalid', settlement: { kind: 'notStarted' } })
 			},
 			blocked: { type: 'final' },
 			failed: {
 				type: 'final',
-				entry: finalizers.failed
+				entry: ({ context }) =>
+					finish(context, {
+						outcome: 'failed',
+						settlement: {
+							kind: context.operation.settlement.kind === 'notStarted' ? 'notStarted' : 'unknown'
+						}
+					})
 			},
 			cancelled: {
 				type: 'final',
-				entry: finalizers.cancelled
+				entry: ({ context }) =>
+					finish(context, { outcome: 'cancelled', settlement: context.operation.settlement })
 			},
 			scopeChanged: {
 				type: 'final',
-				entry: finalizers.scopeChanged
+				entry: ({ context }) =>
+					finish(context, { outcome: 'scopeChanged', settlement: context.operation.settlement })
 			},
 			closed: {
 				type: 'final',
-				entry: finalizers.closed
+				entry: ({ context }) =>
+					finish(context, { outcome: 'closed', settlement: context.operation.settlement })
 			}
 		}
 	})

@@ -7,12 +7,9 @@ import type {
 	TransactionEntryScope
 } from '../../contracts/transaction-entry-contract.js'
 import { transactionEntryScope, sameTransactionEntryScope } from './transaction-entry.js'
+import type { WorkerSingleDeleteView } from '../../contracts/worker-transfers.js'
 
-export type TransactionDeleteView = {
-	available: boolean
-	pending: boolean
-	feedback: 'saved' | 'unknown' | 'denied' | null
-}
+export type TransactionDeleteView = WorkerSingleDeleteView
 function allowed(facts: TransactionEntryObservation) {
 	const row = facts.transaction
 	return Boolean(
@@ -127,7 +124,10 @@ export function createTransactionDeleteOwner(
 						return {
 							target: 'idle',
 							context: {
-								result: { generation: request.generation, feedback: 'denied' },
+								result: {
+									generation: request.generation,
+									feedback: { key: 'errors.unexpected_title', variant: 'error' }
+								},
 								request: undefined
 							}
 						}
@@ -149,7 +149,7 @@ export function createTransactionDeleteOwner(
 									context: {
 										result: {
 											generation: required(context.request).generation,
-											feedback: 'saved'
+											feedback: { key: 'status.saved', variant: 'success' }
 										},
 										request: undefined
 									}
@@ -162,7 +162,7 @@ export function createTransactionDeleteOwner(
 									context: {
 										result: {
 											generation: required(context.request).generation,
-											feedback: 'unknown'
+											feedback: { key: 'forms.unknown', variant: 'error' }
 										},
 										request: undefined
 									}

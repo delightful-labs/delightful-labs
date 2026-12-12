@@ -401,7 +401,7 @@ describe('Finance binding of the shared invitation authority', () => {
 			editor.send({ type: 'DELETE_TRANSACTION' })
 			await waitFor(
 				editor,
-				(snapshot) => edit.selectReport(snapshot).singleDelete?.feedback === 'saved'
+				(snapshot) => edit.selectReport(snapshot).singleDelete?.feedback?.key === 'status.saved'
 			)
 			editor.send({ type: 'SHUTDOWN' })
 			await toPromise(editor)
@@ -851,6 +851,18 @@ describe('Finance binding of shared online administration', () => {
 			name: 'Private unused tag',
 			kind: 'expense'
 		})
+		const removedTag = seed.insert(app.tags, {
+			organizationId: workspaceId,
+			name: 'Private unassigned tag',
+			kind: 'expense',
+			categoryId: unusedCategory.id
+		})
+		const removedLink = seed.insert(app.transactionTags, {
+			organizationId: workspaceId,
+			transactionId,
+			tagId: removedTag.id,
+			assigned: false
+		})
 		seed.insert(app.transactionTags, {
 			organizationId: workspaceId,
 			transactionId,
@@ -922,6 +934,25 @@ describe('Finance binding of shared online administration', () => {
 		const tags = await recipient.all(app.tags, { tier: 'remote' })
 		expect(tags.map((row) => row.name)).toEqual(['Used tag'])
 		expect(tags.every((row) => row.catalogAccountId === accountId)).toBe(true)
+		expect(
+			await recipient.one(app.transactionTags.where({ id: removedLink.id }), { tier: 'remote' })
+		).toBeNull()
+		const [sharedTag] = tags
+		if (!sharedTag) throw new Error('Missing shared tag')
+		const sharedLink = await recipient.one(
+			app.transactionTags.where({ transactionId, tagId: sharedTag.id }),
+			{ tier: 'remote' }
+		)
+		if (!sharedLink) throw new Error('Missing scoped assignment')
+		await recipient
+			.update(app.transactionTags, sharedLink.id, { assigned: false })
+			.wait({ tier: 'global' })
+		expect(
+			await recipient.one(app.transactionTags.where({ id: sharedLink.id }), { tier: 'remote' })
+		).toMatchObject({ assigned: false })
+		await recipient
+			.update(app.transactionTags, sharedLink.id, { assigned: true })
+			.wait({ tier: 'global' })
 		const history = await recipient.one(app.transactions.where({ id: transactionId }), {
 			tier: 'remote'
 		})

@@ -133,6 +133,10 @@ Financial archives preserve these non-secret scope fields and remap catalog
 account references during restore. Private invitation/action evidence remains
 excluded. The owner approved first-sharing initialization from entries used by the account's
 history plus required system categories; unused workspace entries remain private.
+Only active tag assignments select workspace tags and their supporting categories
+for copying. Native unassignment retains a link with `assigned = false`; that
+retained link must not grant access to a private workspace tag. Inactive links in
+an authorized account catalog remain readable for reassignment.
 Adding nullable scope fields alone performs no copying, reset, active grant or
 automatic access elevation. Tag assignments additionally carry a nullable account
 reference so the pinned native policy compiler can validate both transaction and
