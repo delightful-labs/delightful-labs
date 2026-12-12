@@ -1,4 +1,5 @@
 import type { OrganizationMember } from '#lib/queries.js'
+import type { AccountSharingBundle } from '#lib/validation/accounts.js'
 
 import { fixtureWindow as window } from '../state.js'
 
@@ -129,7 +130,8 @@ export const operation304 = async ({
 		role: NonNullable<OrganizationMember['role']>
 		mode: OrganizationMember['accountAccessMode']
 		grant?: 'read' | 'write'
-		write: boolean
+		canArchive: boolean
+		sharingBundle?: AccountSharingBundle
 	}
 }) => {
 	const { app, db } = window.workspaceSettingsTest
@@ -156,7 +158,8 @@ export const operation304 = async ({
 				accountId: account.id,
 				userId: subjectId,
 				access: scenario.grant,
-				canDelete: false
+				canDelete: false,
+				sharingBundle: scenario.sharingBundle ?? null
 			})
 			.wait({ tier: 'global' })
 	return account.id
