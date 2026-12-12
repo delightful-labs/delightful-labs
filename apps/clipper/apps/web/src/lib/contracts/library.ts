@@ -11,6 +11,10 @@ export type FakeDataRef = ActorInstance<
 >
 export type FakeDataSpawner = import('../machines/children.js').ChildSpawner
 export type LibraryCapability = {
+	subscribeTags?: (
+		next: (tags: import('../capture/tags.js').NativeTag[]) => void,
+		error: () => void
+	) => () => void
 	bookReader?: import('../epub/reader-contracts.js').BookReaderCapability
 	spawnEpubImport?: (
 		spawn: SaveSpawner,

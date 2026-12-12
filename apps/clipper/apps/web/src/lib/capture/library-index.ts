@@ -16,7 +16,7 @@ function sameTags(a: Tag[] | undefined, b: Tag[] | undefined) {
 		(!!a &&
 			!!b &&
 			a.length === b.length &&
-			a.every((tag, i) => tag.key === b[i]?.key && tag.name === b[i]?.name))
+			a.every((tag, i) => tag.id === b[i]?.id && tag.name === b[i]?.name))
 	)
 }
 function sameMetadata(a: LibraryMetadata, b: LibraryMetadata) {

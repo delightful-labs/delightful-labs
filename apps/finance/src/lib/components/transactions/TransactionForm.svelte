@@ -82,7 +82,8 @@
 						categoryName?: Category['name'] | undefined
 						check?:
 							Pick<NonNullable<TransactionDetail['check']>, 'checkNumber' | 'checkDate'> | undefined
-						tags: readonly Tag['name'][]
+						tags: readonly string[]
+						tagOptions?: readonly Pick<Tag, 'id' | 'name'>[] | undefined
 					})
 			| undefined
 		organizationId: TransactionDetail['organizationId'] | null
@@ -90,7 +91,7 @@
 		defaultAccountId: Account['id'] | undefined
 		categories: readonly Category[]
 		defaultCategoryId: Category['id'] | undefined
-		tagSuggestions: readonly Tag['name'][]
+		tagSuggestions: readonly Pick<Tag, 'id' | 'name'>[]
 		view: TransactionEntryView
 		onsubmit: (event: SubmitEvent) => void
 		onreset: (event: Event) => void
@@ -353,6 +354,7 @@
 						{organizationId}
 						suggestions={tagSuggestions}
 						initialTags={initialTransaction?.tags ?? []}
+						initialOptions={initialTransaction?.tagOptions ?? []}
 						disabled={!form.fieldsEditable}
 					/>
 				{/if}

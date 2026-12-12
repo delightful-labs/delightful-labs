@@ -1,10 +1,11 @@
-import { test, closeSeedReplica } from './seed-fixture.js'
 import {
+	expectLibraryReady,
 	openAccountSettings,
 	openAllArticles,
 	readRecoveryPhrase,
 	restoreAccount
 } from './account-ui.js'
+import { test, closeSeedReplica } from './seed-fixture.js'
 import {
 	readingControls as controls,
 	closeReadingControls,
@@ -39,7 +40,7 @@ test.afterAll(async () => {
 async function seed(page: Page, url = 'https://example.com/reader-experience') {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const id = await page.evaluate(async (url) => {
 		const path = '/tests/reader-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedReader(url)
@@ -75,7 +76,7 @@ async function phrase(page: Page) {
 async function codeReader(page: Page) {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	await page.evaluate(async () => {
 		const path = '/tests/reader-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedReader(
@@ -387,7 +388,7 @@ test('updates progress for a short article when a reading gesture cannot scroll 
 	await page.setViewportSize({ width: 1600, height: 1400 })
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const id = await page.evaluate(async () => {
 		const path = '/tests/reader-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedReader('https://example.com/short-reader', 1)

@@ -186,8 +186,8 @@ it('reindexes tag additions, display changes and removals while keeping the quer
 	const f = fixture()
 	f.actor.send({ type: 'QUERY', query: 'reading' })
 	for (const tags of [
-		[{ key: 'reading', name: 'Reading' }],
-		[{ key: 'reading', name: 'READING' }],
+		[{ id: 'reading', name: 'Reading' }],
+		[{ id: 'reading', name: 'READING' }],
 		[]
 	]) {
 		const generation = f.actor.getSnapshot().context.generation

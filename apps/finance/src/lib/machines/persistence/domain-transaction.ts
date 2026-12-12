@@ -1,3 +1,5 @@
+import type { WorkspaceCreationTransactionCapability } from 'delightful-local-first/workspace/creation/contracts'
+import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
@@ -10,7 +12,11 @@ import type {
 	DomainTransactionLifecycle
 } from 'delightful-local-first/transactions/contracts'
 import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
-import type { FormInterruption, FormSettlement } from '../../contracts/form-contract.js'
+import type {
+	FormInterruption,
+	FormSettlement,
+	FormObservation
+} from '../../contracts/form-contract.js'
 export type FinanceTransactionDb = Pick<Db, 'beginTransaction'>
 export type FinanceTransaction = ReturnType<FinanceTransactionDb['beginTransaction']>
 type Write = ReturnType<FinanceTransaction['commit']>
@@ -86,14 +92,38 @@ export function financialCompletion<Draft>(
 	}
 }
 /** Finance owns validation, interruption identity and form mapping. DLF owns the sole transaction lifetime. */
-export function createFinancePersistence<Draft, Result, Child extends Domain>(
+export function createFinancePersistence<
+	Draft,
+	Result,
+	Child extends Domain,
+	Observation = never,
+	Records = never
+>(
 	db: FinanceTransactionDb,
 	options: {
 		parse: (input: Draft) => Draft
 		identity: (input: Draft) => { operationId: string; workspaceId: string }
-		spawnDomain: TransactionDomainSpawner<Draft, FinanceTransaction, FinanceReceipt, Child>
 		finish: (input: Draft, completion: FinancePersistenceCompletion) => Result
-	}
+		isCurrentObservation?: (input: Draft, observation: FormObservation<Observation>) => boolean
+	} & (
+		| {
+				spawnDomain: TransactionDomainSpawner<Draft, FinanceTransaction, FinanceReceipt, Child>
+				transaction?: never
+		  }
+		| {
+				spawnDomain?: never
+				transaction: Pick<
+					WorkspaceCreationTransactionCapability<
+						Draft,
+						FinanceTransaction,
+						Records,
+						FinanceReceipt,
+						Write
+					>,
+					'readLocal' | 'assess' | 'stage'
+				>
+		  }
+	)
 ) {
 	type Context = {
 		record: {
@@ -102,15 +132,18 @@ export function createFinancePersistence<Draft, Result, Child extends Domain>(
 			result: Result | undefined
 		}
 	}
-	const transaction = createDomainTransaction<
-		Draft,
-		FinanceTransaction,
-		Write,
-		FinanceReceipt,
-		Child
-	>(options.spawnDomain, financeTransactionLifecycle(db), {
-		interruptDomain: (child, event) => child.send(event)
-	})
+	const transaction = options.spawnDomain
+		? createDomainTransaction<Draft, FinanceTransaction, Write, FinanceReceipt, Child>(
+				options.spawnDomain,
+				financeTransactionLifecycle(db),
+				{
+					interruptDomain: (child, event) => child.send(event)
+				}
+			)
+		: createWorkspaceCreationTransaction({
+				...financeTransactionLifecycle(db),
+				...options.transaction
+			})
 	const validate = createAsyncLogic({
 		run: ({ input }: { input: Draft }) => Promise.resolve(options.parse(input))
 	})
@@ -118,7 +151,12 @@ export function createFinancePersistence<Draft, Result, Child extends Domain>(
 	const model = setup({
 		schemas: {
 			context: types<Context>(),
-			events: { CANCEL: types(), INVALIDATE: types(), SHUTDOWN: types() },
+			events: {
+				CANCEL: types(),
+				INVALIDATE: types(),
+				SHUTDOWN: types(),
+				OBSERVE: types<{ observation: FormObservation<Observation> }>()
+			},
 			input: types<Draft>(),
 			output: types<Result>(),
 			children: {
@@ -160,6 +198,17 @@ export function createFinancePersistence<Draft, Result, Child extends Domain>(
 		states: {
 			running: {
 				type: 'parallel',
+				on: {
+					OBSERVE: ({ context, event, self }, enq) => {
+						const input = context.record.request
+						if (
+							input !== undefined &&
+							options.isCurrentObservation &&
+							!options.isCurrentObservation(input, event.observation)
+						)
+							enq.sendTo(self, { type: 'INVALIDATE' })
+					}
+				},
 				states: {
 					control: {
 						initial: 'active',

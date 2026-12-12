@@ -1,3 +1,5 @@
+const gardenTagId = '66666666-6666-4666-8666-666666666666',
+	workTagId = '77777777-7777-4777-8777-777777777777'
 import { describe, expect, it } from 'vitest'
 import type { Account, Category } from '../queries.js'
 import {
@@ -413,14 +415,14 @@ describe('transaction form schema', () => {
 	})
 })
 
-describe('transaction tag names', () => {
-	it('preserves all repeated form values while trimming and deduplicating case-insensitively', () => {
+describe('transaction tag IDs', () => {
+	it('deduplicates selected IDs without resolving display names', () => {
 		expect(
 			transactionFormSchema(() => options()).parse({
 				...fields,
-				tags: [' Garden ', 'Work', 'garden']
+				tags: [gardenTagId, workTagId, gardenTagId]
 			}).tags
-		).toEqual(['garden', 'Work'])
+		).toEqual([gardenTagId, workTagId])
 	})
 	it('accepts an empty tag list', () => {
 		expect(transactionFormSchema(() => options()).parse({ ...fields, tags: [] }).tags).toEqual([])
@@ -444,12 +446,12 @@ describe('imported edit form provenance', () => {
 				...fields,
 				source: 'manual',
 				externalId: 'forged',
-				tags: ['Garden']
+				tags: [gardenTagId]
 			})
 			expect(result).toMatchObject({
 				kind,
 				source: { source: 'simplefin', externalId: 'original-provider-id' },
-				tags: ['Garden'],
+				tags: [gardenTagId],
 				description: 'Groceries',
 				memo: 'Market'
 			})

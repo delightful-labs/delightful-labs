@@ -1,20 +1,21 @@
+import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import {
+	tagChangeRefusal,
+	stageTagChange,
+	prepareTagSelection,
+	stageTagSelection
+} from 'delightful-tags'
 import { documentRecord } from './document-record.js'
 import { z } from 'zod'
-import { nativeTagSchema } from '../../capture/tags.js'
-import type { NativeTag } from '../../capture/tags.js'
-import { createOrganizationDomain } from '../../machines/storage/organization-domain.js'
-import type { OrganizationFacts } from '../../machines/storage/organization-domain.js'
-import { createDomainTransaction } from '../../machines/storage/domain-transaction.js'
-import { ReadTier } from 'jazz-tools'
-import type { Db } from 'jazz-tools'
-import { organizationRequestSchema } from '../../capture/organization.js'
+import { nativeTagSchema, type NativeTag } from '../../capture/tags.js'
+import { ReadTier, type Db } from 'jazz-tools'
+import { organizationRequestSchema, tagManagementChange } from '../../capture/organization.js'
 import {
 	createOrganizationMachine,
 	prepareOrganizationDraft,
 	type OrganizationDraft
 } from '../../machines/storage/organize.js'
 import { transactionLifecycle, transactionReceipt } from './transaction.js'
-import type { TransactionResource } from './transaction.js'
 import { app } from './jazz.generated.js'
 import { documentsQuery } from './queries.js'
 export function createOrganizationRecords(
@@ -22,70 +23,85 @@ export function createOrganizationRecords(
 	libraryId: string,
 	isCurrent: () => boolean
 ) {
-	const readLocal = async (
-		resource: TransactionResource,
-		input: OrganizationDraft,
-		operationId: string
-	): Promise<OrganizationFacts> => {
-		const request = organizationRequestSchema.parse(input)
-		const draft = input
-		const document = await resource.tx.one(documentsQuery.where({ id: request.id, libraryId }), {
-			tier: ReadTier.LocalFirst
-		})
-		return { draft, operationId, document, tag: null }
-	}
-
-	const insertTag = (resource: TransactionResource, facts: OrganizationFacts) => {
-		const draft = facts.draft
-		if (draft.field !== 'tag') throw new Error('Missing tag identity')
-		resource.tx.upsert(app.documentTags, draft.membershipId, {
-			libraryId,
-			documentId: draft.id,
-			tagId: draft.tagId,
-			assigned: draft.assigned
-		})
-	}
-	const insertOrganization = (resource: TransactionResource, facts: OrganizationFacts) => {
-		const document = documentRecord(facts.document, libraryId)
-		const change = facts.draft
-		if (change.field === 'favorite')
-			resource.tx.update(app.libraryDocuments, document.id, { favorite: change.value })
-		else if (change.field === 'status')
-			resource.tx.update(app.libraryDocuments, document.id, { status: change.value })
-		else if (change.field === 'trashed')
-			resource.tx.update(app.libraryDocuments, document.id, { trashed: change.value })
-	}
-	const stage = createDomainTransaction<OrganizationDraft>(
-		(spawn, input) =>
-			spawn(
-				createOrganizationDomain({
-					read: readLocal,
-					readTag: async (resource, facts) => {
-						if (facts.draft.field !== 'tag') throw new Error('Missing tag identity')
-						const tag = await resource.tx.one(
-							app.tags.where({ id: facts.draft.tagId, libraryId }),
-							{ tier: ReadTier.LocalFirst, firstLoadRemoteWaitMs: 0 }
-						)
-						return { ...facts, tag }
-					},
-					insertVocabulary: (resource, facts) => {
-						const draft = facts.draft
-						if (draft.field !== 'tag') throw new Error('Missing tag identity')
-						resource.tx.upsert(app.tags, draft.tagId, {
-							libraryId,
-							key: draft.key,
-							name: draft.value
-						})
-					},
-					insertOrganization,
-					insertTag,
-					receipt: transactionReceipt
+	const stage = createWorkspaceCreationTransaction({
+		...transactionLifecycle(db, isCurrent),
+		readLocal: async (resource, { draft }: { draft: OrganizationDraft }) => {
+			const [document, tags, assignments] = await Promise.all([
+				resource.tx.one(documentsQuery.where({ id: draft.id, libraryId }), {
+					tier: ReadTier.LocalFirst
 				}),
-				{ input }
-			),
-		transactionLifecycle(db, isCurrent)
-	)
-
+				resource.tx.all(app.tags.where({ libraryId }).include({ memberships: true }), {
+					tier: ReadTier.LocalFirst
+				}),
+				resource.tx.all(app.documentTags.where({ libraryId, documentId: draft.id }), {
+					tier: ReadTier.LocalFirst
+				})
+			])
+			return { document, tags, assignments }
+		},
+		assess: (facts, { draft }) => {
+			const change = tagManagementChange(draft)
+			const reason = change
+				? tagChangeRefusal(facts.tags, change)
+				: !facts.document
+					? 'unavailableReference'
+					: undefined
+			if (reason) return { outcome: 'blocked', reason }
+			if (draft.field === 'tag') return selection(facts, draft)
+			return { outcome: 'eligible' }
+		},
+		stage: (resource, { draft }, facts) => {
+			const writer = {
+				insertTag: (id: string, values: { name: string; archivedAt: null }) =>
+					resource.tx.insert(app.tags, { libraryId, ...values }, { id }),
+				updateTag: (id: string, values: { name: string } | { archivedAt: Date | null }) =>
+					resource.tx.update(app.tags, id, values),
+				deleteTag: (id: string) => resource.tx.delete(app.tags, id),
+				deleteAssignments: (id: string) => {
+					for (const link of facts.tags.find((tag) => tag.id === id)?.memberships ?? [])
+						resource.tx.delete(app.documentTags, link.id)
+				},
+				insertAssignment: (id: string, tagId: string, assigned: boolean) =>
+					resource.tx.insert(
+						app.documentTags,
+						{ libraryId, documentId: draft.id, tagId, assigned },
+						{ id }
+					),
+				updateAssignment: (id: string, assigned: boolean) =>
+					resource.tx.update(app.documentTags, id, { assigned })
+			}
+			const change = tagManagementChange(draft)
+			if (change) stageTagChange(change, writer)
+			else if (draft.field === 'tag') {
+				const plan = selection(facts, draft)
+				if (plan.outcome !== 'eligible') throw new Error('Tag selection no longer available')
+				stageTagSelection(plan, writer)
+			} else {
+				const document = documentRecord(facts.document, libraryId)
+				if (draft.field === 'favorite')
+					resource.tx.update(app.libraryDocuments, document.id, { favorite: draft.value })
+				else if (draft.field === 'status')
+					resource.tx.update(app.libraryDocuments, document.id, { status: draft.value })
+				else if (draft.field === 'trashed')
+					resource.tx.update(app.libraryDocuments, document.id, { trashed: draft.value })
+			}
+			return transactionReceipt(resource)
+		}
+	})
+	function selection(
+		facts: { tags: NativeTag[]; assignments: { id: string; tagId: string; assigned: boolean }[] },
+		draft: Extract<OrganizationDraft, { field: 'tag' }>
+	) {
+		const ids = new Set(facts.assignments.filter((link) => link.assigned).map((link) => link.tagId))
+		if (draft.assigned) ids.add(draft.value)
+		else ids.delete(draft.value)
+		return prepareTagSelection(
+			facts.tags,
+			facts.assignments,
+			[...ids],
+			draft.name === undefined ? [] : [{ id: draft.value, name: draft.name }]
+		)
+	}
 	return {
 		machine: createOrganizationMachine(
 			(spawn, input) => spawn(stage, { input }),

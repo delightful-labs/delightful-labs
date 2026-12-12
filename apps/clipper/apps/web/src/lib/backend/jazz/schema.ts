@@ -1,3 +1,4 @@
+import { tagFields, assignmentFields } from 'delightful-tags/schema'
 import { epubSchema, epubChapterSchema, epubResourceSchema } from '../../epub/schema.js'
 import {
 	encodedResumePositionSchema,
@@ -102,11 +103,14 @@ export const schema = s.defineSchema({
 		}
 	),
 	tags: s.table(
-		{ libraryId: s.uuid(), key: s.string(), name: s.string() },
+		{
+			libraryId: s.uuid(),
+			...tagFields(s)
+		},
 		{ library: s.rel('libraries', 'libraryId'), memberships: s.reverse('documentTags', 'tag') }
 	),
 	documentTags: s.table(
-		{ libraryId: s.uuid(), documentId: s.uuid(), tagId: s.uuid(), assigned: s.boolean() },
+		{ libraryId: s.uuid(), documentId: s.uuid(), ...assignmentFields(s) },
 		{
 			library: s.rel('libraries', 'libraryId'),
 			document: s.rel('libraryDocuments', 'documentId'),

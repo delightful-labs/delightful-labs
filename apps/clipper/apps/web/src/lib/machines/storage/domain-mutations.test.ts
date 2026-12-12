@@ -7,11 +7,9 @@ import type { TransactionResource } from '../../backend/jazz/transaction.js'
 import { createDomainTransaction, type DomainSpawner } from './domain-transaction.js'
 import { createContentIntentDomain, createContentPublicationDomain } from './content-domains.js'
 import { createArticleAttachmentDomain } from './article-domains.js'
-import { createOrganizationDomain } from './organization-domain.js'
 import { createImagePublicationDomain } from './image-domains.js'
 import type { PreparedSave } from '../../contracts/storage.js'
 import type { CaptureDocument, ArticleDraft } from '../../contracts/articles.js'
-import type { OrganizationDraft } from './organize.js'
 import type { ArticleImage, ReadyImageWrite } from '../../images/schema.js'
 function fixture() {
 	const order: string[] = [],
@@ -277,65 +275,6 @@ it('returns a thrown native mutation to DLF without issuing attachment or proven
 	expect(result.settlement.kind).toBe('notStarted')
 	expect(f.order).toEqual([])
 	expect(f.commit).not.toHaveBeenCalled()
-	expect(f.rollback).toHaveBeenCalledOnce()
-})
-it.each(['scalar', 'tag'])('selects the %s mutation on the Document parent', async (kind) => {
-	const f = fixture(),
-		draft: OrganizationDraft =
-			kind === 'tag'
-				? {
-						id: 'article',
-						field: 'tag',
-						value: 'Work',
-						assigned: true,
-						key: 'cf-1.1.2:work',
-						tagId: 'tag',
-						membershipId: 'membership'
-					}
-				: { id: 'article', field: 'favorite', value: true }
-	await f.run(
-		(spawn, input) =>
-			spawn(
-				createOrganizationDomain({
-					read: async () => ({ draft, operationId: 'operation', document: {}, tag: null }),
-					readTag: async (_, facts) => facts,
-					insertVocabulary: f.leaf('vocabulary'),
-					insertOrganization: f.leaf('scalar'),
-					insertTag: f.leaf('tag'),
-					receipt: () => f.receipt
-				}),
-				{ input }
-			),
-		draft
-	)
-	expect(f.order).toEqual(kind === 'tag' ? ['vocabulary', 'tag'] : ['scalar'])
-})
-it('blocks a missing organization parent before issuing any mutation', async () => {
-	const f = fixture(),
-		draft: OrganizationDraft = { id: 'article', field: 'favorite', value: true }
-	const result = await f.run(
-		(spawn, input) =>
-			spawn(
-				createOrganizationDomain({
-					read: async () => ({
-						draft,
-						operationId: 'operation',
-						document: null,
-						tag: null
-					}),
-
-					readTag: async (_, facts) => facts,
-					insertVocabulary: f.leaf('vocabulary'),
-					insertOrganization: f.leaf('scalar'),
-					insertTag: f.leaf('tag'),
-					receipt: () => f.receipt
-				}),
-				{ input }
-			),
-		draft
-	)
-	expect(result.outcome).toBe('blocked')
-	expect(f.order).toEqual([])
 	expect(f.rollback).toHaveBeenCalledOnce()
 })
 it('uses the prepared image facts and stages intent, bytes and publication in order', async () => {

@@ -658,6 +658,10 @@
         "column_type": {
           "type": "Boolean"
         },
+        "default": {
+          "type": "Boolean",
+          "value": true
+        },
         "name": "assigned",
         "nullable": false
       }
@@ -2088,15 +2092,15 @@
         "column_type": {
           "type": "Text"
         },
-        "name": "key",
+        "name": "name",
         "nullable": false
       },
       {
         "column_type": {
-          "type": "Text"
+          "type": "Timestamp"
         },
-        "name": "name",
-        "nullable": false
+        "name": "archivedAt",
+        "nullable": true
       }
     ],
     "relations": {

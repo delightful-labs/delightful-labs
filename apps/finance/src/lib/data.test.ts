@@ -3,7 +3,6 @@ import type { Db as JazzDb } from 'jazz-tools'
 import {
 	archiveAccount,
 	archiveCategory,
-	archiveTag,
 	createTag,
 	createCategory,
 	createAccount,
@@ -191,13 +190,17 @@ describe('tag persistence', () => {
 			).resolves.toEqual({
 				id: 'tag'
 			})
-			expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.tags, {
-				organizationId: organization.id,
-				name: 'Garden',
-				kind: 'expense',
-				categoryId,
-				archivedAt: null
-			})
+			expect(db.insert).toHaveBeenCalledExactlyOnceWith(
+				app.tags,
+				{
+					organizationId: organization.id,
+					name: 'Garden',
+					kind: 'expense',
+					categoryId,
+					archivedAt: null
+				},
+				expect.objectContaining({ id: expect.any(String) })
+			)
 			expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
 		}
 	)
@@ -212,22 +215,6 @@ describe('tag persistence', () => {
 			insert: vi.fn().mockReturnValue({ wait: vi.fn().mockRejectedValue(failure) })
 		} satisfies Pick<Db, 'insert'>
 		await expect(createTag(db, organization.id, 'Garden', 'expense', null)).rejects.toBe(failure)
-	})
-	it('archives without deleting or rewriting links and waits locally', async () => {
-		const wait = vi.fn().mockResolvedValue(undefined)
-		const db = { update: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'update'>
-		await archiveTag(db, 'tag')
-		expect(db.update).toHaveBeenCalledExactlyOnceWith(app.tags, 'tag', {
-			archivedAt: expect.any(Date)
-		})
-		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
-	})
-	it('propagates tag archive failures', async () => {
-		const failure = new Error('Persistence failed')
-		const db = {
-			update: vi.fn().mockReturnValue({ wait: vi.fn().mockRejectedValue(failure) })
-		} satisfies Pick<Db, 'update'>
-		await expect(archiveTag(db, 'tag')).rejects.toBe(failure)
 	})
 })
 

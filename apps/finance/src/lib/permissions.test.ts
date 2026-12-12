@@ -293,6 +293,38 @@ describe('independent Check permissions', () => {
 })
 
 describe('tag permission integrity', () => {
+	it('keeps classification fields on rename and globally deletes only the tag and its assignments', async () => {
+		const tag = await db
+			.insert(app.tags, {
+				organizationId,
+				name: 'Managed tag',
+				kind: 'expense',
+				categoryId: expenseCategoryId
+			})
+			.wait({ tier: 'global' })
+		const link = await db
+			.insert(app.transactionTags, { organizationId, transactionId: expenseId, tagId: tag.id })
+			.wait({ tier: 'global' })
+		const before = await db.one(app.transactions.where({ id: expenseId }), { tier: 'remote' })
+		await db.update(app.tags, tag.id, { name: 'Renamed tag' }).wait({ tier: 'global' })
+		expect(await db.one(app.tags.where({ id: tag.id }), { tier: 'remote' })).toMatchObject({
+			kind: 'expense',
+			categoryId: expenseCategoryId,
+			name: 'Renamed tag'
+		})
+		await expect(
+			selectedMemberDb.expectDenied((writer) => writer.delete(app.tags, tag.id))
+		).resolves.toBeUndefined()
+		const tx = db.beginTransaction()
+		tx.delete(app.transactionTags, link.id)
+		tx.delete(app.tags, tag.id)
+		await tx.commit().wait({ tier: 'global' })
+		expect(await db.one(app.tags.where({ id: tag.id }), { tier: 'remote' })).toBeNull()
+		expect(await db.one(app.transactionTags.where({ id: link.id }), { tier: 'remote' })).toBeNull()
+		expect(await db.one(app.transactions.where({ id: expenseId }), { tier: 'remote' })).toEqual(
+			before
+		)
+	})
 	it.each([
 		{ name: 'wrong category kind', kind: 'expense', categoryId: incomeCategoryId },
 		{ name: 'foreign category', kind: 'expense', categoryId: foreignCategoryId }

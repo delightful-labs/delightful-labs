@@ -2,6 +2,7 @@ import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
+import { isValidTagName, normalizeTagName } from 'delightful-tags'
 import { appTagSchema } from './tags.js'
 import { checkValuesSchema } from './checks.js'
 import { dateOnlyText } from './values.js'
@@ -32,16 +33,34 @@ export const transactionPaymentSchema = z.union([
 	})
 ])
 
-const tagNames = z
-	.array(appTagSchema.shape.name)
-	.transform((names) => {
-		const unique = new Map(names.map((name) => [name.toLowerCase(), name]))
-		return [...unique.values()]
-	})
+const tagIds = z
+	.array(z.uuid())
+	.transform((ids) => [...new Set(ids)])
+	.optional()
+const newTagValues = z
+	.preprocess(
+		(value) => {
+			if (typeof value !== 'string') return value
+			try {
+				return JSON.parse(value)
+			} catch {
+				return value
+			}
+		},
+		z
+			.array(
+				z.object({
+					id: z.uuid(),
+					name: z.string().refine(isValidTagName).transform(normalizeTagName)
+				})
+			)
+			.optional()
+	)
 	.optional()
 
 const transactionBaseShape = {
-	tags: tagNames,
+	tags: tagIds,
+	newTags: newTagValues,
 	accountId: z.string(),
 	organizationId: z.string(),
 	categoryId: z.string(),
@@ -134,7 +153,8 @@ export function independentTransactionFormSchema(
 		amount: amountText,
 		description: transactionBaseShape.description,
 		memo: transactionBaseShape.memo,
-		tags: tagNames,
+		tags: tagIds,
+		newTags: newTagValues,
 		paymentMethod: z
 			.enum([
 				'',
@@ -183,6 +203,7 @@ export function independentTransactionFormSchema(
 				description: fields.description,
 				memo: fields.memo,
 				tags: fields.tags,
+				newTags: fields.newTags,
 				source:
 					options.transaction?.source === TRANSACTION_SOURCE.SIMPLEFIN
 						? { source: TRANSACTION_SOURCE.SIMPLEFIN, externalId: options.transaction.externalId }

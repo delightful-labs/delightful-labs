@@ -233,11 +233,14 @@ export const operation425 = async ({
 	const tags = await db.all(app.tags.where({ organizationId }), { tier: 'remote' })
 	return {
 		transactions: transactions.length,
-		links: links.length,
+		links: links.filter((link) => link.assigned).length,
 		existingCategory: tags.find((tag) => tag.id === fixture.tagId)?.categoryId,
 		newCategory: tags.find((tag) => tag.name === 'New tag')?.categoryId,
 		removed: tags.some((tag) => tag.name === 'Removed tag'),
-		linkedNames: links.map((link) => tags.find((tag) => tag.id === link.tagId)?.name).sort()
+		linkedNames: links
+			.filter((link) => link.assigned)
+			.map((link) => tags.find((tag) => tag.id === link.tagId)?.name)
+			.sort()
 	}
 }
 
@@ -301,7 +304,10 @@ export const operation564 = async (organizationId: string) => {
 		tier: 'remote'
 	})
 	const tags = await db.all(app.tags.where({ organizationId }), { tier: 'remote' })
-	return links.map((link) => tags.find((tag) => tag.id === link.tagId)?.name).sort()
+	return links
+		.filter((link) => link.assigned)
+		.map((link) => tags.find((tag) => tag.id === link.tagId)?.name)
+		.sort()
 }
 
 export const operation588 = async (organizationId: string) => {
@@ -373,5 +379,8 @@ export const operation669 = async (fixture: {
 	const links = await db.all(app.transactionTags.where({ transactionId: transaction.id }), {
 		tier: 'remote'
 	})
-	return { categoryId: tag.categoryId, tags: links.map((link) => link.tagId) }
+	return {
+		categoryId: tag.categoryId,
+		tags: links.filter((link) => link.assigned).map((link) => link.tagId)
+	}
 }
