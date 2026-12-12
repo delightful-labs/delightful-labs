@@ -7,14 +7,17 @@ export const documentsQuery = app.libraryDocuments
 		'sourceUrl',
 		'readingProgress',
 		'resumePosition',
+		'epubResumePosition',
 		'status',
 		'favorite',
 		'trashed',
 		'attachmentId',
+		'epubId',
 		'$createdAt'
 	)
 	.include({
 		library: true,
+		epub: true,
 		attachment: { site: { favicon: true } },
 		captures: true
 	})

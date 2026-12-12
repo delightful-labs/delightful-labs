@@ -1,14 +1,19 @@
 import { schema as s, migration as m } from 'jazz-tools'
+
 export default m.defineMigration({
-	fromHash: 'cf210234ffe9',
-	toHash: '06f073367d6e',
-	migrate: { tags: { key: m.drop.string({ backwardsDefault: '' }) } },
+	fromHash: 'd2c88f38884b',
+	toHash: '5add2b65f695',
+	migrate: {
+		tags: {
+			archivedAt: m.add.timestamp({ default: null }),
+			key: m.drop.string({ backwardsDefault: '' })
+		}
+	},
 	from: {
 		tags: s.table({
 			libraryId: s.uuid().references('libraries'),
 			key: s.string(),
-			name: s.string(),
-			archivedAt: s.timestamp().optional()
+			name: s.string()
 		}),
 		documentTags: s.table({
 			libraryId: s.uuid().references('libraries'),

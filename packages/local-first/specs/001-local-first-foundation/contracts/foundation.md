@@ -119,6 +119,49 @@ App-required local atomicity and authority-validated transactions remain separat
 guarantees. Do not advertise unsupported storage protection or durability. Private/shared workspace
 access must be enforced at Jazz's storage boundary, not just in presentation or a wrapper function.
 
+## Native Jazz sharing boundary (2026-12-11)
+
+Consumer-native membership/grant tables and declarative Jazz policies are the
+storage authorization boundary. The foundation shares invitation/access-change
+interaction, scope invalidation and truthful operation/settlement behavior; it
+must not require a universal schema, portable role enum, duplicate capability
+engine or independent transaction/lock service. Consumers define their action
+matrix and integration policies. Fixed native role predicates are valid when they
+satisfy that matrix; dynamic role administration is not a generic prerequisite.
+
+Prefer native permission advice through SDK adapters for applicable presentation
+eligibility. Advice is not current authority acceptance and can be unavailable;
+ordinary local-first operations must not acquire online administration or remote
+preflight as a consequence. Privileged backend operations explicitly validate
+consumer policy: request attribution supplies verified authorship, not policy
+checking. Do not weaken client policies to enable private invitation reads.
+
+Use private invitation records and supported serializable transactions to bind
+coherent reads, selected grant/consumption/evidence writes and authority acceptance.
+Existing workspace membership is not evidence of accepting another resource offer.
+Preserve consumer-required inviter/ownership invariants, authenticated reconciliation
+and exact unresolved resource ownership without imposing a second transaction
+protocol. Statecharts retain application admission, cancellation and cleanup decisions.
+
+Finance's first adoption uses fixed bundles and owner-issued account offers;
+individual grants/editable bundles/delegation are later Finance increments.
+No Finance policy becomes a library-wide role requirement. Follow the shared
+[cross-app structure and acceptance gate](../../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11):
+Finance and a Clipper library/document native binding must exercise the same
+public operation owner and protocol. An unrelated generic fixture alone is not
+proof that Clipper can adopt it. The gate preserves actual Clipper web/extension
+worker lifetimes and private policies without shipping unapproved sharing UI.
+Consumers bind schema/effect leaves and actual product policy; they must not
+implement separate session/transaction/reconciliation/invalidation charts behind
+matching interfaces. When Clipper ships collaboration it must consume these same
+owners, extending their shared API if needed instead of copying the Finance path.
+
+Encryption is opt-in product scope. If used, native encrypted spaces, membership,
+key delivery/rotation and device recovery own those mechanisms. Integrations retain
+app privacy boundaries, key-pending states and native offline/revocation limits.
+E2EE membership must not be conflated with financial collaboration permission.
+No cross-app data or membership is shared merely by adopting this contract.
+
 ## Qualification and Limits
 
 Qualify the pinned Jazz/toolchain combination and each adopted capability with focused workflow,

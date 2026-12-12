@@ -1,12 +1,12 @@
 # Finance workspace backup and restore (T008/T009)
 
-Finance uses merged DLF `ad99117` and Jazz `2.0.0-alpha.59` for owner-authorized
-workspace downloads and explicit restoration into a new workspace. PRs #54/#57 are merged;
-the qualified application revision is Finance `ab6c850`. T007 inventory is complete.
-T010's deployed fake-data rehearsal is complete for the workload below. Finance's delivered scope
-is complete with the accepted limitation below; T004 is closed by the user's decision. The current
-uncommitted capacity change still needs review/publication. The separate shared DLF task T014
-(explicit same-operation retry after confirmed rejection and repaired authority) remains open.
+**Current source status — 2026-12-02:** Finance consumes the workspace Local First
+backup/export/restore APIs in `src/lib/backup/workspace.ts`. Shared confirmed-rejection
+retry is implemented; [the shared backup spec](../../../../packages/local-first/specs/003-verified-backup/spec.md)
+owns that contract and its limitations. The original delivery and deployed fake-data
+qualification below used DLF `ad99117` and Jazz alpha.59. Those snapshots remain evidence,
+not current dependency pins or uncommitted work. Package publication, hosted-data
+recovery and production rollout require their separate recorded authorization.
 
 ## Accepted limitation and closure — 2026-11-07
 

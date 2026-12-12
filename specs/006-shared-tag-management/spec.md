@@ -2,7 +2,8 @@
 
 Status: implemented locally, 2026-12-12. The approved [implementation plan](plan.md)
 replaces the earlier PR's app-owned tagging rules. Hosted qualification and
-pre-change client upgrade qualification remain release work.
+pre-change client upgrade qualification remain release work. Main integration
+includes the EPUB Document model at `7b8151e8`.
 
 ## Ownership and scope
 
@@ -62,9 +63,13 @@ and check account access and active matching-kind targets for reassignment.
 Clipper keeps every existing tag and membership UUID, including the former
 name-derived IDs. They are now opaque IDs. The native migration drops the obsolete
 persisted comparison key; comparison is derived from names. New records no longer
-use deterministic tag or relationship IDs. Existing archive migration history is
-retained. The dropped field has a backwards default for native projection; this
-is not qualification of old application builds against new records.
+use deterministic tag or relationship IDs. The migration extends main's existing EPUB schema chain. It replaces the PR's
+unmerged archive-only migration. Jazz 2.0.0-beta.7 rejects the forked graph with
+conflicting native EPUB column origins; native regression tests exposed this
+before publication. The removed prototype preview schema is not a qualified
+upgrade source. Main's existing schema history and records are retained.
+The dropped field has a backwards default for native projection; this is not
+qualification of old application builds against new records.
 
 Migration witnesses include only affected tables and native references. The latest
 snapshot replaces the superseded snapshot; generated history still contains all
@@ -102,11 +107,16 @@ Browser coverage also exercises Finance archived selections and replacement retr
 and Clipper's actual Worker message boundary. The pre-integration checks passed: Finance 1,941 unit/native cases; Clipper
 992 unit/native and 34 component cases plus the added historical-schema case;
 DUI 131 unit and 16 tag browser cases; Finance 14 affected browser scenarios
-(the archived-selection case passed after its feedback correction); Clipper eight
-affected browser scenarios including offline restart/reconnect. Native schema
-checks, frozen install, package exports/builds, scoped lint/formatting, workspace
-links/guidance and 24 tooling tests pass. These results precede integration with
-the EPUB changes subsequently merged into main.
+(the archived-selection case passed after its feedback correction). After merging
+main, Clipper passes 1,001 unit/native and 40 component cases, UI passes 131 unit
+cases, and Finance/Clipper web/extension/UI type checks pass. Clipper's eight
+affected browser scenarios pass again, including offline restart/reconnect.
+Native schema checks, frozen install, package exports/builds, scoped
+lint/formatting and workspace links/guidance pass. All 24 tooling checks pass after the merge. The real-book browser flow also
+passes import, reading, navigation, Trash and restore. All 12 native EPUB storage/offline cases pass after generating their existing
+real-book corpus fixture; its packed Worker checks pass in Chromium, Firefox and
+WebKit. The combined current schema passes `generate --check`, and migration
+creation reports no pending schema change.
 
 Earlier hosted runs at `e731f097` qualified the previous implementation; they do
 not qualify this redesign. Run the current branch through the required hosted

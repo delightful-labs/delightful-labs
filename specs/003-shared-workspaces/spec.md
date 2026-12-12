@@ -46,6 +46,74 @@ the seed/startup ownership extractions, canonical initializer adoption and their
 session, as recorded in the implementation inventory. This specification alone
 does not authorize publication or changes to production data.
 
+## Shared structure for sharing and access changes (2026-12-11)
+
+The same-implementation requirement also applies to future collaboration. Finance
+may deliver account sharing before Clipper delivers collaboration, but it must not
+create a Finance-only underlying invitation/access runtime. Differences in feature
+availability or native table names do not justify separate lifecycle implementations.
+This amendment establishes the architecture and review gate; it does not enable
+Clipper sharing, change its private-library policy or authorize schema/data migration.
+
+| Responsibility | Single shared owner | Finance feature binding | Clipper feature binding |
+| --- | --- | --- | --- |
+| Native session/request admission and transaction mechanics | Local First Jazz integration using supported native APIs | Existing Finance backend/worker configuration | Existing Clipper web backend and worker/extension host configuration |
+| Workspace startup, selection, activation and drain sequencing | Existing Local First startup and workspace resource owners | Organization target/access facts and financial resource drains | Library target/private-owner access facts and capture/reader resource drains |
+| Offer issuance, explicit acceptance, invalidation, cancellation and reconciliation | Existing Local First invitation owners, extended through public contracts | Financial account scope, fixed bundle and inviter/ownership evidence | Future library/document resource scope and its approved access evidence |
+| Native authority read/check/stage/confirm ordering and uncertain receipt ownership | Shared operation/transaction owner; native Jazz owns isolation and settlement | App-native storage leaves and pure financial policy assessments | App-native storage leaves and pure library/content policy assessments |
+| Access-change correlation, withdrawal of admission and scope replacement | Same shared workspace lease/invalidation protocol | Observe membership/account grants | Observe private library ownership today; future membership when approved |
+| Sharing presentation behavior | Local First composition/contracts using DUI controls | Finance terminology and account scope choices | Future Clipper terminology and content scope choices; feature absent today |
+| Persisted records and native enforced policies | Consumer schemas using native Jazz patterns and shared helpers where semantics match | Organization/account/transaction/catalog/provider rules | Library/document/annotation/assets and capture rules |
+
+Before implementation, extend the responsibility inventory with the exact shared
+export, both app integration points and the product reason for every retained app
+behavior. SDK/session acquisition, transaction sequencing, retry/reconciliation,
+secret lifetime, cancellation and access invalidation cannot be duplicated merely
+because an app has its own adapter. Adapters bind data/effects/pure policy facts;
+they must not conceal another read/check/write workflow or mirror shared state.
+Any unavoidable structural difference requires a concrete native/product constraint
+and explicit review before implementation. Language, table names, historical code
+and convenience are not feature reasons to fork a common owner.
+
+Current source anchors for that inventory:
+
+- Finance `apps/finance/src/lib/machines/runtime/worker-identity-controls.ts`
+  consumes shared startup; `worker-forms.ts` consumes `createWorkspaceResourceOwner`.
+- Clipper `apps/clipper/apps/web/src/lib/machines/runtime/root-bootstrap.ts`
+  consumes shared initialization/startup; `workspace-library.ts` consumes the same
+  `createWorkspaceResourceOwner`. Web and extension retain their real host lifetimes.
+- Clipper `backend/jazz/library-binding.ts` and `permissions.ts` in that web source
+  currently validate private ownership; `ownedHighlight` still binds library scope
+  to session identity. This is a future sharing-policy audit point, not permission
+  to weaken it or evidence that multi-user libraries already work. Existing private
+  canonical IDs must not become identity-equals-workspace assumptions in new shared APIs.
+- Local First `contracts/workspace-invitation-authority.ts` and
+  `machines/workspaces/invitation-authority.ts` are the current shared extension
+  point, not a model to copy into either app. In SDK contracts, Jazz account IDs
+  name identities; Finance financial account IDs name resources. Keep these scopes
+  distinct without requiring a Finance record in a public shared contract.
+
+### Cross-app acceptance gate
+
+1. Finance's shipping sharing path uses the shared implementation directly. No
+   app-private invitation/transaction/access orchestration duplicates it.
+2. Demonstrate the same public owner with a Clipper-shaped binding using library/
+   document identity and scope, without financial fields or a new lifecycle chart.
+   Use Clipper's actual native record relationships in an isolated qualification
+   fixture; any future membership/offer policy extension is explicitly fixture-only
+   until the Clipper feature/schema is approved. A notebook-only demo is supplemental.
+3. Qualify identity/scope replacement, observed access loss, A → B → A late results,
+   cancellation, issued writes and unknown settlement through that shared owner.
+   Run affected existing Finance and Clipper web/extension worker/native checks,
+   preserving Clipper no-signup startup, confirmed extension connection and private
+   content denial. A disabled feature does not require shipping Clipper sharing UI.
+4. Record both consumers' public imports, native bindings and the code deleted or
+   retained for concrete domain reasons. Matching interfaces over separate actors,
+   mocks alone or a claimed future extraction do not establish structural reuse.
+5. New common fixes are made once in Local First and qualified against both app
+   bindings. Native schema/policy leaves may differ for actual resource/privacy
+   requirements; shared logic and protocol shape must not fork with them.
+
 ## Required behavior
 
 - Clipper opens a usable local library without signup or workspace setup. Its

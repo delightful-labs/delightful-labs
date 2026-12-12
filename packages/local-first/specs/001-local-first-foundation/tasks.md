@@ -68,10 +68,30 @@ was removed there; this follow-up retains the existing journal and SDK boundarie
 
 ## Invitation redemption: next, in dependency order
 
+Current continuation: qualify beta.9 (beta.7 remains pinned), use the
+[native sharing boundary](contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
+and preserve recorded alpha qualification as historical evidence. These tasks do
+not authorize production publication or a schema reset.
+
+- [ ] Review supported request identity plus explicitly authorized attributed
+      backend access; do not use caller-scoped policies to read private offers.
+- [ ] Extend the existing public owner contract for scoped offers, existing-member
+      grant additions, consumer-supplied authority evidence and authenticated
+      operation reconciliation. Finance's permanent offer invalidation and ownership
+      invariants remain consumer policies, not generic library role definitions.
+- [ ] Prefer native declarative policy/advice and serializable transaction APIs;
+      do not create a second capability engine, lock or transaction protocol.
+      Verify a Clipper library/document native binding uses the same public owner
+      under the shared cross-app structure gate; preserve actual web/extension
+      worker/native behavior. Record shared imports, replaced duplicate code and
+      product reasons for differences; an unrelated fixture alone is insufficient.
+
+
 - [ ] Implement the exact native read/stage mapping against the disposable host schema; present
       implementation for review before tests. Preserve the existing statechart's resource ownership.
 - [ ] Qualify coherent authority reads, trustworthy absence, duplicate/corrupt record handling and
-      the exact pinned transaction query shapes. Investigate the Finance transaction-tier discrepancy.
+      the selected beta transaction query shapes. Reproduce older transaction-tier
+      discrepancies before treating them as current limitations.
       Do not authorize from incomplete reads or hide outside-transaction orchestration in a leaf.
 - [ ] Qualify atomic membership/consumption/evidence staging and concurrent redemption, including
       same/different accounts and operation IDs, stale revocation/role changes and phantom inserts.
@@ -85,8 +105,10 @@ was removed there; this follow-up retains the existing journal and SDK boundarie
 
 - [ ] Invitation issuance, secure code generation/digest verification, sharing, explicit rejection,
       expiry and revocation workflows/compositions; preserve private code storage and service time.
-- [ ] Authorized member removal and role administration with native app policy enforcement; preserve
-      app-owned roles/grants and qualify removed-member/replay behavior.
+- [ ] Authorized member removal with native app policy enforcement; preserve app-owned
+      roles/grants and qualify removed-member/replay behavior. Finance initially uses
+      owner-controlled administration and fixed bundles; editable roles, arbitrary
+      individual capability grants and delegated sharing are later increments.
 - [ ] Qualify the complete invitation flow with two authorized identities and an unrelated identity,
       native security/concurrency, and browser transport/cleanup. Keep ordinary local usability
       available offline and with an unanswered authority.

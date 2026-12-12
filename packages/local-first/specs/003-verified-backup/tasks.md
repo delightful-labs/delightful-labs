@@ -6,6 +6,11 @@ combined authorization does not authorize Finance deployment or identity/storage
 
 ## Current handoff
 
+Current workspace adoption and implementation status are reconciled in [spec.md](spec.md).
+The original delivery/publication checkpoints below retain their recorded scope.
+
+### Original delivery handoff — November 7
+
 **Finance adoption merged (2026-11-07):** [Finance PR #54](https://github.com/delightful-labs/delightful-finances/pull/54)
 and [Finance PR #57](https://github.com/delightful-labs/delightful-finances/pull/57) implement
 T008 capture/profile/UI and T009 isolated restore, comparison, recovery and UI on Jazz alpha.59,

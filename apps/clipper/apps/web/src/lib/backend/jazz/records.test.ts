@@ -1,33 +1,23 @@
+import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import type { SaveRequest } from '../../contracts/storage.js'
 import { readRecord } from '../../machines/storage/read.test-support.js'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createPolicyTestApp } from 'jazz-tools/testing'
 import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import { storageSyncMachine } from '../../machines/storage/sync.js'
 import { BYTE_LIMIT, prepareSave } from '../../storage/prepare.js'
 
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()
 })
 async function owner(name: string) {
-	const session = {
-		user_id: name,
-		authMode: 'device-account',
-		claims: {}
-	} satisfies import('jazz-tools/testing').PolicyTestSession
-	const db = fixture.as(session),
-		id = fixture.accountFor(session)
-	await db
-		.upsert(app.libraries, id, { ownerId: id, bootstrapVersion: '1' })
-		.wait({ tier: 'global' })
+	const { db, id } = await createLibraryOwner(fixture, name)
 	return { db, id, store: createLibraryRecords(db, id, () => true) }
 }
 function request() {

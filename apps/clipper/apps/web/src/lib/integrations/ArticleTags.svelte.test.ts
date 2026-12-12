@@ -5,6 +5,7 @@ import type { LibraryClient } from '../runtime/worker/client.js'
 import type { LibraryRender } from '../runtime/worker/views.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 import { selectLibraryView } from '../machines/capture/library.js'
+import { selectBookReaderView } from '../epub/reader-machine.js'
 
 const cleanups: (() => Promise<void>)[] = []
 const dialogMethods = new Map<string, PropertyDescriptor | undefined>()
@@ -49,6 +50,8 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 		tags: options.selected ? [{ id: crypto.randomUUID(), name: options.selected }] : []
 	}
 	let view: LibraryRender = {
+		bookReader: selectBookReaderView(undefined),
+		bookRevision: '',
 		scope: crypto.randomUUID(),
 		accountScope: crypto.randomUUID(),
 		rows: [row],

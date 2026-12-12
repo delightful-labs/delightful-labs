@@ -11,6 +11,7 @@
 	import ArticleTags from './ArticleTags.svelte'
 	import { action, t, noun, namedAction } from '../localization/index.js'
 	import AddLink from './AddLink.svelte'
+	import ImportBook from './ImportBook.svelte'
 	import { Heading } from 'delightful-ui'
 	let {
 		actor
@@ -69,6 +70,7 @@
 			{/snippet}
 		</LibraryFilterPopovers>
 	</div>
+	<ImportBook actor={client} />
 	{#if view.search.message}<StatusMessage {...view.search.message} />{/if}
 	{#if view.search.canRetry}<Button
 			type="button"

@@ -5,6 +5,14 @@ import {
 	type LibraryIndex
 } from '../../capture/library-index.js'
 import { createBoundObservationLogic } from 'delightful-local-first/data/observation-workflow'
+import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
+import {
+	bookReaderMachine,
+	selectBookReadingAttachment,
+	selectBookReaderView
+} from '../../epub/reader-machine.js'
+import type { EpubImportInput } from '../../epub/import-machine.js'
+import type { EpubImportOutcome, EpubImportResult } from '../../epub/contracts.js'
 import type { ObservationReleaseOutcome } from 'delightful-local-first/data/observation-workflow'
 import { publicationCleanupMachine } from '../../annotations/publication-cleanup.js'
 import { annotationsMachine, selectAnnotations } from '../../annotations/machine.js'
@@ -26,7 +34,8 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
-import { t, noun } from '../../localization/index.js'
+import { action, noun, t } from '../../localization/index.js'
+import { bookHref } from '../../epub/routes.js'
 import { normalizedSource } from '../../capture/source.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import type { WorkflowMessage } from '../../contracts/feedback.js'
@@ -75,6 +84,10 @@ type LibraryInput = LibraryCapability & {
 type Context = {
 	managedTags: import('../../capture/tags.js').NativeTag[]
 
+	bookRequestId: string
+	epubRequest: EpubImportInput | undefined
+	epubGeneration: number
+	epubResult: EpubImportResult | undefined
 	fakeDataRef: FakeDataRef | undefined
 	organizationRef: SaveRef | undefined
 	organizationRequest: OrganizationRequest | undefined
@@ -139,6 +152,8 @@ const actors = {
 			() => sendBack({ type: 'TAG_ROWS_FAILED' })
 		)
 	),
+	bookReader: bookReaderMachine,
+	epubImport: createOwnedOperation<EpubImportInput, EpubImportOutcome, { type: 'SHUTDOWN' }>(),
 	annotations: annotationsMachine,
 	publicationCleanup: publicationCleanupMachine,
 	readerExperience: readerExperienceMachine,
@@ -188,6 +203,11 @@ export const libraryMachine = setup({
 		events: {
 			TAG_ROWS: types<{ rows: import('../../capture/tags.js').NativeTag[] }>(),
 			TAG_ROWS_FAILED: types(),
+			ATTACH_BOOK: types<EventPayload<Event, 'ATTACH_BOOK'>>(),
+			OPEN_BOOK: types<EventPayload<Event, 'OPEN_BOOK'>>(),
+			CLOSE_BOOK: types<EventPayload<Event, 'CLOSE_BOOK'>>(),
+			IMPORT_EPUB: types<EventPayload<Event, 'IMPORT_EPUB'>>(),
+			CANCEL_IMPORT: types<EventPayload<Event, 'CANCEL_IMPORT'>>(),
 			ANNOTATION: types<EventPayload<Event, 'ANNOTATION'>>(),
 			WRITE_DONE: types<{ actorId: string; output: ArticleSaveResult | FakeDataOutcome }>(),
 			WRITE_ERROR: types<{ actorId: string; error: unknown }>(),
@@ -228,6 +248,8 @@ export const libraryMachine = setup({
 		tags: types<string>(),
 		children: {
 			tagSubscription: types<import('xstate').ActorRefFrom<typeof actors.tagSubscription>>(),
+			bookReader: types<import('xstate').ActorRefFrom<typeof bookReaderMachine>>(),
+			epubImport: types<import('xstate').ActorRefFrom<(typeof actors)['epubImport']>>(),
 			annotations: types<import('xstate').ActorRefFrom<typeof annotationsMachine>>(),
 			publicationCleanup: types<import('xstate').ActorRefFrom<typeof publicationCleanupMachine>>(),
 			readerExperience: types<import('xstate').ActorRefFrom<(typeof actors)['readerExperience']>>(),
@@ -297,6 +319,10 @@ export const libraryMachine = setup({
 	initial: 'running',
 	context: ({ input }) => ({
 		capability: input,
+		bookRequestId: '',
+		epubRequest: undefined,
+		epubGeneration: 0,
+		epubResult: undefined,
 		fakeDataRef: undefined,
 		organizationRef: undefined,
 		organizationRequest: undefined,
@@ -351,6 +377,8 @@ export const libraryMachine = setup({
 						(matchesState({ running: { publicationLifecycle: 'closed' } }, args.value) ||
 							matchesState({ running: { publicationLifecycle: 'failed' } }, args.value)) &&
 						matchesState({ running: { fakeDataLifecycle: 'closed' } }, args.value) &&
+						(matchesState({ running: { bookReaderLifecycle: 'closed' } }, args.value) ||
+							matchesState({ running: { bookReaderLifecycle: 'failed' } }, args.value)) &&
 						(matchesState({ running: { searchLifecycle: 'closed' } }, args.value) ||
 							matchesState({ running: { searchLifecycle: 'unsupported' } }, args.value)) &&
 						(matchesState({ running: { imageLifecycle: 'closed' } }, args.value) ||
@@ -359,6 +387,7 @@ export const libraryMachine = setup({
 							matchesState({ running: { readerLifecycle: 'failed' } }, args.value)) &&
 						!matchesState({ running: { capture: 'saving' } }, args.value) &&
 						!matchesState({ running: { organization: 'writing' } }, args.value) &&
+						!matchesState({ running: { epubImport: 'importing' } }, args.value) &&
 						(matchesState({ running: { workerLifecycle: 'closed' } }, args.value) ||
 							matchesState({ running: { workerLifecycle: { failed: 'closed' } } }, args.value))
 					)
@@ -380,6 +409,36 @@ export const libraryMachine = setup({
 					)
 						return
 					const command = args.event.command
+					if (args.event.book) {
+						const snapshot = args.children.bookReader?.getSnapshot()
+						const reading = selectBookReadingAttachment(snapshot, args.event.book)
+						const book = selectBookReaderView(snapshot)
+						if (
+							!reading ||
+							book.kind !== 'available' ||
+							(command.type !== 'CLOSE' && command.documentId !== book.content.book.id)
+						)
+							return
+						if (command.type === 'OPEN' || command.type === 'HIGHLIGHT') {
+							if (command.text !== reading.context.text) return
+							enq.sendTo('annotations', {
+								...command,
+								chapter: {
+									id: reading.context.chapter.id,
+									epubId: book.content.book.epub.id,
+									preparationVersion: reading.context.chapter.preparationVersion,
+									textHash: reading.context.chapter.textHash
+								}
+							})
+						} else enq.sendTo('annotations', command)
+						return
+					}
+					if (
+						command.type === 'CLOSE' &&
+						selectAnnotations(args.children.annotations?.getSnapshot()).chapterId
+					)
+						return
+					if ((command.type === 'OPEN' || command.type === 'HIGHLIGHT') && command.chapter) return
 					if (
 						command.type !== 'CLOSE' &&
 						(args.context.reader?.kind !== 'available' ||
@@ -387,6 +446,30 @@ export const libraryMachine = setup({
 					)
 						return
 					enq.sendTo('annotations', command)
+				},
+				ATTACH_BOOK: ({ context, children, event, value }, enq) => {
+					const reading = selectBookReadingAttachment(
+						children.bookReader?.getSnapshot(),
+						event.target
+					)
+					if (
+						!reading ||
+						context.bookRequestId !== event.target.requestId ||
+						!context.capability?.isCurrent() ||
+						!matchesState({ running: { control: 'active' } }, value) ||
+						!matchesState({ running: { readerLifecycle: 'active' } }, value) ||
+						children.bookReader?.getSnapshot().context.content?.book.id !== event.documentId
+					) {
+						enq(() => event.surface.lifecycle?.released())
+						return
+					}
+					enq.sendTo('readerExperience', {
+						type: 'ATTACH_SURFACE',
+						surface: event.surface,
+						documentId: event.documentId,
+						sources: [],
+						book: reading.context
+					})
 				},
 				READER_EVENT: (args, enq) => {
 					const { context, event } = args
@@ -652,6 +735,65 @@ export const libraryMachine = setup({
 						failed: {}
 					}
 				},
+				bookReaderLifecycle: {
+					initial: 'active',
+					states: {
+						active: {
+							invoke: {
+								id: 'bookReader',
+								src: 'bookReader',
+								input: ({ context }: { context: Context }) => ({
+									capability: context.capability?.bookReader
+								}),
+								onSnapshot: {},
+								onDone: { target: 'closed' },
+								onError: { target: 'failed' }
+							},
+							on: {
+								OPEN_BOOK: ({ context, children, event, value }, enq) => {
+									if (
+										!matchesState({ running: { control: 'active' } }, value) ||
+										!context.capability?.isCurrent() ||
+										!context.capability.bookReader
+									)
+										return
+									enq.raise({ type: 'CLOSE_READER' })
+									enq.sendTo('annotations', { type: 'CLOSE' })
+									const resume = selectReaderExperience(children.readerExperience?.getSnapshot())
+										.positions[event.id]
+									enq.sendTo('bookReader', {
+										...event,
+										...(resume?.version === 2 ? { resume } : {})
+									})
+									return { context: { bookRequestId: event.requestId } }
+								},
+								CLOSE_BOOK: ({ context, event, value }, enq) => {
+									if (event.requestId !== context.bookRequestId) return
+									enq.sendTo('bookReader', event)
+									enq.sendTo('annotations', { type: 'CLOSE' })
+									if (matchesState({ running: { readerLifecycle: 'active' } }, value))
+										enq.sendTo('readerExperience', { type: 'DETACH' })
+									return { context: { bookRequestId: '' } }
+								},
+								OPEN: (_, enq) => {
+									enq.sendTo('bookReader', { type: 'CLEAR' })
+									return { context: { bookRequestId: '' } }
+								},
+								SHUTDOWN: (_, enq) => {
+									enq.sendTo('bookReader', { type: 'SHUTDOWN' })
+								}
+							}
+						},
+						closed: {},
+						failed: {
+							meta: {
+								channel: 'book',
+								name: t('status.unavailable_subject', { subject: noun('book') }),
+								variant: 'error'
+							}
+						}
+					}
+				},
 				readerLifecycle: {
 					initial: 'active',
 					states: {
@@ -747,6 +889,107 @@ export const libraryMachine = setup({
 						TAG_ROWS_FAILED: () => ({ target: '.failed', context: { managedTags: [] } })
 					},
 					states: { observing: {}, ready: {}, failed: {} }
+				},
+				epubImport: {
+					initial: 'idle',
+					on: {
+						IMPORT_EPUB: ({ context, event, value }) => {
+							if (
+								!matchesState({ running: { control: 'active' } }, value) ||
+								matchesState({ running: { epubImport: 'importing' } }, value) ||
+								matchesState({ running: { epubImport: 'unknown' } }, value) ||
+								!context.capability?.isCurrent() ||
+								!context.capability.spawnEpubImport ||
+								context.epubGeneration >= Number.MAX_SAFE_INTEGER
+							)
+								return
+							const generation = context.epubGeneration + 1
+							return {
+								target: '.importing',
+								context: {
+									epubGeneration: generation,
+									epubRequest: { operationId: event.operationId, file: event.file, generation },
+									epubResult: undefined
+								}
+							}
+						}
+					},
+					states: {
+						idle: {},
+						importing: {
+							meta: { channel: 'epubImport', name: action('importing', 'book'), variant: 'info' },
+							initial: 'active',
+							invoke: {
+								id: 'epubImport',
+								src: 'epubImport',
+								input: ({ context }: { context: Context }) => ({
+									operationId: required(context.epubRequest).operationId,
+									input: required(context.epubRequest),
+									spawn: required(required(context.capability).spawnEpubImport)
+								}),
+								onDone: (args, enq) => {
+									const { context, event, value } = args
+									const completed: EpubImportResult =
+										event.output.kind === 'completed'
+											? event.output.output.result
+											: { kind: 'unknown', operationId: required(context.epubRequest).operationId }
+									const result: EpubImportResult =
+										completed.kind !== 'unknown' &&
+										matchesState({ running: { epubImport: { importing: 'draining' } } }, value)
+											? {
+													kind: 'cancelled',
+													operationId: required(context.epubRequest).operationId
+												}
+											: completed
+									const visible =
+										matchesState({ running: { control: 'active' } }, value) &&
+										context.capability?.isCurrent()
+									if (
+										visible &&
+										event.output.kind === 'completed' &&
+										event.output.output.receipts.length
+									) {
+										enq.sendTo('receipts', {
+											type: 'WATCH',
+											id: result.operationId,
+											receipts: event.output.output.receipts
+										})
+									}
+									return {
+										target: result.kind === 'unknown' ? 'unknown' : 'idle',
+										context: { epubRequest: undefined, epubResult: visible ? result : undefined }
+									}
+								},
+								onError: ({ context }: { context: Context }) => ({
+									target: 'unknown',
+									context: {
+										epubRequest: undefined,
+										epubResult: {
+											kind: 'unknown',
+											operationId: required(context.epubRequest).operationId
+										}
+									}
+								})
+							},
+							states: {
+								active: {
+									on: {
+										CANCEL_IMPORT: ({ context, event }, enq) => {
+											if (event.operationId !== context.epubRequest?.operationId) return
+											enq.sendTo('epubImport', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+											return { target: 'draining' }
+										},
+										SHUTDOWN: (_, enq) => {
+											enq.sendTo('epubImport', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+											return { target: 'draining' }
+										}
+									}
+								},
+								draining: {}
+							}
+						},
+						unknown: {}
+					}
 				},
 				organization: {
 					initial: 'idle',
@@ -1471,6 +1714,9 @@ export const libraryMachine = setup({
 				return {
 					context: {
 						capability: undefined,
+						bookRequestId: '',
+						epubRequest: undefined,
+						epubResult: undefined,
 						fakeDataRef: undefined,
 						organizationRef: undefined,
 						organizationRequest: undefined,
@@ -1644,8 +1890,35 @@ export function selectLibraryView(
 		visible && membership ? selectRows(c, membership, readerExperience.progress, limit) : []
 	const readable = visible ? c.rowIndex.readable : {}
 	const total = membership?.ids.length ?? 0
+	const importResult = visible ? c.epubResult : undefined
+	const importMessage: WorkflowMessage | undefined =
+		stateFeedback(meta, 'epubImport') ??
+		(importResult?.kind === 'unknown'
+			? { text: t('status.save_unknown'), variant: 'error' }
+			: importResult?.kind === 'failed'
+				? {
+						text:
+							importResult.code === 'limitExceeded'
+								? t('errors.too_large_subject', { subject: noun('book') })
+								: t('status.unavailable_subject', { subject: noun('book') }),
+						variant: 'error'
+					}
+				: undefined)
 
 	return {
+		epubImport: visible
+			? {
+					operationId: c.epubRequest?.operationId ?? c.epubResult?.operationId,
+					busy: snapshot.matches({ running: { epubImport: 'importing' } }),
+					canImport:
+						!!c.capability?.spawnEpubImport &&
+						snapshot.matches({ running: { epubImport: 'idle' } }),
+					canCancel: snapshot.matches({ running: { epubImport: { importing: 'active' } } }),
+					message: importMessage,
+					href: importResult?.kind === 'available' ? bookHref(importResult.documentId) : undefined,
+					result: c.epubResult
+				}
+			: undefined,
 		imageViews: visible ? (snapshot?.children.images?.getSnapshot().context.views ?? {}) : {},
 		readerExperience,
 		annotations: selectAnnotations(
@@ -1666,6 +1939,7 @@ export function selectLibraryView(
 			? c.managedTags.map(({ id, name, archivedAt }) => ({ id, name, archived: !!archivedAt }))
 			: [],
 		organizationMessage: stateFeedback(meta, 'organization'),
+		bookMessage: stateFeedback(meta, 'book'),
 		canOrganize:
 			visible &&
 			!!c.capability?.spawnOrganization &&

@@ -1,8 +1,8 @@
+import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createPolicyTestApp, type PolicyTestApp, type PolicyTestSession } from 'jazz-tools/testing'
+import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import { newDocumentValues } from './document-values.js'
 import {
@@ -12,23 +12,14 @@ import {
 } from '../../reader/schema.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()
 })
 async function owner(name: string) {
-	const session = {
-		user_id: name,
-		authMode: 'device-account',
-		claims: {}
-	} satisfies PolicyTestSession
-	const db = fixture.as(session),
-		id = fixture.accountFor(session),
-		documentId = crypto.randomUUID()
-	await db
-		.upsert(app.libraries, id, { ownerId: id, bootstrapVersion: '1' })
-		.wait({ tier: 'global' })
+	const { db, id } = await createLibraryOwner(fixture, name)
+	const documentId = crypto.randomUUID()
 	await db
 		.insert(app.libraryDocuments, newDocumentValues(documentId, id, null), { id: documentId })
 		.wait({ tier: 'global' })

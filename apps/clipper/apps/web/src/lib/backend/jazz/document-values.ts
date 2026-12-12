@@ -8,8 +8,7 @@ export function newDocumentValues(id: string, libraryId: string, sourceUrl: stri
 		libraryId,
 		sourceUrl: document.sourceUrl,
 		readingProgress: document.readingProgress,
-		resumePosition:
-			document.resumePosition === null ? null : encodeResumePosition(document.resumePosition),
+		resumePosition: document.resumePosition,
 		status: document.status,
 		favorite: document.favorite,
 		trashed: document.trashed,

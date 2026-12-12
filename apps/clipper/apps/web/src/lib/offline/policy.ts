@@ -1,3 +1,4 @@
+import { isBookPath } from '../epub/routes.js'
 import { isArticlePath } from '../reader/routes.js'
 import { JAZZ_RUNTIME_VERSION } from './runtime-version.js'
 export const SHELL_CACHE_PREFIX = 'delightful-clipper-shell-v1-'
@@ -59,10 +60,12 @@ export function shellKey(policy: ShellPolicy, request: Request): string | undefi
 	const scopePath = new URL(policy.root).pathname
 	if (
 		request.mode === 'navigate' &&
-		!url.search &&
 		url.pathname.startsWith(scopePath) &&
-		(url.pathname.slice(scopePath.length) === 'account' ||
-			isArticlePath('/' + url.pathname.slice(scopePath.length)))
+		((!url.search &&
+			(url.pathname.slice(scopePath.length) === 'account' ||
+				isArticlePath('/' + url.pathname.slice(scopePath.length)))) ||
+			(isBookPath('/' + url.pathname.slice(scopePath.length)) &&
+				(!url.search || (url.searchParams.size === 1 && url.searchParams.has('chapter')))))
 	)
 		return policy.root
 	const original = url.href

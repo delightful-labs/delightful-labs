@@ -8,6 +8,7 @@ import { storedResumePositionSchema } from '../../src/lib/reader/schema.js'
 import { diagnosticText } from '../../src/lib/diagnostics/machines.js'
 import { test, expect, chromium, firefox, webkit } from '@playwright/test'
 import type { Page, BrowserContext } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -812,6 +813,192 @@ test('native annotations survive two complete offline browser restarts and recon
 		await expect(restored.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
 			'An offline café 🦊 edit survives another process restart.'
 		)
+	} finally {
+		await context.close()
+		await independent.close()
+		await rm(profile, { recursive: true, force: true })
+		await ui.start()
+		await startAuthority()
+	}
+})
+
+async function visibleBookParagraph(page: Page) {
+	return page.getByRole('main').evaluate((main) => {
+		const bounds = main.getBoundingClientRect()
+		return Array.from(main.querySelectorAll('article p')).find((paragraph) => {
+			const range = document.createRange()
+			range.selectNodeContents(paragraph)
+			return Array.from(range.getClientRects()).some(
+				(rect) => rect.bottom > bounds.top && rect.top < bounds.bottom
+			)
+		})?.textContent
+	})
+}
+
+test('EPUB positions, highlights and notes survive two cold offline browser restarts and reconcile to a restored profile', async ({
+	browser
+}) => {
+	const response = await fetch(
+		'https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/test/fixtures/alice.epub'
+	)
+	if (!response.ok) throw new Error('Pinned EPUB fixture unavailable')
+	const archive = Buffer.from(await response.arrayBuffer())
+	expect(createHash('sha256').update(archive).digest('hex')).toBe(
+		'deeca92b3705f7a23dad92f2d59d37369450a4336d7931aa5a28d5641f5f4f3c'
+	)
+	const profile = await mkdtemp(join(tmpdir(), 'clipper-epub-offline-'))
+	let context = await chromium.launchPersistentContext(profile, { headless: true })
+	const independent = await browser.newContext()
+	try {
+		const page = await context.newPage()
+		await page.goto('http://127.0.0.1:5190')
+		await ready(page)
+		await expectLibrarySynced(page)
+		const phrase = await readRecoveryPhrase(page)
+		await page
+			.getByLabel('Import book', { exact: true })
+			.setInputFiles({ name: 'alice.epub', mimeType: 'application/epub+zip', buffer: archive })
+		await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+		const route = new URL(page.url()).pathname,
+			id = route.split('/')[2]
+		if (!id) throw new Error('Missing book route')
+		await page.goto('http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml')
+		await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeEnabled()
+		await page.getByRole('button', { name: 'Add note', exact: true }).click()
+		const region = page.getByRole('region', { name: 'highlights', exact: true })
+		await region
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('A private EPUB book note.')
+		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+		const paragraph = page
+			.getByRole('article')
+			.getByRole('paragraph')
+			.filter({ hasText: 'Alice was beginning' })
+			.first()
+		await paragraph.scrollIntoViewIfNeeded()
+		const quote = await paragraph.evaluate((node) => {
+			const text = node.firstChild
+			if (!text) throw new Error('Missing paragraph text')
+			const range = document.createRange()
+			range.setStart(text, 2)
+			range.setEnd(text, 52)
+			const selected = document.getSelection()
+			if (!selected) throw new Error('Missing selection')
+			selected.removeAllRanges()
+			selected.addRange(range)
+			return range.toString()
+		})
+		await page.getByRole('button', { name: 'Add highlight', exact: true }).click()
+		const group = page.getByRole('group', { name: 'highlight', exact: true })
+		await expect(group.getByRole('blockquote')).toHaveText(quote)
+		await group.getByRole('button', { name: 'Add note', exact: true }).click()
+		await group
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('Original EPUB passage note.')
+		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+		await expect(region).toHaveAttribute('aria-busy', 'false')
+		await page.goto('http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml')
+		await expect(
+			page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+		).toBeVisible()
+		const previous = (await authority.backend.db.one(app.libraryDocuments.where({ id })))
+			?.epubResumePosition?.interactedAt
+		await page.getByRole('main').hover({ position: { x: 2, y: 100 } })
+		await page.mouse.wheel(0, 2400)
+		await expect
+			.poll(() => page.getByRole('main').evaluate((main) => main.scrollTop))
+			.toBeGreaterThan(1500)
+		await expect
+			.poll(async () => {
+				const position = (await authority.backend.db.one(app.libraryDocuments.where({ id })))
+					?.epubResumePosition
+				return (
+					position?.interactedAt !== previous &&
+					position?.version === 2 &&
+					position.path === 'OPS/chapter_001.xhtml'
+				)
+			})
+			.toBe(true)
+		const visible = await visibleBookParagraph(page)
+		expect(visible).toBeTruthy()
+		await clearHttpCache(page)
+		await context.close()
+		await ui.stop()
+		await stopAuthority()
+
+		context = await chromium.launchPersistentContext(profile, { headless: true })
+		await context.setOffline(true)
+		const offline = await context.newPage()
+		await clearHttpCache(offline)
+		const reopened = await offline.goto('http://127.0.0.1:5190' + route)
+		expect(reopened?.fromServiceWorker()).toBe(true)
+		await expect.poll(() => visibleBookParagraph(offline)).toBe(visible)
+		const offlineGroup = offline.getByRole('group', { name: 'highlight', exact: true })
+		await expect(offlineGroup.getByRole('blockquote')).toHaveText(quote)
+		await expect(offlineGroup.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
+			'Original EPUB passage note.'
+		)
+		await expect
+			.poll(() => offline.evaluate(() => CSS.highlights.get('clipper-annotations')?.size))
+			.toBe(1)
+		await offlineGroup
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('An offline EPUB café 🦊 edit.')
+		await expect(
+			offline.getByRole('region', { name: 'highlights', exact: true }).getByRole('status')
+		).toHaveText('Sync pending.')
+		await expect(offline.getByRole('region', { name: 'highlights', exact: true })).toHaveAttribute(
+			'aria-busy',
+			'false'
+		)
+		await context.close()
+
+		context = await chromium.launchPersistentContext(profile, { headless: true })
+		await context.setOffline(true)
+		const second = await context.newPage()
+		await clearHttpCache(second)
+		const again = await second.goto(
+			'http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml'
+		)
+		expect(again?.fromServiceWorker()).toBe(true)
+		await expect(
+			second
+				.getByRole('group', { name: 'highlight', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+		).toHaveValue('An offline EPUB café 🦊 edit.')
+		await expect(
+			second
+				.getByRole('region', { name: 'highlights', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+				.first()
+		).toHaveValue('A private EPUB book note.')
+		await startAuthority()
+		await ui.start()
+		await context.setOffline(false)
+		await second.reload()
+		const restored = await independent.newPage()
+		await restored.goto('http://127.0.0.1:5190')
+		await ready(restored)
+		await restoreAccount(restored, phrase)
+		await restored
+			.getByRole('link', { name: "Alice's Adventures in Wonderland", exact: true })
+			.click()
+		await expect(
+			restored
+				.getByRole('group', { name: 'highlight', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+		).toHaveValue('An offline EPUB café 🦊 edit.')
+		await expect(
+			restored
+				.getByRole('region', { name: 'highlights', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+				.first()
+		).toHaveValue('A private EPUB book note.')
+		expect(
+			(await authority.backend.db.all(app.notes.where({ documentId: id }))).map(
+				(note) => note.source
+			)
+		).toEqual(['', ''])
 	} finally {
 		await context.close()
 		await independent.close()

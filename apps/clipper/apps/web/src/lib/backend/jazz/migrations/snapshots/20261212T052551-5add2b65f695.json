@@ -684,6 +684,382 @@
       }
     }
   },
+  "epubChapters": {
+    "columns": [
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "libraryId",
+        "nullable": false,
+        "references": "libraries"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "epubId",
+        "nullable": false,
+        "references": "epubs"
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "path",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Integer"
+        },
+        "name": "index",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Boolean"
+        },
+        "name": "linear",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "html",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "text",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "textHash",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Enum",
+          "variants": [
+            "structural-1"
+          ]
+        },
+        "name": "preparationVersion",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "Json"
+        },
+        "name": "fragments",
+        "nullable": false
+      }
+    ],
+    "relations": {
+      "library": {
+        "kind": "forward",
+        "table": "libraries",
+        "column": "libraryId"
+      },
+      "epub": {
+        "kind": "forward",
+        "table": "epubs",
+        "column": "epubId"
+      }
+    }
+  },
+  "epubResources": {
+    "columns": [
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "libraryId",
+        "nullable": false,
+        "references": "libraries"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "epubId",
+        "nullable": false,
+        "references": "epubs"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "assetId",
+        "nullable": false,
+        "references": "assets"
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "path",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Enum",
+          "variants": [
+            "image/png",
+            "image/jpeg",
+            "image/gif",
+            "image/webp"
+          ]
+        },
+        "name": "mediaType",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Integer"
+        },
+        "name": "byteLength",
+        "nullable": false
+      }
+    ],
+    "relations": {
+      "library": {
+        "kind": "forward",
+        "table": "libraries",
+        "column": "libraryId"
+      },
+      "epub": {
+        "kind": "forward",
+        "table": "epubs",
+        "column": "epubId"
+      },
+      "asset": {
+        "kind": "forward",
+        "table": "assets",
+        "column": "assetId"
+      }
+    }
+  },
+  "epubs": {
+    "columns": [
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "libraryId",
+        "nullable": false,
+        "references": "libraries"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "operationId",
+        "nullable": false,
+        "references": "storageOperations"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "archiveId",
+        "nullable": false,
+        "references": "assets"
+      },
+      {
+        "column_type": {
+          "type": "Text"
+        },
+        "name": "archiveHash",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Integer"
+        },
+        "name": "sourceBytes",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "additionalProperties": false,
+            "properties": {
+              "creator": {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              "direction": {
+                "enum": [
+                  "ltr",
+                  "rtl",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              "identifier": {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              "language": {
+                "maxLength": 256,
+                "type": "string"
+              },
+              "title": {
+                "maxLength": 4096,
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "creator",
+              "language",
+              "identifier",
+              "direction"
+            ],
+            "type": "object"
+          },
+          "type": "Json"
+        },
+        "name": "metadata",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "linear": {
+                  "type": "boolean"
+                },
+                "path": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "index",
+                "linear"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": "Json"
+        },
+        "name": "spine",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Enum",
+          "variants": [
+            "structural-1"
+          ]
+        },
+        "name": "preparationVersion",
+        "nullable": false
+      },
+      {
+        "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "maximum": 64,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "fragment": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                "label": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                "path": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "path",
+                "fragment",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "type": "array"
+          },
+          "type": "Json"
+        },
+        "name": "navigation",
+        "nullable": false
+      }
+    ],
+    "relations": {
+      "library": {
+        "kind": "forward",
+        "table": "libraries",
+        "column": "libraryId"
+      },
+      "operation": {
+        "kind": "forward",
+        "table": "storageOperations",
+        "column": "operationId"
+      },
+      "archive": {
+        "kind": "forward",
+        "table": "assets",
+        "column": "archiveId"
+      },
+      "chapters": {
+        "kind": "reverse",
+        "table": "epubChapters",
+        "relation": "epub"
+      },
+      "resources": {
+        "kind": "reverse",
+        "table": "epubResources",
+        "relation": "epub"
+      }
+    }
+  },
   "highlightAnchors": {
     "columns": [
       {
@@ -693,6 +1069,30 @@
         "name": "highlightId",
         "nullable": false,
         "references": "highlights"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "documentId",
+        "nullable": true,
+        "references": "libraryDocuments"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "chapterId",
+        "nullable": true,
+        "references": "epubChapters"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "epubId",
+        "nullable": true,
+        "references": "epubs"
       },
       {
         "column_type": {
@@ -817,6 +1217,21 @@
         "kind": "forward",
         "table": "highlights",
         "column": "highlightId"
+      },
+      "chapter": {
+        "kind": "forward",
+        "table": "epubChapters",
+        "column": "chapterId"
+      },
+      "document": {
+        "kind": "forward",
+        "table": "libraryDocuments",
+        "column": "documentId"
+      },
+      "epub": {
+        "kind": "forward",
+        "table": "epubs",
+        "column": "epubId"
       }
     }
   },
@@ -979,6 +1394,10 @@
         "column_type": {
           "type": "Double"
         },
+        "default": {
+          "type": "Double",
+          "value": 0
+        },
         "name": "readingProgress",
         "nullable": false
       },
@@ -1043,6 +1462,86 @@
       },
       {
         "column_type": {
+          "schema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "chapterId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "interactedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "offset": {
+                    "maximum": 10000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "path": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "prefix": {
+                    "maxLength": 48,
+                    "type": "string"
+                  },
+                  "preparationVersion": {
+                    "const": "structural-1",
+                    "type": "string"
+                  },
+                  "quote": {
+                    "maxLength": 160,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "suffix": {
+                    "maxLength": 48,
+                    "type": "string"
+                  },
+                  "textHash": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "version": {
+                    "const": 2,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "version",
+                  "offset",
+                  "quote",
+                  "prefix",
+                  "suffix",
+                  "interactedAt",
+                  "chapterId",
+                  "path",
+                  "preparationVersion",
+                  "textHash"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "Json"
+        },
+        "default": {
+          "type": "Null"
+        },
+        "name": "epubResumePosition",
+        "nullable": true
+      },
+      {
+        "column_type": {
           "type": "Enum",
           "variants": [
             "inbox",
@@ -1086,6 +1585,14 @@
         "name": "attachmentId",
         "nullable": true,
         "references": "articles"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "epubId",
+        "nullable": true,
+        "references": "epubs"
       }
     ],
     "relations": {
@@ -1098,6 +1605,11 @@
         "kind": "forward",
         "table": "articles",
         "column": "attachmentId"
+      },
+      "epub": {
+        "kind": "forward",
+        "table": "epubs",
+        "column": "epubId"
       },
       "captures": {
         "kind": "reverse",

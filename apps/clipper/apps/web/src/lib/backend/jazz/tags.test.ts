@@ -1,38 +1,24 @@
 import schemaFile from './jazz.app.json' with { type: 'json' }
 import { runTagContract } from 'delightful-tags/testing'
+import { createClipperPolicyFixture, createLibraryOwner } from './policy.test-support.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import {
-	testApp,
-	createPolicyTestApp,
-	type PolicyTestApp,
-	type PolicyTestSession
-} from 'jazz-tools/testing'
+import { testApp, type PolicyTestApp } from 'jazz-tools/testing'
 import { app } from './jazz.generated.js'
-import permissions from './jazz.permissions.json' with { type: 'json' }
 import { createLibraryRecords } from './records.js'
 import { newDocument } from '../../capture/document-schema.js'
 import { documentValues } from './document-values.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 let fixture: PolicyTestApp
 beforeAll(async () => {
-	fixture = await createPolicyTestApp(app, permissions, expect)
+	fixture = await createClipperPolicyFixture()
 })
 afterAll(async () => {
 	await fixture?.shutdown()
 })
 async function owner(name: string) {
-	const session = {
-		user_id: name,
-		authMode: 'device-account',
-		claims: {}
-	} satisfies PolicyTestSession
-	const db = fixture.as(session),
-		id = fixture.accountFor(session),
-		documentId = crypto.randomUUID()
-	await db
-		.upsert(app.libraries, id, { ownerId: id, bootstrapVersion: '1' })
-		.wait({ tier: 'global' })
+	const { db, id } = await createLibraryOwner(fixture, name)
+	const documentId = crypto.randomUUID()
 	await db
 		.insert(
 			app.libraryDocuments,
@@ -205,7 +191,7 @@ it('satisfies the shared native tagging contract', async () => {
 
 it('keeps old-schema tag and relationship IDs while removing the old comparison-key field', async () => {
 	const a = await owner('legacy-tag-data')
-	const previous = testApp(schemaFile.history.cf210234ffe9)
+	const previous = testApp(schemaFile.history.d2c88f38884b)
 	const tagId = '00000000-0000-4000-8000-000000000123',
 		linkId = crypto.randomUUID()
 	await a.db
