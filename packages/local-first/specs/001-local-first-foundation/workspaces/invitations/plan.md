@@ -13,7 +13,6 @@
 > leaves or build another permission/transaction service. Qualify beta.9's exact
 > authority reads and concurrent acceptance before claiming endpoint readiness.
 
-
 > Current status: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates
