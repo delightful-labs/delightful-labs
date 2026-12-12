@@ -22,10 +22,19 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 					!key.startsWith('$') &&
 					key !== '_restoreOperationId' &&
 					key !== 'restoreOperationId' &&
+					key !== 'initialMembershipId' &&
 					key !== 'originalBytes'
 			)
 			.map(([key, value]) => [key, translate(value)])
 	)
+}
+
+// Legacy private workspaces keep their catalog private and have no deleted categories.
+const sharingDefaults: Record<string, Record<string, unknown>> = {
+	accounts: { catalogScope: null },
+	categories: { catalogAccountId: null, deleted: false },
+	tags: { catalogAccountId: null },
+	transactionTags: { accountId: null }
 }
 
 for (const version of [1, 2]) {
@@ -61,7 +70,10 @@ for (const version of [1, 2]) {
 
 			const actual = await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')
 			expect(actual.status).toBe('active')
-			expect(actual.rows.organizations[0]).toMatchObject({ restoreOperationId: actual.operationId })
+			expect(actual.rows.organizations[0]).toMatchObject({
+				restoreOperationId: actual.operationId,
+				initialMembershipId: actual.members[0]?.id
+			})
 			expect(parseArchivePayload(new Uint8Array(actual.sourceBytes))).toEqual(source)
 			const opening = prepareArchiveOpen(new Uint8Array(await readFile(fixture)))
 			const checked = await toPromise(
@@ -131,7 +143,7 @@ for (const version of [1, 2]) {
 								? expected.map((row) => ({ ...row, assigned: true }))
 								: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
-						sorted(targetExpected)
+						sorted(targetExpected.map((row) => ({ ...sharingDefaults[type], ...row })))
 					)
 				}
 				expect(actual.attachment).toEqual([...Buffer.from(source.attachments[0]!.data, 'base64')])

@@ -193,7 +193,7 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		])
 		const messages = {
 			loading: 'fixture-loading',
-		offline: 'fixture-offline',
+			offline: 'fixture-offline',
 			sessionUnavailable: 'fixture-session',
 			unavailable: 'fixture-unavailable',
 			unknown: 'fixture-unknown',
@@ -257,7 +257,12 @@ describe('shared invitation owner with native Clipper library/document scope', (
 					}
 				}
 			}),
-			{ input: { scope: { binding: {}, identityId: recipientId, generation: 1, authenticated: true }, online: true } }
+			{
+				input: {
+					scope: { binding: {}, identityId: recipientId, generation: 1, authenticated: true },
+					online: true
+				}
+			}
 		)
 		const settled = () =>
 			waitFor(

@@ -49,7 +49,7 @@
 	$effect(() => {
 		if (open && focusStep) focusHeading?.focus()
 	})
-	onDestroy(onClose)
+	onDestroy(() => onClose())
 </script>
 
 {#snippet headingContent()}<span bind:this={focusHeading} tabindex="-1">{heading}</span>{/snippet}

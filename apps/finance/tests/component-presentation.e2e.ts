@@ -275,7 +275,7 @@ test.describe('active application locale', () => {
 						}
 					],
 					counts: new Map([['category', { transactions: 1234, tags: 0 }]]),
-					archivableCategoryIds: [],
+					manageableCategoryIds: [],
 					archiveView: {
 						readiness: { kind: 'ready' },
 						content: { kind: 'fields' },
@@ -288,8 +288,10 @@ test.describe('active application locale', () => {
 						fieldsEditable: true,
 						canRetryReadiness: false,
 						draftRevision: 0
-					} satisfies import('../src/lib/contracts/management-contract.js').ManagementView<string>,
-					onArchive: () => {}
+					} satisfies import('../src/lib/contracts/management-contract.js').ManagementView<
+						import('../src/lib/contracts/management-contract.js').ClassificationManagementValue
+					>,
+					onManage: () => {}
 				}
 			})
 			const list = document.createElement('ul')

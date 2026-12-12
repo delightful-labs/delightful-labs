@@ -35,8 +35,10 @@ Current beta.9 implementation qualification (local, December 12): Finance passes
 1,982 unit/native cases, Local First passes 1,462, and Clipper passes 1,011. The
 Finance application/service-worker/test types and Clipper web/extension checks
 pass. Shared packaging, strict publint, packed consumers, formatting and lint
-pass; the earlier 40 Clipper component and three DUI manager browser cases remain
-separate component evidence.
+pass. Clipper's full `verify` also passes its 40 component cases, four native
+convergence cases and production build; the three DUI manager browser cases
+remain separate component evidence. The full Local First check, including
+fixtures and warning rejection, passes.
 
 The isolated `pnpm test:sharing` browser flow uses two genuine Better Auth cookie
 sessions over Finance's existing native Jazz backend. It creates the account and
@@ -63,8 +65,19 @@ schemas remain unchanged.
 
 Browser fixtures now use the disposable E2E-only native authority for membership/
 grant preconditions, while protected-write attempts remain native client calls.
-The remaining broader permission/offline browser runs and hosted CI are distinct
-completion gates. No production store or live credential was used; local
+All 52 Finance permission browser cases pass locally and on CI. The production
+PWA/offline, authentication and sharing jobs pass on CI. All 107 restore recovery
+cases pass locally, covering Chromium, Firefox and WebKit, native admission,
+interrupted writes and full browser restarts. The nine presentation cases and
+the affected duplicate-name, inline-category, workspace-edit and actual alpha.59
+v1/v2 archive browser cases pass locally. Legacy archive assertions explicitly
+verify the new private-catalog defaults and restored initial-member pointer.
+Tag drafts survive duplicate feedback and catalog refresh without losing kind or
+category selections. All seven production startup cases pass locally across the
+full existing suite and the corrected sign-in precondition case, including cold
+offline restarts, silent negotiated remotes and rejection after local success.
+A new full hosted run remains a completion gate after these CI corrections.
+No production store or live credential was used; local
 qualification does not imply deployment or safe-to-merge hosted checks.
 
 These are planned checks, not passing results or commands to run against user

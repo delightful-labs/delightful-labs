@@ -221,14 +221,18 @@ export const operation596 = async (id: string) => {
 	const { db, app } = window.workspaceSettingsTest
 	const optional = (await db.all(app.categories.where({ organizationId: id, isSystem: false })))[0]
 	if (!optional) throw new Error('Missing optional starter')
-	await db.delete(app.categories, optional.id).wait({ tier: 'global' })
+	await db
+		.update(app.categories, optional.id, { deleted: true, archivedAt: new Date() })
+		.wait({ tier: 'global' })
 	await db.update(app.organizations, id, { name: 'Edited after creation' }).wait({ tier: 'global' })
 }
 
 export const operation615 = async (id: string) => {
 	const { db, app, userId } = window.workspaceSettingsTest
+	const categories = await db.all(app.categories.where({ organizationId: id }))
 	return {
-		count: (await db.all(app.categories.where({ organizationId: id }))).length,
+		count: categories.filter((category) => !category.deleted).length,
+		deletedCount: categories.filter((category) => category.deleted).length,
 		profile: (await db.all(app.profiles.where({ userId })))[0]?.displayName
 	}
 }

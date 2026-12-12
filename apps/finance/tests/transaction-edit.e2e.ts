@@ -390,7 +390,10 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			await add.click()
 			const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
 			await expect(dialog).toBeVisible()
-			await expect(dialog.getByRole('combobox')).toHaveCount(0)
+			await expect(
+				dialog.getByRole('combobox', { name: 'Transaction type', exact: true })
+			).toHaveCount(0)
+			await expect(dialog.getByRole('combobox', { name: 'Account', exact: true })).toBeVisible()
 			await dialog.getByLabel('Category name', { exact: true }).fill('Cancelled category')
 			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 			await expect(category).toHaveValue(seed.categoryId)

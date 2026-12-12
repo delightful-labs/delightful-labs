@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte'
 	import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { InputText, Select } from 'delightful-ui'
 	import type { Tag, Category } from '#lib/queries.js'
@@ -43,7 +44,7 @@
 		void draftRevision
 		kind = EXPENSE
 		categoryId = ''
-		catalogAccountId = catalogs[0]?.catalogAccountId ?? ''
+		catalogAccountId = untrack(() => catalogs[0]?.catalogAccountId ?? '')
 	})
 </script>
 

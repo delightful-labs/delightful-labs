@@ -383,6 +383,7 @@ test(
 		await harness(page)
 		expect(await financeFixture(page, 'multiple-workspaces.e2e:615', workspaceId(href))).toEqual({
 			count: 7,
+			deletedCount: 1,
 			profile: 'Preserved identity'
 		})
 	}
