@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { chromium, firefox, webkit, type Page } from '@playwright/test'
 import { createServer, type ViteDevServer } from 'vite'
-import { resolveJazzWorkerAssets } from 'delightful-local-first/backend/jazz/worker-build'
+import {
+	jazzWorkerAliases,
+	resolveJazzWorkerAssets
+} from 'delightful-local-first/backend/jazz/worker-build'
 import type { Plugin } from 'vite'
 import type { RecoverySample } from '../specs/016-workspace-restore/browser.js'
 import {
@@ -64,15 +67,7 @@ function jazzRuntimeAssets(): Plugin {
 	return {
 		name: 'finance-restore-jazz-assets',
 		config: () => ({
-			resolve: {
-				alias: [
-					{ find: /^jazz-wasm$/, replacement: assets.wasmEntry },
-					{
-						find: /^#jazz-wasm-binary/,
-						replacement: assets.wasmBinary
-					}
-				]
-			},
+			resolve: { alias: jazzWorkerAliases(import.meta.url) },
 			optimizeDeps: {
 				// The HTML is middleware-generated, so Vite cannot infer its module entry.
 				// Scan the full harness before first load to avoid dependency-triggered reloads.
@@ -1076,8 +1071,7 @@ describe('private restore-operation isolation candidate', () => {
 describe('browser replica separation', () => {
 	let web: ViteDevServer, serving: LocalJazzServerHandle, url: string
 	beforeAll(async () => {
-		const require = createRequire(import.meta.url),
-			wasm = assets.wasmEntry
+		const require = createRequire(import.meta.url)
 		web = await createServer({
 			configFile: false,
 			root: process.cwd(),
@@ -1107,7 +1101,8 @@ describe('browser replica separation', () => {
 					allow: [
 						process.cwd(),
 						dirname(require.resolve('jazz-tools')),
-						...(wasm ? [dirname(wasm)] : [])
+						dirname(assets.wasmEntry),
+						dirname(assets.wasmPlainEntry)
 					]
 				}
 			}

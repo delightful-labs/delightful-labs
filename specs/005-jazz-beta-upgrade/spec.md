@@ -2,7 +2,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Beta.7 is implemented on monorepo main. Hosted Foundation and Clipper qualification passed at audit baseline `090bcef0`; Finance final-head PR qualification passed at `15011957`. Current results are in the final section; beta.1 results remain historical. Source merge does not close the separate production/hosted-data recovery gates below.
+**Status**: Beta.9 is implemented and locally qualified on `feat/sharing-jazz-beta9` across Local First, Finance and Clipper web/extension. Beta.7 is the previously qualified merged baseline. Hosted Foundation and Clipper qualification passed at audit baseline `090bcef0`; Finance final-head PR qualification passed at `15011957`. Current results are in the final section; beta.1 results remain historical. Source merge does not close the separate production/hosted-data recovery gates below.
 
 **Input**: Upgrade the Delightful Labs monorepo to Jazz beta, using Jazz as
 intended. Behavior changes are acceptable. Earlier implementation choices and
@@ -12,9 +12,10 @@ because we already implemented them.
 ## Sharing follow-up candidate (2026-12-11)
 
 The account-sharing investigation verified the live npm `latest` tag and published
-beta.7/beta.9 declarations: beta.9 is latest, published December 9. It is the next
-qualification candidate, not an implemented upgrade or a replacement for the
-beta.7 evidence recorded here. See [current findings](../../apps/finance/specs/006-multiple-workspaces/research.md#latest-published-jazz-follow-up).
+beta.7/beta.9 declarations: beta.9 is latest, published December 9. It was selected
+as the next qualification candidate. The implementation and local
+qualification are now complete in the final sections below; beta.7 evidence remains
+historical and is not substituted for fresh beta.9 results. See [current findings](../../apps/finance/specs/006-multiple-workspaces/research.md#latest-published-jazz-follow-up).
 
 Before relying on beta.9 for sharing, review the existing beta.7 patch against
 supported upstream worker/extension APIs and qualify retained identity/data,
@@ -23,15 +24,18 @@ serializable concurrency. Beta.8/9 improve E2EE member-key delivery, multi-tab
 writes and handovers; native membership/rotation already existed in beta.7.
 Use native policies, transactions and optional encryption rather than adding
 compensating infrastructure from old alpha assumptions. Encrypted finance scope
-remains undecided and provider-secret requirements remain unchanged. No install,
-patch change, production cutover or history truncation is performed by this spec.
+remains undecided and provider-secret requirements remain unchanged. The design
+amendment alone did not perform an install or patch change. The subsequent local
+implementation is recorded below; no production cutover or history truncation
+was performed.
 
 ## Outcome and scope
 
 Finance, Clipper web and extension, and Local First adopt a coherent Jazz beta
 release through supported APIs and native lifecycle behavior. The current
-target is `2.0.0-beta.7`, from the qualified `2.0.0-beta.1` baseline. The
-source/package delta review and current results are recorded below.
+merged baseline is `2.0.0-beta.7`, from the qualified `2.0.0-beta.1` baseline.
+The current locally qualified SDK baseline is `2.0.0-beta.9`; the implementation
+and evidence boundary are recorded in the final section below.
 
 The feature favors removing custom SDK behavior and unnecessary integration code.
 It preserves concrete product outcomes: existing identity and data, private
@@ -747,3 +751,158 @@ checks and six guidance contexts pass. Production build and final formatting pas
 This batch removes 374 application and 174 test lines. The native migration,
 snapshot and generated artifacts add 3,064 lines; the owner explicitly accepted
 that cost to remove the table. Future database/schema reset is not performed here.
+
+## Beta.9 implementation — December 12
+
+The user merged the sharing specifications and directed implementation. This
+first slice starts at merged `main` `7b8151e8` on `feat/sharing-jazz-beta9` in an
+isolated checkout. It prepares the coordinated SDK upgrade before new sharing
+workflows. It does not enable sharing, select role bundles, change Finance/Clipper
+policies or schemas, add encryption, deploy, or open/reset user data.
+
+### Implementation and native boundary review
+
+- Pin `jazz-tools` to beta.9 in Local First's development/peer manifests, Finance,
+  Clipper web and extension, and Clipper web's direct `jazz-napi` to beta.9. The
+  lock keeps their WASM/native artifacts matched. No unrelated package version
+  upgrade is included; existing unrelated lock records are preserved.
+- Rebase the existing patch against the published beta.9 tarball. Its eleven
+  readable module/declaration changes apply without added responsibilities;
+  rebuild the twelfth file, the browser broker, from beta.9 modules. Keep the
+  Window-owned SharedWorker/generation bridge, worker runtime detection,
+  extension-origin normalization, joining-proof refresh and local-flush retry.
+  Published beta.9 still lacks their existing dedicated-worker/extension boundary;
+  this is not a new wrapper, new patch responsibility or authorization change.
+- Update `scripts/jazz/verify-beta-broker.mjs` to pin upstream source
+  `7c98522e8f82cb0280a22af5d98ac02396284612`. Beta.9 carries full and plain
+  WASM builds. Follow its upstream build helper: instantiate each glue with its
+  own binary and verify paired imports in the minified combined broker. Retain
+  byte-for-byte comparison across all four consumers, working-directory-independent
+  output and refusal to overwrite an existing optional output file.
+- Current app runtime overrides intentionally name their native WASM/worker assets;
+  beta.9 selects the full build for those supported overrides. Do not claim the
+  smaller plain build's download benefit for these apps or set an internal variant
+  flag to force it. No Finance/Clipper asset structure is forked for this upgrade.
+- Application/native session and transaction lifetime ownership is unchanged.
+  This slice introduces no new business statechart or hidden workflow. The shared
+  SDK and verifier serve both apps; app feature code is not copied or rewritten.
+
+### Prepared-slice evidence
+
+- Published patch applies to pristine beta.9 with whitespace errors refused.
+- Frozen isolated install succeeds. All consumers resolve the same SDK identity
+  with their injected Local First peer; monorepo link discovery passes.
+- Shared UI/Local First packages and EPUB build succeed. Local First, Finance,
+  Clipper web and extension type/service-worker checks pass with no errors/warnings.
+- The broker build verifier passes full/plain native WASM instantiation, paired
+  minified ABI, working-directory-independent output and exact installed bytes in
+  Local First, Finance, Clipper web and extension. These are build/artifact checks,
+  not application behavior or persistence qualification.
+- The first sandboxed localization generation could not fetch existing inlang
+  plugins and produced incomplete generated declarations. Network-enabled generation
+  resolved it; no catalog, source localization or schema change was needed.
+
+Finance, Clipper web and the packaged extension production bundles all build
+successfully, including app workers and web service workers. Finance uses its
+preview build configuration; the web adapter emits local artifacts only. No hosted
+deployment was performed. No unit, application-native or browser behavior tests
+are claimed by the evidence above.
+Under the shared implementation-review gate, review this concrete slice before
+running the following dependent qualification.
+
+### Next qualification after implementation review
+
+1. Existing Local First native session/authorization, invitation adapter/owner,
+   transaction, workspace/resource and persisted account-store suites; packed exports.
+2. Existing Finance native financial/permission/workspace and worker-binding suites,
+   then the application-worker/browser authorization and retained offline cases.
+3. Existing Clipper web/extension worker admission, proof expiry, late-port/resource
+   disposal and handover suites, then production offline/extension cases. Preserve
+   no-signup web startup, confirmed extension connection and private record denial.
+4. Retained-store/identity rehearsal in disposable copies, full offline process
+   restart with local edits and reconciliation, and multi-tab native writes. Hosted
+   Vercel handover and production-data checks remain separate release qualification.
+
+Do not weaken assertions or infer native acceptance from static checks. After this
+baseline qualifies, continue the reviewed action/scope matrix and common authority
+mapping under the Finance/Clipper shared-structure gate. Exact role bundles,
+invitation delivery/recipient verification and E2EE remain unresolved product choices.
+
+### Beta.9 native/browser qualification — December 12
+
+The user authorized continuing implementation and tests until the latest Jazz
+release works. A live npm registry recheck still selects beta.9. Qualification
+uses this checkout's independent dependencies, disposable authorities/profiles and
+synthetic retained snapshots; it does not access user stores or hosted production.
+
+Two integration changes were required after the initial review:
+
+- Vite development prebundling could not resolve the new `jazz-wasm/plain`
+  transitive import. Extend Local First's existing worker asset resolver and
+  export one `jazzWorkerAliases` function. Finance, Clipper web and extension all
+  consume that same implementation instead of maintaining separate alias arrays.
+  The existing browser-worker admission tests reproduce the failure and pass
+  with the shared binding. No additional Jazz patch responsibility is introduced.
+- The native broker now carries full and plain WASM. Extend Clipper's existing
+  immutable cache version-query policy to the plain filename and verify it in
+  the policy test. Offline and extension artifact tests require exactly both
+  native variants and matching cached/requested assets; the previous one-binary
+  invariant is obsolete. Keep full offline restart, authority loss, data recovery,
+  permission and extension-manifest/CSP assertions intact.
+
+Refresh the isolated upgrade runner to beta.9, including its retained reader.
+The Clipper fixture must pack its existing EPUB dependency and target the approved
+current scalar/JSON reading-position schema on the previous beta.7. Its frozen
+alpha observation-set assumptions predate the November 30 owner decision allowing
+Clipper's reset without conversion; do not reintroduce that retired code into the
+app merely to satisfy an old fixture. Verify beta.7 records and identity survive
+candidate opening, backward reading progress remains 20% rather than 80%, and the
+current position persists through native reopen. Finance retains the independently
+frozen historical alpha.60 producer and full financial/backup compatibility checks.
+Use native generated runtime bindings, generated permissions and public schema
+compile output; remove the old Clipper seeder's private catalogue API.
+
+| Boundary | Result |
+| --- | --- |
+| Local First unit/model/native policies | 1,378 tests pass. |
+| Packed public consumers | Public types, workers, scope/receipt cleanup and 12 archive checks pass. |
+| Native IndexedDB store | 60 cross-browser cases pass. |
+| Native backup/browser export | 20 cases pass. |
+| Finance unit/native | 1,929 cases pass. |
+| Finance historical schema/backup/restore | 200 cases pass. |
+| Finance worker bindings | All 69 cases pass again after final shared alias adoption. |
+| Finance application worker | 84 cross-browser cases pass, including independent restored identities and retained offline process restarts. |
+| Finance permission browser | 51 cases pass; current policies are preserved, not claimed to implement future sharing. |
+| Finance production PWA | 19 cases pass, including cold detail/transfer reads, public-only caches, two-tab update behavior and native worker bundles. |
+| Clipper unit/native/components | 996 unit/native plus 40 component cases pass. |
+| Clipper beta.7→beta.9 schema/position | All 68 cases pass again after final fixture/producer metadata changes. |
+| Clipper browser workers | 31 cases pass, including fresh/expired/forged/foreign-audience/identity proof, access replacement, late resource cleanup and visible retry. |
+| Clipper native handover | 6 cases pass across Chromium, Firefox and WebKit. |
+| Clipper production offline | 12 cases pass in the campaign; the remaining cold-restart case passes after its obsolete one-WASM cache assertion is corrected. All 13 cases therefore pass with unchanged runtime builds. |
+| Clipper packaged extension | 11 behavior cases pass; the remaining package assertion passes after requiring exact full/plain variants. All 12 cases pass with unchanged runtime builds. |
+| Clipper web campaign | All 77 cases pass across 12 separately owned authority scopes, including account/annotation/book/discovery/reader and partial/offline/unanswered startup/access-loss cases. |
+| Synthetic retained Finance comparison | Candidate matches alpha.67 reader across all 28 current tables, audit values and identity on a newly copied synthetic fixture. Nonempty financial records match; the fixture has no file rows, so this comparison alone claims no attachment-byte coverage. Every source snapshot file remains byte-identical. Separate backup/export suites cover file content. |
+| Repository tooling | All 24 cases pass; six-context guidance, links, broker ABI/reproducibility and changed-file whitespace checks pass. |
+
+The initial failing test outputs remain local investigation evidence; no assertions
+for access denial, financial values, offline recovery or native cleanup were weakened.
+The artifact count changes follow the actual native package's two WASM variants.
+No live deployment, hosted Vercel session handover, E2EE feature rollout or account
+sharing implementation is claimed by this upgrade qualification.
+
+### Hosted CI follow-up (December 12)
+
+The first PR run stopped Local First at formatting in three changed Markdown
+records and failed 50 Finance restore browser cases because the isolated Vite
+server allowed only the full WASM directory. Beta.9 selects its plain build for
+that unconfigured browser fixture. Allow both SDK-owned directories and use the
+shared alias helper in the restore, backup and handover fixtures too. The complete
+Finance restore experiment now passes locally: 107 cases, including all three
+browser engines and retained recovery across process restarts. Local First's full
+format and lint checks pass.
+
+The hosted Clipper web run also failed four book-reader cases (one transient
+position observation and three pending note receipts). All six book-reader cases
+pass locally with CI settings, both with a warm optimizer and a newly created
+optimizer cache. Hosted verification remains required; those local runs do not
+establish a fix for the hosted reader failures.

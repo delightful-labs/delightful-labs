@@ -53,12 +53,12 @@ export async function checkSchema(directory, source, proof, versions, scope, sdk
 	const baseline = join(directory, 'baseline')
 	const app = join(directory, 'app')
 	for (const [path, sdk] of [
-		[legacy, '2.0.0-alpha.60'],
+		[legacy, clipper ? '2.0.0-beta.7' : '2.0.0-alpha.60'],
 		[baseline, '2.0.0-alpha.67'],
 		[app, 'file:../candidate-sdk.tgz']
 	]) {
 		mkdirSync(path)
-		if (path === legacy) copyHistoricalSource(source, path)
+		if (path === legacy && !clipper) copyHistoricalSource(source, path)
 		else cpSync(join(source, 'src'), join(path, 'src'), { recursive: true })
 		json(join(path, 'package.json'), {
 			name: `${scope}-schema-upgrade-proof`,
@@ -69,14 +69,15 @@ export async function checkSchema(directory, source, proof, versions, scope, sdk
 			dependencies: {
 				...versions,
 				'jazz-tools': sdk,
-				'delightful-local-first': 'file:../local-first.tgz'
+				'delightful-local-first': 'file:../local-first.tgz',
+				...(clipper ? { 'delightful-epub': 'file:../epub.tgz' } : {})
 			}
 		})
 		writeFileSync(join(path, '.npmrc'), 'auto-install-peers=false\n')
 		run(['install', '--ignore-scripts'], path)
 	}
-	// Native alpha.60 validation builds the approved migration index before bundling its schema.
-	if (clipper) run(['exec', 'jazz-tools', 'validate', '--schema-dir', schemaPath], legacy)
+	// Clipper uses the approved current schema on beta.7; Finance keeps its frozen alpha.60 producer.
+	if (clipper) run(['exec', 'jazz-tools', 'generate', '--schema-dir', schemaPath], legacy)
 	cpSync(join(proof, `${prefix}schema-seed.mjs`), join(legacy, 'schema-seed.mjs'))
 	run(['exec', 'node', 'schema-seed.mjs', app], legacy)
 	if (!clipper) {
@@ -136,7 +137,9 @@ export async function checkSchema(directory, source, proof, versions, scope, sdk
 		JSON.parse(readFileSync(join(baseline, schemaPath, 'jazz.permissions.json'), 'utf8')).tables
 	)
 	json(join(directory, 'schema-identity.json'), {
-		alpha60: retained.schemaHash,
+		...(clipper
+			? { producerVersion: retained.sdk, producerSchemaHash: retained.schemaHash }
+			: { alpha60: retained.schemaHash }),
 		'2.0.0-alpha.67': before.schema,
 		[sdkVersion]: after.schema
 	})

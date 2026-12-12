@@ -44,9 +44,11 @@ that current storage policies satisfy the target sharing rules.
 - Keep FR-033/D25: authority loss permanently invalidates affected pending offers.
   Checking only current authority at acceptance is insufficient after authority
   was lost and restored. Already accepted access stays independent of the inviter.
-- Jazz beta.9 is the candidate for qualification; beta.7 remains the repository's
-  pinned runtime until an actual upgrade. Check the existing worker/extension
-  patch and preserved data before claiming the candidate is qualified.
+- Jazz beta.9 is the coordinated SDK baseline, locally qualified across Finance,
+  Local First, Clipper web and extension. The [upgrade record](../../../../specs/005-jazz-beta-upgrade/spec.md#beta9-nativebrowser-qualification--december-12)
+  owns the evidence and hosted release boundary. SDK qualification does not prove
+  future invitation/privacy/ownership workflows; those still require their own
+  shared implementation and native acceptance evidence.
 - End-to-end encryption of shared finance records is undecided. If selected, use
   native Jazz encrypted spaces, membership, delivery and rotation with boundaries
   that preserve account privacy. Do not make an E2EE rollout or custom key system
@@ -329,4 +331,5 @@ dynamic roles or delegated collaboration in the first sharing release. D11/D13,
 accepted multiple ownership, last-owner protection, explicit acceptance,
 D25 permanent pending-offer invalidation and D26 independent accepted access remain
 in force. The proposed relaxation of permanent invalidation was not adopted.
-Jazz beta.9 is a qualification candidate, not an installed or qualified upgrade.
+This design amendment alone did not upgrade Jazz; the subsequent beta.9
+implementation and local qualification are recorded in the SDK upgrade feature.

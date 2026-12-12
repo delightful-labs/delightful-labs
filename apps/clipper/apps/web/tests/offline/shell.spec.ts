@@ -217,12 +217,18 @@ test('production shell survives abrupt application worker termination and a full
 		const preparedMs = Math.round(performance.now() - started)
 		await expectLibrarySynced(page)
 		const wasmRequests = ui.requests.filter((request) => request.path.endsWith('.wasm'))
-		expect(wasmRequests).toHaveLength(1)
+		expect(wasmRequests.map((request) => request.path)).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/jazz_wasm_bg[.][^/]+[.]wasm$/),
+				expect.stringMatching(/jazz_wasm_plain_bg[.][^/]+[.]wasm$/)
+			])
+		)
+		expect(wasmRequests).toHaveLength(2)
 		console.info(
 			JSON.stringify({
 				coldShellPreparedMs: preparedMs,
 				wasmNetworkRequests: wasmRequests.length,
-				wasmBytes: wasmRequests[0]?.bytes
+				wasmBytes: wasmRequests.reduce((total, request) => total + request.bytes, 0)
 			})
 		)
 		const phrase = await readRecoveryPhrase(page)
@@ -265,7 +271,9 @@ test('production shell survives abrupt application worker termination and a full
 				'/web-app-manifest-512x512.png'
 			].sort()
 		)
-		expect(cachePaths.filter((path) => path.endsWith('.wasm'))).toHaveLength(1)
+		expect(cachePaths.filter((path) => path.endsWith('.wasm')).sort()).toEqual(
+			wasmRequests.map((request) => request.path).sort()
+		)
 
 		const readerPath = await page
 			.getByRole('link', { name: 'Completely offline article', exact: true })
@@ -678,10 +686,17 @@ test('failed update installation discards its partial cache and keeps the old bu
 	}
 })
 
-test('production outputs contain only one WASM binary per build', async () => {
+test('production outputs contain exactly the native full and plain WASM binaries per build', async () => {
 	for (const root of [buildA, buildB]) {
 		const names = await readdir(root, { recursive: true })
-		expect(names.filter((name) => name.endsWith('.wasm'))).toHaveLength(1)
+		const binaries = names.filter((name) => name.endsWith('.wasm'))
+		expect(binaries).toHaveLength(2)
+		expect(binaries).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/jazz_wasm_bg[.][^/]+[.]wasm$/),
+				expect.stringMatching(/jazz_wasm_plain_bg[.][^/]+[.]wasm$/)
+			])
+		)
 	}
 })
 

@@ -14,6 +14,7 @@ const policy = shellPolicy(
 	[
 		'/_app/immutable/app.hash.js',
 		'/_app/immutable/assets/jazz_wasm_bg.hash.wasm',
+		'/_app/immutable/assets/jazz_wasm_plain_bg.hash.wasm',
 		'/_app/immutable/assets/jazz-broker-worker.hash.js'
 	],
 	['/icon.svg']
@@ -44,7 +45,11 @@ it('caches only the public shell and listed build assets', () => {
 	).toBeUndefined()
 })
 it('normalizes only exact Jazz runtime version queries into the one immutable cache entry', () => {
-	for (const path of ['jazz_wasm_bg.hash.wasm', 'jazz-broker-worker.hash.js']) {
+	for (const path of [
+		'jazz_wasm_bg.hash.wasm',
+		'jazz_wasm_plain_bg.hash.wasm',
+		'jazz-broker-worker.hash.js'
+	]) {
 		const key = 'https://clipper.example/_app/immutable/assets/' + path
 		expect(
 			shellKey(policy, new Request(key + '?jazz-runtime-version=' + JAZZ_RUNTIME_VERSION))

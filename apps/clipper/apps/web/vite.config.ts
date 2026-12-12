@@ -5,12 +5,10 @@ import { sveltekit } from '@sveltejs/kit/vite'
 import { defineConfig } from 'vite'
 import {
 	jazzWorkerOptions,
-	resolveJazzWorkerAssets
+	jazzWorkerAliases
 } from 'delightful-local-first/backend/jazz/worker-build'
 import { jazzDev } from './tooling/jazz-dev.js'
 import svg from '@poppanator/sveltekit-svg'
-
-const assets = resolveJazzWorkerAssets(import.meta.url)
 
 export default defineConfig(({ command, mode }) => {
 	const development =
@@ -72,13 +70,7 @@ export default defineConfig(({ command, mode }) => {
 			// Bundle MicroLighter's lazy grammar imports into offline shell assets.
 			dynamicImportVarsOptions: { exclude: [/node_modules\/(?!.*microlighter)/] }
 		},
-		resolve: {
-			alias: [
-				{ find: /^#jazz-broker-worker/, replacement: assets.brokerEntry },
-				{ find: /^jazz-wasm$/, replacement: assets.wasmEntry },
-				{ find: /^#jazz-wasm-binary/, replacement: assets.wasmBinary }
-			]
-		},
+		resolve: { alias: jazzWorkerAliases(import.meta.url) },
 		plugins: [
 			offlineAssets(),
 			jazzDev(command === 'serve' && (development || process.env.CLIPPER_TEST === 'true')),

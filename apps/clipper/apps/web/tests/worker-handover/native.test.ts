@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { expect as browserExpect, chromium, firefox, webkit, type Page } from '@playwright/test'
 import {
 	jazzWorkerOptions,
-	resolveJazzWorkerAssets
+	jazzWorkerAliases
 } from 'delightful-local-first/backend/jazz/worker-build'
 import type {} from './client.js'
 
@@ -23,20 +23,13 @@ let server: ReturnType<typeof createServer> | undefined
 beforeAll(async () => {
 	await mkdir('.svelte-kit', { recursive: true })
 	directory = await mkdtemp(resolve('.svelte-kit/clipper-handover-'))
-	const sdkAssets = resolveJazzWorkerAssets(import.meta.url)
 	let futureBindings: string | undefined
 	let usedFutureBindings = false
 	const config = {
 		configFile: false,
 		logLevel: 'silent',
 		plugins: [svelte({ configFile: false })],
-		resolve: {
-			alias: [
-				{ find: /^#jazz-broker-worker/, replacement: sdkAssets.brokerEntry },
-				{ find: /^jazz-wasm$/, replacement: sdkAssets.wasmEntry },
-				{ find: /^#jazz-wasm-binary/, replacement: sdkAssets.wasmBinary }
-			]
-		},
+		resolve: { alias: jazzWorkerAliases(import.meta.url) },
 		worker: {
 			...jazzWorkerOptions(),
 			plugins: () => [
