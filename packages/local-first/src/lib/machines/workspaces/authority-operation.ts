@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import { createAsyncLogic, matchesState, setup, types } from 'xstate'
 import { createDomainTransaction } from './domain-transaction.js'
 import type {
@@ -31,10 +32,6 @@ export function authoritySettlement(result: {
 	return 'unknown'
 }
 type Refusal = 'invalidRequest' | 'unauthenticated' | 'unavailable' | 'cancelled' | 'closed'
-function required<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error('Missing authority operation resource')
-	return value
-}
 
 /** One admission/preparation/transaction composition for authority operations.
  * Domain children choose read results, refusals or staged writes. The existing

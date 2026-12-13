@@ -9,3 +9,15 @@ export type WorkspacePersistenceResult =
 			outcome: 'cancelled' | 'closed'
 			settlement: 'notStarted' | 'locallyPersisted' | 'unresolved'
 	  }
+
+/** A read observation is not a successful workspace creation. */
+export function uncreatedWorkspaceResult(): Extract<
+	WorkspacePersistenceResult,
+	{ outcome: 'failed' }
+> {
+	return {
+		outcome: 'failed',
+		settlement: 'notStarted',
+		error: new Error('Workspace creation completed without creating a workspace')
+	}
+}

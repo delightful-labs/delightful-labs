@@ -1,3 +1,5 @@
+import { reportTransactionPreparation, transactionStageInput } from './domain-transaction.js'
+import { requiredNonNull as required } from '../../required.js'
 import { createAsyncLogic, matchesState, setup, types } from 'xstate'
 import type {
 	TransactionDomainInput,
@@ -13,7 +15,8 @@ import type {
 	InvitationAuthorityRecords,
 	InvitationAuthorityAssessment,
 	InvitationAuthorityPlan,
-	InvitationAuthorityResult
+	InvitationAuthorityResult,
+	InvitationAuthorityStatus
 } from '../../contracts/workspace-invitation-authority.js'
 import type { AuthorityOperationDraft } from './authority-operation.js'
 
@@ -28,10 +31,6 @@ export type InvitationReceipt<Role> = Extract<
 export function invitationPurpose(request: InvitationOperationRequest) {
 	if ('kind' in request) return request.kind
 	return 'redeem'
-}
-function required<T>(value: T | null | undefined): T {
-	if (value === null || value === undefined) throw new Error('Missing invitation fact')
-	return value
 }
 function matchesSubject(
 	record: { workspaceId: string; accountId: string },
@@ -84,16 +83,23 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 	const purpose = (context: Context) => invitationPurpose(context.input.attempt.draft.request)
 	const interrupted = (value: import('xstate').StateValue) =>
 		!matchesState({ running: { control: 'active' } }, value)
-	const decision = (context: Context, value: InvitationDecision) => ({
-		facts: {
-			...context.facts,
-			receipt: {
-				...identity(context),
-				outcome: 'completed',
-				settlement: { kind: 'confirmed', decision: value }
-			} satisfies Receipt
-		}
+	const observed = (context: Context, receipt: Receipt) => ({
+		facts: { ...context.facts, receipt }
 	})
+	const decision = (context: Context, value: InvitationDecision) =>
+		observed(context, {
+			...identity(context),
+			outcome: 'completed',
+			settlement: { kind: 'confirmed', decision: value }
+		})
+	const reconciled = (context: Context, status: InvitationAuthorityStatus) =>
+		observed(context, {
+			...identity(context),
+			outcome: 'reconciled',
+			status,
+			settlement: { kind: 'notStarted' }
+		})
+
 	function plan(context: Context, membershipId: string): InvitationAuthorityPlan<Role, Policy> {
 		return {
 			...identity(context),
@@ -203,17 +209,7 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 									if (purpose(context) === 'status')
 										return {
 											target: 'observed',
-											context: {
-												facts: {
-													...context.facts,
-													receipt: {
-														...identity(context),
-														outcome: 'reconciled',
-														status: { outcome: 'unresolved' },
-														settlement: { kind: 'notStarted' }
-													}
-												}
-											}
+											context: reconciled(context, { outcome: 'unresolved' })
 										}
 									return { target: 'observed', context: decision(context, { outcome: 'invalid' }) }
 								}
@@ -260,17 +256,7 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 									if (!evidence)
 										return {
 											target: 'observed',
-											context: {
-												facts: {
-													...context.facts,
-													receipt: {
-														...identity(context),
-														outcome: 'reconciled',
-														status: { outcome: 'unresolved' },
-														settlement: { kind: 'notStarted' }
-													}
-												}
-											}
+											context: reconciled(context, { outcome: 'unresolved' })
 										}
 									if (
 										!evidence.workspaceId.trim() ||
@@ -340,23 +326,16 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 										records(context).membership?.id === evidence.membershipId
 									return {
 										target: 'observed',
-										context: {
-											facts: {
-												...context.facts,
-												receipt: {
-													...identity(context),
-													outcome: 'reconciled',
-													status: accepted
-														? {
-																outcome: 'accepted',
-																workspaceId: evidence.workspaceId,
-																membershipId: evidence.membershipId
-															}
-														: { outcome: 'accessEnded' },
-													settlement: { kind: 'notStarted' }
-												}
-											}
-										}
+										context: reconciled(
+											context,
+											accepted
+												? {
+														outcome: 'accepted',
+														workspaceId: evidence.workspaceId,
+														membershipId: evidence.membershipId
+													}
+												: { outcome: 'accessEnded' }
+										)
 									}
 								}
 							},
@@ -506,9 +485,9 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 							observed: {
 								entry: ({ context }, enq) => {
 									enq(() =>
-										context.input.owner.send({
-											type: 'PREPARED',
-											assessment: { outcome: 'observed', receipt: required(context.facts.receipt) }
+										reportTransactionPreparation(context.input.owner, {
+											outcome: 'observed',
+											receipt: required(context.facts.receipt)
 										})
 									)
 								}
@@ -516,9 +495,9 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 							interrupted: {
 								entry: ({ context }, enq) => {
 									enq(() =>
-										context.input.owner.send({
-											type: 'PREPARED',
-											assessment: { outcome: 'blocked', reason: 'interrupted' }
+										reportTransactionPreparation(context.input.owner, {
+											outcome: 'blocked',
+											reason: 'interrupted'
 										})
 									)
 								}
@@ -526,10 +505,7 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 							prepared: {
 								entry: ({ context }, enq) => {
 									enq(() =>
-										context.input.owner.send({
-											type: 'PREPARED',
-											assessment: { outcome: 'eligible' }
-										})
+										reportTransactionPreparation(context.input.owner, { outcome: 'eligible' })
 									)
 								},
 								on: {
@@ -542,11 +518,7 @@ export function createInvitationDomain<Credentials, Transaction, Write, Role, Po
 							staging: {
 								invoke: {
 									src: 'stage',
-									input: ({ context }) => ({
-										resource: context.input.resource,
-										call: context.input.call,
-										plan: required(context.facts.plan)
-									}),
+									input: ({ context }) => transactionStageInput(context.input, context.facts.plan),
 									onDone: ({ context, event }) => ({
 										target: '#invitation-domain.done',
 										context: {

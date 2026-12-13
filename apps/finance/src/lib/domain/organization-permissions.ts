@@ -87,6 +87,17 @@ export function canEditCategoriesAndTags(
 	)
 }
 
+export function canWriteAccounts(
+	membership: Parameters<typeof canWriteAccount>[0],
+	organizationId: Parameters<typeof canWriteAccount>[1],
+	accountIds: readonly string[],
+	grants: Parameters<typeof canWriteAccount>[3]
+) {
+	return accountIds.every((accountId) =>
+		canWriteAccount(membership, organizationId, accountId, grants)
+	)
+}
+
 export function canEditCatalog(
 	membership: OrganizationMember | null | undefined,
 	organizationId: string | null,

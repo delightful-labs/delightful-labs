@@ -1,3 +1,5 @@
+import { createPublicationInput, publicationInputTransition } from './input.js'
+import { publicationAdmission } from './http.js'
 import { z } from 'zod'
 import { ReadTier } from 'jazz-tools'
 import { app } from '../../backend/jazz/jazz.generated.js'
@@ -24,13 +26,7 @@ import { toFirstPublicationWrite } from './first-write.js'
 import { pdsRead } from './pds-read.js'
 import type { PdsReadSession } from './pds-read.js'
 import { matchesIssuedContent } from './compare.js'
-import {
-	isJsonRequest,
-	isPublicationPost,
-	publicationFailure,
-	publicationHeaders,
-	readPublicationInput
-} from './http.js'
+import { publicationFailure, publicationHeaders } from './http.js'
 
 type Selection = z.infer<typeof publicationBaseSchema>
 type Input = { request: Request; origin: string }
@@ -40,7 +36,6 @@ type Removing = Extract<Publication, { state: 'unpublishing' }>
 type Mode = 'publish' | 'unpublish' | 'cleanup'
 type Issued = Extract<Publication, { state: 'issued' }>
 type Context = Input & {
-	inputController: AbortController
 	selection: Selection | undefined
 	access: PublicationAccess | undefined
 	publication: Publication | undefined
@@ -86,21 +81,7 @@ export function createPublicationPublish(
 	sourceGateway = highlightSourceGateway
 ) {
 	const actors = {
-		input: createAsyncLogic({
-			run: ({
-				input,
-				signal
-			}: {
-				input: { request: Request; signal: AbortSignal }
-				signal: AbortSignal
-			}) =>
-				readPublicationInput(
-					input.request,
-					AbortSignal.any([input.request.signal, input.signal, signal]),
-					publicationBaseSchema,
-					4096
-				)
-		}),
+		input: createPublicationInput(publicationBaseSchema, 4096),
 		access: createPublicationAccess(auth, backend),
 		current: createAsyncLogic({
 			run: ({ input }: { input: Input & Selected }) =>
@@ -238,7 +219,7 @@ export function createPublicationPublish(
 		actors,
 		states: {
 			admitting: {},
-			readingInput: { states: { waiting: {}, cancelling: {}, disconnecting: {} } },
+			readingInput: {},
 			readingAccess: { schemas: { context: types<{ selection: Selection }>() } },
 			readingCurrent: { schemas: { context: types<Selected>() } },
 			checkingDeletion: { schemas: { context: types<Selected & { publication: Publication }>() } },
@@ -308,7 +289,6 @@ export function createPublicationPublish(
 		initial: 'admitting',
 		context: ({ input }) => ({
 			...input,
-			inputController: new AbortController(),
 			selection: undefined,
 			access: undefined,
 			publication: undefined,
@@ -327,51 +307,19 @@ export function createPublicationPublish(
 		states: {
 			admitting: {
 				type: 'choice',
-				choice: ({ context }) =>
-					context.request.signal.aborted
-						? { target: 'disconnected' }
-						: !isPublicationPost(context.request, context.origin)
-							? { target: 'forbidden' }
-							: !isJsonRequest(context.request)
-								? { target: 'invalid' }
-								: { target: 'readingInput' }
+				choice: ({ context }) => ({ target: publicationAdmission(context.request, context.origin) })
 			},
 			readingInput: {
-				initial: 'waiting',
-				states: {
-					waiting: {},
-					cancelling: { on: { REQUEST_DEADLINE: {} } },
-					disconnecting: { on: { REQUEST_DEADLINE: {}, DISCONNECT: {} } }
-				},
 				on: {
-					REQUEST_DEADLINE: ({ context }, enq) => {
-						enq(() => context.inputController.abort())
-						return { target: '.cancelling' }
-					},
-					DISCONNECT: ({ context }, enq) => {
-						enq(() => context.inputController.abort())
-						return { target: '.disconnecting' }
-					}
+					REQUEST_DEADLINE: (_, enq) => enq.sendTo('input', { type: 'REQUEST_DEADLINE' }),
+					DISCONNECT: (_, enq) => enq.sendTo('input', { type: 'DISCONNECT' })
 				},
 				invoke: {
 					id: 'input',
 					src: 'input',
-					input: ({ context }) => ({
-						request: context.request,
-						signal: context.inputController.signal
-					}),
-					onDone: ({ event, value }) => {
-						if (matchesState({ readingInput: 'disconnecting' }, value))
-							return { target: 'disconnected' }
-						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
-						return { target: 'readingAccess', context: { selection: event.output } }
-					},
-					onError: ({ value }) => {
-						if (matchesState({ readingInput: 'disconnecting' }, value))
-							return { target: 'disconnected' }
-						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
-						return { target: 'invalid' }
-					}
+					input: ({ context }) => ({ request: context.request }),
+					onDone: ({ event }) => publicationInputTransition(event.output),
+					onError: { target: 'failed' }
 				}
 			},
 			readingAccess: {

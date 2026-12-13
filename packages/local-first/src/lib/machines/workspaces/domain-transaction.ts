@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import type { EventPayload } from '../../contracts/machine-events.js'
 import { types, setup, matchesState } from 'xstate'
 
@@ -15,6 +16,25 @@ import type {
 	DomainTransactionOptions,
 	TransactionDomainSpawner
 } from '../../contracts/domain-transaction.js'
+import type {
+	TransactionPreparedPort,
+	TransactionAssessment
+} from '../../contracts/domain-transaction.js'
+
+/** One typed report protocol for all domain preparation outcomes. */
+export function reportTransactionPreparation<Receipt>(
+	owner: TransactionPreparedPort<Receipt>,
+	assessment: TransactionAssessment<Receipt>
+) {
+	owner.send({ type: 'PREPARED', assessment })
+}
+
+export function transactionStageInput<Resource, Plan>(
+	input: { resource: Resource; call: NativeTransactionCall },
+	plan: Plan | undefined
+) {
+	return { resource: input.resource, call: input.call, plan: required(plan) }
+}
 
 type Reply<T> = { resolve: (value: T) => void; reject: (error: unknown) => void }
 type ReadRequest<Resource, Receipt> = {
@@ -32,10 +52,6 @@ type Event<Resource, Receipt> =
 	| { type: 'CANCEL' | 'SHUTDOWN' }
 type TransactionPort<Resource, Receipt> = {
 	send: (event: ReadRequest<Resource, Receipt> | StageRequest<Receipt>) => void
-}
-function required<Value>(value: Value | undefined): Value {
-	if (value === undefined) throw new Error('Missing transaction domain resource')
-	return value
 }
 function requestRead<Resource, Receipt>(
 	owner: TransactionPort<Resource, Receipt>,

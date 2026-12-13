@@ -1,6 +1,11 @@
+import { readAccountAccess } from '../../data/accounts.js'
 import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { EXPENSE, INCOME } from '#lib/domain/transaction-kind.js'
-import { canDeleteAccount, canWriteAccount } from '#lib/domain/organization-permissions.js'
+import {
+	canDeleteAccount,
+	canWriteAccount,
+	canWriteAccounts
+} from '#lib/domain/organization-permissions.js'
 import { findInternalTransferCounterparts } from '#lib/domain/internal-transfer.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import {
@@ -146,8 +151,7 @@ const read = createAsyncLogic({
 			const [
 				expense,
 				income,
-				membership,
-				grants,
+				{ membership, grants },
 				expenseOutgoing,
 				expenseIncoming,
 				incomeOutgoing,
@@ -155,22 +159,7 @@ const read = createAsyncLogic({
 			] = await settledReads([
 				relatedRead(() => tx.one(app.transactions.where({ id: request.expenseTransactionId }))),
 				relatedRead(() => tx.one(app.transactions.where({ id: request.incomeTransactionId }))),
-				relatedRead(() =>
-					tx.one(
-						app.organizationMembers.where({
-							organizationId: request.organizationId,
-							userId: request.identityId
-						})
-					)
-				),
-				relatedRead(() =>
-					tx.all(
-						app.accountMemberships.where({
-							organizationId: request.organizationId,
-							userId: request.identityId
-						})
-					)
-				),
+				readAccountAccess(tx, request),
 				relatedRead(() =>
 					tx.all(
 						app.internalTransfers.where({ expenseTransactionId: request.expenseTransactionId })
@@ -214,8 +203,12 @@ function assess(records: Records, request: InternalTransferLinkInput): Assessmen
 	)
 		return { outcome: 'incompatible' }
 	if (
-		!canWriteAccount(membership, request.organizationId, expense.accountId, grants) ||
-		!canWriteAccount(membership, request.organizationId, income.accountId, grants)
+		!canWriteAccounts(
+			membership,
+			request.organizationId,
+			[expense.accountId, income.accountId],
+			grants
+		)
 	)
 		return { outcome: 'denied' }
 	const candidates = findInternalTransferCounterparts(expense, [income], new Set())
@@ -302,22 +295,11 @@ function eligibleUnlink(value: UnlinkAssessment | undefined): EligibleUnlink {
 
 const readUnlink = createAsyncLogic({
 	run: async ({ input }: { input: TransferEndpointRequest }): Promise<UnlinkRecords> => {
-		const [transfer, expense, income, membership, grants] = await Promise.all([
+		const [transfer, expense, income, { membership, grants }] = await settledReads([
 			input.db.one(app.internalTransfers.where({ id: input.transferId })),
 			input.db.one(app.transactions.where({ id: input.expenseTransactionId })),
 			input.db.one(app.transactions.where({ id: input.incomeTransactionId })),
-			input.db.one(
-				app.organizationMembers.where({
-					organizationId: input.organizationId,
-					userId: input.identityId
-				})
-			),
-			input.db.all(
-				app.accountMemberships.where({
-					organizationId: input.organizationId,
-					userId: input.identityId
-				})
-			)
+			readAccountAccess(input.db, input)
 		])
 		return {
 			transfer,
@@ -350,8 +332,12 @@ function assessUnlink(records: UnlinkRecords, request: TransferEndpointRequest):
 	)
 		return { outcome: 'incompatible' }
 	if (
-		!canWriteAccount(membership, request.organizationId, expense.accountId, grants) ||
-		!canWriteAccount(membership, request.organizationId, income.accountId, grants)
+		!canWriteAccounts(
+			membership,
+			request.organizationId,
+			[expense.accountId, income.accountId],
+			grants
+		)
 	)
 		return { outcome: 'denied' }
 	const linked =

@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
 import { readBoundedBody } from '../../http/body.js'
 import type { OwnedOperationSpawner } from '../../contracts/owned-operation.js'
@@ -22,10 +23,6 @@ export function authorityJson(body: unknown, status = 200) {
 			'Referrer-Policy': 'no-referrer'
 		}
 	})
-}
-function required<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error('Missing authority HTTP resource')
-	return value
 }
 
 /** Same HTTP lifecycle for every consumer; native transaction lifetime stays with its authority child. */

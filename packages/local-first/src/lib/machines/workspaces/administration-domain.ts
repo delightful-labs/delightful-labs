@@ -1,3 +1,5 @@
+import { required } from '../../required.js'
+import { reportTransactionPreparation, transactionStageInput } from './domain-transaction.js'
 import type { AuthorityOperationDraft } from './authority-operation.js'
 import { createAsyncLogic, setup, types } from 'xstate'
 import type {
@@ -15,11 +17,6 @@ export type AdministrationDraft<
 	Write,
 	Preparation = never
 > = AuthorityOperationDraft<Request, Transaction, Write, Preparation>
-
-function required<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error('Missing administration domain resource')
-	return value
-}
 
 /** One read, one policy-selected plan, and one selected write batch. Native
  * acquisition, cancellation/drain, commit and rollback stay in the existing owner. */
@@ -111,12 +108,8 @@ export function createAdministrationDomain<
 						draft.admission.accountId,
 						draft.preparation
 					)
-					if (assessment.outcome === 'observed') {
-						enq(() => context.input.owner.send({ type: 'PREPARED', assessment }))
-						return { target: 'awaitingRollback' }
-					}
-					if (assessment.outcome === 'blocked') {
-						enq(() => context.input.owner.send({ type: 'PREPARED', assessment }))
+					if (assessment.outcome !== 'eligible') {
+						enq(() => reportTransactionPreparation(context.input.owner, assessment))
 						return { target: 'awaitingRollback' }
 					}
 					return {
@@ -127,20 +120,14 @@ export function createAdministrationDomain<
 			},
 			prepared: {
 				entry: ({ context }, enq) => {
-					enq(() =>
-						context.input.owner.send({ type: 'PREPARED', assessment: { outcome: 'eligible' } })
-					)
+					enq(() => reportTransactionPreparation(context.input.owner, { outcome: 'eligible' }))
 				},
 				on: { STAGE: { target: 'staging' } }
 			},
 			staging: {
 				invoke: {
 					src: 'stage',
-					input: ({ context }) => ({
-						resource: context.input.resource,
-						call: context.input.call,
-						plan: required(context.facts.plan)
-					}),
+					input: ({ context }) => transactionStageInput(context.input, context.facts.plan),
 					onDone: ({ event }) => ({
 						target: 'done',
 						context: { facts: { records: undefined, plan: undefined, receipt: event.output } }

@@ -1,3 +1,4 @@
+import { required } from '../../domain/required.js'
 import { initialTransition, setup, types } from 'xstate'
 
 type Category = Readonly<{
@@ -44,10 +45,6 @@ type Context = {
 	categories: readonly Category[]
 	tags: readonly Tag[]
 	result: Result | undefined
-}
-function required<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error('Missing catalog policy fact')
-	return value
 }
 const inCatalog = (scope: string | null, facts: AccountCatalogFacts) =>
 	scope === facts.accountId || (facts.scope === null && scope === null)

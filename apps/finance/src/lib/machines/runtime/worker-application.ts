@@ -1,5 +1,8 @@
 import type { WorkerSharingCommand } from '../../contracts/worker-sharing.js'
-import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
+import {
+	sameWorkerCommandScope,
+	sameWorkerWorkspaceActivation
+} from '../../contracts/worker-scope.js'
 import type { WorkspaceLease } from 'delightful-local-first/workspace/contracts'
 import { createOrderedSignOutMachine } from 'delightful-local-first/session/sign-out/workflow'
 import {
@@ -419,12 +422,11 @@ function transactionContextForRoute(route: WorkspaceRoute | undefined) {
 	}
 }
 
-function sameCommandScope(context: Context, scope: WorkerCommandScope) {
-	return (
-		scope.sessionRevision === context.sessionRevision &&
-		scope.selection.revision === context.selection.revision &&
-		scope.selection.workspaceId === context.selection.workspaceId
-	)
+function commandForms(context: Context, scope: WorkerCommandScope) {
+	const forms = context.forms
+	if (!sameWorkerCommandScope(context, scope) || !forms || forms.binding !== context.ready?.binding)
+		return
+	return forms
 }
 
 /** Profiles belong to the native identity; workspace navigation does not retire it. */
@@ -446,7 +448,7 @@ function currentWorkspaceActivation(context: Context) {
 function sameFinancialCommandScope(context: Context, scope: WorkerCommandScope) {
 	const current = currentWorkspaceActivation(context)
 	return (
-		sameCommandScope(context, scope) &&
+		sameWorkerCommandScope(context, scope) &&
 		current !== undefined &&
 		sameWorkerWorkspaceActivation({ ...context.selection, activation: current }, scope.selection)
 	)
@@ -1113,27 +1115,17 @@ export function createFinanceWorkerMachine({
 						}
 					},
 					NAVIGATE_WORKSPACE: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.route ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, {
+						const forms = commandForms(context, event)
+						if (!forms || !context.route) return
+						enq.sendTo(forms.owner, {
 							type: 'SELECT_WORKSPACE',
 							workspaceId: event.workspaceId
 						})
 					},
 					RETRY_WORKSPACE_NAVIGATION: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.route ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, { type: 'RETRY_NAVIGATION' })
+						const forms = commandForms(context, event)
+						if (!forms || !context.route) return
+						enq.sendTo(forms.owner, { type: 'RETRY_NAVIGATION' })
 					},
 					OPEN_TRANSACTION: ({ context, event }, enq) => {
 						if (
@@ -1268,13 +1260,9 @@ export function createFinanceWorkerMachine({
 						}
 					},
 					SHARING: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, { type: 'SHARING', command: event.command })
+						const forms = commandForms(context, event)
+						if (!forms) return
+						enq.sendTo(forms.owner, { type: 'SHARING', command: event.command })
 					},
 					SET_ACCOUNT_DELETE_GRANT: ({ context, event }, enq) => {
 						if (
@@ -1337,13 +1325,9 @@ export function createFinanceWorkerMachine({
 						})
 					},
 					WORKSPACE_CREATION: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, { type: 'WORKSPACE_CREATION', command: event.command })
+						const forms = commandForms(context, event)
+						if (!forms) return
+						enq.sendTo(forms.owner, { type: 'WORKSPACE_CREATION', command: event.command })
 					},
 					PROFILE: ({ context, event }, enq) => {
 						if (
@@ -1404,7 +1388,7 @@ export function createFinanceWorkerMachine({
 					},
 					RETRY_INITIALIZATION: ({ context, event }, enq) => {
 						if (
-							!sameCommandScope(context, event) ||
+							!sameWorkerCommandScope(context, event) ||
 							!context.forms ||
 							!context.formsView?.canRetryInitialization
 						)
@@ -1626,7 +1610,7 @@ export function createFinanceWorkerMachine({
 							readFailed: {
 								on: {
 									RETRY_WORKSPACE_NAVIGATION: ({ context, event }) =>
-										sameCommandScope(context, event) && context.route && context.ready
+										sameWorkerCommandScope(context, event) && context.route && context.ready
 											? {
 													target: '#finance-worker.running.ready',
 													reenter: true,
@@ -2624,7 +2608,7 @@ export function selectFinanceSharingAdmission(
 	if (
 		!snapshot?.matches('running') ||
 		snapshot.context.ready?.identityKind !== 'backend' ||
-		!sameCommandScope(snapshot.context, scope) ||
+		!sameWorkerCommandScope(snapshot.context, scope) ||
 		!snapshot.context.forms ||
 		snapshot.context.forms.binding !== snapshot.context.ready.binding
 	)

@@ -156,6 +156,40 @@ confirmed it lacked the new native-call hook. Refreshing only that isolated
 checkout's generated cache resolved the failure without changing app behavior,
 assertions or timeouts.
 
+### Named-function reuse review (2026-12-13)
+
+The follow-up review covered the hand-written feature diff, its native bindings,
+worker/Window callers and Svelte presentation. Repeated behavior now has named
+implementations at its existing ownership boundary:
+
+- Shared domain preparation reporting and stage-input construction are defined
+  once in `domain-transaction.ts`; invitation and administration use both.
+- Invitation observation/decision/status receipts share named constructors.
+  Secret release and transient-resource reset share one action in `sharing.ts`.
+- Shared invariant narrowing preserves deliberately nullable transaction records;
+  the invitation domain explicitly uses non-null narrowing. Finance reuses its
+  existing domain invariant function rather than defining policy-local copies.
+- Finance Window and worker command correlation use `sameWorkerCommandScope`.
+  The worker's `commandForms` applies the common scope/binding check. Financial
+  activation checks remain additional requirements at their existing owners.
+- Transfer paths reuse the native `readAccountAccess` snapshot and
+  `canWriteAccounts`; the snapshot reuses `organizationMembershipQuery` and the
+  shared related-read drain. Direct aggregate invocation preserves native query
+  issuance order. Check insert/update share `checkRecordValues`, and workspace
+  creation callers share the no-write failure projection.
+- Category/tag lists share row presentation and approved-label composition.
+  Category editability and tag deletability remain separate explicit capabilities.
+  The existing invitation-code schema is reused for issued receipts too.
+- Clipper preview/publish share a finite publication-input child, admission and
+  result projection. Their existing held-cancellation tests prove that both
+  parents wait for native body release before continuing or responding.
+
+Native Jazz permission declarations, generated artifacts and literal chart event
+wiring retain their native forms. Different permission, scope and capability
+semantics are not collapsed into a configurable permission engine. Full shared,
+Finance and Clipper suites, source/consumer types, packed consumers, formatting,
+and the two-session Finance sharing browser scenario pass after this extraction.
+
 These results qualify the pinned Jazz 2.0.0-beta.9 / XState 6.0.0-beta.1 boundary.
 They do not activate production Clipper sharing or change its domain schema.
 

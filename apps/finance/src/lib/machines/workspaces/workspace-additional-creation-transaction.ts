@@ -1,3 +1,4 @@
+import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
@@ -87,12 +88,7 @@ function domainResult(
 			outcome: result.reason === 'profileUnavailable' ? 'profileUnavailable' : 'conflict',
 			settlement: 'notStarted'
 		}
-	if (result.outcome === 'observed')
-		return {
-			outcome: 'failed',
-			settlement: 'notStarted',
-			error: new Error('Workspace creation completed without creating a workspace')
-		}
+	if (result.outcome === 'observed') return uncreatedWorkspaceResult()
 	// This adapter uses local mode; project the wider shared receipt union into
 	// its existing durable or definitively unpersisted domain outcomes.
 	if (result.outcome === 'failed')

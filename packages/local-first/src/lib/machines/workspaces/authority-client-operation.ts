@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import { matchesState, types, createAsyncLogic, setup } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'
@@ -47,10 +48,6 @@ export type AuthorityClientConfiguration<
 	/** One selected authenticated I/O. No orchestration or retry belongs in this leaf. */
 	execute: (capability: Capability, request: Request) => PromiseLike<Reply>
 }>
-function required<Value>(value: Value | undefined): Value {
-	if (value === undefined) throw new Error('Missing invitation operation resource')
-	return value
-}
 /** One explicit online administration operation; never a startup or ordinary local-read dependency. */
 export function createAuthorityClientOperation<
 	Identity extends { operationId: string },

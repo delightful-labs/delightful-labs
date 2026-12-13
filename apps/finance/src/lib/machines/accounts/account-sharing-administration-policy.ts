@@ -1,3 +1,4 @@
+import { required } from '../../domain/required.js'
 import { canManageSharing } from '../../domain/organization-permissions.js'
 import { initialTransition, setup, types } from 'xstate'
 import type { InsertOf, RowOf } from 'jazz-tools'
@@ -59,10 +60,6 @@ type Context = Input & {
 		| undefined
 }
 
-function required<T>(value: T | undefined): T {
-	if (value === undefined) throw new Error('Missing administration policy fact')
-	return value
-}
 function emptyPlan(outcome: 'applied' | 'unresolved'): FinanceAdministrationPlan {
 	return {
 		catalogs: [],

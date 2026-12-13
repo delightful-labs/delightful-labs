@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import { createAsyncLogic, matchesState, setup, types, type SnapshotFrom } from 'xstate'
 import {
 	createAuthorityClientOperation,
@@ -18,10 +19,6 @@ import type {
 	SharingView
 } from '../../contracts/workspace-sharing.js'
 
-function required<Value>(value: Value | undefined): Value {
-	if (value === undefined) throw new Error('Missing sharing resource')
-	return value
-}
 function sameScope(a: SharingScope | null, b: SharingScope | null) {
 	return (
 		a === b ||
@@ -163,19 +160,28 @@ export function createSharingMachine<Role, Message>(configuration: {
 		(...args: never[]) => unknown
 	>
 	type Queue = Parameters<Entry>[1]
-	const clear = ({ context }: { context: Context }, enq: Queue) => {
+	const emptyResources = (): Context['resources'] => ({
+		link: undefined,
+		selected: undefined,
+		request: undefined
+	})
+	const emptyData = (): Context['data'] => ({
+		attachment: null,
+		target: null,
+		review: null,
+		issued: null,
+		last: undefined,
+		accepted: null
+	})
+	const releaseResources = ({ context }: { context: Context }, enq: Queue) => {
 		enq(() => context.resources.link?.secret.release())
+		return { context: { resources: emptyResources() } }
+	}
+	const clear = (args: { context: Context }, enq: Queue) => {
 		return {
 			context: {
-				resources: { link: undefined, selected: undefined, request: undefined },
-				data: {
-					attachment: null,
-					target: null,
-					review: null,
-					issued: null,
-					last: undefined,
-					accepted: null
-				},
+				...releaseResources(args, enq).context,
+				data: emptyData(),
 				ui: { message: null }
 			} satisfies Partial<Context>
 		}
@@ -198,15 +204,8 @@ export function createSharingMachine<Role, Message>(configuration: {
 		initial: 'idle',
 		context: ({ input }) => ({
 			...input,
-			resources: { link: undefined, selected: undefined, request: undefined },
-			data: {
-				attachment: null,
-				target: null,
-				review: null,
-				issued: null,
-				last: undefined,
-				accepted: null
-			},
+			resources: emptyResources(),
+			data: emptyData(),
 			ui: { message: null }
 		}),
 		output: () => ({ outcome: 'closed' }),
@@ -518,10 +517,9 @@ export function createSharingMachine<Role, Message>(configuration: {
 			},
 			uncertain: {
 				entry: ({ context }, enq) => {
-					enq(() => context.resources.link?.secret.release())
 					return {
 						context: {
-							resources: { link: undefined, selected: undefined, request: undefined },
+							...releaseResources({ context }, enq).context,
 							ui: { message: context.ui.message ?? messages.unknown }
 						}
 					}
@@ -538,22 +536,8 @@ export function createSharingMachine<Role, Message>(configuration: {
 					})
 				}
 			},
-			succeeded: {
-				entry: ({ context }, enq) => {
-					enq(() => context.resources.link?.secret.release())
-					return {
-						context: { resources: { link: undefined, selected: undefined, request: undefined } }
-					}
-				}
-			},
-			unavailable: {
-				entry: ({ context }, enq) => {
-					enq(() => context.resources.link?.secret.release())
-					return {
-						context: { resources: { link: undefined, selected: undefined, request: undefined } }
-					}
-				}
-			},
+			succeeded: { entry: releaseResources },
+			unavailable: { entry: releaseResources },
 			closed: { type: 'final', entry: clear }
 		}
 	})

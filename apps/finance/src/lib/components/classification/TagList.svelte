@@ -1,4 +1,8 @@
 <script lang="ts">
+	import {
+		classificationManagementRow,
+		classificationManagementLabels
+	} from './management-presentation.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
@@ -42,28 +46,12 @@
 <TagManager
 	normalizeTag={tagComparisonKey}
 	rows={tags.map((tag) => ({
-		id: tag.id,
-		name: tag.name,
-		archived: !!tag.archivedAt,
+		...classificationManagementRow(tag),
 		deletable: deletableTagIds.includes(tag.id)
 	}))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
-	labels={{
-		name: m['nouns.tag']({ count: 2 }),
-		filter: m['labels.status_subject']({ subject: m['nouns.archive']({ count: 1 }) }),
-		actions: m['labels.actions'](),
-		search: m['actions.search_subject']({ subject: m['nouns.tag']({ count: 2 }) }),
-		active: m['archive_filter.active'](),
-		archived: m['archive_filter.archived'](),
-		all: m['archive_filter.all'](),
-		edit: (name) => m['actions.edit_subject']({ subject: name }),
-		save: m['actions.save'](),
-		archive: (name) => m['actions.archive_subject']({ subject: name }),
-		restore: (name) => m['actions.restore_subject']({ subject: name }),
-		delete: (name) => m['actions.delete_subject']({ subject: name }),
-		cancel: m['actions.cancel']()
-	}}
+	labels={classificationManagementLabels(m['nouns.tag']({ count: 2 }))}
 	onchange={onManage}
 >
 	{#snippet headers()}

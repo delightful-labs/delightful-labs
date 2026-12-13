@@ -20,6 +20,14 @@ export function isJsonRequest(request: Request) {
 	)
 }
 
+/** Shared ordered admission for publication preview and mutation requests. */
+export function publicationAdmission(request: Request, origin: string) {
+	if (request.signal.aborted) return 'disconnected'
+	if (!isPublicationPost(request, origin)) return 'forbidden'
+	if (!isJsonRequest(request)) return 'invalid'
+	return 'readingInput'
+}
+
 /** One bounded native stream read; its request chart owns admission and lifetime. */
 export async function readPublicationInput<Schema extends z.ZodType>(
 	request: Request,

@@ -37,7 +37,7 @@ export const financeSharingAdministrationReceipt = z.union([
 	z.strictObject({
 		outcome: z.literal('issued'),
 		invitationId: z.uuid(),
-		code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+		code: invitationCode,
 		expiresAt: z.number().int().positive()
 	})
 ])

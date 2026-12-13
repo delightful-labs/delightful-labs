@@ -1,4 +1,8 @@
 <script lang="ts">
+	import {
+		classificationManagementRow,
+		classificationManagementLabels
+	} from './management-presentation.js'
 	import { EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { TagManager } from 'delightful-ui'
 	import type { Category } from '#lib/queries.js'
@@ -49,27 +53,11 @@
 <TagManager
 	normalizeTag={normalizedName}
 	rows={categories.map((category) => ({
-		id: category.id,
-		name: category.name,
-		archived: !!category.archivedAt,
+		...classificationManagementRow(category),
 		readonly: !manageableCategoryIds.includes(category.id)
 	}))}
 	disabled={!archiveView.canSubmit}
-	labels={{
-		name: m['nouns.category']({ count: 2 }),
-		filter: m['labels.status_subject']({ subject: m['nouns.archive']({ count: 1 }) }),
-		actions: m['labels.actions'](),
-		search: m['actions.search_subject']({ subject: m['nouns.category']({ count: 2 }) }),
-		active: m['archive_filter.active'](),
-		archived: m['archive_filter.archived'](),
-		all: m['archive_filter.all'](),
-		edit: (name) => m['actions.edit_subject']({ subject: name }),
-		save: m['actions.save'](),
-		archive: (name) => m['actions.archive_subject']({ subject: name }),
-		restore: (name) => m['actions.restore_subject']({ subject: name }),
-		delete: (name) => m['actions.delete_subject']({ subject: name }),
-		cancel: m['actions.cancel']()
-	}}
+	labels={classificationManagementLabels(m['nouns.category']({ count: 2 }))}
 	onchange={onManage}
 >
 	{#snippet headers()}

@@ -1,3 +1,4 @@
+import { required } from '../../required.js'
 import type { NativeTransactionCall } from '../../contracts/transaction-custody.js'
 import { matchesState, type StateValue, types, createAsyncLogic, setup } from 'xstate'
 
@@ -18,10 +19,6 @@ import type {
 	WorkspaceCreationResult,
 	WorkspaceCreationTransactionCapability
 } from '../../contracts/workspace-creation.js'
-function required<Value>(value: Value | undefined): Value {
-	if (value === undefined) throw new Error('Missing workspace creation resource')
-	return value
-}
 type TrackedCapability<Draft, Transaction, Records, Receipt, Write, Identity extends object> = Omit<
 	WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Receipt, Write, Identity>,
 	'readLocal' | 'stage' | 'authority' | 'persistLocal'

@@ -16,6 +16,18 @@ export const workerCommandScope = z.strictObject({
 	selection: workerSelection
 })
 
+/** Session and selection correlation shared by Window and worker command admission. */
+export function sameWorkerCommandScope(
+	left: z.output<typeof workerCommandScope>,
+	right: z.output<typeof workerCommandScope>
+) {
+	return (
+		left.sessionRevision === right.sessionRevision &&
+		left.selection.revision === right.selection.revision &&
+		left.selection.workspaceId === right.selection.workspaceId
+	)
+}
+
 /** Correlation of public transport facts, not a permission grant. */
 export function sameWorkerWorkspaceActivation(
 	left: z.output<typeof workerSelection>,

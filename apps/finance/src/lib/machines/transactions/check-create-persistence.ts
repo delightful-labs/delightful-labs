@@ -24,6 +24,15 @@ export type CheckCreationResult = {
 	settlement: FormSettlement
 }
 type Transaction = FinanceTransaction
+
+function checkRecordValues(values: CheckCreationInput['values']) {
+	return {
+		...values,
+		payerName: values.payerName ?? null,
+		bankName: values.bankName ?? null,
+		memoOnCheck: values.memoOnCheck ?? null
+	}
+}
 const stage = createAsyncLogic({
 	run: ({
 		input
@@ -31,16 +40,7 @@ const stage = createAsyncLogic({
 		input: { call: NativeTransactionCall; tx: Transaction; request: CheckCreationInput }
 	}) =>
 		input.call(() => {
-			input.tx.insert(
-				app.checks,
-				{
-					...input.request.values,
-					payerName: input.request.values.payerName ?? null,
-					bankName: input.request.values.bankName ?? null,
-					memoOnCheck: input.request.values.memoOnCheck ?? null
-				},
-				{ id: input.request.id }
-			)
+			input.tx.insert(app.checks, checkRecordValues(input.request.values), { id: input.request.id })
 			return Promise.resolve()
 		})
 })
@@ -51,12 +51,7 @@ const update = createAsyncLogic({
 		input: { call: NativeTransactionCall; tx: Transaction; request: CheckCreationInput }
 	}) =>
 		input.call(() => {
-			input.tx.update(app.checks, input.request.id, {
-				...input.request.values,
-				payerName: input.request.values.payerName ?? null,
-				bankName: input.request.values.bankName ?? null,
-				memoOnCheck: input.request.values.memoOnCheck ?? null
-			})
+			input.tx.update(app.checks, input.request.id, checkRecordValues(input.request.values))
 			return Promise.resolve()
 		})
 })

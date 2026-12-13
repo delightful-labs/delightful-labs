@@ -1,5 +1,6 @@
+import { readAccountAccess } from '../../data/accounts.js'
 import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
-import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import { canWriteAccounts } from '#lib/domain/organization-permissions.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import {
@@ -141,27 +142,15 @@ const read = createAsyncLogic({
 	}) =>
 		input.call(async () => {
 			const { tx, request } = input
-			const [expenseAccount, incomeAccount, membership, grants, categories] = await settledReads([
-				relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
-				relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
-				relatedRead(() =>
-					tx.one(
-						app.organizationMembers.where({
-							organizationId: request.organizationId,
-							userId: request.identityId
-						})
+			const [expenseAccount, incomeAccount, { membership, grants }, categories] =
+				await settledReads([
+					relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
+					relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
+					readAccountAccess(tx, request),
+					relatedRead(() =>
+						tx.all(app.categories.where({ organizationId: request.organizationId }))
 					)
-				),
-				relatedRead(() =>
-					tx.all(
-						app.accountMemberships.where({
-							organizationId: request.organizationId,
-							userId: request.identityId
-						})
-					)
-				),
-				relatedRead(() => tx.all(app.categories.where({ organizationId: request.organizationId })))
-			])
+				])
 
 			return {
 				expenseAccount,
@@ -202,8 +191,12 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 	)
 		return { outcome: 'incompatible' }
 	if (
-		!canWriteAccount(membership, request.organizationId, expenseAccount.id, grants) ||
-		!canWriteAccount(membership, request.organizationId, incomeAccount.id, grants)
+		!canWriteAccounts(
+			membership,
+			request.organizationId,
+			[expenseAccount.id, incomeAccount.id],
+			grants
+		)
 	)
 		return { outcome: 'denied' }
 	const expenseCategory = defaultTransactionCategory(

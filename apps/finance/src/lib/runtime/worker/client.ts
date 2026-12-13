@@ -8,7 +8,10 @@ import {
 	financeSharingReviewRequest,
 	type WorkerSharingCommand
 } from '../../contracts/worker-sharing.js'
-import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
+import {
+	sameWorkerCommandScope,
+	sameWorkerWorkspaceActivation
+} from '../../contracts/worker-scope.js'
 import { acceptInspection } from '../../diagnostics/inspector.js'
 import {
 	financeBankConnectRequest,
@@ -69,20 +72,10 @@ function commandScope({ sessionRevision, selection }: WorkerCommandScope): Worke
 	return { sessionRevision, selection }
 }
 
-function sameSharingScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
-	return (
-		current.sessionRevision === scope.sessionRevision &&
-		current.selection.revision === scope.selection.revision &&
-		current.selection.workspaceId === scope.selection.workspaceId
-	)
-}
-
 function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
 	return (
 		current.status === 'ready' &&
-		current.sessionRevision === scope.sessionRevision &&
-		current.selection.revision === scope.selection.revision &&
-		current.selection.workspaceId === scope.selection.workspaceId &&
+		sameWorkerCommandScope(current, scope) &&
 		sameWorkerWorkspaceActivation(current.selection, scope.selection)
 	)
 }
@@ -206,7 +199,7 @@ export function createFinanceWorkerClient(
 				[state, sharingOutputAttached],
 				([view, attached]) =>
 					attached &&
-					sameSharingScope(view, scope) &&
+					sameWorkerCommandScope(view, scope) &&
 					Boolean(view.sharing?.open && view.sharing.issued?.invitationId === invitationId)
 			)
 			manualSharingLink.set(null)
@@ -228,7 +221,7 @@ export function createFinanceWorkerClient(
 			const manual = get(manualSharingLink)
 			if (
 				manual &&
-				(!sameSharingScope(decoded.data, manual.scope) ||
+				(!sameWorkerCommandScope(decoded.data, manual.scope) ||
 					!decoded.data.sharing?.open ||
 					decoded.data.sharing.issued?.invitationId !== manual.invitationId)
 			)
@@ -454,7 +447,7 @@ export function createFinanceWorkerClient(
 		},
 		reviewInvitationFromLocation: (scope: WorkerCommandScope) => {
 			const current = get(state)
-			if (!current.canReviewInvitation || !sameSharingScope(current, scope)) return false
+			if (!current.canReviewInvitation || !sameWorkerCommandScope(current, scope)) return false
 			const match = /^\/invitations\/([^/]+)\/?$/.exec(location.pathname)
 			if (!match || !location.hash) return false
 			const request = financeSharingReviewRequest.safeParse({
