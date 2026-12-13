@@ -20,19 +20,20 @@ export function archiveCategory(db: Pick<Db, 'update'>, categoryId: Category['id
 	return db.update(app.categories, categoryId, { archivedAt: new Date() }).wait({ tier: 'local' })
 }
 
+function categoryChanges(values: z.output<typeof categoryArchiveSchema>) {
+	if (values.action === 'rename') return { name: appCategorySchema.shape.name.parse(values.name) }
+	if (values.action === 'delete') return { deleted: true, archivedAt: new Date() }
+	if (values.action === 'restore') return { archivedAt: null }
+	return { archivedAt: new Date() }
+}
+
 /** One already-selected native update. Retiring a category preserves historical references. */
 export function manageCategory(
 	db: Pick<Db, 'update'>,
 	id: string,
 	values: z.output<typeof categoryArchiveSchema>
 ) {
-	const changes =
-		values.action === 'rename'
-			? { name: appCategorySchema.shape.name.parse(values.name) }
-			: values.action === 'delete'
-				? { deleted: true, archivedAt: new Date() }
-				: { archivedAt: values.action === 'restore' ? null : new Date() }
-	return db.update(app.categories, id, changes).wait({ tier: 'local' })
+	return db.update(app.categories, id, categoryChanges(values)).wait({ tier: 'local' })
 }
 
 export function createTag(

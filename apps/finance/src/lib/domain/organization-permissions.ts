@@ -8,6 +8,14 @@ type AccountAccessMember = Pick<
 	'id' | 'organizationId' | 'role' | 'accountAccessMode'
 >
 
+/** Nullable references retain the native pre-sharing grant behavior. */
+function matchesGrantMembership(
+	grant: { membershipId?: string | null | undefined },
+	membershipId: string
+) {
+	return !grant.membershipId || grant.membershipId === membershipId
+}
+
 export function canManageSharing<Member extends Pick<OrganizationMember, 'role'>>(
 	membership: Member | null | undefined
 ): membership is Member {
@@ -45,7 +53,7 @@ export function canWriteAccount(
 					(grant) =>
 						grant.accountId === accountId &&
 						grant.access === 'write' &&
-						(!grant.membershipId || grant.membershipId === membership.id)
+						matchesGrantMembership(grant, membership.id)
 				)))
 	)
 }
@@ -56,7 +64,7 @@ export function canDeleteAccount(
 	accountId: string,
 	grants: readonly {
 		accountId: string
-		canDelete: boolean
+		canDelete?: boolean | undefined
 		membershipId?: string | null | undefined
 	}[]
 ): boolean {
@@ -68,8 +76,8 @@ export function canDeleteAccount(
 		grants.some(
 			(grant) =>
 				grant.accountId === accountId &&
-				grant.canDelete &&
-				(!grant.membershipId || grant.membershipId === membership.id)
+				grant.canDelete === true &&
+				matchesGrantMembership(grant, membership.id)
 		)
 	)
 }
@@ -131,7 +139,7 @@ export function canEditAccountSettings(
 				grant.accountId === accountId &&
 				grant.access === 'write' &&
 				grant.sharingBundle === 'collaboratorWithSettings' &&
-				(!grant.membershipId || grant.membershipId === membership.id)
+				matchesGrantMembership(grant, membership.id)
 		)
 	)
 }

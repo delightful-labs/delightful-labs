@@ -93,6 +93,11 @@ function member(context: Context, userId: string) {
 function subjectId(context: Context) {
 	return 'subjectId' in context.request ? context.request.subjectId : context.userId
 }
+function invitationIdForAction(request: Request, preparation: FinanceOfferPreparation | undefined) {
+	if (request.kind === 'revokeOffer') return request.invitationId
+	if (request.kind === 'issueOffer') return required(preparation).invitationId
+	return null
+}
 function action(context: Context): InsertOf<typeof app.accountShareActions> {
 	const request = context.request
 	if (request.kind === 'status') throw new Error('A status lookup cannot create evidence')
@@ -105,12 +110,7 @@ function action(context: Context): InsertOf<typeof app.accountShareActions> {
 			request.kind === 'revokeAccount' || request.kind === 'issueOffer' ? request.accountId : null,
 		bundle: request.kind === 'issueOffer' ? request.bundle : null,
 		subjectId: 'subjectId' in request ? request.subjectId : null,
-		invitationId:
-			request.kind === 'revokeOffer'
-				? request.invitationId
-				: request.kind === 'issueOffer'
-					? required(context.preparation).invitationId
-					: null
+		invitationId: invitationIdForAction(request, context.preparation)
 	}
 }
 

@@ -115,15 +115,15 @@ export function createAuthorityRequestMachine<RequestValue, Output>(
 				invoke: {
 					src: 'parse',
 					input: ({ input }) => input.body,
-					onDone: ({ event, value, context }) =>
-						matchesState({ validating: 'cancelling' }, value)
-							? { target: 'disconnected' }
-							: event.output === undefined
-								? { target: 'responded', context: { result: fail(400) } }
-								: {
-										target: 'operating',
-										context: { resources: { ...context.resources, parsed: event.output } }
-									},
+					onDone: ({ event, value, context }) => {
+						if (matchesState({ validating: 'cancelling' }, value)) return { target: 'disconnected' }
+						if (event.output === undefined)
+							return { target: 'responded', context: { result: fail(400) } }
+						return {
+							target: 'operating',
+							context: { resources: { ...context.resources, parsed: event.output } }
+						}
+					},
 					onError: ({ value }) =>
 						matchesState({ validating: 'cancelling' }, value)
 							? { target: 'disconnected' }

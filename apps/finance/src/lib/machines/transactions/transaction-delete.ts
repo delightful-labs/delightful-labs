@@ -24,16 +24,7 @@ function allowed(facts: TransactionEntryObservation) {
 		!row.internalTransferId &&
 		transactionDeleteSchema.safeParse({ transactionId: row.id }).success &&
 		facts.membership?.userId === facts.identityId &&
-		canDeleteAccount(
-			facts.membership,
-			facts.organizationId,
-			row.accountId,
-			facts.grants.flatMap((grant) =>
-				grant.membershipId === facts.membership?.id
-					? [{ ...grant, canDelete: grant.canDelete === true }]
-					: []
-			)
-		)
+		canDeleteAccount(facts.membership, facts.organizationId, row.accountId, facts.grants)
 	)
 }
 /** One selected native delete. Its expected tombstone does not cancel the issued write;

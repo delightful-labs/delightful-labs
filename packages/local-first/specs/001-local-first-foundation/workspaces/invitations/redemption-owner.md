@@ -242,6 +242,39 @@ touched-file formatting and whitespace checks pass. The native sharing browser
 scenario passes in 24.5 seconds (33.1 seconds including its fixture build/start).
 These local checks do not claim a new hosted CI or production acceptance result.
 
+### Final PR review (2026-12-13)
+
+Reviewed the hand-written PR boundaries again: request attribution and reply
+correlation, native permissions and membership binding, invitation replay/removal,
+catalog copying, backup/restore references, transaction custody and cancellation,
+consumer integration and the previously qualified Svelte bindings.
+
+- Found and reproduced a deletion-admission mismatch: the transaction-delete
+  owner discarded grants with a null membership reference even though native
+  permissions and `canDeleteAccount` deliberately preserve those existing grants.
+  The owner now delegates directly to that canonical guard. Write/delete/settings
+  eligibility share `matchesGrantMembership`; missing deletion permission still
+  denies deletion, and a different non-null membership reference remains rejected.
+- Native regressions cover deletion with accepted and legacy grants through held
+  local durability/tombstone/shutdown, plus rejection of stale membership-bound
+  grants before a write. The legacy case failed before the fix and passes after it.
+- The creator-removal fixture now includes production initialization metadata.
+  The native check observes removal before attempting to reuse the original
+  membership ID, and also checks a fresh ID; neither restores access.
+- Removed the remaining nested conditional expressions introduced by the PR in
+  category update projection, administration evidence and HTTP validation routing.
+  Selected write payloads use named functions; native statechart ordering is
+  unchanged. No permission declaration, schema, dependency or product copy changed.
+
+Qualification passes: Finance's 1,992 unit/native tests; Local First's 1,498 tests;
+15 native Clipper sharing cases; Finance application/service-worker/browser-test
+types; Local First library types and packed consumers; Clipper web/extension types;
+generated Finance schema consistency; shared library builds/strict packaging,
+formatting/lint, guidance, workspace links and whitespace checks. The complete
+sharing browser scenario passes in 24.1 seconds (32.6 including fixture startup).
+All hosted CI passed at the preceding `800528b3` head; the follow-up commit's
+hosted qualification remains tracked separately on PR #65.
+
 > Original redemption-owner qualification: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates

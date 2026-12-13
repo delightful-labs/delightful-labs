@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
 import {
 	createSharingMachine,
@@ -164,7 +164,13 @@ beforeEach(async () => {
 	const tx = server.jazz.db.beginTransaction()
 	tx.insert(
 		app.organizations,
-		{ name: 'Shared Finance', kind: 'personal', defaultCurrency: 'USD', ownerId },
+		{
+			name: 'Shared Finance',
+			kind: 'personal',
+			defaultCurrency: 'USD',
+			ownerId,
+			initialMembershipId: ownerMembershipId
+		},
 		{ id: workspaceId }
 	)
 	tx.insert(
@@ -258,36 +264,71 @@ afterEach(async () => {
 })
 
 describe('Finance binding of the shared invitation authority', () => {
-	it('retains an issued native deletion through its own tombstone observation and shutdown', async () => {
+	it.each(['accepted', 'legacy'])(
+		'retains an issued native deletion through its own tombstone observation and shutdown (%s grant)',
+		async (bindingKind) => {
+			await redeem()
+			if (bindingKind === 'legacy') {
+				const grant = await server.jazz.db.one(
+					app.accountMemberships.where({ accountId, userId: recipientId })
+				)
+				if (!grant) throw new Error('Missing legacy deletion grant')
+				await server.jazz.db
+					.update(app.accountMemberships, grant.id, { membershipId: null })
+					.wait({ tier: 'global' })
+			}
+			const recipient = await client()
+			let facts = await nativeEditFacts(recipient)
+			const issued = Promise.withResolvers<void>(),
+				release = Promise.withResolvers<void>()
+			const owner = createTransactionDeleteOwner(
+				async (id) => {
+					await recipient.delete(app.transactions, id).wait({ tier: 'local' })
+					issued.resolve()
+					await release.promise
+				},
+				() => facts
+			)
+			const actor = createActor(owner.logic, { input: facts }).start()
+			try {
+				expect(owner.selectReport(actor.getSnapshot()).view.available).toBe(true)
+				actor.send({ type: 'DELETE' })
+				await issued.promise
+				facts = { ...facts, transaction: null }
+				actor.send({ type: 'OBSERVE', observation: facts })
+				expect(owner.selectReport(actor.getSnapshot()).view.pending).toBe(true)
+				actor.send({ type: 'SHUTDOWN' })
+				expect(actor.getSnapshot().status).toBe('active')
+				release.resolve()
+				await toPromise(actor)
+				expect(actor.getSnapshot().context.request).toBeUndefined()
+				expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).toBeNull()
+			} finally {
+				release.resolve()
+				if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
+				await toPromise(actor)
+				actor.stop()
+			}
+		}
+	)
+	it('rejects stale membership-bound deletion before issuing a native write', async () => {
 		await redeem()
 		const recipient = await client()
-		let facts = await nativeEditFacts(recipient)
-		const issued = Promise.withResolvers<void>(),
-			release = Promise.withResolvers<void>()
-		const owner = createTransactionDeleteOwner(
-			async (id) => {
-				await recipient.delete(app.transactions, id).wait({ tier: 'local' })
-				issued.resolve()
-				await release.promise
-			},
-			() => facts
-		)
+		const observed = await nativeEditFacts(recipient)
+		const facts = {
+			...observed,
+			grants: observed.grants.map((grant) => ({ ...grant, membershipId: crypto.randomUUID() }))
+		}
+		const remove = vi.fn(async () => {})
+		const owner = createTransactionDeleteOwner(remove, () => facts)
 		const actor = createActor(owner.logic, { input: facts }).start()
 		try {
+			expect(owner.selectReport(actor.getSnapshot()).view.available).toBe(false)
 			actor.send({ type: 'DELETE' })
-			await issued.promise
-			facts = { ...facts, transaction: null }
-			actor.send({ type: 'OBSERVE', observation: facts })
-			expect(owner.selectReport(actor.getSnapshot()).view.pending).toBe(true)
-			actor.send({ type: 'SHUTDOWN' })
-			expect(actor.getSnapshot().status).toBe('active')
-			release.resolve()
-			await toPromise(actor)
-			expect(actor.getSnapshot().context.request).toBeUndefined()
-			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).toBeNull()
+			expect(remove).not.toHaveBeenCalled()
+			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
 		} finally {
-			release.resolve()
-			if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
+			actor.send({ type: 'SHUTDOWN' })
 			await toPromise(actor)
 			actor.stop()
 		}
@@ -1248,6 +1289,23 @@ describe('Finance binding of shared online administration', () => {
 			{ kind: 'removeMember', workspaceId, operationId: crypto.randomUUID(), subjectId: ownerId },
 			'other'
 		)
+		expect(
+			await owner.one(app.organizationMembers.where({ id: ownerMembershipId }), { tier: 'remote' })
+		).toBeNull()
+		await expect(async () => {
+			await owner
+				.insert(
+					app.organizationMembers,
+					{
+						organizationId: workspaceId,
+						userId: ownerId,
+						role: 'owner',
+						accountAccessMode: 'all'
+					},
+					{ id: ownerMembershipId }
+				)
+				.wait({ tier: 'global' })
+		}).rejects.toThrow()
 		await expect(
 			owner
 				.insert(app.organizationMembers, {
