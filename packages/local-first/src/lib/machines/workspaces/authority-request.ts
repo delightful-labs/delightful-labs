@@ -1,5 +1,5 @@
 import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
-import { readAuthorityJson } from './authority-json.js'
+import { readBoundedBody } from '../../http/body.js'
 import type { OwnedOperationSpawner } from '../../contracts/owned-operation.js'
 import { createOwnedOperation } from '../lifecycle/owned-operation.js'
 
@@ -42,7 +42,10 @@ export function createAuthorityRequestMachine<RequestValue, Output>(
 		Shutdown
 	>()
 	const read = createAsyncLogic({
-		run: ({ input }: { input: Request }) => readAuthorityJson(input.body, input.signal)
+		run: async ({ input }: { input: Request }): Promise<unknown> => {
+			const bytes = await readBoundedBody(input.body, { maxBytes: 16_384, signal: input.signal })
+			return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+		}
 	})
 	const parse = createAsyncLogic({
 		run: async ({ input }: { input: unknown }) => configuration.parse(input)

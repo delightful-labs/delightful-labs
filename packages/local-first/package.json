@@ -63,6 +63,10 @@
 	"version": "0.0.0",
 	"description": "Reusable local-first identity and workspace foundations for Delightful apps.",
 	"exports": {
+		"./http/body": {
+			"types": "./dist/http/body.d.ts",
+			"default": "./dist/http/body.js"
+		},
 		"./backend/jazz/auth": {
 			"types": "./dist/backend/jazz/atproto-auth.d.ts",
 			"default": "./dist/backend/jazz/atproto-auth.js"

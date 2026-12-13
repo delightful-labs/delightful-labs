@@ -1,4 +1,4 @@
-import { readAuthorityJson } from './authority-json.js'
+import { readBoundedBody } from '../../http/body.js'
 export { createAuthorityClientOperation } from './authority-client-operation.js'
 export type {
 	AuthorityClientCompletion,
@@ -36,7 +36,9 @@ export async function requestAuthority<Reply>(
 		if (!response.ok && response.status !== 401) throw new Error('Unconfirmed authority reply')
 		if (response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
 			throw new Error('Unconfirmed authority reply')
-		const reply = parse(await readAuthorityJson(response.body, signal))
+		const bytes = await readBoundedBody(response.body, { maxBytes: 16_384, signal })
+		const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+		const reply = parse(value)
 		if (reply === undefined) throw new Error('Unconfirmed authority reply')
 		return reply
 	} finally {

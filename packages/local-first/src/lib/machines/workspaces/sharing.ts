@@ -1,5 +1,8 @@
 import { createAsyncLogic, matchesState, setup, types, type SnapshotFrom } from 'xstate'
-import { createAuthorityClientOperation } from './authority-client-operation.js'
+import {
+	createAuthorityClientOperation,
+	type AuthorityClientCompletion
+} from './authority-client-operation.js'
 import type {
 	SharingCapability,
 	SharingCommand,
@@ -42,6 +45,49 @@ function releaseReply<Role>(reply: SharingReply<Role>) {
 	if (reply.kind === 'issued') reply.link.secret.release()
 }
 type Observation = { scope: SharingScope | null; online: boolean }
+type UnavailableReason = Extract<SharingReply<unknown>, { kind: 'unavailable' }>['reason']
+
+function unavailableMessage<Message>(
+	reason: UnavailableReason,
+	online: boolean,
+	messages: SharingMessages<Message>
+): Message {
+	if (reason === 'sessionUnavailable') return messages.sessionUnavailable
+	if (reason === 'invitationUnavailable') return messages.unavailable
+	if (reason === 'authorityUnavailable' && !online) return messages.offline
+	return messages.failed
+}
+
+function unconfirmedMessage<Reply, Message>(
+	completion: AuthorityClientCompletion<Reply>,
+	messages: SharingMessages<Message>
+): Message {
+	if (completion.outcome === 'blocked' && completion.reason === 'sessionUnavailable')
+		return messages.sessionUnavailable
+	return messages.unavailable
+}
+
+function acceptedReceipt<Role>(reply: SharingReply<Role>, operationId: string) {
+	if (reply.kind !== 'accepted') return null
+	return { operationId, workspaceId: reply.workspaceId, membershipId: reply.membershipId }
+}
+
+function visibleMessage<Message>(
+	facts: {
+		open: boolean
+		busy: boolean
+		authenticated: boolean
+		online: boolean
+		message: Message | null
+	},
+	messages: SharingMessages<Message>
+): Message | null {
+	if (!facts.open) return facts.message
+	if (facts.busy) return messages.loading
+	if (!facts.authenticated) return messages.sessionUnavailable
+	if (!facts.online) return messages.offline
+	return facts.message
+}
 
 /** One identity-owned interaction. Domain permissions and wire formats stay with the consumer. */
 export function createSharingMachine<Role, Message>(configuration: {
@@ -141,6 +187,12 @@ export function createSharingMachine<Role, Message>(configuration: {
 		if (event.link.secret !== context.resources.link?.secret) enq(() => event.link.secret.release())
 	}
 	const messages = configuration.messages
+	function canReconcileUnavailable(context: Context, reason: UnavailableReason) {
+		return (
+			context.resources.request?.command.kind === 'status' &&
+			(reason === 'sessionUnavailable' || reason === 'authorityUnavailable')
+		)
+	}
 	return model.createMachine({
 		id: 'sharing',
 		initial: 'idle',
@@ -358,10 +410,7 @@ export function createSharingMachine<Role, Message>(configuration: {
 								target: 'unavailable',
 								context: {
 									ui: {
-										message:
-											completion.outcome === 'blocked' && completion.reason === 'sessionUnavailable'
-												? messages.sessionUnavailable
-												: messages.unavailable
+										message: unconfirmedMessage(completion, messages)
 									}
 								}
 							}
@@ -391,21 +440,11 @@ export function createSharingMachine<Role, Message>(configuration: {
 								? { target: 'uncertain' }
 								: { target: 'unavailable', context: { ui: { message: messages.unavailable } } }
 						if (reply.kind === 'unavailable') {
-							const transient =
-								reply.reason === 'sessionUnavailable' || reply.reason === 'authorityUnavailable'
-							const message =
-								reply.reason === 'sessionUnavailable'
-									? messages.sessionUnavailable
-									: reply.reason === 'invitationUnavailable'
-										? messages.unavailable
-										: reply.reason === 'authorityUnavailable' && !context.online
-											? messages.offline
-											: messages.failed
+							const message = unavailableMessage(reply.reason, context.online, messages)
+							if (canReconcileUnavailable(context, reply.reason))
+								return { target: 'uncertain', context: { ui: { message } } }
 							return {
-								target:
-									context.resources.request?.command.kind === 'status' && transient
-										? 'uncertain'
-										: 'unavailable',
+								target: 'unavailable',
 								context: { ui: { message } }
 							}
 						}
@@ -414,27 +453,18 @@ export function createSharingMachine<Role, Message>(configuration: {
 							context: {
 								data: {
 									...context.data,
-									accepted:
-										reply.kind === 'accepted'
-											? {
-													operationId: event.output.identity.operationId,
-													workspaceId: reply.workspaceId,
-													membershipId: reply.membershipId
-												}
-											: null
+									accepted: acceptedReceipt(reply, event.output.identity.operationId)
 								},
 								ui: { message: messages.saved }
 							}
 						}
 					},
-					onError: ({ context, value }) =>
-						matchesState({ operating: 'closing' }, value)
-							? { target: 'closed' }
-							: matchesState({ operating: 'cancelling' }, value)
-								? { target: 'idle' }
-								: context.data.last
-									? { target: 'uncertain' }
-									: { target: 'unavailable', context: { ui: { message: messages.failed } } }
+					onError: ({ context, value }) => {
+						if (matchesState({ operating: 'closing' }, value)) return { target: 'closed' }
+						if (matchesState({ operating: 'cancelling' }, value)) return { target: 'idle' }
+						if (context.data.last) return { target: 'uncertain' }
+						return { target: 'unavailable', context: { ui: { message: messages.failed } } }
+					}
 				}
 			},
 			reviewed: {
@@ -471,21 +501,19 @@ export function createSharingMachine<Role, Message>(configuration: {
 				invoke: {
 					src: 'copy',
 					input: ({ context }) => required(context.resources.link),
-					onDone: ({ value, event }) =>
-						matchesState({ copying: 'closing' }, value)
-							? { target: 'closed' }
-							: matchesState({ copying: 'cancelling' }, value)
-								? { target: 'idle' }
-								: {
-										target: 'issued',
-										context: { ui: { message: event.output === 'manual' ? null : messages.copied } }
-									},
-					onError: ({ value }) =>
-						matchesState({ copying: 'closing' }, value)
-							? { target: 'closed' }
-							: matchesState({ copying: 'cancelling' }, value)
-								? { target: 'idle' }
-								: { target: 'issued', context: { ui: { message: messages.failed } } }
+					onDone: ({ value, event }) => {
+						if (matchesState({ copying: 'closing' }, value)) return { target: 'closed' }
+						if (matchesState({ copying: 'cancelling' }, value)) return { target: 'idle' }
+						return {
+							target: 'issued',
+							context: { ui: { message: event.output === 'manual' ? null : messages.copied } }
+						}
+					},
+					onError: ({ value }) => {
+						if (matchesState({ copying: 'closing' }, value)) return { target: 'closed' }
+						if (matchesState({ copying: 'cancelling' }, value)) return { target: 'idle' }
+						return { target: 'issued', context: { ui: { message: messages.failed } } }
+					}
 				}
 			},
 			uncertain: {
@@ -567,13 +595,15 @@ export function selectSharingView<Role, Message>(
 		canAccept: available && snapshot.matches('reviewed'),
 		canCopy: open && Boolean(c.scope) && snapshot.matches('issued'),
 		canCheckStatus: available && snapshot.matches('uncertain'),
-		message:
-			open && busy
-				? messages.loading
-				: open && !busy && !c.scope?.authenticated
-					? messages.sessionUnavailable
-					: open && !busy && !c.online
-						? messages.offline
-						: c.ui.message
+		message: visibleMessage(
+			{
+				open,
+				busy,
+				authenticated: Boolean(c.scope?.authenticated),
+				online: c.online,
+				message: c.ui.message
+			},
+			messages
+		)
 	}
 }

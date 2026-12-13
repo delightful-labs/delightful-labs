@@ -97,6 +97,37 @@ it('returns only the configured projection and clears private request context', 
 	expect(result.response.headers.get('cache-control')).toBe('no-store')
 	expect(actor.getSnapshot().context.resources).toEqual({ request: undefined, parsed: undefined })
 })
+it('keeps a disconnected body read owned until native cancellation finishes', async () => {
+	const f = fixture(),
+		controller = new AbortController()
+	const cancelled = Promise.withResolvers<void>(),
+		release = Promise.withResolvers<void>()
+	const init: RequestInit & { duplex: 'half' } = {
+		method: 'POST',
+		headers: { origin: 'https://app.example', 'content-type': 'application/json' },
+		signal: controller.signal,
+		duplex: 'half',
+		body: new ReadableStream<Uint8Array>({
+			cancel: () => {
+				cancelled.resolve()
+				return release.promise
+			}
+		})
+	}
+	const http = new Request('https://app.example/api/sharing', init)
+	const actor = f.start(http)
+	try {
+		controller.abort()
+		actor.send({ type: 'DISCONNECT' })
+		await cancelled.promise
+		expect(actor.getSnapshot().status).toBe('active')
+		expect(f.issued).not.toHaveBeenCalled()
+	} finally {
+		release.resolve()
+	}
+	expect(await toPromise(actor)).toEqual({ outcome: 'disconnected' })
+	expect(http.body?.locked).toBe(false)
+})
 it('drains issued authority work on disconnect and projects custody before ending the request', async () => {
 	const f = fixture(),
 		controller = new AbortController(),

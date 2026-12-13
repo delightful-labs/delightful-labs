@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readBoundedBody } from 'delightful-local-first/http/body'
 import { createActor, setup, toPromise, types, waitFor } from 'xstate'
 import {
 	createSharingMachine,
@@ -16,6 +17,13 @@ import {
 } from 'delightful-local-first/workspace/invitations/http'
 
 type Call = { operationId: string }
+assert.deepEqual(
+	await readBoundedBody(new Response('packed').body, {
+		maxBytes: 6,
+		signal: new AbortController().signal
+	}),
+	new TextEncoder().encode('packed')
+)
 const child = setup({
 	schemas: {
 		input: types<{ credentials: Request; request: Call }>(),

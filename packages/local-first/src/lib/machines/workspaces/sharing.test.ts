@@ -80,6 +80,42 @@ async function issued(f: ReturnType<typeof fixture>) {
 }
 
 describe('identity-owned sharing interaction', () => {
+	it.each([
+		{ reason: 'sessionUnavailable', message: messages.sessionUnavailable },
+		{ reason: 'invitationUnavailable', message: messages.unavailable },
+		{ reason: 'authorityUnavailable', message: messages.failed },
+		{ reason: 'denied', message: messages.failed }
+	] satisfies {
+		reason: Extract<SharingReply<Role>, { kind: 'unavailable' }>['reason']
+		message: string
+	}[])(
+		'selects the approved message for $reason without replaying the command',
+		async ({ reason, message }) => {
+			const f = fixture()
+			f.capability.execute.mockResolvedValue({ kind: 'unavailable', reason })
+			f.actor.send({ type: 'OPEN', target })
+			f.actor.send({ type: 'ISSUE', role: 'writer' })
+			await f.settled()
+			expect(f.view().message).toBe(message)
+			expect(f.capability.execute).toHaveBeenCalledOnce()
+		}
+	)
+	it('keeps pending feedback ahead of offline feedback until the issued command settles', async () => {
+		const f = fixture(),
+			pending = Promise.withResolvers<SharingReply<Role>>()
+		f.capability.execute.mockReturnValue(pending.promise)
+		f.actor.send({ type: 'OPEN', target })
+		f.actor.send({ type: 'ISSUE', role: 'writer' })
+		await issued(f)
+		f.actor.send({ type: 'OBSERVE', scope: f.scope, online: false })
+		expect(f.view().message).toBe(messages.loading)
+		pending.resolve({ kind: 'applied' })
+		await f.settled()
+		expect(f.view().message).toBe(messages.offline)
+		f.actor.send({ type: 'OBSERVE', scope: f.scope, online: true })
+		expect(f.view().message).toBe(messages.saved)
+		expect(f.capability.execute).toHaveBeenCalledOnce()
+	})
 	it('retains uncertain intent when a status attempt is made offline, without issuing or queuing it', async () => {
 		const f = fixture()
 		f.capability.execute.mockResolvedValue({ kind: 'unknown' })

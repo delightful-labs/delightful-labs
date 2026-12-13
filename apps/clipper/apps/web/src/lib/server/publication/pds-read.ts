@@ -1,3 +1,4 @@
+import { readBoundedBody } from 'delightful-local-first/http/body'
 import { z } from 'zod'
 import { createAsyncLogic, setup, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
@@ -36,10 +37,6 @@ async function requestRecord(input: Input, signal: AbortSignal) {
 		redirect: 'error',
 		signal
 	})
-	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-	const cancel = () => {
-		if (reader) void reader.cancel().catch(() => {})
-	}
 	try {
 		signal.throwIfAborted()
 		if (
@@ -48,36 +45,11 @@ async function requestRecord(input: Input, signal: AbortSignal) {
 				'application/json'
 		)
 			throw new Error('PDS response cannot be read')
-		reader = response.body?.getReader()
-		if (!reader) throw new Error('PDS response cannot be read')
-		signal.addEventListener('abort', cancel, { once: true })
-		signal.throwIfAborted()
-		const chunks: Uint8Array[] = []
-		let size = 0
-		for (;;) {
-			const chunk = await reader.read()
-			if (chunk.done) break
-			size += chunk.value.byteLength
-			if (size > responseLimit) throw new Error('PDS response cannot be read')
-			chunks.push(chunk.value)
-		}
-		signal.throwIfAborted()
-		const bytes = new Uint8Array(size)
-		let offset = 0
-		for (const chunk of chunks) {
-			bytes.set(chunk, offset)
-			offset += chunk.length
-		}
+		const bytes = await readBoundedBody(response.body, { maxBytes: responseLimit, signal })
 		const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 		return { status: response.status, value, elapsedMs: Date.now() - startedAt }
 	} finally {
-		signal.removeEventListener('abort', cancel)
-		if (reader) {
-			void reader.cancel().catch(() => {})
-			reader.releaseLock()
-		} else {
-			void response.body?.cancel().catch(() => {})
-		}
+		await response.body?.cancel().catch(() => {})
 	}
 }
 

@@ -1,3 +1,4 @@
+import { readBoundedBody } from 'delightful-local-first/http/body'
 import { z } from 'zod'
 
 export const publicationHeaders = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
@@ -26,35 +27,7 @@ export async function readPublicationInput<Schema extends z.ZodType>(
 	schema: Schema,
 	limit: number
 ) {
-	const reader = request.body?.getReader()
-	if (!reader) throw new Error('Missing publication input')
-	const abort = () => {
-		void reader.cancel().catch(() => {})
-	}
-	signal.addEventListener('abort', abort, { once: true })
-	const chunks: Uint8Array[] = []
-	let length = 0
-	try {
-		signal.throwIfAborted()
-		for (;;) {
-			const next = await reader.read()
-			if (next.done) break
-			length += next.value.byteLength
-			if (length > limit) throw new Error('Publication input too large')
-			chunks.push(next.value)
-		}
-	} finally {
-		signal.removeEventListener('abort', abort)
-		void reader.cancel().catch(() => {})
-		reader.releaseLock()
-	}
-	signal.throwIfAborted()
-	const bytes = new Uint8Array(length)
-	let offset = 0
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset)
-		offset += chunk.length
-	}
+	const bytes = await readBoundedBody(request.body, { maxBytes: limit, signal })
 	const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
 	return schema.parse(value)
 }

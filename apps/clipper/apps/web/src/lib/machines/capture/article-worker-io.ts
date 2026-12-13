@@ -1,3 +1,4 @@
+import { isBodyLimitError, readBoundedBody } from 'delightful-local-first/http/body'
 import type { WorkerCall, RpcReply } from '../../contracts/article-worker.js'
 export async function readCaptureResponse(
 	request: (mode: 'resolve' | 'extract', body: unknown, signal: AbortSignal) => Promise<Response>,
@@ -20,39 +21,19 @@ export async function readResponseBytes(
 	isCurrent: () => boolean,
 	limit = 5 * 1024 * 1024
 ) {
-	const reader = response.body?.getReader()
-	if (!reader) throw new Error('invalidResponse')
-	const chunks: Uint8Array[] = []
-	let size = 0
-	const abort = () => {
-		void reader.cancel().catch(() => {})
-	}
-	signal.addEventListener('abort', abort, { once: true })
 	try {
-		if (signal.aborted) {
-			await reader.cancel()
-			signal.throwIfAborted()
-		}
-		if (!isCurrent()) throw new Error('scopeChanged')
-		for (;;) {
-			const next = await reader.read()
-			if (next.done) break
-			size += next.value.byteLength
-			if (size > limit) throw new Error('sourceTooLarge')
-			chunks.push(next.value)
-		}
 		signal.throwIfAborted()
 		if (!isCurrent()) throw new Error('scopeChanged')
-		const bytes = new Uint8Array(size)
-		let offset = 0
-		for (const chunk of chunks) {
-			bytes.set(chunk, offset)
-			offset += chunk.length
+		let bytes: Uint8Array
+		try {
+			bytes = await readBoundedBody(response.body, { maxBytes: limit, signal })
+		} catch (error) {
+			if (isBodyLimitError(error)) throw new Error('sourceTooLarge')
+			throw error
 		}
+		if (!isCurrent()) throw new Error('scopeChanged')
 		return bytes
 	} finally {
-		signal.removeEventListener('abort', abort)
-		await reader.cancel().catch(() => {})
-		reader.releaseLock()
+		await response.body?.cancel().catch(() => {})
 	}
 }
