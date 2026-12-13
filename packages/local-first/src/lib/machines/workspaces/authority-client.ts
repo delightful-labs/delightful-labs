@@ -16,7 +16,8 @@ export type AuthorityClientRequest = Readonly<{
 }>
 /** One authenticated, non-cacheable HTTP exchange with bounded native body cleanup.
  * Consumer parsing must validate its schema and exact operation identity. The
- * owning chart decides readiness, interpretation, interruption and status lookup. */
+ * owning chart decides readiness, interpretation, interruption and status lookup.
+ * Errors propagate to that operation owner; finally only releases the response. */
 export async function requestAuthority<Reply>(
 	request: AuthorityClientRequest,
 	parse: (body: unknown) => Reply | undefined
