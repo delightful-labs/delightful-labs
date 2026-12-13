@@ -24,16 +24,13 @@
 
 	let selectedAccountId = $state<string | null>(null)
 	let dialogOpen = $state(false)
-	const selectedAccount = $derived(
+	const selectedRow = $derived(
 		view.kind === 'ready'
-			? view.rows.find((row) => row.account.id === selectedAccountId)?.account
+			? view.rows.find((row) => row.account.id === selectedAccountId)
 			: undefined
 	)
 	$effect(() => {
-		if (selectedAccountId && !selectedAccount) {
-			selectedAccountId = null
-			dialogOpen = false
-		}
+		if (!selectedRow) dialogOpen = false
 	})
 </script>
 
@@ -105,14 +102,12 @@
 			</tbody>
 		</Table>
 		<AccountActionsDialog
-			account={selectedAccount}
-			archiveAction={selectedAccount
-				? view.rows.find((row) => row.account.id === selectedAccount.id)?.action
-				: undefined}
+			account={selectedRow?.account}
+			archiveAction={selectedRow?.action}
 			{canShare}
 			bind:open={dialogOpen}
-			onArchive={() => selectedAccount && onArchive(selectedAccount.id)}
-			onShare={() => selectedAccount && onShare(selectedAccount.id)}
+			onArchive={() => selectedRow && onArchive(selectedRow.account.id)}
+			onShare={() => selectedRow && onShare(selectedRow.account.id)}
 		/>
 	{/if}
 {/if}

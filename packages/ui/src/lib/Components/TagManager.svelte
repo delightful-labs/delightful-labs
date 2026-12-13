@@ -56,8 +56,12 @@
 	let filter = $state('active')
 	let editing = $state<string>()
 	let name = $state('')
-	let deleting = $state<Row>()
+	let deletingId = $state<string>()
+	const deleting = $derived(rows.find((row) => row.id === deletingId))
 	let confirmationOpen = $state(false)
+	function canDelete(row: Row) {
+		return !disabled && !readonly && !row.readonly && row.deletable !== false
+	}
 	const visible = $derived(
 		rows.filter(
 			(row) =>
@@ -164,9 +168,9 @@
 							</Button>
 							<Button
 								type="button"
-								disabled={disabled || row.deletable === false}
+								disabled={!canDelete(row)}
 								onclick={() => {
-									deleting = row
+									deletingId = row.id
 									confirmationOpen = true
 								}}>{labels.delete(row.name)}</Button
 							>
@@ -183,17 +187,15 @@
 	onclose={(event) => {
 		// Native return-focus completes before close. Ignore an old close event
 		// if the user has already opened another confirmation.
-		if (!event.currentTarget.open) deleting = undefined
+		if (!event.currentTarget.open) deletingId = undefined
 	}}
 >
 	{#if deleting}
 		<Button
 			type="button"
-			disabled={disabled ||
-				readonly ||
-				!rows.some((row) => row.id === deleting?.id && row.deletable !== false)}
+			disabled={!canDelete(deleting)}
 			onclick={() => {
-				if (deleting) {
+				if (deleting && canDelete(deleting)) {
 					removalFocus = deleting.id
 					onchange({ id: deleting.id, action: 'delete' })
 				}

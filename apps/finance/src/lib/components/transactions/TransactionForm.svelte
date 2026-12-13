@@ -20,6 +20,7 @@
 		TransferStatusLabel
 	} from '#lib/contracts/worker-transfers.js'
 	import type { TransactionEntryView } from '#lib/contracts/transaction-entry-contract.js'
+	import type { WorkerTransactionCatalog } from '#lib/contracts/worker-application.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { m } from '#lib/paraglide/messages.js'
@@ -91,9 +92,7 @@
 		accounts: readonly Account[]
 		defaultAccountId: Account['id'] | undefined
 		categories: readonly Category[]
-		catalogs?: readonly import('zod').output<
-			typeof import('../../contracts/worker-application.js').workerTransactionCatalog
-		>[]
+		catalogs?: readonly WorkerTransactionCatalog[]
 		defaultCategoryId: Category['id'] | undefined
 		tagSuggestions: readonly Pick<Tag, 'id' | 'name'>[]
 		view: TransactionEntryView

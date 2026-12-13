@@ -1,4 +1,8 @@
-import type { WorkerSharingCommand } from '../../contracts/worker-sharing.js'
+import {
+	financeSharingMessages,
+	type WorkerSharingCommand,
+	type WorkerSharingMessage
+} from '../../contracts/worker-sharing.js'
 import {
 	sameWorkerCommandScope,
 	sameWorkerWorkspaceActivation
@@ -2073,6 +2077,18 @@ export function createFinanceWorkerMachine({
 		}
 	})
 }
+function invitationEntryMessage(facts: {
+	online: boolean | undefined
+	canBegin: boolean
+	canSignOut: boolean
+	canReview: boolean
+}): WorkerSharingMessage {
+	if (facts.online === false) return financeSharingMessages.offline
+	if (facts.canBegin && !facts.canSignOut && !facts.canReview)
+		return financeSharingMessages.sessionUnavailable
+	return financeSharingMessages.loading
+}
+
 export function selectFinanceWorkerView(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceWorkerMachine>>
 ): FinanceWorkerView {
@@ -2137,45 +2153,54 @@ export function selectFinanceWorkerView(
 		(meta) => meta?.authMessage
 	)?.authMessage
 
+	const auth = {
+		canBegin:
+			snapshot.matches('running') &&
+			(context.ready !== undefined || context.signedOutBinding !== undefined) &&
+			context.navigateProvider !== undefined &&
+			!context.restoration &&
+			!authView.busy &&
+			!authView.confirmationRequired,
+		busy: authView.busy || (context.providerDestination !== undefined && status === 'closing'),
+		confirmationRequired: authView.confirmationRequired,
+		canSignOut:
+			snapshot.matches('running') &&
+			context.ready?.identityKind === 'backend' &&
+			context.clearAppSession !== undefined &&
+			!context.restoration &&
+			!authView.busy &&
+			!authView.confirmationRequired,
+		signOutBusy:
+			context.signOutRequest !== undefined &&
+			(snapshot.matches('draining') || snapshot.matches('signingOut')),
+		...(context.signOutFeedback ? { signOutMessage: context.signOutFeedback } : {}),
+		canRetryNavigation:
+			context.providerDestination !== undefined &&
+			(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
+		...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
+	}
+	const canReviewInvitation =
+		snapshot.matches('running') &&
+		context.ready?.identityKind === 'backend' &&
+		Boolean(group?.sharing?.canReview) &&
+		!context.restoration &&
+		!authView.busy &&
+		!authView.confirmationRequired
+
 	return {
 		type: 'VIEW',
-		auth: {
-			canBegin:
-				snapshot.matches('running') &&
-				(context.ready !== undefined || context.signedOutBinding !== undefined) &&
-				context.navigateProvider !== undefined &&
-				!context.restoration &&
-				!authView.busy &&
-				!authView.confirmationRequired,
-			busy: authView.busy || (context.providerDestination !== undefined && status === 'closing'),
-			confirmationRequired: authView.confirmationRequired,
-			canSignOut:
-				snapshot.matches('running') &&
-				context.ready?.identityKind === 'backend' &&
-				context.clearAppSession !== undefined &&
-				!context.restoration &&
-				!authView.busy &&
-				!authView.confirmationRequired,
-			signOutBusy:
-				context.signOutRequest !== undefined &&
-				(snapshot.matches('draining') || snapshot.matches('signingOut')),
-			...(context.signOutFeedback ? { signOutMessage: context.signOutFeedback } : {}),
-			canRetryNavigation:
-				context.providerDestination !== undefined &&
-				(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
-			...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
-		},
+		auth,
 		sharing: group?.sharing ?? null,
 		canOpenSharing: group?.canOpenSharing ?? false,
 		sharingCollaborators: group?.sharingCollaborators ?? [],
 		canLeaveWorkspace: group?.canLeaveWorkspace ?? false,
-		canReviewInvitation:
-			snapshot.matches('running') &&
-			context.ready?.identityKind === 'backend' &&
-			Boolean(group?.sharing?.canReview) &&
-			!context.restoration &&
-			!authView.busy &&
-			!authView.confirmationRequired,
+		canReviewInvitation,
+		invitationEntryMessage: invitationEntryMessage({
+			online: group?.sharing?.online,
+			canBegin: auth.canBegin,
+			canSignOut: auth.canSignOut,
+			canReview: canReviewInvitation
+		}),
 		sessionRevision: context.sessionRevision,
 		transactionKind: context.transactionKind,
 		transactionId: context.transactionId,

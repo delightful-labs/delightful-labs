@@ -4,7 +4,7 @@
 	import SharingView from 'delightful-local-first/workspace/sharing/view'
 	import { createSharingLabels } from 'delightful-local-first/workspace/sharing/messages'
 	import type { FinanceWorkerClient } from '#lib/runtime/worker/context.js'
-	import type { WorkerSharingMessage } from '#lib/contracts/worker-sharing.js'
+	import { sharingMessageText } from '#lib/forms/form-messages.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
 	let { client }: { client: FinanceWorkerClient } = $props()
@@ -24,19 +24,15 @@
 			settings: m['labels.subject_settings']({ subject: m['nouns.account']({ count: 1 }) })
 		})
 	)
-	function format(message: WorkerSharingMessage) {
-		return message.key === 'status.unavailable_subject'
-			? m[message.key]({ subject: m['nouns.account']({ count: 1 }) })
-			: m[message.key]()
-	}
 	const feedback = $derived(
 		view?.message && !view.message.action
-			? { text: format(view.message), variant: view.message.variant }
+			? { text: sharingMessageText(view.message), variant: view.message.variant }
 			: undefined
 	)
 </script>
 
-{#if view?.open}
+<!-- Native close must run while the dialog is mounted to restore opener focus. -->
+{#if view}
 	<SharingView
 		{view}
 		{heading}

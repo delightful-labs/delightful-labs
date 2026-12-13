@@ -7,6 +7,7 @@
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
 	import { m } from '#lib/paraglide/messages.js'
+	import { sharingMessageText } from '#lib/forms/form-messages.js'
 	const client = getFinanceWorker().client
 	const live = fromStore(client.view)
 	const navigation = getPageNavigation()
@@ -14,6 +15,7 @@
 	const canReview = $derived(live.current.canReviewInvitation)
 	const revision = $derived(live.current.selection.revision)
 	const sessionRevision = $derived(live.current.sessionRevision)
+	const entryMessage = $derived(live.current.invitationEntryMessage)
 	$effect(() => {
 		if (canReview) {
 			const selection = untrack(() => live.current.selection)
@@ -33,12 +35,10 @@
 			<StatusMessage
 				text={m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) })}
 			/>
-		{:else if live.current.sharing && !live.current.sharing.online}
-			<StatusMessage text={m['database.offline']()} />
-		{:else if live.current.auth?.canBegin && !live.current.auth.canSignOut && !live.current.canReviewInvitation}
+		{:else if entryMessage.action === 'signIn'}
 			<a href="/login">{m['login.atproto_sign_in']()}</a>
 		{:else}
-			<StatusMessage text={m['status.loading']()} variant="loading" />
+			<StatusMessage text={sharingMessageText(entryMessage)} variant={entryMessage.variant} />
 		{/if}
 	{/if}
 </PageLayout>

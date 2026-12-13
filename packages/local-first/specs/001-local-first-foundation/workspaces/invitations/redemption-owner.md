@@ -193,6 +193,55 @@ and the two-session Finance sharing browser scenario pass after this extraction.
 These results qualify the pinned Jazz 2.0.0-beta.9 / XState 6.0.0-beta.1 boundary.
 They do not activate production Clipper sharing or change its domain schema.
 
+### Svelte boundary review (2026-12-13)
+
+The follow-up review covered the changed sharing/invitation presentation and its
+account, classification and transaction bindings in PR #65, including the DUI
+controls they consume. It did not review every unchanged screen in either app.
+Application workflows and storage authority remain in their existing worker-owned
+XState/Jazz owners. Simple disclosure/draft state and native DOM effects stay in
+Svelte; no new controller, dialog implementation, copy or dependency was added.
+
+- The invitation route combined several worker facts to choose sign-in, offline
+  and loading feedback. The existing worker view projection now selects a typed
+  descriptor; the route and sharing dialog reuse `sharingMessageText` to format it.
+- Sharing and transaction-delete dialogs were unmounted on close before the native
+  dialog could restore focus. Their owners now keep them mounted across ordinary
+  closure and drive the existing DUI Dialog through its `open` prop. The real
+  browser scenario reproduced the sharing focus failure and now checks opener
+  focus after Escape/Close and transaction Cancel. A proposed DOM-flush handoff
+  did not fix the failure and was removed.
+- Manual copying relied on `autofocus`, which the real browser scenario showed
+  did not reliably focus a field added to an already-open dialog. A Svelte
+  attachment owns the initial native focus; the existing focus callback selects
+  its contents. Closing still clears the private Window value and removes the
+  field. The bearer stays outside worker views and live announcements.
+- DUI TagManager's delete confirmation did not honor a row becoming read-only.
+  It now derives the selected row from current inputs and reuses `canDelete`
+  for the row control, confirmation and callback admission. Browser regressions
+  cover row/list protection, withdrawn deletion eligibility and row removal while
+  confirmation is open. Native Jazz remains the authority independently of UI.
+- Account actions derive one selected row instead of repeating lookups and
+  clearing a dependency inside its own effect. Sharing's focus derivation uses
+  explicit Svelte derived branches; transaction catalogs use a named type inferred
+  from their canonical schema instead of an inline dynamic-import type expression.
+
+The expanded native sharing browser scenario passes with real authenticated
+sessions: Escape/Close return focus, settings opt-in resets on reopening,
+transaction Cancel returns focus, clipboard rejection exposes a focused read-only
+manual link, and closing removes it. Its existing history/catalog isolation,
+editing/deletion, access removal, settings opt-in and departure checks remain.
+Trace/screenshots remain disabled for the private invitation-link fixture.
+
+Follow-up qualification: Finance's full unit/native suite (1,990 tests),
+application/service-worker and browser-test types pass; DUI's 131 unit tests and
+seven TagManager browser cases pass; Local First library types and 29 shared
+sharing/clipboard tests pass; Clipper web/extension types and 40 component cases
+pass. Shared library builds/strict packaging, workspace peer links, guidance,
+touched-file formatting and whitespace checks pass. The native sharing browser
+scenario passes in 24.5 seconds (33.1 seconds including its fixture build/start).
+These local checks do not claim a new hosted CI or production acceptance result.
+
 > Original redemption-owner qualification: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates

@@ -34,21 +34,20 @@
 		onClose: () => void
 	} = $props()
 	let focusHeading = $state<HTMLSpanElement>()
-	const focusStep = $derived(
-		view.review
-			? `review:${view.review.target.scopeId}`
-			: view.issued
-				? `issued:${view.issued.invitationId}`
-				: view.canCheckStatus
-					? 'status'
-					: view.accepted
-						? 'accepted'
-						: ''
-	)
+	const focusStep = $derived.by(() => {
+		if (view.review) return `review:${view.review.target.scopeId}`
+		if (view.issued) return `issued:${view.issued.invitationId}`
+		if (view.canCheckStatus) return 'status'
+		if (view.accepted) return 'accepted'
+		return ''
+	})
 	const open = $derived(view.open)
 	$effect(() => {
 		if (open && focusStep) focusHeading?.focus()
 	})
+	function focusManualLink(element: Element) {
+		if (element instanceof HTMLInputElement) element.focus()
+	}
 	onDestroy(() => onClose())
 </script>
 
@@ -76,9 +75,9 @@
 		{#if view.issued}<p>{labels.linkInstructions}</p>{/if}
 		{#if manualLink && view.issued}
 			<InputText
+				{@attach focusManualLink}
 				label={labels.link}
 				value={manualLink}
-				autofocus
 				readonly
 				autocomplete="off"
 				spellcheck={false}

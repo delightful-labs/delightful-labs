@@ -6,6 +6,7 @@ import {
 import {
 	financeSharingClipboardRequest,
 	financeSharingReviewRequest,
+	financeSharingMessages,
 	type WorkerSharingCommand
 } from '../../contracts/worker-sharing.js'
 import {
@@ -89,6 +90,7 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		sharingCollaborators: [],
 		canLeaveWorkspace: false,
 		canReviewInvitation: false,
+		invitationEntryMessage: financeSharingMessages.loading,
 		sessionRevision: view?.sessionRevision ?? 0,
 		transactionKind: view?.transactionKind ?? EXPENSE,
 		transactionId: view?.transactionId ?? null,

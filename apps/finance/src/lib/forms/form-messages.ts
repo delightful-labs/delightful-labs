@@ -1,4 +1,12 @@
 import { m } from '#lib/paraglide/messages.js'
+import type { WorkerSharingMessage } from '#lib/contracts/worker-sharing.js'
+
+export function sharingMessageText(message: WorkerSharingMessage): string {
+	if (message.key === 'status.unavailable_subject')
+		return m[message.key]({ subject: m['nouns.account']({ count: 1 }) })
+	return m[message.key]()
+}
+
 /** Presentation-only localization shared by the domain form views. */
 export const formReasonText = {
 	checkRetained: () => m['transactions.check_retained'](),

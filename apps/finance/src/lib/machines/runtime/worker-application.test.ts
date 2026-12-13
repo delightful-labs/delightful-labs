@@ -4134,6 +4134,31 @@ describe('newer Jazz build handover', () => {
 })
 
 describe('Finance identity ownership of sharing', () => {
+	it('selects invitation entry feedback in the worker as connectivity changes', async () => {
+		const f = fixture(undefined, async () => {})
+		try {
+			await f.start()
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			await vi.waitFor(() =>
+				expect(f.view().invitationEntryMessage).toEqual({
+					key: 'login.atproto_sign_in',
+					variant: 'info',
+					action: 'signIn'
+				})
+			)
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: true })
+			await vi.waitFor(() =>
+				expect(f.view().invitationEntryMessage).toEqual({
+					key: 'database.offline',
+					variant: 'info'
+				})
+			)
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			await vi.waitFor(() => expect(f.view().invitationEntryMessage.action).toBe('signIn'))
+		} finally {
+			f.stop()
+		}
+	})
 	it('requires a signed-in identity and the current transport scope before admitting a private link', async () => {
 		const f = fixture()
 		try {
@@ -4159,6 +4184,7 @@ describe('Finance identity ownership of sharing', () => {
 			await f.start()
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
 			await vi.waitFor(() => expect(f.view().canReviewInvitation).toBe(true))
+			expect(f.view().invitationEntryMessage).toEqual({ key: 'status.loading', variant: 'loading' })
 			const scope = f.view()
 			expect(
 				selectFinanceSharingAdmission(f.actor.getSnapshot(), {

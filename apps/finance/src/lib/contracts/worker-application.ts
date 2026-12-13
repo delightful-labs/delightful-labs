@@ -1,4 +1,9 @@
-import { workerSharingCommand, workerSharingView } from './worker-sharing.js'
+import {
+	workerSharingCommand,
+	workerSharingView,
+	workerSharingMessage,
+	financeSharingMessages
+} from './worker-sharing.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
 import { workerSamplesView } from './worker-forms.js'
@@ -373,6 +378,7 @@ export const workerTransactionCatalog = z.strictObject({
 	defaultCategoryId: z.uuid().nullable(),
 	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() }))
 })
+export type WorkerTransactionCatalog = z.output<typeof workerTransactionCatalog>
 export const workerTransactionEntry = z.strictObject({
 	kind: workerTransactionKind,
 	form: workerTransactionEntryView,
@@ -464,6 +470,7 @@ export const financeWorkerView = z.strictObject({
 		.default([]),
 	canLeaveWorkspace: z.boolean().default(false),
 	canReviewInvitation: z.boolean().default(false),
+	invitationEntryMessage: workerSharingMessage.default(financeSharingMessages.loading),
 	type: z.literal('VIEW'),
 	sessionRevision,
 	transactionKind: workerTransactionKind,

@@ -17,15 +17,13 @@
 	text={view.feedback ? m[view.feedback.key]() : ''}
 	variant={view.feedback?.variant ?? 'info'}
 />
-{#if open}
-	<Dialog heading={label} bind:open closedby="any">
-		<Button
-			type="button"
-			onclick={() => {
-				open = false
-				onDelete()
-			}}>{label}</Button
-		>
-		<Button type="button" onclick={() => (open = false)}>{m['actions.cancel']()}</Button>
-	</Dialog>
-{/if}
+<Dialog heading={label} bind:open closedby="any">
+	<Button
+		type="button"
+		onclick={() => {
+			open = false
+			onDelete()
+		}}>{label}</Button
+	>
+	<Button type="button" onclick={() => (open = false)}>{m['actions.cancel']()}</Button>
+</Dialog>
