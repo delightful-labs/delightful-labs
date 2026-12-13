@@ -87,6 +87,12 @@ function domainResult(
 			outcome: result.reason === 'profileUnavailable' ? 'profileUnavailable' : 'conflict',
 			settlement: 'notStarted'
 		}
+	if (result.outcome === 'observed')
+		return {
+			outcome: 'failed',
+			settlement: 'notStarted',
+			error: new Error('Workspace creation completed without creating a workspace')
+		}
 	// This adapter uses local mode; project the wider shared receipt union into
 	// its existing durable or definitively unpersisted domain outcomes.
 	if (result.outcome === 'failed')

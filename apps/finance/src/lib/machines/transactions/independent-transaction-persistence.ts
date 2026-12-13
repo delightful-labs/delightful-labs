@@ -1,3 +1,5 @@
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { financeTagWriter } from '../../data/tag-writes.js'
 import type { PaymentMethod } from '#lib/domain/payment-method.js'
 import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transaction-source.js'
@@ -87,57 +89,61 @@ function planTransaction(
 	return { row, selection, catalogAccountId: null }
 }
 const read = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) => {
-		const [tags, category] = await Promise.allSettled([
-			Promise.resolve().then(() =>
-				input.tx.all(
-					app.tags.where({ organizationId: input.values.organizationId, kind: input.values.kind }),
-					{ tier: 'local-first' }
+	run: async ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; values: IndependentTransaction }
+	}) =>
+		input.call(async () => {
+			const [tags, category] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(
+						app.tags.where({
+							organizationId: input.values.organizationId,
+							kind: input.values.kind
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.one(app.categories.where({ id: input.values.categoryId }), {
+						tier: 'local-first'
+					})
 				)
-			),
-			Promise.resolve().then(() =>
-				input.tx.one(app.categories.where({ id: input.values.categoryId }), { tier: 'local-first' })
-			)
-		])
-		if (tags.status === 'rejected') throw tags.reason
-		if (category.status === 'rejected') throw category.reason
-		return { tags: tags.value, category: category.value }
-	}
+			])
+			return { tags, category }
+		})
 })
 
 const readEdit = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; id: string } }) => {
-		const results = await Promise.allSettled([
-			Promise.resolve().then(() =>
-				input.tx.all(app.transactions.where({ id: input.id }), { tier: 'local-first' })
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.transactionTags.where({ transactionId: input.id }), {
-					tier: 'local-first'
-				})
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }), {
-					tier: 'local-first'
-				})
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }), {
-					tier: 'local-first'
-				})
-			)
-		])
-		const [rows, links, expenseTransfers, incomeTransfers] = results
-		if (rows.status === 'rejected') throw rows.reason
-		if (links.status === 'rejected') throw links.reason
-		if (expenseTransfers.status === 'rejected') throw expenseTransfers.reason
-		if (incomeTransfers.status === 'rejected') throw incomeTransfers.reason
-		return {
-			existing: rows.value[0],
-			links: links.value,
-			transfers: [...expenseTransfers.value, ...incomeTransfers.value]
-		}
-	}
+	run: async ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(async () => {
+			const [rows, links, expenseTransfers, incomeTransfers] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(app.transactions.where({ id: input.id }), { tier: 'local-first' })
+				),
+				relatedRead(() =>
+					input.tx.all(app.transactionTags.where({ transactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				)
+			])
+			return {
+				existing: rows[0],
+				links,
+				transfers: [...expenseTransfers, ...incomeTransfers]
+			}
+		})
 })
 type EditSnapshot = OutputFrom<typeof readEdit>
 function editable(existing: TransactionRow | undefined, values: IndependentTransaction) {
@@ -151,8 +157,8 @@ function editable(existing: TransactionRow | undefined, values: IndependentTrans
 	)
 }
 const readMoveCheck = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; id: string } }) =>
-		input.tx.all(app.checks.where({ id: input.id }), { tier: 'local-first' })
+	run: ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(() => input.tx.all(app.checks.where({ id: input.id }), { tier: 'local-first' }))
 })
 const prepare = createAsyncLogic({
 	run: ({
@@ -175,6 +181,7 @@ const prepare = createAsyncLogic({
 	}
 })
 type StageInput = {
+	call: NativeTransactionCall
 	tx: Transaction
 	plan: Plan
 	transactionId: string
@@ -198,26 +205,29 @@ function stageTags({ tx, plan, transactionId }: StageInput) {
 	)
 }
 const stage = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
 const update = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		if (input.plan.moveCheck)
-			input.tx.update(app.checks, input.plan.moveCheck.id, {
-				accountId: input.plan.moveCheck.accountId
-			})
-		input.tx.update(app.transactions, input.transactionId, input.plan.row)
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			if (input.plan.moveCheck)
+				input.tx.update(app.checks, input.plan.moveCheck.id, {
+					accountId: input.plan.moveCheck.accountId
+				})
+			input.tx.update(app.transactions, input.transactionId, input.plan.row)
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
 
 type DomainInput = FinanceDomainInput<IndependentTransactionInput>
 type Context = {
+	call: NativeTransactionCall
 	input: IndependentTransactionInput
 	owner: DomainInput['owner']
 	tx: Transaction
@@ -256,6 +266,7 @@ const domain = setup({
 		input: input.attempt.draft,
 		owner: input.owner,
 		tx: input.resource,
+		call: input.call,
 		transactionId: input.attempt.draft.transactionId,
 		values: input.attempt.draft.values,
 		tags: [],
@@ -331,7 +342,11 @@ const domain = setup({
 						readingEdit: {
 							invoke: {
 								src: 'readEdit',
-								input: ({ context }) => ({ tx: required(context.tx), id: context.transactionId }),
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									id: context.transactionId
+								}),
 								onDone: (args) => {
 									return { target: 'checkingEdit', context: { edit: args.event.output } }
 								},
@@ -380,6 +395,7 @@ const domain = setup({
 								src: 'readMoveCheck',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									id: required(required(context.values).checkId ?? undefined)
 								}),
 								onDone: (args) => {
@@ -413,6 +429,7 @@ const domain = setup({
 								src: 'read',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									values: required(context.values)
 								}),
 								onDone: (args) => {
@@ -461,6 +478,7 @@ const domain = setup({
 								src: 'update',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									plan: required(context.plan),
 									transactionId: context.transactionId,
 									edit: context.edit
@@ -473,6 +491,7 @@ const domain = setup({
 								src: 'stage',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									plan: required(context.plan),
 									transactionId: context.transactionId
 								}),

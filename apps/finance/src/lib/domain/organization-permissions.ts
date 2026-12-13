@@ -3,6 +3,17 @@ import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import type { AccountSharingBundle } from '../validation/accounts.js'
 import type { OrganizationMember } from '../queries.js'
 
+type AccountAccessMember = Pick<
+	OrganizationMember,
+	'id' | 'organizationId' | 'role' | 'accountAccessMode'
+>
+
+export function canManageSharing<Member extends Pick<OrganizationMember, 'role'>>(
+	membership: Member | null | undefined
+): membership is Member {
+	return membership?.role === ORGANIZATION_ROLE.OWNER
+}
+
 export function canManageBankCredentials(
 	membership: OrganizationMember | null | undefined,
 	organizationId: string
@@ -14,7 +25,7 @@ export function canManageBankCredentials(
 }
 
 export function canWriteAccount(
-	membership: OrganizationMember | null | undefined,
+	membership: AccountAccessMember | null | undefined,
 	organizationId: string | null,
 	accountId: string,
 	grants: readonly {

@@ -1,3 +1,4 @@
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { EXPENSE, INCOME } from '#lib/domain/transaction-kind.js'
 import { canDeleteAccount, canWriteAccount } from '#lib/domain/organization-permissions.js'
 import { findInternalTransferCounterparts } from '#lib/domain/internal-transfer.js'
@@ -17,7 +18,7 @@ import {
 	createFinanceTransactionLifecycle,
 	financeTransactionError
 } from '../persistence/domain-transaction.js'
-import { relatedRead, snapshotValue } from '../persistence/related-snapshot.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { ActorFromLogic, ActorRefFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
@@ -138,58 +139,66 @@ const read = createAsyncLogic({
 	run: async ({
 		input
 	}: {
-		input: { tx: Tx; request: InternalTransferLinkInput }
-	}): Promise<Records> => {
-		const { tx, request } = input
-		const results = await Promise.allSettled([
-			relatedRead(() => tx.one(app.transactions.where({ id: request.expenseTransactionId }))),
-			relatedRead(() => tx.one(app.transactions.where({ id: request.incomeTransactionId }))),
-			relatedRead(() =>
-				tx.one(
-					app.organizationMembers.where({
-						organizationId: request.organizationId,
-						userId: request.identityId
-					})
+		input: { call: NativeTransactionCall; tx: Tx; request: InternalTransferLinkInput }
+	}): Promise<Records> =>
+		input.call(async () => {
+			const { tx, request } = input
+			const [
+				expense,
+				income,
+				membership,
+				grants,
+				expenseOutgoing,
+				expenseIncoming,
+				incomeOutgoing,
+				incomeIncoming
+			] = await settledReads([
+				relatedRead(() => tx.one(app.transactions.where({ id: request.expenseTransactionId }))),
+				relatedRead(() => tx.one(app.transactions.where({ id: request.incomeTransactionId }))),
+				relatedRead(() =>
+					tx.one(
+						app.organizationMembers.where({
+							organizationId: request.organizationId,
+							userId: request.identityId
+						})
+					)
+				),
+				relatedRead(() =>
+					tx.all(
+						app.accountMemberships.where({
+							organizationId: request.organizationId,
+							userId: request.identityId
+						})
+					)
+				),
+				relatedRead(() =>
+					tx.all(
+						app.internalTransfers.where({ expenseTransactionId: request.expenseTransactionId })
+					)
+				),
+				relatedRead(() =>
+					tx.all(app.internalTransfers.where({ incomeTransactionId: request.expenseTransactionId }))
+				),
+				relatedRead(() =>
+					tx.all(app.internalTransfers.where({ expenseTransactionId: request.incomeTransactionId }))
+				),
+				relatedRead(() =>
+					tx.all(app.internalTransfers.where({ incomeTransactionId: request.incomeTransactionId }))
 				)
-			),
-			relatedRead(() =>
-				tx.all(
-					app.accountMemberships.where({
-						organizationId: request.organizationId,
-						userId: request.identityId
-					})
-				)
-			),
-			relatedRead(() =>
-				tx.all(app.internalTransfers.where({ expenseTransactionId: request.expenseTransactionId }))
-			),
-			relatedRead(() =>
-				tx.all(app.internalTransfers.where({ incomeTransactionId: request.expenseTransactionId }))
-			),
-			relatedRead(() =>
-				tx.all(app.internalTransfers.where({ expenseTransactionId: request.incomeTransactionId }))
-			),
-			relatedRead(() =>
-				tx.all(app.internalTransfers.where({ incomeTransactionId: request.incomeTransactionId }))
-			)
-		])
-		const expense = snapshotValue(results[0]),
-			income = snapshotValue(results[1]),
-			membership = snapshotValue(results[2]),
-			grants = snapshotValue(results[3]),
-			expenseOutgoing = snapshotValue(results[4]),
-			expenseIncoming = snapshotValue(results[5]),
-			incomeOutgoing = snapshotValue(results[6]),
-			incomeIncoming = snapshotValue(results[7])
+			])
 
-		return {
-			expense,
-			income,
-			membership,
-			grants: grants.map(({ accountId, access, canDelete }) => ({ accountId, access, canDelete })),
-			links: [...expenseOutgoing, ...expenseIncoming, ...incomeOutgoing, ...incomeIncoming]
-		}
-	}
+			return {
+				expense,
+				income,
+				membership,
+				grants: grants.map(({ accountId, access, canDelete }) => ({
+					accountId,
+					access,
+					canDelete
+				})),
+				links: [...expenseOutgoing, ...expenseIncoming, ...incomeOutgoing, ...incomeIncoming]
+			}
+		})
 })
 
 function assess(records: Records, request: InternalTransferLinkInput): Assessment {
@@ -219,29 +228,34 @@ const stage = createAsyncLogic({
 	run: ({
 		input
 	}: {
-		input: { tx: Tx; assessment: Extract<Assessment, { outcome: 'eligible' }> }
-	}) => {
-		const { tx, assessment } = input
-		const transferId = crypto.randomUUID()
-		tx.update(app.transactions, assessment.expense.id, { internalTransferId: transferId })
-		tx.update(app.transactions, assessment.income.id, { internalTransferId: transferId })
-		const transfer = tx.insert(
-			app.internalTransfers,
-			{
-				organizationId: assessment.expense.organizationId,
-				expenseTransactionId: assessment.expense.id,
-				incomeTransactionId: assessment.income.id,
-				expenseAccountId: assessment.expense.accountId,
-				incomeAccountId: assessment.income.accountId,
-				expenseAmountMinor: assessment.expense.amountMinor,
-				expenseCurrency: assessment.expense.currency,
-				incomeAmountMinor: assessment.income.amountMinor,
-				incomeCurrency: assessment.income.currency
-			},
-			{ id: transferId }
-		)
-		return Promise.resolve(transfer.id)
-	}
+		input: {
+			call: NativeTransactionCall
+			tx: Tx
+			assessment: Extract<Assessment, { outcome: 'eligible' }>
+		}
+	}) =>
+		input.call(() => {
+			const { tx, assessment } = input
+			const transferId = crypto.randomUUID()
+			tx.update(app.transactions, assessment.expense.id, { internalTransferId: transferId })
+			tx.update(app.transactions, assessment.income.id, { internalTransferId: transferId })
+			const transfer = tx.insert(
+				app.internalTransfers,
+				{
+					organizationId: assessment.expense.organizationId,
+					expenseTransactionId: assessment.expense.id,
+					incomeTransactionId: assessment.income.id,
+					expenseAccountId: assessment.expense.accountId,
+					incomeAccountId: assessment.income.accountId,
+					expenseAmountMinor: assessment.expense.amountMinor,
+					expenseCurrency: assessment.expense.currency,
+					incomeAmountMinor: assessment.income.amountMinor,
+					incomeCurrency: assessment.income.currency
+				},
+				{ id: transferId }
+			)
+			return Promise.resolve(transfer.id)
+		})
 })
 
 export type InternalTransferUnlinkInput = Omit<TransferEndpointRequest, 'db'> & {
@@ -1261,7 +1275,11 @@ const linkDomain = setup({
 						reading: {
 							invoke: {
 								src: 'read',
-								input: ({ context }) => ({ tx: context.resource, request: context.attempt.draft }),
+								input: ({ context }) => ({
+									tx: context.resource,
+									call: context.call,
+									request: context.attempt.draft
+								}),
 								onDone: ({ event }) => ({ target: 'assessing', context: { records: event.output } })
 							}
 						},
@@ -1300,6 +1318,7 @@ const linkDomain = setup({
 								src: 'stage',
 								input: ({ context }) => ({
 									tx: context.resource,
+									call: context.call,
 									assessment: eligibleAssessment(context.assessment)
 								}),
 								onDone: ({ event }) => ({

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createActor, toPromise, waitFor } from 'xstate'
 import { z } from 'zod'
+import { projectInvitationAuthorityReply } from 'delightful-local-first/workspace/invitations/client'
 import {
 	createSharingMachine,
 	selectSharingView
@@ -209,7 +210,8 @@ describe('shared invitation owner with native Clipper library/document scope', (
 					assess: () => ({ kind: 'ready' }),
 					newOperationId: () => crypto.randomUUID(),
 					copy: async () => {},
-					execute: async ({ operationId, command, scope }) => {
+					execute: async (request) => {
+						const { operationId, command, scope } = request
 						if (command.kind !== 'review' && command.kind !== 'accept')
 							throw new Error('Fixture command unavailable')
 						const response = await handle(
@@ -231,29 +233,9 @@ describe('shared invitation owner with native Clipper library/document scope', (
 						)
 						const body: unknown = await response.json()
 						const reply = schema.parse(body)
-						if (
-							reply.operationId !== operationId ||
-							reply.invitationId !== command.link.invitationId
-						)
-							throw new Error('Mismatched fixture operation')
-						if (reply.outcome === 'reviewed')
-							return {
-								kind: 'reviewed',
-								review: {
-									target: {
-										workspaceId: reply.review.workspaceId,
-										scopeId: reply.review.scopeId,
-										name: reply.review.subjectName
-									},
-									role: reply.review.role,
-									expiresAt: reply.review.expiresAt
-								}
-							}
-						return {
-							kind: 'accepted',
-							workspaceId: libraryId,
-							membershipId: reply.settlement.decision.membershipId
-						}
+						const projected = projectInvitationAuthorityReply(request, reply)
+						if (!projected) throw new Error('Mismatched fixture operation')
+						return projected
 					}
 				}
 			}),

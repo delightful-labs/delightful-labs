@@ -1,16 +1,20 @@
+import type { AuthorityOperationDraft } from './authority-operation.js'
 import { createAsyncLogic, setup, types } from 'xstate'
-import type { TransactionDomainInput } from '../../contracts/domain-transaction.js'
 import type {
-	InvitationAuthorityAdmission,
+	TransactionDomainInput,
+	NativeTransactionCall
+} from '../../contracts/domain-transaction.js'
+import type {
 	WorkspaceAdministrationCapability,
 	WorkspaceAdministrationIdentity
 } from '../../contracts/workspace-invitation-authority.js'
 
-export type AdministrationDraft<Request, Transaction, Write, Preparation = never> = {
-	preparation: Preparation | undefined
-	request: Request
-	admission: Extract<InvitationAuthorityAdmission<Transaction, Write>, { outcome: 'admitted' }>
-}
+export type AdministrationDraft<
+	Request,
+	Transaction,
+	Write,
+	Preparation = never
+> = AuthorityOperationDraft<Request, Transaction, Write, Preparation>
 
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing administration domain resource')
@@ -42,7 +46,9 @@ export function createAdministrationDomain<
 ) {
 	type Input = TransactionDomainInput<
 		AdministrationDraft<Request, Transaction, Write, Preparation>,
-		Transaction
+		Transaction,
+		Receipt,
+		WorkspaceAdministrationIdentity
 	>
 	type Context = {
 		input: Input
@@ -50,14 +56,19 @@ export function createAdministrationDomain<
 	}
 	const read = createAsyncLogic<Records, Input>({
 		run: async ({ input }) =>
-			capability.read(
-				input.resource,
-				input.attempt.draft.request,
-				input.attempt.draft.admission.accountId
+			input.call(() =>
+				capability.read(
+					input.resource,
+					input.attempt.draft.request,
+					input.attempt.draft.admission.accountId
+				)
 			)
 	})
-	const stage = createAsyncLogic<Receipt, { resource: Transaction; plan: Plan }>({
-		run: async ({ input }) => capability.stage(input.resource, input.plan)
+	const stage = createAsyncLogic<
+		Receipt,
+		{ resource: Transaction; plan: Plan; call: NativeTransactionCall }
+	>({
+		run: async ({ input }) => input.call(() => capability.stage(input.resource, input.plan))
 	})
 	return setup({
 		schemas: {
@@ -100,6 +111,10 @@ export function createAdministrationDomain<
 						draft.admission.accountId,
 						draft.preparation
 					)
+					if (assessment.outcome === 'observed') {
+						enq(() => context.input.owner.send({ type: 'PREPARED', assessment }))
+						return { target: 'awaitingRollback' }
+					}
 					if (assessment.outcome === 'blocked') {
 						enq(() => context.input.owner.send({ type: 'PREPARED', assessment }))
 						return { target: 'awaitingRollback' }
@@ -123,6 +138,7 @@ export function createAdministrationDomain<
 					src: 'stage',
 					input: ({ context }) => ({
 						resource: context.input.resource,
+						call: context.input.call,
 						plan: required(context.facts.plan)
 					}),
 					onDone: ({ event }) => ({

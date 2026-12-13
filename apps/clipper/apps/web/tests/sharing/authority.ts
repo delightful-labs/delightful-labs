@@ -1,3 +1,4 @@
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { z } from 'zod'
 import type { OutputFrom } from 'xstate'
 import {
@@ -13,6 +14,8 @@ import {
 } from 'jazz-tools'
 import {
 	createJazzInvitationAuthority,
+	invitationConsumption,
+	type JazzInvitationAuthorityCapability,
 	hashInvitationCode,
 	verifyInvitationCode
 } from 'delightful-local-first/backend/jazz/invitation-authority'
@@ -22,7 +25,6 @@ import {
 } from 'delightful-local-first/workspace/invitations/authority-workflow'
 import type {
 	DetachedTransaction,
-	InvitationAuthorityCapability,
 	WorkspaceAdministrationCapability
 } from 'delightful-local-first/workspace/invitations/authority-contracts'
 import { app } from './jazz/jazz.generated.js'
@@ -44,22 +46,11 @@ type Facts = Readonly<{
 	grant: Grant | null
 	evidenceGrantId: string | null
 }>
-type Capability = InvitationAuthorityCapability<
-	Credentials,
-	Tx,
-	SerializableWriteHandle,
-	'collaborator',
-	Facts
->
+type Capability = JazzInvitationAuthorityCapability<'collaborator', Facts>
 
+// Public fixture hook for native stale-snapshot/race tests.
 export function clipperSharingOwner(capability: Capability) {
-	return createInvitationAuthorityMachine<
-		Credentials,
-		Tx,
-		SerializableWriteHandle,
-		'collaborator',
-		Facts
-	>(capability)
+	return createInvitationAuthorityMachine(capability)
 }
 
 export const codeDigest = hashInvitationCode
@@ -75,7 +66,7 @@ export function clipperSharingAuthority(
 ) {
 	const native = createJazzInvitationAuthority(jazz, retain)
 	const capability: Capability = {
-		admit: native.admit,
+		...native,
 		read: async (tx, identity, accountId, purpose) => {
 			if (purpose === 'status') {
 				const proofs = await tx.all(
@@ -87,33 +78,21 @@ export function clipperSharingAuthority(
 				)
 				if (proofs.length > 1) return { outcome: 'unavailable' }
 				const proof = proofs[0]
-				if (!proof)
-					return {
-						outcome: 'observed',
-						records: {
-							invitation: null,
-							membership: null,
-							evidence: null,
-							policy: {
-								library: null,
-								document: null,
-								documentId: '',
-								inviterId: null,
-								grant: null,
-								evidenceGrantId: null
-							}
-						}
-					}
-				const [library, document, members, grants] = await Promise.all([
-					tx.one(app.libraries.where({ id: proof.libraryId })),
-					tx.one(app.libraryDocuments.where({ id: proof.documentId })),
-					tx.all(app.sharingMembers.where({ libraryId: proof.libraryId, accountId })),
-					tx.all(
-						app.sharingGrants.where({
-							libraryId: proof.libraryId,
-							documentId: proof.documentId,
-							accountId
-						})
+				if (!proof) return { outcome: 'missing' }
+				const [library, document, members, grants] = await settledReads([
+					relatedRead(() => tx.one(app.libraries.where({ id: proof.libraryId }))),
+					relatedRead(() => tx.one(app.libraryDocuments.where({ id: proof.documentId }))),
+					relatedRead(() =>
+						tx.all(app.sharingMembers.where({ libraryId: proof.libraryId, accountId }))
+					),
+					relatedRead(() =>
+						tx.all(
+							app.sharingGrants.where({
+								libraryId: proof.libraryId,
+								documentId: proof.documentId,
+								accountId
+							})
+						)
 					)
 				])
 				if (members.length > 1 || grants.length > 1) return { outcome: 'unavailable' }
@@ -154,36 +133,40 @@ export function clipperSharingAuthority(
 					}
 				}
 			}
-			const [offer, evidence] = await Promise.all([
-				tx.one(app.sharingOffers.where({ id: identity.invitationId })),
-				tx.all(app.sharingRedemptions.where({ operationId: identity.operationId, accountId }))
+			const [offer, evidence] = await settledReads([
+				relatedRead(() => tx.one(app.sharingOffers.where({ id: identity.invitationId }))),
+				relatedRead(() =>
+					tx.all(app.sharingRedemptions.where({ operationId: identity.operationId, accountId }))
+				)
 			])
-			if (!offer || evidence.length > 1) return { outcome: 'unavailable' }
-			const [library, document, members, grants] = await Promise.all([
-				tx.one(app.libraries.where({ id: offer.libraryId })),
-				tx.one(app.libraryDocuments.where({ id: offer.documentId })),
-				tx.all(app.sharingMembers.where({ libraryId: offer.libraryId, accountId })),
-				tx.all(
-					app.sharingGrants.where({
-						libraryId: offer.libraryId,
-						documentId: offer.documentId,
-						accountId
-					})
+			if (evidence.length > 1) return { outcome: 'unavailable' }
+			if (!offer) return { outcome: 'missing' }
+			const [library, document, members, grants] = await settledReads([
+				relatedRead(() => tx.one(app.libraries.where({ id: offer.libraryId }))),
+				relatedRead(() => tx.one(app.libraryDocuments.where({ id: offer.documentId }))),
+				relatedRead(() =>
+					tx.all(app.sharingMembers.where({ libraryId: offer.libraryId, accountId }))
+				),
+				relatedRead(() =>
+					tx.all(
+						app.sharingGrants.where({
+							libraryId: offer.libraryId,
+							documentId: offer.documentId,
+							accountId
+						})
+					)
 				)
 			])
 			if (members.length > 1 || grants.length > 1) return { outcome: 'unavailable' }
 			const member = members[0],
 				proof = evidence[0],
 				grant = grants[0]
-			const allConsumed =
-				offer.consumedAccountId !== null &&
-				offer.consumedOperationId !== null &&
-				offer.consumedMembershipId !== null
-			const noneConsumed =
-				offer.consumedAccountId === null &&
-				offer.consumedOperationId === null &&
-				offer.consumedMembershipId === null
-			if (!allConsumed && !noneConsumed) return { outcome: 'unavailable' }
+			const consumed = invitationConsumption({
+				accountId: offer.consumedAccountId,
+				operationId: offer.consumedOperationId,
+				membershipId: offer.consumedMembershipId
+			})
+			if (consumed === undefined) return { outcome: 'unavailable' }
 			return {
 				outcome: 'observed',
 				records: {
@@ -194,16 +177,7 @@ export function clipperSharingAuthority(
 						codeDigest: offer.codeDigest,
 						expiresAt: offer.expiresAt,
 						revoked: offer.revoked,
-						consumed:
-							offer.consumedAccountId !== null &&
-							offer.consumedOperationId !== null &&
-							offer.consumedMembershipId !== null
-								? {
-										accountId: offer.consumedAccountId,
-										operationId: offer.consumedOperationId,
-										membershipId: offer.consumedMembershipId
-									}
-								: null
+						consumed
 					},
 					membership: member
 						? { id: member.id, workspaceId: member.libraryId, accountId: member.accountId }
@@ -383,15 +357,17 @@ export function clipperSharingAdministration(
 		...native,
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,
 		read: async (tx, request) => {
-			const [library, document, grants] = await Promise.all([
-				tx.one(app.libraries.where({ id: request.workspaceId })),
-				tx.one(app.libraryDocuments.where({ id: request.documentId })),
-				tx.all(
-					app.sharingGrants.where({
-						libraryId: request.workspaceId,
-						documentId: request.documentId,
-						accountId: request.subjectId
-					})
+			const [library, document, grants] = await settledReads([
+				relatedRead(() => tx.one(app.libraries.where({ id: request.workspaceId }))),
+				relatedRead(() => tx.one(app.libraryDocuments.where({ id: request.documentId }))),
+				relatedRead(() =>
+					tx.all(
+						app.sharingGrants.where({
+							libraryId: request.workspaceId,
+							documentId: request.documentId,
+							accountId: request.subjectId
+						})
+					)
 				)
 			])
 			return {

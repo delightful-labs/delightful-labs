@@ -10,6 +10,7 @@ import {
 	createJazzInvitationAuthority,
 	createInvitationCode,
 	invitationAuthorityReply,
+	invitationConsumption,
 	verifyInvitationCode
 } from './invitation-authority.js'
 
@@ -71,6 +72,16 @@ async function admitted() {
 }
 
 describe('Jazz invitation authority boundary', () => {
+	it('distinguishes pending, consumed and partial native invitation markers', () => {
+		expect(
+			invitationConsumption({ accountId: null, operationId: null, membershipId: null })
+		).toBeNull()
+		const consumed = { accountId: 'account', operationId: 'operation', membershipId: 'member' }
+		expect(invitationConsumption(consumed)).toEqual(consumed)
+		for (const field of ['accountId', 'operationId', 'membershipId']) {
+			expect(invitationConsumption({ ...consumed, [field]: null })).toBeUndefined()
+		}
+	})
 	it('refuses a different verified cookie identity than the client scope claim', async () => {
 		const f = adapter()
 		const call = request()
@@ -330,11 +341,14 @@ describe('Jazz invitation authority boundary', () => {
 describe('native transaction custody handoff', () => {
 	it('retains an actual Jazz serializable transaction after owner stop for host rollback', async () => {
 		const f = adapter(),
-			read = deferred<void>()
+			read = deferred<void>(),
+			entered = deferred<void>()
 		const actor = createActor(
 			createInvitationAuthorityMachine({
+				...f.authority,
 				admit: () => f.authority.admit(request()),
 				read: async () => {
+					entered.resolve()
 					await read.promise
 					return { outcome: 'unavailable' }
 				},
@@ -353,11 +367,7 @@ describe('native transaction custody handoff', () => {
 		)
 		try {
 			actor.start()
-			await vi.waitFor(() =>
-				expect(actor.getSnapshot().value).toEqual({
-					running: { control: 'active', work: 'reading' }
-				})
-			)
+			await entered.promise
 			actor.stop()
 			const handoff = f.retain.mock.calls[0]
 			if (!handoff) throw new Error('Missing native custody')

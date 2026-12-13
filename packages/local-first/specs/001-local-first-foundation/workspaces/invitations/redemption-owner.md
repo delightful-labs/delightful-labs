@@ -2,30 +2,31 @@
 
 ## Cross-cutting architecture review (2026-12-13)
 
-The current feature has working shared owners, but its composition is inconsistent.
-Function-by-function cleanup does not resolve that inconsistency. This review is
-the refactoring target; it does **not** claim the server consolidation below is
-implemented or qualified.
+The review found duplicated transaction lifecycles and inconsistent read-only
+completion. The consolidation below is implemented: invitation and administration
+operations compose the same authority-operation and transaction owners. The
+following findings describe the pre-refactor baseline; qualification is recorded
+separately below.
 
-### Current responsibilities and duplication
+### Findings before consolidation
 
-| Responsibility | Current implementation | Required consolidation |
-| --- | --- | --- |
-| Interaction, scope invalidation, uncertain-operation reconciliation | Shared `sharing.ts` and `authority-client-operation.ts` | Keep one owner and stable operation identity across apps. |
-| Window clipboard reply | Finance imperative adapter; shared finite reply replacement under review | One finite Window workflow with host-native effects and scope observations. |
-| HTTP validation, attribution and request drain | Shared `authority-request.ts` and Jazz authority adapter | Keep existing native admission and request ownership. |
-| Acquisition, issued work, commit, confirmation, rollback, retained custody | Invitation authority implements its own lifecycle; administration composes `domain-transaction.ts` / `creation-transaction.ts`; both use transaction custody | Compose one transaction lifetime with explicit successful no-write completion. |
-| Invitation evidence, verification, expiry, consumption and replay | Shared invitation owner, plus repeated record interpretation in Finance and Clipper adapters | Shared invitation decisions and result interpretation, with native app snapshot mappings. |
-| App access rules | Finance acceptance assessment, administration policy and local permission advice | Named Finance rules with explicit inputs and reused definitions where the guarantees match. Native Jazz permissions remain authoritative for ordinary client operations; attributed backend writes require explicit server authorization. |
-| Wire validation, correlation and projection | Canonical Finance Zod schema plus mixed client/server projection | Preserve one schema and exact operation/intent correlation; separate typed protocol projection from lifecycle and app policy. |
+| Responsibility                                                             | Current implementation                                                                                                                                       | Required consolidation                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Interaction, scope invalidation, uncertain-operation reconciliation        | Shared `sharing.ts` and `authority-client-operation.ts`                                                                                                      | Keep one owner and stable operation identity across apps.                                                                                                                                                                                 |
+| Window clipboard reply                                                     | Finance imperative adapter; shared finite reply replacement under review                                                                                     | One finite Window workflow with host-native effects and scope observations.                                                                                                                                                               |
+| HTTP validation, attribution and request drain                             | Shared `authority-request.ts` and Jazz authority adapter                                                                                                     | Keep existing native admission and request ownership.                                                                                                                                                                                     |
+| Acquisition, issued work, commit, confirmation, rollback, retained custody | Invitation authority implements its own lifecycle; administration composes `domain-transaction.ts` / `creation-transaction.ts`; both use transaction custody | Compose one transaction lifetime with explicit successful no-write completion.                                                                                                                                                            |
+| Invitation evidence, verification, expiry, consumption and replay          | Shared invitation owner, plus repeated record interpretation in Finance and Clipper adapters                                                                 | Shared invitation decisions and result interpretation, with native app snapshot mappings.                                                                                                                                                 |
+| App access rules                                                           | Finance acceptance assessment, administration policy and local permission advice                                                                             | Named Finance rules with explicit inputs and reused definitions where the guarantees match. Native Jazz permissions remain authoritative for ordinary client operations; attributed backend writes require explicit server authorization. |
+| Wire validation, correlation and projection                                | Canonical Finance Zod schema plus mixed client/server projection                                                                                             | Preserve one schema and exact operation/intent correlation; separate typed protocol projection from lifecycle and app policy.                                                                                                             |
 
-Finance's `server/account-sharing.ts` currently mixes native snapshot projection,
+Before consolidation, Finance's `server/account-sharing.ts` mixed native snapshot projection,
 Finance eligibility, shared-record mapping, and write staging. It creates the shared
 authority owner; it is not itself that owner. Clipper's fixture has different native
 tables but repeats parts of record interpretation. Extracting these functions into
 unrelated files would leave the same architecture and is not this review's target.
 
-The common transaction contract currently models `eligible` and `blocked`.
+The previous common transaction contract modeled only `eligible` and `blocked`.
 Invitation handling additionally needs a successful **no-write** result: review,
 status and existing-access decisions must release a read transaction without
 pretending to commit a mutation or treating success as a refusal. The current
@@ -33,10 +34,9 @@ workspace-creation-shaped attempt/result also carries fields such as `membership
 that are not generic operation identity. Administration currently fills that field
 with its operation ID. Consolidation must address those semantics at the shared
 contract rather than introduce more placeholder identities.
-Administration status/already-applied decisions currently produce an empty write
-plan and travel through staging/commit; invitation review/status instead release
-their read transaction. This is an observable lifecycle difference to remove, not
-just repeated source text to extract.
+Administration status/already-applied decisions previously produced an empty write
+plan and traveled through staging/commit; invitation review/status instead released
+their read transaction. Consolidation removes that observable lifecycle difference.
 
 ### Common ownership model
 
@@ -105,8 +105,59 @@ Ordinary local Finance work remains independent of this online administration pa
    packed consumers and both app/browser qualifications. Passing leaf tests alone
    does not complete this architectural refactor.
 
-The clipboard and parser changes under review address their specific boundaries.
-They are not evidence that this broader server consolidation is complete.
+### Implemented composition and qualification
+
+- `authority-operation.ts` owns admission, optional offer preparation and interruption.
+  Invitation and administration factories bind their domain children to that owner.
+- `creation-transaction.ts` contains one transaction implementation, composed by
+  `domain-transaction.ts`. Its domain preparation protocol selects `observed`,
+  `blocked` or `eligible`. Successful observation requires confirmed release;
+  administration returns `notStarted` without staging or committing an empty plan.
+- Generic operation identity replaces placeholder membership IDs in authority work.
+  The existing workspace-creation factory retains its original identity defaults
+  and callback signatures through a thin adapter to the same implementation.
+- `TransactionDomainInput.call` records the actual native promise in existing
+  custody. It must surround issued transaction I/O; retaining the promise waiting
+  for an actor report can wait forever after that actor stops. Native read/stage
+  producers in both apps use this contract. Related parallel reads use the public
+  `transactions/snapshot` drain before reporting any query failure.
+- Unknown confirmation follows the existing retain-after-issue policy. It does
+  not initiate rollback or retry. The transaction owner transfers custody before
+  its bounded result reaches the HTTP host. The old explicit handoff field remains
+  accepted by the transport projector for existing callers; new owners do not
+  return native handles.
+- `invitation-domain.ts` owns correlation, verification, evidence, membership,
+  revocation, service time, expiry, consumption, review and selected staging.
+  Missing native records are an explicit observation; apps no longer fabricate
+  all-null policy records to represent absence.
+- Finance's server binding supplies named native snapshot/staging functions.
+  `domain/account-sharing-policy.ts` supplies its pure assessment, reusing the
+  ordinary account-write and sharing-owner rules where their guarantees match.
+  Exact-operation reconciliation still requires the exact current grant.
+  Workspace publication uses one shared Finance predicate.
+- Finance and Clipper use the same native consumption-marker interpretation and
+  public invitation-reply projector. App Zod schemas retain role validation;
+  the shared projector owns exact operation/invitation/intent correlation.
+  Clipboard reply is a finite Window-owned shared machine with native host effects.
+
+The full shared suite passes 1,498 cases and Finance passes 1,989, including native
+sharing and existing transaction consumers. Source/test types and the packed
+consumer suite pass. Native cleanup regressions hold reads/staging pending, stop
+the owner, and prove the retained native receipt settles without an actor report.
+Clipper's full verification passes: 1,014 unit/native cases, 40 component cases,
+four native convergence cases, web/extension types and production build. The
+Finance two-session native sharing browser scenario passes (24.2 seconds), covering
+issue/copy/review/accept, private catalog boundaries, collaborator edits/deletion,
+access removal, settings opt-in and departure. All 22 Clipper account-browser
+cases pass from a cold Vite prebundle (58.2 seconds), including offline saves,
+complete browser restart and synchronization to a restored identity. The first
+run used a generated prebundle from before the shared API change; inspection
+confirmed it lacked the new native-call hook. Refreshing only that isolated
+checkout's generated cache resolved the failure without changing app behavior,
+assertions or timeouts.
+
+These results qualify the pinned Jazz 2.0.0-beta.9 / XState 6.0.0-beta.1 boundary.
+They do not activate production Clipper sharing or change its domain schema.
 
 > Original redemption-owner qualification: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
@@ -220,7 +271,7 @@ resource transfer/secret cleanup. Native schema mapping, real bearer admission, 
 concurrent redemption and exact exclusive read-set semantics remain subsequent integration tasks.
 Neither the previous permissive notes fixture nor these generic contracts prove invitation policy.
 
-## Implementation review status
+## Original implementation review status (historical)
 
 Implemented the normalized records/plan/result contracts and `workspace/invitations/authority-workflow`.
 The workflow accepts native admission and transaction capabilities without creating an SDK session.
@@ -240,7 +291,7 @@ added/run for this new owner before review. The existing 32 client and 18 adapte
 prior evidence, not evidence for this new statechart or invitation policy. After review, qualify the
 owner, then bind and qualify the native storage mapping before exposing an endpoint.
 
-## Post-review qualification
+## Original post-review qualification (historical)
 
 The owner and subsequent simplifications were reviewed and committed before adding these tests.
 The focused machine run passes 104 tests: 71 authority-owner tests and 33 client tests. Owner

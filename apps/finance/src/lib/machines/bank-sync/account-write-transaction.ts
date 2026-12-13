@@ -1,3 +1,5 @@
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { app } from '#lib/queries.js'
 import type { AccountWrite } from './account-write.js'
 import { required } from './identity.js'
@@ -20,41 +22,45 @@ export type MappingTransactionResult =
 	| { outcome: 'failed'; settlement: Settlement; error: unknown }
 type Transaction = FinanceTransaction
 type Input = { request: AccountWrite; linkId: string }
-type Resource = { tx: Transaction; request: AccountWrite }
+type Resource = { call: NativeTransactionCall; tx: Transaction; request: AccountWrite }
 const providerLinks = createAsyncLogic({
 	run: ({ input }: { input: Resource }) =>
-		input.tx.all(
-			app.simplefinAccountLinks.where({
-				organizationId: input.request.work.scope.organizationId,
-				simplefinAccountId: input.request.provider.id
-			})
+		input.call(() =>
+			input.tx.all(
+				app.simplefinAccountLinks.where({
+					organizationId: input.request.work.scope.organizationId,
+					simplefinAccountId: input.request.provider.id
+				})
+			)
 		)
 })
 const destination = createAsyncLogic({
-	run: async ({ input }: { input: Resource }) => {
-		const [links, accounts] = await Promise.allSettled([
-			Promise.resolve().then(() =>
-				input.tx.all(
-					app.simplefinAccountLinks.where({
-						organizationId: input.request.work.scope.organizationId,
-						accountId: input.request.accountId
-					})
-				)
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.accounts.where({ id: input.request.accountId }))
-			)
-		])
-		if (links.status === 'rejected') throw links.reason
-		if (accounts.status === 'rejected') throw accounts.reason
-		return { links: links.value, account: accounts.value[0] }
-	}
+	run: async ({ input }: { input: Resource }) =>
+		input.call(async () => {
+			const [links, accounts] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(
+						app.simplefinAccountLinks.where({
+							organizationId: input.request.work.scope.organizationId,
+							accountId: input.request.accountId
+						})
+					)
+				),
+				relatedRead(() => input.tx.all(app.accounts.where({ id: input.request.accountId })))
+			])
+			return { links, account: accounts[0] }
+		})
 })
-type Creation = { tx: Transaction; request: Extract<AccountWrite, { kind: 'create' }> }
+type Creation = {
+	call: NativeTransactionCall
+	tx: Transaction
+	request: Extract<AccountWrite, { kind: 'create' }>
+}
 const createAccount = createAsyncLogic({
-	run: async ({ input }: { input: Creation }) => {
-		input.tx.insert(app.accounts, input.request.values, { id: input.request.accountId })
-	}
+	run: async ({ input }: { input: Creation }) =>
+		input.call(async () => {
+			input.tx.insert(app.accounts, input.request.values, { id: input.request.accountId })
+		})
 })
 type LinkValues = {
 	organizationId: string
@@ -64,20 +70,23 @@ type LinkValues = {
 	availableBalance?: string
 	balanceDate?: Date
 }
-type LinkWrite = { tx: Transaction; id: string; values: LinkValues }
+type LinkWrite = { call: NativeTransactionCall; tx: Transaction; id: string; values: LinkValues }
 const insertLink = createAsyncLogic({
-	run: async ({ input }: { input: LinkWrite }) => {
-		input.tx.insert(app.simplefinAccountLinks, input.values, { id: input.id })
-	}
+	run: async ({ input }: { input: LinkWrite }) =>
+		input.call(async () => {
+			input.tx.insert(app.simplefinAccountLinks, input.values, { id: input.id })
+		})
 })
 const updateLink = createAsyncLogic({
-	run: async ({ input }: { input: LinkWrite }) => {
-		input.tx.update(app.simplefinAccountLinks, input.id, input.values)
-	}
+	run: async ({ input }: { input: LinkWrite }) =>
+		input.call(async () => {
+			input.tx.update(app.simplefinAccountLinks, input.id, input.values)
+		})
 })
 
 type DomainInput = FinanceDomainInput<Input>
 type Context = {
+	call: NativeTransactionCall
 	input: Input
 	tx: Transaction
 	owner: DomainInput['owner']
@@ -85,12 +94,13 @@ type Context = {
 	destination: OutputFrom<typeof destination> | undefined
 }
 function resource(context: Context): Resource {
-	return { tx: context.tx, request: context.input.request }
+	return { tx: context.tx, call: context.call, request: context.input.request }
 }
 function linkWrite(context: Context, id: string): LinkWrite {
 	const { work, provider, accountId } = context.input.request
 	return {
 		tx: context.tx,
+		call: context.call,
 		id,
 		values: {
 			organizationId: work.scope.organizationId,
@@ -143,6 +153,7 @@ const domain = setup({
 	context: ({ input }) => ({
 		input: input.attempt.draft,
 		tx: input.resource,
+		call: input.call,
 		owner: input.owner,
 		links: [],
 		destination: undefined
@@ -234,7 +245,7 @@ const domain = setup({
 								input: ({ context }) => {
 									const request = context.input.request
 									if (request.kind !== 'create') throw new Error('invalid-machine-context')
-									return { tx: context.tx, request }
+									return { tx: context.tx, call: context.call, request }
 								},
 								onDone: { target: 'choosingLinkWrite' }
 							}

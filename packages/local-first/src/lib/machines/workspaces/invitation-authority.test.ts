@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createActor, waitFor, createAsyncLogic } from 'xstate'
+import { createActor, waitFor } from 'xstate'
 import { createInvitationAuthorityMachine } from './invitation-authority.js'
 import type {
 	InvitationAuthorityAdmission,
@@ -82,6 +82,7 @@ function fixture(
 	}
 	const admission: Admission = { outcome: 'admitted', accountId: 'verified-reader', transactions }
 	const capability = {
+		...transactions,
 		admit: vi.fn<Capability['admit']>(() => admission),
 		read: vi.fn<Capability['read']>(() => ({ outcome: 'observed', records })),
 		assess: vi.fn<Capability['assess']>((snapshot) => ({
@@ -123,8 +124,22 @@ function fixture(
 		observe: (patch: Partial<Records>) =>
 			capability.read.mockReturnValue({ outcome: 'observed', records: { ...records, ...patch } }),
 		done: () => waitFor(actor, (s) => s.status === 'done', { timeout: 1000 }),
-		at: (phase: Phase) =>
-			waitFor(actor, (s) => s.matches({ running: { work: phase } }), { timeout: 1000 })
+		at: (phase: Phase) => {
+			const effects = {
+				admitting: capability.admit,
+				acquiring: transactions.open,
+				reading: capability.read,
+				verifyingCode: capability.verifyCode,
+				preparing: capability.newMembershipId,
+				staging: capability.stage,
+				committing: transactions.commit,
+				confirming: transactions.confirm,
+				rollingBack: transactions.rollback
+			}
+			return vi.waitFor(() => expect(effects[phase].mock.calls.length).toBeGreaterThan(0), {
+				timeout: 1000
+			})
+		}
 	}
 }
 type Fixture = ReturnType<typeof fixture>
@@ -141,26 +156,10 @@ function evidence(change: Partial<InvitationAuthorityEvidence> = {}): Invitation
 }
 const member = { id: 'existing-membership', workspaceId: 'notebook', accountId: 'verified-reader' }
 function assertCleared(f: Fixture, snapshot: Snapshot) {
-	const context = snapshot.context
-	for (const field of [
-		'request',
-		'admission',
-		'records',
-		'assessment',
-		'now',
-		'plan',
-		'decision'
-	] satisfies (keyof typeof context)[])
-		expect(context[field]).toBeUndefined()
-	for (const field of [
-		'credentials',
-		'transaction',
-		'write'
-	] satisfies (keyof typeof context.resources)[])
-		expect(context.resources[field]).toBeUndefined()
+	for (const value of Object.values(snapshot.context.resources)) expect(value).toBeUndefined()
 	expect(Object.keys(snapshot.children)).toHaveLength(0)
 	for (const secret of [f.credentials.bearer, 'synthetic-private-code', 'synthetic-private-digest'])
-		expect(JSON.stringify(context)).not.toContain(secret)
+		expect(JSON.stringify(snapshot.context)).not.toContain(secret)
 }
 function assertNoWrites(f: Fixture) {
 	expect(f.capability.stage).not.toHaveBeenCalled()
@@ -414,6 +413,31 @@ describe('invitation authority resource owner', () => {
 			assertCleared(f, snapshot)
 		}
 	)
+	it.each(['redeem', 'review', 'status'] satisfies ('redeem' | 'review' | 'status')[])(
+		'releases a missing %s observation without issuing writes or checking a code',
+		async (purpose) => {
+			const f = fixture({}, purpose)
+			f.capability.read.mockReturnValue({ outcome: 'missing' })
+			f.actor.start()
+			const snapshot = await f.done()
+			if (purpose === 'status')
+				expect(snapshot.output).toMatchObject({
+					outcome: 'reconciled',
+					status: { outcome: 'unresolved' },
+					settlement: { kind: 'notStarted' }
+				})
+			else
+				expect(snapshot.output).toMatchObject({
+					outcome: 'completed',
+					settlement: { kind: 'confirmed', decision: { outcome: 'invalid' } }
+				})
+			expect(f.capability.verifyCode).not.toHaveBeenCalled()
+			expect(f.capability.assess).not.toHaveBeenCalled()
+			expect(f.transactions.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
+			assertNoWrites(f)
+			assertCleared(f, snapshot)
+		}
+	)
 	it.each(['missing', 'wrongId'])(
 		'denies a %s invitation without issuing membership writes',
 		async (kind) => {
@@ -655,32 +679,17 @@ describe('invitation authority resource owner', () => {
 		assertCleared(f, snapshot)
 	})
 	it.each(interruptions)(
-		'drains assessment after $type before rolling back',
+		'honors $type between pure assessment and further native work',
 		async ({ type, outcome }) => {
 			const f = fixture()
-			type AssessmentResult =
-				| { outcome: 'succeeded'; value: InvitationAuthorityAssessment }
-				| { outcome: 'failed' }
-			const pending = Promise.withResolvers<AssessmentResult>()
-			const logic = createInvitationAuthorityMachine(f.capability).provide({
-				actors: {
-					assess: createAsyncLogic<AssessmentResult, { records: Records; accountId: string }>({
-						run: () => pending.promise
-					})
-				}
+			f.capability.assess.mockImplementation(() => {
+				// A host event can arrive after the synchronous policy returns, before
+				// the next native effect settles. Assessment itself is not async I/O.
+				queueMicrotask(() => f.actor.send({ type }))
+				return { access: 'missing', authority: 'allowed' }
 			})
-			const actor = createActor(logic, {
-				input: { credentials: f.credentials, request: f.request }
-			})
-			active.add(actor)
-			actor.start()
-			await waitFor(actor, (s) => s.matches({ running: { work: 'assessingAuthority' } }), {
-				timeout: 1000
-			})
-			actor.send({ type })
-			expect(f.transactions.rollback).not.toHaveBeenCalled()
-			pending.resolve({ outcome: 'succeeded', value: { access: 'missing', authority: 'allowed' } })
-			const snapshot = await waitFor(actor, (s) => s.status === 'done', { timeout: 1000 })
+			f.actor.start()
+			const snapshot = await f.done()
 			expect(snapshot.output).toMatchObject({ outcome, settlement: { kind: 'notStarted' } })
 			expect(f.transactions.rollback).toHaveBeenCalledOnce()
 			assertNoWrites(f)
@@ -876,11 +885,13 @@ describe('invitation authority resource owner', () => {
 			const snapshot = await f.done()
 			const result = snapshot.output
 			expect(result).toMatchObject({ outcome: 'failed', settlement: { kind: 'unknown' } })
-			if (result?.settlement.kind !== 'unknown') throw new Error('Expected retained resources')
-			expect(result.settlement.retained.accountId).toBe('verified-reader')
-			expect(result.settlement.retained.transaction).toBe(f.transaction)
-			expect(result.settlement.retained.write).toBe(phase === 'confirm' ? f.write : undefined)
-			expect(Object.keys(result.settlement.retained.access).sort()).toEqual(['confirm', 'rollback'])
+			const retained = f.transactions.retainDetached.mock.calls[0]?.[0]
+			if (!retained?.commit) throw new Error('Missing native custody')
+			expect(await retained.acquisition).toBe(f.transaction)
+			if (phase === 'confirm') expect((await retained.commit).write).toBe(f.write)
+			else await expect(retained.commit).rejects.toThrow()
+			expect(result).not.toHaveProperty('settlement.retained')
+			expect(f.transactions.retainDetached).toHaveBeenCalledOnce()
 			expect(f.transactions.commit).toHaveBeenCalledOnce()
 			expect(f.transactions.rollback).not.toHaveBeenCalled()
 			f.actor.send({ type: 'CANCEL' })
@@ -899,15 +910,17 @@ describe('invitation authority resource owner', () => {
 			const snapshot = await f.done()
 			const result = snapshot.output
 			expect(result).toMatchObject({ outcome: 'failed', settlement: { kind: 'unknown' } })
-			if (result?.settlement.kind !== 'unknown') throw new Error('Expected recovery handoff')
-			expect(result.settlement.retained.transaction).toBe(f.transaction)
-			expect(result.settlement.retained.write).toBeUndefined()
+			const retained = f.transactions.retainDetached.mock.calls[0]?.[0]
+			if (!retained) throw new Error('Missing native custody')
+			expect(await retained.acquisition).toBe(f.transaction)
+			expect(retained.commit).toBeUndefined()
+			expect(f.transactions.retainDetached).toHaveBeenCalledOnce()
 			f.transactions.rollback.mockImplementation(function (this: Transactions, transaction) {
 				expect(this).toBe(f.transactions)
 				expect(transaction).toBe(f.transaction)
 				return true
 			})
-			expect(await result.settlement.retained.access.rollback(f.transaction)).toBe(true)
+			expect(await f.transactions.rollback(f.transaction)).toBe(true)
 			expect(f.transactions.commit).not.toHaveBeenCalled()
 			assertCleared(f, snapshot)
 		}
@@ -925,32 +938,22 @@ describe('invitation authority resource owner', () => {
 			const snapshot = await f.done()
 			expect(snapshot.output).toMatchObject({
 				outcome,
-				settlement: { kind: 'unknown', retained: { accountId: 'verified-reader' } }
+				settlement: { kind: 'unknown' }
 			})
 			expect(f.transactions.rollback).not.toHaveBeenCalled()
 			assertCleared(f, snapshot)
 		}
 	)
-	it('contains an unexpected request-child crash and still rolls back the acquired handle', async () => {
+	it('contains a pure domain-policy crash and still rolls back the acquired handle', async () => {
 		const f = fixture()
-		const logic = createInvitationAuthorityMachine(f.capability).provide({
-			actors: {
-				verify: createAsyncLogic<
-					{ outcome: 'succeeded'; value: boolean } | { outcome: 'failed' },
-					{ code: string; digest: string }
-				>({
-					run: async () => {
-						throw new Error(f.request.code)
-					}
-				})
-			}
+		f.capability.assess.mockImplementation(() => {
+			throw new Error(f.request.code)
 		})
-		const actor = createActor(logic, { input: { credentials: f.credentials, request: f.request } })
-		active.add(actor)
-		actor.start()
-		const snapshot = await waitFor(actor, (s) => s.status === 'done', { timeout: 1000 })
+		f.actor.start()
+		const snapshot = await f.done()
 		expect(snapshot.output).toMatchObject({ outcome: 'failed', settlement: { kind: 'notStarted' } })
 		expect(f.transactions.rollback).toHaveBeenCalledExactlyOnceWith(f.transaction)
+		assertNoWrites(f)
 		assertCleared(f, snapshot)
 	})
 })
@@ -1000,13 +1003,14 @@ describe('invitation detached native custody', () => {
 		expect(f.transactions.confirm).not.toHaveBeenCalled()
 		expect(f.transactions.rollback).not.toHaveBeenCalled()
 	})
-	it('uses the existing unresolved output handoff without a second teardown owner', async () => {
+	it('transfers uncertain custody once before publishing its bounded result', async () => {
 		const f = fixture()
 		f.transactions.confirm.mockRejectedValue(new Error('uncertain'))
 		f.actor.start()
 		const snapshot = await f.done()
 		expect(snapshot.output?.settlement.kind).toBe('unknown')
-		expect(f.transactions.retainDetached).not.toHaveBeenCalled()
+		expect(f.transactions.retainDetached).toHaveBeenCalledOnce()
+		expect(snapshot.output).not.toHaveProperty('settlement.retained')
 	})
 	it('does not detach confirmed success or graceful cancellation', async () => {
 		const f = fixture()
@@ -1026,14 +1030,15 @@ describe('invitation detached native custody', () => {
 	})
 })
 
-it('retains invitation custody when the owner crashes after acquisition', async () => {
+it('retains the actual pending native read when its host owner crashes after acquisition', async () => {
 	const f = fixture(),
 		errors: unknown[] = []
+	const pending = Promise.withResolvers<InvitationAuthorityObservation<Role>>()
+	f.capability.read.mockReturnValue(pending.promise)
 	const logic = createInvitationAuthorityMachine(f.capability).provide({
 		guards: {
-			closing: ({ context }) => {
-				if (context.resources.transaction !== undefined) throw new Error('owner failed')
-				return false
+			transacting: () => {
+				throw new Error('Owner failed')
 			}
 		}
 	})
@@ -1041,10 +1046,15 @@ it('retains invitation custody when the owner crashes after acquisition', async 
 	active.add(actor)
 	actor.subscribe({ error: (error) => errors.push(error) })
 	actor.start()
+	await vi.waitFor(() => expect(f.capability.read).toHaveBeenCalledOnce())
+	actor.send({ type: 'CANCEL' })
 	await vi.waitFor(() => expect(errors).toHaveLength(1))
 	const receipt = f.transactions.retainDetached.mock.calls[0]?.[0]
-	if (!receipt) throw new Error('Missing custody')
+	if (!receipt) throw new Error('Missing native custody')
+	pending.resolve({ outcome: 'unavailable' })
+	await receipt.pending
 	expect(await receipt.acquisition).toBe(f.transaction)
+	expect(f.transactions.retainDetached).toHaveBeenCalledOnce()
 	expect(f.transactions.rollback).not.toHaveBeenCalled()
 })
 
@@ -1064,7 +1074,7 @@ describe('code-free authority status in the shared resource owner', () => {
 	}
 	it('returns only own exact accepted access without a code or private offer', async () => {
 		const f = statusFixture()
-		expect(f.actor.getSnapshot().context.request).toBeUndefined()
+		expect(f.actor.getSnapshot().context.resources.request).not.toHaveProperty('code')
 		f.actor.start()
 		const result = await f.done()
 		expect(result.output).toEqual({
@@ -1218,7 +1228,7 @@ describe('code-free authority status in the shared resource owner', () => {
 		const result = await f.done()
 		expect(result.output).toMatchObject({
 			outcome: 'failed',
-			settlement: { kind: 'unknown', retained: { transaction: f.transaction, write: undefined } }
+			settlement: { kind: 'unknown' }
 		})
 		expect(result.output).not.toHaveProperty('status')
 		noMutation(f)

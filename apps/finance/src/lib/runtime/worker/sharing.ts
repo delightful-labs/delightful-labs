@@ -7,7 +7,10 @@ import {
 	captureInvitationSecret,
 	readInvitationSecret
 } from 'delightful-local-first/workspace/sharing/secrets'
-import { requestAuthority } from 'delightful-local-first/workspace/invitations/client'
+import {
+	requestAuthority,
+	projectInvitationAuthorityReply
+} from 'delightful-local-first/workspace/invitations/client'
 import type { AccountSharingBundle } from '../../validation/accounts.js'
 import {
 	financeSharingHttpReply,
@@ -19,7 +22,6 @@ import {
 type Request = SharingRequest<AccountSharingBundle>
 type Command = Request['command']
 type Reply = SharingReply<AccountSharingBundle>
-type InvitationReply = Extract<FinanceSharingHttpReply, { invitationId: string }>
 type AdministrationReply = Extract<FinanceSharingHttpReply, { workspaceId: string }>
 type WorkspaceIntent = Exclude<SharingIntent<AccountSharingBundle>, { kind: 'accept' }>
 
@@ -31,11 +33,6 @@ function expectedWorkspace(command: Command): string | undefined {
 	const intent = command.kind === 'status' ? command.original : command
 	if (intent.kind === 'issue' || intent.kind === 'remove' || intent.kind === 'leave')
 		return workspaceForIntent(intent)
-}
-function expectedInvitation(command: Command): string | undefined {
-	if (command.kind === 'review' || command.kind === 'accept') return command.link.invitationId
-	if (command.kind === 'status' && command.original.kind === 'accept')
-		return command.original.invitationId
 }
 /** Selected native transport projection only. No membership or permission policy is enforced here. */
 export function financeSharingRequest(request: Request): FinanceSharingHttpRequest {
@@ -79,62 +76,11 @@ export function parseFinanceSharingReply(request: Request, body: unknown): Reply
 	const parsed = financeSharingHttpReply.safeParse(body)
 	if (!parsed.success || parsed.data.operationId !== request.operationId) return
 	const reply = parsed.data
-	if ('invitationId' in reply) {
-		if (reply.invitationId !== expectedInvitation(request.command)) return
-		return projectInvitationReply(request.command, reply)
-	}
+	if ('invitationId' in reply) return projectInvitationAuthorityReply(request, reply)
 	if (reply.workspaceId !== expectedWorkspace(request.command)) return
 	return projectAdministrationReply(request.command, reply)
 }
 
-function projectReview(
-	command: Command,
-	review: Extract<InvitationReply, { outcome: 'reviewed' }>['review']
-): Reply | undefined {
-	if (command.kind !== 'review') return
-	return {
-		kind: 'reviewed',
-		review: {
-			target: {
-				workspaceId: review.workspaceId,
-				scopeId: review.scopeId,
-				name: review.subjectName
-			},
-			role: review.role,
-			expiresAt: review.expiresAt
-		}
-	}
-}
-function projectAcceptanceStatus(
-	command: Command,
-	status: Extract<InvitationReply, { outcome: 'reconciled' }>['status']
-): Reply | undefined {
-	if (command.kind !== 'status') return
-	if (status.outcome === 'accepted')
-		return { kind: 'accepted', workspaceId: status.workspaceId, membershipId: status.membershipId }
-	if (status.outcome === 'unresolved') return { kind: 'unknown' }
-	return { kind: 'unavailable', reason: 'denied' }
-}
-function projectInvitationReply(command: Command, reply: InvitationReply): Reply | undefined {
-	if (reply.outcome === 'reviewed') return projectReview(command, reply.review)
-	if (reply.outcome === 'reconciled') return projectAcceptanceStatus(command, reply.status)
-	if (reply.outcome === 'unauthenticated')
-		return { kind: 'unavailable', reason: 'sessionUnavailable' }
-	if (reply.settlement.kind === 'unknown') return { kind: 'unknown' }
-	if (reply.outcome === 'unavailable')
-		return { kind: 'unavailable', reason: 'authorityUnavailable' }
-	if (reply.settlement.kind !== 'confirmed')
-		return { kind: 'unavailable', reason: 'invitationUnavailable' }
-	const decision = reply.settlement.decision
-	if (decision.outcome !== 'joined' && decision.outcome !== 'alreadyMember')
-		return { kind: 'unavailable', reason: 'invitationUnavailable' }
-	if (command.kind !== 'accept') return
-	return {
-		kind: 'accepted',
-		workspaceId: command.target.workspaceId,
-		membershipId: decision.membershipId
-	}
-}
 function projectAdministrationReceipt(
 	command: Command,
 	receipt: FinanceSharingAdministrationReceipt

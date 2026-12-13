@@ -93,7 +93,7 @@ const invitationReply = z.union([
 const administrationReply = z.union([
 	identity.extend({
 		outcome: z.literal('completed'),
-		settlement: z.literal('confirmed'),
+		settlement: z.enum(['notStarted', 'confirmed']),
 		receipt: financeSharingAdministrationReceipt
 	}),
 	identity.extend({

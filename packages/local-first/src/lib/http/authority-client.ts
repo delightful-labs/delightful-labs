@@ -1,4 +1,5 @@
 import { readBoundedBody } from './body.js'
+export { projectInvitationAuthorityReply } from './invitation-reply.js'
 export { createAuthorityClientOperation } from '../machines/workspaces/authority-client-operation.js'
 export type {
 	AuthorityClientCompletion,

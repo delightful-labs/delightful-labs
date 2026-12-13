@@ -21,6 +21,24 @@ APIs. Route resolution, authorization policy and domain resource implementations
 remain in their owning apps. The historical “today” inventory below describes the
 fetched main baseline, not a second retained production implementation.
 
+## Sharing authority consolidation (2026-12-13)
+
+Invitation and administration now compose one Local First authority-operation
+owner and the existing transaction owner. The preparation result explicitly
+selects an observation, refusal or write plan; status/already-applied results
+release their read transaction without an empty commit. Native transaction I/O
+is retained independently of actor reports, including abrupt-stop cleanup.
+Both Finance and the native Clipper fixture use the same invitation domain
+chart, consumption-marker normalization and correlated reply projection.
+Finance supplies its native tables, named snapshot/staging leaves and pure
+account-sharing policy; ordinary Jazz permissions remain native.
+
+The [architecture review and qualification](../../packages/local-first/specs/001-local-first-foundation/workspaces/invitations/redemption-owner.md#cross-cutting-architecture-review-2026-12-13)
+records responsibility boundaries, removed duplication, public compatibility and
+current test evidence. This supersedes the separate invitation transaction
+lifecycle described in the earlier continuation below. Production Clipper sharing
+remains outside this Finance MVP; its fixture qualifies the reusable structure.
+
 ## Changes since the original research
 
 Finance now runs its application through `runtime/worker/application.worker.ts`,

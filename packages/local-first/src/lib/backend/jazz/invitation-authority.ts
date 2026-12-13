@@ -1,13 +1,41 @@
 import { createHash, timingSafeEqual, randomBytes } from 'node:crypto'
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
-import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
+import {
+	PersistedWriteRejectedError,
+	type SerializableWriteHandle,
+	type Transaction
+} from 'jazz-tools'
 import type {
 	InvitationAuthorityAdmission,
+	InvitationAuthorityCapability,
+	InvitationAuthorityConsumption,
 	InvitationAuthorityResult,
 	InvitationAuthorityReply,
 	DetachedTransaction,
 	InvitationAuthorityTransactions
 } from '../../contracts/workspace-invitation-authority.js'
+
+/** The SDK-specific types are bound once; apps supply only their role and facts. */
+export type JazzInvitationAuthorityCapability<
+	Role,
+	Policy = undefined
+> = InvitationAuthorityCapability<
+	Pick<Request, 'url' | 'method' | 'headers'>,
+	Transaction<'serializable'>,
+	SerializableWriteHandle,
+	Role,
+	Policy
+>
+
+/** Decode one native single-use marker. Partial markers are unavailable, never pending. */
+export function invitationConsumption(fields: {
+	[Key in keyof InvitationAuthorityConsumption]: InvitationAuthorityConsumption[Key] | null
+}): InvitationAuthorityConsumption | null | undefined {
+	const { accountId, operationId, membershipId } = fields
+	if (accountId === null && operationId === null && membershipId === null) return null
+	if (accountId === null || operationId === null || membershipId === null) return undefined
+	return { accountId, operationId, membershipId }
+}
 
 /** Host transfer/projection only. Never serialize a native authority result directly. */
 export function invitationAuthorityReply<Transaction, Write, Role>(
@@ -32,11 +60,12 @@ export function invitationAuthorityReply<Transaction, Write, Role>(
 	const settlement = result.settlement
 	if (settlement.kind === 'unknown') {
 		const held = settlement.retained
-		retain(held.accountId, {
-			acquisition: Promise.resolve(held.transaction),
-			pending: undefined,
-			commit: held.write === undefined ? undefined : Promise.resolve({ write: held.write })
-		})
+		if (held)
+			retain(held.accountId, {
+				acquisition: Promise.resolve(held.transaction),
+				pending: undefined,
+				commit: held.write === undefined ? undefined : Promise.resolve({ write: held.write })
+			})
 	}
 	return {
 		...identity,
@@ -92,6 +121,7 @@ export function createJazzInvitationAuthority(
 	>
 	return {
 		...transactions,
+		isRejected: (error: unknown) => error instanceof PersistedWriteRejectedError,
 		async admit(request: Pick<Request, 'url' | 'method' | 'headers'>): Promise<Admission> {
 			try {
 				// Capture before awaiting verification; later host Headers changes cannot replace the caller.

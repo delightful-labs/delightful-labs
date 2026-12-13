@@ -63,6 +63,10 @@
 	"version": "0.0.0",
 	"description": "Reusable local-first identity and workspace foundations for Delightful apps.",
 	"exports": {
+		"./transactions/snapshot": {
+			"types": "./dist/transactions/snapshot.d.ts",
+			"default": "./dist/transactions/snapshot.js"
+		},
 		"./http/body": {
 			"types": "./dist/http/body.d.ts",
 			"default": "./dist/http/body.js"

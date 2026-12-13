@@ -1,3 +1,4 @@
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
 import type { Jazz } from 'jazz-tools/backend'
@@ -21,6 +22,7 @@ import {
 	type FinanceAdministrationPlan,
 	type FinanceOfferPreparation
 } from '../machines/accounts/account-sharing-administration-policy.js'
+import { isWorkspacePublished } from '../domain/workspace-publication.js'
 import { app } from '../queries.js'
 
 type Request = FinanceSharingAdministrationRequest
@@ -77,35 +79,44 @@ export function createFinanceSharingAdministration(
 				bundle
 			}))
 
-			const [workspace, members, grants, offers, account, offer, catalog] = await Promise.all([
-				tx.one(app.organizations.where({ id: request.workspaceId })),
-				tx.all(app.organizationMembers.where({ organizationId: request.workspaceId })),
-				tx.all(app.accountMemberships.where({ organizationId: request.workspaceId })),
-				tx.all(
-					app.accountShareOffers.where({
-						organizationId: request.workspaceId,
-						consumedUserId: null,
-						revoked: false
-					})
+			const [workspace, members, grants, offers, account, offer, catalog] = await settledReads([
+				relatedRead(() => tx.one(app.organizations.where({ id: request.workspaceId }))),
+				relatedRead(() =>
+					tx.all(app.organizationMembers.where({ organizationId: request.workspaceId }))
 				),
-				request.kind === 'revokeAccount' || request.kind === 'issueOffer'
-					? tx.one(app.accounts.where({ id: request.accountId }))
-					: null,
-				request.kind === 'revokeOffer'
-					? tx.one(app.accountShareOffers.where({ id: request.invitationId }))
-					: null,
-				request.kind === 'issueOffer'
-					? readAccountCatalog(tx, request.workspaceId, request.accountId)
-					: null
+				relatedRead(() =>
+					tx.all(app.accountMemberships.where({ organizationId: request.workspaceId }))
+				),
+				relatedRead(() =>
+					tx.all(
+						app.accountShareOffers.where({
+							organizationId: request.workspaceId,
+							consumedUserId: null,
+							revoked: false
+						})
+					)
+				),
+				relatedRead(() =>
+					request.kind === 'revokeAccount' || request.kind === 'issueOffer'
+						? tx.one(app.accounts.where({ id: request.accountId }))
+						: null
+				),
+				relatedRead(() =>
+					request.kind === 'revokeOffer'
+						? tx.one(app.accountShareOffers.where({ id: request.invitationId }))
+						: null
+				),
+				relatedRead(() =>
+					request.kind === 'issueOffer'
+						? readAccountCatalog(tx, request.workspaceId, request.accountId)
+						: null
+				)
 			])
 			const restore = workspace?.restoreOperationId
 				? await tx.one(app.restoreOperations.where({ id: workspace.restoreOperationId }))
 				: null
 			return {
-				published:
-					!!workspace &&
-					(workspace.restoreOperationId === null ||
-						(restore?.workspaceId === request.workspaceId && restore.status === 'active')),
+				published: isWorkspacePublished(workspace, restore),
 				members: members.map(({ id, userId, role, accountAccessMode }) => ({
 					id,
 					userId,

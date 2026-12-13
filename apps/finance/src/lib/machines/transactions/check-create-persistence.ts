@@ -1,3 +1,4 @@
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { z } from 'zod'
 import { app } from '#lib/queries.js'
 import { appCheckSchema } from '#lib/validation/checks.js'
@@ -24,30 +25,40 @@ export type CheckCreationResult = {
 }
 type Transaction = FinanceTransaction
 const stage = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; request: CheckCreationInput } }) => {
-		input.tx.insert(
-			app.checks,
-			{
+	run: ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; request: CheckCreationInput }
+	}) =>
+		input.call(() => {
+			input.tx.insert(
+				app.checks,
+				{
+					...input.request.values,
+					payerName: input.request.values.payerName ?? null,
+					bankName: input.request.values.bankName ?? null,
+					memoOnCheck: input.request.values.memoOnCheck ?? null
+				},
+				{ id: input.request.id }
+			)
+			return Promise.resolve()
+		})
+})
+const update = createAsyncLogic({
+	run: ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; request: CheckCreationInput }
+	}) =>
+		input.call(() => {
+			input.tx.update(app.checks, input.request.id, {
 				...input.request.values,
 				payerName: input.request.values.payerName ?? null,
 				bankName: input.request.values.bankName ?? null,
 				memoOnCheck: input.request.values.memoOnCheck ?? null
-			},
-			{ id: input.request.id }
-		)
-		return Promise.resolve()
-	}
-})
-const update = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; request: CheckCreationInput } }) => {
-		input.tx.update(app.checks, input.request.id, {
-			...input.request.values,
-			payerName: input.request.values.payerName ?? null,
-			bankName: input.request.values.bankName ?? null,
-			memoOnCheck: input.request.values.memoOnCheck ?? null
+			})
+			return Promise.resolve()
 		})
-		return Promise.resolve()
-	}
 })
 
 type Input = FinanceDomainInput<CheckCreationInput>
@@ -83,14 +94,22 @@ const domain = setup({
 		staging: {
 			invoke: {
 				src: 'stage',
-				input: ({ context }) => ({ tx: context.resource, request: context.attempt.draft }),
+				input: ({ context }) => ({
+					tx: context.resource,
+					call: context.call,
+					request: context.attempt.draft
+				}),
 				onDone: { target: 'done' }
 			}
 		},
 		updating: {
 			invoke: {
 				src: 'update',
-				input: ({ context }) => ({ tx: context.resource, request: context.attempt.draft }),
+				input: ({ context }) => ({
+					tx: context.resource,
+					call: context.call,
+					request: context.attempt.draft
+				}),
 				onDone: { target: 'done' }
 			}
 		},

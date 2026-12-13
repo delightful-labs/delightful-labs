@@ -1,3 +1,4 @@
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import type { Transaction } from 'jazz-tools'
 import type {
 	AccountCatalogCopy,
@@ -12,20 +13,14 @@ export async function readAccountCatalog(
 	organizationId: string,
 	accountId: string
 ): Promise<AccountCatalogFacts | null> {
-	const [accountRead, categoryRead, tagRead, transactionRead] = await Promise.allSettled([
-		tx.one(app.accounts.where({ id: accountId })),
-		tx.all(app.categories.where({ organizationId })),
-		tx.all(app.tags.where({ organizationId })),
-		tx.all(app.transactions.where({ organizationId, accountId }).include({ tags: true }))
+	const [account, categories, tags, transactions] = await settledReads([
+		relatedRead(() => tx.one(app.accounts.where({ id: accountId }))),
+		relatedRead(() => tx.all(app.categories.where({ organizationId }))),
+		relatedRead(() => tx.all(app.tags.where({ organizationId }))),
+		relatedRead(() =>
+			tx.all(app.transactions.where({ organizationId, accountId }).include({ tags: true }))
+		)
 	])
-	if (accountRead.status === 'rejected') throw accountRead.reason
-	if (categoryRead.status === 'rejected') throw categoryRead.reason
-	if (tagRead.status === 'rejected') throw tagRead.reason
-	if (transactionRead.status === 'rejected') throw transactionRead.reason
-	const account = accountRead.value,
-		categories = categoryRead.value,
-		tags = tagRead.value,
-		transactions = transactionRead.value
 	if (!account || account.organizationId !== organizationId) return null
 	return {
 		organizationId,

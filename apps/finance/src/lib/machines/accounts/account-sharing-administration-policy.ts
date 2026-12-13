@@ -1,3 +1,4 @@
+import { canManageSharing } from '../../domain/organization-permissions.js'
 import { initialTransition, setup, types } from 'xstate'
 import type { InsertOf, RowOf } from 'jazz-tools'
 import type { WorkspaceAdministrationAssessment } from 'delightful-local-first/workspace/invitations/authority-contracts'
@@ -50,7 +51,12 @@ type Input = {
 	preparation: FinanceOfferPreparation | undefined
 }
 type Context = Input & {
-	result: WorkspaceAdministrationAssessment<FinanceAdministrationPlan> | undefined
+	result:
+		| WorkspaceAdministrationAssessment<
+				FinanceAdministrationPlan,
+				FinanceSharingAdministrationReceipt
+		  >
+		| undefined
 }
 
 function required<T>(value: T | undefined): T {
@@ -117,7 +123,13 @@ export const financeSharingAdministrationPolicy = setup({
 	schemas: {
 		input: types<Input>(),
 		context: types<Context>(),
-		output: types<WorkspaceAdministrationAssessment<FinanceAdministrationPlan>>()
+		output:
+			types<
+				WorkspaceAdministrationAssessment<
+					FinanceAdministrationPlan,
+					FinanceSharingAdministrationReceipt
+				>
+			>()
 	}
 }).createMachine({
 	id: 'finance-sharing-administration-policy',
@@ -162,7 +174,7 @@ export const financeSharingAdministrationPolicy = setup({
 		checkingOwner: {
 			type: 'choice',
 			choice: ({ context }) =>
-				member(context, context.userId)?.role === 'owner'
+				canManageSharing(member(context, context.userId))
 					? { target: 'choosingOwnerAction' }
 					: { target: 'denied' }
 		},
@@ -333,11 +345,15 @@ export const financeSharingAdministrationPolicy = setup({
 		},
 		alreadyApplied: {
 			type: 'final',
-			entry: () => ({ context: { result: { outcome: 'eligible', plan: emptyPlan('applied') } } })
+			entry: () => ({
+				context: { result: { outcome: 'observed', receipt: { outcome: 'applied' } } }
+			})
 		},
 		unresolved: {
 			type: 'final',
-			entry: () => ({ context: { result: { outcome: 'eligible', plan: emptyPlan('unresolved') } } })
+			entry: () => ({
+				context: { result: { outcome: 'observed', receipt: { outcome: 'unresolved' } } }
+			})
 		},
 		denied: {
 			type: 'final',

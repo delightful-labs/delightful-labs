@@ -334,6 +334,7 @@ it.each([false, true])(
 		const actor = createActor(logic, {
 			input: {
 				resource: f.resource,
+				call: async (operation) => operation(),
 				owner: { send: () => {} },
 				attempt: {
 					operationId: 'operation',

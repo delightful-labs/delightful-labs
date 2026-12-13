@@ -30,6 +30,7 @@ const transactions = {
 }
 /** @type {import('delightful-local-first/workspace/invitations/authority-contracts').InvitationAuthorityCapability<{proof:string},Transaction,Write,Role>} */
 const capability = {
+	...transactions,
 	admit: (credentials) =>
 		credentials.proof === 'synthetic-proof'
 			? { outcome: 'admitted', accountId: 'test-app-reader', transactions }
@@ -117,12 +118,7 @@ try {
 	)
 		throw new Error('Packaged authority lost its verified staging plan')
 	const context = actor.getSnapshot().context
-	if (
-		context.request !== undefined ||
-		context.resources.credentials !== undefined ||
-		context.resources.transaction !== undefined ||
-		context.admission !== undefined
-	)
+	if (Object.values(context.resources).some((value) => value !== undefined))
 		throw new Error('Packaged authority retained transient resources')
 } finally {
 	actor.stop()

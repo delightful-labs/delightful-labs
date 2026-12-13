@@ -1,3 +1,4 @@
+import { canManageSharing } from '../../domain/organization-permissions.js'
 import {
 	createSharingMachine,
 	selectSharingView
@@ -348,7 +349,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 							)
 							if (
 								!account ||
-								source.membership?.role !== 'owner' ||
+								!canManageSharing(source.membership) ||
 								source.membership.userId !== context.observation.profile.identityId
 							)
 								return
@@ -500,7 +501,7 @@ export function selectFinanceIdentityControls(
 ) {
 	const c = snapshot.context
 	const canOpenSharing =
-		c.observation.creation.membership?.role === 'owner' &&
+		canManageSharing(c.observation.creation.membership) &&
 		c.observation.creation.membership.userId === c.observation.profile.identityId
 	const target = c.sharing?.target,
 		access = c.observation.accountAccess

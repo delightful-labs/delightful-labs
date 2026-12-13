@@ -24,6 +24,7 @@ export default defineConfig({
 		exclude: ['delightful-ui'],
 		include: [
 			'delightful-local-first/backup/archive',
+			'delightful-local-first/transactions/snapshot',
 			'jazz-tools',
 			'jazz-tools/client',
 			'jazz-tools/local-first'

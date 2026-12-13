@@ -1,3 +1,8 @@
+/** Capture an actual issued native call, independently of actor notifications. */
+export type NativeTransactionCall = <Value>(
+	operation: () => Value | PromiseLike<Value>
+) => Promise<Value>
+
 /** Native receipts handed to a host whose lifetime outlasts the stopped workflow.
  * Await pending/acquisition before recovery; commit presence means rollback safety is unproven.
  * Keep these objects private and never serialize them.

@@ -1,3 +1,4 @@
+import type { NativeTransactionCall } from '../../contracts/transaction-custody.js'
 import { matchesState, type StateValue, types, createAsyncLogic, setup } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'
@@ -9,9 +10,9 @@ import {
 	type TransactionCustody
 } from './transaction-custody.js'
 import type {
-	WorkspaceCreationAssessment,
 	TransactionRollbackEvidence,
 	WorkspaceCreationAttempt,
+	WorkspaceCreationIdentity,
 	WorkspaceCreationEvent,
 	WorkspaceCreationOutcome,
 	WorkspaceCreationResult,
@@ -21,16 +22,47 @@ function required<Value>(value: Value | undefined): Value {
 	if (value === undefined) throw new Error('Missing workspace creation resource')
 	return value
 }
+type TrackedCapability<Draft, Transaction, Records, Receipt, Write, Identity extends object> = Omit<
+	WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Receipt, Write, Identity>,
+	'readLocal' | 'stage' | 'authority' | 'persistLocal'
+> & {
+	readLocal: (
+		transaction: Transaction,
+		attempt: WorkspaceCreationAttempt<Draft, Identity>,
+		call: NativeTransactionCall
+	) => Records | PromiseLike<Records>
+	stage: (
+		transaction: Transaction,
+		attempt: WorkspaceCreationAttempt<Draft, Identity>,
+		records: Records,
+		call: NativeTransactionCall
+	) => Receipt | PromiseLike<Receipt>
+} & (
+		| { persistLocal: (write: Write) => void | PromiseLike<void>; authority?: never }
+		| {
+				persistLocal?: never
+				authority: {
+					confirm: (write: Write) => void | PromiseLike<void>
+					isRejected: (error: unknown) => boolean
+				}
+		  }
+	)
+
 /** One atomic transaction. Callers journal intent before invocation and reconcile unknown outcomes. */
-export function createWorkspaceCreationTransaction<Draft, Transaction, Records, Workspace, Write>(
-	capability: WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Workspace, Write>
-) {
-	type Attempt = WorkspaceCreationAttempt<Draft>
+export function createTransactionOperation<
+	Draft,
+	Transaction,
+	Records,
+	Workspace,
+	Write,
+	Identity extends object = WorkspaceCreationIdentity
+>(capability: TrackedCapability<Draft, Transaction, Records, Workspace, Write, Identity>) {
+	type Attempt = WorkspaceCreationAttempt<Draft, Identity>
 	type Outcome = WorkspaceCreationOutcome<Workspace>
 	type Custody = TransactionCustody<Transaction, Write>
 	type Context = {
 		custody: Custody
-		attempt: Attempt
+		record: { attempt: Attempt }
 		result: Outcome | undefined
 		rollback: TransactionRollbackEvidence | undefined
 		resources: {
@@ -66,7 +98,9 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 					custody: Custody
 				}
 			}) =>
-				transactionCall(input.custody, () => capability.readLocal(input.transaction, input.attempt))
+				capability.readLocal(input.transaction, input.attempt, (operation) =>
+					transactionCall(input.custody, operation)
+				)
 		}),
 		assess: createAsyncLogic({
 			run: async ({
@@ -89,8 +123,8 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 					records: Records
 				}
 			}) =>
-				transactionCall(input.custody, () =>
-					capability.stage(input.transaction, input.attempt, input.records)
+				capability.stage(input.transaction, input.attempt, input.records, (operation) =>
+					transactionCall(input.custody, operation)
 				)
 		}),
 		commit: createAsyncLogic({
@@ -143,7 +177,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			input: types<{
 				attempt: Attempt
 			}>(),
-			output: types<WorkspaceCreationResult<Draft, Workspace>>()
+			output: types<WorkspaceCreationResult<Draft, Workspace, Identity>>()
 		},
 		actors,
 		guards: {
@@ -173,7 +207,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 	const transactionInput = ({ context }: { context: FullContext }) => ({
 		custody: context.custody,
 		transaction: required(context.resources.transaction),
-		attempt: context.attempt
+		attempt: context.record.attempt
 	})
 	type CompletionEntry = Extract<
 		NonNullable<Parameters<typeof model.createStateConfig>[0]['entry']>,
@@ -187,7 +221,10 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 				context: {
 					result: {
 						outcome: 'cancelled',
-						settlement: args.context.result?.settlement ?? { kind: 'notStarted' }
+						settlement: args.context.result?.settlement ?? { kind: 'notStarted' },
+						...(args.context.result?.outcome === 'observed'
+							? { observation: args.context.result.receipt }
+							: {})
 					}
 				} satisfies Partial<FullContext>
 			}
@@ -197,7 +234,10 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 				context: {
 					result: {
 						outcome: 'closed',
-						settlement: args.context.result?.settlement ?? { kind: 'notStarted' }
+						settlement: args.context.result?.settlement ?? { kind: 'notStarted' },
+						...(args.context.result?.outcome === 'observed'
+							? { observation: args.context.result.receipt }
+							: {})
 					}
 				} satisfies Partial<FullContext>
 			}
@@ -218,7 +258,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 			custody: createTransactionCustody((receipt) =>
 				capability.retainDetached(receipt, input.attempt)
 			),
-			attempt: input.attempt,
+			record: { attempt: input.attempt },
 			result: undefined,
 			rollback: undefined,
 			resources: {
@@ -231,7 +271,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 		initial: 'running',
 		output: ({ context }) => ({
 			...required(context.result),
-			attempt: context.attempt,
+			attempt: context.record.attempt,
 			...(context.rollback ? { rollback: context.rollback } : {})
 		}),
 		states: {
@@ -261,7 +301,10 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 							opening: {
 								invoke: {
 									src: actors.open,
-									input: ({ context }) => ({ custody: context.custody, attempt: context.attempt }),
+									input: ({ context }) => ({
+										custody: context.custody,
+										attempt: context.record.attempt
+									}),
 									onDone: (args) => {
 										return {
 											target: 'checkingAfterOpen',
@@ -333,7 +376,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 									src: actors.assess,
 									input: ({ context }) => ({
 										records: required(context.resources.records),
-										attempt: context.attempt
+										attempt: context.record.attempt
 									}),
 									onDone: (args) => {
 										const { event } = args
@@ -346,20 +389,26 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 										if (event.output.outcome === 'eligible') {
 											return { target: 'staging' }
 										}
+										if (event.output.outcome === 'observed')
+											return {
+												target: 'rollingBack',
+												context: {
+													result: {
+														outcome: 'observed',
+														receipt: event.output.receipt,
+														settlement: { kind: 'notStarted' }
+													}
+												}
+											}
 										return {
 											target: 'rollingBack',
 											context: {
-												result: (({ event }): Outcome => {
-													const assessment: WorkspaceCreationAssessment = event.output
-													if (assessment.outcome !== 'blocked')
-														throw new Error('Expected blocked creation')
-													return {
-														outcome: 'blocked',
-														reason: assessment.reason,
-														settlement: { kind: 'notStarted' }
-													}
-												})(args)
-											} satisfies Partial<FullContext>
+												result: {
+													outcome: 'blocked',
+													reason: event.output.reason,
+													settlement: { kind: 'notStarted' }
+												}
+											}
 										}
 									},
 									onError: (args) => {
@@ -507,7 +556,11 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 												}
 											}
 										}
-										return { target: 'rollingBack', context: { result: fail(event.error, true) } }
+										return {
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
+											context: { result: fail(event.error, true) }
+										}
 									}
 								}
 							},
@@ -566,6 +619,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 				type: 'choice',
 				choice: (args) => {
 					const { context } = args
+					if (context.result?.outcome === 'observed') return { target: 'observed' }
 					if (context.result?.outcome === 'succeeded') {
 						return { target: 'succeeded' }
 					}
@@ -575,6 +629,7 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 					return { target: 'failed' }
 				}
 			},
+			observed: { type: 'final' },
 			succeeded: { type: 'final' },
 			blocked: { type: 'final' },
 			failed: { type: 'final' },
@@ -587,5 +642,18 @@ export function createWorkspaceCreationTransaction<Draft, Transaction, Records, 
 				entry: finalizers.closed
 			}
 		}
+	})
+}
+
+/** Preserve the established native callback API through the same transaction
+ * owner. Domain charts use its tracked I/O protocol directly. */
+export function createWorkspaceCreationTransaction<Draft, Transaction, Records, Receipt, Write>(
+	capability: WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Receipt, Write>
+) {
+	return createTransactionOperation<Draft, Transaction, Records, Receipt, Write>({
+		...capability,
+		readLocal: (resource, attempt, call) => call(() => capability.readLocal(resource, attempt)),
+		stage: (resource, attempt, records, call) =>
+			call(() => capability.stage(resource, attempt, records))
 	})
 }

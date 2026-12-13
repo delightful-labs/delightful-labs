@@ -108,6 +108,12 @@ function result(output: OutputFrom<typeof transaction>): Persistence {
 		}
 	if (output.outcome === 'failed')
 		return { outcome: 'failed', settlement: output.settlement.kind, error: output.error }
+	if (output.outcome === 'observed')
+		return {
+			outcome: 'failed',
+			settlement: 'notStarted',
+			error: new Error('Workspace creation completed without creating a workspace')
+		}
 	return { outcome: output.outcome, settlement: output.settlement.kind }
 }
 export function classifyBootstrapConcurrency(output: Persistence) {
