@@ -2,17 +2,34 @@ import { z } from 'zod'
 import { accountSharingBundleSchema } from './accounts.js'
 
 const identity = z.strictObject({ operationId: z.uuid(), workspaceId: z.uuid() })
+const issueOfferRequest = identity.extend({
+	kind: z.literal('issueOffer'),
+	accountId: z.uuid(),
+	bundle: accountSharingBundleSchema.default('collaborator')
+})
+const revokeAccountRequest = identity.extend({
+	kind: z.literal('revokeAccount'),
+	accountId: z.uuid(),
+	subjectId: z.uuid()
+})
+const removeMemberRequest = identity.extend({
+	kind: z.literal('removeMember'),
+	subjectId: z.uuid()
+})
+const leaveWorkspaceRequest = identity.extend({ kind: z.literal('leaveWorkspace') })
+const revokeOfferRequest = identity.extend({
+	kind: z.literal('revokeOffer'),
+	invitationId: z.uuid()
+})
+const sharingStatusRequest = identity.extend({ kind: z.literal('status') })
+
 export const financeSharingAdministrationRequest = z.discriminatedUnion('kind', [
-	identity.extend({
-		kind: z.literal('issueOffer'),
-		accountId: z.uuid(),
-		bundle: accountSharingBundleSchema.default('collaborator')
-	}),
-	identity.extend({ kind: z.literal('revokeAccount'), accountId: z.uuid(), subjectId: z.uuid() }),
-	identity.extend({ kind: z.literal('removeMember'), subjectId: z.uuid() }),
-	identity.extend({ kind: z.literal('leaveWorkspace') }),
-	identity.extend({ kind: z.literal('revokeOffer'), invitationId: z.uuid() }),
-	identity.extend({ kind: z.literal('status') })
+	issueOfferRequest,
+	revokeAccountRequest,
+	removeMemberRequest,
+	leaveWorkspaceRequest,
+	revokeOfferRequest,
+	sharingStatusRequest
 ])
 export type FinanceSharingAdministrationRequest = z.output<
 	typeof financeSharingAdministrationRequest
@@ -20,15 +37,27 @@ export type FinanceSharingAdministrationRequest = z.output<
 
 const invitationIdentity = z.strictObject({ operationId: z.uuid(), invitationId: z.uuid() })
 const invitationCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const reviewInvitationRequest = invitationIdentity.extend({
+	kind: z.literal('review'),
+	code: invitationCode
+})
+const acceptInvitationRequest = invitationIdentity.extend({
+	kind: z.literal('accept'),
+	code: invitationCode
+})
+const invitationAcceptanceStatusRequest = invitationIdentity.extend({
+	kind: z.literal('acceptanceStatus')
+})
+
 /** Public MVP commands deliberately exclude explicit offer revocation and broader membership administration. */
 export const financeSharingHttpRequest = z.discriminatedUnion('kind', [
-	financeSharingAdministrationRequest.options[0],
-	financeSharingAdministrationRequest.options[1],
-	financeSharingAdministrationRequest.options[3],
-	financeSharingAdministrationRequest.options[5],
-	invitationIdentity.extend({ kind: z.literal('review'), code: invitationCode }),
-	invitationIdentity.extend({ kind: z.literal('accept'), code: invitationCode }),
-	invitationIdentity.extend({ kind: z.literal('acceptanceStatus') })
+	issueOfferRequest,
+	revokeAccountRequest,
+	leaveWorkspaceRequest,
+	sharingStatusRequest,
+	reviewInvitationRequest,
+	acceptInvitationRequest,
+	invitationAcceptanceStatusRequest
 ])
 export type FinanceSharingHttpRequest = z.output<typeof financeSharingHttpRequest>
 
