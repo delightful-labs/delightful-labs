@@ -1,5 +1,8 @@
 import type { z } from 'zod'
 import type { financeSharingClipboardRequest } from '../../contracts/worker-sharing.js'
+import { createActor } from 'xstate'
+import { createSharingClipboardReplyMachine } from 'delightful-local-first/workspace/sharing/clipboard'
+import type { Readable } from 'svelte/store'
 
 /** Window route observations never carry an invitation bearer into ordinary actors or stores. */
 export function publicFinanceLocation(value: URL): URL {
@@ -15,29 +18,39 @@ export function publicFinanceHref(value: URL): string {
 	return `${result.pathname}${result.search}${result.hash}`
 }
 /** Native clipboard handling and optional manual text delivery only; no account/permission policy. */
-export async function replyWithSharingClipboard(
+export function replyWithSharingClipboard(
 	port: MessagePort,
 	request: z.output<typeof financeSharingClipboardRequest>,
-	current: () => boolean,
-	manual: (url: string) => void
+	current: Readable<boolean>,
+	manual: (url: string) => void,
+	failed: () => void
 ) {
-	try {
-		if (!current()) {
-			port.postMessage({ outcome: 'failed' })
-			return
-		}
+	const href = () => {
 		const url = new URL(`/invitations/${request.invitationId}`, location.origin)
 		url.hash = request.code
-		try {
-			await navigator.clipboard.writeText(url.href)
-			port.postMessage({ outcome: 'completed' })
-		} catch {
-			if (current()) {
-				manual(url.href)
-				port.postMessage({ outcome: 'manual' })
-			} else port.postMessage({ outcome: 'failed' })
-		}
-	} finally {
-		port.close()
+		return url.href
 	}
+	// Actual Window boundary: each root owns its reply port and scope subscription
+	// until native clipboard settlement and port cleanup. Never inspect bearer I/O.
+	const actor = createActor(
+		createSharingClipboardReplyMachine({
+			subscribe: current.subscribe,
+			write: () => navigator.clipboard.writeText(href()),
+			manual: () => manual(href()),
+			reply: (outcome) => port.postMessage({ outcome }),
+			close: () => port.close()
+		})
+	)
+	actor.subscribe({
+		complete: () => {
+			if (actor.getSnapshot().output?.hostFailed) failed()
+		},
+		error: () => {
+			// A crashed root cannot receive a cleanup command; its Window host
+			// still owns the native port and releases it before reporting failure.
+			port.close()
+			failed()
+		}
+	})
+	actor.start()
 }

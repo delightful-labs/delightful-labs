@@ -183,4 +183,54 @@ describe('Finance sharing transport binding', () => {
 			})
 		).toEqual({ kind: 'unavailable', reason: 'authorityUnavailable' })
 	})
+	it('rejects an administration reply to an acceptance even when operation and workspace match', () => {
+		const secret = captureInvitationSecret('a'.repeat(43))
+		const request: SharingRequest<AccountSharingBundle> = {
+			operationId,
+			scope,
+			command: { kind: 'accept', link: { invitationId, secret }, target }
+		}
+		try {
+			expect(
+				parseFinanceSharingReply(request, {
+					operationId,
+					workspaceId,
+					outcome: 'completed',
+					settlement: 'confirmed',
+					receipt: { outcome: 'applied' }
+				})
+			).toBeUndefined()
+			expect(
+				parseFinanceSharingReply(request, {
+					operationId,
+					invitationId,
+					outcome: 'completed',
+					settlement: { kind: 'confirmed', decision: { outcome: 'joined', membershipId } }
+				})
+			).toEqual({ kind: 'accepted', workspaceId, membershipId })
+		} finally {
+			secret.release()
+		}
+	})
+	it.each([
+		{ outcome: 'unauthenticated', expected: { kind: 'unavailable', reason: 'sessionUnavailable' } },
+		{ outcome: 'unavailable', expected: { kind: 'unknown' } }
+	])(
+		'preserves $outcome precedence for an uncertain invitation result',
+		({ outcome, expected }) => {
+			const f = review()
+			try {
+				expect(
+					parseFinanceSharingReply(f.request, {
+						operationId,
+						invitationId,
+						outcome,
+						settlement: { kind: 'unknown' }
+					})
+				).toEqual(expected)
+			} finally {
+				f.secret.release()
+			}
+		}
+	)
 })

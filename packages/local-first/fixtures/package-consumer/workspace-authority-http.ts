@@ -10,6 +10,7 @@ import {
 	readInvitationSecret
 } from 'delightful-local-first/workspace/sharing/secrets'
 import type { SharingMessages } from 'delightful-local-first/workspace/sharing/contracts'
+import { createSharingClipboardReplyMachine } from 'delightful-local-first/workspace/sharing/clipboard'
 import { createAuthorityClientOperation } from 'delightful-local-first/workspace/invitations/client'
 import {
 	authorityJson,
@@ -17,6 +18,30 @@ import {
 } from 'delightful-local-first/workspace/invitations/http'
 
 type Call = { operationId: string }
+// Window hosts in other apps reuse the finite clipboard protocol without Finance routes or stores.
+const clipboardEffects: string[] = []
+const clipboard = createActor(
+	createSharingClipboardReplyMachine({
+		subscribe: (notify) => {
+			notify(true)
+			return () => clipboardEffects.push('unsubscribe')
+		},
+		write: async () => {
+			clipboardEffects.push('write')
+		},
+		manual: () => {
+			clipboardEffects.push('manual')
+		},
+		reply: (outcome) => {
+			clipboardEffects.push(outcome)
+		},
+		close: () => {
+			clipboardEffects.push('close')
+		}
+	})
+).start()
+assert.deepEqual(await toPromise(clipboard), { outcome: 'completed', hostFailed: false })
+assert.deepEqual(clipboardEffects, ['write', 'completed', 'close', 'unsubscribe'])
 assert.deepEqual(
 	await readBoundedBody(new Response('packed').body, {
 		maxBytes: 6,

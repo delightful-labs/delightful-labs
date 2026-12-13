@@ -39,6 +39,18 @@ owner/admin/member/viewer policy is copied.
 
 ## Machine-first client model
 
+The Window clipboard reply uses the shared `workspace/sharing/clipboard` finite
+owner: await the first scope observation -> write -> optional manual delivery ->
+reply -> close -> done. Its host supplies native clipboard/port leaves and ongoing
+scope observations; Finance supplies its private invitation URL and Svelte-derived
+identity/attachment scope. Scope loss is irreversible for that request, retains
+an already-issued write until settlement, and forbids stale manual fallback.
+A completed native write remains completed after invalidation. Every modeled
+failure reaches port cleanup; host failures are reported without raw errors.
+Bearer text stays inside Window I/O closures, outside machine data/inspection.
+The actor starts at the actual Window boundary and releases its scope subscription
+after the reply port closes, without a nested actor/promise bridge.
+
 The HTTP request/exchange owners select admission, deadlines, interruption and
 outcomes. Their invoked native read uses the shared `http/body` leaf, also used
 by Clipper capture/publication readers. That leaf bounds bytes with native

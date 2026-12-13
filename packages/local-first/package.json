@@ -497,6 +497,10 @@
 			"types": "./dist/machines/workspaces/sharing.d.ts",
 			"default": "./dist/machines/workspaces/sharing.js"
 		},
+		"./workspace/sharing/clipboard": {
+			"types": "./dist/machines/workspaces/sharing-clipboard.d.ts",
+			"default": "./dist/machines/workspaces/sharing-clipboard.js"
+		},
 		"./workspace/sharing/secrets": {
 			"types": "./dist/machines/workspaces/invitation-secret.d.ts",
 			"default": "./dist/machines/workspaces/invitation-secret.js"

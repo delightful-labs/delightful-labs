@@ -39,7 +39,7 @@ import {
 } from '../../domain/transaction-list-routes.js'
 import { withQueryParams } from '../../domain/query-params.js'
 import { workspaceRoute } from '../../domain/workspace-routes.js'
-import { get, writable, type Readable } from 'svelte/store'
+import { derived, get, writable, type Readable } from 'svelte/store'
 import {
 	openBrowserWorkerHost,
 	reloadWindowForJazzBuild
@@ -166,7 +166,7 @@ export function createFinanceWorkerClient(
 		invitationId: string
 		scope: WorkerCommandScope
 	} | null>(null)
-	let sharingOutputAttached = true
+	const sharingOutputAttached = writable(true)
 	let revision = 0
 	const state = writable(emptyFinanceView())
 	let transportFailed = false
@@ -202,18 +202,21 @@ export function createFinanceWorkerClient(
 			}
 			const scope = commandScope(get(state)),
 				invitationId = clipboard.data.invitationId
-			const current = () => {
-				const view = get(state)
-				return (
-					sharingOutputAttached &&
+			const current = derived(
+				[state, sharingOutputAttached],
+				([view, attached]) =>
+					attached &&
 					sameSharingScope(view, scope) &&
 					Boolean(view.sharing?.open && view.sharing.issued?.invitationId === invitationId)
-				)
-			}
+			)
 			manualSharingLink.set(null)
-			void replyWithSharingClipboard(port, clipboard.data, current, (url) =>
-				manualSharingLink.set({ url, invitationId, scope })
-			).catch(fail)
+			replyWithSharingClipboard(
+				port,
+				clipboard.data,
+				current,
+				(url) => manualSharingLink.set({ url, invitationId, scope }),
+				fail
+			)
 			return
 		}
 		const decoded = financeWorkerReply.safeParse(event.data)
@@ -873,7 +876,7 @@ export function createFinanceWorkerClient(
 			)
 		},
 		close: () => {
-			sharingOutputAttached = false
+			sharingOutputAttached.set(false)
 			manualSharingLink.set(null)
 			worker.postMessage({ type: 'CLOSE' })
 		}
