@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { Jazz } from 'jazz-tools/backend'
-import { createActor, createAsyncLogic, setup, toPromise, types } from 'xstate'
+import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { publicationPreviewSchema } from '../../annotations/publication-preview.js'
 import type { Publication } from '../../annotations/publication.js'
@@ -24,6 +24,7 @@ export type PreviewAuth = PublicationAuth
 type Input = { request: Request; origin: string }
 type Preview = PublicationPreview | Publication
 type Context = Input & {
+	inputController: AbortController
 	selection: Selection | undefined
 	access: PublicationAccess | undefined
 	preview: Preview | undefined
@@ -51,8 +52,19 @@ export function createPreviewRequest(
 				}).list(input.selection.source)
 		}),
 		input: createAsyncLogic({
-			run: ({ input, signal }: { input: Request; signal: AbortSignal }) =>
-				readPublicationInput(input, signal, inputSchema, 2048)
+			run: ({
+				input,
+				signal
+			}: {
+				input: { request: Request; signal: AbortSignal }
+				signal: AbortSignal
+			}) =>
+				readPublicationInput(
+					input.request,
+					AbortSignal.any([input.request.signal, input.signal, signal]),
+					inputSchema,
+					2048
+				)
 		})
 	}
 	const model = setup({
@@ -61,6 +73,7 @@ export function createPreviewRequest(
 			context: types<Context>(),
 			output: types<Response>(),
 			events: { DISCONNECT: types() },
+			internalEvents: { REQUEST_DEADLINE: types() },
 			children: {
 				input: types<ActorRefFrom<typeof actors.input>>(),
 				current: types<ActorRefFrom<typeof actors.current>>(),
@@ -71,7 +84,7 @@ export function createPreviewRequest(
 		actors,
 		states: {
 			admitting: {},
-			readingInput: {},
+			readingInput: { states: { waiting: {}, cancelling: {}, disconnecting: {} } },
 			readingAccess: { schemas: { context: types<{ selection: Selection }>() } },
 			readingPublication: {
 				schemas: { context: types<{ selection: Selection; access: PublicationAccess }>() }
@@ -102,13 +115,17 @@ export function createPreviewRequest(
 		initial: 'admitting',
 		context: ({ input }) => ({
 			...input,
+			inputController: new AbortController(),
 			selection: undefined,
 			access: undefined,
 			preview: undefined
 		}),
 		timeout: 45_000,
-		onTimeout: { target: '.failed', context: { preview: undefined } },
-		on: { DISCONNECT: { target: '.disconnected', context: { preview: undefined } } },
+		onTimeout: (_, enq) => enq.raise({ type: 'REQUEST_DEADLINE' }),
+		on: {
+			REQUEST_DEADLINE: { target: '.failed', context: { preview: undefined } },
+			DISCONNECT: { target: '.disconnected', context: { preview: undefined } }
+		},
 		states: {
 			admitting: {
 				type: 'choice',
@@ -122,15 +139,41 @@ export function createPreviewRequest(
 								: { target: 'readingInput' }
 			},
 			readingInput: {
+				initial: 'waiting',
+				states: {
+					waiting: {},
+					cancelling: { on: { REQUEST_DEADLINE: {} } },
+					disconnecting: { on: { REQUEST_DEADLINE: {}, DISCONNECT: {} } }
+				},
+				on: {
+					REQUEST_DEADLINE: ({ context }, enq) => {
+						enq(() => context.inputController.abort())
+						return { target: '.cancelling' }
+					},
+					DISCONNECT: ({ context }, enq) => {
+						enq(() => context.inputController.abort())
+						return { target: '.disconnecting' }
+					}
+				},
 				invoke: {
 					id: 'input',
 					src: 'input',
-					input: ({ context }) => context.request,
-					onDone: ({ event }) => ({
-						target: 'readingAccess',
-						context: { selection: event.output }
+					input: ({ context }) => ({
+						request: context.request,
+						signal: context.inputController.signal
 					}),
-					onError: { target: 'invalid' }
+					onDone: ({ event, value }) => {
+						if (matchesState({ readingInput: 'disconnecting' }, value))
+							return { target: 'disconnected' }
+						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
+						return { target: 'readingAccess', context: { selection: event.output } }
+					},
+					onError: ({ value }) => {
+						if (matchesState({ readingInput: 'disconnecting' }, value))
+							return { target: 'disconnected' }
+						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
+						return { target: 'invalid' }
+					}
 				}
 			},
 			readingAccess: {

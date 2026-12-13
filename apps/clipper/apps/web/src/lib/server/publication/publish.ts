@@ -40,6 +40,7 @@ type Removing = Extract<Publication, { state: 'unpublishing' }>
 type Mode = 'publish' | 'unpublish' | 'cleanup'
 type Issued = Extract<Publication, { state: 'issued' }>
 type Context = Input & {
+	inputController: AbortController
 	selection: Selection | undefined
 	access: PublicationAccess | undefined
 	publication: Publication | undefined
@@ -86,8 +87,19 @@ export function createPublicationPublish(
 ) {
 	const actors = {
 		input: createAsyncLogic({
-			run: ({ input, signal }: { input: Request; signal: AbortSignal }) =>
-				readPublicationInput(input, signal, publicationBaseSchema, 4096)
+			run: ({
+				input,
+				signal
+			}: {
+				input: { request: Request; signal: AbortSignal }
+				signal: AbortSignal
+			}) =>
+				readPublicationInput(
+					input.request,
+					AbortSignal.any([input.request.signal, input.signal, signal]),
+					publicationBaseSchema,
+					4096
+				)
 		}),
 		access: createPublicationAccess(auth, backend),
 		current: createAsyncLogic({
@@ -205,6 +217,7 @@ export function createPublicationPublish(
 			context: types<Context>(),
 			output: types<Response>(),
 			events: { DISCONNECT: types() },
+			internalEvents: { REQUEST_DEADLINE: types() },
 			children: {
 				input: types<ActorRefFrom<typeof actors.input>>(),
 				access: types<ActorRefFrom<typeof actors.access>>(),
@@ -225,7 +238,7 @@ export function createPublicationPublish(
 		actors,
 		states: {
 			admitting: {},
-			readingInput: {},
+			readingInput: { states: { waiting: {}, cancelling: {}, disconnecting: {} } },
 			readingAccess: { schemas: { context: types<{ selection: Selection }>() } },
 			readingCurrent: { schemas: { context: types<Selected>() } },
 			checkingDeletion: { schemas: { context: types<Selected & { publication: Publication }>() } },
@@ -295,6 +308,7 @@ export function createPublicationPublish(
 		initial: 'admitting',
 		context: ({ input }) => ({
 			...input,
+			inputController: new AbortController(),
 			selection: undefined,
 			access: undefined,
 			publication: undefined,
@@ -305,8 +319,11 @@ export function createPublicationPublish(
 			session: undefined
 		}),
 		timeout: 120_000,
-		onTimeout: { target: '.failed' },
-		on: { DISCONNECT: { target: '.disconnected' } },
+		onTimeout: (_, enq) => enq.raise({ type: 'REQUEST_DEADLINE' }),
+		on: {
+			REQUEST_DEADLINE: { target: '.failed' },
+			DISCONNECT: { target: '.disconnected' }
+		},
 		states: {
 			admitting: {
 				type: 'choice',
@@ -320,15 +337,41 @@ export function createPublicationPublish(
 								: { target: 'readingInput' }
 			},
 			readingInput: {
+				initial: 'waiting',
+				states: {
+					waiting: {},
+					cancelling: { on: { REQUEST_DEADLINE: {} } },
+					disconnecting: { on: { REQUEST_DEADLINE: {}, DISCONNECT: {} } }
+				},
+				on: {
+					REQUEST_DEADLINE: ({ context }, enq) => {
+						enq(() => context.inputController.abort())
+						return { target: '.cancelling' }
+					},
+					DISCONNECT: ({ context }, enq) => {
+						enq(() => context.inputController.abort())
+						return { target: '.disconnecting' }
+					}
+				},
 				invoke: {
 					id: 'input',
 					src: 'input',
-					input: ({ context }) => context.request,
-					onDone: ({ event }) => ({
-						target: 'readingAccess',
-						context: { selection: event.output }
+					input: ({ context }) => ({
+						request: context.request,
+						signal: context.inputController.signal
 					}),
-					onError: { target: 'invalid' }
+					onDone: ({ event, value }) => {
+						if (matchesState({ readingInput: 'disconnecting' }, value))
+							return { target: 'disconnected' }
+						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
+						return { target: 'readingAccess', context: { selection: event.output } }
+					},
+					onError: ({ value }) => {
+						if (matchesState({ readingInput: 'disconnecting' }, value))
+							return { target: 'disconnected' }
+						if (matchesState({ readingInput: 'cancelling' }, value)) return { target: 'failed' }
+						return { target: 'invalid' }
+					}
 				}
 			},
 			readingAccess: {

@@ -1,11 +1,11 @@
-import { readBoundedBody } from '../../http/body.js'
-export { createAuthorityClientOperation } from './authority-client-operation.js'
+import { readBoundedBody } from './body.js'
+export { createAuthorityClientOperation } from '../machines/workspaces/authority-client-operation.js'
 export type {
 	AuthorityClientCompletion,
 	AuthorityClientResult,
 	AuthorityClientSettlement,
 	AuthorityClientConfiguration
-} from './authority-client-operation.js'
+} from '../machines/workspaces/authority-client-operation.js'
 
 export type AuthorityClientRequest = Readonly<{
 	endpoint: string
@@ -17,7 +17,7 @@ export type AuthorityClientRequest = Readonly<{
 /** One authenticated, non-cacheable HTTP exchange with bounded native body cleanup.
  * Consumer parsing must validate its schema and exact operation identity. The
  * owning chart decides readiness, interpretation, interruption and status lookup.
- * Errors propagate to that operation owner; finally only releases the response. */
+ * Errors propagate to that operation owner; the finalizer releases the response. */
 export async function requestAuthority<Reply>(
 	request: AuthorityClientRequest,
 	parse: (body: unknown) => Reply | undefined
@@ -33,16 +33,22 @@ export async function requestAuthority<Reply>(
 		headers: { 'Content-Type': 'application/json', 'x-delightful-account-id': request.accountId },
 		body: JSON.stringify(request.body)
 	})
-	try {
-		if (!response.ok && response.status !== 401) throw new Error('Unconfirmed authority reply')
-		if (response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
-			throw new Error('Unconfirmed authority reply')
-		const bytes = await readBoundedBody(response.body, { maxBytes: 16_384, signal })
-		const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-		const reply = parse(value)
-		if (reply === undefined) throw new Error('Unconfirmed authority reply')
-		return reply
-	} finally {
-		await response.body?.cancel().catch(() => {})
-	}
+	return readAuthorityReply(response, signal, parse).finally(() =>
+		response.body?.cancel().catch(() => {})
+	)
+}
+
+async function readAuthorityReply<Reply>(
+	response: Response,
+	signal: AbortSignal,
+	parse: (body: unknown) => Reply | undefined
+): Promise<Reply> {
+	if (!response.ok && response.status !== 401) throw new Error('Unconfirmed authority reply')
+	if (response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
+		throw new Error('Unconfirmed authority reply')
+	const bytes = await readBoundedBody(response.body, { maxBytes: 16_384, signal })
+	const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+	const reply = parse(value)
+	if (reply === undefined) throw new Error('Unconfirmed authority reply')
+	return reply
 }

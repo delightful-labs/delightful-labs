@@ -41,8 +41,8 @@ owner/admin/member/viewer policy is copied.
 
 The HTTP request/exchange owners select admission, deadlines, interruption and
 outcomes. Their invoked native read uses the shared `http/body` leaf, also used
-by Clipper capture/publication readers. That leaf bounds bytes and retains the
-original cancellation promise through lock release. Native decoding, schemas,
+by Clipper capture/publication readers. That leaf bounds bytes with native
+`pipeTo`, which owns locking, abort propagation and cancellation settlement. Native decoding, schemas,
 scope checks and app error mapping stay at each caller; the body reader is not a
 second workflow owner and lives outside `machines/`.
 

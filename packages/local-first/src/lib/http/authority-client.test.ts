@@ -2,7 +2,7 @@ import { createServer, type ServerResponse } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
 import { createAuthorityClientOperation, requestAuthority } from './authority-client.js'
-import type { InvitationEvent } from '../../contracts/workspace-invitation.js'
+import type { InvitationEvent } from '../contracts/workspace-invitation.js'
 
 type Reply = { operationId: string; outcome: 'applied' }
 const reply = { operationId: 'original-operation', outcome: 'applied' } satisfies Reply

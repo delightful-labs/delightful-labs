@@ -37,20 +37,21 @@ async function requestRecord(input: Input, signal: AbortSignal) {
 		redirect: 'error',
 		signal
 	})
-	try {
-		signal.throwIfAborted()
-		if (
-			response.redirected ||
-			response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
-				'application/json'
-		)
-			throw new Error('PDS response cannot be read')
-		const bytes = await readBoundedBody(response.body, { maxBytes: responseLimit, signal })
-		const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-		return { status: response.status, value, elapsedMs: Date.now() - startedAt }
-	} finally {
-		await response.body?.cancel().catch(() => {})
-	}
+	return readRecordResponse(response, signal, startedAt).finally(() =>
+		response.body?.cancel().catch(() => {})
+	)
+}
+
+async function readRecordResponse(response: Response, signal: AbortSignal, startedAt: number) {
+	signal.throwIfAborted()
+	if (
+		response.redirected ||
+		response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
+	)
+		throw new Error('PDS response cannot be read')
+	const bytes = await readBoundedBody(response.body, { maxBytes: responseLimit, signal })
+	const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+	return { status: response.status, value, elapsedMs: Date.now() - startedAt }
 }
 
 function reportsNotFound(status: number, value: unknown) {

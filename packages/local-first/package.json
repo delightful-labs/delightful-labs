@@ -502,8 +502,8 @@
 			"default": "./dist/machines/workspaces/invitation-secret.js"
 		},
 		"./workspace/invitations/client": {
-			"types": "./dist/machines/workspaces/authority-client.d.ts",
-			"default": "./dist/machines/workspaces/authority-client.js"
+			"types": "./dist/http/authority-client.d.ts",
+			"default": "./dist/http/authority-client.js"
 		},
 		"./workspace/invitations/http": {
 			"types": "./dist/machines/workspaces/authority-request.d.ts",

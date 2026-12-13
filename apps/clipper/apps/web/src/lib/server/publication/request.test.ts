@@ -5,6 +5,7 @@ import type { PolicyTestApp } from 'jazz-tools/testing'
 import { app } from '../../backend/jazz/jazz.generated.js'
 import permissions from '../../backend/jazz/jazz.permissions.json' with { type: 'json' }
 import { createPreviewRequest, handlePreviewRequest } from './request.js'
+import { createPublicationPublish } from './publish.js'
 import type { PreviewAuth } from './request.js'
 import { origin, requestFixture } from './request.test-support.js'
 import { createPublicationOwner } from './owner.test-support.js'
@@ -259,38 +260,66 @@ it('discards a prepared preview when its native session, destination or provider
 	}
 })
 
-it('cancels and releases a stalled request-body reader on the request deadline', async () => {
-	const a = await setup('request-stream'),
-		clock = new SimulatedClock()
-	const cancel = vi.fn()
-	const body = new ReadableStream<Uint8Array>({ cancel })
-	const init = {
-		method: 'POST',
-		headers: { origin, 'content-type': 'application/json', cookie: a.credentials.cookie },
-		body,
-		duplex: 'half'
+it.each(
+	[
+		{ name: 'preview', create: createPreviewRequest, deadlineMs: 45_000 },
+		{ name: 'publish', create: createPublicationPublish, deadlineMs: 120_000 }
+	].flatMap((reader) => [
+		{ ...reader, disconnect: false },
+		{ ...reader, disconnect: true }
+	])
+)(
+	'drains the $name body read before completing interruption (disconnect=$disconnect)',
+	async ({ name, create, deadlineMs, disconnect }) => {
+		const a = await setup('request-stream-' + name + '-' + disconnect),
+			clock = new SimulatedClock()
+		const cancelled = Promise.withResolvers<void>(),
+			release = Promise.withResolvers<void>()
+		const cancel = vi.fn(() => {
+			cancelled.resolve()
+			return release.promise
+		})
+		const body = new ReadableStream<Uint8Array>({ cancel })
+		const init = {
+			method: 'POST',
+			headers: { origin, 'content-type': 'application/json', cookie: a.credentials.cookie },
+			body,
+			duplex: 'half'
+		}
+		const incoming = new Request(origin + '/api/publication/' + name, init)
+		const scope = backend(a)
+		const actor = createActor(create(a.auth, scope), {
+			input: { request: incoming, origin },
+			clock
+		})
+		const result = toPromise(actor).then(
+			(response) => ({ response }),
+			(error: unknown) => ({ error })
+		)
+		actor.start()
+		try {
+			expect(body.locked).toBe(true)
+			if (disconnect) actor.send({ type: 'DISCONNECT' })
+			else clock.increment(deadlineMs)
+			await cancelled.promise
+			expect(actor.getSnapshot().status).toBe('active')
+			expect(body.locked).toBe(true)
+			expect(scope.accountFor).not.toHaveBeenCalled()
+			release.resolve()
+			const outcome = await result
+			if (disconnect) expect(outcome).toMatchObject({ error: { name: 'AbortError' } })
+			else {
+				if (!('response' in outcome)) throw new Error('Expected timeout response')
+				expect(outcome.response.status).toBe(503)
+			}
+			expect(cancel).toHaveBeenCalledTimes(1)
+			expect(body.locked).toBe(false)
+		} finally {
+			release.resolve()
+			actor.stop()
+		}
 	}
-	const incoming = new Request(origin + '/api/publication/preview', init)
-	const scope = backend(a)
-	const actor = createActor(createPreviewRequest(a.auth, scope), {
-		input: { request: incoming, origin },
-		clock
-	})
-	const result = toPromise(actor)
-	actor.start()
-	try {
-		expect(actor.getSnapshot().matches('readingInput')).toBe(true)
-		clock.increment(45_000)
-		expect((await result).status).toBe(503)
-		await Promise.resolve()
-		await Promise.resolve()
-		expect(cancel).toHaveBeenCalledTimes(1)
-		expect(body.locked).toBe(false)
-		expect(scope.accountFor).not.toHaveBeenCalled()
-	} finally {
-		actor.stop()
-	}
-})
+)
 
 it('refuses a changed canonical account at the final binding check', async () => {
 	const a = await setup('request-canonical-recheck')

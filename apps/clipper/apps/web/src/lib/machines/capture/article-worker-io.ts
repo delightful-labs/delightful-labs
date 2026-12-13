@@ -15,25 +15,32 @@ export async function readCaptureResponse(
 	const bytes = await readResponseBytes(response, signal, isCurrent)
 	return { method: call.method, bytes, status: response.status }
 }
-export async function readResponseBytes(
+export function readResponseBytes(
 	response: Response,
 	signal: AbortSignal,
 	isCurrent: () => boolean,
 	limit = 5 * 1024 * 1024
 ) {
+	return readCurrentResponse(response, signal, isCurrent, limit).finally(() =>
+		response.body?.cancel().catch(() => {})
+	)
+}
+
+async function readCurrentResponse(
+	response: Response,
+	signal: AbortSignal,
+	isCurrent: () => boolean,
+	limit: number
+) {
+	signal.throwIfAborted()
+	if (!isCurrent()) throw new Error('scopeChanged')
+	let bytes: Uint8Array
 	try {
-		signal.throwIfAborted()
-		if (!isCurrent()) throw new Error('scopeChanged')
-		let bytes: Uint8Array
-		try {
-			bytes = await readBoundedBody(response.body, { maxBytes: limit, signal })
-		} catch (error) {
-			if (isBodyLimitError(error)) throw new Error('sourceTooLarge')
-			throw error
-		}
-		if (!isCurrent()) throw new Error('scopeChanged')
-		return bytes
-	} finally {
-		await response.body?.cancel().catch(() => {})
+		bytes = await readBoundedBody(response.body, { maxBytes: limit, signal })
+	} catch (error) {
+		if (isBodyLimitError(error)) throw new Error('sourceTooLarge')
+		throw error
 	}
+	if (!isCurrent()) throw new Error('scopeChanged')
+	return bytes
 }
