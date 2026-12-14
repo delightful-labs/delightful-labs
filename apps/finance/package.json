@@ -4,6 +4,7 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
+		"migration": "node scripts/migration.mjs",
 		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy cookie baseLocale --emit-ts-declarations",
 		"dev": "pnpm jazz:generate && vite dev",
 		"dev:network": "pnpm jazz:generate && vite dev --host 0.0.0.0",

@@ -32,7 +32,11 @@ export const transactionsSchema = {
 			checkDetailsId: s.uuid().optional(),
 			...transactionCheckColumns,
 			internalTransferId: s.uuid().optional(),
-			source: s.enum(TRANSACTION_SOURCE.MANUAL, TRANSACTION_SOURCE.SIMPLEFIN),
+			source: s.enum(
+				TRANSACTION_SOURCE.MANUAL,
+				TRANSACTION_SOURCE.SIMPLEFIN,
+				TRANSACTION_SOURCE.MIGRATION
+			),
 			externalId: s.string().transform('externalId', s.string()).optional(),
 			batchId: s.uuid().optional()
 		},

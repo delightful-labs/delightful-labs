@@ -108,7 +108,8 @@ export const migrationBundleSchema = z
 				z.strictObject({ resource: key, field: key, disposition: z.enum(['mapped', 'preserved']) })
 			)
 			.max(50_000),
-		labelNormalizations: z.int().min(0).max(50_000)
+		labelNormalizations: z.int().min(0).max(50_000),
+		tagCategoryNormalizations: z.int().min(0).max(50_000).default(0)
 	})
 	.superRefine((bundle, context) => {
 		function invalid() {
@@ -130,6 +131,7 @@ export const migrationBundleSchema = z
 			return
 		}
 		const accounts = unique(bundle.accounts, (value) => value.id)
+		if (bundle.tagCategoryNormalizations > bundle.tags.length) invalid()
 		const categories = unique(bundle.categories, (value) => value.id)
 		const tags = unique(bundle.tags, (value) => value.id)
 		const entries = unique(bundle.transactions, (value) => value.id)
@@ -181,7 +183,14 @@ export const migrationBundleSchema = z
 				new Set(value.attachmentIds).size !== value.attachmentIds.length
 			)
 				invalid()
-			for (const id of value.tagIds) if (tags.get(id)?.kind !== value.kind) invalid()
+			for (const id of value.tagIds) {
+				const tag = tags.get(id)
+				if (
+					tag?.kind !== value.kind ||
+					(tag.categoryId !== null && tag.categoryId !== value.categoryId)
+				)
+					invalid()
+			}
 			for (const id of value.attachmentIds) {
 				if (!attachments.has(id)) invalid()
 				usedAttachments.add(id)
@@ -248,6 +257,7 @@ export function migrationReview(bundle: MigrationBundle) {
 		deletedEntriesPreserved: bundle.deletedEntries.length,
 		categories: bundle.categories.length,
 		tags: bundle.tags.length,
+		tagCategoryNormalizations: bundle.tagCategoryNormalizations,
 		attachments: bundle.attachments.length,
 		pendingAccountKinds: bundle.accounts
 			.filter((account) => account.kind === null)

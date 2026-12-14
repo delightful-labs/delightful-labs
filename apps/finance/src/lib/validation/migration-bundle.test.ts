@@ -26,7 +26,7 @@ describe('vendor-neutral migration bundle boundary', () => {
 			checkpointBalanceMinor: '-1234'
 		})
 		expect(bundle.categories).toHaveLength(2)
-		expect(bundle.tags[0]).toMatchObject({ name: 'Café', categoryId: 'category:expense:system' })
+		expect(bundle.tags[0]).toMatchObject({ name: 'Café', categoryId: 'category:expense:food' })
 		expect(migrationReview(bundle)).toMatchObject({
 			transactions: 1,
 			deletedEntriesPreserved: 1,

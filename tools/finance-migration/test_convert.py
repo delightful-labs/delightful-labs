@@ -65,6 +65,28 @@ def synthetic_bundle():
         return convert.convert(source, prepared, output)
 
 
+def write_synthetic_bundle(target, native_prepare=False):
+    """Emit real directory members for Finance's offline/native integration tests."""
+    import struct
+    import zlib
+    global PNG
+    original_png = PNG
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    PNG = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress((b"\0" + bytes([30, 80, 120, 255]) * 2) * 2)) + chunk(b"IEND", b"")
+    try:
+        with fixture(multiple=True) as (source, prepared, output, _):
+            if native_prepare:
+                import prepare
+                prepared = source.parent / "native-prepared"
+                prepare.prepare(source, prepared)
+            result = convert.convert(source, prepared, output, {"selected": "cash"})
+            shutil.copytree(output, target)
+            return result
+    finally:
+        PNG = original_png
+
+
 def test_exact_minor_units_do_not_use_decimal_context_rounding():
     with localcontext() as context:
         context.prec = 2
@@ -191,6 +213,22 @@ def test_explicit_account_kind_and_wrong_currency_precision_are_checked():
         capture_data = convert.read_capture(source)
         capture_data["currencies"]["USD"]["precision"] = 3
         reject(lambda: mapping.map_records(capture_data["resources"], capture_data["currencies"], ["selected"], {}), "precision")
+
+
+def test_tag_context_preserves_actual_classification_and_does_not_merge_source_ids():
+    with fixture() as (source, _, _, _):
+        data = convert.read_capture(source)
+        mapped = mapping.map_records(data["resources"], data["currencies"], ["selected"], {})
+        entry, tag = mapped["transactions"][0], mapped["tags"][0]
+        assert tag["categoryId"] == entry["categoryId"]
+        assert tag["source"]["id"] == "tag" and entry["tagIds"] == [tag["id"]]
+        assert mapped["tagCategoryNormalizations"] == 1
+        assert any(category["source"]["id"] == "system" for category in mapped["categories"])
+        data["resources"]["tags"][0][0]["category"] = "food"
+        matching = mapping.map_records(data["resources"], data["currencies"], ["selected"], {})
+        assert matching["tagCategoryNormalizations"] == 0
+        assert matching["tags"][0]["id"] != tag["id"]
+        assert matching["tags"][0]["source"] == tag["source"]
 
 
 def load_tests(loader, standard_tests, pattern):

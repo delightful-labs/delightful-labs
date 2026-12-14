@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -19,7 +20,7 @@ PAGE = re.compile(r"[a-z0-9][a-z0-9-]*-[0-9]{4}\.json")
 MEDIA = re.compile(r"media/[a-f0-9]{64}\.(jpg|png|pdf|webp)")
 MAPPED_FIELDS = {
     "me": {"id"}, "accounts": {"id", "name", "currency", "status", "initial_balance", "balance", "count"},
-    "categories": {"id", "name", "type"}, "tags": {"id", "name", "type", "category"},
+    "categories": {"id", "name", "type"}, "tags": {"id", "name", "type"},
     "entries": {"id", "amount", "currency", "date", "desc", "account", "category", "tags", "images", "deleted"},
     "images": {"id", "filename", "type"}, "currencies": {"precision"},
 }
@@ -231,9 +232,21 @@ def main() -> None:
     parser.add_argument("--prepared", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--account-kind", choices=("cash", "bank", "card"), help="Explicit kind for a capture containing one selected account; otherwise leave unresolved for review.")
+    parser.add_argument("--account-kinds-file", type=Path)
     args = parser.parse_args()
     try:
         mapping = {}
+        if args.account_kind and args.account_kinds_file:
+            raise ValueError("Choose one account-kind mapping option.")
+        if args.account_kinds_file:
+            mapping_path = args.account_kinds_file.expanduser()
+            info = mapping_path.stat()
+            if info.st_uid != os.getuid() or info.st_mode & 0o077 or mapping_path.is_symlink():
+                raise ValueError("Use an owner-only account-kind mapping file.")
+            mapping, _ = read_document(mapping_path)
+            selected = read_capture(args.capture.expanduser().resolve())["manifest"]["accountIds"]
+            if not isinstance(mapping, dict) or set(mapping) != set(selected) or any(kind not in ("cash", "bank", "card") for kind in mapping.values()):
+                raise ValueError("Map exactly the captured account selection to Cash, Bank or Card.")
         if args.account_kind:
             capture = read_capture(args.capture.expanduser().resolve())
             selected = capture["manifest"]["accountIds"]

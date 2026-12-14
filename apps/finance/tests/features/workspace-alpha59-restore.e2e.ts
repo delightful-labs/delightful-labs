@@ -129,7 +129,10 @@ for (const version of [1, 2]) {
 							? expected.map((row) => ({ ...row, name: 'exact tag' }))
 							: type === 'transactionTags'
 								? expected.map((row) => ({ ...row, assigned: true }))
-								: expected
+								: type === 'transactionAttachments'
+									? // Legacy archives carry no order; the additive native column stays null.
+										expected.map((row) => ({ ...row, position: null }))
+									: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
 						sorted(targetExpected)
 					)

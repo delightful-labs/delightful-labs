@@ -1,8 +1,8 @@
-# Toshl migration — draft specification
+# Toshl migration — first release
 
-Status: draft for review, updated 2026-12-14. The user selected the API-only path.
-This document proposes scope and requirements; it does not authorize production
-migration or claim the source format has been qualified. See [research](research.md)
+Status: implementation ready for review for the initial qualified subset, updated
+2026-12-14. The user selected the API-only path. This does not authorize production
+migration or claim broader Toshl features are qualified. See [research](research.md)
 and the [coverage worksheet](coverage.md). The [bundle contract](bundle.md) defines
 the implemented offline review boundary. No active feature selector changes.
 
@@ -15,7 +15,7 @@ After migration, Finance records and receipt bytes must work without Toshl or th
 converter, and a Finance backup must preserve both the usable ledger and retained
 source material.
 
-Proposed defaults, pending review:
+Implemented first-release scope:
 
 - A standalone local converter, with Toshl-specific code outside Finance.
 - One source: Toshl's read-only API for financial records, attachment metadata
@@ -27,8 +27,9 @@ Proposed defaults, pending review:
   Capture those accounts in the chosen date range into one fresh personal
   workspace. Merging into populated workspaces, bank reconnection and continuing
   Toshl sync remain outside this first import.
-- One run on one device. No resumable imports, cross-device coordination, import
-  journal or automatic replay. If a run fails, discard its incomplete workspace
+- One capture/conversion run on one device. No migration-specific resume,
+  cross-device coordination, import journal or automatic source replay. Existing
+  Finance Restore retains its established recovery behavior. If a run fails, discard its incomplete workspace
   and start again from the unchanged source files in a fresh workspace.
 - Preserve unsupported metadata, but do not activate recurring bills, reminders,
   budgets or planned transactions merely because they occur in the source.
@@ -57,8 +58,10 @@ completion independently; never label both as a single lossless success.
    bundle whose preview distinguishes
    live ledger records, inert preserved history, unsupported features and blockers.
    The user can inspect totals, account/category mappings and receipt examples.
-4. An authorized Finance user reviews that bundle and explicitly starts import.
-   The destination remains unavailable as an ordinary workspace while incomplete.
+4. The Finance-owned offline packager verifies the neutral bundle and creates a
+   checked delivery file. The user reviews its report and explicitly confirms that
+   file in Finance’s existing Restore screen. The destination remains unavailable
+   as an ordinary workspace while incomplete.
 5. Completion requires comparing destination counts, amounts and media with the
    source and confirming a supported backup/export path. A failed run is reported
    as incomplete; it is not resumed or repeated into that workspace. The source
@@ -133,7 +136,7 @@ PDF bytes and attachment positions through complete destination restores.
 Finance and DUI checks pass without errors/warnings. The PDF prerequisite itself
 does not admit the full Toshl source archive; subsequent backup work is below.
 
-## Proposed image preparation policy
+## Image preparation policy
 
 The selected-account experiment supports the following initial settings for
 review. This is a conversion step in the standalone tool, after immutable source
@@ -153,9 +156,10 @@ without a second lossy encoding pass. A source format/bit depth/metadata case
 outside the supported preparation contract must stay original or be reported;
 it must not be silently reduced to this sample's capabilities.
 
-Saved prepared media total 11.41 MiB; originals remain immutable. These are
-reviewable local outputs, not an implemented Finance admission path. Complete
-backup sizing must account for preserved originals as well as prepared copies.
+Saved prepared media total 11.41 MiB; originals remain immutable. Finance's
+offline packager verifies these reviewable local outputs and complete-backup
+capacity before producing a delivery file. The existing Restore confirmation
+is the destination write boundary.
 
 ## Separation boundary
 
@@ -204,94 +208,47 @@ builds, imported records, provenance, receipts and source retrieval functional.
 | Source archive plus receipt bytes exceed backup limits | Refuse admission; no workspace that cannot be completely backed up. |
 | Converter is removed and Toshl token is revoked | Finance records, offline receipts, provenance and source retrieval still work. |
 
-## Evidence and implementation sequence
+## Implementation and qualification
 
-- [x] E1a: Inspect the supplied ZIP as research evidence; it is not an import mode.
-- [ ] E1b: Capture API metadata; complete the coverage worksheet, privacy scope
-      and source-identity evidence.
-- [ ] E2: Download API-referenced media and verify receipt relationships,
-      pagination, dates, currency/rate semantics and attachment coverage.
-      The standalone [capture tool](../../../../tools/finance-migration/capture.py)
-      is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-      All 31 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
-      pass. The first selected-account live capture completed and was inspected;
-      see [coverage](coverage.md) for qualified fields and remaining gaps.
-      It now includes API media downloading in a separate
-      [media module](../../../../tools/finance-migration/media.py). Downloads are
-      streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
-      signatures, 32 MiB per-file and 2 GiB total capture bounds are explicit.
-      Deleted tombstones remain source history; unavailable live media keep the
-      capture incomplete. Media addresses returned by the API are fetched over HTTPS
-      without the API token, without requiring the documentation's example hostname.
-      Live unauthenticated downloads from the API-provided `attachments.toshl.com`
-      origin succeeded for all 127 referenced files in the selected dataset.
-- [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
-      scope, source access and backup-size prerequisites with the user.
-- [ ] E4: Review the implemented bundle schema and finish Finance additive
-      provenance/source/financial changes. Review the destination runtime plan and
-      meaningful tests before admission code.
-- [ ] E5: Capture/inspection and pure offline mapping are implemented with
-      synthetic fixtures and a real private review bundle. Reusable image preparation
-      remains to be implemented; its current outputs are a local experiment.
-- [ ] E6: Implement Finance admission/import using the existing owner, permissions
-      and a single-run workflow. Include native/backup changes only as reviewed.
-- [ ] E7: Verify correct amounts, relationships, media hashes, limits, offline
-      backup/restore and a clear incomplete result on failure. No interruption/resume
-      matrix or cross-device retry tests are in scope.
-- [ ] E8: Produce a dry-run report for the real source and review it before any
-      real destination writes. Production migration is a separate action.
+- [x] Capture the first selected account through the API, preserving complete raw
+      responses and all 127 referenced receipts outside Git. Other source features
+      remain explicitly unqualified in the [coverage worksheet](coverage.md).
+- [x] Implement reusable preparation, exact offline conversion and neutral bundle
+      validation. Unsupported financial mappings stop before a complete result.
+- [x] Add PDF receipts, ordered attachments, generic migration provenance and
+      importer-private source storage with complete backup/restore.
+- [x] Implement Finance-owned offline packaging and original-source extraction.
+      Existing Finance Restore owns authorization, writes, verification and publication.
+      No additional SDK/session owner, import journal or permanent Toshl UI is needed.
+- [x] Verify complete synthetic import, editing, two cold offline restarts,
+      subsequent backup and byte-for-byte original-source recovery through the real app.
+- [x] Run 1,983 Finance unit/native tests, 110 restore recovery checks and all ten
+      receipt/import browser scenarios. All 44 Python checks pass locally, including
+      native WebP preparation. Finance/test types, generated schema and scope checks pass.
+- [x] Produce a read-only real-source projection/capacity assessment for all three
+      possible account kinds without choosing one, creating a delivery file or writing
+      financial data. The latest neutral bundle contains 421 transactions, four
+      preserved tombstones, 12 categories, 24 native tags from 22 source identities,
+      127 receipts and 265 indexed members totaling 46,314,883 bytes. The manifest plus
+      every member verifies, and all 1,748 projected native records fit admission.
+- [ ] User review of account kind, prepared receipt readability and the PR; any
+      personal/production migration remains a separate explicit action.
 
-The ZIP inspection informed media format and size requirements. The user selected
-the API as the sole migration source; no manual export is needed for the workflow.
-The first selected capture contains 421 live entries, four tombstones and 127
-linked receipts. All stored digests and relationships passed inspection; opening
-balance plus live amounts exactly matches the source account balance. A subsequent
-read returned unchanged selected-account and entry objects. This is useful
-consistency evidence, not an atomic snapshot guarantee. Other source features
-remain unqualified. The selected media alone total 32.76 MiB, exceeding the current
-16 MiB combined backup attachment limit, so a size-qualified backup change is a
-prerequisite even for this subset. Resumability remains out of scope. E3–E4 now
-have real transaction/linkage evidence. The standalone capture and offline
-converter use Python's standard library with no dependencies. Finance has the PDF
-prerequisite and a vendor-neutral review validator; destination migration writes,
-provenance/source admission remain unimplemented. Complete private backups now
-have the size-qualified path described below.
-Native attachment positions are implemented in a separate additive schema
-migration, described in the [bundle contract](bundle.md).
+Twenty-four tag links differ from their Toshl tag's default category. Eight
+category-context mappings retain the actual transaction categories and all tag
+associations, producing 24 native tags for 22 source tag identities. Every copy
+retains the original source ID/pointer; source defaults remain private evidence.
+Names are not used to merge source records. The converter reports these mappings.
 
-The native private-preservation foundation now has immutable file/origin storage
-and explicit importer-only access, also described in that contract. Only a current
-importing owner may append and seal. Other owners/admins see a minimal import descriptor
-so another owner cannot unknowingly produce a backup that drops inaccessible
-private source. Version-three backups retain active preservation owned by the
-exporting user and refuse incomplete/malformed or inaccessible imports. Restore
-remaps the private files and origins, preserves deleted-target provenance and
-keeps the retained original backup private. Versions one/two remain readable.
-Finance explicitly selects a 256 MiB payload and 192 MiB per-file/aggregate
-attachment budget through shared envelope version two. Shared defaults and
-ordinary receipt upload limits stay unchanged. A 46 MiB synthetic account exceeds
-the observed bundle size and passes native capture, file-controller restore and
-re-export; small private fixtures pass two restores with native privacy checks.
-See the [bundle contract](bundle.md) for capacity and compatibility details.
-Storage and complete backups do not supply migration admission or a private
-source retrieval UI. No real Finance import has run.
-
-### Offline conversion verification
-
-All 40 Python capture/conversion checks and 11 Finance receiver contract tests
-pass. The receiver tests parse actual Python converter output. Exact money checks
-cover safe-integer boundaries, rejected rounding and a deliberately low Decimal
-context precision; media cases cover smaller derivatives, unchanged PDFs,
-source-byte retention and attachment order. Finance type checking reports zero
-errors/warnings.
-
-The real private review bundle validates in Finance: 421 transactions, four
-preserved tombstones, 12 categories, 22 tags and 127 attachments. All 265 indexed
-members were rehashed and every source copy compared byte-for-byte with capture;
-owner-only permissions and absence of unindexed files were verified. Total member
-size is 46,320,114 bytes, including private source and preparation evidence.
-Account kind remains unresolved pending the user's choice. This is a conversion
-dry run, not destination admission or a completed migration.
+The complete [workflow](../../../../tools/finance-migration/README.md) is API
+capture → preparation → neutral conversion → Finance offline packaging → existing
+Restore confirmation → complete backup → Finance offline source extraction.
+See the [bundle contract](bundle.md) for states, ownership, bounds and compatibility.
+The source tool uses Python's standard library plus installed WebP command-line
+programs for preparation. Finance packaging uses existing workspace dependencies;
+no dependency or production deployment was added. Prepared media remain
+11,959,892 bytes, with all originals preserved. Account kind is unresolved for the
+real data, and no real Finance import has run.
 
 ### Capture verification
 

@@ -129,13 +129,14 @@ browser/color-management behavior. The private review page supports user review
 of every pair before committing to the proposed lossy settings.
 
 No Finance upload occurred and no new dependency was installed or added to the
-tool. The preparation/validation scripts are local experiments, not yet a
-supported importer stage. Preserving originals and prepared copies in Finance
-would require both sets of media. The converter below reuses unchanged members
+tool. Those measurements were a local preparation experiment; the reusable
+preparation command now reproduces the inventory and verifies geometry and
+ICC/EXIF/XMP retention. Both originals and prepared copies are retained in Finance.
+The converter reuses unchanged bundle members
 instead of physically copying them twice; complete-backup sizing must use its
 actual inventory, including source JSON and encoding overhead.
 
-### Offline conversion qualification
+### Earlier offline conversion review
 
 The [version-one review bundle](bundle.md) was produced privately from the
 completed capture and prepared files, without another API request or a Finance
@@ -188,9 +189,31 @@ old 64 MiB outer bound. Finance explicitly selects bounded larger capacity;
 shared defaults remain unchanged. See the [bundle contract](bundle.md) for limits,
 access, compatibility and the desktop qualification boundary.
 
-Source retrieval UI, transaction source admission, reusable preparation and
-destination migration writes remain incomplete. The real review bundle has not
-been written into Finance.
+### Completed importer qualification
+
+The standalone tool now captures, prepares and converts, and Finance's generic
+offline command creates a checked delivery file for the existing Restore UI.
+Finance's original-source extraction command needs neither Toshl nor a Finance
+login. There is no separate source retrieval screen or additional import runtime.
+
+The latest converter maps the 24 tag links whose categories differ from Toshl's
+tag defaults into eight category contexts. The real review has 24 native tags
+from 22 source identities, 12 categories, 421 transactions, four tombstones and
+127 attachments. Its 265 indexed members total 46,314,883 bytes. All 266 files,
+including the neutral manifest, were verified in read-only Finance projection.
+The 1,748 projected native records fit restore/next-backup admission for all three
+hypothetical account kinds, without making the real choice or writing a delivery
+file. The real review bundle has not been written into Finance.
+
+All 1,983 Finance unit/native tests, 110 restore recovery checks, ten receipt/import
+browser scenarios and 44 Python checks pass locally. The full browser import
+starts with an actual Python-produced directory, confirms in Restore, retains
+provenance during editing and two cold offline restarts, verifies PDF bytes and
+all five origins in a subsequent backup, and extracts every original private
+member unchanged. Encrypted standalone packaging/extraction passes with network
+access disabled. The new preparation command also passes a native lossless pixel
+check; all 125 real source images qualify its bounded geometry/color checks.
+See the [bundle contract](bundle.md) for limits and remaining user review.
 
 ## Prior attachment export inspection
 

@@ -8,6 +8,72 @@ The canonical receiver schema is [migration-bundle.ts](../../src/lib/validation/
 Destination admission/persistence is a separate stage and is not implied by a
 schema-valid review bundle.
 
+## Standalone delivery through Finance restore
+
+The finishing path uses Finance's existing complete backup and fresh-workspace
+restore. The Toshl tool remains Python-only and emits this neutral directory.
+A Finance-owned offline command validates every indexed member, source pointer,
+mapping and budget, projects native backup records with fresh UUIDs, and seals an
+import file. It never connects to a server or accepts Finance credentials.
+The user explicitly selects that file in the existing Restore UI; the existing
+worker, authorization, verification and publication owners perform the writes.
+No separate import journal, account-merge path or permanent Toshl UI is added.
+
+```mermaid
+flowchart LR
+  capture[Selected API capture] --> prepare[Prepare copies and verify metadata]
+  prepare --> bundle[Convert and reconcile neutral bundle]
+  bundle --> read[Read bounded manifest and indexed members]
+  read --> verify[Verify bytes, pointers, kinds and admission]
+  verify --> project[Project Finance backup and private provenance]
+  project --> seal[Seal and independently reopen import file]
+  seal --> save[Write new owner-only file]
+  save --> restore[Existing Finance Restore review and confirmation]
+  restore --> publish[Existing native verification and publication]
+```
+
+The offline command owns read/verify/project/seal/open/save and its acquired
+archive handles. Rejection produces no completed import file. Pointer checks
+traverse unchanged JSON and require the declared source identity. Unsupported
+opening balances, unresolved kinds, receipt bounds or financial semantics block
+admission. Backup records have empty source audit facts; original historical
+facts stay in unchanged source JSON. Transactions use a generic `migration`
+source with immutable provenance, never manual or SimpleFIN. Ordinary editing
+must preserve that source. Archive validation requires every migration
+transaction's typed origin and active import descriptor.
+
+Delivery files use the existing `quiescent-single-user` consistency marker for
+the checked local bundle, never a claim of a Jazz transaction or atomic Toshl
+snapshot. Finance admits that marker only for version-three migration archives
+with private preservation and migration-labelled transactions. Subsequent native
+backups retain their `jazz-exclusive-transaction` marker. Packaging allocates
+placeholder owner UUIDs; restore always assigns the actual restoring identity.
+All source audit slots are empty rather than invented identities/times. An
+already-archived account is marked archived at delivery snapshot creation time;
+that is not presented as Toshl's historical archive timestamp, which is unknown.
+
+Before sealing, packaging reserves the retained input, all public/private bodies
+and 16 KiB per native row for audit/metadata growth against the next backup's
+encoded budget. This deliberately conservative admission can refuse a larger
+bundle even below an individual ceiling. It also enforces the existing file and
+record budgets. Original and unchanged public receipt copies are counted
+separately where their access boundaries require different native files.
+
+The command has no network or SDK session. Its chart owns bounded manifest/member
+reads, byte verification, pointer checks, projection, password input, sealing,
+independent reopening, publication and cleanup. Files publish by an atomic
+non-overwriting link only after close/fsync; partial output is not a delivery
+file. Process termination can leave an incomplete private directory/part file;
+there is no capture/conversion resume protocol. Finance Restore retains its
+existing recovery behavior without a second import owner.
+
+A Finance-owned offline extraction command opens a complete backup and writes
+the original private manifest/source/evidence members to a new owner-only
+directory. It verifies member hashes before output. This remains available after
+removing the Toshl converter and needs neither Toshl nor Finance credentials.
+It extracts preservation, not a claim that historical prepared receipt copies
+still exist after the user edits/deletes ordinary attachments.
+
 ## Mapping for the first selected account
 
 - Currency amounts become canonical integer minor-unit strings using the captured
@@ -34,6 +100,13 @@ schema-valid review bundle.
   category can support both kinds without merging them. Ordinary category and tag
   kinds must agree with the entry's signed direction. A zero entry uses its
   ordinary category's kind; an ambiguous zero/system case blocks conversion.
+- Toshl's tag category is a default; Finance's scoped tag category constrains
+  assignment. Keep transactions' actual categories. A differing use creates a
+  deterministic category-context tag key with the same label and original source
+  ID/pointer. Original default categories/objects remain preserved; the default
+  field is classified as preserved rather than falsely claimed equivalent.
+  `tagCategoryNormalizations` counts these contexts. Separate source tag IDs are
+  never merged by label.
 - Deleted entries remain source history, never live ledger records. Transfers,
   splits, repeat objects, pending/review/settle records and reminder-backed bills
   require separately qualified mappings; the first converter refuses them.
@@ -44,6 +117,8 @@ schema-valid review bundle.
   prepare image copies separately; PDFs and files that would grow reuse the
   original member. Finance admission must preserve attachment positions and avoid
   a second image encoding pass. Two entries in the first capture have two files.
+  Native receipt filenames retain the original basename with an extension matching
+  the stored bytes; verbatim original names remain in the private manifest/source.
 
 ## Members and ownership
 
@@ -196,8 +271,11 @@ file and pointer. The installed Jazz compiler requires each referenced ID to nam
 its target table; a polymorphic record ID is not supported. Shared origin fields
 and validation remain small plain records. Origins remain after an
 ordinary ledger deletion, preserving source history. No transaction is labeled
-manual or SimpleFIN by this storage increment; the transaction source enum and
-actual migration admission still need their own change.
+manual or SimpleFIN. The native enum now has a generic `migration` variant.
+Ordinary clients cannot insert that variant outside the owned private restore,
+and updates cannot relabel provenance. Edit forms derive provenance from the
+observed record. The offline delivery path above supplies admission and existing
+Finance Restore supplies the writes.
 
 An attachment origin identifies its native receipt **file**, retaining the source
 association even if a link is later replaced. Imported receipt files must carry
@@ -223,7 +301,7 @@ Only an importing owner may append data or seal. Sealing retains descriptor
 identity/scope and requires its declared manifest in the same import. Files and
 origins are immutable, and active imports reject further appends or reopening.
 Native policies validate origin target type/workspace and source-file scope.
-The future admission owner must also verify byte digests, the complete declared
+The offline admission owner verifies byte digests, the complete declared
 inventory, JSON pointers and destination mapping before sealing; the native
 status alone does not certify those application checks. This is a publication
 boundary, not a resume mechanism. No new SDK owner or retry journal is added.
@@ -254,4 +332,29 @@ the observed scale, not every possible workspace at the absolute ceilings.
 165 shared codec checks, 18 independent reader checks and all nine receipt browser checks pass,
 including cold offline PDF access. Finance/Clipper types, generated schema,
 package exports, E2E scope mapping, guidance and dependency links pass. Private
-source retrieval still has no application surface; no real Finance data was written.
+source retrieval uses the Finance-owned offline extraction command rather than
+a new application screen; no real Finance data was written.
+
+### Completed importer qualification
+
+The full Finance suite passes: 1,983 unit/native tests, 110 restore recovery
+checks across Chromium/Firefox/WebKit, and all ten attachment/import browser
+scenarios. The new application scenario imports an actual Python-produced
+directory through the Restore UI, verifies financial rows and ordered receipts,
+edits without relabeling migration provenance, retains edits/PDF bytes through
+two cold offline browser restarts, re-exports and independently opens a backup,
+checks all five native origin relations, then extracts every original private
+member byte-for-byte. Standalone encrypted packaging/extraction also passes with
+HTTP/TCP/fetch disabled and exact password stdin. Failure cases cover changed
+members, invalid pointers, unresolved mapping and non-overwriting publication.
+
+All 44 Python checks pass locally, including actual `cwebp`/`dwebp` preparation,
+lossless synthetic pixel comparison and bounded metadata handling. The reusable
+command reproduces the real 127-file 11,959,892-byte prepared inventory; all 125
+source images qualify its geometry/color checks. Real-source read-only review
+verifies 266 members including the neutral manifest and projects 1,748 native
+records. All three hypothetical account kinds fit restore/next-backup admission
+with a roughly 61.85 MiB payload; no delivery file or Finance write was produced
+by that check. Twenty-two source tag identities map to 24 native tags, with eight
+category-context mappings covering 24 differing tag links. The actual account
+kind and user readability review remain required before personal import.

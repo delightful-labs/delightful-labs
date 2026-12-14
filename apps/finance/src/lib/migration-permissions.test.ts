@@ -194,6 +194,28 @@ async function fixture() {
 }
 
 describe('private migration preservation', () => {
+	it('rejects ordinary migration-labelled inserts and source relabeling even for an owner', async () => {
+		const f = await fixture()
+		await expect(
+			f.owner.expectDenied((writer) =>
+				writer.insert(app.transactions, {
+					organizationId: f.organizationId,
+					accountId: f.accountId,
+					categoryId: f.categoryId,
+					kind: 'expense',
+					amountMinor: 100,
+					currency: 'USD',
+					bookedOn: '2026-01-01',
+					source: 'migration'
+				})
+			)
+		).resolves.toBeUndefined()
+		await expect(
+			f.owner.expectDenied((writer) =>
+				writer.update(app.transactions, f.transactionId, { source: 'migration' })
+			)
+		).resolves.toBeUndefined()
+	})
 	it('exposes only minimal presence metadata to other members while keeping native bytes private', async () => {
 		const f = await fixture()
 		await f.owner.insert(app.migrationTransactionOrigins, f.origin).wait({ tier: 'global' })

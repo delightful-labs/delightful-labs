@@ -323,6 +323,14 @@ function project(type: RowType, parsed: PlainRow): ArchiveRecord {
 		fields.originalBytes = { kind: 'attachment', id: parsed.id }
 	return { type, id: parsed.id, fields }
 }
+/** Finance-owned neutral migration boundary; canonical fields stay in this allowlist. */
+export function migrationArchiveRecord(
+	type: RowType,
+	value: Record<string, unknown>
+): ArchiveRecord {
+	return project(type, rows[type].strict().parse(value))
+}
+export const financeBackupRecordTypes = () => recordTypes(financeBackupProfile.version)
 /** Pure profile validation, also used after independently opening a retained file. */
 function validateFinanceGraph(payload: ArchivePayload): boolean {
 	try {
@@ -330,7 +338,9 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 			payload.profile.id !== 'delightful.finance.workspace' ||
 			![1, 2, 3].includes(payload.profile.version) ||
 			payload.source.applicationId !== 'delightful-finances' ||
-			payload.coverage.consistency !== 'jazz-exclusive-transaction'
+			!['jazz-exclusive-transaction', 'quiescent-single-user'].includes(
+				payload.coverage.consistency
+			)
 		)
 			return false
 		const types = recordTypes(payload.profile.version)
@@ -372,6 +382,13 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 		const roots = groups.get('organizations'),
 			root = roots?.get(payload.source.workspaceId)
 		if (roots?.size !== 1 || !root) return false
+		if (
+			payload.coverage.consistency === 'quiescent-single-user' &&
+			(payload.profile.version !== 3 ||
+				!groups.get('migrationImports')?.size ||
+				[...(groups.get('transactions')?.values() ?? [])].some((row) => row.source !== 'migration'))
+		)
+			return false
 		const get = (type: string, value: unknown) =>
 			typeof value === 'string' ? groups.get(type)?.get(value) : undefined
 		for (const [type, group] of groups)
@@ -399,6 +416,14 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 						account?.currency !== value.currency ||
 						category?.kind !== value.kind ||
 						(value.source === 'simplefin' && !value.externalId)
+					)
+						return false
+					if (
+						value.source === 'migration' &&
+						(value.externalId !== null ||
+							![...(groups.get('migrationTransactionOrigins')?.values() ?? [])].some(
+								(origin) => origin.transactionId === value.id
+							))
 					)
 						return false
 					if (value.internalTransferId) {

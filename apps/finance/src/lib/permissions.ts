@@ -1268,6 +1268,13 @@ export const permissions = definePermissions({
 			allOf(
 				validAmountMinor(transaction.amountMinor),
 				anyOf(
+					{ source: ['manual', 'simplefin'] },
+					allOf(
+						{ source: 'migration', externalId: null },
+						ownsPrivateRestore(transaction.organizationId)
+					)
+				),
+				anyOf(
 					allOf(
 						transactionWriteReferencesValid(
 							transaction.organizationId,

@@ -2,6 +2,8 @@
 
 from datetime import date
 from decimal import Decimal
+import hashlib
+import json
 import unicodedata
 
 from media import deleted, identity
@@ -115,17 +117,22 @@ def map_records(resources: dict[str, list[tuple[dict, dict]]], currencies: dict,
                                      "isSystem": record["type"] == "system", "source": source}
         return mapped_id
 
-    def tag(key, kind):
+    def tag(key, kind, entry_category):
         if key not in tag_index:
             raise ValueError("An entry references an absent tag.")
         record, source = tag_index[key]
         if deleted(record) or record.get("type") != kind:
             raise ValueError("A source tag has an incompatible kind or deletion state.")
         mapped_id = mapped_key("tag", key)
+        primary = record.get("category")
+        native_category = category(primary, kind) if primary else None
+        if native_category is not None and native_category != entry_category:
+            # Toshl's default category does not constrain actual tag use; Finance's does.
+            mapped_id = "tag-context:" + hashlib.sha256(json.dumps([key, entry_category], separators=(",", ":")).encode()).hexdigest()
+            native_category = entry_category
         if mapped_id not in tags:
-            primary = record.get("category")
             tags[mapped_id] = {"id": mapped_id, "name": name(record, True), "kind": kind,
-                               "categoryId": category(primary, kind) if primary else None, "source": source}
+                               "categoryId": native_category, "source": source}
         return mapped_id
 
     by_source_account = {row["source"]["id"]: row for row in accounts}
@@ -157,11 +164,12 @@ def map_records(resources: dict[str, list[tuple[dict, dict]]], currencies: dict,
         source_tags, source_images = record.get("tags", []), record.get("images", [])
         if not isinstance(source_tags, list) or not isinstance(source_images, list) or len(source_images) > 5:
             raise ValueError("An entry has invalid attachment or tag references.")
-        tag_ids = [tag(text(value), kind) for value in source_tags]
+        category_id = category(text(record.get("category")), kind)
+        tag_ids = [tag(text(value), kind, category_id) for value in source_tags]
         attachment_ids = [mapped_key("attachment", identity(value)) for value in source_images]
         if len(set(tag_ids)) != len(tag_ids) or len(set(attachment_ids)) != len(attachment_ids):
             raise ValueError("An entry repeats a tag or attachment reference.")
-        entry = {"id": mapped_id, "accountId": account["id"], "categoryId": category(text(record.get("category")), kind),
+        entry = {"id": mapped_id, "accountId": account["id"], "categoryId": category_id,
                  "tagIds": tag_ids, "attachmentIds": attachment_ids, "kind": kind,
                  "amountMinor": str(abs(amount)), "currency": account["currency"], "bookedOn": booked, "source": source}
         if "desc" in record:
@@ -177,4 +185,5 @@ def map_records(resources: dict[str, list[tuple[dict, dict]]], currencies: dict,
         if len(rows) != account["sourceLiveEntryCount"] or total != int(account["checkpointBalanceMinor"]):
             raise ValueError("The selected ledger does not reconcile to its source count and balance checkpoints.")
     return {"accounts": accounts, "categories": list(categories.values()), "tags": list(tags.values()),
-            "transactions": entries, "deletedEntries": tombstones, "labelNormalizations": normalized}
+            "transactions": entries, "deletedEntries": tombstones, "labelNormalizations": normalized,
+            "tagCategoryNormalizations": sum(row["id"].startswith("tag-context:") for row in tags.values())}
