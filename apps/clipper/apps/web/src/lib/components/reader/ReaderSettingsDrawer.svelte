@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'

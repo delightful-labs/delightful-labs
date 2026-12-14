@@ -1,12 +1,12 @@
 <script module lang="ts">
 	import { defineMeta } from '@storybook/addon-svelte-csf'
 	import { newTag, tagComparisonKey } from 'delightful-tags'
-	import { createTagInputFeedbackMachine } from '#lib/Components/Inputs/tag-input-feedback.js'
+	import { createTagInputFeedback } from '#lib/Components/Inputs/tag-input-feedback.js'
 	import TagInput from '#lib/Components/Inputs/TagInput.svelte'
 	import Button from '#lib/Components/Button.svelte'
 
 	function feedback(invalid = 'Enter a tag') {
-		return createTagInputFeedbackMachine({
+		return createTagInputFeedback({
 			label: () => 'Tags',
 			add: () => 'Add tag',
 			selected: () => 'Selected tags',

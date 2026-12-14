@@ -1,3 +1,4 @@
+import { prepareLibraryView } from '../localization/library.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import ArticleTags from './ArticleTags.svelte'
@@ -58,7 +59,7 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 		total: 1,
 		hasMore: false,
 		listMessage: undefined,
-		view: selectLibraryView(undefined),
+		view: prepareLibraryView(selectLibraryView(undefined)),
 		filters: { query: '', view: 'all', favorites: false, selectedTags: [] },
 		canAdd: true,
 		readerId: '',

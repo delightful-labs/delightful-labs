@@ -8,11 +8,15 @@
 
 	let {
 		view,
+		labels,
 		oncommand
-	}: { view: ImageEditorPresentation; oncommand: (event: ImageEditorEvent) => void } = $props()
+	}: {
+		view: ImageEditorPresentation
+		labels: import('#lib/localization/images.js').EditorLabels
+		oncommand: (event: ImageEditorEvent) => void
+	} = $props()
 	const contrastId = $props.id()
 	const percentage = $derived(new Intl.NumberFormat(getLocale(), { style: 'percent' }))
-	const labels = $derived(view.labels)
 </script>
 
 <div class="controls">

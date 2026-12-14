@@ -9,10 +9,13 @@
 
 	let {
 		view,
+		labels,
 		oncommand
-	}: { view: ImageEditorPresentation; oncommand: (event: ImageEditorEvent) => void } = $props()
-
-	const labels = $derived(view.labels)
+	}: {
+		view: ImageEditorPresentation
+		labels: import('#lib/localization/images.js').EditorLabels
+		oncommand: (event: ImageEditorEvent) => void
+	} = $props()
 </script>
 
 <section class="editor" aria-label={labels.edit} aria-busy={view.busy}>
@@ -32,7 +35,7 @@
 	{#if view.feedback}
 		<StatusMessage {...view.feedback} />
 	{/if}
-	<ImageEditorControls {view} {oncommand} />
+	<ImageEditorControls {labels} {view} {oncommand} />
 </section>
 
 <style>

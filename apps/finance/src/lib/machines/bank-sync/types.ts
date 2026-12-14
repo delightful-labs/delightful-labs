@@ -57,10 +57,8 @@ export type {
 } from '#lib/contracts/bank-presentation-contract.js'
 import type { BankSetupView, BankStatus } from '#lib/contracts/bank-presentation-contract.js'
 export type BankViewMeta = {
-	labels?: import('../../contracts/bank-presentation-contract.js').BankControlLabels
 	setupPanel?: import('../../contracts/bank-presentation-contract.js').BankSetupPanel
 	status?: BankStatus
-	steps?: readonly { id: string; label: string }[]
 	setupStep?: number
 	setupView?: BankSetupView
 	loadingProvider?: boolean

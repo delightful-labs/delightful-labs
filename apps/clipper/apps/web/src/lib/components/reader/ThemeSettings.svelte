@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	import { RadioGroup, RadioItem } from 'delightful-ui'
 	import type { ReaderPreferences } from '../../reader/schema.js'
 	let {

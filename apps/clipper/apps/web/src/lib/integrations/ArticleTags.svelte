@@ -9,7 +9,7 @@
 	import type { LibraryArticle } from '../contracts/articles.js'
 	import { tagComparisonKey, type Tag } from '../capture/tags.js'
 
-	import { createArticleTagFeedback } from '../machines/capture/tag-input.js'
+	import { createArticleTagFeedback } from './tag-input.js'
 	let {
 		actor,
 		row,

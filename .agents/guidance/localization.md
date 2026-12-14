@@ -28,20 +28,30 @@ must not reach into private component catalogs or import generated modules from
 another app. No shared framework, process-global locale singleton or new strings
 are introduced by this guidance.
 
-This is one monorepo rule for every app and package. The owning machine defines,
-selects and translates its control labels and workflow messages in state metadata,
-state-local resolvers or transition-owned results. Its worker-side view selector
-publishes ready-to-render strings and severity. Svelte renders those strings;
+This is one monorepo rule for every app and package. A machine owns text only when
+its state selects that text: for example, Save / Saving / Retry on one control,
+an instruction for the current setup step, or a failure message for the selected
+outcome. Define and translate that text in state metadata, state-local resolvers
+or transition-owned results. Its view selector publishes ready-to-render strings
+and severity. Svelte renders those strings;
 it does not call translation functions, resolve message keys or reconstruct
 wording from domain statuses. Message keys/descriptors may be internal machine
 inputs, but are not a rendering contract that requires Svelte to translate them.
 
-Do not replace machine ownership with an exported message registry, a
-presentation-side label builder or a translation controller. Generic shared
+Do not replace state-dependent message selection with an exported message registry,
+a presentation-side status-to-label map or a translation controller. Generic shared
 machines may accept consumer-localization bindings, keeping app catalogs private;
 their states still own message selection and publish translated view data.
-For UI without a workflow, prepare its localized text before the Svelte rendering
-boundary; do not introduce a state machine solely to hold static copy.
+
+Fixed field labels, headings, navigation text and ordinary action labels belong
+outside machines, even when the screen has a workflow. Prepare them in ordinary
+localization functions at the existing host, load or view-composition boundary.
+Those functions may interpolate a record name or count; interpolation alone is
+not workflow-state selection. A view can combine this copy with a machine's
+selected messages before Svelte receives it. Do not put fixed copy in machine
+context, root metadata or state schemas, add states solely to hold copy, or
+instantiate a machine just to obtain labels. A locale change alone is not a
+workflow-state dependency.
 
 Preserve the active locale as an explicit runtime fact where needed. Refresh
 visible and accessible text on locale changes without restarting issued work.
@@ -56,7 +66,9 @@ restore a different boundary. They link here for shared practice.
 `pnpm monorepo:check-guidance` and CI also check Finance, Clipper and Local First
 Svelte sources for runtime catalog imports. Type-only text contracts and native
 locale formatters remain available. Keep new localization execution with its
-owning machine or static host/load boundary.
+owning state or ordinary host/load/view-composition boundary, according to whether
+workflow state actually selects the text. The import audit enforces prepared
+rendering text; it does not require machine ownership of every label.
 
 ## Message naming and reuse
 

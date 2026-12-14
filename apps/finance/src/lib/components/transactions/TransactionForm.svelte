@@ -97,6 +97,7 @@
 			| 'formsSelectCategory'
 			| 'formsValidationError'
 			| 'imageDetails'
+			| 'imageEditor'
 			| 'imagesEditFailed'
 			| 'imagesFormats'
 			| 'imagesMaxCount'

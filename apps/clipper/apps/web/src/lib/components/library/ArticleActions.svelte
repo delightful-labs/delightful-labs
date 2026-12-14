@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ArticleControlLabels } from '../../machines/capture/library.js'
+	import type { ArticleControlLabels } from '../../localization/library.js'
 	import { Button, Select } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import { isArticleStatus, type OrganizationRequest } from '../../capture/organization.js'

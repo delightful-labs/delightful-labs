@@ -13,11 +13,13 @@
 	// The consumer keys this component by file and owns the containing dialog.
 	let {
 		file,
+		labels,
 		actor: providedActor,
 		mode = 'perspective',
 		oncomplete,
 		oncancel
 	}: {
+		labels: import('#lib/localization/images.js').EditorLabels
 		file: File
 		actor?: ActorRefFrom<typeof imageEditorMachine>
 		mode?: ImageSelectionMode
@@ -58,4 +60,4 @@
 	})
 </script>
 
-<ImageEditorView {view} oncommand={send} />
+<ImageEditorView {labels} {view} oncommand={send} />

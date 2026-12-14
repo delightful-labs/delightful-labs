@@ -1,7 +1,7 @@
-import { createTagInputFeedbackMachine } from 'delightful-ui'
-import { action, noun, t } from '../../localization/index.js'
+import { createTagInputFeedback } from 'delightful-ui'
+import { action, noun, t } from '../localization/index.js'
 export function createArticleTagFeedback() {
-	return createTagInputFeedbackMachine({
+	return createTagInputFeedback({
 		label: () => noun('tag', 2),
 		add: () => action('add', 'tag'),
 		selected: () => noun('tag', 2),

@@ -9,31 +9,27 @@ import {
 } from 'xstate'
 import * as fc from 'fast-check'
 import { propertyTest, assertTestCoverage, type TestSut } from '@xstate/test'
-import {
-	createTagInputFeedbackMachine,
-	selectTagInputFeedback
-} from './lib/Components/Inputs/tag-input-feedback.js'
+import { createTagInputFeedback } from './lib/Components/Inputs/tag-input-feedback.js'
 
 function feedback() {
 	let locale = 'first'
-	const actor = createActor(
-		createTagInputFeedbackMachine({
-			label: () => `${locale}: tags`,
-			add: () => `${locale}: add`,
-			selected: () => `${locale}: selected`,
-			invalid: () => `${locale}: invalid`,
-			remove: (name) => `${locale}: remove ${name}`,
-			added: (name) => `${locale}: added ${name}`,
-			removed: (name) => `${locale}: removed ${name}`,
-			duplicate: (name) => `${locale}: duplicate ${name}`
-		})
-	).start()
+	const binding = createTagInputFeedback({
+		label: () => `${locale}: tags`,
+		add: () => `${locale}: add`,
+		selected: () => `${locale}: selected`,
+		invalid: () => `${locale}: invalid`,
+		remove: (name) => `${locale}: remove ${name}`,
+		added: (name) => `${locale}: added ${name}`,
+		removed: (name) => `${locale}: removed ${name}`,
+		duplicate: (name) => `${locale}: duplicate ${name}`
+	})
+	const actor = createActor(binding.machine).start()
 	return {
 		actor,
 		locale: (next: string) => {
 			locale = next
 		},
-		view: () => selectTagInputFeedback(actor.getSnapshot(), ['<Travel>'])
+		view: () => binding.select(actor.getSnapshot(), ['<Travel>'])
 	}
 }
 

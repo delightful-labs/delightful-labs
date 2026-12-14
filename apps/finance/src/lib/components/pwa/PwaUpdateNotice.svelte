@@ -3,17 +3,22 @@
 	import type { PwaUpdatePresentation } from '#lib/machines/pwa/pwa-update.js'
 	let {
 		view,
+		laterLabel,
 		onUpdate,
 		onLater
-	}: { view: PwaUpdatePresentation | undefined; onUpdate: () => void; onLater: () => void } =
-		$props()
+	}: {
+		view: PwaUpdatePresentation | undefined
+		laterLabel: string
+		onUpdate: () => void
+		onLater: () => void
+	} = $props()
 </script>
 
 <div>
 	<p role="status">{view?.visible ? view.message : ''}</p>
 	{#if view?.visible}
 		<Button disabled={view.busy} onclick={onUpdate}>{view.actionLabel}</Button>
-		{#if view.canLater}<Button onclick={onLater}>{view.laterLabel}</Button>{/if}
+		{#if view.canLater}<Button onclick={onLater}>{laterLabel}</Button>{/if}
 	{/if}
 </div>
 

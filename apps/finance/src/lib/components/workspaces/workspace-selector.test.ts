@@ -1,4 +1,4 @@
-import { controlLabels } from '../../testing/control-labels.js'
+import { financeControlText as controlLabels } from '../../localization/application.js'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import type { ComponentProps } from 'svelte'

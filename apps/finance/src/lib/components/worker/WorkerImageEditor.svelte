@@ -12,7 +12,10 @@
 		port,
 		onfinish
 	}: {
-		copy: Pick<import('#lib/contracts/worker-control-labels.js').FinanceControlLabels, 'editImage'>
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'editImage' | 'imageEditor'
+		>
 		file: File
 		port: MessagePort
 		onfinish: () => void
@@ -53,5 +56,5 @@
 	onclose={() => actor.send({ type: 'CANCEL' })}
 	oninput={(event) => event.stopPropagation()}
 >
-	<ImageEditor {file} {actor} />
+	<ImageEditor labels={copy.imageEditor} {file} {actor} />
 </Dialog>

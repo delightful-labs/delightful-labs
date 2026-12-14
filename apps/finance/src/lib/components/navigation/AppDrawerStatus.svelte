@@ -11,7 +11,7 @@
 	}: {
 		copy: Pick<
 			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'bankSync' | 'bankSyncOffline' | 'databaseOffline' | 'databaseOnline'
+			'bankSync' | 'bankSyncOffline' | 'databaseOffline' | 'databaseOnline' | 'updateLater'
 		>
 
 		bankSync: { visible: boolean; disabled: boolean; loading: boolean; sync: () => void }
@@ -36,7 +36,7 @@
 	{/if}
 
 	<div class="sidebar-status">
-		<PwaUpdateIntegration />
+		<PwaUpdateIntegration laterLabel={copy.updateLater} />
 		<StatusMessage
 			compact
 			text={!syncConfigured

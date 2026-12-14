@@ -16,34 +16,6 @@ import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
-function editorLabels() {
-	return {
-		cropMode: m['image_editor.crop_mode'](),
-		rectangle: m['image_editor.rectangle'](),
-		perspective: m['image_editor.perspective'](),
-		square: m['image_editor.square'](),
-		blackWhite: m['image_editor.black_white'](),
-		contrast: m['image_editor.contrast'](),
-		reset: m['image_editor.reset'](),
-		edit: m['image_editor.edit'](),
-		preview: m['image_editor.preview'](),
-		cancel: m['image_editor.cancel'](),
-		applyChanges: m['image_editor.apply_changes'](),
-		resizeTopLeft: m['image_editor.resize_top_left'](),
-		resizeTopRight: m['image_editor.resize_top_right'](),
-		resizeBottomRight: m['image_editor.resize_bottom_right'](),
-		resizeBottomLeft: m['image_editor.resize_bottom_left'](),
-		instructions: m['image_editor.instructions'](),
-		image: m['image_editor.image'](),
-		reposition: m['image_editor.reposition'](),
-		loading: m['image_editor.loading'](),
-		rendering: m['image_editor.rendering'](),
-		exporting: m['image_editor.exporting'](),
-		closing: m['image_editor.closing'](),
-		failed: m['image_editor.failed']()
-	}
-}
-export type EditorLabels = ReturnType<typeof editorLabels>
 export type ImageEditorInput = { file: File; mode?: ImageSelectionMode }
 export type ImageEditorOutput =
 	| { kind: 'applied'; file: File }
@@ -151,7 +123,6 @@ const events0 = {
 export const imageEditorMachine = setup({
 	schemas: {
 		meta: types<{
-			labels?: typeof editorLabels
 			feedback?: { text: string; variant: 'loading' | 'error' }
 		}>(),
 		context: types<Context>(),
@@ -175,7 +146,6 @@ export const imageEditorMachine = setup({
 	}
 }).createMachine({
 	id: 'image-editor',
-	meta: { labels: editorLabels },
 	initial: 'validating',
 	context: ({ input }) => ({
 		file: input.file,
@@ -678,7 +648,6 @@ export const imageEditorMachine = setup({
 })
 
 export type ImageEditorPresentation = {
-	labels: EditorLabels
 	feedback: { text: string; variant: 'loading' | 'error' } | undefined
 	status:
 		| 'loading'
@@ -745,7 +714,6 @@ export function imageEditorPresentation(
 				? { kind: 'selection', pixels: source, selection, adjustments, enabled: editing }
 				: { kind: 'empty' }
 	return {
-		labels: required(imageEditorMachine.config.meta).labels(),
 		feedback: Object.values(snapshot.getMeta()).find((meta) => meta?.feedback)?.feedback,
 		status,
 		viewport,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	import { Details } from 'delightful-ui'
 	import type { ReaderHeading } from '../../reader/structure.js'
 	let {

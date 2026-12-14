@@ -31,6 +31,7 @@
 			| 'formsSelectCategory'
 			| 'formsValidationError'
 			| 'imageDetails'
+			| 'imageEditor'
 			| 'imagesAvatarAlt'
 			| 'imagesEditFailed'
 			| 'imagesFormats'

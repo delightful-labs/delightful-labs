@@ -69,67 +69,76 @@ adapter, second SDK/session owner, new dependency or SDK patch was added.
 ### Machine-owned localization boundary
 
 The shared [localization guide](../../.agents/guidance/localization.md#ownership-and-translation)
-owns translation placement for both apps and the libraries. Existing state
-metadata selects feedback; machine-side selectors resolve consumer localization
-bindings before publishing worker views. Translated view data is transient and
-does not enter durable operation status, financial rows or persisted snapshots.
-Presentation receives strings and accessibility/severity data, with no translation
-callbacks or message-key resolution.
+owns this boundary for every app and library. Machines own text selected by their
+states or outcomes: setup instructions, progress/failure feedback, and a control
+whose action changes from Save to Saving or Retry. Their selectors publish
+translated text and severity. These transient strings do not enter durable
+business records or persisted workflow status.
 
-Scoped forms retain their current states, events, readiness, validation, submission
-and drain ownership. Their selectors publish selected feedback and retry labels.
-Recovery states select feedback and reveal/retry labels while retaining the
-existing sensitive-data lifetime. Sharing keeps its generic operation owner and
-consumer-private catalogs. Classification and Clipper tag management prepare named
-row-action labels before passing rows to DUI's shared TagManager. These changes
-reuse existing copy and do not authorize new wording or localization dependencies.
+Fixed field labels, headings, navigation and ordinary action text stay in ordinary
+localization functions, including on screens with workflows. Interpolating a
+record name, count or formatted amount does not by itself make text machine-owned.
+Existing host/load/view-composition functions combine this text with selected
+workflow messages before Svelte receives it. No static catalog belongs in root
+machine metadata, context or a state schema, and a test must not instantiate a
+machine merely to obtain labels. The prior broad conversion at `d05ce45b` placed
+fixed catalogs in machine metadata; that interpretation is superseded by the
+owner's clarification.
 
-Finance sharing and invitation entry, classification, scoped-form feedback,
-profile labels, authentication feedback, bank setup/logs and transfer feedback/
-controls now publish translated text before rendering. Classification completion
-values carry semantic actions instead of catalog keys. The bank setup states own
-instructions and the next-action label, removing Svelte's state-to-copy branch.
-Clipper's library/search/filter/capture/import/tag-management and extension sign-in
-controls use the same ready-text boundary. Settings-only extension headings are
-prepared at bootstrap, without introducing a workflow for static copy.
+Finance's application view composition prepares common controls, authentication
+headings and invitation headings after the machine selects its workflow view.
+Its test fixtures call the same ordinary localization functions directly. Bank,
+classification, profile, sharing and transfer copy use feature-local localization
+functions rather than fixed machine metadata. The image editor and photo cropper
+receive fixed labels as ordinary props; the editor still selects its progress and
+error feedback in its states. Update states select their primary action and
+feedback; the fixed Later label is a separate presentation prop.
 
-The worker form schema strips internal feedback descriptors and recovery
-capabilities. Its explicit generic Zod output contract preserves strict packed
-consumer declaration checking. Form bindings remain consumer-private; neither app
-exports a message registry to Svelte. Translated rows use the current visible
-catalog: deleted categories are excluded, including their names in tag details.
+Clipper uses the same boundary. Its runtime view composition adds account,
+library, reader, annotation and publication controls to the selected workflow
+views. Row text remains bounded to the rendered library page. Reader progress
+formatting is an ordinary localization function. SvelteKit load functions prepare
+static shell/error headings before either worker exists. Scope withdrawal still
+clears user-owned names and feature data.
 
-The first conversion at `cc302a6a` qualified the named workflows and shared
-consumers. The owner then requested completing the remaining labels immediately.
-The subsequent conversion removes runtime catalog imports from every Finance,
-Clipper and Local First Svelte renderer, including the older form, navigation,
-reader, annotation, image-tool and application-shell controls. Existing approved
-catalog wording, values, native input behavior and persistence policies remain
-unchanged.
+Recovery's machine selects feedback and Show / Retry; its ordinary presentation
+composer adds fixed description, heading, warning and field labels. DUI's tag-input
+machine retains the existing idle → clearing → announced sequence and selects
+interaction feedback. Its ordinary view binding adds fixed controls and removal
+labels. Newer interactions cancel pending announcements; unmount stops UI work.
+Both apps bind their private catalogs at their native UI integration boundaries.
+No extra workflow, translation controller or SDK/session owner is introduced.
 
-The application worker publishes common control text from root machine metadata;
-account action/type labels are prepared from its authorized account rows. Scope
-withdrawal clears names from host-retained text. Financial list owners share one
-bounded pagination/total-label projection; overview totals reuse the calculated
-amount. Creation, backup, restore, integrity and update owners publish selected
-feedback directly. Reader and annotation owners publish their own controls and
-progress text. Clipper bounds row labels to the rendered library page. SvelteKit
-load functions prepare static bootstrap/error headings before the worker exists;
-native transport failure feedback retains that host text without importing SDK
-or application machines into production rendering code.
+Scoped forms retain their states, readiness, validation, submission and drain
+ownership. The worker form schema strips internal feedback descriptors and
+recovery capabilities. Existing selected feedback remains translated before
+rendering. Catalog wording, dependencies, values, persistence and authorization
+policies are unchanged.
 
-DUI's tag input owns the existing live-region sequence as `idle → clearing →
-announced`. A new announcement reenters clearing and cancels the old next-tick
-invocation; clear/unmount cancels pending UI feedback. Both apps bind their private
-catalogs to the same UI interaction machine. Its selector publishes control,
-removal and announcement strings before rendering; domain validation, creation
-intents and persistence keep their existing owners. This is UI interaction work,
-with no SDK/session owner or state machine introduced solely for static copy.
+The common guidance command and CI check Finance, Clipper and Local First Svelte
+sources for direct runtime catalog imports. That audit enforces prepared rendering
+text; it does not require every label to belong to a machine. Type-only text
+contracts and native number/date formatters remain supported. Local guides link
+to the monorepo rule instead of creating app-specific exceptions.
 
-The common guidance command and the existing CI planning job check these Svelte
-sources for runtime catalog imports. Type-only text contracts and native number/
-date formatters remain supported. There is no app-specific translation exception
-or exported product-message registry.
+Qualification for the state-dependent-label correction:
+
+| Area | Verified coverage |
+| --- | --- |
+| Finance | Source/service-worker and browser-test types; all 1,995 unit/native tests, nine component browser cases and the complete two-session sharing flow. |
+| Clipper | Web/extension types, lint and formatting; all 1,014 unit/native tests, 40 component cases and 77 web browser cases. |
+| Local First | Full source check, strict package, packed-consumer checks including native workers, all 1,499 unit/model cases and 63 Storybook browser cases. |
+| DUI | Source check, package, lint, all 134 unit tests and 21 TagInput/TagManager browser cases including mobile WebKit. |
+| Monorepo | Guidance/link/discovery and prepared-text audit, all 28 tooling tests, changed-file formatting and whitespace checks. |
+
+The whole-tree Finance formatter still reports seven unchanged paths: four
+tracked README/research/generated-fixture files also fail formatting at the
+parent commit, and three are generated inlang metadata. All 51 changed Finance
+TypeScript/Svelte files pass their formatter. This correction does not reformat
+those unrelated files. Test assertions, timeouts and worker counts are unchanged.
+
+Historical qualification for the earlier conversion follows; it is not evidence
+for subsequent changes.
 
 Local qualification for the first conversion at `cc302a6a`:
 

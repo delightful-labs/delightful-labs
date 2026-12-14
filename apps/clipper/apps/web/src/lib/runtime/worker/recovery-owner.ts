@@ -1,3 +1,4 @@
+import { prepareRecoveryPhraseView } from 'delightful-local-first/recovery/presentation'
 import { recoveryMessages } from '../../localization/index.js'
 import type { EventPayload } from '../../machines/events.js'
 import { types, createCallbackLogic, setup, type ActorFromLogic } from 'xstate'
@@ -79,5 +80,7 @@ export function createRecoveryOwner(binding: RecoveryBinding) {
 export type RecoveryOwner = ActorFromLogic<ReturnType<typeof createRecoveryOwner>>
 export function recoveryView(owner: RecoveryOwner | undefined) {
 	const phrase = owner?.getSnapshot().children.phrase?.getSnapshot()
-	return phrase ? selectRecoveryPhraseView(phrase) : { kind: 'unavailable' }
+	return phrase
+		? prepareRecoveryPhraseView(selectRecoveryPhraseView(phrase), recoveryMessages())
+		: { kind: 'unavailable' }
 }

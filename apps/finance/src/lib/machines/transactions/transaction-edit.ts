@@ -1,4 +1,4 @@
-import type { WorkerTransferControlLabels } from '../../contracts/worker-transfers.js'
+import { transferControlText } from '../../localization/transfers.js'
 import { m } from '../../paraglide/messages.js'
 import { createTransactionDeleteOwner, type TransactionDeleteView } from './transaction-delete.js'
 import { transactionTransferObservation } from './transfer-observation.js'
@@ -206,7 +206,6 @@ export function createTransactionEditMachine(
 				scopedForm: types<import('xstate').ActorRefFrom<(typeof actors)['form']>>()
 			},
 			meta: types<{
-				labels?: WorkerTransferControlLabels
 				transferStatus?: TransferStatusLabel
 				priority?: number
 				deleteFeedback?: TransferDeleteFeedback
@@ -310,32 +309,6 @@ export function createTransactionEditMachine(
 	})
 	const logic = workflow.createMachine({
 		id: 'transaction-edit-form',
-		meta: {
-			labels: {
-				heading: m['transfers.suggestions_heading'](),
-				linked: m['labels.linked_name']({ name: m['nouns.transfer']({ count: 1 }) }),
-				openTransaction: m['actions.open_subject']({
-					subject: m['nouns.transaction']({ count: 1 })
-				}),
-				unlink: m['actions.unlink_subject']({ subject: m['nouns.transfer']({ count: 1 }) }),
-				readOnly: m['forms.read_only'](),
-				saveFailed: m['errors.save_subject']({ subject: m['nouns.transfer']({ count: 1 }) }),
-				conflict: m['transfers.conflict_notice'](),
-				empty: m['labels.no_subjects_yet']({ subjects: m['nouns.transaction']({ count: 2 }) }),
-				select: m['actions.select_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
-				unavailableAccount: m['status.unavailable_subject']({
-					subject: m['nouns.account']({ count: 1 })
-				}),
-				link: m['actions.link_existing_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
-				deleteBoth: m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 2 }) }),
-				deleteSelected: m['actions.delete_subject']({
-					subject: m['nouns.transaction']({ count: 1 })
-				}),
-				deleteBothEffect: m['transfers.delete_effect_both'](),
-				deleteSelectedEffect: m['transfers.delete_effect_selected'](),
-				cancel: m['actions.cancel']()
-			}
-		},
 		context: ({ input }) => ({
 			observation: { revision: 0, facts: input },
 			singleDeleteView: undefined,
@@ -1768,7 +1741,7 @@ export function createTransactionEditMachine(
 	return {
 		logic,
 		selectReport: (snapshot: EditSnapshot) => ({
-			labels: required(logic.config.meta?.labels),
+			labels: transferControlText(),
 			observation: snapshot.context.observation.facts,
 			singleDelete:
 				snapshot.context.singleDeleteObservation === snapshot.context.observation.facts

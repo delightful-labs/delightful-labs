@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button, LoadingSpinner, StatusMessage } from 'delightful-ui'
 	import type { ImageView } from '../../images/view-machine.js'
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	let {
 		labels,
 		view,

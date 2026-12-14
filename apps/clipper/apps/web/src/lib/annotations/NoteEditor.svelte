@@ -11,7 +11,7 @@
 		enabled,
 		send
 	}: {
-		labels: import('./machine.js').AnnotationLabels
+		labels: import('../localization/annotations.js').AnnotationLabels
 		note: { id: string; text: string; drafts?: NoteDraftRecord[] }
 		documentId: string
 		enabled: boolean

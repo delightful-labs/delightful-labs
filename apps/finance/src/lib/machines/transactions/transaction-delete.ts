@@ -1,3 +1,4 @@
+import { transactionDeleteText } from '../../localization/transfers.js'
 import { m } from '../../paraglide/messages.js'
 import { createAsyncLogic, setup, types, matchesState, type SnapshotFrom } from 'xstate'
 import { required } from '../../domain/required.js'
@@ -51,7 +52,6 @@ export function createTransactionDeleteOwner(
 		schemas: {
 			input: types<TransactionEntryObservation>(),
 			context: types<Context>(),
-			meta: types<{ labels?: NonNullable<WorkerSingleDeleteView['labels']> }>(),
 			events: {
 				OBSERVE: types<{ observation: TransactionEntryObservation }>(),
 				DELETE: types(),
@@ -61,12 +61,7 @@ export function createTransactionDeleteOwner(
 		actors: { remove }
 	}).createMachine({
 		id: 'transaction-delete',
-		meta: {
-			labels: {
-				delete: m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
-				cancel: m['actions.cancel']()
-			}
-		},
+
 		initial: 'idle',
 		context: ({ input }) => ({
 			facts: input,
@@ -177,7 +172,7 @@ export function createTransactionDeleteOwner(
 	function selectReport(snapshot: SnapshotFrom<typeof logic>) {
 		const context = snapshot.context
 		const view: TransactionDeleteView = {
-			labels: required(logic.config.meta?.labels),
+			labels: transactionDeleteText(),
 			available: snapshot.matches('idle') && allowed(context.facts),
 			pending: snapshot.matches('operating'),
 			feedback: context.result?.generation === context.generation ? context.result.feedback : null

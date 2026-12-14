@@ -127,9 +127,12 @@ editing, validation readiness, capabilities, submission and operation coordinati
 Simple input/disclosure remains presentation state. Do not relocate a large
 component into a controller or extract components merely to move templates.
 
-Machines own control labels and status/outcome messages. Define and translate
-them in state metadata, state-local resolvers or transition-owned results;
-worker-side selectors publish ready-to-render text. Svelte receives translated
+Machines own labels and messages selected by their states or outcomes. Define
+and translate those in state metadata, state-local resolvers or transition-owned
+results; selectors publish ready-to-render text. Fixed field labels, headings,
+navigation and ordinary action text stay outside machines in ordinary localization
+functions, including on screens with workflows. Do not add root metadata or
+context solely to store static copy. Svelte receives translated
 strings and severity, without translation keys or status-to-message lookup maps.
 Use the same [localization boundary](localization.md#ownership-and-translation)
 in every app and package. Locale changes refresh the view without restarting

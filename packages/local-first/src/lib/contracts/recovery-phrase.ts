@@ -29,11 +29,15 @@ export type RecoveryPhraseEvent =
 
 /** The revealed variant is sensitive: do not log, persist, inspect, or retain old views. */
 export type RecoveryPresentation = {
-	labels: RecoveryMessages
+	labels: Pick<RecoveryMessages, 'description' | 'heading' | 'warning' | 'phraseLabel' | 'close'>
 	revealLabel: string
 	feedback: { text: string; variant: 'info' | 'loading' | 'error' } | null
 }
-export type RecoveryPhraseView = { presentation?: RecoveryPresentation } & (
+type RecoveryPhraseState =
 	| { kind: 'unavailable' | 'hidden' | 'revealing' | 'failed' | 'closed' }
 	| { kind: 'revealed'; phrase: string; confirmation: 'unconfirmed' | 'confirmed' }
-)
+
+export type RecoveryPhraseView = { presentation?: RecoveryPresentation } & RecoveryPhraseState
+export type RecoveryPhraseWorkflowView = {
+	presentation?: Omit<RecoveryPresentation, 'labels'>
+} & RecoveryPhraseState

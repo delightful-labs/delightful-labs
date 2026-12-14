@@ -1,4 +1,3 @@
-import { m } from '#lib/paraglide/messages.js'
 import { setup, types, createAsyncLogic } from 'xstate'
 
 export type CropRect = { x: number; y: number; width: number; height: number }
@@ -6,21 +5,6 @@ export type CropperInput = {
 	file: File
 	aspectRatio: number
 }
-function cropperLabels() {
-	return {
-		cropInstruction: m['profile.crop_instruction'](),
-		image: m['nouns.image']({ count: 1 }),
-		cropReposition: m['profile.crop_reposition'](),
-		cropFailed: m['profile.crop_failed'](),
-		cancel: m['actions.cancel'](),
-		cropApply: m['profile.crop_apply'](),
-		cropResizeTopLeft: m['profile.crop_resize_top_left'](),
-		cropResizeTopRight: m['profile.crop_resize_top_right'](),
-		cropResizeBottomLeft: m['profile.crop_resize_bottom_left'](),
-		cropResizeBottomRight: m['profile.crop_resize_bottom_right']()
-	}
-}
-export type CropperLabels = ReturnType<typeof cropperLabels>
 export type CropCorner = 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
 type DragStart =
 	| { x: number; y: number; crop: CropRect; mode: 'move' }
@@ -162,10 +146,6 @@ const events0 = {
 
 export const photoCropperMachine = setup({
 	schemas: {
-		meta: types<{
-			labels?: typeof cropperLabels
-			feedback?: { text: string; variant: 'loading' | 'error' }
-		}>(),
 		context: types<Context>(),
 		events: events0,
 		input: types<CropperInput>(),
@@ -179,7 +159,6 @@ export const photoCropperMachine = setup({
 	actors: ownedActors0
 }).createMachine({
 	id: 'photo-cropper',
-	meta: { labels: cropperLabels },
 	initial: 'loading',
 	context: ({ input }) => ({
 		...input,
@@ -307,9 +286,3 @@ export const photoCropperMachine = setup({
 		failed: { type: 'final' }
 	}
 })
-
-export function selectCropperLabels(
-	_snapshot: import('xstate').SnapshotFrom<typeof photoCropperMachine> | undefined
-) {
-	return photoCropperMachine.config.meta?.labels() ?? cropperLabels()
-}

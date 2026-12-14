@@ -1,7 +1,9 @@
-import { m } from '../../paraglide/messages.js'
-import { getLocale } from '../../paraglide/runtime.js'
-import { formatSignedMoney } from '../../domain/money.js'
-import { financialPageLabels, financialTotalLabels, transactionRowLabels } from './worker-ledger.js'
+import {
+	expenseTotalLabel,
+	financialPageLabels,
+	financialTotalLabels,
+	transactionRowLabels
+} from '../../localization/financial-lists.js'
 import { EXPENSE } from '../../domain/transaction-kind.js'
 import { resolveInternalTransferLinks } from '../../domain/internal-transfer.js'
 import {
@@ -85,10 +87,7 @@ export function selectWorkerOverview(
 		),
 		tags: rendered.map((row) => [row.id, row.tagNames]),
 		total,
-		totalLabel: m['labels.total_subject_amount']({
-			subject: m['nouns.expense']({ count: 2 }),
-			amount: formatSignedMoney(total, currency, getLocale())
-		}),
+		totalLabel: expenseTotalLabel(total, currency),
 		page: page.page,
 		pageCount: page.pageCount,
 		pages: financialPageLabels(page.page, page.pageCount),

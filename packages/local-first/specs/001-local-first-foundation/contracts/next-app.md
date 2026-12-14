@@ -63,7 +63,8 @@ Identity/recovery commands and both apps' adoption remain open, so the active
 alpha.60 integration above remains the current application path. Do not persist
 runtime snapshots or treat actor stop as native close acknowledgement.
 
-Recovery uses `recovery/svelte` or the lower-level `recovery/workflow`; explicit identity restoration
+Recovery uses `recovery/svelte` or the lower-level `recovery/workflow` plus
+`recovery/presentation` to compose fixed labels outside its chart; explicit identity restoration
 uses `restoration/workflow` and `backend/jazz/restoration`. `recovery/coordination` adds the existing
 validate → request host drain → restore → check navigation facts → navigate sequence. Its host sends
 `WORKSPACE_DRAINED` after its own resources settle. Navigation remains a supplied capability.

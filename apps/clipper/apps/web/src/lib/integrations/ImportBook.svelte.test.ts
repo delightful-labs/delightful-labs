@@ -1,3 +1,4 @@
+import { prepareLibraryView } from '../localization/library.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import ImportBook from './ImportBook.svelte'
@@ -32,7 +33,7 @@ function fixture(initial?: LibraryRender['view']['epubImport']) {
 		total: 0,
 		hasMore: false,
 		listMessage: undefined,
-		view: { ...selectLibraryView(undefined), epubImport: initial ?? idle },
+		view: { ...prepareLibraryView(selectLibraryView(undefined)), epubImport: initial ?? idle },
 		filters: { query: '', view: 'all', favorites: false, selectedTags: [] },
 		canAdd: false,
 		readerId: '',

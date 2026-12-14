@@ -1,10 +1,7 @@
 <script lang="ts">
 	import { tick, untrack, onMount } from 'svelte'
 	import { createActor } from 'xstate'
-	import {
-		createTagInputFeedbackMachine,
-		selectTagInputFeedback
-	} from './tag-input-feedback.js'
+	import type { createTagInputFeedback } from './tag-input-feedback.js'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import ScreenReaderText from '../ScreenReaderText.svelte'
 	import Button from '../Button.svelte'
@@ -12,7 +9,7 @@
 
 	type Option = { value: string; label: string }
 	type Props = {
-		feedback: ReturnType<typeof createTagInputFeedbackMachine>
+		feedback: ReturnType<typeof createTagInputFeedback>
 		instructions?: string
 		errorMessage?: string
 		'aria-describedby'?: HTMLInputAttributes['aria-describedby']
@@ -56,7 +53,7 @@
 		if (value === undefined) value = [...defaultValue]
 	})
 	let tagsList = $state<HTMLUListElement>()
-	const actor = createActor(untrack(() => feedback))
+	const actor = createActor(untrack(() => feedback.machine))
 	let snapshot = $state.raw(actor.getSnapshot())
 	onMount(() => {
 		const subscription = actor.subscribe((next) => (snapshot = next))
@@ -67,7 +64,7 @@
 		}
 	})
 	const feedbackView = $derived(
-		selectTagInputFeedback(snapshot, (value ?? []).map(optionLabel))
+		feedback.select(snapshot, (value ?? []).map(optionLabel))
 	)
 	const label = $derived(feedbackView.label)
 	const addLabel = $derived(feedbackView.add)

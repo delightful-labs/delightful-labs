@@ -1,3 +1,4 @@
+import { prepareLibraryView } from '../localization/library.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import ReaderHost from './fixtures/ReaderHost.svelte'
@@ -63,7 +64,7 @@ function content(title = 'Saved document'): LibraryRender['reader'] {
 
 function fixture() {
 	const id = crypto.randomUUID()
-	const initialView = selectLibraryView(undefined)
+	const initialView = prepareLibraryView(selectLibraryView(undefined))
 	let current: LibraryRender = {
 		bookReader: selectBookReaderView(undefined),
 		bookRevision: '',

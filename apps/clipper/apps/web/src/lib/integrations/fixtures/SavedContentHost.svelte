@@ -1,15 +1,24 @@
 <script lang="ts">
-	import { selectReaderExperience } from '../../machines/reader/experience.js'
 	import type { ComponentProps } from 'svelte'
 	import SavedContent from '../SavedContent.svelte'
 	import ReaderFootnotes from '../ReaderFootnotes.svelte'
-	let { input }: { input: ComponentProps<typeof SavedContent> } = $props()
-	export function update(next: ComponentProps<typeof SavedContent>) {
+	let {
+		input
+	}: {
+		input: ComponentProps<typeof SavedContent> & {
+			labels: import('../../localization/reader.js').ReaderControlLabels
+		}
+	} = $props()
+	export function update(
+		next: ComponentProps<typeof SavedContent> & {
+			labels: import('../../localization/reader.js').ReaderControlLabels
+		}
+	) {
 		input = next
 	}
 </script>
 
-<ReaderFootnotes labels={selectReaderExperience(undefined).labels}>
+<ReaderFootnotes labels={input.labels}>
 	{#snippet children(onlink, clear)}
 		<SavedContent
 			{...input}

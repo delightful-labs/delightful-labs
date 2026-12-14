@@ -1,4 +1,4 @@
-import { financialPageLabels, financialTotalLabels } from './worker-ledger.js'
+import { financialPageLabels, financialTotalLabels } from '../../localization/financial-lists.js'
 import { resolveInternalTransferLinks } from '../../domain/internal-transfer.js'
 import {
 	groupTransactionsByDate,

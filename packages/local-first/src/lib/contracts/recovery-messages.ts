@@ -11,3 +11,9 @@ export type RecoveryMessages = Readonly<{
 	unavailable: string
 	retry: string
 }>
+
+/** Only text selected by a recovery workflow state belongs to its machine. */
+export type RecoveryWorkflowMessages = Pick<
+	RecoveryMessages,
+	'show' | 'pending' | 'failure' | 'unavailable' | 'retry'
+>

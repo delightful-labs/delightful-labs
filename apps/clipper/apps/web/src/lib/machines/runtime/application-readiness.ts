@@ -13,7 +13,7 @@ import type {
 	SessionRuntimeChangeInput
 } from 'delightful-local-first/session/runtime'
 import { restorationMachine } from 'delightful-local-first/restoration/workflow'
-import { t, action, recoveryMessages } from '../../localization/index.js'
+import { t, recoveryMessages } from '../../localization/index.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import type { NamedState, WorkflowMessage } from '../../contracts/feedback.js'
 import { workspaceLibraryMachine, selectWorkspaceLibrary } from './workspace-library.js'
@@ -58,23 +58,9 @@ type Context = {
 	clean: boolean
 }
 type AccountFeedback = 'identityFailed' | 'restoreFailed' | 'restoreInvalid'
-function accountLabels() {
-	return {
-		title: t('app.title'),
-		reload: action('reload', 'page'),
-		retry: t('actions.retry'),
-		handle: t('account.atproto.handle_label'),
-		signIn: t('account.atproto.sign_in'),
-		create: action('create', 'account'),
-		phrase: t('account.recovery.phrase_label'),
-		restore: action('restore', 'account'),
-		signOut: t('actions.sign_out')
-	}
-}
 type AccountMeta = NamedState & {
 	name: string
 	variant: WorkflowMessage['variant']
-	labels?: typeof accountLabels
 	status?: MachineStatus
 	feedback?: AccountFeedback
 }
@@ -209,7 +195,6 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 	})
 	return model.createMachine({
 		id: 'application-readiness',
-		meta: { name: '', variant: 'info', labels: accountLabels },
 		initial: 'active',
 		context: ({ input }) => ({
 			input,
@@ -920,7 +905,6 @@ export function selectApplicationView(
 	const status: ApplicationStatus = configured ? (meta.status ?? 'working') : 'configuration'
 	return {
 		status,
-		labels: metadata.find((state) => state?.labels)?.labels?.() ?? accountLabels(),
 		message: { text: meta.name, variant: meta.variant },
 		feedbackMessage: stateFeedback(metadata, 'feedback'),
 		connectionMessage: stateFeedback(metadata, 'connection'),

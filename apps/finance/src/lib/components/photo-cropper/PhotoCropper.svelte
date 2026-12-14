@@ -2,18 +2,20 @@
 	import { onMount } from 'svelte'
 	import { Button } from 'delightful-ui'
 	import { createActor, type SnapshotFrom, type ActorFromLogic } from 'xstate'
-	import { photoCropperMachine, selectCropperLabels } from './machine.js'
+	import { photoCropperMachine } from './machine.js'
 	import CropperHandles from './CropperHandles.svelte'
 	import { keyboardNudge, sourcePointFromPointer } from './interaction.js'
 	import type { CropCorner } from './machine.js'
 
 	let {
 		file,
+		labels,
 		aspectRatio = 1,
 		mask = 'none',
 		oncomplete,
 		oncancel
 	}: {
+		labels: import('#lib/localization/cropper.js').CropperLabels
 		file: File
 		aspectRatio?: number
 		mask?: 'none' | 'circle'
@@ -101,7 +103,6 @@
 		start()
 		return stop
 	})
-	const labels = $derived(selectCropperLabels(snapshot))
 </script>
 
 <section class="cropper" aria-label={labels.cropInstruction}>

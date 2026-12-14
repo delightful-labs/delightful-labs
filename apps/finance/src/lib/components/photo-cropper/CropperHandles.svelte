@@ -7,7 +7,7 @@
 		onpointerdown,
 		onkeydown
 	}: {
-		labels: import('./machine.js').CropperLabels
+		labels: import('#lib/localization/cropper.js').CropperLabels
 		onpointerdown: (event: PointerEvent, corner: CropCorner) => void
 		onkeydown: (event: KeyboardEvent, corner: CropCorner) => void
 	} = $props()

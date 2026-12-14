@@ -23,6 +23,7 @@
 			| 'addImages'
 			| 'close'
 			| 'editImage'
+			| 'imageEditor'
 			| 'formsValidationError'
 			| 'imageDetails'
 			| 'imagesEditFailed'
@@ -111,6 +112,10 @@
 		onclose={() => send({ type: 'CLOSE' })}
 		oninput={(event) => event.stopPropagation()}
 	>
-		<ImageEditor file={selection.editor.file} actor={selection.editor.actor} />
+		<ImageEditor
+			labels={copy.imageEditor}
+			file={selection.editor.file}
+			actor={selection.editor.actor}
+		/>
 	</Dialog>
 {/if}

@@ -1,3 +1,4 @@
+import { bankHistoryText } from '../../localization/bank.js'
 import { m } from '../../paraglide/messages.js'
 import { required } from './identity.js'
 import type { BankHistoryRecord, LastSync, Connection } from './types.js'
@@ -66,8 +67,7 @@ export const bankHistoryMachine = setup({
 	schemas: {
 		context: types<Context>(),
 		events: events0,
-		input: types<Input>(),
-		meta: types<{ labels?: BankLogPresentation['labels'] }>()
+		input: types<Input>()
 	},
 	guards: {
 		currentRevision: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
@@ -75,24 +75,6 @@ export const bankHistoryMachine = setup({
 	},
 	actions: {}
 }).createMachine({
-	meta: {
-		labels: {
-			unspecified: m['labels.unspecified'](),
-			unavailable: m['developer.unavailable'](),
-			imported: m['actions.imported'](),
-			existing: m['actions.existing'](),
-			omitted: m['actions.omitted'](),
-			description: m['labels.description'](),
-			heading: m['bank.log_title'](),
-			bank: m['bank.title'](),
-			empty: m['labels.no_subjects_yet']({ subjects: m['bank.log_title']() }),
-			start: m['labels.start_subject']({ subject: m['nouns.date']({ count: 1 }) }),
-			end: m['labels.end_subject']({ subject: m['nouns.date']({ count: 1 }) }),
-			createdBy: m['transactions.created_by'](),
-			status: m['labels.status_subject']({ subject: m['bank.title']() }),
-			more: m['labels.more_subjects']({ subjects: m['bank.log_title']() })
-		}
-	},
 	id: 'bank-history',
 	tags: ['historical-outcome'],
 	context: ({ input }) => ({ ...input, records: [], connectionId: undefined, summary: undefined }),
@@ -259,7 +241,7 @@ export function selectBankLogPresentation(input: {
 	accounts: readonly SyncAccountResult[]
 }): BankLogPresentation {
 	return {
-		labels: required(bankHistoryMachine.config.meta?.labels),
+		labels: bankHistoryText(),
 		connections: input.connections.map((row) => ({
 			...row,
 			status: connectionMessages[row.status]

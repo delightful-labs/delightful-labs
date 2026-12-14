@@ -1,5 +1,5 @@
 import { createRecoveryMessages } from '../../localization/recovery.js'
-import type { RecoveryMessages } from '../../contracts/recovery-messages.js'
+import type { RecoveryWorkflowMessages } from '../../contracts/recovery-messages.js'
 import type { RecoveryPresentation } from '../../contracts/recovery-phrase.js'
 import { types, createAsyncLogic, setup, type SnapshotFrom } from 'xstate'
 
@@ -8,7 +8,7 @@ import type {
 	AvailableRecoveryScope,
 	RecoveryPhraseCapability,
 	RecoveryPhraseEvent,
-	RecoveryPhraseView,
+	RecoveryPhraseWorkflowView,
 	RecoveryScope
 } from '../../contracts/recovery-phrase.js'
 type Context = {
@@ -36,7 +36,7 @@ function sameScope(currentScope: RecoveryScope, requestedScope: RecoveryScope): 
 /** Sensitive actor: its context and invoke output must not enter inspection or snapshot history. */
 export function createRecoveryPhraseMachine(
 	capability: RecoveryPhraseCapability,
-	messages?: () => RecoveryMessages | undefined
+	messages?: () => RecoveryWorkflowMessages | undefined
 ) {
 	const actors = {
 		// One leaf plus result correlation. Availability and lifecycle decisions stay in guards.
@@ -51,9 +51,9 @@ export function createRecoveryPhraseMachine(
 		schemas: {
 			context: types<Context>(),
 			meta: types<{
-				messages?: () => RecoveryMessages
-				feedback?: (messages: RecoveryMessages) => RecoveryPresentation['feedback']
-				revealLabel?: (messages: RecoveryMessages) => string
+				messages?: () => RecoveryWorkflowMessages
+				feedback?: (messages: RecoveryWorkflowMessages) => RecoveryPresentation['feedback']
+				revealLabel?: (messages: RecoveryWorkflowMessages) => string
 			}>(),
 			events: {
 				SHUTDOWN: types<EventPayload<RecoveryPhraseEvent, 'SHUTDOWN'>>(),
@@ -105,7 +105,7 @@ export function createRecoveryPhraseMachine(
 
 	return model.createMachine({
 		id: 'recovery-phrase',
-		meta: { messages: () => messages?.() ?? createRecoveryMessages('en') },
+		meta: { messages: () => workflowMessages(messages?.() ?? createRecoveryMessages('en')) },
 		initial: 'assessing',
 		context: ({ input }) => ({ scope: input, phrase: undefined }),
 		on: {
@@ -264,11 +264,12 @@ export function createRecoveryPhraseMachine(
 }
 export function selectRecoveryPhraseView(
 	snapshot: SnapshotFrom<ReturnType<typeof createRecoveryPhraseMachine>>
-): RecoveryPhraseView {
+): RecoveryPhraseWorkflowView {
 	const meta = Object.values(snapshot.getMeta())
-	const labels = meta.find((state) => state?.messages)?.messages?.() ?? createRecoveryMessages('en')
-	const presentation: RecoveryPresentation = {
-		labels,
+	const labels =
+		meta.find((state) => state?.messages)?.messages?.() ??
+		workflowMessages(createRecoveryMessages('en'))
+	const presentation: Omit<RecoveryPresentation, 'labels'> = {
 		revealLabel: meta.find((state) => state?.revealLabel)?.revealLabel?.(labels) ?? labels.show,
 		feedback: meta.find((state) => state?.feedback)?.feedback?.(labels) ?? null
 	}
@@ -285,4 +286,14 @@ export function selectRecoveryPhraseView(
 	if (snapshot.matches('revealing')) return { kind: 'revealing', presentation }
 	if (snapshot.matches('failed')) return { kind: 'failed', presentation }
 	return { kind: snapshot.matches('hidden') ? 'hidden' : 'unavailable', presentation }
+}
+
+function workflowMessages({
+	show,
+	pending,
+	failure,
+	unavailable,
+	retry
+}: RecoveryWorkflowMessages): RecoveryWorkflowMessages {
+	return { show, pending, failure, unavailable, retry }
 }

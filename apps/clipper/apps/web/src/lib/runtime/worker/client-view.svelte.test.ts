@@ -1,3 +1,4 @@
+import { prepareLibraryView } from '../../localization/library.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
 import NativeView from './fixtures/NativeView.svelte'
@@ -25,7 +26,7 @@ function render(scope = crypto.randomUUID()): LibraryRender {
 		total: 0,
 		hasMore: false,
 		listMessage: undefined,
-		view: { ...selectLibraryView(undefined), canOrganize: true },
+		view: { ...prepareLibraryView(selectLibraryView(undefined)), canOrganize: true },
 		filters: { query: '', view: 'all', favorites: false, selectedTags: [] },
 		canAdd: true,
 		readerId: '',

@@ -3,7 +3,7 @@
 	import { tick } from 'svelte'
 	import { TagInput } from 'delightful-ui'
 	import { tagComparisonKey, newTag, type NewTag } from 'delightful-tags'
-	import { createTransactionTagFeedback } from '#lib/machines/transactions/tag-input.js'
+	import { createTransactionTagFeedback } from '#lib/integrations/tag-input.js'
 	let {
 		organizationId,
 		suggestions,

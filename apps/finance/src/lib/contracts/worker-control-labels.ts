@@ -1,6 +1,45 @@
 import { z } from 'zod'
-/** Ready control text; private catalogs and resolvers stay with the application machine. */
+/** Ready fixed copy composed outside machines; private catalogs stay in the application. */
 export const financeControlLabels = z.strictObject({
+	updateLater: z.string(),
+	cropper: z.record(
+		z.enum([
+			'cropInstruction',
+			'image',
+			'cropReposition',
+			'cropFailed',
+			'cancel',
+			'cropApply',
+			'cropResizeTopLeft',
+			'cropResizeTopRight',
+			'cropResizeBottomLeft',
+			'cropResizeBottomRight'
+		]),
+		z.string()
+	),
+	imageEditor: z.record(
+		z.enum([
+			'cropMode',
+			'rectangle',
+			'perspective',
+			'square',
+			'blackWhite',
+			'contrast',
+			'reset',
+			'edit',
+			'preview',
+			'cancel',
+			'applyChanges',
+			'resizeTopLeft',
+			'resizeTopRight',
+			'resizeBottomRight',
+			'resizeBottomLeft',
+			'instructions',
+			'image',
+			'reposition'
+		]),
+		z.string()
+	),
 	account: z.string(),
 	accountName: z.string(),
 	accountType: z.string(),

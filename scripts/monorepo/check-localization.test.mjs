@@ -19,13 +19,13 @@ test("rejects direct, aliased and multiline catalog imports in rendering", () =>
     ],
   );
 });
-test("allows localized view types, machine owners and native locale formatting", () => {
+test("allows text contracts, integration bindings and native locale formatting", () => {
   assert.deepEqual(
     renderingTranslationImports(`<script>
  import 'delightful-ui/theme.css'
  import type { SharingLabels } from '../localization/sharing.js'
  import type { RecoveryMessages } from '../contracts/recovery-messages.js'
- import { createArticleTagFeedback } from '../machines/capture/tag-input.js'
+ import { createArticleTagFeedback } from '../integrations/tag-input.js'
  import { getLocale } from '#lib/paraglide/runtime.js'
  </script>`),
     [],

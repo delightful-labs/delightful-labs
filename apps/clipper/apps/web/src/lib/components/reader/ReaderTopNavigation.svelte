@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	import type { Snippet } from 'svelte'
 	import TopNavigation from '../../integrations/TopNavigation.svelte'
 	import { Button, Icon } from 'delightful-ui'

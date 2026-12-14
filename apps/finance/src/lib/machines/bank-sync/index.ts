@@ -1,3 +1,4 @@
+import { bankControlText, bankSetupSteps } from '../../localization/bank.js'
 import { m } from '../../paraglide/messages.js'
 import type { BankPresentation } from '#lib/contracts/bank-presentation-contract.js'
 import {
@@ -271,48 +272,6 @@ export function createBankSyncMachine(
 	return workflow.createMachine({
 		id: 'bank',
 		initial: 'ready',
-		meta: {
-			setupStep: 0,
-			labels: {
-				setupOffline: m['bank.setup_offline'](),
-				setupProgress: m['bank.setup_progress'](),
-				stepCompleted: m['bank.step_completed'](),
-				stepUpcoming: m['bank.step_upcoming'](),
-				passkeyHelp: m['bank.passkey_help'](),
-				cancel: m['actions.cancel'](),
-				token: m['bank.token'](),
-				createPasskey: m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) }),
-				manualOnly: m['bank.manual_only'](),
-				logResultFailed: m['bank.log_result_failed'](),
-				restricted: m['bank.restricted'](),
-				discoverAccounts: m['actions.discover_subject']({
-					subject: m['nouns.account']({ count: 2 })
-				}),
-				reconnectAccounts: m['bank.reconnect_existing_accounts'](),
-				mappingFailed: m['bank.mapping_failure'](),
-				linkAccount: m['actions.link_existing_subject']({
-					subject: m['nouns.account']({ count: 1 })
-				}),
-				selectAccount: m['actions.select_existing_subject']({
-					subject: m['nouns.account']({ count: 1 })
-				}),
-				sync: m['bank.sync'](),
-				disconnect: m['actions.disconnect_subject']({ subject: m['bank.title']() }),
-				syncOffline: m['bank.sync_offline'](),
-				lostPasskey: m['bank.lost_passkey'](),
-				recovery: m['bank.recovery']()
-			},
-			steps: [
-				{ id: 'token', label: m['bank.step_token']() },
-				{
-					id: 'create',
-					label: m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) })
-				},
-				{ id: 'encrypt', label: m['bank.step_encrypt']() },
-				{ id: 'verify', label: m['bank.step_verify']() },
-				{ id: 'connect', label: m['bank.step_connect']() }
-			]
-		},
 		invoke: [
 			{
 				id: 'retention',
@@ -2169,7 +2128,7 @@ export function selectBankView(
 	)
 	const mappingActors: Context['mappingActors'] = snapshot.context.mappingActors
 	return {
-		labels: metadata.labels,
+		labels: bankControlText(),
 		mode: bankModePresentation(snapshot.context.availability, snapshot.matches('setup'), metadata),
 		activity: bankActivityPresentation(snapshot.hasTag('busy'), metadata.loadingProvider),
 		status: bankStatusPresentation(
@@ -2177,7 +2136,7 @@ export function selectBankView(
 			snapshot.hasTag('setup'),
 			snapshot.context.browserOffline
 		),
-		steps: (metadata.steps ?? []).map((step, index) => ({
+		steps: bankSetupSteps().map((step, index) => ({
 			...step,
 			status: bankStepStatus(index, metadata.setupStep ?? 0)
 		})),

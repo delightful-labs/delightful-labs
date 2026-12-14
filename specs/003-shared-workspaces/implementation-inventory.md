@@ -169,9 +169,10 @@ Evidence: [Finance feedback owner](../../apps/finance/src/lib/machines/forms/loc
 [Clipper localization](../../apps/clipper/apps/web/src/lib/localization/index.ts),
 [current localization boundary](../../.agents/guidance/localization.md).
 
-Current status: PR #65 applies the shared machine-owned translation boundary to
-Finance, Clipper and Local First. Machines publish ready text; native host/load
-boundaries prepare static bootstrap copy. The earlier presentation-translation
+Current status: PR #65 applies the shared translation boundary to Finance,
+Clipper and Local First. Machines select state-dependent messages; ordinary
+localization functions prepare fixed labels at existing host/load/view-composition
+boundaries. Svelte receives prepared text. The earlier presentation-translation
 exception is superseded in shared guidance. See the
 [implementation and qualification](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary).
 

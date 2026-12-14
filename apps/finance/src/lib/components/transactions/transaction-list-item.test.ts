@@ -2,8 +2,8 @@ import {
 	financialPageLabels,
 	financialTotalLabels,
 	transactionRowLabels
-} from '../../machines/runtime/worker-ledger.js'
-import { controlLabels } from '../../testing/control-labels.js'
+} from '../../localization/financial-lists.js'
+import { financeControlText as controlLabels } from '../../localization/application.js'
 import type { WorkerTransferListView } from '#lib/contracts/worker-application.js'
 import { groupTransactionsByDate } from '#lib/domain/transaction-groups.js'
 import { expect, it } from 'vitest'

@@ -11,6 +11,7 @@
 		createRecoveryPhraseMachine,
 		selectRecoveryPhraseView
 	} from '../../machines/identity/recovery-phrase.js'
+	import { prepareRecoveryPhraseView } from './recovery-presentation.js'
 	import AccountRecovery from '../../components/identity/RecoveryPhraseView.svelte'
 
 	let {
@@ -37,7 +38,7 @@
 			return () => subscription.unsubscribe()
 		})
 	)
-	const view = $derived(selectRecoveryPhraseView(snapshot.current))
+	const view = $derived(prepareRecoveryPhraseView(selectRecoveryPhraseView(snapshot.current), messages))
 
 	onMount(() => {
 		actor.start()

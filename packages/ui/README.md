@@ -281,10 +281,10 @@ Supply translated `label` and `removeLabel` strings. Native attributes and callb
 
 ```ts
 // In the caller's UI interaction owner, bind its private approved catalog here.
-import { createTagInputFeedbackMachine } from 'delightful-ui'
+import { createTagInputFeedback } from 'delightful-ui'
 
 export function createTagFeedback() {
-	return createTagInputFeedbackMachine({
+	return createTagInputFeedback({
 		label: () => 'Tags',
 		add: () => 'Add tag',
 		selected: () => 'Selected tags',
@@ -311,7 +311,7 @@ This custom component has no tag-input dependency. Enter or the Add button adds 
 
 Optional `normalizeTag(tag)` supplies the comparison key used consistently for duplicate detection, suggestion deduplication, selected-suggestion exclusion and draft filtering. It receives trimmed text, including empty or incomplete drafts; use a pure function that accepts any string. The default is lowercase comparison. It never rewrites displayed tags, bound values, form submissions or announcement labels. Applications retain validation and persistence policies; custom Unicode normalization needs no additional DUI dependency.
 
-Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply a `feedback` machine from `createTagInputFeedbackMachine`. Its private consumer bindings select localized controls, removal labels and announcements before rendering. The mounting component owns idle, clearing and announced interaction states; a newer interaction cancels the preceding live-region clear, and unmount stops that UI-only work. No application persistence moves into DUI. `id` and `placeholder` are optional.
+Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply a `feedback` view binding from `createTagInputFeedback`. Its machine selects state-dependent announcements; ordinary composition adds fixed controls and removal labels before rendering. The fixed labels are not machine metadata. The mounting component owns idle, clearing and announced interaction states; a newer interaction cancels the preceding live-region clear, and unmount stops that UI-only work. No application persistence moves into DUI. `id` and `placeholder` are optional.
 
 For stable identities, supply `options={[{ value: tag.id, label: tag.name }]}`.
 Bound values and hidden form fields then contain IDs; chips, matching and messages

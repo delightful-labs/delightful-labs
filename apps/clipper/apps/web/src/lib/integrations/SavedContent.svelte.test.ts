@@ -1,8 +1,7 @@
-import { selectReaderExperience } from '../machines/reader/experience.js'
+import { readerControlLabels } from '../localization/reader.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte'
 import SavedContentHost from './fixtures/SavedContentHost.svelte'
-import type SavedContent from './SavedContent.svelte'
 import { bookContentFixture } from '../epub/fixtures.test-support.js'
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => {
@@ -27,8 +26,8 @@ function fixture() {
 	const ready = vi.fn(),
 		release = vi.fn(),
 		retry = vi.fn()
-	let input: ComponentProps<typeof SavedContent> = {
-		labels: selectReaderExperience(undefined).labels,
+	let input: ComponentProps<typeof SavedContentHost>['input'] = {
+		labels: readerControlLabels(),
 		asset: {
 			kind: 'available',
 			mediaType: 'text/html',

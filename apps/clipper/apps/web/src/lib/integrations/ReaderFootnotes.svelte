@@ -6,7 +6,7 @@
 		labels,
 		children
 	}: {
-		labels: import('../machines/reader/experience.js').ReaderControlLabels
+		labels: import('../localization/reader.js').ReaderControlLabels
 		children: Snippet<[(event: MouseEvent, root: HTMLElement) => void, () => void]>
 	} = $props()
 	const id = $props.id()

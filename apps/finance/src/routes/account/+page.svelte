@@ -57,6 +57,7 @@
 			onRetryReadiness={() => send('name', { type: 'RETRY_READINESS' })}
 		/>
 		<ProfileAvatarForm
+			cropperLabels={copy.cropper}
 			labels={state.current.profile.forms.labels.avatar}
 			profileId={state.current.profile.row?.id ?? ''}
 			avatarData={state.current.profile.row?.avatarData}

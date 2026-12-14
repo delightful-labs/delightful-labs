@@ -5,23 +5,25 @@ type Notice = {
 	kind: 'added' | 'removed' | 'duplicate' | 'invalid'
 	name: string
 }
-export type TagInputMessages = {
-	label: () => string
-	add: () => string
-	selected: () => string
+type TagFeedbackMessages = {
 	invalid: () => string
-	remove: (name: string) => string
 	added: (name: string) => string
 	removed: (name: string) => string
 	duplicate: (name: string) => string
 }
+export type TagInputMessages = TagFeedbackMessages & {
+	label: () => string
+	add: () => string
+	selected: () => string
+	remove: (name: string) => string
+}
 /** Owns live-region clearing and selection of localized interaction feedback. */
-export function createTagInputFeedbackMachine(messages: TagInputMessages) {
+export function createTagInputFeedbackMachine(messages: TagFeedbackMessages) {
 	return setup({
 		schemas: {
 			context: types<{ notice: Notice | undefined }>(),
 			events: { ANNOUNCE: types<{ notice: Notice }>(), CLEAR: types() },
-			meta: types<{ messages?: TagInputMessages }>()
+			meta: types<{ messages?: TagFeedbackMessages }>()
 		},
 		actors: { clearRegion: createAsyncLogic({ run: () => tick() }) }
 	}).createMachine({
@@ -51,8 +53,7 @@ export function createTagInputFeedbackMachine(messages: TagInputMessages) {
 	})
 }
 export function selectTagInputFeedback(
-	snapshot: SnapshotFrom<ReturnType<typeof createTagInputFeedbackMachine>>,
-	names: readonly string[]
+	snapshot: SnapshotFrom<ReturnType<typeof createTagInputFeedbackMachine>>
 ) {
 	const messages = Object.values(snapshot.getMeta()).find(
 		(meta) => meta?.messages
@@ -66,14 +67,32 @@ export function selectTagInputFeedback(
 				? messages.invalid()
 				: messages[notice.kind](notice.name)
 	return {
-		label: messages.label(),
-		add: messages.add(),
-		selected: messages.selected(),
-		remove: Object.fromEntries(
-			names.map((name) => [name, messages.remove(name)])
-		),
 		status,
 		duplicate: notice?.kind === 'duplicate' || notice?.kind === 'invalid',
 		invalid: notice?.kind === 'invalid'
+	}
+}
+
+/** Fixed controls and record-name interpolation stay outside the interaction chart. */
+export function createTagInputFeedback(messages: TagInputMessages) {
+	const machine = createTagInputFeedbackMachine({
+		invalid: messages.invalid,
+		added: messages.added,
+		removed: messages.removed,
+		duplicate: messages.duplicate
+	})
+	return {
+		machine,
+		select(snapshot: SnapshotFrom<typeof machine>, names: readonly string[]) {
+			return {
+				...selectTagInputFeedback(snapshot),
+				label: messages.label(),
+				add: messages.add(),
+				selected: messages.selected(),
+				remove: Object.fromEntries(
+					names.map((name) => [name, messages.remove(name)])
+				)
+			}
+		}
 	}
 }

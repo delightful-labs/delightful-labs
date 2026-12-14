@@ -3,6 +3,7 @@
 	import { fromStore, readable } from 'svelte/store'
 	import { createActor } from 'xstate'
 	import { Button } from 'delightful-ui'
+	import { prepareRecoveryPhraseView } from '../src/lib/integrations/identity/recovery-presentation.js'
 	import AccountRecovery from '../src/lib/components/identity/RecoveryPhraseView.svelte'
 	import { createRecoveryMessages } from '../src/lib/localization/recovery.js'
 	import type { RecoveryMessages } from '../src/lib/contracts/recovery-messages.js'
@@ -51,7 +52,7 @@
 			return () => subscription.unsubscribe()
 		})
 	)
-	const view = $derived(selectRecoveryPhraseView(snapshot.current))
+	const view = $derived(prepareRecoveryPhraseView(selectRecoveryPhraseView(snapshot.current), messages))
 
 	$effect(() => actor.send({ type: 'OBSERVE', scope: currentScope() }))
 	onMount(() => {

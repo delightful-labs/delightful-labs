@@ -15,7 +15,7 @@
 		enabled = false,
 		oncommand
 	}: {
-		labels: import('#lib/machines/images/image-editor.js').EditorLabels
+		labels: import('#lib/localization/images.js').EditorLabels
 		pixels: ImageData
 		selection?: ImageSelection
 		adjustments?: ImageAdjustments

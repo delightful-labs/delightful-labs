@@ -10,7 +10,7 @@ const sourceRoots = [
 const catalog =
   /(?:paraglide.*\/messages|\/localization(?:\/|$)|workspace\/sharing\/messages)/;
 
-/** Rendering can import text contracts, but catalog execution belongs before rendering. */
+/** Check the rendering boundary, not machine ownership: fixed copy may use ordinary host/view composition. */
 export function renderingTranslationImports(source) {
   const imports = source.matchAll(
     /\bimport\s+((?:(?!\bimport\b|;|<\/script>)[\s\S])+?)\s+from\s+['"]([^'"]+)['"]/g,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
+	import type { ReaderControlLabels } from '../../localization/reader.js'
 	import { InputRange, Select } from 'delightful-ui'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	let {

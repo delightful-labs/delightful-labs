@@ -1,4 +1,4 @@
-import { readingProgressText } from '../machines/reader/experience.js'
+import { readingProgressText } from '../localization/reader.js'
 import { createAsyncLogic, matchesState, setup, types, type SnapshotFrom } from 'xstate'
 import { preparedChapterResourcePaths } from 'delightful-epub/prepared'
 import { createLocalReadMachine } from '../machines/storage/local-read.js'
