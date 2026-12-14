@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { Details } from 'delightful-ui'
 	import type { z } from 'zod'
@@ -9,7 +10,6 @@
 	type AttributionProfile = AvatarImage & { displayName?: string | null | undefined }
 
 	let {
-		copy,
 		transaction,
 		form,
 		actions,
@@ -17,18 +17,6 @@
 		creatorProfile,
 		editorProfile
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'bankSystemAccountName'
-			| 'imagesAvatarAlt'
-			| 'transactionsCreatedAt'
-			| 'transactionsCreatedBy'
-			| 'transactionsMetadata'
-			| 'transactionsUnavailable'
-			| 'transactionsUpdatedAt'
-			| 'transactionsUpdatedBy'
-		>
-
 		transaction: z.output<typeof workerTransactionMetadata> | undefined | null
 		form: Snippet
 		actions?: Snippet
@@ -40,7 +28,7 @@
 		author: z.output<typeof workerTransactionMetadata>['$createdBy'],
 		profile: AttributionProfile | null | undefined
 	) {
-		return author.system ? copy.bankSystemAccountName : profile?.displayName || author.account
+		return author.system ? m['bank.system_account_name']() : profile?.displayName || author.account
 	}
 	const timestamps = $derived(
 		new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
@@ -51,35 +39,33 @@
 	{@render form()}
 	{#if attachments}{@render attachments()}{/if}
 	{#if actions}{@render actions()}{/if}
-	<Details summary={copy.transactionsMetadata}>
+	<Details summary={m['transactions.metadata']()}>
 		<dl>
-			<dt>{copy.transactionsCreatedBy}</dt>
+			<dt>{m['transactions.created_by']()}</dt>
 			<dd class="attribution">
 				<Avatar
-					{copy}
 					avatarData={creatorProfile?.avatarData}
 					avatarMimeType={creatorProfile?.avatarMimeType}
 					alt=""
 				/>
 				<span>{authorName(transaction.$createdBy, creatorProfile)}</span>
 			</dd>
-			<dt>{copy.transactionsCreatedAt}</dt>
+			<dt>{m['transactions.created_at']()}</dt>
 			<dd>
 				<time datetime={transaction.$createdAt.toISOString()}
 					>{timestamps.format(transaction.$createdAt)}</time
 				>
 			</dd>
-			<dt>{copy.transactionsUpdatedBy}</dt>
+			<dt>{m['transactions.updated_by']()}</dt>
 			<dd class="attribution">
 				<Avatar
-					{copy}
 					avatarData={editorProfile?.avatarData}
 					avatarMimeType={editorProfile?.avatarMimeType}
 					alt=""
 				/>
 				<span>{authorName(transaction.$updatedBy, editorProfile)}</span>
 			</dd>
-			<dt>{copy.transactionsUpdatedAt}</dt>
+			<dt>{m['transactions.updated_at']()}</dt>
 			<dd>
 				<time datetime={transaction.$updatedAt.toISOString()}
 					>{timestamps.format(transaction.$updatedAt)}</time
@@ -88,7 +74,7 @@
 		</dl>
 	</Details>
 {:else}
-	<p>{copy.transactionsUnavailable}</p>
+	<p>{m['transactions.unavailable']()}</p>
 	{#if actions}{@render actions()}{/if}
 {/if}
 

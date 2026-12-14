@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t } from '../../localization/index.js'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
@@ -8,7 +8,6 @@
 	import ReaderToolbar from './ReaderToolbar.svelte'
 
 	let {
-		labels,
 		id,
 		open = $bindable(false),
 		sourceUrl,
@@ -24,7 +23,6 @@
 		onreflow,
 		onclose
 	}: {
-		labels: ReaderControlLabels
 		id: string
 		open?: boolean
 		sourceUrl: string | undefined
@@ -60,17 +58,16 @@
 	class="reader-drawer"
 	style={`--dui-drawer-height: ${open ? '100dvh' : '0px'}`}
 	side="right"
-	heading={labels.controls}
+	heading={t('reader.controls')}
 	headingHidden
 	showCloseButton={false}
-	closeLabel={labels.close}
+	closeLabel={t('actions.close')}
 	onopenchange={(open) => {
 		onreflow()
 		if (!open) onclose()
 	}}
 >
 	<ReaderToolbar
-		{labels}
 		bind:this={toolbar}
 		oncontents={() => {
 			if (mobile) open = false
@@ -93,7 +90,7 @@
 	<button
 		class="settings-dismiss"
 		type="button"
-		aria-label={labels.close}
+		aria-label={t('actions.close')}
 		onclick={() => (open = false)}
 	></button>
 {/if}

@@ -1,4 +1,3 @@
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import ExpenseOverview from '#lib/components/reports/ExpenseOverview.svelte'
@@ -57,7 +56,6 @@ function overview(transactions: TransactionRow[], transfers: WorkerTransferRecor
 	)
 	return render(ExpenseOverview, {
 		props: {
-			copy: controlLabels(),
 			data,
 			filters: {
 				start: '2026-09-24',

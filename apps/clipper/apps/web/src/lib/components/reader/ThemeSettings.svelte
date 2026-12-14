@@ -1,14 +1,12 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t } from '../../localization/index.js'
 	import { RadioGroup, RadioItem } from 'delightful-ui'
 	import type { ReaderPreferences } from '../../reader/schema.js'
 	let {
-		labels,
 		value,
 		disabled = false,
 		onchange
 	}: {
-		labels: ReaderControlLabels
 		value: ReaderPreferences['theme']
 		disabled?: boolean
 		onchange: (value: ReaderPreferences['theme']) => void
@@ -16,7 +14,7 @@
 </script>
 
 <RadioGroup
-	label={labels.theme}
+	label={t('reader.theme')}
 	bind:value={
 		() => value,
 		(value) => {
@@ -25,7 +23,7 @@
 	}
 	{disabled}
 >
-	<RadioItem value="light">{labels.light}</RadioItem>
-	<RadioItem value="dark">{labels.dark}</RadioItem>
-	<RadioItem value="system">{labels.system}</RadioItem>
+	<RadioItem value="light">{t('reader.light')}</RadioItem>
+	<RadioItem value="dark">{t('reader.dark')}</RadioItem>
+	<RadioItem value="system">{t('reader.system')}</RadioItem>
 </RadioGroup>

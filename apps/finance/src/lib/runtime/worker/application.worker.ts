@@ -1,4 +1,4 @@
-import { projectFinanceWorkerView } from './views.js'
+import { selectFinanceWorkerView } from '../../machines/runtime/worker-application.js'
 import { financeSharingReviewRequest } from '../../contracts/worker-sharing.js'
 import { captureInvitationSecret } from 'delightful-local-first/workspace/sharing/secrets'
 import { selectFinanceSharingAdmission } from '../../machines/runtime/worker-application.js'
@@ -65,7 +65,7 @@ function publishView() {
 		viewScheduled = false
 		if (!application) return
 		try {
-			self.postMessage(projectFinanceWorkerView(application.getSnapshot()))
+			self.postMessage(selectFinanceWorkerView(application.getSnapshot()))
 		} catch {
 			application.send({ type: 'NATIVE_FAILED' })
 			self.postMessage({ type: 'FAILED' })

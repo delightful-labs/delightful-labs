@@ -3,31 +3,24 @@
 </script>
 
 <script lang="ts">
-	let {
-		copy,
-		value = $bindable('active')
-	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'archiveFilterActive' | 'archiveFilterAll' | 'archiveFilterArchived' | 'statusArchive'
-		>
-		value: ArchiveFilterValue
-	} = $props()
+	import { m } from '#lib/paraglide/messages.js'
+
+	let { value = $bindable('active') }: { value: ArchiveFilterValue } = $props()
 	const groupName = $props.id()
 </script>
 
 <fieldset>
-	<legend>{copy.statusArchive}</legend>
+	<legend>{m['labels.status_subject']({ subject: m['nouns.archive']({ count: 1 }) })}</legend>
 	<label>
 		<input type="radio" name={groupName} bind:group={value} value="active" />
-		{copy.archiveFilterActive}
+		{m['archive_filter.active']()}
 	</label>
 	<label>
 		<input type="radio" name={groupName} bind:group={value} value="archived" />
-		{copy.archiveFilterArchived}
+		{m['archive_filter.archived']()}
 	</label>
 	<label>
 		<input type="radio" name={groupName} bind:group={value} value="all" />
-		{copy.archiveFilterAll}
+		{m['archive_filter.all']()}
 	</label>
 </fieldset>

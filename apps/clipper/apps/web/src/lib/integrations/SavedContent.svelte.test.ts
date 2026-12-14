@@ -1,4 +1,3 @@
-import { readerControlLabels } from '../localization/reader.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte'
 import SavedContentHost from './fixtures/SavedContentHost.svelte'
@@ -27,7 +26,6 @@ function fixture() {
 		release = vi.fn(),
 		retry = vi.fn()
 	let input: ComponentProps<typeof SavedContentHost>['input'] = {
-		labels: readerControlLabels(),
 		asset: {
 			kind: 'available',
 			mediaType: 'text/html',

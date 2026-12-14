@@ -11,12 +11,6 @@ type TagFeedbackMessages = {
 	removed: (name: string) => string
 	duplicate: (name: string) => string
 }
-export type TagInputMessages = TagFeedbackMessages & {
-	label: () => string
-	add: () => string
-	selected: () => string
-	remove: (name: string) => string
-}
 /** Owns live-region clearing and selection of localized interaction feedback. */
 export function createTagInputFeedbackMachine(messages: TagFeedbackMessages) {
 	return setup({
@@ -70,29 +64,5 @@ export function selectTagInputFeedback(
 		status,
 		duplicate: notice?.kind === 'duplicate' || notice?.kind === 'invalid',
 		invalid: notice?.kind === 'invalid'
-	}
-}
-
-/** Fixed controls and record-name interpolation stay outside the interaction chart. */
-export function createTagInputFeedback(messages: TagInputMessages) {
-	const machine = createTagInputFeedbackMachine({
-		invalid: messages.invalid,
-		added: messages.added,
-		removed: messages.removed,
-		duplicate: messages.duplicate
-	})
-	return {
-		machine,
-		select(snapshot: SnapshotFrom<typeof machine>, names: readonly string[]) {
-			return {
-				...selectTagInputFeedback(snapshot),
-				label: messages.label(),
-				add: messages.add(),
-				selected: messages.selected(),
-				remove: Object.fromEntries(
-					names.map((name) => [name, messages.remove(name)])
-				)
-			}
-		}
 	}
 }

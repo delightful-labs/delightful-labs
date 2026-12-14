@@ -9,27 +9,26 @@ import {
 } from 'xstate'
 import * as fc from 'fast-check'
 import { propertyTest, assertTestCoverage, type TestSut } from '@xstate/test'
-import { createTagInputFeedback } from './lib/Components/Inputs/tag-input-feedback.js'
+import {
+	createTagInputFeedbackMachine,
+	selectTagInputFeedback
+} from './lib/Components/Inputs/tag-input-feedback.js'
 
 function feedback() {
 	let locale = 'first'
-	const binding = createTagInputFeedback({
-		label: () => `${locale}: tags`,
-		add: () => `${locale}: add`,
-		selected: () => `${locale}: selected`,
+	const machine = createTagInputFeedbackMachine({
 		invalid: () => `${locale}: invalid`,
-		remove: (name) => `${locale}: remove ${name}`,
 		added: (name) => `${locale}: added ${name}`,
 		removed: (name) => `${locale}: removed ${name}`,
 		duplicate: (name) => `${locale}: duplicate ${name}`
 	})
-	const actor = createActor(binding.machine).start()
+	const actor = createActor(machine).start()
 	return {
 		actor,
 		locale: (next: string) => {
 			locale = next
 		},
-		view: () => binding.select(actor.getSnapshot(), ['<Travel>'])
+		view: () => selectTagInputFeedback(actor.getSnapshot())
 	}
 }
 
@@ -45,8 +44,7 @@ it('clears repeated announcements and publishes only the latest selected interac
 		await waitFor(f.actor, (snapshot) => snapshot.matches('announced'))
 		expect(f.view()).toMatchObject({
 			status: 'first: removed <Travel>',
-			duplicate: false,
-			remove: { '<Travel>': 'first: remove <Travel>' }
+			duplicate: false
 		})
 		f.actor.send({
 			type: 'ANNOUNCE',
@@ -66,7 +64,7 @@ it('clears repeated announcements and publishes only the latest selected interac
 	}
 })
 
-it('refreshes visible labels and feedback without repeating the selected interaction', async () => {
+it('refreshes feedback without repeating the selected interaction', async () => {
 	const f = feedback()
 	try {
 		f.actor.send({ type: 'ANNOUNCE', notice: { kind: 'invalid', name: '' } })
@@ -74,7 +72,6 @@ it('refreshes visible labels and feedback without repeating the selected interac
 		const snapshot = f.actor.getSnapshot()
 		f.locale('second')
 		expect(f.view()).toMatchObject({
-			label: 'second: tags',
 			status: 'second: invalid',
 			invalid: true
 		})

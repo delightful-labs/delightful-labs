@@ -69,89 +69,65 @@ adapter, second SDK/session owner, new dependency or SDK patch was added.
 ### Machine-owned localization boundary
 
 The shared [localization guide](../../.agents/guidance/localization.md#ownership-and-translation)
-owns this boundary for every app and library. Machines own text selected by their
-states or outcomes: setup instructions, progress/failure feedback, and a control
-whose action changes from Save to Saving or Retry. Their selectors publish
-translated text and severity. These transient strings do not enter durable
-business records or persisted workflow status.
+owns this rule for every app and package. Machines select and translate text that
+changes with workflow state or outcome, including progress/failure feedback and
+changing actions such as Save / Saving / Retry. Their selectors publish ready
+text. Svelte renders those messages without reconstructing them from status keys.
 
-Fixed field labels, headings, navigation and ordinary action text stay in ordinary
-localization functions, including on screens with workflows. Interpolating a
-record name, count or formatted amount does not by itself make text machine-owned.
-Existing host/load/view-composition functions combine this text with selected
-workflow messages before Svelte receives it. No static catalog belongs in root
-machine metadata, context or a state schema, and a test must not instantiate a
-machine merely to obtain labels. The prior broad conversion at `d05ce45b` placed
-fixed catalogs in machine metadata; that interpretation is superseded by the
-owner's clarification.
+Static labels may translate directly in Svelte. Field labels, headings, navigation,
+ordinary actions and record-name/count interpolation need no application-wide copy
+dictionary, copy-prop chain, worker schema or load/composition wrapper. Reusable UI
+controls still accept caller labels when those are their natural public API.
+Private catalogs remain private; no new strings, locale singleton or translation
+framework is introduced.
 
-Finance's application view composition prepares common controls, authentication
-headings and invitation headings after the machine selects its workflow view.
-Its test fixtures call the same ordinary localization functions directly. Bank,
-classification, profile, sharing and transfer copy use feature-local localization
-functions rather than fixed machine metadata. The image editor and photo cropper
-receive fixed labels as ordinary props; the editor still selects its progress and
-error feedback in its states. Update states select their primary action and
-feedback; the fixed Later label is a separate presentation prop.
+The owner's December 14 clarification supersedes both the broad conversion at
+`d05ce45b` and the extra presentation composition at `21bf33f1`. Removing fixed
+labels from machines did not justify routing them all through separate helpers.
+The blanket Svelte catalog-import audit and its rejection tests are removed;
+shared guidance and normal type, native and browser tests remain in CI.
 
-Clipper uses the same boundary. Its runtime view composition adds account,
-library, reader, annotation and publication controls to the selected workflow
-views. Row text remains bounded to the rendered library page. Reader progress
-formatting is an ordinary localization function. SvelteKit load functions prepare
-static shell/error headings before either worker exists. Scope withdrawal still
-clears user-owned names and feature data.
+Finance's common control-label schema, lookup guard, view composer and copy-prop
+chains are removed. Feature controls, image/cropper labels, navigation and page
+headings call their own catalog at rendering sites. Existing machine-selected
+form feedback, account/archive outcomes, setup panels, startup results and update
+actions retain their owners. Classification's worker report retains authorized
+row data and current row actions rather than a static catalog. Shared profile and
+sharing compositions receive their normal labels at the mounting component.
 
-Recovery's machine selects feedback and Show / Retry; its ordinary presentation
-composer adds fixed description, heading, warning and field labels. DUI's tag-input
-machine retains the existing idle → clearing → announced sequence and selects
-interaction feedback. Its ordinary view binding adds fixed controls and removal
-labels. Newer interactions cancel pending announcements; unmount stops UI work.
-Both apps bind their private catalogs at their native UI integration boundaries.
-No extra workflow, translation controller or SDK/session owner is introduced.
+Clipper's library, reader, annotation, account and extension controls use the same
+boundary. Fixed library/account view wrappers, shell label context and static load
+results are removed. The worker still selects changing article actions and workflow
+feedback. Scope withdrawal continues to clear feature data and user-owned names.
 
-Scoped forms retain their states, readiness, validation, submission and drain
-ownership. The worker form schema strips internal feedback descriptors and
-recovery capabilities. Existing selected feedback remains translated before
-rendering. Catalog wording, dependencies, values, persistence and authorization
-policies are unchanged.
+Recovery's machine returns selected feedback and Show / Retry; its reusable view
+owns static labels with optional consumer overrides. The extra
+`recovery/presentation` export/composer and its Vite prebundle entry are removed.
+DUI's tag-input machine retains idle → clearing → announced and cancellation of
+superseded announcements. Its ordinary static label props are separate from the
+machine; no custom feedback-view wrapper is required. Both apps use this same API.
 
-The common guidance command and CI check Finance, Clipper and Local First Svelte
-sources for direct runtime catalog imports. That audit enforces prepared rendering
-text; it does not require every label to belong to a machine. Type-only text
-contracts and native number/date formatters remain supported. Local guides link
-to the monorepo rule instead of creating app-specific exceptions.
+Retained backup/restore controls still wait for the worker's existing route
+acknowledgment before accepting commands. The strengthened native view-delivery
+barrier tests and strict session/selection/lease guards remain intact.
 
-Qualification for the state-dependent-label correction:
+Local qualification for the static-label simplification:
 
 | Area | Verified coverage |
 | --- | --- |
-| Finance | Source/service-worker and browser-test types; all 1,995 unit/native tests, nine component browser cases and the complete two-session sharing flow. |
-| Clipper | Web/extension types, lint and formatting; all 1,014 unit/native tests, 40 component cases and 77 web browser cases. |
-| Local First | Full source check, strict package, packed-consumer checks including native workers, all 1,499 unit/model cases and 63 Storybook browser cases. |
-| DUI | Source check, package, lint, all 134 unit tests and 21 TagInput/TagManager browser cases including mobile WebKit. |
-| Monorepo | Guidance/link/discovery and prepared-text audit, all 28 tooling tests, changed-file formatting and whitespace checks. |
+| Finance | Source/service-worker and browser-test types; all 1,995 unit/native tests, 272 application/authentication/permission/workspace browser cases, nine component cases and the complete two-session sharing flow. |
+| Clipper | Web/extension types, lint and full formatting; all 1,014 unit/native tests, 40 component cases, 77 web cases from an empty optimizer cache and 12 packaged-extension cases. |
+| Local First | Full source check, strict package and packed consumers including native workers; all 1,499 unit/model tests and 63 Storybook browser cases, including live wording overrides. |
+| DUI | Source check, package, lint and full formatting; all 134 unit/model tests and 21 TagInput/TagManager browser cases including mobile WebKit. |
+| Monorepo | Shared guidance/link discovery in six contexts and all 26 retained tooling tests, including the CI selection and generated-message checks. |
 
-Clipper's existing Vite prebundle list includes the lazy recovery presentation
-entry. A cold optimizer cache reproduced an account-navigation reload when that
-entry was missing; the same no-reload assertion and all 22 account browser cases
-pass with an empty cache after including it. The earlier full 77-case web run
-also passes. No assertion, retry, timeout or worker-count relaxation is involved.
-
-The whole-tree Finance formatter still reports seven unchanged paths: four
-tracked README/research/generated-fixture files also fail formatting at the
-parent commit, and three are generated inlang metadata. All 51 changed Finance
-TypeScript/Svelte files pass their formatter. This correction does not reformat
-those unrelated files. Existing test outcomes, timeouts and worker counts are
-retained; the backup navigation tests additionally assert native disabled/enabled
-controls while real worker-view delivery is paused.
-
-Hosted workspace tests exposed retained backup/restore controls accepting clicks
-before the worker acknowledged a new route. Window now disables those controls
-using the existing pending-navigation fact; the worker still rejects commands
-with stale scope. A controlled native view-delivery barrier reproduces the
-enabled-control failure before the fix, then verifies retry/reload and restore
-cancellation after acknowledgment. Source and browser-test types and both
-affected browser cases pass. Full workspace qualification follows separately.
+Catalogs, lockfile, SDK pins, timeouts, retries and worker counts are unchanged.
+The old static-label assertions follow their new component/public contract; native
+workflow, authorization, offline, focus, announcements and navigation assertions
+remain. Finance's whole-tree formatter has unchanged baseline failures; changed
+files pass without reformatting unrelated README/research/generated metadata.
+Hosted CI is separate from these local results. Earlier results below apply to
+their recorded commits, not these changes.
 
 Historical qualification for the earlier conversion follows; it is not evidence
 for subsequent changes.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import type { Snippet } from 'svelte'
 	import { fromStore } from 'svelte/store'
@@ -13,38 +14,9 @@
 	import TransactionWorkspace from '../transactions/TransactionWorkspace.svelte'
 	import Message from '../shared/Message.svelte'
 	let {
-		copy,
 		children,
 		navigation
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'addTransfer'
-			| 'backToList'
-			| 'closeTransactions'
-			| 'description'
-			| 'destinationAmount'
-			| 'expenseDetails'
-			| 'formsLoadFailed'
-			| 'incomeDetails'
-			| 'morePages'
-			| 'nextPage'
-			| 'openTransactions'
-			| 'previousPage'
-			| 'sourceAmount'
-			| 'statusLoading'
-			| 'statusUnavailableAccount'
-			| 'statusUnavailableTransfer'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-			| 'transferDetails'
-			| 'transfers'
-			| 'transfersDestinationAccount'
-			| 'transfersDestinationDate'
-			| 'transfersSourceAccount'
-			| 'transfersSourceDate'
-		>
 		children: Snippet
 		navigation: Snippet
 	} = $props()
@@ -52,7 +24,7 @@
 	const state = fromStore(client.view)
 	const url = $derived(page.shallow?.url ?? page.url)
 	const view = $derived(state.current.transfers)
-	const heading = $derived(copy.transfers)
+	const heading = $derived(m['nouns.transfer']({ count: 2 }))
 	const requestedPage = $derived(view?.requestedPage ?? 1)
 	const listHref = $derived(
 		withQueryParams('/transfers', { page: requestedPage > 1 ? requestedPage : null })
@@ -76,7 +48,6 @@
 </script>
 
 <TransactionWorkspace
-	{copy}
 	{navigation}
 	index={page.url.pathname === '/transfers'}
 	{heading}
@@ -84,20 +55,29 @@
 >
 	{#if page.params.id}
 		<PageLayout {navigation}>
-			{#snippet pageHeading()}<PageHeader title={copy.transferDetails} />{/snippet}
+			{#snippet pageHeading()}<PageHeader
+					title={m['labels.subject_details']({
+						subject: m['nouns.transfer']({ count: 1 })
+					})}
+				/>{/snippet}
 			{#if view?.selected}
 				<SavedTransferForm
-					{copy}
 					expense={view.selected.expense}
 					income={view.selected.income}
 					accounts={view.accounts}
 				/>
 			{:else if view}
-				<Message message={copy.statusUnavailableTransfer} />
+				<Message
+					message={m['status.unavailable_subject']({
+						subject: m['nouns.transfer']({ count: 1 })
+					})}
+				/>
 			{:else}
 				<StatusMessage
 					variant={state.current.status === 'failed' ? 'error' : 'loading'}
-					text={state.current.status === 'failed' ? copy.formsLoadFailed : copy.statusLoading}
+					text={state.current.status === 'failed'
+						? m['forms.load_failed']()
+						: m['status.loading']()}
 				/>
 			{/if}
 		</PageLayout>
@@ -111,16 +91,18 @@
 				</div>
 			{/snippet}
 			{#if view}
-				<TransferList {copy} {view} {pageHref} {transferHref} {onPage} />
+				<TransferList {view} {pageHref} {transferHref} {onPage} />
 			{:else}
 				<StatusMessage
 					variant={state.current.status === 'failed' ? 'error' : 'loading'}
-					text={state.current.status === 'failed' ? copy.formsLoadFailed : copy.statusLoading}
+					text={state.current.status === 'failed'
+						? m['forms.load_failed']()
+						: m['status.loading']()}
 				/>
 			{/if}
 			<FloatingActionLink
 				href={withQueryParams('/transfers/new', { page: requestedPage > 1 ? requestedPage : null })}
-				label={copy.addTransfer}
+				label={m['actions.add_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
 			/>
 		</PageLayout>
 	{/snippet}

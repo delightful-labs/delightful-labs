@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import { EXPENSES_PATH } from '#lib/domain/transaction-kind.js'
@@ -12,7 +13,6 @@
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import { dateOnlyRange } from '#lib/domain/date-only.js'
 	let {
-		copy,
 		navigation = emptyNavigation,
 		data,
 		filters: value,
@@ -20,35 +20,6 @@
 		onPage,
 		pageHref
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'allCategories'
-			| 'currency'
-			| 'custom'
-			| 'endDate'
-			| 'errorsDateRangeInvalid'
-			| 'expensesByCategory'
-			| 'expensesInPeriod'
-			| 'filterCategory'
-			| 'filterDates'
-			| 'filterTransactions'
-			| 'lastMonth'
-			| 'lastWeek'
-			| 'morePages'
-			| 'navigationOverview'
-			| 'nextPage'
-			| 'noExpensesInPeriod'
-			| 'overviewExpensesChart'
-			| 'previousPage'
-			| 'searchTransactions'
-			| 'startDate'
-			| 'statusLoadingTransactions'
-			| 'statusUnavailableCategory'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-		>
-
 		navigation?: Snippet
 		data: WorkerOverviewView | null
 		filters: TransactionListFilters
@@ -76,7 +47,11 @@
 	const slices = $derived(
 		data?.slices.map((slice) => ({
 			...slice,
-			label: slice.name ?? copy.statusUnavailableCategory,
+			label:
+				slice.name ??
+				m['status.unavailable_subject']({
+					subject: m['nouns.category']({ count: 1 })
+				}),
 			color: categoryColor(slice.key)
 		})) ?? []
 	)
@@ -96,11 +71,13 @@
 <PageLayout {navigation}>
 	{#snippet pageHeading()}
 		<div class="overview-header">
-			<Heading level="h1">{copy.navigationOverview}</Heading>
-			<FilterPopovers {copy}>
+			<Heading level="h1">{m['navigation.overview']()}</Heading>
+			<FilterPopovers>
 				{#snippet search()}
 					<InputText
-						label={copy.searchTransactions}
+						label={m['actions.search_subject']({
+							subject: m['nouns.transaction']({ count: 2 })
+						})}
 						type="search"
 						value={value.query}
 						oninput={(event) => onfilterschange({ query: event.currentTarget.value })}
@@ -108,7 +85,6 @@
 				{/snippet}
 				{#snippet filters()}
 					<DateRangeFilter
-						{copy}
 						start={value.start}
 						end={value.end}
 						onchange={(change) => onfilterschange({ ...change, categoryId: '' })}
@@ -116,7 +92,7 @@
 					/>
 
 					{#if currencies.length > 1}<label
-							>{copy.currency}
+							>{m['labels.currency']()}
 							<select
 								value={value.currency}
 								onchange={(event) =>
@@ -126,11 +102,13 @@
 							></label
 						>{/if}
 					<Select
-						label={copy.filterCategory}
+						label={m['actions.filter_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 						value={value.categoryId}
 						onchange={(event) => onfilterschange({ categoryId: event.currentTarget.value })}
 					>
-						<option value="">{copy.allCategories}</option>
+						<option value=""
+							>{m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}</option
+						>
 						{#each [...categoryNames] as [key, name] (key)}<option value={key}>{name}</option
 							>{/each}
 					</Select>
@@ -140,16 +118,30 @@
 	{/snippet}
 
 	<section class="expense-overview" aria-labelledby={`${id}-title`}>
-		<Heading level="h2" id={`${id}-title`}>{copy.expensesByCategory}</Heading>
-		{#if !data}<StatusMessage variant="loading" text={copy.statusLoadingTransactions} />
-		{:else if !validRange}<p role="status">{copy.errorsDateRangeInvalid}</p>
-		{:else if !data.hasExpenses}<Text>{copy.noExpensesInPeriod}</Text>
+		<Heading level="h2" id={`${id}-title`}
+			>{m['labels.subjects_by_subject']({
+				subjects: m['nouns.expense']({ count: 2 }),
+				subject: m['nouns.category']({ count: 1 })
+			})}</Heading
+		>
+		{#if !data}<StatusMessage
+				variant="loading"
+				text={m['status.loading_subject']({
+					subject: m['nouns.transaction']({ count: 2 })
+				})}
+			/>
+		{:else if !validRange}<p role="status">{m['errors.date_range_invalid']()}</p>
+		{:else if !data.hasExpenses}<Text
+				>{m['labels.no_subjects_in_period']({
+					subjects: m['nouns.expense']({ count: 0 })
+				})}</Text
+			>
 		{:else}
 			<div class="results">
 				<div>
 					<Text>{data?.totalLabel}</Text>
 					{#if total > 0n}
-						<div class="chart" aria-label={copy.overviewExpensesChart}>
+						<div class="chart" aria-label={m['overview_expenses.chart']()}>
 							{#key JSON.stringify(categoryIds)}
 								<ExpensePieChart
 									data={categoryIds.map((key) => ({
@@ -167,7 +159,7 @@
 						items={slices}
 						selectedKey={activeCategory}
 						{currency}
-						allLabel={copy.allCategories}
+						allLabel={m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}
 						onselect={select}
 						onclear={() => onfilterschange({ categoryId: '' })}
 					/>
@@ -176,12 +168,13 @@
 					<Heading level="h3" id={`${id}-transactions`}
 						>{activeCategory
 							? slices.find((slice) => slice.key === activeCategory)?.label
-							: copy.expensesInPeriod}</Heading
+							: m['labels.subjects_in_period']({
+									subjects: m['nouns.expense']({ count: 2 })
+								})}</Heading
 					>
 					<TransactionListView
 						rowLabels={data?.rowLabels ?? {}}
 						pages={data?.pages ?? []}
-						{copy}
 						{groups}
 						page={data.page}
 						pageCount={data.pageCount}

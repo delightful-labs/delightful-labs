@@ -1,4 +1,3 @@
-import { bankHistoryText } from '../../localization/bank.js'
 import { m } from '../../paraglide/messages.js'
 import { required } from './identity.js'
 import type { BankHistoryRecord, LastSync, Connection } from './types.js'
@@ -241,7 +240,6 @@ export function selectBankLogPresentation(input: {
 	accounts: readonly SyncAccountResult[]
 }): BankLogPresentation {
 	return {
-		labels: bankHistoryText(),
 		connections: input.connections.map((row) => ({
 			...row,
 			status: connectionMessages[row.status]

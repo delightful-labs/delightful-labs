@@ -1,67 +1,5 @@
 <script lang="ts">
-	let {
-		copy
-	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'addAnotherTransaction'
-			| 'addCategory'
-			| 'addImages'
-			| 'amount'
-			| 'appName'
-			| 'bankSystemAccountName'
-			| 'cancel'
-			| 'cash'
-			| 'category'
-			| 'check'
-			| 'checkDate'
-			| 'checkNumber'
-			| 'close'
-			| 'date'
-			| 'description'
-			| 'editImage'
-			| 'enterAmount'
-			| 'enterCheckDate'
-			| 'enterCheckNumber'
-			| 'enterPaymentMethod'
-			| 'formsEnterDate'
-			| 'formsLoadFailed'
-			| 'formsSelectAccount'
-			| 'formsSelectCategory'
-			| 'formsValidationError'
-			| 'imageDetails'
-			| 'imageEditor'
-			| 'imagesAvatarAlt'
-			| 'imagesEditFailed'
-			| 'imagesFormats'
-			| 'imagesMaxCount'
-			| 'imagesMaxFileSize'
-			| 'imagesRemoveFailed'
-			| 'memo'
-			| 'paymentMethod'
-			| 'removeImage'
-			| 'retry'
-			| 'saveTransaction'
-			| 'selectAccount'
-			| 'selectCategory'
-			| 'selectImages'
-			| 'statusLoading'
-			| 'statusUnavailableAccount'
-			| 'statusUnavailableCategory'
-			| 'transactionDetails'
-			| 'transactionsCreatedAt'
-			| 'transactionsCreatedBy'
-			| 'transactionsMetadata'
-			| 'transactionsPaymentElectronic'
-			| 'transactionsPaymentTransfer'
-			| 'transactionsUnavailable'
-			| 'transactionsUpdatedAt'
-			| 'transactionsUpdatedBy'
-			| 'transfersConvertToTransfer'
-			| 'unspecified'
-		>
-	} = $props()
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '../navigation/page-navigation.js'
@@ -85,7 +23,6 @@
 	const entry = $derived(liveView.current.transactionEdit)
 	const transfer = $derived(liveView.current.transferEdit)
 	const details = $derived(liveView.current.transactionDetails)
-	const categoryLabels = $derived(liveView.current.classification?.forms.labels.category.form)
 	const category = $derived(liveView.current.classification?.forms.createCategory)
 	const createdCategory = $derived(
 		category?.content.kind === 'success' ? category.content.value : undefined
@@ -136,9 +73,19 @@
 	}
 </script>
 
-<svelte:head><title>{copy.transactionDetails} · {copy.appName}</title></svelte:head>
+<svelte:head
+	><title
+		>{m['labels.subject_details']({
+			subject: m['nouns.transaction']({ count: 1 })
+		})} · {m['app.name']()}</title
+	></svelte:head
+>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={copy.transactionDetails} />{/snippet}
+	{#snippet pageHeading()}<PageHeader
+			title={m['labels.subject_details']({
+				subject: m['nouns.transaction']({ count: 1 })
+			})}
+		/>{/snippet}
 	{#if entry}
 		{#key scope}
 			<FormFeedback
@@ -148,7 +95,6 @@
 			/>
 			{#if entry.initialTransaction}
 				<TransactionForm
-					{copy}
 					mode="edit"
 					kind={entry.kind}
 					paymentEntry={transactionPages[entry.kind].paymentEntry}
@@ -171,7 +117,6 @@
 					onaddcategory={() => categoryModal?.open()}
 					canAddCategory={category?.canOpen ?? false}
 					{createdCategory}
-					transferLabels={transfer?.labels}
 					transferSuggestions={transfer?.suggestions ?? []}
 					transferEditorState={transfer?.state ?? 'unselected'}
 					transferConflict={transfer?.conflict ?? false}
@@ -194,7 +139,6 @@
 				>
 					{#snippet savedImages()}
 						<TransactionAttachments
-							{copy}
 							{images}
 							canEdit={entry.form.fieldsEditable}
 							removingIds={details?.editor?.disabledIds ?? details?.removingIds ?? []}
@@ -205,16 +149,15 @@
 						/>
 						{#if details?.editor?.problem}<StatusMessage
 								variant="error"
-								text={copy.imagesEditFailed}
+								text={m['images.edit_failed']()}
 							/>{/if}
 					{/snippet}
 				</TransactionForm>
 			{:else if liveView.current.status === 'ready'}
-				<p>{copy.transactionsUnavailable}</p>
+				<p>{m['transactions.unavailable']()}</p>
 			{/if}
 			{#if details?.transaction}
 				<TransactionDetails
-					{copy}
 					transaction={details.transaction}
 					creatorProfile={details.creatorProfile}
 					editorProfile={details.editorProfile}
@@ -223,7 +166,6 @@
 				</TransactionDetails>
 			{/if}
 			<InternalTransferDeleteActions
-				labels={transfer?.labels}
 				transactionId={entry.transactionId}
 				available={transfer?.deleteAvailable ?? false}
 				pending={transfer?.deletePending ?? false}
@@ -237,9 +179,8 @@
 				/>
 			{/if}
 		{/key}
-		{#if category && categoryLabels}
+		{#if category}
 			<CategoryForm
-				labels={categoryLabels}
 				bind:this={categoryModal}
 				{scope}
 				fixedKind={entry.kind}
@@ -266,7 +207,7 @@
 	{:else}
 		<StatusMessage
 			variant={liveView.current.status === 'failed' ? 'error' : 'loading'}
-			text={liveView.current.status === 'failed' ? copy.formsLoadFailed : copy.statusLoading}
+			text={liveView.current.status === 'failed' ? m['forms.load_failed']() : m['status.loading']()}
 		/>
 	{/if}
 </PageLayout>

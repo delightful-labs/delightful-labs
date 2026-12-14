@@ -1,4 +1,3 @@
-import { prepareLibraryView } from '../localization/library.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import LibraryHost from './fixtures/LibraryHost.svelte'
@@ -55,26 +54,13 @@ function article(title: string): LibraryArticle {
 	}
 }
 
-function rowLabels(): NonNullable<ReturnType<typeof prepareLibraryView>['articleLabels'][string]> {
-	return {
-		progress: '0% read',
-		manage: 'Article actions',
-		retry: 'Retry',
-		status: 'Status',
-		statuses: [
-			{ value: 'inbox', label: 'Inbox' },
-			{ value: 'later', label: 'Read later' },
-			{ value: 'archive', label: 'Archive' }
-		],
-		favorite: 'Favorites',
-		trash: 'Move to Trash',
-		tags: 'tags'
-	}
+function rowLabels(): NonNullable<ReturnType<typeof selectLibraryView>['articleLabels'][string]> {
+	return { favorite: 'Favorite', trash: 'Move to Trash' }
 }
 
 function fixture(title = 'First article') {
 	const first = article(title)
-	const initialView = prepareLibraryView(selectLibraryView(undefined))
+	const initialView = selectLibraryView(undefined)
 	let current: LibraryRender = {
 		bookReader: selectBookReaderView(undefined),
 		bookRevision: '',

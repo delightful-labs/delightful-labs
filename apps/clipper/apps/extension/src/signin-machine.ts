@@ -7,7 +7,7 @@ import {
 	selectApplicationView,
 	selectLibraryActor
 } from '@delightful-clipper/web/workflow/application'
-import { action, t } from '@delightful-clipper/web/localization'
+import { t } from '@delightful-clipper/web/localization'
 export type ConnectionObservation =
 	| { kind: 'restoring' | 'waiting' | 'signed-out' }
 	| { kind: 'ready'; accountId: string }
@@ -25,13 +25,6 @@ export function connectionObservation(snapshot: ApplicationSnapshot): Connection
 	if (accountId) return { kind: 'ready', accountId }
 	if (snapshot.context.observation.status === 'signed-out') return { kind: 'signed-out' }
 	return { kind: 'waiting' }
-}
-type SignInLabels = {
-	title: string
-	restore: string
-	phrase: string
-	retry: string
-	openLibrary: string
 }
 type Context = {
 	observation: ConnectionObservation
@@ -53,7 +46,6 @@ export function createSignInMachine(cap: {
 	const model = setup({
 		schemas: {
 			context: types<Context>(),
-			meta: types<{ labels?: SignInLabels }>(),
 			events: {
 				OBSERVED: types<EventPayload<Event, 'OBSERVED'>>(),
 				RESTORE: types<EventPayload<Event, 'RESTORE'>>(),
@@ -90,15 +82,6 @@ export function createSignInMachine(cap: {
 
 	return model.createMachine({
 		id: 'extension-sign-in',
-		meta: {
-			labels: {
-				title: t('app.title'),
-				restore: action('restore', 'account'),
-				phrase: t('account.recovery.phrase_label'),
-				retry: t('actions.retry'),
-				openLibrary: action('open', 'library')
-			}
-		},
 		initial: 'idle',
 		context: {
 			observation: { kind: 'waiting' },
@@ -221,12 +204,10 @@ export function signInView(
 	confirmation: {
 		context: Context
 		hasTag: (tag: 'confirming') => boolean
-		getMeta: () => Record<string, { labels?: SignInLabels } | undefined>
 	}
 ) {
 	const view = selectApplicationView(account, true)
 	return {
-		labels: Object.values(confirmation.getMeta()).find((meta) => meta?.labels)?.labels,
 		message:
 			confirmation.context.message ??
 			view.feedbackMessage ??

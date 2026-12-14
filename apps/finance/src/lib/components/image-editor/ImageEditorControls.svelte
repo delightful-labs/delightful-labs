@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Checkbox, InputRange, Popover, Select } from 'delightful-ui'
 	import { getLocale } from '#lib/paraglide/runtime.js'
 	import type {
@@ -8,11 +9,11 @@
 
 	let {
 		view,
-		labels,
+
 		oncommand
 	}: {
 		view: ImageEditorPresentation
-		labels: import('#lib/localization/images.js').EditorLabels
+
 		oncommand: (event: ImageEditorEvent) => void
 	} = $props()
 	const contrastId = $props.id()
@@ -21,7 +22,7 @@
 
 <div class="controls">
 	<Select
-		label={labels.cropMode}
+		label={m['image_editor.crop_mode']()}
 		value={view.mode}
 		disabled={!view.controls.adjust}
 		onchange={(event) => {
@@ -30,12 +31,12 @@
 				oncommand({ type: 'SET_MODE', mode })
 		}}
 	>
-		<option value="rectangle">{labels.rectangle}</option>
-		<option value="perspective">{labels.perspective}</option>
-		<option value="square">{labels.square}</option>
+		<option value="rectangle">{m['image_editor.rectangle']()}</option>
+		<option value="perspective">{m['image_editor.perspective']()}</option>
+		<option value="square">{m['image_editor.square']()}</option>
 	</Select>
 	<Checkbox
-		label={labels.blackWhite}
+		label={m['image_editor.black_white']()}
 		disabled={!view.controls.adjust}
 		bind:checked={
 			() => view.adjustments.blackWhite,
@@ -43,11 +44,11 @@
 		}
 	/>
 	<Button type="button" popovertarget={contrastId} disabled={!view.controls.adjust}
-		>{labels.contrast}</Button
+		>{m['image_editor.contrast']()}</Button
 	>
-	<Popover id={contrastId} aria-label={labels.contrast}>
+	<Popover id={contrastId} aria-label={m['image_editor.contrast']()}>
 		<InputRange
-			label={labels.contrast}
+			label={m['image_editor.contrast']()}
 			id={`${contrastId}-input`}
 			min={0}
 			max={200}
@@ -69,11 +70,11 @@
 			disabled={!view.controls.reset}
 			onclick={() => oncommand({ type: 'RESET' })}
 		>
-			{labels.reset}
+			{m['image_editor.reset']()}
 		</Button>
 		{#if view.controls.edit}
 			<Button type="button" onclick={() => oncommand({ type: 'EDIT' })}>
-				{labels.edit}
+				{m['image_editor.edit']()}
 			</Button>
 		{:else}
 			<Button
@@ -81,19 +82,19 @@
 				disabled={!view.controls.preview}
 				onclick={() => oncommand({ type: 'PREVIEW' })}
 			>
-				{labels.preview}
+				{m['image_editor.preview']()}
 			</Button>
 		{/if}
 		<Button
 			type="button"
 			disabled={!view.controls.cancel}
-			onclick={() => oncommand({ type: 'CANCEL' })}>{labels.cancel}</Button
+			onclick={() => oncommand({ type: 'CANCEL' })}>{m['image_editor.cancel']()}</Button
 		>
 		<Button
 			type="button"
 			variant="primary"
 			disabled={!view.controls.apply}
-			onclick={() => oncommand({ type: 'APPLY' })}>{labels.applyChanges}</Button
+			onclick={() => oncommand({ type: 'APPLY' })}>{m['image_editor.apply_changes']()}</Button
 		>
 	</div>
 </div>

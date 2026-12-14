@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import Icon from '../navigation/AppIcon.svelte'
 	import {
 		Button,
@@ -51,7 +52,7 @@
 	const busy = $derived(view.activity.kind === 'working')
 	const setupStep = $derived(view.mode.kind === 'setup' ? view.mode.step : 0)
 	const setupPanel = $derived(view.mode.kind === 'setup' ? view.mode.panel : null)
-	const labels = $derived(view.labels)
+
 	const setupActions = $derived({
 		encrypt: onTestEncryption,
 		verify: onVerifyDecryption,
@@ -61,154 +62,175 @@
 	let token = $state('')
 	const statusText = $derived(status?.text ?? '')
 	const outcomeText = $derived(outcome?.text ?? '')
-	const setupSteps = $derived(view.steps)
+	const setupSteps = $derived([
+		{ id: 'token', label: m['bank.step_token']() },
+		{
+			id: 'create',
+			label: m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) })
+		},
+		{ id: 'encrypt', label: m['bank.step_encrypt']() },
+		{ id: 'verify', label: m['bank.step_verify']() },
+		{ id: 'connect', label: m['bank.step_connect']() }
+	])
 </script>
 
 {#snippet connectionSetup()}
-	{#if labels}
-		{#if browserOffline}
-			<div class="offline-message" role="status">
-				<Icon icon={WifiNoIcon} style="width: 6rem; height: 6rem;" />
-				<p>{labels.setupOffline}</p>
-			</div>
-		{:else}
-			<div class="setup-flow">
-				<Stepper
-					steps={[...setupSteps]}
-					currentStep={setupSteps[setupStep]?.id ?? 'connect'}
-					label={labels.setupProgress}
-					completedLabel={labels.stepCompleted}
-					upcomingLabel={labels.stepUpcoming}
-				/>
-				<p>{labels.passkeyHelp}</p>
-				{#if setupPanel}
-					<section aria-live="polite" aria-atomic="true">
-						<h2>{setupPanel.title}</h2>
-						<p>{setupPanel.body}</p>
-						{#if setupPanel.busy}<LoadingSpinner role="presentation" aria-hidden="true" />{/if}
-						{#if setupPanel.action}<Button
-								type="button"
-								onclick={setupActions[setupPanel.action.kind]}>{setupPanel.action.label}</Button
-							>{/if}
-					</section>
-					<Button type="button" onclick={onCancel}>{labels.cancel}</Button>
-				{:else}
-					<form
-						onsubmit={(event) => {
-							event.preventDefault()
-							const value = token
-							token = ''
-							onConnect(value)
-						}}
+	{#if browserOffline}
+		<div class="offline-message" role="status">
+			<Icon icon={WifiNoIcon} style="width: 6rem; height: 6rem;" />
+			<p>{m['bank.setup_offline']()}</p>
+		</div>
+	{:else}
+		<div class="setup-flow">
+			<Stepper
+				steps={[...setupSteps]}
+				currentStep={setupSteps[setupStep]?.id ?? 'connect'}
+				label={m['bank.setup_progress']()}
+				completedLabel={m['bank.step_completed']()}
+				upcomingLabel={m['bank.step_upcoming']()}
+			/>
+			<p>{m['bank.passkey_help']()}</p>
+			{#if setupPanel}
+				<section aria-live="polite" aria-atomic="true">
+					<h2>{setupPanel.title}</h2>
+					<p>{setupPanel.body}</p>
+					{#if setupPanel.busy}<LoadingSpinner role="presentation" aria-hidden="true" />{/if}
+					{#if setupPanel.action}<Button
+							type="button"
+							onclick={setupActions[setupPanel.action.kind]}>{setupPanel.action.label}</Button
+						>{/if}
+				</section>
+				<Button type="button" onclick={onCancel}>{m['actions.cancel']()}</Button>
+			{:else}
+				<form
+					onsubmit={(event) => {
+						event.preventDefault()
+						const value = token
+						token = ''
+						onConnect(value)
+					}}
+				>
+					<div class="token-field">
+						<InputText
+							label={m['bank.token']()}
+							id="simplefin-token"
+							autocomplete="off"
+							bind:value={token}
+							disabled={busy}
+						/>
+					</div>
+					<Button type="submit" disabled={busy || !token.trim()}
+						>{m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) })}</Button
 					>
-						<div class="token-field">
-							<InputText
-								label={labels.token}
-								id="simplefin-token"
-								autocomplete="off"
-								bind:value={token}
-								disabled={busy}
-							/>
-						</div>
-						<Button type="submit" disabled={busy || !token.trim()}>{labels.createPasskey}</Button>
-					</form>
-				{/if}
-			</div>
-		{/if}
+				</form>
+			{/if}
+		</div>
 	{/if}
 {/snippet}
 
-{#if labels}
-	<div class="bank-flow">
-		<p>{labels.manualOnly}</p>
-		{#if status}
-			<p role="status" aria-live="polite">{statusText}</p>
+<div class="bank-flow">
+	<p>{m['bank.manual_only']()}</p>
+	{#if status}
+		<p role="status" aria-live="polite">{statusText}</p>
+	{/if}
+	{#if outcomeText}<p>{outcomeText}</p>{/if}
+	{#if view.logging?.kind === 'notStarted' || view.logging?.kind === 'resultUnrecorded'}
+		<StatusMessage variant="error" text={m['bank.log_result_failed']()} />
+	{/if}
+	{#if view.activity.kind === 'working' && view.activity.indicator === 'provider'}<LoadingSpinner
+			role="presentation"
+			aria-hidden="true"
+		/>{/if}
+	{#if view.mode.kind === 'restricted'}
+		<p>{m['bank.restricted']()}</p>
+	{:else}
+		{#if view.mode.kind === 'setup'}
+			{@render connectionSetup()}
 		{/if}
-		{#if outcomeText}<p>{outcomeText}</p>{/if}
-		{#if view.logging?.kind === 'notStarted' || view.logging?.kind === 'resultUnrecorded'}
-			<StatusMessage variant="error" text={labels.logResultFailed} />
-		{/if}
-		{#if view.activity.kind === 'working' && view.activity.indicator === 'provider'}<LoadingSpinner
-				role="presentation"
-				aria-hidden="true"
-			/>{/if}
-		{#if view.mode.kind === 'restricted'}
-			<p>{labels.restricted}</p>
-		{:else}
-			{#if view.mode.kind === 'setup'}
-				{@render connectionSetup()}
-			{/if}
-			{#if view.mode.kind === 'connected'}
-				<Button type="button" onclick={onDiscover} disabled={busy} aria-busy={busy}>
-					<ButtonContent icon={SearchIcon} text={labels.discoverAccounts} loading={busy} />
-				</Button>
+		{#if view.mode.kind === 'connected'}
+			<Button type="button" onclick={onDiscover} disabled={busy} aria-busy={busy}>
+				<ButtonContent
+					icon={SearchIcon}
+					text={m['actions.discover_subject']({
+						subject: m['nouns.account']({ count: 2 })
+					})}
+					loading={busy}
+				/>
+			</Button>
 
-				{#if busy}<Button type="button" onclick={onCancel}>{labels.cancel}</Button>{/if}
-				{#if providerAccounts.some((provider) => provider.mapping.kind === 'unmapped')}
-					<Button type="button" onclick={onReconnect} disabled={busy}>
-						{labels.reconnectAccounts}
-					</Button>
-				{/if}
-				<ul>
-					{#each providerAccounts as provider (provider.id)}
-						<li>
-							<p>{provider.name}</p>
-							{#if provider.mapping.kind === 'linked'}
-								<p>{provider.linkedLabel}</p>
-							{:else if provider.mapping.kind === 'broken'}
-								<p>{labels.mappingFailed}</p>
-							{:else}
-								<Button type="button" disabled={busy} onclick={() => onCreateAccount(provider.id)}
-									>{provider.addAccountLabel}</Button
-								>
-							{/if}
-							{#if provider.showExisting}
-								<Select
-									label={labels.linkAccount}
-									value={provider.selectedAccountId}
-									disabled={busy}
-									onchange={(event) => {
-										if (event.currentTarget.value) onMap(provider.id, event.currentTarget.value)
-									}}
-								>
-									<option value="" disabled>{labels.selectAccount}</option>
-									{#each provider.availableAccounts as account (account.id)}<option
-											value={account.id}>{account.name}</option
-										>{/each}
-								</Select>
-							{/if}
-						</li>
-					{/each}
-				</ul>
+			{#if busy}<Button type="button" onclick={onCancel}>{m['actions.cancel']()}</Button>{/if}
+			{#if providerAccounts.some((provider) => provider.mapping.kind === 'unmapped')}
+				<Button type="button" onclick={onReconnect} disabled={busy}>
+					{m['bank.reconnect_existing_accounts']()}
+				</Button>
 			{/if}
-			{#if view.mode.kind === 'connected'}
-				<div class="connection-actions">
-					<Button
-						type="button"
-						onclick={onSync}
-						disabled={browserOffline || busy || syncDisabled}
-						aria-busy={busy}
-						aria-describedby={browserOffline ? 'bank-sync-offline' : undefined}
-					>
-						<ButtonContent icon={RefreshIcon} text={labels.sync} loading={busy} />
-					</Button>
-					<Button type="button" onclick={onDisconnect} disabled={busy}>{labels.disconnect}</Button>
-				</div>
-				{#if browserOffline}
-					<p id="bank-sync-offline">{labels.syncOffline}</p>
-				{/if}
-				{#if view.mode.recovery === 'available'}
-					<Details summary={labels.lostPasskey}>
-						<div class="setup-flow">
-							<p>{labels.recovery}</p>
-							{@render connectionSetup()}
-						</div>
-					</Details>
-				{/if}
+			<ul>
+				{#each providerAccounts as provider (provider.id)}
+					<li>
+						<p>{provider.name}</p>
+						{#if provider.mapping.kind === 'linked'}
+							<p>{provider.linkedLabel}</p>
+						{:else if provider.mapping.kind === 'broken'}
+							<p>{m['bank.mapping_failure']()}</p>
+						{:else}
+							<Button type="button" disabled={busy} onclick={() => onCreateAccount(provider.id)}
+								>{provider.addAccountLabel}</Button
+							>
+						{/if}
+						{#if provider.showExisting}
+							<Select
+								label={m['actions.link_existing_subject']({
+									subject: m['nouns.account']({ count: 1 })
+								})}
+								value={provider.selectedAccountId}
+								disabled={busy}
+								onchange={(event) => {
+									if (event.currentTarget.value) onMap(provider.id, event.currentTarget.value)
+								}}
+							>
+								<option value="" disabled
+									>{m['actions.select_existing_subject']({
+										subject: m['nouns.account']({ count: 1 })
+									})}</option
+								>
+								{#each provider.availableAccounts as account (account.id)}<option value={account.id}
+										>{account.name}</option
+									>{/each}
+							</Select>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if view.mode.kind === 'connected'}
+			<div class="connection-actions">
+				<Button
+					type="button"
+					onclick={onSync}
+					disabled={browserOffline || busy || syncDisabled}
+					aria-busy={busy}
+					aria-describedby={browserOffline ? 'bank-sync-offline' : undefined}
+				>
+					<ButtonContent icon={RefreshIcon} text={m['bank.sync']()} loading={busy} />
+				</Button>
+				<Button type="button" onclick={onDisconnect} disabled={busy}
+					>{m['actions.disconnect_subject']({ subject: m['bank.title']() })}</Button
+				>
+			</div>
+			{#if browserOffline}
+				<p id="bank-sync-offline">{m['bank.sync_offline']()}</p>
+			{/if}
+			{#if view.mode.recovery === 'available'}
+				<Details summary={m['bank.lost_passkey']()}>
+					<div class="setup-flow">
+						<p>{m['bank.recovery']()}</p>
+						{@render connectionSetup()}
+					</div>
+				</Details>
 			{/if}
 		{/if}
-	</div>
-{/if}
+	{/if}
+</div>
 
 <style>
 	.offline-message {

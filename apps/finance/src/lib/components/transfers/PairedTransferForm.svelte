@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, FieldFeedback, InputCurrency, InputDate, Select } from 'delightful-ui'
 	import { untrack } from 'svelte'
 	import type { Account } from '#lib/queries.js'
@@ -9,27 +10,12 @@
 	import FormContent from '../forms/FormContent.svelte'
 
 	let {
-		copy,
 		accounts,
 		view,
 		onsubmit,
 		onreset,
 		oninput
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'addAnotherTransfer'
-			| 'amount'
-			| 'date'
-			| 'destinationAmount'
-			| 'enterAmount'
-			| 'saveTransfer'
-			| 'selectAccount'
-			| 'sourceAmount'
-			| 'transfersDestinationAccount'
-			| 'transfersSourceAccount'
-		>
-
 		accounts: readonly Pick<Account, 'id' | 'name' | 'currency'>[]
 		view: InternalTransferEntryView
 		onsubmit: (event: SubmitEvent) => void
@@ -67,25 +53,33 @@
 	{#snippet fields(form)}
 		{#if form.content.kind !== 'success'}
 			<Select
-				label={copy.transfersSourceAccount}
+				label={m['transfers.source_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
 				id="transfer-expense-account"
 				name="expenseAccountId"
 				required
 				bind:value={expenseAccountId}
 			>
-				<option value="" disabled>{copy.selectAccount}</option>
+				<option value="" disabled
+					>{m['actions.select_subject']({ subject: m['nouns.account']({ count: 1 }) })}</option
+				>
 				{#each accounts as account (account.id)}
 					<option value={account.id}>{account.name} · {account.currency}</option>
 				{/each}
 			</Select>
 			<Select
-				label={copy.transfersDestinationAccount}
+				label={m['transfers.destination_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
 				id="transfer-income-account"
 				name="incomeAccountId"
 				required
 				bind:value={incomeAccountId}
 			>
-				<option value="" disabled>{copy.selectAccount}</option>
+				<option value="" disabled
+					>{m['actions.select_subject']({ subject: m['nouns.account']({ count: 1 }) })}</option
+				>
 				{#each accounts as account (account.id)}
 					<option value={account.id}>{account.name} · {account.currency}</option>
 				{/each}
@@ -95,7 +89,7 @@
 				<input type="hidden" name="expenseCurrency" value={expenseAccount?.currency ?? 'USD'} />
 				<input type="hidden" name="incomeCurrency" value={incomeAccount?.currency ?? 'USD'} />
 				<InputCurrency
-					label={copy.sourceAmount}
+					label={m['transfers.source_subject']({ subject: m['labels.amount']() })}
 					currencyLabel={expenseAccount?.currency ?? 'USD'}
 					id="transfer-expense-amount"
 					name="expenseAmount"
@@ -108,10 +102,12 @@
 				/>
 				<FieldFeedback
 					id="transfer-expense-amount-feedback"
-					errorMessage={fieldInvalid('expenseAmount') ? copy.enterAmount : ''}
+					errorMessage={fieldInvalid('expenseAmount')
+						? m['forms.enter_subject']({ subject: m['labels.amount']() })
+						: ''}
 				/>
 				<InputCurrency
-					label={copy.destinationAmount}
+					label={m['transfers.destination_subject']({ subject: m['labels.amount']() })}
 					currencyLabel={incomeAccount?.currency ?? 'USD'}
 					id="transfer-income-amount"
 					name="incomeAmount"
@@ -124,12 +120,14 @@
 				/>
 				<FieldFeedback
 					id="transfer-income-amount-feedback"
-					errorMessage={fieldInvalid('incomeAmount') ? copy.enterAmount : ''}
+					errorMessage={fieldInvalid('incomeAmount')
+						? m['forms.enter_subject']({ subject: m['labels.amount']() })
+						: ''}
 				/>
 			{:else}
 				<input type="hidden" name="currency" value={expenseAccount?.currency ?? 'USD'} />
 				<InputCurrency
-					label={copy.amount}
+					label={m['labels.amount']()}
 					currencyLabel={expenseAccount?.currency ?? 'USD'}
 					id="transfer-amount"
 					name="amount"
@@ -142,11 +140,13 @@
 				/>
 				<FieldFeedback
 					id="transfer-amount-feedback"
-					errorMessage={fieldInvalid('amount') ? copy.enterAmount : ''}
+					errorMessage={fieldInvalid('amount')
+						? m['forms.enter_subject']({ subject: m['labels.amount']() })
+						: ''}
 				/>
 			{/if}
 			<InputDate
-				label={copy.date}
+				label={m['nouns.date']({ count: 1 })}
 				id="transfer-booked-on"
 				name="bookedOn"
 				defaultValue={todayDateOnly()}
@@ -157,10 +157,14 @@
 	{/snippet}
 	{#snippet controls(form)}
 		{#if form.content.kind === 'success'}
-			<Button type="reset">{copy.addAnotherTransfer}</Button>
+			<Button type="reset"
+				>{m['actions.add_another_subject']({
+					subject: m['nouns.transfer']({ count: 1 })
+				})}</Button
+			>
 		{:else}
 			<Button type="submit" variant="primary" disabled={!form.canSubmit}>
-				{copy.saveTransfer}
+				{m['actions.save_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
 			</Button>
 		{/if}
 	{/snippet}

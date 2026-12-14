@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action } from '../localization/index.js'
 	import { goto } from '$app/navigation'
 	import { onDestroy, untrack } from 'svelte'
 	import { Button, InputFile, StatusMessage } from 'delightful-ui'
@@ -7,7 +8,7 @@
 	let { actor }: { actor: LibraryClient } = $props()
 	// Library keys this attachment by client. Its gesture binding cannot cross scope.
 	const client = untrack(() => actor)
-	const labels = $derived($client.view.labels.import)
+
 	const view = $derived($client.view.epubImport)
 	let file = $state<File | null>(null)
 	let operationId: string | undefined
@@ -42,7 +43,7 @@
 
 <div class="import-control">
 	<InputFile
-		label={labels.add}
+		label={action('import', 'book')}
 		accept=".epub,application/epub+zip"
 		bind:value={file}
 		disabled={!view?.canImport}
@@ -53,8 +54,8 @@
 		variant={view?.message?.variant ?? 'info'}
 		hidden={!view?.message}
 	/>
-	{#if view?.canCancel}<Button type="button" onclick={cancel}>{labels.cancel}</Button>{/if}
-	{#if view?.href}<a href={view.href}>{labels.open}</a>{/if}
+	{#if view?.canCancel}<Button type="button" onclick={cancel}>{t('actions.cancel')}</Button>{/if}
+	{#if view?.href}<a href={view.href}>{action('open', 'book')}</a>{/if}
 </div>
 
 <style>

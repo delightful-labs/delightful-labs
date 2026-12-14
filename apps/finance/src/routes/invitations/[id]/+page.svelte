@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { untrack } from 'svelte'
 	import { fromStore } from 'svelte/store'
 	import { StatusMessage } from 'delightful-ui'
@@ -13,7 +14,7 @@
 	const canReview = $derived(live.current.canReviewInvitation)
 	const revision = $derived(live.current.selection.revision)
 	const sessionRevision = $derived(live.current.sessionRevision)
-	const labels = $derived(live.current.invitationPage)
+
 	const entryMessage = $derived(live.current.invitationEntryMessage)
 	$effect(() => {
 		if (canReview) {
@@ -26,18 +27,21 @@
 	})
 </script>
 
-<svelte:head><title>{labels?.documentTitle}</title></svelte:head>
-{#if labels}
-	<PageLayout {navigation}>
-		{#snippet pageHeading()}<PageHeader title={labels.heading} />{/snippet}
-		{#if !live.current.sharing?.open}
-			{#if invalidLink}
-				<StatusMessage text={labels.unavailable} />
-			{:else if entryMessage?.action === 'signIn'}
-				<a href="/login">{entryMessage.text}</a>
-			{:else if entryMessage}
-				<StatusMessage text={entryMessage.text} variant={entryMessage.variant} />
-			{/if}
+<svelte:head
+	><title>{`${m['nouns.account']({ count: 1 })} · ${m['app.name']()}`}</title></svelte:head
+>
+
+<PageLayout {navigation}>
+	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 1 })} />{/snippet}
+	{#if !live.current.sharing?.open}
+		{#if invalidLink}
+			<StatusMessage
+				text={m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) })}
+			/>
+		{:else if entryMessage?.action === 'signIn'}
+			<a href="/login">{entryMessage.text}</a>
+		{:else if entryMessage}
+			<StatusMessage text={entryMessage.text} variant={entryMessage.variant} />
 		{/if}
-	</PageLayout>
-{/if}
+	{/if}
+</PageLayout>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { ACCOUNT_KIND } from '#lib/domain/account-kind.js'
 	import { ACCOUNT_CURRENCY, type AccountCurrency } from '#lib/domain/account-currency.js'
 	import type { Snippet } from 'svelte'
@@ -7,7 +8,6 @@
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
-		copy,
 		scope,
 		defaultCurrency,
 		view,
@@ -17,20 +17,6 @@
 		onreset,
 		onRetryReadiness
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'accountName'
-			| 'accountType'
-			| 'accountsTypeBank'
-			| 'accountsTypeCard'
-			| 'addAccount'
-			| 'cash'
-			| 'currenciesTanzanianShilling'
-			| 'currenciesUsDollar'
-			| 'currency'
-			| 'selectAccountType'
-		>
-
 		scope: unknown
 		defaultCurrency: AccountCurrency
 		view: AccountCreationView
@@ -42,37 +28,49 @@
 	} = $props()
 	const formId = $props.id()
 	const currencyOptions = $derived<readonly { code: AccountCurrency; label: string }[]>([
-		{ code: ACCOUNT_CURRENCY.USD, label: copy.currenciesUsDollar },
-		{ code: ACCOUNT_CURRENCY.TZS, label: copy.currenciesTanzanianShilling }
+		{ code: ACCOUNT_CURRENCY.USD, label: m['currencies.us_dollar']() },
+		{ code: ACCOUNT_CURRENCY.TZS, label: m['currencies.tanzanian_shilling']() }
 	])
 </script>
 
 <FormFeedback {view} section="readiness" {onRetryReadiness} />
-<FormModal {scope} {trigger} {view} {onopen} {onsubmit} {onreset} label={copy.addAccount}>
+<FormModal
+	{scope}
+	{trigger}
+	{view}
+	{onopen}
+	{onsubmit}
+	{onreset}
+	label={m['actions.add_subject']({ subject: m['nouns.account']({ count: 1 }) })}
+>
 	{#snippet fields(form)}
 		<InputText
-			label={copy.accountName}
+			label={m['labels.subject_name']({ subject: m['nouns.account']({ count: 1 }) })}
 			id={`${formId}-name`}
 			name="name"
 			required
 			disabled={!form.fieldsEditable}
 		/>
 		<Select
-			label={copy.accountType}
+			label={m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })}
 			id={`${formId}-kind`}
 			name="kind"
 			required
 			disabled={!form.fieldsEditable}
 			defaultValue=""
 		>
-			<option value="" disabled>{copy.selectAccountType}</option>
-			<option value={ACCOUNT_KIND.CASH}>{copy.cash}</option>
-			<option value={ACCOUNT_KIND.BANK}>{copy.accountsTypeBank}</option>
-			<option value={ACCOUNT_KIND.CARD}>{copy.accountsTypeCard}</option>
+			<option value="" disabled
+				>{m['actions.select_subject']({
+					subject: m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })
+				})}</option
+			>
+			<option value={ACCOUNT_KIND.CASH}>{m['labels.cash']()}</option>
+			<option value={ACCOUNT_KIND.BANK}>{m['accounts.type.bank']()}</option>
+			<option value={ACCOUNT_KIND.CARD}>{m['accounts.type.card']()}</option>
 		</Select>
 		{#key defaultCurrency}
 			<Select
-				label={copy.currency}
+				label={m['labels.currency']()}
 				id={`${formId}-currency`}
 				name="currency"
 				required

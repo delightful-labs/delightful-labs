@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import NavigationSpacer from './NavigationSpacer.svelte'
 	import { setPageNavigation } from './page-navigation.js'
 	import AppTopMenu from './AppTopMenu.svelte'
@@ -11,7 +12,6 @@
 	import { isMobile } from '#lib/runtime/viewport.js'
 
 	let {
-		copy,
 		children,
 		accountCreation,
 		pathname,
@@ -33,42 +33,6 @@
 		onDoneAccountOrder,
 		onMoveAccount
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'accountRows'
-			| 'accounts'
-			| 'addAccount'
-			| 'allAccounts'
-			| 'appName'
-			| 'bankTitle'
-			| 'calculatedBalance'
-			| 'categories'
-			| 'closeNavigationLabel'
-			| 'currentWorkspace'
-			| 'editOrder'
-			| 'errorsLoadAccounts'
-			| 'errorsLoadWorkspaces'
-			| 'expenses'
-			| 'filterAccounts'
-			| 'income'
-			| 'manageAccounts'
-			| 'navigationLabel'
-			| 'navigationLogin'
-			| 'navigationOverview'
-			| 'navigationSettings'
-			| 'noAccountsYet'
-			| 'selectWorkspace'
-			| 'statusDone'
-			| 'statusLoadingAccounts'
-			| 'statusLoadingWorkspaces'
-			| 'tags'
-			| 'toggleNavigationLabel'
-			| 'transfers'
-			| 'workspaceEmpty'
-			| 'workspaces'
-		>
-
 		children: Snippet<[Snippet]>
 		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		pathname: string
@@ -120,13 +84,12 @@
 
 <div class="app-shell">
 	<div class="navigation-control">
-		<AppTopMenu {copy} {drawerId} {toggleId} {drawerOpen} onToggle={toggleDrawer} />
+		<AppTopMenu {drawerId} {toggleId} {drawerOpen} onToggle={toggleDrawer} />
 	</div>
 	<div class="workspace" data-drawer-open={drawerOpen}>
-		<AppDrawer {copy} {drawerId} bind:drawerOpen {footer}>
-			<AppDrawerNavigation {copy} {pathname} onNavigate={dismissMobileDrawer}>
+		<AppDrawer {drawerId} bind:drawerOpen {footer}>
+			<AppDrawerNavigation {pathname} onNavigate={dismissMobileDrawer}>
 				<AppDrawerAccounts
-					{copy}
 					{pathname}
 					onNavigate={dismissMobileDrawer}
 					{accountCreation}
@@ -144,7 +107,6 @@
 					{onMoveAccount}
 				/>
 				<AppDrawerSettings
-					{copy}
 					{pathname}
 					onNavigate={dismissMobileDrawer}
 					{organizations}
@@ -161,7 +123,7 @@
 			<button
 				class="drawer-dismiss"
 				type="button"
-				aria-label={copy.closeNavigationLabel}
+				aria-label={m['actions.close_subject']({ subject: m['navigation.label']() })}
 				onclick={() => {
 					drawerOpen = false
 					document.getElementById(toggleId)?.focus()

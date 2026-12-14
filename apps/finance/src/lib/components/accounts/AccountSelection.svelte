@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Checkbox } from 'delightful-ui'
 	import type { Account } from '../../queries.js'
 	import Icon from '../navigation/AppIcon.svelte'
@@ -7,7 +8,6 @@
 	import { formatSignedMoney } from '../../domain/money.js'
 	import { getLocale } from '../../paraglide/runtime.js'
 	let {
-		copy,
 		accounts,
 		accountBalances = null,
 		selectedAccountIds,
@@ -15,16 +15,6 @@
 		onAllAccountsChange,
 		ordering
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'accountRows'
-			| 'allAccounts'
-			| 'calculatedBalance'
-			| 'editOrder'
-			| 'filterAccounts'
-			| 'statusDone'
-		>
-
 		accounts: readonly Pick<Account, 'id' | 'name' | 'currency'>[]
 		accountBalances?: ReadonlyMap<string, bigint> | null
 		selectedAccountIds: readonly string[] | null
@@ -44,7 +34,11 @@
 </script>
 
 <fieldset class="account-filters">
-	<legend>{copy.filterAccounts}</legend>
+	<legend
+		>{m['actions.filter_subject']({
+			subject: m['nouns.account']({ count: 2 })
+		})}</legend
+	>
 	<ul>
 		<li class="account-filter">
 			<Checkbox
@@ -52,7 +46,9 @@
 				value="all"
 				checked={selectedAccountIds === null ||
 					accounts.every((account) => selectedAccountIds?.includes(account.id))}
-				label={copy.allAccounts}
+				label={m['labels.all_subjects']({
+					subjects: m['nouns.account']({ count: 2 })
+				})}
 				onchange={(event) => onAllAccountsChange(event.currentTarget.checked)}
 			/>
 		</li>
@@ -65,7 +61,7 @@
 					label={account.name}
 					onchange={(event) => onAccountChange(account.id, event.currentTarget.checked)}
 				/>
-				<span class="account-balance" title={copy.calculatedBalance}>
+				<span class="account-balance" title={m['labels.calculated_balance']()}>
 					{accountBalances === null
 						? '—'
 						: formatSignedMoney(
@@ -80,7 +76,7 @@
 							type="button"
 							appearance="flat"
 							disabled={!ordering?.canMove(account.id, 'up')}
-							aria-label={copy.accountRows[account.id]?.moveUp}
+							aria-label={m['actions.move_up_name']({ name: account.name })}
 							onclick={() => ordering?.onMove(account.id, 'up')}
 							><Icon icon={ExpensesIcon} style="width: 1rem; height: 1rem;" /></Button
 						>
@@ -88,7 +84,7 @@
 							type="button"
 							appearance="flat"
 							disabled={!ordering?.canMove(account.id, 'down')}
-							aria-label={copy.accountRows[account.id]?.moveDown}
+							aria-label={m['actions.move_down_name']({ name: account.name })}
 							onclick={() => ordering?.onMove(account.id, 'down')}
 							><Icon icon={IncomeIcon} style="width: 1rem; height: 1rem;" /></Button
 						>
@@ -104,7 +100,11 @@
 		appearance="flat"
 		aria-pressed={ordering.editing}
 		onclick={ordering.editing ? ordering.onDone : ordering.onEdit}
-		>{ordering.editing ? copy.statusDone : copy.editOrder}</Button
+		>{ordering.editing
+			? m['status.done']()
+			: m['actions.edit_subject']({
+					subject: m['nouns.order']({ count: 1 })
+				})}</Button
 	>
 {/if}
 

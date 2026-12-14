@@ -72,4 +72,4 @@
 	})
 </script>
 
-<PwaUpdateNotice {laterLabel} {view} onUpdate={() => accept()} onLater={() => later()} />
+<PwaUpdateNotice {view} onUpdate={() => accept()} onLater={() => later()} />

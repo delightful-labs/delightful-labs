@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 	import type { TransactionKind, TransactionPaymentEntry } from '#lib/domain/transaction-kind.js'
 	import {
@@ -29,7 +30,6 @@
 	import TransactionImageInput from './TransactionImageInput.svelte'
 
 	let {
-		copy,
 		kind,
 		paymentEntry,
 		mode = 'create',
@@ -53,7 +53,7 @@
 		onaddcategory,
 		canAddCategory = false,
 		createdCategory,
-		transferLabels,
+
 		transferSuggestions = [],
 		transferSearchEnabled = false,
 		transferEditorState = 'unselected',
@@ -71,53 +71,6 @@
 		onSelectTransferCandidate,
 		onUnlinkTransfer
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'addAnotherTransaction'
-			| 'addCategory'
-			| 'addImages'
-			| 'amount'
-			| 'cancel'
-			| 'cash'
-			| 'category'
-			| 'check'
-			| 'checkDate'
-			| 'checkNumber'
-			| 'close'
-			| 'date'
-			| 'description'
-			| 'editImage'
-			| 'enterAmount'
-			| 'enterCheckDate'
-			| 'enterCheckNumber'
-			| 'enterPaymentMethod'
-			| 'formsEnterDate'
-			| 'formsSelectAccount'
-			| 'formsSelectCategory'
-			| 'formsValidationError'
-			| 'imageDetails'
-			| 'imageEditor'
-			| 'imagesEditFailed'
-			| 'imagesFormats'
-			| 'imagesMaxCount'
-			| 'imagesMaxFileSize'
-			| 'memo'
-			| 'paymentMethod'
-			| 'removeImage'
-			| 'retry'
-			| 'saveTransaction'
-			| 'selectAccount'
-			| 'selectCategory'
-			| 'selectImages'
-			| 'statusUnavailableAccount'
-			| 'statusUnavailableCategory'
-			| 'transactionsPaymentElectronic'
-			| 'transactionsPaymentTransfer'
-			| 'transfersConvertToTransfer'
-			| 'unspecified'
-		>
-
 		kind: TransactionKind
 		paymentEntry: TransactionPaymentEntry
 		mode?: 'create' | 'edit'
@@ -154,8 +107,7 @@
 		attachmentsEnabled?: boolean
 		onattachmentschange?: (files: readonly File[]) => void
 		attachmentPickerRevision?: number
-		transferLabels?:
-			import('#lib/contracts/worker-transfers.js').WorkerTransferControlLabels | undefined
+
 		transferSuggestions?: readonly (InternalTransferCandidate & {
 			accountName?: Account['name'] | undefined
 			description: TransactionDetail['description'] | undefined
@@ -242,7 +194,7 @@
 		{#snippet fields(form)}
 			{#if form.content.kind !== 'success'}
 				<Select
-					label={copy.account}
+					label={m['nouns.account']({ count: 1 })}
 					id="transaction-account"
 					aria-describedby="transaction-account-feedback"
 					aria-invalid={fieldInvalid(issues, 'accountId') || undefined}
@@ -251,10 +203,15 @@
 					defaultValue={initialTransaction?.accountId ?? defaultAccountId ?? ''}
 					bind:value={selectedAccountId}
 				>
-					<option value="" disabled>{copy.selectAccount}</option>
+					<option value="" disabled
+						>{m['actions.select_subject']({ subject: m['nouns.account']({ count: 1 }) })}</option
+					>
 					{#if initialTransaction && !accounts.some((account) => account.id === initialTransaction?.accountId)}
 						<option value={initialTransaction.accountId} disabled
-							>{initialTransaction.accountName ?? copy.statusUnavailableAccount} · {initialTransaction.currency}</option
+							>{initialTransaction.accountName ??
+								m['status.unavailable_subject']({
+									subject: m['nouns.account']({ count: 1 })
+								})} · {initialTransaction.currency}</option
 						>
 					{/if}
 					{#each accounts as account (account.id)}
@@ -263,11 +220,15 @@
 				</Select>
 				<FieldFeedback
 					id="transaction-account-feedback"
-					errorMessage={fieldInvalid(issues, 'accountId') ? copy.formsSelectAccount : ''}
+					errorMessage={fieldInvalid(issues, 'accountId')
+						? m['forms.select_subject']({
+								subject: m['nouns.account']({ count: 1 })
+							})
+						: ''}
 				/>
 
 				<Select
-					label={copy.category}
+					label={m['nouns.category']({ count: 1 })}
 					id="transaction-category"
 					{@attach (element) => {
 						categorySelect = element
@@ -285,11 +246,14 @@
 						''}
 				>
 					<option value="" disabled>
-						{copy.selectCategory}
+						{m['actions.select_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 					</option>
 					{#if initialTransaction && !categoryOptions.some((category) => category.id === initialTransaction?.categoryId)}
 						<option value={initialTransaction.categoryId} disabled
-							>{initialTransaction.categoryName ?? copy.statusUnavailableCategory}</option
+							>{initialTransaction.categoryName ??
+								m['status.unavailable_subject']({
+									subject: m['nouns.category']({ count: 1 })
+								})}</option
 						>
 					{/if}
 					{#each categoryOptions as category (category.id)}
@@ -300,16 +264,20 @@
 				</Select>
 				{#if onaddcategory}
 					<Button type="button" disabled={!canAddCategory} onclick={onaddcategory}>
-						{copy.addCategory}
+						{m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 					</Button>
 				{/if}
 				<FieldFeedback
 					id="transaction-category-feedback"
-					errorMessage={fieldInvalid(issues, 'categoryId') ? copy.formsSelectCategory : ''}
+					errorMessage={fieldInvalid(issues, 'categoryId')
+						? m['forms.select_subject']({
+								subject: m['nouns.category']({ count: 1 })
+							})
+						: ''}
 				/>
 
 				<InputCurrency
-					label={copy.amount}
+					label={m['labels.amount']()}
 					currencyLabel={selectedAccountCurrency}
 					id="transaction-amount"
 					aria-describedby="transaction-amount-feedback"
@@ -325,11 +293,13 @@
 				/>
 				<FieldFeedback
 					id="transaction-amount-feedback"
-					errorMessage={fieldInvalid(issues, 'amount') ? copy.enterAmount : ''}
+					errorMessage={fieldInvalid(issues, 'amount')
+						? m['forms.enter_subject']({ subject: m['labels.amount']() })
+						: ''}
 				/>
 
 				<InputDate
-					label={copy.date}
+					label={m['nouns.date']({ count: 1 })}
 					id="transaction-date"
 					aria-describedby="transaction-date-feedback"
 					aria-invalid={fieldInvalid(issues, 'bookedOn') || undefined}
@@ -339,12 +309,14 @@
 				/>
 				<FieldFeedback
 					id="transaction-date-feedback"
-					errorMessage={fieldInvalid(issues, 'bookedOn') ? copy.formsEnterDate : ''}
+					errorMessage={fieldInvalid(issues, 'bookedOn')
+						? m['forms.enter_subject']({ subject: m['nouns.date']({ count: 1 }) })
+						: ''}
 				/>
 
 				{#if paymentEntry === 'inline'}
 					<Select
-						label={copy.paymentMethod}
+						label={m['labels.subject_method']({ subject: m['nouns.payment']({ count: 1 }) })}
 						id="transaction-payment-method"
 						aria-describedby="transaction-payment-method-feedback"
 						aria-invalid={fieldInvalid(issues, 'paymentMethod') || undefined}
@@ -357,20 +329,25 @@
 							void tick().then(() => element.dispatchEvent(new Event('input', { bubbles: true })))
 						}}
 					>
-						<option value="">{copy.unspecified}</option>
-						<option value={PAYMENT_METHOD.CASH}>{copy.cash}</option>
-						<option value={PAYMENT_METHOD.CHECK}>{copy.check}</option>
-						<option value={PAYMENT_METHOD.TRANSFER}>{copy.transactionsPaymentTransfer}</option>
-						<option value={PAYMENT_METHOD.ELECTRONIC}>{copy.transactionsPaymentElectronic}</option>
+						<option value="">{m['labels.unspecified']()}</option>
+						<option value={PAYMENT_METHOD.CASH}>{m['labels.cash']()}</option>
+						<option value={PAYMENT_METHOD.CHECK}>{m['nouns.check']({ count: 1 })}</option>
+						<option value={PAYMENT_METHOD.TRANSFER}>{m['transactions.payment.transfer']()}</option>
+						<option value={PAYMENT_METHOD.ELECTRONIC}
+							>{m['transactions.payment.electronic']()}</option
+						>
 					</Select>
 					<FieldFeedback
 						id="transaction-payment-method-feedback"
-						errorMessage={fieldInvalid(issues, 'paymentMethod') ? copy.enterPaymentMethod : ''}
+						errorMessage={fieldInvalid(issues, 'paymentMethod')
+							? m['forms.enter_subject']({
+									subject: m['labels.subject_method']({ subject: m['nouns.payment']({ count: 1 }) })
+								})
+							: ''}
 					/>
 
 					{#key resetRevision}
 						<TransactionCheckFields
-							{copy}
 							active={activeCheckFieldsKey === PAYMENT_METHOD.CHECK}
 							{issues}
 							initialCheck={initialTransaction?.checkId && initialTransaction.check
@@ -404,12 +381,11 @@
 							checked={transferSearchEnabled}
 							onchange={(event) => onTransferSearchEnabledChange?.(event.currentTarget.checked)}
 						/>
-						{copy.transfersConvertToTransfer}
+						{m['transfers.convert_to_transfer']()}
 					</label>
 				{/if}
 				{#if mode === 'edit' && onLinkCounterpart && (transferEditorState !== 'unselected' || transferStatusLabel !== null)}
 					<InternalTransferSuggestions
-						labels={transferLabels}
 						suggestions={transferSuggestions}
 						writableSuggestionIds={writableTransferSuggestionIds}
 						editorState={transferConflict ? 'conflicted' : transferEditorState}
@@ -426,13 +402,13 @@
 					/>
 				{/if}
 				<InputText
-					label={copy.description}
+					label={m['labels.description']()}
 					id="transaction-description"
 					name="description"
 					defaultValue={initialTransaction?.description ?? ''}
 				/>
 				<Textarea
-					label={copy.memo}
+					label={m['labels.memo']()}
 					id="transaction-memo"
 					name="memo"
 					defaultValue={initialTransaction?.memo ?? ''}
@@ -443,7 +419,6 @@
 			{#if attachmentsEnabled && form.content.kind !== 'success'}
 				{#key attachmentPickerRevision}
 					<TransactionImageInput
-						{copy}
 						disabled={!form.fieldsEditable}
 						invalid={attachmentIssue !== undefined}
 						describedby={attachmentIssue ? 'transaction-attachments-error' : undefined}
@@ -452,24 +427,30 @@
 					/>
 				{/key}
 				{#if attachmentIssue}
-					<p id="transaction-attachments-error" role="alert">{copy.formsValidationError}</p>
+					<p id="transaction-attachments-error" role="alert">{m['forms.validation_error']()}</p>
 				{/if}
-				<p>{copy.imagesFormats} {copy.imagesMaxCount} {copy.imagesMaxFileSize}</p>
+				<p>{m['images.formats']()} {m['images.max_count']()} {m['images.max_file_size']()}</p>
 			{/if}
 		{/snippet}
 		{#snippet controls(form)}
 			{#if mode === 'create' && oncancel}
-				<Button type="button" onclick={oncancel}>{copy.cancel}</Button>
+				<Button type="button" onclick={oncancel}>{m['actions.cancel']()}</Button>
 			{/if}
 			{#if form.content.kind === 'success' && mode === 'create'}
-				<Button type="reset">{copy.addAnotherTransaction}</Button>
+				<Button type="reset"
+					>{m['actions.add_another_subject']({
+						subject: m['nouns.transaction']({ count: 1 })
+					})}</Button
+				>
 			{:else if mode === 'create' || view.readiness.kind === 'ready'}
 				<Button type="submit" variant="primary" disabled={!form.canSubmit}>
 					{view.feedback.kind === 'result' &&
 					view.feedback.result.outcome === 'failed' &&
 					view.feedback.result.code === 'completionFailed'
-						? copy.retry
-						: copy.saveTransaction}
+						? m['actions.retry']()
+						: m['actions.save_subject']({
+								subject: m['nouns.transaction']({ count: 1 })
+							})}
 				</Button>
 			{/if}
 		{/snippet}

@@ -1,12 +1,5 @@
 <script lang="ts">
-	let {
-		copy
-	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'errorsLoadBankLogTitle' | 'formsLoadFailed' | 'statusLoading'
-		>
-	} = $props()
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import { beforeNavigate } from '$app/navigation'
 	import { getFinanceWorker } from '../../runtime/worker/context.js'
@@ -46,7 +39,6 @@
 		/>
 		{#if bank.history}
 			<BankSyncLog
-				labels={bank.history.labels}
 				connections={bank.history.connections}
 				connectionId={bank.history.connectionId}
 				attempts={bank.history.attempts}
@@ -59,13 +51,13 @@
 			/>
 			{#if bank.history.failed}<StatusMessage
 					variant="error"
-					text={copy.errorsLoadBankLogTitle}
+					text={m['errors.load_subject']({ subject: m['bank.log_title']() })}
 				/>{/if}
 		{/if}
 	{/key}
 {:else}
 	<StatusMessage
 		variant={state.current.status === 'failed' ? 'error' : 'loading'}
-		text={state.current.status === 'failed' ? copy.formsLoadFailed : copy.statusLoading}
+		text={state.current.status === 'failed' ? m['forms.load_failed']() : m['status.loading']()}
 	/>
 {/if}

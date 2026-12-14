@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import type { Snippet } from 'svelte'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
@@ -11,7 +12,6 @@
 	import { withQueryParams } from '#lib/domain/query-params.js'
 	import { transactionListLocation } from '#lib/domain/transaction-list-routes.js'
 	let {
-		copy,
 		navigation,
 		kind,
 		heading,
@@ -19,45 +19,6 @@
 		closeControl,
 		showHeading = true
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'accountName'
-			| 'accountType'
-			| 'accountsTypeBank'
-			| 'accountsTypeCard'
-			| 'addAccount'
-			| 'addExpenses'
-			| 'addIncome'
-			| 'allCategories'
-			| 'archiveFilterAll'
-			| 'cash'
-			| 'currenciesTanzanianShilling'
-			| 'currenciesUsDollar'
-			| 'currency'
-			| 'custom'
-			| 'endDate'
-			| 'errorsDateRangeInvalid'
-			| 'filterCategory'
-			| 'filterCurrency'
-			| 'filterDates'
-			| 'filterTransactions'
-			| 'lastMonth'
-			| 'lastWeek'
-			| 'morePages'
-			| 'nextPage'
-			| 'previousPage'
-			| 'searchTransactions'
-			| 'selectAccountType'
-			| 'startDate'
-			| 'statusLoadingTransactions'
-			| 'statusUnavailableCategory'
-			| 'transactions'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccounts'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-		>
-
 		navigation: Snippet
 		kind: TransactionKind
 		heading: string
@@ -81,21 +42,19 @@
 <PageLayout {navigation}>
 	{#snippet pageHeading()}
 		<WorkerLedgerFilters
-			{copy}
 			view={state.current}
 			value={transactionListLocation(location.current.search).filters}
-			title={showHeading ? heading : copy.transactions}
+			title={showHeading ? heading : m['nouns.transaction']({ count: 2 })}
 			{closeControl}
 			onchange={(change) => client.setLedgerFilters(change, state.current)}
 		/>
 	{/snippet}
 	{#if state.current.transactionKind === kind}
 		{#if state.current.status === 'ready' && state.current.accounts.length === 0}
-			<p>{copy.transactionsNoAccounts}</p>
-			<WorkerAccountCreation {copy} view={state.current} onsend={client.accountCreationCommand} />
+			<p>{m['transactions.no_accounts']()}</p>
+			<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
 		{/if}
 		<WorkerLedger
-			{copy}
 			showFilters={false}
 			view={state.current}
 			filters={transactionListLocation(location.current.search).filters}
@@ -106,6 +65,8 @@
 	{/if}
 	<FloatingActionLink
 		href={newHref}
-		label={kind === 'income' ? copy.addIncome : copy.addExpenses}
+		label={kind === 'income'
+			? m['actions.add_subject']({ subject: m['nouns.income']({ count: 1 }) })
+			: m['actions.add_subject']({ subject: m['nouns.expense']({ count: 2 }) })}
 	/>
 </PageLayout>

@@ -868,7 +868,6 @@ it('renders a missing selected bank owner as restricted idle presentation', () =
 		status: undefined,
 		history: undefined,
 		logging: undefined,
-		providerAccounts: [],
-		steps: []
+		providerAccounts: []
 	})
 })

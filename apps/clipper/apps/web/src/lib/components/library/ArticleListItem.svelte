@@ -1,5 +1,7 @@
 <script lang="ts">
-	import type { ArticleControlLabels } from '../../localization/library.js'
+	import { readingProgressText } from '../../localization/reader.js'
+	import type { selectArticleActionLabels } from '../../machines/capture/library.js'
+	import { t, action } from '../../localization/index.js'
 	import { Button, Heading } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
@@ -19,7 +21,7 @@
 		ontags,
 		onretry
 	}: {
-		labels: ArticleControlLabels
+		labels: ReturnType<typeof selectArticleActionLabels>
 		row: LibraryArticle
 		id: string
 		readable: boolean
@@ -40,8 +42,11 @@
 		</Heading>
 	</div>
 	<div class="article-metadata">
-		<ReadingProgress text={labels.progress} />
-		<ArticleActionsPopover label={labels.manage} descriptionId={`${id}-title`}>
+		<ReadingProgress text={readingProgressText(row.readingProgress)} />
+		<ArticleActionsPopover
+			label={row.contentKind === 'epub' ? action('manage', 'book') : t('library.article_actions')}
+			descriptionId={`${id}-title`}
+		>
 			{#snippet children(dismiss)}
 				<ArticleActions
 					{labels}
@@ -66,7 +71,7 @@
 						onclick={() => {
 							dismiss()
 							onretry()
-						}}>{labels.retry}</Button
+						}}>{t('actions.retry')}</Button
 					>
 				{/if}
 			{/snippet}

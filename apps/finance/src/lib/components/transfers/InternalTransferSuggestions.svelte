@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button } from 'delightful-ui'
 	import AppLink from '#lib/components/navigation/AppLink.svelte'
 	import { formatMoney } from '#lib/domain/money.js'
@@ -9,14 +10,12 @@
 		TransferStatusLabel
 	} from '#lib/contracts/worker-transfers.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
-	import type { WorkerTransferControlLabels } from '#lib/contracts/worker-transfers.js'
 
 	type Suggestion = InternalTransferCandidate & {
 		accountName?: string | undefined
 		description: TransactionRow['description'] | undefined
 	}
 	let {
-		labels,
 		suggestions,
 		writableSuggestionIds,
 		editorState,
@@ -31,7 +30,6 @@
 		linkedCounterpartHref,
 		onUnlink
 	}: {
-		labels?: WorkerTransferControlLabels | undefined
 		suggestions: readonly Suggestion[]
 		writableSuggestionIds: ReadonlySet<string>
 		editorState: TransactionEditTransferState
@@ -59,74 +57,80 @@
 	const statusMessage = $derived(statusLabel ?? '')
 </script>
 
-{#if labels}
-	<section aria-labelledby="transfer-suggestions-heading">
-		<h2 id="transfer-suggestions-heading">{labels.heading}</h2>
-		{#if editorState === 'linked'}
-			<p>{labels.linked}</p>
-			{#if linkedCounterpartHref}
-				<AppLink href={linkedCounterpartHref}>{labels.openTransaction}</AppLink>
-			{/if}
-			{#if unlinkAvailable && onUnlink}
-				<Button type="button" disabled={!unlinkWritable || unlinkPending} onclick={onUnlink}>
-					{labels.unlink}
-				</Button>
-			{/if}
-			{#if unlinkAvailable && !unlinkWritable}<p>
-					{labels.readOnly}
-				</p>{/if}
-			{#if !unlinkAvailable && !unlinkPending}<p>
-					{labels.saveFailed}
-				</p>{/if}
-		{/if}
-		{#if editorState === 'conflicted'}
-			<p>{labels.conflict}</p>
-		{/if}
-		{#if editorState === 'empty'}
-			<p>{labels.empty}</p>
-		{/if}
-		{#if editorState === 'matches'}
-			<fieldset>
-				<legend>{labels.select}</legend>
-				<ul>
-					{#each suggestions as suggestion (suggestion.id)}
-						<li>
-							<label>
-								<input
-									type="radio"
-									name="transfer-counterpart"
-									value={suggestion.id}
-									checked={selectedId === suggestion.id}
-									onchange={() => onSelect?.(suggestion.id)}
-								/>
-								<span>
-									{formatDate(suggestion.bookedOn)} · {suggestion.accountName ??
-										labels.unavailableAccount}
-									{#if suggestion.description}
-										· {suggestion.description}{/if}
-								</span>
-								<span>{formatMoney(suggestion.amountMinor, suggestion.currency, getLocale())}</span>
-							</label>
-						</li>
-					{/each}
-				</ul>
-			</fieldset>
-			<Button
-				type="button"
-				disabled={!selectedId || !selectedSuggestionIsWritable || pending}
-				onclick={() => {
-					if (selectedId) onLink(selectedId)
-				}}
+<section aria-labelledby="transfer-suggestions-heading">
+	<h2 id="transfer-suggestions-heading">{m['transfers.suggestions_heading']()}</h2>
+	{#if editorState === 'linked'}
+		<p>{m['labels.linked_name']({ name: m['nouns.transfer']({ count: 1 }) })}</p>
+		{#if linkedCounterpartHref}
+			<AppLink href={linkedCounterpartHref}
+				>{m['actions.open_subject']({
+					subject: m['nouns.transaction']({ count: 1 })
+				})}</AppLink
 			>
-				{labels.link}
-			</Button>
-			{#if !selectedSuggestionIsWritable}
-				<p>{labels.readOnly}</p>
-			{/if}
 		{/if}
-		<p>{statusMessage}</p>
-	</section>
-{/if}
+		{#if unlinkAvailable && onUnlink}
+			<Button type="button" disabled={!unlinkWritable || unlinkPending} onclick={onUnlink}>
+				{m['actions.unlink_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
+			</Button>
+		{/if}
+		{#if unlinkAvailable && !unlinkWritable}<p>
+				{m['forms.read_only']()}
+			</p>{/if}
+		{#if !unlinkAvailable && !unlinkPending}<p>
+				{m['errors.save_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
+			</p>{/if}
+	{/if}
+	{#if editorState === 'conflicted'}
+		<p>{m['transfers.conflict_notice']()}</p>
+	{/if}
+	{#if editorState === 'empty'}
+		<p>{m['labels.no_subjects_yet']({ subjects: m['nouns.transaction']({ count: 2 }) })}</p>
+	{/if}
+	{#if editorState === 'matches'}
+		<fieldset>
+			<legend
+				>{m['actions.select_subject']({ subject: m['nouns.transaction']({ count: 1 }) })}</legend
+			>
+			<ul>
+				{#each suggestions as suggestion (suggestion.id)}
+					<li>
+						<label>
+							<input
+								type="radio"
+								name="transfer-counterpart"
+								value={suggestion.id}
+								checked={selectedId === suggestion.id}
+								onchange={() => onSelect?.(suggestion.id)}
+							/>
+							<span>
+								{formatDate(suggestion.bookedOn)} · {suggestion.accountName ??
+									m['status.unavailable_subject']({
+										subject: m['nouns.account']({ count: 1 })
+									})}
+								{#if suggestion.description}
+									· {suggestion.description}{/if}
+							</span>
+							<span>{formatMoney(suggestion.amountMinor, suggestion.currency, getLocale())}</span>
+						</label>
+					</li>
+				{/each}
+			</ul>
+		</fieldset>
+		<Button
+			type="button"
+			disabled={!selectedId || !selectedSuggestionIsWritable || pending}
+			onclick={() => {
+				if (selectedId) onLink(selectedId)
+			}}
+		>
+			{m['actions.link_existing_subject']({ subject: m['nouns.transaction']({ count: 1 }) })}
+		</Button>
+		{#if !selectedSuggestionIsWritable}
+			<p>{m['forms.read_only']()}</p>
+		{/if}
+	{/if}
+	<p>{statusMessage}</p>
+</section>
 
 <style>
 	fieldset {

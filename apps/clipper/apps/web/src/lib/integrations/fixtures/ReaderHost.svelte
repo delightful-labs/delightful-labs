@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { load as shellData } from '../../../routes/+layout.js'
-	import { load as readerData } from '../../../routes/articles/[id=article]/+page.js'
 	import ReaderPage from '../../../routes/articles/[id=article]/+page.svelte'
 	import type { LibraryClient } from '../../runtime/worker/client.js'
 	import { provideWorkerLibrary } from '../../runtime/worker/context.js'
@@ -26,11 +24,10 @@
 {#snippet controls()}<span>Account fixture</span>{/snippet}
 {#snippet feedback()}{/snippet}
 <AppShell
-	labels={shellData().shell}
 	account={controls}
 	connectionMessage={undefined}
 	accountMessage={undefined}
 	runtimeFeedback={feedback}
 >
-	<ReaderPage data={{ ...shellData(), ...readerData() }} />
+	<ReaderPage />
 </AppShell>

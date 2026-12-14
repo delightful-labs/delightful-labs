@@ -1,5 +1,4 @@
 import { workspaceCreationDialogPresentation } from '../../machines/workspaces/workspace-creation.js'
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import WorkspaceCreationForm from './WorkspaceCreationForm.svelte'
@@ -17,7 +16,6 @@ function html(view: WorkspaceCreationView) {
 	return {
 		body: render(WorkspaceCreationForm, {
 			props: {
-				copy: controlLabels(),
 				scope: 'identity',
 				view: { ...view, dialog: workspaceCreationDialogPresentation(view) },
 				onSubmit,

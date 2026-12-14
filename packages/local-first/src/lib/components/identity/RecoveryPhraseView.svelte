@@ -1,14 +1,18 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte'
+	import { createRecoveryMessages } from '../../localization/recovery.js'
+	import type { RecoveryMessages } from '../../contracts/recovery-messages.js'
 	import { Button, Dialog, StatusMessage, Textarea } from 'delightful-ui'
 	import type { RecoveryPhraseView as RecoveryPhraseViewModel } from '../../contracts/recovery-phrase.js'
 
 	let {
 		view,
+		labels = createRecoveryMessages('en'),
 		onReveal,
 		onRetry,
 		onHide
 	}: {
+		labels?: Pick<RecoveryMessages, 'description' | 'heading' | 'warning' | 'phraseLabel' | 'close'>
 		view: RecoveryPhraseViewModel
 		onReveal: () => void
 		onRetry: () => void
@@ -28,7 +32,7 @@
 </script>
 
 {#if presentation}
-	<p>{presentation.labels.description}</p>
+	<p>{labels.description}</p>
 
 	<Button
 		type="button"
@@ -49,7 +53,7 @@
 	/>
 
 	<Dialog
-		heading={presentation.labels.heading}
+		heading={labels.heading}
 		aria-describedby={view.kind === 'revealed' ? warningId : undefined}
 		open={view.kind === 'revealed'}
 		closedby="any"
@@ -69,10 +73,10 @@
 	>
 		{#if view.kind === 'revealed'}
 			<div class="recovery-content">
-				<p id={warningId} bind:this={warning} tabindex="-1">{presentation.labels.warning}</p>
+				<p id={warningId} bind:this={warning} tabindex="-1">{labels.warning}</p>
 				<Textarea
 					id={phraseId}
-					label={presentation.labels.phraseLabel}
+					label={labels.phraseLabel}
 					value={view.phrase}
 					readonly
 					rows={4}
@@ -80,7 +84,7 @@
 					autocomplete="off"
 					autocapitalize="off"
 				/>
-				<Button type="button" autofocus onclick={onHide}>{presentation.labels.close}</Button>
+				<Button type="button" autofocus onclick={onHide}>{labels.close}</Button>
 			</div>
 		{/if}
 	</Dialog>

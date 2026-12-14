@@ -1,6 +1,6 @@
 <script lang="ts">
 	import CategoryForm from '../classification/CategoryForm.svelte'
-	import QueryContent from '../shared/QueryContent.svelte'
+	import { StatusMessage } from 'delightful-ui'
 	import CategoryList from '../classification/CategoryList.svelte'
 	import TagForm from '../classification/TagForm.svelte'
 	import TagList from '../classification/TagList.svelte'
@@ -21,7 +21,7 @@
 	} = $props()
 	const data = $derived(view.classification)
 	const scope = $derived(`${view.sessionRevision}:${view.selection.revision}`)
-	const labels = $derived(data?.forms.labels[kind])
+	const rows = $derived(data?.forms.rows[kind] ?? [])
 
 	function send(form: ClassificationForm, command: WorkerFormCommand) {
 		onsend(form, command, view)
@@ -37,34 +37,27 @@
 	}
 </script>
 
-{#if data && labels}
+{#if data}
 	{#if kind === 'category'}
-		<QueryContent
-			keepContentWhileLoading
-			queries={[{ isLoading: data.countsLoading, error: null }]}
-			loadingMessage={labels.loading}
-			errorMessage={labels.error}
-		>
-			<CategoryList
-				{labels}
-				categories={data.categories}
-				counts={new Map(data.counts)}
-				manageableCategoryIds={data.manageableCategoryIds}
-				archiveView={data.forms.archiveCategory}
-				onManage={(change) =>
-					send('archiveCategory', {
-						type: 'SUBMIT',
-						values: {
-							categoryId: change.id,
-							organizationId: view.selection.workspaceId,
-							action: change.action,
-							...(change.name !== undefined ? { name: change.name } : {})
-						}
-					})}
-			/>
-		</QueryContent>
+		{#if data.countsMessage}<StatusMessage variant="loading" text={data.countsMessage} />{/if}
+		<CategoryList
+			{rows}
+			categories={data.categories}
+			counts={new Map(data.counts)}
+			manageableCategoryIds={data.manageableCategoryIds}
+			archiveView={data.forms.archiveCategory}
+			onManage={(change) =>
+				send('archiveCategory', {
+					type: 'SUBMIT',
+					values: {
+						categoryId: change.id,
+						organizationId: view.selection.workspaceId,
+						action: change.action,
+						...(change.name !== undefined ? { name: change.name } : {})
+					}
+				})}
+		/>
 		<CategoryForm
-			labels={labels.form}
 			{scope}
 			catalogs={data.catalogs}
 			view={data.forms.createCategory}
@@ -76,7 +69,7 @@
 	{:else}
 		{#key scope}
 			<TagList
-				{labels}
+				{rows}
 				tags={data.tags}
 				deletableTagIds={data.deletableTagIds}
 				archiveView={data.forms.archiveTag}
@@ -93,7 +86,6 @@
 			/>
 		{/key}
 		<TagForm
-			labels={labels.form}
 			{scope}
 			catalogs={data.catalogs}
 			view={data.forms.createTag}

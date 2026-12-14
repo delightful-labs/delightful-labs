@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Dialog } from 'delightful-ui'
 	import AccountArchiveButton from './AccountArchiveButton.svelte'
 	import type { Account } from '#lib/queries.js'
 	let {
-		copy,
 		account,
 		archiveControl,
 		canShare,
@@ -11,11 +12,6 @@
 		onArchive,
 		onShare
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'account' | 'accountRows' | 'actions'
-		>
-
 		account: Account | undefined
 		archiveControl:
 			import('#lib/contracts/worker-accounts.js').WorkerAccountArchiveControl | undefined
@@ -26,10 +22,10 @@
 	} = $props()
 </script>
 
-<Dialog heading={account?.name ?? copy.account} bind:open closedby="any">
+<Dialog heading={account?.name ?? m['nouns.account']({ count: 1 })} bind:open closedby="any">
 	{#if account}
 		<section>
-			<h3>{copy.actions}</h3>
+			<h3>{m['labels.actions']()}</h3>
 			<AccountArchiveButton view={archiveControl} onarchive={onArchive} />
 			{#if canShare}
 				<Button
@@ -37,7 +33,7 @@
 					onclick={() => {
 						open = false
 						onShare()
-					}}>{copy.accountRows[account.id]?.share}</Button
+					}}>{formatSharingAction('en', 'share', account.name)}</Button
 				>
 			{/if}
 		</section>

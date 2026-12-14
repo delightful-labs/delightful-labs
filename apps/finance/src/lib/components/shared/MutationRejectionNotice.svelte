@@ -1,15 +1,11 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button } from 'delightful-ui'
 
 	let {
-		copy,
 		notice,
 		onDismiss
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'dismiss' | 'syncMutationRejected'
-		>
 		notice: boolean
 		onDismiss: () => void
 	} = $props()
@@ -17,8 +13,8 @@
 
 <p role="status" aria-live="polite" aria-atomic="true">
 	{#if notice}
-		{copy.syncMutationRejected}
-		<Button type="button" onclick={onDismiss}>{copy.dismiss}</Button>
+		{m['sync.mutation_rejected']()}
+		<Button type="button" onclick={onDismiss}>{m['actions.dismiss']()}</Button>
 	{/if}
 </p>
 

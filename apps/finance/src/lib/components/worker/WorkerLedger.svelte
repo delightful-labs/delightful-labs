@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { StatusMessage } from 'delightful-ui'
 	import TransactionListItem from '../transactions/TransactionListItem.svelte'
 	import TransactionListView from '../transactions/TransactionListView.svelte'
@@ -10,7 +11,6 @@
 	import { transactionListQuery } from '../../domain/transaction-list-routes.js'
 	import { withQueryParams } from '../../domain/query-params.js'
 	let {
-		copy,
 		view,
 		filters,
 		showFilters = true,
@@ -18,31 +18,6 @@
 		onPage,
 		onFilters
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'allCategories'
-			| 'archiveFilterAll'
-			| 'custom'
-			| 'endDate'
-			| 'errorsDateRangeInvalid'
-			| 'filterCategory'
-			| 'filterCurrency'
-			| 'filterDates'
-			| 'filterTransactions'
-			| 'lastMonth'
-			| 'lastWeek'
-			| 'morePages'
-			| 'nextPage'
-			| 'previousPage'
-			| 'searchTransactions'
-			| 'startDate'
-			| 'statusLoadingTransactions'
-			| 'statusUnavailableCategory'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-		>
-
 		view: FinanceWorkerView
 		filters?: Filters | undefined
 		showFilters?: boolean
@@ -85,18 +60,16 @@
 
 {#if view.ledger}
 	{#if showFilters}<WorkerLedgerFilters
-			{copy}
 			{view}
 			value={filters}
 			onchange={(filters) => onFilters(filters, scope)}
 		/>{/if}
 	{#if !view.ledger.rangeValid}
-		<p role="status">{copy.errorsDateRangeInvalid}</p>
+		<p role="status">{m['errors.date_range_invalid']()}</p>
 	{:else}
 		<TransactionListView
 			rowLabels={view.ledger?.rowLabels ?? {}}
 			pages={view.ledger?.pages ?? []}
-			{copy}
 			{groups}
 			tagNamesByTransaction={tagNames}
 			noAccountsSelected={view.ledger.noAccountsSelected}
@@ -121,5 +94,10 @@
 		</TransactionListView>
 	{/if}
 {:else if view.status === 'ready' && view.selection.workspaceId}
-	<StatusMessage variant="loading" text={copy.statusLoadingTransactions} />
+	<StatusMessage
+		variant="loading"
+		text={m['status.loading_subject']({
+			subject: m['nouns.transaction']({ count: 2 })
+		})}
+	/>
 {/if}

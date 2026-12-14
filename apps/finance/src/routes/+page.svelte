@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { untrack } from 'svelte'
 	import { fromStore } from 'svelte/store'
 	import { page } from '$app/state'
-	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import ExpenseOverview from '#lib/components/reports/ExpenseOverview.svelte'
 	import {
@@ -15,7 +16,7 @@
 	import { withQueryParams } from '#lib/domain/query-params.js'
 	const client = getFinanceWorker().client
 	const liveView = fromStore(client.view)
-	const copy = $derived(requireFinanceControls(liveView.current))
+
 	const url = $derived(page.shallow?.url ?? page.url)
 	const navigation = getPageNavigation()
 	const scopeKey = $derived.by(() => {
@@ -44,7 +45,7 @@
 	}
 </script>
 
-<svelte:head><title>{copy.navigationOverview} · {copy.appName}</title></svelte:head>
+<svelte:head><title>{m['navigation.overview']()} · {m['app.name']()}</title></svelte:head>
 {#if scopeKey && liveView.current.overviewFilters}
 	{#key scopeKey}
 		{@const scope = {
@@ -52,7 +53,6 @@
 			selection: liveView.current.selection
 		}}
 		<ExpenseOverview
-			{copy}
 			{navigation}
 			data={liveView.current.overview}
 			filters={liveView.current.overviewFilters}

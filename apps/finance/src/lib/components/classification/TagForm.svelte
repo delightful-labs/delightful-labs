@@ -1,13 +1,12 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { InputText, Select } from 'delightful-ui'
 	import type { Tag, Category } from '#lib/queries.js'
 	import type { ManagementView } from '#lib/contracts/management-contract.js'
-	import type { WorkerClassificationLabels } from '#lib/contracts/worker-forms.js'
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
-		labels,
 		scope,
 		view,
 		onopen,
@@ -17,7 +16,6 @@
 		categories,
 		catalogs = []
 	}: {
-		labels: WorkerClassificationLabels['tag']['form']
 		scope: unknown
 		view: ManagementView<Tag>
 		onopen: () => void
@@ -50,11 +48,18 @@
 </script>
 
 <FormFeedback {view} section="readiness" {onRetryReadiness} />
-<FormModal {scope} label={labels.add} {view} {onopen} {onsubmit} {onreset}>
+<FormModal
+	{scope}
+	label={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+	{view}
+	{onopen}
+	{onsubmit}
+	{onreset}
+>
 	{#snippet fields(form)}
 		{#if catalogs.length > 0}
 			<Select
-				label={labels.account}
+				label={m['nouns.account']({ count: 1 })}
 				id="tag-catalog"
 				name="catalogAccountId"
 				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
@@ -70,14 +75,14 @@
 			</Select>
 		{/if}
 		<InputText
-			label={labels.name}
+			label={m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })}
 			id="tag-name"
 			name="name"
 			required
 			disabled={!form.fieldsEditable}
 		/>
 		<Select
-			label={labels.kind}
+			label={m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}
 			id="tag-kind"
 			name="kind"
 			required
@@ -88,24 +93,30 @@
 				categoryId = ''
 			}}
 		>
-			<option value={EXPENSE}>{labels.expense}</option>
-			<option value={INCOME}>{labels.income}</option>
+			<option value={EXPENSE}>{m['nouns.expense']({ count: 2 })}</option>
+			<option value={INCOME}>{m['nouns.income']({ count: 1 })}</option>
 		</Select>
 		<p>
-			{labels.kindHelp}
+			{m['forms.select_subject']({
+				subject: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })
+			})}
 		</p>
 		<Select
-			label={labels.category}
+			label={m['nouns.category']({ count: 1 })}
 			id="tag-category"
 			name="categoryId"
 			defaultValue=""
 			bind:value={categoryId}
 			disabled={!form.fieldsEditable}
 		>
-			<option value="">{labels.noCategory}</option>
+			<option value=""
+				>{m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</option
+			>
 			{#each categoryOptions.filter((category) => category.kind === kind) as category (category.id)}
 				<option value={category.id}
-					>{category.name} ({category.kind === EXPENSE ? labels.expense : labels.income})</option
+					>{category.name} ({category.kind === EXPENSE
+						? m['nouns.expense']({ count: 2 })
+						: m['nouns.income']({ count: 1 })})</option
 				>
 			{/each}
 		</Select>

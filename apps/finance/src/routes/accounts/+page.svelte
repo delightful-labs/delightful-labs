@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
@@ -8,7 +9,7 @@
 	import WorkerAccountCreation from '#lib/components/worker/WorkerAccountCreation.svelte'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
-	const copy = $derived(requireFinanceControls(state.current))
+
 	const navigation = getPageNavigation()
 	const balances = $derived(
 		state.current.accounts.some((account) => account.balanceMinor === null)
@@ -17,13 +18,12 @@
 	)
 </script>
 
-<svelte:head><title>{copy.accounts} · {copy.appName}</title></svelte:head>
+<svelte:head><title>{m['nouns.account']({ count: 2 })} · {m['app.name']()}</title></svelte:head>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={copy.accounts} />{/snippet}
-	<WorkerAccountCreation {copy} view={state.current} onsend={client.accountCreationCommand} />
+	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 2 })} />{/snippet}
+	<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
 	{#if state.current.accountArchive}
 		<AccountList
-			{copy}
 			view={state.current.accountArchive}
 			{balances}
 			onArchive={(id) => client.archiveAccount(id, state.current)}

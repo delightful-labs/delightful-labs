@@ -4,11 +4,8 @@
 	import { avatarMimeType, profileAvatarFormSchema } from '#lib/validation/identity.js'
 	import PhotoCropper from '../photo-cropper/PhotoCropper.svelte'
 	let {
-		cropperLabels,
 		...props
-	}: Omit<ComponentProps<typeof Shared>, 'validateFile' | 'accept' | 'cropper'> & {
-		cropperLabels: import('#lib/localization/cropper.js').CropperLabels
-	} = $props()
+	}: Omit<ComponentProps<typeof Shared>, 'validateFile' | 'accept' | 'cropper'> = $props()
 </script>
 
 <Shared
@@ -17,7 +14,6 @@
 	accept={avatarMimeType.options.join(',')}
 >
 	{#snippet cropper(file, oncomplete, oncancel)}<PhotoCropper
-			labels={cropperLabels}
 			{file}
 			mask="circle"
 			{oncomplete}

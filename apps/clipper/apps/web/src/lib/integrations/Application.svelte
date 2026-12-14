@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action, recoveryMessages } from '../localization/index.js'
 	import { onMount, type Snippet } from 'svelte'
 	import { Button, StatusMessage, Textarea, InputText } from 'delightful-ui'
 	import RecoveryView from 'delightful-local-first/recovery/view'
@@ -9,7 +10,6 @@
 	import { provideWorkerLibrary } from '../runtime/worker/context.js'
 	import type { WorkflowMessage } from '../contracts/feedback.js'
 	let {
-		reloadLabel,
 		appId,
 		serverUrl,
 		children,
@@ -17,7 +17,6 @@
 		createWorker,
 		atprotoEnabled = true
 	}: {
-		reloadLabel: string
 		appId: string
 		serverUrl: string
 		children: Snippet
@@ -40,7 +39,7 @@
 	let client: ReturnType<typeof openApplicationClient> | undefined
 	let bound: ReturnType<ReturnType<typeof openApplicationClient>['library']> | undefined
 	let failed = $state(false)
-	const labels = $derived(view?.labels)
+
 	const needsRuntimeFeedback = $derived(failed || view?.requiresReload || view?.canRetry)
 	provideWorkerLibrary({
 		get actor() {
@@ -96,10 +95,10 @@
 
 {#snippet retryControls()}
 	{#if failed || view?.requiresReload}<Button type="button" onclick={() => window.location.reload()}
-			>{reloadLabel}</Button
+			>{action('reload', 'page')}</Button
 		>{/if}
-	{#if labels && view?.canRetry}<Button type="button" onclick={() => account({ type: 'RETRY' })}
-			>{labels.retry}</Button
+	{#if view?.canRetry}<Button type="button" onclick={() => account({ type: 'RETRY' })}
+			>{t('actions.retry')}</Button
 		>{/if}
 {/snippet}
 {#snippet runtimeFeedback()}
@@ -111,7 +110,7 @@
 	{/if}
 {/snippet}
 {#snippet controls()}
-	{#if labels}<section class="account-controls" aria-label={labels.title}>
+	{#if view}<section class="account-controls" aria-label={t('app.title')}>
 			{#if oauth?.message}<StatusMessage {...oauth.message} />{/if}
 			{#if atprotoEnabled && view?.canRestore && !view.canLogout}
 				<form
@@ -121,19 +120,19 @@
 					}}
 				>
 					<InputText
-						label={labels.handle}
+						label={t('account.atproto.handle_label')}
 						bind:value={handle}
 						autocomplete="username"
 						required
 						disabled={oauth?.busy}
 					/>
-					<Button type="submit" disabled={oauth?.busy}>{labels.signIn}</Button>
+					<Button type="submit" disabled={oauth?.busy}>{t('account.atproto.sign_in')}</Button>
 				</form>
 			{/if}
 			{#if !shell && view?.message.text}<StatusMessage {...view.message} />{/if}
 			{#if view?.feedbackMessage}<StatusMessage {...view.feedbackMessage} />{/if}
 			{#if view?.showIdentityForm}<Button type="button" onclick={() => account({ type: 'CREATE' })}
-					>{labels.create}</Button
+					>{action('create', 'account')}</Button
 				>{/if}
 			{#if view?.canRestore}
 				<form
@@ -145,16 +144,17 @@
 					}}
 				>
 					<Textarea
-						label={labels.phrase}
+						label={t('account.recovery.phrase_label')}
 						bind:value={phrase}
 						autocomplete="off"
 						spellcheck={false}
 						required
 					/>
-					<Button type="submit">{labels.restore}</Button>
+					<Button type="submit">{action('restore', 'account')}</Button>
 				</form>
 			{/if}
 			{#if recoveryAvailable}<RecoveryView
+					labels={recoveryMessages()}
 					view={recovery}
 					onReveal={() => recover('REVEAL')}
 					onRetry={() => recover('RETRY')}
@@ -162,7 +162,7 @@
 				/>{/if}
 			{#if !shell}{@render retryControls()}{/if}
 			{#if view?.canLogout}<Button type="button" onclick={() => account({ type: 'LOGOUT' })}
-					>{labels.signOut}</Button
+					>{t('actions.sign_out')}</Button
 				>{/if}
 		</section>{/if}
 {/snippet}

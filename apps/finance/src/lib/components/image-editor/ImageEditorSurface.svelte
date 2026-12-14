@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { selectionQuad, type ImageSelection } from '#lib/domain/image-editor-geometry.js'
 	import type { ImageAdjustments } from '#lib/domain/image-editor-pixels.js'
 	import type { ImageEditorEvent } from '#lib/machines/images/image-editor.js'
@@ -8,14 +9,12 @@
 	import type { ImageCorner } from '#lib/domain/image-editor-geometry.js'
 
 	let {
-		labels,
 		pixels,
 		selection,
 		adjustments,
 		enabled = false,
 		oncommand
 	}: {
-		labels: import('#lib/localization/images.js').EditorLabels
 		pixels: ImageData
 		selection?: ImageSelection
 		adjustments?: ImageAdjustments
@@ -29,17 +28,17 @@
 	const corners = $derived(
 		quad
 			? ([
-					{ corner: 'topLeft', point: quad.topLeft, label: labels.resizeTopLeft },
-					{ corner: 'topRight', point: quad.topRight, label: labels.resizeTopRight },
+					{ corner: 'topLeft', point: quad.topLeft, label: m['image_editor.resize_top_left']() },
+					{ corner: 'topRight', point: quad.topRight, label: m['image_editor.resize_top_right']() },
 					{
 						corner: 'bottomRight',
 						point: quad.bottomRight,
-						label: labels.resizeBottomRight
+						label: m['image_editor.resize_bottom_right']()
 					},
 					{
 						corner: 'bottomLeft',
 						point: quad.bottomLeft,
-						label: labels.resizeBottomLeft
+						label: m['image_editor.resize_bottom_left']()
 					}
 				] satisfies { corner: ImageCorner; point: { x: number; y: number }; label: string }[])
 			: []
@@ -96,7 +95,7 @@
 	style:aspect-ratio={`${pixels.width} / ${pixels.height}`}
 	style:--image-ratio={pixels.width / pixels.height}
 	role="application"
-	aria-label={labels.instructions}
+	aria-label={m['image_editor.instructions']()}
 	onpointerdown={(event) => begin(event)}
 	onpointermove={drag}
 	onpointerup={() => oncommand({ type: 'END_DRAG' })}
@@ -105,7 +104,7 @@
 >
 	<canvas
 		bind:this={canvas}
-		aria-label={labels.image}
+		aria-label={m['image_editor.image']()}
 		style:filter={`grayscale(${adjustments?.blackWhite ? 1 : 0}) contrast(${(adjustments?.contrast ?? 100) / 100})`}
 	></canvas>
 	{#if quad}
@@ -116,10 +115,10 @@
 			<button
 				type="button"
 				class="reposition"
-				aria-label={labels.reposition}
+				aria-label={m['image_editor.reposition']()}
 				onkeydown={(event) => nudge(event)}
 			>
-				{labels.reposition}
+				{m['image_editor.reposition']()}
 			</button>
 			{#each corners as { corner, point, label } (corner)}
 				<CropperHandle

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action, noun } from '../localization/index.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { untrack } from 'svelte'
 	import { createAttachmentKey } from 'svelte/attachments'
@@ -36,21 +37,23 @@
 	let newTagName = $state('')
 	const filterState = $derived($client.filters)
 	const view = $derived($client.view)
-	const labels = $derived(view.labels)
 </script>
 
-<section aria-label={labels.heading}>
+<section aria-label={t('library.heading')}>
 	<div class="library-header">
-		<Heading level="h1" size="xl" tabindex={-1} {...headingAttachment}>{labels.heading}</Heading>
-		<Button type="button" onclick={() => (managementOpen = true)}>{labels.openTags}</Button>
+		<Heading level="h1" size="xl" tabindex={-1} {...headingAttachment}
+			>{t('library.heading')}</Heading
+		>
+		<Button type="button" onclick={() => (managementOpen = true)}>{action('open', 'tag', 2)}</Button
+		>
 		<LibraryFilterPopovers
-			searchLabel={labels.search}
+			searchLabel={action('search', 'article', 2)}
 			onsearch={() => client.send({ type: 'SEARCH_OPEN' })}
-			filtersLabel={labels.filter}
+			filtersLabel={action('filter', 'article', 2)}
 		>
 			{#snippet search()}
 				<LibrarySearch
-					label={labels.search}
+					label={action('search', 'article', 2)}
 					query={filterState.query}
 					enabled={view.search.enabled}
 					onquery={(query) => client.send({ type: 'QUERY', query })}
@@ -58,7 +61,6 @@
 			{/snippet}
 			{#snippet filters()}
 				<LibraryFilters
-					labels={labels.filters}
 					view={filterState.view}
 					favorites={filterState.favorites}
 					tags={view.tags}
@@ -73,14 +75,14 @@
 	{#if view.search.message}<StatusMessage {...view.search.message} />{/if}
 	{#if view.search.canRetry}<Button
 			type="button"
-			onclick={() => client.send({ type: 'RETRY_SEARCH' })}>{labels.retry}</Button
+			onclick={() => client.send({ type: 'RETRY_SEARCH' })}>{t('actions.retry')}</Button
 		>{/if}
 	{#if view.organizationMessage}<StatusMessage {...view.organizationMessage} />{/if}
 	{#if view.listMessage}<StatusMessage {...view.listMessage} />{/if}
 	{#if view.emptyMessage}<p>{view.emptyMessage.text}</p>{/if}
 	<ArticleList
 		articleLabels={view.articleLabels}
-		moreLabel={labels.more}
+		moreLabel={action('show', 'article', 2)}
 		rows={view.rows}
 		hasMore={$client.hasMore}
 		onmore={() => client.more()}
@@ -120,7 +122,7 @@
 	}}
 />
 
-<Dialog heading={labels.tags} bind:open={managementOpen}>
+<Dialog heading={noun('tag', 2)} bind:open={managementOpen}>
 	{#if managementOpen}
 		{#if view.organizationMessage}<StatusMessage {...view.organizationMessage} />{/if}
 		<form
@@ -133,18 +135,28 @@
 			}}
 		>
 			<InputText
-				label={labels.tag}
+				label={noun('tag')}
 				required
 				bind:value={newTagName}
 				disabled={!view.canManageTags}
 			/>
-			<Button type="submit" disabled={!view.canManageTags}>{labels.addTag}</Button>
+			<Button type="submit" disabled={!view.canManageTags}>{action('add', 'tag')}</Button>
 		</form>
 		<TagManager
 			normalizeTag={tagComparisonKey}
 			rows={view.managedTags}
 			disabled={!view.canManageTags}
-			labels={view.tagLabels}
+			labels={{
+				name: noun('tag', 2),
+				search: action('search', 'tag', 2),
+				filter: t('library.status_label'),
+				actions: t('labels.actions'),
+				active: t('archive_filter.active'),
+				archived: t('archive_filter.archived'),
+				all: t('archive_filter.all'),
+				save: action('save', 'tag'),
+				cancel: t('actions.cancel')
+			}}
 			onchange={(change) => {
 				if (change.action === 'rename' && change.name !== undefined)
 					client.send({

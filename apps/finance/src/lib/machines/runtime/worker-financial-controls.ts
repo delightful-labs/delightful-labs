@@ -875,7 +875,6 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 						unlinkPending: report.unlinkPending,
 						deletePending: report.deletePending,
 						status: report.status,
-						labels: report.labels,
 						deleteFeedback: report.deleteFeedback,
 						unlinkAvailable: linked !== null,
 						unlinkWritable: report.unlinkWritable,

@@ -287,50 +287,21 @@ test.describe('active application locale', () => {
 						}
 					],
 					counts: new Map([['category', { transactions: 1234, tags: 0 }]]),
-					labels: {
-						loading: 'Loading Categories…',
-						error: 'Failed to load Categories.',
-						form: {
-							add: 'Add Category',
-							account: 'Account',
-							name: 'Category name',
-							kind: 'Category type',
-							expense: 'Expense',
-							income: 'Income',
-							kindHelp: 'Select a transaction type first.',
-							category: 'Category',
-							noCategory: 'No category'
-						},
-						name: 'Categories',
-						filter: 'Archive status',
-						actions: 'Actions',
-						search: 'Search Categories',
-						active: 'Default (not archived)',
-						archived: 'Archived only',
-						all: 'All',
-						save: 'Save',
-						cancel: 'Cancel',
-						empty: 'No categories yet.',
-						kind: 'Type',
-						transactions: 'Transactions',
-						tags: 'Tags',
-						category: 'Category',
-						rows: [
-							{
-								id: 'category',
-								name: 'User-owned category',
-								archived: false,
-								kindLabel: 'Expense',
-								categoryLabel: '',
-								actions: {
-									edit: 'Edit User-owned category',
-									archive: 'Archive User-owned category',
-									restore: 'Restore User-owned category',
-									delete: 'Delete User-owned category'
-								}
+					rows: [
+						{
+							id: 'category',
+							name: 'User-owned category',
+							archived: false,
+							kindLabel: 'Expense',
+							categoryLabel: '',
+							actions: {
+								edit: 'Edit User-owned category',
+								archive: 'Archive User-owned category',
+								restore: 'Restore User-owned category',
+								delete: 'Delete User-owned category'
 							}
-						]
-					} satisfies import('../src/lib/contracts/worker-forms.js').WorkerClassificationLabels['category'],
+						}
+					] satisfies import('../src/lib/contracts/worker-forms.js').WorkerClassificationRows['category'],
 					manageableCategoryIds: [],
 					archiveView: {
 						readiness: { kind: 'ready' },

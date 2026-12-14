@@ -1,4 +1,3 @@
-import { profileControlText, sharingControlText } from '../../localization/identity.js'
 import { m } from '../../paraglide/messages.js'
 import { canManageSharing } from '../../domain/organization-permissions.js'
 import {
@@ -66,7 +65,7 @@ type Input = {
 	offline: boolean
 }
 type Context = Input & {
-	sharing: Omit<WorkerSharingView, 'labels'> | undefined
+	sharing: WorkerSharingView | undefined
 	sharingGeneration: number
 	workspaceCreation: ReturnType<typeof selectWorkspaceCreationReport> | undefined
 	profileName: WorkerProfileForms['name'] | undefined
@@ -511,7 +510,6 @@ export function selectFinanceIdentityControls(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceIdentityControlsMachine>>
 ) {
 	const c = snapshot.context
-	const labels = sharingControlText(c.sharing?.target?.name)
 	const canOpenSharing =
 		canManageSharing(c.observation.creation.membership) &&
 		c.observation.creation.membership.userId === c.observation.profile.identityId
@@ -545,8 +543,8 @@ export function selectFinanceIdentityControls(
 						? 'closing'
 						: 'active',
 		sharing:
-			c.sharing && labels && (!c.sharing.open || c.sharing.scopeGeneration === c.sharingGeneration)
-				? { ...c.sharing, labels }
+			c.sharing && (!c.sharing.open || c.sharing.scopeGeneration === c.sharingGeneration)
+				? c.sharing
 				: undefined,
 		sharingObservation: c.observation,
 		selectionRevision: c.selectionRevision,
@@ -557,7 +555,6 @@ export function selectFinanceIdentityControls(
 			c.observation.creation.membership.userId === c.observation.profile.identityId
 		),
 		workspaceCreation: c.workspaceCreation,
-		profileLabels: profileControlText(),
 		profileName: c.profileName,
 		profileNameObservation: c.profileNameObservation,
 		profileAvatar: c.profileAvatar,

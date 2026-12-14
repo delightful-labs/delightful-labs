@@ -1,15 +1,13 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t, action } from '../../localization/index.js'
 	import { Button } from 'delightful-ui'
 	let {
-		labels,
 		trashed,
 		archived,
 		enabled,
 		onrestore,
 		onarchive
 	}: {
-		labels: ReaderControlLabels
 		trashed: boolean
 		archived: boolean
 		enabled: boolean
@@ -19,8 +17,8 @@
 </script>
 
 {#if trashed}<Button appearance="flat" disabled={!enabled} onclick={onrestore}
-		>{labels.restore}</Button
+		>{action('restore', 'article')}</Button
 	>
 {:else if !archived}<Button appearance="flat" disabled={!enabled} onclick={onarchive}
-		>{labels.archive}</Button
+		>{t('library.views.archive')}</Button
 	>{/if}

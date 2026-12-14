@@ -1,4 +1,3 @@
-import { bankControlText, bankSetupSteps } from '../../localization/bank.js'
 import { m } from '../../paraglide/messages.js'
 import type { BankPresentation } from '#lib/contracts/bank-presentation-contract.js'
 import {
@@ -2092,15 +2091,6 @@ function bankStatusPresentation(
 	if (!status || setupActive || (offline && status.offlineHidden)) return
 	return { text: status.text }
 }
-function bankStepStatus(
-	index: number,
-	currentStep: number
-): BankPresentation['steps'][number]['status'] {
-	if (index < currentStep) return 'completed'
-	if (index === currentStep) return 'current'
-	return 'upcoming'
-}
-
 // Select presentation data from the current machine and its active child states.
 export function selectBankView(
 	snapshot: SnapshotFrom<ReturnType<typeof createBankSyncMachine>> | undefined
@@ -2112,8 +2102,7 @@ export function selectBankView(
 			status: undefined,
 			history: undefined,
 			logging: undefined,
-			providerAccounts: [],
-			steps: []
+			providerAccounts: []
 		} satisfies BankPresentation
 	const operation = snapshot.children.operation?.getSnapshot()
 	const nestedOperation =
@@ -2128,7 +2117,6 @@ export function selectBankView(
 	)
 	const mappingActors: Context['mappingActors'] = snapshot.context.mappingActors
 	return {
-		labels: bankControlText(),
 		mode: bankModePresentation(snapshot.context.availability, snapshot.matches('setup'), metadata),
 		activity: bankActivityPresentation(snapshot.hasTag('busy'), metadata.loadingProvider),
 		status: bankStatusPresentation(
@@ -2136,10 +2124,6 @@ export function selectBankView(
 			snapshot.hasTag('setup'),
 			snapshot.context.browserOffline
 		),
-		steps: bankSetupSteps().map((step, index) => ({
-			...step,
-			status: bankStepStatus(index, metadata.setupStep ?? 0)
-		})),
 		history: selectSyncSummary(snapshot.context.lastSync),
 		logging: snapshot.context.logging,
 

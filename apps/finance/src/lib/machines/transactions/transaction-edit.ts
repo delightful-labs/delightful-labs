@@ -1,4 +1,3 @@
-import { transferControlText } from '../../localization/transfers.js'
 import { m } from '../../paraglide/messages.js'
 import { createTransactionDeleteOwner, type TransactionDeleteView } from './transaction-delete.js'
 import { transactionTransferObservation } from './transfer-observation.js'
@@ -1741,7 +1740,6 @@ export function createTransactionEditMachine(
 	return {
 		logic,
 		selectReport: (snapshot: EditSnapshot) => ({
-			labels: transferControlText(),
 			observation: snapshot.context.observation.facts,
 			singleDelete:
 				snapshot.context.singleDeleteObservation === snapshot.context.observation.facts

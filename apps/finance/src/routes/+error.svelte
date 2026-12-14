@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import AppLink from '#lib/components/navigation/AppLink.svelte'
 	import { page } from '$app/state'
 	import { resolve } from '$app/paths'
@@ -7,14 +8,14 @@
 
 	const info = $derived(
 		page.status === 404
-			? page.data.bootstrap.errors.notFound
-			: page.data.bootstrap.errors.unexpected
+			? { title: m['errors.not_found_title'](), description: m['errors.not_found_description']() }
+			: { title: m['errors.unexpected_title'](), description: m['errors.unexpected_description']() }
 	)
 	const title = $derived(info.title)
 </script>
 
 <svelte:head>
-	<title>{page.status} · {title} · {page.data.bootstrap.appName}</title>
+	<title>{page.status} · {title} · {m['app.name']()}</title>
 </svelte:head>
 
 <div>
@@ -22,5 +23,9 @@
 	<Text>
 		{info.description}
 	</Text>
-	<Text><AppLink href={resolve('/')}>{page.data.bootstrap.back}</AppLink></Text>
+	<Text
+		><AppLink href={resolve('/')}
+			>{m['actions.back_to_subject']({ subject: m['navigation.overview']() })}</AppLink
+		></Text
+	>
 </div>

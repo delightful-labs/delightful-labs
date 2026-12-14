@@ -1926,6 +1926,7 @@ export function selectLibraryView(
 			visible ? snapshot?.children.annotations?.getSnapshot() : undefined
 		),
 		rows,
+		articleLabels: Object.fromEntries(rows.map((row) => [row.id, selectArticleActionLabels(row)])),
 		total,
 		search,
 		restoreCaptureId: captured?.trashed ? captured.id : undefined,
@@ -1980,5 +1981,12 @@ export function selectLibraryView(
 			visible &&
 			snapshot.can({ type: 'CANCEL' }) &&
 			(snapshot.matches({ running: { capture: 'saving' } }) || c.backgroundCancelable)
+	}
+}
+
+export function selectArticleActionLabels(row: LibraryArticle) {
+	return {
+		favorite: t(row.favorite ? 'library.unfavorite' : 'library.favorite'),
+		trash: row.trashed ? action('restore', 'article') : action('move_to', 'trash')
 	}
 }

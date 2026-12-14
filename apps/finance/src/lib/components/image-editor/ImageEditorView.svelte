@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { StatusMessage } from 'delightful-ui'
 	import type {
 		ImageEditorEvent,
@@ -9,20 +10,19 @@
 
 	let {
 		view,
-		labels,
+
 		oncommand
 	}: {
 		view: ImageEditorPresentation
-		labels: import('#lib/localization/images.js').EditorLabels
+
 		oncommand: (event: ImageEditorEvent) => void
 	} = $props()
 </script>
 
-<section class="editor" aria-label={labels.edit} aria-busy={view.busy}>
-	<p>{labels.instructions}</p>
+<section class="editor" aria-label={m['image_editor.edit']()} aria-busy={view.busy}>
+	<p>{m['image_editor.instructions']()}</p>
 	{#if view.viewport.kind === 'selection'}
 		<ImageEditorSurface
-			{labels}
 			pixels={view.viewport.pixels}
 			selection={view.viewport.selection}
 			adjustments={view.viewport.adjustments}
@@ -30,12 +30,12 @@
 			{oncommand}
 		/>
 	{:else if view.viewport.kind === 'preview'}
-		<ImageEditorSurface {labels} pixels={view.viewport.pixels} {oncommand} />
+		<ImageEditorSurface pixels={view.viewport.pixels} {oncommand} />
 	{/if}
 	{#if view.feedback}
 		<StatusMessage {...view.feedback} />
 	{/if}
-	<ImageEditorControls {labels} {view} {oncommand} />
+	<ImageEditorControls {view} {oncommand} />
 </section>
 
 <style>

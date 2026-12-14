@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import 'delightful-ui/theme.css'
 	import {
 		PUBLIC_JAZZ_APP_ID,
@@ -24,16 +25,13 @@
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
 	import { setFinanceWorker, type FinanceWorkerClient } from '#lib/runtime/worker/context.js'
 
-	let {
-		children: routeContent,
-		data
-	}: { children: Snippet; data: import('./$types.js').LayoutData } = $props()
+	let { children: routeContent }: { children: Snippet } = $props()
 	let client = $state.raw<FinanceWorkerClient>()
 	let serverUrl = $state('')
 	const emptyImageEditor = readable(null)
 	const imageEditor = $derived(client?.imageEditor ?? emptyImageEditor)
 	const live = $derived(client ? fromStore(client.view) : undefined)
-	const copy = $derived(live?.current.controlLabels)
+
 	setFinanceWorker({
 		get client() {
 			if (!client) throw new Error('Finance worker has not mounted')
@@ -61,9 +59,7 @@
 					shallow: replace && new URL(destination, location.href).pathname === location.pathname,
 					state: page.state
 				})
-			},
-			undefined,
-			data.bootstrap
+			}
 		)
 		client = owner
 		owner.observeRoute()
@@ -90,14 +86,13 @@
 	})
 </script>
 
-<SkipControl href="#main-content">{data.bootstrap.skip}</SkipControl>
+<SkipControl href="#main-content">{m['navigation.skip_to_main_content']()}</SkipControl>
 <DemoViewport enabled={PUBLIC_SIMPLEFIN_DEMO === 'true'} />
 <main id="main-content">
-	{#if client && copy}
+	{#if client}
 		<WorkerSharing {client} />
-		<DeveloperMenu {copy} appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
+		<DeveloperMenu appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
 		<WorkerAccounts
-			{copy}
 			view={client.view}
 			location={client.location}
 			onRetryWorkspaceNavigation={client.retryWorkspaceNavigation}
@@ -109,7 +104,6 @@
 		>
 			{#snippet footer()}
 				<AppDrawerStatus
-					{copy}
 					syncConfigured
 					browserOffline={live?.current.bank?.offline ?? true}
 					bankSync={{
@@ -125,7 +119,6 @@
 			{/snippet}
 			{#snippet notices(view)}
 				<MutationRejectionNotice
-					{copy}
 					notice={view.mutationRejected}
 					onDismiss={() => client?.dismissMutationNotice(view)}
 				/>
@@ -150,7 +143,6 @@
 				{/each}
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
-						{copy}
 						kind="download"
 						disabled={!view.workspaceNavigation}
 						view={view.backup}
@@ -166,15 +158,14 @@
 		</WorkerAccounts>
 	{:else}
 		<JazzStartup
-			message={live?.current.startupMessages[0]?.text ?? data.bootstrap.starting}
+			message={live?.current.startupMessages[0]?.text ?? m['database.starting']()}
 			error={live?.current.startupMessages[0]?.error ?? false}
-			retryLabel={data.bootstrap.retry}
+			retryLabel={m['actions.retry']()}
 			{...live?.current.startupMessages[0]?.retry ? { onRetry: () => client?.retrySession() } : {}}
 		/>
 	{/if}
-	{#if client && copy && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
+	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
 		<WorkspaceBackup
-			{copy}
 			kind="restore"
 			disabled={!live.current.workspaceNavigation}
 			view={live.current.workspaceRestore}
@@ -182,9 +173,8 @@
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}
 		/>
 	{/if}
-	{#if client && copy && $imageEditor}
+	{#if client && $imageEditor}
 		{#key $imageEditor.port}<WorkerImageEditor
-				{copy}
 				file={$imageEditor.file}
 				port={$imageEditor.port}
 				onfinish={client.closeImageEditor}

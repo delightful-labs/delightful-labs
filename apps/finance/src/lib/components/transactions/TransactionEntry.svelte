@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '../navigation/page-navigation.js'
@@ -8,87 +9,31 @@
 	import WorkerTransactionEntry from '../worker/WorkerTransactionEntry.svelte'
 	import WorkerAccountCreation from '../worker/WorkerAccountCreation.svelte'
 	let {
-		copy,
 		kind
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'accountName'
-			| 'accountType'
-			| 'accountsTypeBank'
-			| 'accountsTypeCard'
-			| 'addAccount'
-			| 'addAnotherTransaction'
-			| 'addCategory'
-			| 'addExpenses'
-			| 'addImages'
-			| 'addIncome'
-			| 'amount'
-			| 'appName'
-			| 'cancel'
-			| 'cash'
-			| 'category'
-			| 'check'
-			| 'checkDate'
-			| 'checkNumber'
-			| 'close'
-			| 'currenciesTanzanianShilling'
-			| 'currenciesUsDollar'
-			| 'currency'
-			| 'date'
-			| 'description'
-			| 'editImage'
-			| 'enterAmount'
-			| 'enterCheckDate'
-			| 'enterCheckNumber'
-			| 'enterPaymentMethod'
-			| 'formsEnterDate'
-			| 'formsSelectAccount'
-			| 'formsSelectCategory'
-			| 'formsValidationError'
-			| 'imageDetails'
-			| 'imageEditor'
-			| 'imagesEditFailed'
-			| 'imagesFormats'
-			| 'imagesMaxCount'
-			| 'imagesMaxFileSize'
-			| 'memo'
-			| 'paymentMethod'
-			| 'removeImage'
-			| 'retry'
-			| 'saveTransaction'
-			| 'selectAccount'
-			| 'selectAccountType'
-			| 'selectCategory'
-			| 'selectImages'
-			| 'statusUnavailableAccount'
-			| 'statusUnavailableCategory'
-			| 'transactionsPaymentElectronic'
-			| 'transactionsPaymentTransfer'
-			| 'transfersConvertToTransfer'
-			| 'unspecified'
-		>
 		kind: TransactionKind
 	} = $props()
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
 	const navigation = getPageNavigation()
-	const title = $derived(kind === 'income' ? copy.addIncome : copy.addExpenses)
+	const title = $derived(
+		kind === 'income'
+			? m['actions.add_subject']({ subject: m['nouns.income']({ count: 1 }) })
+			: m['actions.add_subject']({ subject: m['nouns.expense']({ count: 2 }) })
+	)
 </script>
 
-<svelte:head><title>{title} · {copy.appName}</title></svelte:head>
+<svelte:head><title>{title} · {m['app.name']()}</title></svelte:head>
 <PageLayout {navigation}>
 	{#snippet pageHeading()}<PageHeader {title} />{/snippet}
 	{#if state.current.transactionKind === kind}
 		<WorkerTransactionEntry
-			{copy}
 			view={state.current}
 			onsend={client.transactionEntryCommand}
 			oncancel={() => client.navigateTransaction(null, state.current)}
 		/>
 		{#if state.current.transactionEntry?.form.readiness.kind === 'blocked' && state.current.transactionEntry.form.readiness.reason === 'noAccounts'}
-			<WorkerAccountCreation {copy} view={state.current} onsend={client.accountCreationCommand} />
+			<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
 		{/if}
 	{/if}
 </PageLayout>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { data } = $props()
+	import { t, action, noun } from '../../../lib/localization/index.js'
 	import ReaderAnnotations from '../../../lib/annotations/ReaderAnnotations.svelte'
 	import { page } from '$app/state'
 	import { tick, untrack } from 'svelte'
@@ -133,15 +133,14 @@
 	})
 </script>
 
-<svelte:head><title>{book?.title ?? data.bookHeading}</title></svelte:head>
+<svelte:head><title>{book?.title ?? noun('book')}</title></svelte:head>
 <div class="page-workspace">
 	<AccountDrawer bind:this={accountDrawer} open={false} focused={reading?.focused ?? false} />
 	<div class="page-content" inert={accountDrawer?.isModal() ?? false}>
 		{#if book?.kind === 'available' && reading && client}
 			{#if !reading.focused}
 				<ReaderTopNavigation
-					labels={reading.labels}
-					label={data.bookHeading}
+					label={noun('book')}
 					bind:this={navigation}
 					{controlsId}
 					open={settingsOpen}
@@ -151,7 +150,7 @@
 			{:else}
 				<div class="reader-toggle" data-reader-overlay>
 					<Button bind:this={showControls} onclick={() => send({ type: 'SHOW_CONTROLS' })}
-						>{reading.labels.showControls}</Button
+						>{t('reader.show_controls')}</Button
 					>
 				</div>
 			{/if}
@@ -170,18 +169,17 @@
 							{#key book.target?.requestId}{#key book.generation}
 									{@const requestId = book.target?.requestId}
 									<SavedContent
-										labels={reading.labels}
 										book={book.content}
 										onready={(root, fragments) => ready(root, fragments, requestId)}
 										onrelease={() => release(requestId)}
 									/>
 								{/key}{/key}
 						</ReaderView>
-						<nav class="chapter-navigation" aria-label={reading.labels.chapters}>
+						<nav class="chapter-navigation" aria-label={noun('chapter', 2)}>
 							{#if book.previous}<a href={book.previous} rel="prev"
-									>{reading.labels.previousChapter}</a
+									>{action('previous', 'chapter')}</a
 								>{/if}
-							{#if book.next}<a href={book.next} rel="next">{reading.labels.nextChapter}</a>{/if}
+							{#if book.next}<a href={book.next} rel="next">{action('next', 'chapter')}</a>{/if}
 						</nav>
 					</article>
 					{#key book.target?.requestId}
@@ -194,7 +192,6 @@
 					{/key}
 				</div>
 				<ReaderSettingsDrawer
-					labels={reading.labels}
 					bind:this={settingsDrawer}
 					id={controlsId}
 					bind:open={settingsOpen}
@@ -211,8 +208,8 @@
 					onclose={() => navigation?.focusTrigger()}
 				>
 					{#snippet contents(onnavigate)}
-						<Details summary={reading.labels.contents}>
-							<nav aria-label={reading.labels.contents}>
+						<Details summary={t('reader.contents')}>
+							<nav aria-label={t('reader.contents')}>
 								<ol>
 									{#each book.contents as entry, index (entry.href + ':' + index)}<li>
 											<a href={entry.href} onclick={onnavigate}>{entry.label}</a>

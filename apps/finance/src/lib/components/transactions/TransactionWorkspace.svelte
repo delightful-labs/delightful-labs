@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import NavigationSpacer from '../navigation/NavigationSpacer.svelte'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '../navigation/PageHeader.svelte'
@@ -12,7 +13,6 @@
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
 
 	let {
-		copy,
 		navigation,
 		children,
 		list,
@@ -21,11 +21,6 @@
 		drawerHeading = heading,
 		listHref
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'backToList' | 'closeTransactions' | 'openTransactions'
-		>
-
 		navigation: Snippet
 		children: Snippet
 		list: Snippet<[boolean, Snippet, Snippet?]>
@@ -83,7 +78,9 @@
 					</PageLayout>
 				{/if}
 				{#if !desktop && listHref}
-					<AppLink href={listHref}>{copy.backToList}</AppLink>
+					<AppLink href={listHref}
+						>{m['actions.back_to_subject']({ subject: m['nouns.list']({ count: 1 }) })}</AppLink
+					>
 				{/if}
 				{@render children()}
 			</div>
@@ -95,7 +92,9 @@
 				heading={drawerHeading}
 				headingHidden
 				showCloseButton={false}
-				closeLabel={copy.closeTransactions}
+				closeLabel={m['actions.close_subject']({
+					subject: m['nouns.transaction']({ count: 2 })
+				})}
 				bind:open={drawerOpen}
 			>
 				<div class="transaction-list">
@@ -119,7 +118,13 @@
 			>
 				<Icon icon={drawerOpen ? CloseIcon : ListIcon} />
 				<ScreenReaderText
-					>{drawerOpen ? copy.closeTransactions : copy.openTransactions}</ScreenReaderText
+					>{drawerOpen
+						? m['actions.close_subject']({
+								subject: m['nouns.transaction']({ count: 2 })
+							})
+						: m['actions.open_subject']({
+								subject: m['nouns.transaction']({ count: 2 })
+							})}</ScreenReaderText
 				>
 			</Button>
 		</div>

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { tick, untrack, onMount } from 'svelte'
 	import { createActor } from 'xstate'
-	import type { createTagInputFeedback } from './tag-input-feedback.js'
+	import {
+		selectTagInputFeedback,
+		type createTagInputFeedbackMachine
+	} from './tag-input-feedback.js'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import ScreenReaderText from '../ScreenReaderText.svelte'
 	import Button from '../Button.svelte'
@@ -9,7 +12,11 @@
 
 	type Option = { value: string; label: string }
 	type Props = {
-		feedback: ReturnType<typeof createTagInputFeedback>
+		feedback: ReturnType<typeof createTagInputFeedbackMachine>
+		label: string
+		addLabel: string
+		selectedTagsLabel: string
+		removeLabel: (name: string) => string
 		instructions?: string
 		errorMessage?: string
 		'aria-describedby'?: HTMLInputAttributes['aria-describedby']
@@ -31,6 +38,10 @@
 	const generatedId = $props.id()
 	let {
 		feedback,
+		label,
+		addLabel,
+		selectedTagsLabel,
+		removeLabel,
 		instructions,
 		errorMessage,
 		'aria-describedby': ariaDescribedby,
@@ -53,7 +64,7 @@
 		if (value === undefined) value = [...defaultValue]
 	})
 	let tagsList = $state<HTMLUListElement>()
-	const actor = createActor(untrack(() => feedback.machine))
+	const actor = createActor(untrack(() => feedback))
 	let snapshot = $state.raw(actor.getSnapshot())
 	onMount(() => {
 		const subscription = actor.subscribe((next) => (snapshot = next))
@@ -63,12 +74,7 @@
 			actor.stop()
 		}
 	})
-	const feedbackView = $derived(
-		feedback.select(snapshot, (value ?? []).map(optionLabel))
-	)
-	const label = $derived(feedbackView.label)
-	const addLabel = $derived(feedbackView.add)
-	const selectedTagsLabel = $derived(feedbackView.selected)
+	const feedbackView = $derived(selectTagInputFeedback(snapshot))
 	const status = $derived(feedbackView.status)
 	const duplicate = $derived(feedbackView.duplicate)
 	const invalidDraft = $derived(feedbackView.invalid)
@@ -356,7 +362,7 @@
 						<button
 							type="button"
 							disabled={locked}
-							aria-label={feedbackView.remove[optionLabel(tag)]}
+							aria-label={removeLabel(optionLabel(tag))}
 							onclick={() => remove(index)}
 							><span aria-hidden="true">×</span></button
 						>

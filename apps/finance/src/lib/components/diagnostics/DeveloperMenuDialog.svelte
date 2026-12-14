@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Dialog, SkipControl } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 
 	let {
-		copy,
 		children,
 		appId,
 		serverUrl,
@@ -11,18 +11,6 @@
 		accountId,
 		onOpenStateInspector
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'close'
-			| 'developerAccountId'
-			| 'developerBrowserOrigin'
-			| 'developerJazzAppId'
-			| 'developerJazzServerUrl'
-			| 'developerMenu'
-			| 'developerUnavailable'
-			| 'openJazzInspector'
-			| 'openStateInspector'
-		>
 		children: Snippet
 		appId: string
 		serverUrl: string
@@ -40,24 +28,28 @@
 	aria-controls={dialogId}
 	onclick={() => (open = true)}
 >
-	{copy.developerMenu}
+	{m['developer.menu']()}
 </SkipControl>
 
-<Dialog id={dialogId} heading={copy.developerMenu} bind:open closedby="any">
+<Dialog id={dialogId} heading={m['developer.menu']()} bind:open closedby="any">
 	<dl>
-		<dt>{copy.developerBrowserOrigin}</dt>
-		<dd><code>{browserOrigin || copy.developerUnavailable}</code></dd>
-		<dt>{copy.developerJazzAppId}</dt>
-		<dd><code>{appId || copy.developerUnavailable}</code></dd>
-		<dt>{copy.developerJazzServerUrl}</dt>
-		<dd><code>{serverUrl || copy.developerUnavailable}</code></dd>
-		<dt>{copy.developerAccountId}</dt>
-		<dd><code>{accountId || copy.developerUnavailable}</code></dd>
+		<dt>{m['developer.browser_origin']()}</dt>
+		<dd><code>{browserOrigin || m['developer.unavailable']()}</code></dd>
+		<dt>{m['developer.jazz_app_id']()}</dt>
+		<dd><code>{appId || m['developer.unavailable']()}</code></dd>
+		<dt>{m['developer.jazz_server_url']()}</dt>
+		<dd><code>{serverUrl || m['developer.unavailable']()}</code></dd>
+		<dt>{m['developer.account_id']()}</dt>
+		<dd><code>{accountId || m['developer.unavailable']()}</code></dd>
 	</dl>
-	<Button type="button" onclick={onOpenStateInspector}>{copy.openStateInspector}</Button>
+	<Button type="button" onclick={onOpenStateInspector}
+		>{m['actions.open_subject']({
+			subject: m['developer.stately_inspector']()
+		})}</Button
+	>
 	<a href="https://v2.inspector.jazz.tools/" target="_blank" rel="noopener noreferrer"
-		>{copy.openJazzInspector}</a
+		>{m['actions.open_subject']({ subject: m['developer.jazz_inspector']() })}</a
 	>
 	{@render children()}
-	<Button type="button" onclick={() => (open = false)}>{copy.close}</Button>
+	<Button type="button" onclick={() => (open = false)}>{m['actions.close']()}</Button>
 </Dialog>

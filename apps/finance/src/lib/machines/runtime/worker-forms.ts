@@ -561,7 +561,6 @@ export function selectFinanceFormsView(
 			? created.data
 			: null
 	const profileView = workerProfileForms.safeParse({
-		labels: identity?.profileLabels,
 		name: identity?.profileName,
 		avatar: identity?.profileAvatar
 	})

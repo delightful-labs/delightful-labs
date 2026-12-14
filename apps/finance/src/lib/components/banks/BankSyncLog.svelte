@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Details } from 'delightful-ui'
 	import type {
 		BankMessage,
@@ -7,7 +8,6 @@
 	import { getLocale } from '#lib/paraglide/runtime.js'
 
 	let {
-		labels,
 		connections,
 		connectionId,
 		onConnection,
@@ -17,7 +17,6 @@
 		hasEarlier,
 		onEarlier
 	}: {
-		labels: BankLogPresentation['labels']
 		connections: BankLogPresentation['connections']
 		connectionId: string | undefined
 		onConnection: (id: string) => void
@@ -33,10 +32,12 @@
 	)
 	const numbers = $derived(new Intl.NumberFormat(getLocale()))
 	function count(value: number | null) {
-		return value === null ? labels.unspecified : numbers.format(value)
+		return value === null ? m['labels.unspecified']() : numbers.format(value)
 	}
 	function initiator(id: string) {
-		return profiles.find((profile) => profile.userId === id)?.displayName || labels.unavailable
+		return (
+			profiles.find((profile) => profile.userId === id)?.displayName || m['developer.unavailable']()
+		)
 	}
 </script>
 
@@ -46,51 +47,53 @@
 		'importedCount' | 'existingCount' | 'omittedCount'
 	>
 )}
-	<dt>{labels.imported}</dt>
+	<dt>{m['actions.imported']()}</dt>
 	<dd>{count(result.importedCount)}</dd>
-	<dt>{labels.existing}</dt>
+	<dt>{m['actions.existing']()}</dt>
 	<dd>{count(result.existingCount)}</dd>
-	<dt>{labels.omitted}</dt>
+	<dt>{m['actions.omitted']()}</dt>
 	<dd>{count(result.omittedCount)}</dd>
 {/snippet}
 
 {#snippet failure(message: BankMessage | undefined)}
-	{#if message}<dt>{labels.description}</dt>
+	{#if message}<dt>{m['labels.description']()}</dt>
 		<dd>{message.text}</dd>{/if}
 {/snippet}
 
-<section aria-label={labels.heading}>
-	<h2>{labels.heading}</h2>
+<section aria-label={m['bank.log_title']()}>
+	<h2>{m['bank.log_title']()}</h2>
 	{#if connections.length > 0}
 		<label>
-			{labels.bank}
+			{m['bank.title']()}
 			<select value={connectionId} onchange={(event) => onConnection(event.currentTarget.value)}>
 				{#each connections as connection (connection.id)}
 					<option value={connection.id}
-						>{`${dates.format(connection.claimedAt)} — ${connection.ownerId ? initiator(connection.ownerId) : labels.unavailable} (${connection.status.text})`}</option
+						>{`${dates.format(connection.claimedAt)} — ${connection.ownerId ? initiator(connection.ownerId) : m['developer.unavailable']()} (${connection.status.text})`}</option
 					>
 				{/each}
 			</select>
 		</label>
 	{/if}
 	{#if attempts.length === 0}
-		<p>{labels.empty}</p>
+		<p>{m['labels.no_subjects_yet']({ subjects: m['bank.log_title']() })}</p>
 	{/if}
 	{#each attempts as attempt (attempt.id)}
 		<Details summary={`${dates.format(attempt.startedAt)} — ${attempt.outcome.text}`}>
 			<dl>
-				<dt>{labels.start}</dt>
+				<dt>{m['labels.start_subject']({ subject: m['nouns.date']({ count: 1 }) })}</dt>
 				<dd>
 					<time datetime={attempt.startedAt.toISOString()}>{dates.format(attempt.startedAt)}</time>
 				</dd>
-				<dt>{labels.end}</dt>
+				<dt>{m['labels.end_subject']({ subject: m['nouns.date']({ count: 1 }) })}</dt>
 				<dd>
-					{attempt.finishedAt === null ? labels.unspecified : dates.format(attempt.finishedAt)}
+					{attempt.finishedAt === null
+						? m['labels.unspecified']()
+						: dates.format(attempt.finishedAt)}
 				</dd>
-				<dt>{labels.createdBy}</dt>
+				<dt>{m['transactions.created_by']()}</dt>
 				<dd>{initiator(attempt.initiatedBy)}</dd>
 				{@render counts(attempt)}
-				<dt>{labels.status}</dt>
+				<dt>{m['labels.status_subject']({ subject: m['bank.title']() })}</dt>
 				<dd>{attempt.importSettlement.text}</dd>
 				{@render failure(attempt.failure)}
 			</dl>
@@ -104,7 +107,9 @@
 			{/each}
 		</Details>
 	{/each}
-	{#if hasEarlier}<Button onclick={onEarlier}>{labels.more}</Button>{/if}
+	{#if hasEarlier}<Button onclick={onEarlier}
+			>{m['labels.more_subjects']({ subjects: m['bank.log_title']() })}</Button
+		>{/if}
 </section>
 
 <style>

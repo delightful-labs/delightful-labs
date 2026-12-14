@@ -1,14 +1,13 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button } from 'delightful-ui'
 	import type { PwaUpdatePresentation } from '#lib/machines/pwa/pwa-update.js'
 	let {
 		view,
-		laterLabel,
 		onUpdate,
 		onLater
 	}: {
 		view: PwaUpdatePresentation | undefined
-		laterLabel: string
 		onUpdate: () => void
 		onLater: () => void
 	} = $props()
@@ -18,7 +17,7 @@
 	<p role="status">{view?.visible ? view.message : ''}</p>
 	{#if view?.visible}
 		<Button disabled={view.busy} onclick={onUpdate}>{view.actionLabel}</Button>
-		{#if view.canLater}<Button onclick={onLater}>{laterLabel}</Button>{/if}
+		{#if view.canLater}<Button onclick={onLater}>{m['pwa_update.later']()}</Button>{/if}
 	{/if}
 </div>
 

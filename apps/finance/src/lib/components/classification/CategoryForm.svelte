@@ -1,14 +1,13 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { InputText, Select } from 'delightful-ui'
 	import type { Category } from '#lib/queries.js'
 	import type { ManagementView } from '#lib/contracts/management-contract.js'
-	import type { WorkerClassificationLabels } from '#lib/contracts/worker-forms.js'
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
-		labels,
 		scope,
 		view,
 		onopen,
@@ -19,7 +18,6 @@
 		catalogs = [],
 		trigger
 	}: {
-		labels: WorkerClassificationLabels['category']['form']
 		scope: unknown
 		view: ManagementView<Category>
 		onopen: () => void
@@ -41,7 +39,7 @@
 	bind:this={modal}
 	{trigger}
 	{scope}
-	label={labels.add}
+	label={m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 	{view}
 	{onopen}
 	{onsubmit}
@@ -50,7 +48,7 @@
 	{#snippet fields(form)}
 		{#if catalogs.length > 0}
 			<Select
-				label={labels.account}
+				label={m['nouns.account']({ count: 1 })}
 				id="category-catalog"
 				name="catalogAccountId"
 				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
@@ -62,7 +60,7 @@
 			</Select>
 		{/if}
 		<InputText
-			label={labels.name}
+			label={m['labels.subject_name']({ subject: m['nouns.category']({ count: 1 }) })}
 			id="category-name"
 			name="name"
 			required
@@ -72,15 +70,15 @@
 			<input type="hidden" name="kind" value={fixedKind} />
 		{:else}
 			<Select
-				label={labels.kind}
+				label={m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}
 				id="category-kind"
 				name="kind"
 				required
 				disabled={!form.fieldsEditable}
 				defaultValue={EXPENSE}
 			>
-				<option value={EXPENSE}>{labels.expense}</option>
-				<option value={INCOME}>{labels.income}</option>
+				<option value={EXPENSE}>{m['nouns.expense']({ count: 2 })}</option>
+				<option value={INCOME}>{m['nouns.income']({ count: 1 })}</option>
 			</Select>
 		{/if}
 	{/snippet}

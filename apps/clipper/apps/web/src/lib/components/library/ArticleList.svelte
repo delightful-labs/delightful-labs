@@ -18,7 +18,10 @@
 		hasMore,
 		onmore
 	}: {
-		articleLabels: Record<string, import('../../localization/library.js').ArticleControlLabels>
+		articleLabels: Record<
+			string,
+			ReturnType<typeof import('../../machines/capture/library.js').selectArticleActionLabels>
+		>
 		moreLabel: string
 		rows: LibraryArticle[]
 		readable: Record<string, boolean>

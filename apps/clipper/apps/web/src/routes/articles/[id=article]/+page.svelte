@@ -1,5 +1,5 @@
 <script lang="ts">
-	let { data } = $props()
+	import { t } from '../../../lib/localization/index.js'
 	import ReaderAnnotations from '../../../lib/annotations/ReaderAnnotations.svelte'
 	import { page } from '$app/state'
 	import { useWorkerLibrary } from '../../../lib/runtime/worker/context.js'
@@ -112,7 +112,7 @@
 </script>
 
 <svelte:head
-	><title>{reader?.kind === 'available' ? reader.document.title : data.readerHeading}</title
+	><title>{reader?.kind === 'available' ? reader.document.title : t('reader.heading')}</title
 	></svelte:head
 >
 <div class="page-workspace">
@@ -121,11 +121,10 @@
 		{#if runtime.actor}
 			{#key runtime.actor}{#key page.params.id}
 					{#if reader?.kind === 'available' && view && reading && client}
-						<ReaderFootnotes labels={reading.labels}>
+						<ReaderFootnotes>
 							{#snippet children(onlink, clearFootnote)}
 								{#if !reading.focused}
 									<ReaderTopNavigation
-										labels={reading.labels}
 										bind:this={navigation}
 										{controlsId}
 										open={settingsOpen}
@@ -136,7 +135,7 @@
 								{#if reading.focused}
 									<div class="reader-toggle" data-reader-overlay>
 										<Button bind:this={showControls} onclick={() => send({ type: 'SHOW_CONTROLS' })}
-											>{reading.labels.showControls}</Button
+											>{t('reader.show_controls')}</Button
 										>
 									</div>
 								{/if}
@@ -150,7 +149,6 @@
 												>
 											</header>
 											{#if article?.trashed}<ReaderActions
-													labels={reading.labels}
 													trashed={article?.trashed === true}
 													archived={article?.status === 'archive'}
 													enabled={view.canOrganize}
@@ -166,7 +164,6 @@
 											/>
 											<ReaderView preferences={reading.preferences}>
 												<SavedContent
-													labels={reading.labels}
 													asset={reader.asset}
 													imageViews={view.imageViews}
 													onretryimage={(id) => client?.send({ type: 'RETRY_IMAGE', id })}
@@ -183,7 +180,6 @@
 											</ReaderView>
 											{#if !article?.trashed}<footer>
 													<ReaderActions
-														labels={reading.labels}
 														trashed={article?.trashed === true}
 														archived={article?.status === 'archive'}
 														enabled={view.canOrganize}
@@ -194,7 +190,6 @@
 										</article>
 									</div>
 									<ReaderSettingsDrawer
-										labels={reading.labels}
 										bind:this={settingsDrawer}
 										id={controlsId}
 										bind:open={settingsOpen}

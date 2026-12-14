@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type {
 		WorkerTransferListView,
 		WorkerLedgerRecord
@@ -9,24 +10,11 @@
 	import TransactionListView from '../transactions/TransactionListView.svelte'
 	import AppLink from '../navigation/AppLink.svelte'
 	let {
-		copy,
 		view,
 		pageHref,
 		transferHref,
 		onPage
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'morePages'
-			| 'nextPage'
-			| 'previousPage'
-			| 'statusUnavailableAccount'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-			| 'transferDetails'
-		>
-
 		view: WorkerTransferListView
 		pageHref: (page: number) => string
 		transferHref: (id: string) => string
@@ -57,7 +45,6 @@
 <TransactionListView
 	rowLabels={view?.rowLabels ?? {}}
 	pages={view?.pages ?? []}
-	{copy}
 	{groups}
 	noAccountsSelected={view.noAccountsSelected}
 	page={view.page}
@@ -71,13 +58,23 @@
 	{#snippet item(expense)}
 		{@const income = incomeByExpense.get(expense.id)}
 		{#if income}
-			{@const source = accountNames.get(expense.accountId) ?? copy.statusUnavailableAccount}
-			{@const destination = accountNames.get(income.accountId) ?? copy.statusUnavailableAccount}
+			{@const source =
+				accountNames.get(expense.accountId) ??
+				m['status.unavailable_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
+			{@const destination =
+				accountNames.get(income.accountId) ??
+				m['status.unavailable_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
 			<li>
 				<AppLink
 					href={transactionHref(expense.id)}
 					class="transfer-link"
-					aria-label={`${copy.transferDetails}: ${source} → ${destination}, ${money(expense)} → ${money(income)}`}
+					aria-label={`${m['labels.subject_details']({
+						subject: m['nouns.transfer']({ count: 1 })
+					})}: ${source} → ${destination}, ${money(expense)} → ${money(income)}`}
 				>
 					<Text size="sm"><strong>{source} → {destination}</strong></Text>
 					<Text size="sm"

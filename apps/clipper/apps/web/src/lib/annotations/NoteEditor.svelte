@@ -1,17 +1,16 @@
 <script lang="ts">
+	import { t, noun } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import { Textarea, Button, StatusMessage } from 'delightful-ui'
 	import { textFieldSync } from 'jazz-tools/text-field'
 	import type { NoteDraftRecord } from '../notes/schema.js'
 	import type { AnnotationCommand } from './schema.js'
 	let {
-		labels,
 		note,
 		documentId,
 		enabled,
 		send
 	}: {
-		labels: import('../localization/annotations.js').AnnotationLabels
 		note: { id: string; text: string; drafts?: NoteDraftRecord[] }
 		documentId: string
 		enabled: boolean
@@ -34,19 +33,20 @@
 	})
 </script>
 
-<Textarea bind:element label={labels.note} defaultValue={initial} disabled={!enabled} />
+<Textarea bind:element label={noun('note')} defaultValue={initial} disabled={!enabled} />
 <Button
 	appearance="flat"
 	disabled={!enabled}
-	onclick={() => send({ type: 'DELETE_NOTE', documentId, id: note.id })}>{labels.removeNote}</Button
+	onclick={() => send({ type: 'DELETE_NOTE', documentId, id: note.id })}
+	>{t('actions.remove_name', { name: noun('note') })}</Button
 >
 
 {#each note.drafts ?? [] as record (record.writerId)}
-	<StatusMessage variant="info" text={labels.conflict} />
-	<Textarea label={labels.note} defaultValue={record.draft.text} readonly />
+	<StatusMessage variant="info" text={t('errors.conflict', { subject: noun('note') })} />
+	<Textarea label={noun('note')} defaultValue={record.draft.text} readonly />
 	<Button
 		disabled={!enabled}
 		onclick={() => send({ type: 'KEEP_DRAFT', documentId, id: note.id, writerId: record.writerId })}
-		>{labels.keep}</Button
+		>{t('notes.keep_text')}</Button
 	>
 {/each}

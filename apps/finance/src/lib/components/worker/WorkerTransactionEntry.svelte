@@ -5,59 +5,11 @@
 	import type { WorkerFormCommand } from '../../contracts/worker-forms.js'
 	import { transactionPages } from '../../domain/transaction-kind.js'
 	let {
-		copy,
 		view,
 		entry = view.transactionEntry,
 		onsend,
 		oncancel
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'addAnotherTransaction'
-			| 'addCategory'
-			| 'addImages'
-			| 'amount'
-			| 'cancel'
-			| 'cash'
-			| 'category'
-			| 'check'
-			| 'checkDate'
-			| 'checkNumber'
-			| 'close'
-			| 'date'
-			| 'description'
-			| 'editImage'
-			| 'enterAmount'
-			| 'enterCheckDate'
-			| 'enterCheckNumber'
-			| 'enterPaymentMethod'
-			| 'formsEnterDate'
-			| 'formsSelectAccount'
-			| 'formsSelectCategory'
-			| 'formsValidationError'
-			| 'imageDetails'
-			| 'imageEditor'
-			| 'imagesEditFailed'
-			| 'imagesFormats'
-			| 'imagesMaxCount'
-			| 'imagesMaxFileSize'
-			| 'memo'
-			| 'paymentMethod'
-			| 'removeImage'
-			| 'retry'
-			| 'saveTransaction'
-			| 'selectAccount'
-			| 'selectCategory'
-			| 'selectImages'
-			| 'statusUnavailableAccount'
-			| 'statusUnavailableCategory'
-			| 'transactionsPaymentElectronic'
-			| 'transactionsPaymentTransfer'
-			| 'transfersConvertToTransfer'
-			| 'unspecified'
-		>
-
 		entry?: FinanceWorkerView['transactionEntry'] | FinanceWorkerView['transactionEdit']
 		view: FinanceWorkerView
 		oncancel?: (() => void) | undefined
@@ -106,7 +58,6 @@
 	{#if entry.form.readiness.kind === 'ready' || ('initialTransaction' in entry && entry.initialTransaction)}
 		{#key scopeKey}
 			<TransactionForm
-				{copy}
 				mode={'transactionId' in entry ? 'edit' : 'create'}
 				initialTransaction={'initialTransaction' in entry
 					? (entry.initialTransaction ?? undefined)

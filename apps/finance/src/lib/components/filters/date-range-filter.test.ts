@@ -1,11 +1,10 @@
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import DateRangeFilter from './DateRangeFilter.svelte'
 
 function filter(start: string, end: string) {
 	return render(DateRangeFilter, {
-		props: { copy: controlLabels(), start, end, onchange: () => {}, onpreset: () => {} }
+		props: { start, end, onchange: () => {}, onpreset: () => {} }
 	}).body
 }
 

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { fromStore } from 'svelte/store'
+	import { m } from '#lib/paraglide/messages.js'
+	import { createSharingLabels } from 'delightful-local-first/workspace/sharing/messages'
 	import { Button, Checkbox } from 'delightful-ui'
 	import SharingView from 'delightful-local-first/workspace/sharing/view'
 	import type { FinanceWorkerClient } from '#lib/runtime/worker/context.js'
@@ -11,12 +13,23 @@
 	$effect(() => {
 		if (!view?.open) allowSettings = false
 	})
-	const labels = $derived(view?.labels)
+	const heading = $derived(view?.target?.name ?? m['nouns.account']({ count: 1 }))
+	const labels = $derived({
+		heading,
+		...createSharingLabels('en', {
+			resource: heading,
+			status: m['labels.status_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
+			workspace: m['nouns.workspace']({ count: 1 }),
+			settings: m['labels.subject_settings']({ subject: m['nouns.account']({ count: 1 }) })
+		}),
+		removeAccess: m['actions.remove_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
+		signIn: m['login.atproto_sign_in']()
+	})
 	const feedback = $derived(view?.message && !view.message.action ? view.message : undefined)
 </script>
 
 <!-- Native close must run while the dialog is mounted to restore opener focus. -->
-{#if view && labels}
+{#if view}
 	<SharingView
 		{view}
 		heading={labels.heading}

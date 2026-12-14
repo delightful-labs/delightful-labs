@@ -22,36 +22,32 @@ instructions when a generic template would lose meaning. Reuse must not mislead.
 
 ## Ownership and translation
 
-UI receives caller-localized labels/snippets. Local First owns composition copy;
-applications own domain text, navigation and app-specific explanations. Consumers
-must not reach into private component catalogs or import generated modules from
-another app. No shared framework, process-global locale singleton or new strings
-are introduced by this guidance.
-
-This is one monorepo rule for every app and package. A machine owns text only when
+This is one monorepo rule for every app and package. A machine owns text when
 its state selects that text: for example, Save / Saving / Retry on one control,
 an instruction for the current setup step, or a failure message for the selected
 outcome. Define and translate that text in state metadata, state-local resolvers
 or transition-owned results. Its view selector publishes ready-to-render strings
-and severity. Svelte renders those strings;
-it does not call translation functions, resolve message keys or reconstruct
-wording from domain statuses. Message keys/descriptors may be internal machine
-inputs, but are not a rendering contract that requires Svelte to translate them.
+and severity. Svelte renders those selected strings without resolving message
+keys or reconstructing wording from workflow statuses.
+
+Static labels may call the owning catalog's translation functions directly in
+Svelte. A label does not become state-dependent merely because its control is
+visible or enabled in only some states. This includes field labels, headings, navigation, ordinary action labels
+and record-name/count interpolation that does not select workflow feedback.
+Do not introduce label dictionaries, copy props, worker transport fields, load
+functions or view-composition wrappers solely to move static translation out of
+Svelte. Do not put fixed copy in machine context, root metadata or state schemas,
+add states solely to hold copy, or instantiate a machine just to obtain labels.
+A locale change alone is not a workflow-state dependency.
 
 Do not replace state-dependent message selection with an exported message registry,
 a presentation-side status-to-label map or a translation controller. Generic shared
 machines may accept consumer-localization bindings, keeping app catalogs private;
 their states still own message selection and publish translated view data.
-
-Fixed field labels, headings, navigation text and ordinary action labels belong
-outside machines, even when the screen has a workflow. Prepare them in ordinary
-localization functions at the existing host, load or view-composition boundary.
-Those functions may interpolate a record name or count; interpolation alone is
-not workflow-state selection. A view can combine this copy with a machine's
-selected messages before Svelte receives it. Do not put fixed copy in machine
-context, root metadata or state schemas, add states solely to hold copy, or
-instantiate a machine just to obtain labels. A locale change alone is not a
-workflow-state dependency.
+Reusable UI controls may accept translated labels or snippets when that is their
+natural public API. Local First owns its composition copy; apps own their domain
+copy. Consumers must not import another app's or component's private catalogs.
+These package boundaries do not require copy props throughout an app's own tree.
 
 Preserve the active locale as an explicit runtime fact where needed. Refresh
 visible and accessible text on locale changes without restarting issued work.
@@ -59,16 +55,10 @@ Transient translated view data may live in a machine; do not store UI translatio
 as durable workflow status or business state. Render localized text through
 Svelte's ordinary text escaping, never as raw HTML.
 
-The former Finance/Local First presentation-translation exception is superseded.
-Local agent files, package memories and historical migration records cannot
-restore a different boundary. They link here for shared practice.
-
-`pnpm monorepo:check-guidance` and CI also check Finance, Clipper and Local First
-Svelte sources for runtime catalog imports. Type-only text contracts and native
-locale formatters remain available. Keep new localization execution with its
-owning state or ordinary host/load/view-composition boundary, according to whether
-workflow state actually selects the text. The import audit enforces prepared
-rendering text; it does not require machine ownership of every label.
+The previous blanket restriction on Svelte translation and its import audit are
+superseded by this rule. Local guides and historical records link here; they do
+not define competing translation boundaries. No new catalog, translation framework
+or process-global locale singleton is introduced by this guidance.
 
 ## Message naming and reuse
 
@@ -114,7 +104,7 @@ a translation dependency without the shared dependency approval.
 
 Paraglide placeholders use `{subject}`; i18next uses `{{subject}}`. Both use the
 library's grammatical-number support and explicit interpolation inputs. Existing
-compiler differences do not permit different ownership or Svelte translation.
+compiler differences do not change the shared text-ownership rule.
 Locale propagation and SSR isolation remain explicit integration responsibilities;
 do not introduce a process-global mutable locale as a workaround.
 

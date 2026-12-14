@@ -1,8 +1,13 @@
 <script lang="ts">
-	import type { ArticleControlLabels } from '../../localization/library.js'
+	import type { selectArticleActionLabels } from '../../machines/capture/library.js'
+	import { t, noun } from '../../localization/index.js'
 	import { Button, Select } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
-	import { isArticleStatus, type OrganizationRequest } from '../../capture/organization.js'
+	import {
+		articleStatuses,
+		isArticleStatus,
+		type OrganizationRequest
+	} from '../../capture/organization.js'
 	let {
 		labels,
 		row,
@@ -11,7 +16,7 @@
 		ontrash,
 		ontags
 	}: {
-		labels: ArticleControlLabels
+		labels: ReturnType<typeof selectArticleActionLabels>
 		row: LibraryArticle
 		enabled: boolean
 		onorganize: (request: OrganizationRequest) => void
@@ -22,7 +27,7 @@
 
 <div class="organization-controls">
 	<Select
-		label={labels.status}
+		label={t('library.status_label')}
 		value={row.status ?? 'inbox'}
 		disabled={!enabled}
 		onchange={(event) => {
@@ -30,8 +35,8 @@
 			if (isArticleStatus(value)) onorganize({ id: row.id, field: 'status', value })
 		}}
 	>
-		{#each labels.statuses as status}
-			<option value={status.value}>{status.label}</option>
+		{#each articleStatuses as status}
+			<option value={status}>{t(`library.views.${status}`)}</option>
 		{/each}
 	</Select>
 	<Button
@@ -49,7 +54,7 @@
 		onclick={(event) => ontrash(event.currentTarget)}>{labels.trash}</Button
 	>
 	<Button appearance="flat" disabled={!enabled} onclick={(event) => ontags(event.currentTarget)}
-		>{labels.tags}</Button
+		>{noun('tag', 2)}</Button
 	>
 </div>
 

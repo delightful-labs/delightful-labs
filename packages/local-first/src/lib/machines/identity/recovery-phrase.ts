@@ -8,7 +8,7 @@ import type {
 	AvailableRecoveryScope,
 	RecoveryPhraseCapability,
 	RecoveryPhraseEvent,
-	RecoveryPhraseWorkflowView,
+	RecoveryPhraseView,
 	RecoveryScope
 } from '../../contracts/recovery-phrase.js'
 type Context = {
@@ -264,7 +264,7 @@ export function createRecoveryPhraseMachine(
 }
 export function selectRecoveryPhraseView(
 	snapshot: SnapshotFrom<ReturnType<typeof createRecoveryPhraseMachine>>
-): RecoveryPhraseWorkflowView {
+): RecoveryPhraseView {
 	const meta = Object.values(snapshot.getMeta())
 	const labels =
 		meta.find((state) => state?.messages)?.messages?.() ??

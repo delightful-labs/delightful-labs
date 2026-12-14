@@ -1,21 +1,18 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { WorkspaceSelector as SharedWorkspaceSelector } from 'delightful-local-first/workspace'
 	import { createWorkspaceSelectorView } from 'delightful-local-first/workspace/presentation'
 	import type { WorkspaceDirectory } from 'delightful-local-first/workspace/contracts'
 	import { workspaceLabel } from '#lib/domain/workspace-routes.js'
 
 	let {
-		copy,
 		organizations,
 		organizationId,
-		label = copy.currentWorkspace,
+		label = m['labels.current_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		}),
 		onchange
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'currentWorkspace' | 'selectWorkspace' | 'workspaceEmpty'
-		>
-
 		organizations: Extract<WorkspaceDirectory, { status: 'available' }>['entries'] | undefined
 		organizationId: string | null
 		label?: string
@@ -33,8 +30,10 @@
 	)
 	const messages = $derived({
 		label,
-		placeholder: copy.selectWorkspace,
-		empty: copy.workspaceEmpty
+		placeholder: m['actions.select_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		}),
+		empty: m['workspace.empty']()
 	})
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { dateOnlyRange } from '#lib/domain/date-only.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
@@ -6,7 +7,6 @@
 	import { Heading, InputText, Select } from 'delightful-ui'
 	import FilterPopovers from './FilterPopovers.svelte'
 	let {
-		copy,
 		title,
 		closeControl,
 		headingLevel = 'h1',
@@ -15,22 +15,6 @@
 		currencies,
 		onchange
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'allCategories'
-			| 'archiveFilterAll'
-			| 'custom'
-			| 'endDate'
-			| 'filterCategory'
-			| 'filterCurrency'
-			| 'filterDates'
-			| 'filterTransactions'
-			| 'lastMonth'
-			| 'lastWeek'
-			| 'searchTransactions'
-			| 'startDate'
-		>
-
 		title?: string | undefined
 		closeControl?: Snippet | undefined
 		headingLevel?: 'h1' | 'h2'
@@ -43,10 +27,12 @@
 
 <div class="filter-header">
 	{#if title}<Heading level={headingLevel}>{title}</Heading>{/if}
-	<FilterPopovers {copy} trailing={closeControl}>
+	<FilterPopovers trailing={closeControl}>
 		{#snippet search()}
 			<InputText
-				label={copy.searchTransactions}
+				label={m['actions.search_subject']({
+					subject: m['nouns.transaction']({ count: 2 })
+				})}
 				type="search"
 				value={value.query}
 				oninput={(event) => onchange({ query: event.currentTarget.value })}
@@ -54,27 +40,28 @@
 		{/snippet}
 		{#snippet filters()}
 			<DateRangeFilter
-				{copy}
 				start={value.start}
 				end={value.end}
 				{onchange}
 				onpreset={(days) => onchange(dateOnlyRange(days))}
 			/>
 			<Select
-				label={copy.filterCategory}
+				label={m['actions.filter_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 				value={value.categoryId}
 				onchange={(event) => onchange({ categoryId: event.currentTarget.value })}
 			>
-				<option value="">{copy.allCategories}</option>
+				<option value=""
+					>{m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}</option
+				>
 				{#each [...categories] as [id, name] (id)}<option value={id}>{name}</option>{/each}
 			</Select>
 			{#if currencies.length > 1}
 				<Select
-					label={copy.filterCurrency}
+					label={m['actions.filter_subject']({ subject: m['labels.currency']() })}
 					value={value.currency}
 					onchange={(event) => onchange({ currency: event.currentTarget.value })}
 				>
-					<option value="">{copy.archiveFilterAll}</option>
+					<option value="">{m['archive_filter.all']()}</option>
 					{#each currencies as code (code)}<option value={code}>{code}</option>{/each}
 				</Select>
 			{/if}

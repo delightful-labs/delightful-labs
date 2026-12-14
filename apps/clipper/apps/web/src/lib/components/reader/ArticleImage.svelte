@@ -1,15 +1,13 @@
 <script lang="ts">
+	import { t, action } from '../../localization/index.js'
 	import { Button, LoadingSpinner, StatusMessage } from 'delightful-ui'
 	import type { ImageView } from '../../images/view-machine.js'
-	import type { ReaderControlLabels } from '../../localization/reader.js'
 	let {
-		labels,
 		view,
 		alt,
 		onretry,
 		onerror
 	}: {
-		labels: Pick<ReaderControlLabels, 'imageGet' | 'retry'>
 		view: ImageView | undefined
 		alt: string
 		onretry: () => void
@@ -25,9 +23,9 @@
 		decoding="async"
 	/>
 {:else}
-	<span role="img" aria-label={alt || labels.imageGet}></span>
-	{#if !view || view.status === 'pending'}<LoadingSpinner text={labels.imageGet} />{/if}
-	{#if view?.retry}<Button appearance="flat" onclick={onretry}>{labels.retry}</Button>{/if}
+	<span role="img" aria-label={alt || action('get', 'image')}></span>
+	{#if !view || view.status === 'pending'}<LoadingSpinner text={action('get', 'image')} />{/if}
+	{#if view?.retry}<Button appearance="flat" onclick={onretry}>{t('actions.retry')}</Button>{/if}
 {/if}
 {#if view?.message}<StatusMessage {...view.message} />{/if}
 

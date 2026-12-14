@@ -1,4 +1,3 @@
-import { annotationLabels } from '../localization/annotations.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import { fromStore, writable } from 'svelte/store'
@@ -22,7 +21,6 @@ it('preserves local typing when unrelated worker views repeat unchanged saved te
 	const component = mount(NoteEditor, {
 		target,
 		props: {
-			labels: annotationLabels(),
 			get note() {
 				return current.current
 			},

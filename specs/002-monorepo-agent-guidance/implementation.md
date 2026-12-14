@@ -27,8 +27,8 @@ the original specification remains the reviewed requirements baseline.
 
 The user superseded the retained Finance/Local First versus Clipper translation
 boundary. The [monorepo localization guide](../../.agents/guidance/localization.md)
-now owns the common rule: machines define, select and translate their labels and
-feedback before publishing views to Svelte. App/package entries link to that
+owns the common rule, clarified on December 14: machines translate text selected
+by workflow state; static labels may translate directly in Svelte. App/package entries link to that
 guide; their separate localization profiles are retired. Catalog locations and
 compiler details remain integration facts in the shared guide.
 

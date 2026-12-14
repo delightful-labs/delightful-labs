@@ -1,6 +1,4 @@
 import { readingProgressText } from '../../localization/reader.js'
-import { accountLabels } from '../../localization/account.js'
-import { prepareLibraryView } from '../../localization/library.js'
 import { readingProgressSchema, documentReadingProgress } from '../../reader/schema.js'
 import { selectAtprotoView } from '../../machines/runtime/atproto.js'
 import type { LibraryArticle } from '../../contracts/articles.js'
@@ -35,7 +33,7 @@ function projectBookProgress(
 function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>) {
 	const application = snapshot.children.application?.getSnapshot()
 	const library = snapshot.context.library?.getSnapshot()
-	const view = prepareLibraryView(selectLibraryView(library, true, snapshot.context.limit))
+	const view = selectLibraryView(library, true, snapshot.context.limit)
 	const rows = view.rows.map(rowView)
 	const context = library?.context
 	const book = selectBookReaderView(library?.children.bookReader?.getSnapshot())
@@ -73,7 +71,7 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 	return {
 		scope: snapshot.context.scope,
 		accountScope: selectIdentityCommandScope(snapshot),
-		account: { ...selectApplicationView(application, true), labels: accountLabels() },
+		account: selectApplicationView(application, true),
 		oauth: selectAtprotoView(snapshot.children.oauth?.getSnapshot()),
 		library: snapshot.context.library
 			? {

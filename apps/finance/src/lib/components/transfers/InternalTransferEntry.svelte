@@ -1,21 +1,4 @@
 <script lang="ts">
-	let {
-		copy
-	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'addAnotherTransfer'
-			| 'amount'
-			| 'date'
-			| 'destinationAmount'
-			| 'enterAmount'
-			| 'saveTransfer'
-			| 'selectAccount'
-			| 'sourceAmount'
-			| 'transfersDestinationAccount'
-			| 'transfersSourceAccount'
-		>
-	} = $props()
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
@@ -38,7 +21,6 @@
 {#if state.current.transferCreation}
 	{#key `${state.current.sessionRevision}:${state.current.selection.workspaceId}`}
 		<PairedTransferForm
-			{copy}
 			accounts={state.current.transferCreation.accounts}
 			view={state.current.transferCreation.form}
 			onsubmit={(event) => formCommand(event, 'SUBMIT')}

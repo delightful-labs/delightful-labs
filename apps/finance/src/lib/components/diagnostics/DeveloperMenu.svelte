@@ -8,22 +8,9 @@
 	import DeveloperMenuDialog from './DeveloperMenuDialog.svelte'
 	import SampleTransactionControls from '../samples/SampleTransactionControls.svelte'
 	let {
-		copy,
 		appId,
 		serverUrl
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'close'
-			| 'developerAccountId'
-			| 'developerBrowserOrigin'
-			| 'developerJazzAppId'
-			| 'developerJazzServerUrl'
-			| 'developerMenu'
-			| 'developerUnavailable'
-			| 'openJazzInspector'
-			| 'openStateInspector'
-		>
 		appId: string
 		serverUrl: string
 	} = $props()
@@ -38,7 +25,6 @@
 
 {#if debugEnabled}
 	<DeveloperMenuDialog
-		{copy}
 		{appId}
 		{serverUrl}
 		{browserOrigin}

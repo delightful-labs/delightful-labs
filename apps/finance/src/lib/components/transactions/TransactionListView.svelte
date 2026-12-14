@@ -1,4 +1,5 @@
 <script lang="ts" generics="Row extends TransactionListRow = TransactionRow">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import type { TransactionRow } from '#lib/queries.js'
 	import { Details, Heading, Pagination, Text } from 'delightful-ui'
@@ -15,7 +16,7 @@
 	let {
 		pages,
 		rowLabels,
-		copy,
+
 		groups,
 		tagNamesByTransaction,
 		noAccountsSelected,
@@ -27,16 +28,6 @@
 		item,
 		showTotals = true
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'morePages'
-			| 'nextPage'
-			| 'previousPage'
-			| 'transactionsEmptyTitle'
-			| 'transactionsNoAccountsSelected'
-			| 'transactionsPaginationLabel'
-		>
-
 		pages: readonly { number: number; label: string }[]
 		rowLabels: import('#lib/contracts/worker-application.js').WorkerLedgerView['rowLabels']
 		groups: readonly (TransactionDay<Row> & { totalLabels: ReadonlyMap<string, string> })[]
@@ -76,9 +67,9 @@
 </script>
 
 {#if noAccountsSelected}
-	<Text size="sm">{copy.transactionsNoAccountsSelected}</Text>
+	<Text size="sm">{m['transactions.no_accounts_selected']()}</Text>
 {:else if groups.length === 0}
-	<Text size="sm">{copy.transactionsEmptyTitle}</Text>
+	<Text size="sm">{m['transactions.empty.title']()}</Text>
 {:else}
 	<div class="transaction-list">
 		{#each groups as group (group.bookedOn)}
@@ -124,9 +115,9 @@
 			</section>
 		{/each}
 		{#if pageCount > 1}
-			<Pagination label={copy.transactionsPaginationLabel}>
+			<Pagination label={m['transactions.pagination.label']()}>
 				<PaginationLink
-					label={copy.previousPage}
+					label={m['labels.previous_subject']({ subject: m['nouns.page']({ count: 1 }) })}
 					href={pageHref(page - 1)}
 					onclick={(event) => selectPage(event, page - 1)}
 					disabled={page === 1}>‹</PaginationLink
@@ -134,7 +125,10 @@
 				{#each pages as pageItem, index (pageItem.number)}
 					{@const number = pageItem.number}
 					{#if index > 0 && number - (pages[index - 1]?.number ?? number) > 1}
-						<PaginationLink label={copy.morePages} ellipsis>…</PaginationLink>
+						<PaginationLink
+							label={m['labels.more_subjects']({ subjects: m['nouns.page']({ count: 2 }) })}
+							ellipsis>…</PaginationLink
+						>
 					{/if}
 					<PaginationLink
 						label={pageItem.label}
@@ -144,7 +138,7 @@
 					>
 				{/each}
 				<PaginationLink
-					label={copy.nextPage}
+					label={m['labels.next_subject']({ subject: m['nouns.page']({ count: 1 }) })}
 					href={pageHref(page + 1)}
 					onclick={(event) => selectPage(event, page + 1)}
 					disabled={page === pageCount}>›</PaginationLink

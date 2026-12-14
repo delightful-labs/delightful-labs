@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mount, unmount, type ComponentProps } from 'svelte'
+	import { mount, unmount } from 'svelte'
 	import ArticleImage from '../components/reader/ArticleImage.svelte'
 	import type { ImageView } from '../images/view-machine.js'
 	import { imageUrlSchema } from '../images/schema.js'
@@ -9,10 +9,7 @@
 	import 'microlighter/themes/github.css'
 	import { savedBookContent } from '../epub/content.js'
 	import type { BookChapterPayload } from '../epub/reader-contracts.js'
-
-	type ImageLabels = ComponentProps<typeof ArticleImage>['labels']
 	type Content = {
-		labels: ImageLabels
 		book: BookChapterPayload | undefined
 		imageViews: Record<string, ImageView>
 		onretryimage: ((url: string) => void) | undefined
@@ -25,7 +22,6 @@
 		onlink?: ((event: MouseEvent, node: HTMLElement) => void) | undefined
 	}
 	let {
-		labels,
 		asset = { kind: 'unavailable', reason: 'missing' },
 		book,
 		imageViews = {},
@@ -37,7 +33,6 @@
 		onrelease,
 		onlink
 	}: {
-		labels: ImageLabels
 		asset?: AssetResult
 		book?: BookChapterPayload
 		imageViews?: Record<string, ImageView>
@@ -54,7 +49,6 @@
 		const images: {
 			url: string
 			props: {
-				labels: ImageLabels
 				view: ImageView | undefined
 				alt: string
 				onretry: () => void
@@ -84,7 +78,6 @@
 			current = value
 			for (const image of images) {
 				image.props.view = value.imageViews[image.url]
-				image.props.labels = value.labels
 			}
 			const bytes = value.asset.kind === 'available' ? value.asset.bytes : undefined
 			const mediaType = value.asset.kind === 'available' ? value.asset.mediaType : undefined
@@ -146,7 +139,6 @@
 				const holder = node.ownerDocument.createElement('span')
 				holder.setAttribute('data-reader-image', '')
 				const props = $state({
-					labels: value.labels,
 					view: value.imageViews[source],
 					alt: image.getAttribute('alt') ?? '',
 					onerror: (url: string) => {
@@ -191,7 +183,6 @@
 	class="reader"
 	data-syntax-theme="github"
 	use:render={{
-		labels,
 		asset,
 		book,
 		imageViews,

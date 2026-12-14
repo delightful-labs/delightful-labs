@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t, action } from '../../localization/index.js'
 	import { Button, Heading } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 	import ContentsNavigation from './ContentsNavigation.svelte'
@@ -9,7 +9,6 @@
 	import ReadingProgress from './ReadingProgress.svelte'
 	import type { ReaderPreferenceChange, ReaderPreferences } from '../../reader/schema.js'
 	let {
-		labels,
 		oncontents,
 		headings,
 		preferences,
@@ -21,7 +20,6 @@
 		onchange,
 		onfocus
 	}: {
-		labels: ReaderControlLabels
 		oncontents: () => void
 		headings: ReaderHeading[]
 		preferences: ReaderPreferences
@@ -42,25 +40,23 @@
 
 <div class="reader-settings">
 	<div class="settings-heading">
-		<Heading level="h2" size="lg">{labels.controls}</Heading>
+		<Heading level="h2" size="lg">{t('reader.controls')}</Heading>
 		<div class="control-spacer" aria-hidden="true"></div>
 	</div>
-	<Button bind:this={focusButton} onclick={onfocus}>{labels.focus}</Button>
-	<a href="/">{labels.library}</a>
-	{#if sourceUrl}<a href={sourceUrl} rel="noreferrer">{labels.original}</a>{/if}
+	<Button bind:this={focusButton} onclick={onfocus}>{t('reader.focus_mode')}</Button>
+	<a href="/">{action('open', 'library')}</a>
+	{#if sourceUrl}<a href={sourceUrl} rel="noreferrer">{action('open', 'original')}</a>{/if}
 	{#if progress !== undefined}<ReadingProgress text={progressText ?? ''} />{/if}
 	{#if contents}{@render contents(oncontents)}{:else}<ContentsNavigation
-			{labels}
 			{headings}
 			onnavigate={oncontents}
 		/>{/if}
 	<ThemeSettings
-		{labels}
 		value={preferences.theme}
 		disabled={!enabled}
 		onchange={(value) => onchange({ documentId: null, field: 'theme', value })}
 	/>
-	<FontSettings {labels} value={preferences} disabled={!enabled} {onchange} />
+	<FontSettings value={preferences} disabled={!enabled} {onchange} />
 </div>
 
 <style>

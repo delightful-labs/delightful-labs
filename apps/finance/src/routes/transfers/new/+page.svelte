@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	const controlView = fromStore(getFinanceWorker().client.view)
-	const copy = $derived(requireFinanceControls(controlView.current))
 
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
@@ -12,9 +12,11 @@
 	import InternalTransferEntry from '#lib/components/transfers/InternalTransferEntry.svelte'
 </script>
 
-<svelte:head><title>{copy.transfer} · {copy.appName}</title></svelte:head>
+<svelte:head><title>{m['nouns.transfer']({ count: 1 })} · {m['app.name']()}</title></svelte:head>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={copy.addTransfer} />{/snippet}
+	{#snippet pageHeading()}<PageHeader
+			title={m['actions.add_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
+		/>{/snippet}
 
-	<InternalTransferEntry {copy} />
+	<InternalTransferEntry />
 </PageLayout>

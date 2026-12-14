@@ -5,20 +5,14 @@
 	let {
 		input
 	}: {
-		input: ComponentProps<typeof SavedContent> & {
-			labels: import('../../localization/reader.js').ReaderControlLabels
-		}
+		input: ComponentProps<typeof SavedContent> & {}
 	} = $props()
-	export function update(
-		next: ComponentProps<typeof SavedContent> & {
-			labels: import('../../localization/reader.js').ReaderControlLabels
-		}
-	) {
+	export function update(next: ComponentProps<typeof SavedContent> & {}) {
 		input = next
 	}
 </script>
 
-<ReaderFootnotes labels={input.labels}>
+<ReaderFootnotes>
 	{#snippet children(onlink, clear)}
 		<SavedContent
 			{...input}

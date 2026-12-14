@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { onMount, tick, untrack, type Snippet } from 'svelte'
 	import { stopAfterShutdown } from '#lib/runtime/actor-lifecycle.js'
 	import { createActor } from 'xstate'
@@ -10,7 +11,6 @@
 	import ImageEditor from '../image-editor/ImageEditor.svelte'
 
 	let {
-		copy,
 		id = 'transaction-attachments',
 		disabled = false,
 		invalid,
@@ -18,19 +18,6 @@
 		savedImages,
 		onfileschange
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'addImages'
-			| 'close'
-			| 'editImage'
-			| 'imageEditor'
-			| 'formsValidationError'
-			| 'imageDetails'
-			| 'imagesEditFailed'
-			| 'removeImage'
-			| 'selectImages'
-		>
-
 		id?: string
 		disabled?: boolean
 		invalid?: boolean | undefined
@@ -71,11 +58,11 @@
 </script>
 
 <InputImages
-	label={copy.addImages}
-	uploadLabel={copy.selectImages}
-	infoLabel={copy.imageDetails}
-	closeLabel={copy.close}
-	removeLabel={copy.removeImage}
+	label={m['actions.add_subject']({ subject: m['nouns.image']({ count: 2 }) })}
+	uploadLabel={m['actions.select_subject']({ subject: m['nouns.image']({ count: 2 }) })}
+	infoLabel={m['labels.subject_details']({ subject: m['nouns.image']({ count: 1 }) })}
+	closeLabel={m['actions.close']()}
+	removeLabel={m['actions.remove_subject']({ subject: m['nouns.image']({ count: 1 }) })}
 	{id}
 	name="attachments"
 	accept="image/jpeg,image/png,image/webp"
@@ -94,28 +81,26 @@
 			onclick={() => {
 				closePreview()
 				send({ type: 'EDIT', file })
-			}}>{copy.editImage}</Button
+			}}>{m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}</Button
 		>
 	{/snippet}
 </InputImages>
 {#if selection.error}
 	<StatusMessage
 		variant="error"
-		text={selection.error === 'editingFailed' ? copy.imagesEditFailed : copy.formsValidationError}
+		text={selection.error === 'editingFailed'
+			? m['images.edit_failed']()
+			: m['forms.validation_error']()}
 	/>
 {/if}
 {#if selection.editor}
 	<Dialog
-		heading={copy.editImage}
+		heading={m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}
 		open
 		closedby="any"
 		onclose={() => send({ type: 'CLOSE' })}
 		oninput={(event) => event.stopPropagation()}
 	>
-		<ImageEditor
-			labels={copy.imageEditor}
-			file={selection.editor.file}
-			actor={selection.editor.actor}
-		/>
+		<ImageEditor file={selection.editor.file} actor={selection.editor.actor} />
 	</Dialog>
 {/if}

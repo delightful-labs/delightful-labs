@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action, noun } from '../localization/index.js'
 	import { onMount, untrack } from 'svelte'
 	import { beforeNavigate } from '$app/navigation'
 	import { Button, Heading, StatusMessage } from 'delightful-ui'
@@ -23,7 +24,7 @@
 	} = $props()
 	const annotations = $derived($client.view.annotations)
 	const preview = $derived(annotations.preview)
-	const labels = $derived(annotations.labels)
+
 	function send(command: AnnotationCommand) {
 		client?.send({ type: 'ANNOTATION', command, ...(book ? { book } : {}) })
 	}
@@ -85,31 +86,31 @@
 		}
 	})
 	beforeNavigate(({ cancel }) => {
-		if (annotations.pending && !window.confirm(labels.leave)) cancel()
+		if (annotations.pending && !window.confirm(t('status.leave_warning'))) cancel()
 	})
 </script>
 
-<section aria-label={labels.highlights} aria-busy={annotations.pending}>
+<section aria-label={noun('highlight', 2)} aria-busy={annotations.pending}>
 	<div class="annotation-actions">
 		<Button
 			disabled={!annotations.enabled || !selected}
 			onmousedown={(event) => event.preventDefault()}
-			onclick={addHighlight}>{labels.addHighlight}</Button
+			onclick={addHighlight}>{action('add', 'highlight')}</Button
 		>
 		{#if !annotations.notes.length}<Button
 				disabled={!annotations.enabled}
-				onclick={() => send({ type: 'ADD_NOTE', documentId })}>{labels.addNote}</Button
+				onclick={() => send({ type: 'ADD_NOTE', documentId })}>{action('add', 'note')}</Button
 			>{/if}
 	</div>
 	{#if annotations.message}<StatusMessage {...annotations.message} />{/if}
 	{#each annotations.notes as note (note.id)}
-		<NoteEditor {labels} {note} {documentId} enabled={annotations.enabled} {send} />
+		<NoteEditor {note} {documentId} enabled={annotations.enabled} {send} />
 		{#if annotations.canShare}<Button
 				disabled={!annotations.enabled || annotations.pending || !!note.drafts.length}
 				aria-haspopup="dialog"
 				aria-controls={previewDialogId}
 				onclick={() => send({ type: 'PREVIEW_NOTE', documentId, id: note.id })}
-				>{labels.preview}</Button
+				>{t('publication.preview_action')}</Button
 			>{/if}
 	{/each}
 	{#if annotations.canShare}{#key client}
@@ -123,13 +124,15 @@
 				/>
 			{/key}
 		{/key}{/if}
-	{#if annotations.highlights.length}<Heading level="h2">{labels.highlights}</Heading>{/if}
+	{#if annotations.highlights.length}<Heading level="h2">{noun('highlight', 2)}</Heading>{/if}
 	{#each annotations.highlights as highlight (highlight.id)}
-		<div class="annotation" role="group" aria-label={labels.highlight}>
+		<div class="annotation" role="group" aria-label={noun('highlight')}>
 			<blockquote>{highlight.quote}</blockquote>
-			{#if !highlight.range}<StatusMessage variant="info" text={labels.unavailable} />{/if}
+			{#if !highlight.range}<StatusMessage
+					variant="info"
+					text={t('status.unavailable_subject', { subject: noun('highlight') })}
+				/>{/if}
 			{#each highlight.notes as note (note.id)}<NoteEditor
-					{labels}
 					{note}
 					{documentId}
 					enabled={annotations.enabled}
@@ -143,18 +146,18 @@
 						aria-haspopup="dialog"
 						aria-controls={previewDialogId}
 						onclick={() => send({ type: 'PREVIEW_HIGHLIGHT', documentId, id: highlight.id })}
-						>{labels.preview}</Button
+						>{t('publication.preview_action')}</Button
 					>{/if}
 				{#if !highlight.notes.length}<Button
 						disabled={!annotations.enabled}
 						onclick={() => send({ type: 'ADD_NOTE', documentId, highlightId: highlight.id })}
-						>{labels.addNote}</Button
+						>{action('add', 'note')}</Button
 					>{/if}
 				<Button
 					appearance="flat"
 					disabled={!annotations.enabled}
 					onclick={() => send({ type: 'DELETE_HIGHLIGHT', documentId, id: highlight.id })}
-					>{labels.removeHighlight}</Button
+					>{t('actions.remove_name', { name: noun('highlight') })}</Button
 				>
 			</div>
 		</div>

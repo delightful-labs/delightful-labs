@@ -78,22 +78,3 @@ export type LibraryEvent =
 	| { type: 'LIST_FAILED' }
 
 /** Translated controls published by the library owner alongside its current capabilities. */
-export type LibraryControlLabels = {
-	heading: string
-	openTags: string
-	search: string
-	filter: string
-	retry: string
-	tags: string
-	tag: string
-	addTag: string
-	more: string
-	capture: { add: string; restore: string; url: string; close: string }
-	import: { add: string; open: string; cancel: string }
-	filters: {
-		status: string
-		tags: string
-		favorites: string
-		options: readonly { value: LibraryView; label: string }[]
-	}
-}

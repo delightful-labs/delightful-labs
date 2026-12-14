@@ -1,17 +1,13 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t } from '../../localization/index.js'
 	import { Details } from 'delightful-ui'
 	import type { ReaderHeading } from '../../reader/structure.js'
-	let {
-		labels,
-		headings,
-		onnavigate
-	}: { labels: ReaderControlLabels; headings: ReaderHeading[]; onnavigate?: () => void } = $props()
+	let { headings, onnavigate }: { headings: ReaderHeading[]; onnavigate?: () => void } = $props()
 </script>
 
 {#if headings.length}
-	<Details summary={labels.contents}>
-		<nav aria-label={labels.contents} data-reader-contents>
+	<Details summary={t('reader.contents')}>
+		<nav aria-label={t('reader.contents')} data-reader-contents>
 			<ol>
 				{#each headings as heading (heading.id)}<li>
 						<a href={'#' + heading.id} onclick={onnavigate}>{heading.text}</a>

@@ -11,7 +11,6 @@
 	} from '../../contracts/worker-forms.js'
 	import WorkerAccountCreation from './WorkerAccountCreation.svelte'
 	let {
-		copy,
 		view,
 		children: pageContent,
 		notices,
@@ -24,51 +23,6 @@
 		onSelectAccount,
 		onSelectAllAccounts
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'account'
-			| 'accountName'
-			| 'accountRows'
-			| 'accountType'
-			| 'accounts'
-			| 'accountsTypeBank'
-			| 'accountsTypeCard'
-			| 'addAccount'
-			| 'allAccounts'
-			| 'appName'
-			| 'bankTitle'
-			| 'calculatedBalance'
-			| 'cash'
-			| 'categories'
-			| 'closeNavigationLabel'
-			| 'currenciesTanzanianShilling'
-			| 'currenciesUsDollar'
-			| 'currency'
-			| 'currentWorkspace'
-			| 'editOrder'
-			| 'errorsLoadAccounts'
-			| 'errorsLoadWorkspaces'
-			| 'expenses'
-			| 'filterAccounts'
-			| 'income'
-			| 'manageAccounts'
-			| 'navigationLabel'
-			| 'navigationLogin'
-			| 'navigationOverview'
-			| 'navigationSettings'
-			| 'noAccountsYet'
-			| 'selectAccountType'
-			| 'selectWorkspace'
-			| 'statusDone'
-			| 'statusLoadingAccounts'
-			| 'statusLoadingWorkspaces'
-			| 'tags'
-			| 'toggleNavigationLabel'
-			| 'transfers'
-			| 'workspaceEmpty'
-			| 'workspaces'
-		>
-
 		onRetryWorkspaceNavigation: () => void
 		onSelectAccount: (id: string, checked: boolean, scope: WorkerCommandScope) => void
 		onSelectAllAccounts: (checked: boolean, scope: WorkerCommandScope) => void
@@ -97,7 +51,6 @@
 </script>
 
 <AppShell
-	{copy}
 	pathname={route.current.pathname}
 	organizations={live.current.workspaces ?? undefined}
 	accounts={live.current.accounts}
@@ -136,7 +89,7 @@
 	onMoveAccount={(id, direction) => onAccountOrder({ type: 'MOVE', id, direction }, live.current)}
 >
 	{#snippet accountCreation(trigger)}
-		<WorkerAccountCreation {copy} view={live.current} onsend={onAccountCreation} {trigger} />
+		<WorkerAccountCreation view={live.current} onsend={onAccountCreation} {trigger} />
 	{/snippet}
 	{#snippet footer()}{@render hostFooter?.()}{/snippet}
 	{#snippet children()}

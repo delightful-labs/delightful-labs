@@ -1,4 +1,3 @@
-import { transactionDeleteText } from '../../localization/transfers.js'
 import { m } from '../../paraglide/messages.js'
 import { createAsyncLogic, setup, types, matchesState, type SnapshotFrom } from 'xstate'
 import { required } from '../../domain/required.js'
@@ -172,7 +171,6 @@ export function createTransactionDeleteOwner(
 	function selectReport(snapshot: SnapshotFrom<typeof logic>) {
 		const context = snapshot.context
 		const view: TransactionDeleteView = {
-			labels: transactionDeleteText(),
 			available: snapshot.matches('idle') && allowed(context.facts),
 			pending: snapshot.matches('operating'),
 			feedback: context.result?.generation === context.generation ? context.result.feedback : null

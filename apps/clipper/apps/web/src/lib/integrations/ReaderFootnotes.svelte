@@ -3,10 +3,8 @@
 	import FootnotePreview from '../components/reader/FootnotePreview.svelte'
 	import { footnoteFromClick, type ReaderFootnote } from '../reader/structure.js'
 	let {
-		labels,
 		children
 	}: {
-		labels: import('../localization/reader.js').ReaderControlLabels
 		children: Snippet<[(event: MouseEvent, root: HTMLElement) => void, () => void]>
 	} = $props()
 	const id = $props.id()
@@ -30,4 +28,4 @@
 </script>
 
 {@render children(show, clear)}
-<FootnotePreview {labels} {id} {note} onclose={close} onfullnote={clear} />
+<FootnotePreview {id} {note} onclose={close} onfullnote={clear} />

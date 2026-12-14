@@ -1,28 +1,24 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Textarea } from 'delightful-ui'
 
 	let {
-		copy,
 		view,
 		onRetryNavigation,
 		onsubmit
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'loginDescription' | 'loginRecoveryPhrase' | 'retry'
-		>
 		view: import('#lib/contracts/worker-application.js').FinanceWorkerView['identityRestore']
 		onRetryNavigation: () => void
 		onsubmit: (event: SubmitEvent) => void
 	} = $props()
 </script>
 
-<p>{copy.loginDescription}</p>
+<p>{m['login.description']()}</p>
 
 <form {onsubmit}>
 	{#key view.draftRevision}
 		<Textarea
-			label={copy.loginRecoveryPhrase}
+			label={m['login.recovery_phrase']()}
 			id="recovery-phrase"
 			name="recoveryPhrase"
 			rows={4}
@@ -34,7 +30,7 @@
 	{#if view.navigationError && view.canRetryNavigation}<Button
 			type="button"
 			disabled={view.busy}
-			onclick={onRetryNavigation}>{copy.retry}</Button
+			onclick={onRetryNavigation}>{m['actions.retry']()}</Button
 		>{/if}
 
 	<Button type="submit" disabled={view.busy || !view.canSubmit}>

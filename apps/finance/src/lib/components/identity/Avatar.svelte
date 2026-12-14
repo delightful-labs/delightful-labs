@@ -5,17 +5,11 @@
 <script lang="ts">
 	import Shared from 'delightful-local-first/profile/avatar-view'
 	import type { ComponentProps } from 'svelte'
+	import { m } from '#lib/paraglide/messages.js'
 	let {
-		copy,
-		alt = copy.imagesAvatarAlt,
+		alt = m['images.avatar_alt'](),
 		...props
-	}: Omit<ComponentProps<typeof Shared>, 'alt'> & {
-		alt?: string
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'imagesAvatarAlt'
-		>
-	} = $props()
+	}: Omit<ComponentProps<typeof Shared>, 'alt'> & { alt?: string } = $props()
 </script>
 
 <Shared {...props} {alt} />

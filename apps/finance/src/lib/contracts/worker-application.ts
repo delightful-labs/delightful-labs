@@ -1,10 +1,4 @@
-import { financeControlLabels } from './worker-control-labels.js'
-import {
-	workerInvitationPage,
-	workerSharingCommand,
-	workerSharingView,
-	workerSharingMessage
-} from './worker-sharing.js'
+import { workerSharingCommand, workerSharingView, workerSharingMessage } from './worker-sharing.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
 import { workerSamplesView } from './worker-forms.js'
@@ -458,6 +452,7 @@ export const workerClassificationView = z.strictObject({
 		)
 		.default([]),
 	countsLoading: z.boolean(),
+	countsMessage: z.string().optional(),
 	categories: z.array(workerTransactionCategory),
 	tags: z.array(workerTagRecord),
 	categoryOptions: z.array(workerTransactionCategory),
@@ -486,7 +481,6 @@ export const financeWorkerView = z.strictObject({
 			})
 		)
 		.default([]),
-	controlLabels: financeControlLabels.optional(),
 	auth: workerAuthView.optional(),
 	sharing: workerSharingView.nullable().default(null),
 	canOpenSharing: z.boolean().default(false),
@@ -495,7 +489,6 @@ export const financeWorkerView = z.strictObject({
 		.default([]),
 	canLeaveWorkspace: z.boolean().default(false),
 	canReviewInvitation: z.boolean().default(false),
-	invitationPage: workerInvitationPage.nullable().default(null),
 	invitationEntryMessage: workerSharingMessage.nullable().default(null),
 	type: z.literal('VIEW'),
 	sessionRevision,

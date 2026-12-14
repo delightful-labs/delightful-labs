@@ -1,19 +1,14 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, ButtonContent, StatusMessage } from 'delightful-ui'
 	import SyncIcon from 'tdesign-icons-svg/src/refresh.svg?component'
 	import AppDrawerContentSection from './AppDrawerContentSection.svelte'
 	import PwaUpdateIntegration from '../pwa/PwaUpdateIntegration.svelte'
 	let {
-		copy,
 		bankSync,
 		browserOffline,
 		syncConfigured
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'bankSync' | 'bankSyncOffline' | 'databaseOffline' | 'databaseOnline' | 'updateLater'
-		>
-
 		bankSync: { visible: boolean; disabled: boolean; loading: boolean; sync: () => void }
 		syncConfigured: boolean
 		browserOffline: boolean
@@ -28,22 +23,22 @@
 			aria-describedby={browserOffline ? 'sidebar-bank-sync-offline' : undefined}
 			onclick={() => bankSync.sync()}
 		>
-			<ButtonContent icon={SyncIcon} text={copy.bankSync} loading={bankSync.loading} />
+			<ButtonContent icon={SyncIcon} text={m['bank.sync']()} loading={bankSync.loading} />
 		</Button>
 		{#if browserOffline}
-			<p id="sidebar-bank-sync-offline">{copy.bankSyncOffline}</p>
+			<p id="sidebar-bank-sync-offline">{m['bank.sync_offline']()}</p>
 		{/if}
 	{/if}
 
 	<div class="sidebar-status">
-		<PwaUpdateIntegration laterLabel={copy.updateLater} />
+		<PwaUpdateIntegration laterLabel={m['pwa_update.later']()} />
 		<StatusMessage
 			compact
 			text={!syncConfigured
-				? copy.databaseOnline
+				? m['database.online']()
 				: browserOffline
-					? copy.databaseOffline
-					: copy.databaseOnline}
+					? m['database.offline']()
+					: m['database.online']()}
 		/>
 	</div>
 </AppDrawerContentSection>

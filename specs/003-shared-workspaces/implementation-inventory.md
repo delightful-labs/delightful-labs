@@ -170,10 +170,11 @@ Evidence: [Finance feedback owner](../../apps/finance/src/lib/machines/forms/loc
 [current localization boundary](../../.agents/guidance/localization.md).
 
 Current status: PR #65 applies the shared translation boundary to Finance,
-Clipper and Local First. Machines select state-dependent messages; ordinary
-localization functions prepare fixed labels at existing host/load/view-composition
-boundaries. Svelte receives prepared text. The earlier presentation-translation
-exception is superseded in shared guidance. See the
+Clipper and Local First. Machines select and translate state-dependent messages;
+static labels may translate directly in Svelte. Fixed-label dictionaries, copy-prop
+chains, worker transport fields and the blanket Svelte import restriction are
+removed. Reusable UI controls retain ordinary caller-label props. The shared
+guidance owns this rule for every app and package. See the
 [implementation and qualification](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary).
 
 Required convergence: retain that common ownership boundary while consolidating

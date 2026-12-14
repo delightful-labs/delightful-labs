@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	const controlView = fromStore(getFinanceWorker().client.view)
-	const copy = $derived(requireFinanceControls(controlView.current))
 
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	const navigation = getPageNavigation()
@@ -17,23 +17,23 @@
 	const pathname = $derived(url.pathname)
 	const kind = $derived(transactionKindForPath(pathname))
 	const config = $derived(transactionPages[kind])
-	const heading = $derived(kind === 'income' ? copy.income : copy.expenses)
+	const heading = $derived(
+		kind === 'income' ? m['nouns.income']({ count: 1 }) : m['nouns.expense']({ count: 2 })
+	)
 	const index = $derived(pathname === config.path)
 	const listHref = $derived(page.params.id ? `${config.path}${url.search}` : undefined)
 </script>
 
 <TransactionWorkspace
-	{copy}
 	{navigation}
 	{children}
 	{index}
 	{heading}
-	drawerHeading={copy.transactions}
+	drawerHeading={m['nouns.transaction']({ count: 2 })}
 	{listHref}
 >
 	{#snippet list(showHeading, navigation, closeControl)}
 		<TransactionView
-			{copy}
 			{navigation}
 			{kind}
 			{heading}

@@ -1,4 +1,4 @@
-import { classificationSubject, classificationLabels } from '../../localization/classification.js'
+import { classificationSubject, classificationRows } from '../../localization/classification.js'
 import type { FormIssue } from '../../contracts/form-contract.js'
 import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { m } from '../../paraglide/messages.js'
@@ -312,9 +312,9 @@ export function createClassificationOwner(options: {
 				(child) => selectScopedFormObservation(child) === observation
 			)
 				? workerClassificationForms.safeParse({
-						labels: {
-							category: classificationLabels('category', observation),
-							tag: classificationLabels('tag', observation)
+						rows: {
+							category: classificationRows('category', observation),
+							tag: classificationRows('tag', observation)
 						},
 						createCategory: selectScopedFormView(createCategory, options.categories.create),
 						archiveCategory: selectScopedFormView(archiveCategory, options.categories.archive),

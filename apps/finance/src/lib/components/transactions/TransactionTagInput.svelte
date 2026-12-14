@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Tag } from '#lib/queries.js'
 	import { tick } from 'svelte'
 	import { TagInput } from 'delightful-ui'
@@ -43,6 +44,10 @@
 			value={JSON.stringify(creations.filter((tag) => selectedTags.includes(tag.id)))}
 		/>
 		<TagInput
+			label={m['nouns.tag']({ count: 2 })}
+			addLabel={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+			selectedTagsLabel={m['labels.selected_subjects']({ subjects: m['nouns.tag']({ count: 2 }) })}
+			removeLabel={(name) => m['actions.remove_name']({ name })}
 			normalizeTag={tagComparisonKey}
 			feedback={createTransactionTagFeedback()}
 			defaultValue={[...initialTags]}

@@ -16,7 +16,6 @@ export {
 } from 'delightful-local-first/recovery/workflow'
 
 export { AccountRecovery } from 'delightful-local-first/recovery'
-export { prepareRecoveryPhraseView } from 'delightful-local-first/recovery/presentation'
 export { createRecoveryMessages } from 'delightful-local-first/recovery/messages'
 export type { RecoveryMessages } from 'delightful-local-first/recovery/messages'
 

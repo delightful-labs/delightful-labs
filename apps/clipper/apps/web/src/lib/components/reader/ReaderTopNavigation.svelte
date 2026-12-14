@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ReaderControlLabels } from '../../localization/reader.js'
+	import { t } from '../../localization/index.js'
 	import type { Snippet } from 'svelte'
 	import TopNavigation from '../../integrations/TopNavigation.svelte'
 	import { Button, Icon } from 'delightful-ui'
@@ -7,14 +7,12 @@
 	import SettingsIcon from 'tdesign-icons-svg/src/setting-1.svg?component'
 
 	let {
-		labels,
 		controlsId,
 		open,
 		ontoggle,
 		accountControl,
-		label = labels.heading
+		label = t('reader.heading')
 	}: {
-		labels: ReaderControlLabels
 		controlsId: string
 		open: boolean
 		ontoggle: () => void
@@ -35,7 +33,7 @@
 			<Button
 				bind:this={trigger}
 				type="button"
-				aria-label={labels.controls}
+				aria-label={t('reader.controls')}
 				aria-controls={controlsId}
 				aria-expanded={open}
 				onclick={ontoggle}

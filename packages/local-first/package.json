@@ -141,10 +141,6 @@
 			"svelte": "./dist/recovery.js",
 			"default": "./dist/recovery.js"
 		},
-		"./recovery/presentation": {
-			"types": "./dist/integrations/identity/recovery-presentation.d.ts",
-			"default": "./dist/integrations/identity/recovery-presentation.js"
-		},
 		"./recovery/workflow": {
 			"types": "./dist/machines/identity/recovery-phrase.d.ts",
 			"default": "./dist/machines/identity/recovery-phrase.js"

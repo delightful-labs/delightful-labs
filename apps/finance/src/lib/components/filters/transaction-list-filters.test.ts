@@ -1,4 +1,3 @@
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import TransactionListFilters from './TransactionListFilters.svelte'
@@ -6,7 +5,6 @@ import TransactionListFilters from './TransactionListFilters.svelte'
 function filters(currencies: string[]) {
 	return render(TransactionListFilters, {
 		props: {
-			copy: controlLabels(),
 			value: { start: '', end: '', categoryId: '', currency: '', query: '' },
 			categories: new Map([['food', 'Food']]),
 			currencies,

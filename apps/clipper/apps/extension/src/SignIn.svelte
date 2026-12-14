@@ -1,10 +1,10 @@
 <script lang="ts">
+	import { action, t } from '@delightful-clipper/web/localization'
 	import { onMount } from 'svelte'
 	import { Button, StatusMessage, Textarea } from 'delightful-ui'
 	import { openApplicationClient } from '@delightful-clipper/web/worker/client'
 	import { accountWorker, type ConnectionView } from './account-client.js'
 	let view = $state<ConnectionView>()
-	const labels = $derived(view?.labels)
 	let phrase = $state('')
 	let native: ReturnType<typeof accountWorker> | undefined
 	onMount(() => {
@@ -34,10 +34,10 @@
 	})
 </script>
 
-<svelte:head><title>{labels?.title}</title></svelte:head>
-{#if labels && view}
+<svelte:head><title>{t('app.title')}</title></svelte:head>
+{#if view}
 	<main>
-		<h1>{labels.restore}</h1>
+		<h1>{action('restore', 'account')}</h1>
 		{#if view.message}<StatusMessage {...view.message} />{/if}
 		<form
 			onsubmit={(event) => {
@@ -48,19 +48,19 @@
 			}}
 		>
 			<Textarea
-				label={labels.phrase}
+				label={t('account.recovery.phrase_label')}
 				bind:value={phrase}
 				autocomplete="off"
 				spellcheck={false}
 				required
 				disabled={!view.canRestore}
 			/>
-			<Button type="submit" disabled={!view.canRestore}>{labels.restore}</Button>
+			<Button type="submit" disabled={!view.canRestore}>{action('restore', 'account')}</Button>
 		</form>
 		{#if view.canRetry}<Button onclick={() => native?.post({ type: 'RETRY' })}
-				>{labels.retry}</Button
+				>{t('actions.retry')}</Button
 			>{/if}
-		<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{labels.openLibrary}</a>
+		<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{action('open', 'library')}</a>
 	</main>
 {/if}
 

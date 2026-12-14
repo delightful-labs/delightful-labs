@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+	import { noun, t, action } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import { Button, Dialog, TagInput } from 'delightful-ui'
@@ -50,7 +51,7 @@
 </script>
 
 <Dialog
-	heading={$client.view.labels.tags}
+	heading={noun('tag', 2)}
 	bind:open
 	closedby="any"
 	onclose={() => {
@@ -63,6 +64,10 @@
 		{#key article.id}
 			<div bind:this={inputHost} oninput={() => send({ type: 'RESET' })}>
 				<TagInput
+					label={noun('tag', 2)}
+					addLabel={action('add', 'tag')}
+					selectedTagsLabel={noun('tag', 2)}
+					removeLabel={(name) => t('actions.remove_name', { name })}
 					normalizeTag={tagComparisonKey}
 					feedback={createArticleTagFeedback()}
 					options={[...tags, ...(row?.tags ?? [])].map((tag) => ({
@@ -97,9 +102,7 @@
 				/>
 			</div>
 			<div class="actions">
-				<Button type="button" onclick={() => (open = false)}
-					>{$client.view.labels.capture.close}</Button
-				>
+				<Button type="button" onclick={() => (open = false)}>{t('actions.close')}</Button>
 			</div>
 		{/key}
 	{/if}

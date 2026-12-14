@@ -2098,7 +2098,7 @@ function invitationEntryMessage(facts: {
 
 export function selectFinanceWorkerView(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceWorkerMachine>>
-): Omit<FinanceWorkerView, 'controlLabels' | 'invitationPage'> {
+): FinanceWorkerView {
 	const { context } = snapshot
 	const status = snapshot.matches('closed')
 		? 'closed'
@@ -2344,6 +2344,10 @@ export function selectFinanceWorkerView(
 							context.facts?.workspace?.name ?? ''
 						),
 						countsLoading: context.facts?.transactions == null,
+						countsMessage:
+							context.facts?.transactions == null
+								? m['status.loading_subject']({ subject: m['nouns.category']({ count: 2 }) })
+								: undefined,
 						categories: observations.classification.categories.filter((row) => !row.deleted),
 						tags: [...observations.classification.tags],
 						categoryOptions: observations.classification.categories.filter((c) => !c.archivedAt),

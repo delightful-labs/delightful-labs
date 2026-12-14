@@ -1,26 +1,15 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import AppLink from '#lib/components/navigation/AppLink.svelte'
 	import { WorkspaceCreationDialog } from 'delightful-local-first/workspace'
 	import type { WorkspaceCreationView } from '#lib/contracts/workspace-creation-view.js'
 	let {
-		copy,
 		scope,
 		view,
 		onSubmit,
 		onRetry,
 		onNew
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			| 'cancel'
-			| 'close'
-			| 'createAnotherWorkspace'
-			| 'createWorkspace'
-			| 'openWorkspace'
-			| 'retry'
-			| 'workspaceName'
-		>
-
 		scope: unknown
 		view: WorkspaceCreationView
 		onSubmit: (name: string) => void
@@ -28,13 +17,19 @@
 		onNew: () => void
 	} = $props()
 	const messages = $derived({
-		heading: copy.createWorkspace,
-		nameLabel: copy.workspaceName,
-		submit: copy.createWorkspace,
-		cancel: copy.cancel,
-		close: copy.close,
-		retry: copy.retry,
-		createAnother: copy.createAnotherWorkspace
+		heading: m['actions.create_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		}),
+		nameLabel: m['labels.subject_name']({ subject: m['nouns.workspace']({ count: 1 }) }),
+		submit: m['actions.create_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		}),
+		cancel: m['actions.cancel'](),
+		close: m['actions.close'](),
+		retry: m['actions.retry'](),
+		createAnother: m['actions.create_another_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		})
 	})
 </script>
 
@@ -50,7 +45,8 @@
 			{#if view.workspace}
 				<p>
 					<AppLink href="/" query={{ workspace: view.workspace.id }}
-						>{copy.openWorkspace}: {view.workspace.name}</AppLink
+						>{m['actions.open_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}: {view
+							.workspace.name}</AppLink
 					>
 				</p>
 			{/if}

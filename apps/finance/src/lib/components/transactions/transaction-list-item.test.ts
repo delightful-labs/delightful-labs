@@ -3,7 +3,6 @@ import {
 	financialTotalLabels,
 	transactionRowLabels
 } from '../../localization/financial-lists.js'
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import type { WorkerTransferListView } from '#lib/contracts/worker-application.js'
 import { groupTransactionsByDate } from '#lib/domain/transaction-groups.js'
 import { expect, it } from 'vitest'
@@ -89,7 +88,6 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 	]
 	const { body } = render(TransferList, {
 		props: {
-			copy: controlLabels(),
 			view: {
 				pairs,
 				rowLabels: {},

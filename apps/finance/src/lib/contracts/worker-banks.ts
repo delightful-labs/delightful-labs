@@ -24,32 +24,6 @@ const syncLogging = z.discriminatedUnion('kind', [
 		reason: z.enum(['invalidResult', 'resultWriteFailed', 'accountWriteFailed'])
 	})
 ])
-export const workerBankLabels = z.record(
-	z.enum([
-		'setupOffline',
-		'setupProgress',
-		'stepCompleted',
-		'stepUpcoming',
-		'passkeyHelp',
-		'cancel',
-		'token',
-		'createPasskey',
-		'manualOnly',
-		'logResultFailed',
-		'restricted',
-		'discoverAccounts',
-		'reconnectAccounts',
-		'mappingFailed',
-		'linkAccount',
-		'selectAccount',
-		'sync',
-		'disconnect',
-		'syncOffline',
-		'lostPasskey',
-		'recovery'
-	]),
-	z.string()
-)
 export const workerBankSetupPanel = z.strictObject({
 	title: z.string(),
 	body: z.string(),
@@ -60,7 +34,6 @@ export const workerBankSetupPanel = z.strictObject({
 })
 export const workerBankPresentation = z
 	.strictObject({
-		labels: workerBankLabels.optional(),
 		logging: syncLogging.optional(),
 		mode: z.discriminatedUnion('kind', [
 			z.strictObject({ kind: z.literal('restricted') }),
@@ -87,15 +60,6 @@ export const workerBankPresentation = z
 			z.strictObject({ kind: z.literal('working'), indicator: z.enum(['provider', 'general']) })
 		]),
 		status: bankMessage.optional(),
-		steps: z
-			.array(
-				z.strictObject({
-					id: z.string(),
-					label: z.string(),
-					status: z.enum(['completed', 'current', 'upcoming'])
-				})
-			)
-			.default([]),
 		history: z
 			.strictObject({
 				text: z.string(),
@@ -147,27 +111,7 @@ export const financeBankConnectRequest = workerCommandScope.extend({
 	type: z.literal('BANK_CONNECT'),
 	token: z.string()
 })
-export const workerBankLogLabels = z.record(
-	z.enum([
-		'unspecified',
-		'unavailable',
-		'imported',
-		'existing',
-		'omitted',
-		'description',
-		'heading',
-		'bank',
-		'empty',
-		'start',
-		'end',
-		'createdBy',
-		'status',
-		'more'
-	]),
-	z.string()
-)
 export const workerBankHistory = z.strictObject({
-	labels: workerBankLogLabels,
 	connections: z.array(
 		z.object({
 			id: z.uuid(),

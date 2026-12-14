@@ -6,7 +6,6 @@ import {
 } from '../validation/transactions.js'
 
 export const workerSingleDeleteView = z.strictObject({
-	labels: z.strictObject({ delete: z.string(), cancel: z.string() }).optional(),
 	available: z.boolean(),
 	pending: z.boolean(),
 	feedback: z
@@ -73,30 +72,7 @@ export const workerTransferEditCommand = z.discriminatedUnion('type', [
 	})
 ])
 export type WorkerTransferEditCommand = z.output<typeof workerTransferEditCommand>
-export const workerTransferControlLabels = z.record(
-	z.enum([
-		'heading',
-		'linked',
-		'openTransaction',
-		'unlink',
-		'readOnly',
-		'saveFailed',
-		'conflict',
-		'empty',
-		'select',
-		'unavailableAccount',
-		'link',
-		'deleteBoth',
-		'deleteSelected',
-		'deleteBothEffect',
-		'deleteSelectedEffect',
-		'cancel'
-	]),
-	z.string()
-)
-export type WorkerTransferControlLabels = z.output<typeof workerTransferControlLabels>
 export const workerTransferEditView = z.strictObject({
-	labels: workerTransferControlLabels,
 	singleDelete: workerSingleDeleteView.optional(),
 	state: z.enum(['unselected', 'searching', 'matches', 'empty', 'failed', 'linked', 'conflicted']),
 	searchEnabled: z.boolean(),

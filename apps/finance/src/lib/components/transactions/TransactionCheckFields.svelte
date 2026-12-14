@@ -1,19 +1,14 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { untrack } from 'svelte'
 	import { InputText, InputDate, FieldFeedback } from 'delightful-ui'
 	import type { Check } from '#lib/queries.js'
 	import { todayDateOnly } from '#lib/domain/date-only.js'
 	let {
-		copy,
 		active,
 		initialCheck,
 		issues = []
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'checkDate' | 'checkNumber' | 'enterCheckDate' | 'enterCheckNumber'
-		>
-
 		active: boolean
 		initialCheck?: Pick<Check, 'id' | 'checkNumber' | 'checkDate'> | undefined
 		issues?: readonly { path: readonly PropertyKey[] }[]
@@ -32,7 +27,7 @@
 	<InputText
 		name="checkNumber"
 		id="check-number"
-		label={copy.checkNumber}
+		label={m['labels.subject_number']({ subject: m['nouns.check']({ count: 1 }) })}
 		bind:value={number}
 		aria-invalid={invalid('checkNumber') || undefined}
 		aria-describedby="check-number-feedback"
@@ -40,12 +35,16 @@
 	/>
 	<FieldFeedback
 		id="check-number-feedback"
-		errorMessage={invalid('checkNumber') ? copy.enterCheckNumber : ''}
+		errorMessage={invalid('checkNumber')
+			? m['forms.enter_subject']({
+					subject: m['labels.subject_number']({ subject: m['nouns.check']({ count: 1 }) })
+				})
+			: ''}
 	/>
 	<InputDate
 		name="checkDate"
 		id="check-date"
-		label={copy.checkDate}
+		label={m['labels.subject_date']({ subject: m['nouns.check']({ count: 1 }) })}
 		bind:value={date}
 		aria-invalid={invalid('checkDate') || undefined}
 		aria-describedby="check-date-feedback"
@@ -53,6 +52,10 @@
 	/>
 	<FieldFeedback
 		id="check-date-feedback"
-		errorMessage={invalid('checkDate') ? copy.enterCheckDate : ''}
+		errorMessage={invalid('checkDate')
+			? m['forms.enter_subject']({
+					subject: m['labels.subject_date']({ subject: m['nouns.check']({ count: 1 }) })
+				})
+			: ''}
 	/>
 </fieldset>

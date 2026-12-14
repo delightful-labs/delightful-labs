@@ -108,7 +108,4 @@ export const INPUT_TYPES = Object.freeze({
 
 export { default as TagManager } from './Components/TagManager.svelte'
 
-export {
-	createTagInputFeedbackMachine,
-	createTagInputFeedback
-} from './Components/Inputs/tag-input-feedback.js'
+export { createTagInputFeedbackMachine } from './Components/Inputs/tag-input-feedback.js'

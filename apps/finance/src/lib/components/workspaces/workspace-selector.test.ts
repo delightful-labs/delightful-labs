@@ -1,4 +1,3 @@
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import type { ComponentProps } from 'svelte'
@@ -16,7 +15,6 @@ function html(
 	const onchange = vi.fn()
 	const result = render(WorkspaceSelector, {
 		props: {
-			copy: controlLabels(),
 			organizations,
 			organizationId,
 			onchange,

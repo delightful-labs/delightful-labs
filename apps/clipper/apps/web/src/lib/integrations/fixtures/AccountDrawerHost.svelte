@@ -1,11 +1,9 @@
 <script lang="ts">
-	import { load } from '../../../routes/+layout.js'
 	import AccountDrawer from '../AccountDrawer.svelte'
 	import { setAccountSettings } from '../../runtime/account-settings.js'
 	let drawer: ReturnType<typeof AccountDrawer> | undefined = $state()
 	const control = $derived(drawer?.getControl())
 	setAccountSettings({
-		labels: load().shell,
 		get controls() {
 			return controls
 		},

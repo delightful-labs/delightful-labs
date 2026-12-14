@@ -1,17 +1,13 @@
 <script module lang="ts">
 	import { defineMeta } from '@storybook/addon-svelte-csf'
 	import { newTag, tagComparisonKey } from 'delightful-tags'
-	import { createTagInputFeedback } from '#lib/Components/Inputs/tag-input-feedback.js'
+	import { createTagInputFeedbackMachine } from '#lib/Components/Inputs/tag-input-feedback.js'
 	import TagInput from '#lib/Components/Inputs/TagInput.svelte'
 	import Button from '#lib/Components/Button.svelte'
 
 	function feedback(invalid = 'Enter a tag') {
-		return createTagInputFeedback({
-			label: () => 'Tags',
-			add: () => 'Add tag',
-			selected: () => 'Selected tags',
+		return createTagInputFeedbackMachine({
 			invalid: () => invalid,
-			remove: (tag: string) => `Remove ${tag}`,
 			added: (tag: string) => `${tag} added`,
 			removed: (tag: string) => `${tag} removed`,
 			duplicate: (tag: string) => `${tag} is already added`
@@ -24,6 +20,10 @@
 		tags: ['autodocs'],
 		args: {
 			name: 'tags',
+			label: 'Tags',
+			addLabel: 'Add tag',
+			selectedTagsLabel: 'Selected tags',
+			removeLabel: (tag: string) => `Remove ${tag}`,
 			placeholder: 'Enter a tag'
 		}
 	})

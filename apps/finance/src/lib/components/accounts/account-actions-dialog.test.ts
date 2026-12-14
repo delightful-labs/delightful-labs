@@ -1,5 +1,4 @@
 import { accountArchiveControl } from '../../machines/accounts/account-archive.js'
-import { financeControlText as controlLabels } from '../../localization/application.js'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { ComponentProps } from 'svelte'
@@ -15,7 +14,6 @@ const account = {
 	catalogScope: null
 } satisfies NonNullable<ComponentProps<typeof AccountActionsDialog>['account']>
 const props = {
-	copy: controlLabels([account]),
 	account,
 	archiveControl: accountArchiveControl('available'),
 	canShare: true,

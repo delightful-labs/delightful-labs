@@ -9,30 +9,8 @@ export const workerSharingMessage = z.strictObject({
 	action: z.literal('signIn').optional()
 })
 export type WorkerSharingMessage = z.output<typeof workerSharingMessage>
-export const workerSharingLabels = z.strictObject({
-	heading: z.string(),
-	share: z.string(),
-	accept: z.string(),
-	copy: z.string(),
-	check: z.string(),
-	leave: z.string(),
-	allowChanges: z.string(),
-	link: z.string(),
-	linkInstructions: z.string(),
-	close: z.string(),
-	removeAccess: z.string(),
-	signIn: z.string()
-})
-export type WorkerSharingLabels = z.output<typeof workerSharingLabels>
-export const workerInvitationPage = z.strictObject({
-	heading: z.string(),
-	documentTitle: z.string(),
-	unavailable: z.string()
-})
-export type WorkerInvitationPage = z.output<typeof workerInvitationPage>
 const target = z.strictObject({ workspaceId: z.uuid(), scopeId: z.uuid(), name: z.string() })
 export const workerSharingView = z.strictObject({
-	labels: workerSharingLabels,
 	open: z.boolean(),
 	scopeGeneration: z.number().int().nonnegative().nullable(),
 	online: z.boolean(),

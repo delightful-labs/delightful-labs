@@ -1,16 +1,17 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, InputText, StatusMessage, Dialog } from 'delightful-ui'
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
 	import LoginForm from '#lib/components/identity/LoginForm.svelte'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
-	const copy = $derived(requireFinanceControls(state.current))
+
 	const navigation = getPageNavigation()
-	const labels = $derived(state.current.auth?.labels)
+
 	const auth = $derived(state.current.auth)
 	function signIn(event: SubmitEvent) {
 		event.preventDefault()
@@ -28,13 +29,13 @@
 	}
 </script>
 
-<svelte:head><title>{labels?.documentTitle}</title></svelte:head>
-{#if labels}
+<svelte:head><title>{`${m['navigation.login']()} · ${m['app.name']()}`}</title></svelte:head>
+{#if auth}
 	<PageLayout {navigation}>
-		{#snippet pageHeading()}<PageHeader title={labels.title} />{/snippet}
+		{#snippet pageHeading()}<PageHeader title={m['navigation.login']()} />{/snippet}
 		<form onsubmit={signIn}>
 			<InputText
-				label={labels.handle}
+				label={m['login.atproto_handle']()}
 				name="handle"
 				id="atproto-handle"
 				required
@@ -46,29 +47,28 @@
 			<Button
 				type="submit"
 				disabled={!auth?.canBegin && !auth?.confirmationRequired}
-				aria-disabled={auth?.confirmationRequired}>{labels.signIn}</Button
+				aria-disabled={auth?.confirmationRequired}>{m['login.atproto_sign_in']()}</Button
 			>
 		</form>
 		<Dialog
-			heading={labels.signIn}
+			heading={m['login.atproto_sign_in']()}
 			open={auth?.confirmationRequired ?? false}
 			closedby="closerequest"
 			onclose={() => {
 				if (auth?.confirmationRequired) client.cancelAuth()
 			}}
 		>
-			<p>{labels.switchNotice}</p>
-			<Button type="button" onclick={client.confirmAuth}>{labels.continueSignIn}</Button>
-			<Button type="button" onclick={client.cancelAuth}>{labels.cancel}</Button>
+			<p>{m['login.switch_notice']()}</p>
+			<Button type="button" onclick={client.confirmAuth}>{m['login.continue_sign_in']()}</Button>
+			<Button type="button" onclick={client.cancelAuth}>{m['actions.cancel']()}</Button>
 		</Dialog>
 		{#if auth?.message}
 			<StatusMessage text={auth.message.text} variant={auth.message.variant} />
 		{/if}
 		{#if auth?.canRetryNavigation}
-			<Button type="button" onclick={client.retryAuth}>{labels.retry}</Button>
+			<Button type="button" onclick={client.retryAuth}>{m['actions.retry']()}</Button>
 		{/if}
 		<LoginForm
-			{copy}
 			view={state.current.identityRestore}
 			onRetryNavigation={client.retryRecoveryNavigation}
 			onsubmit={restore}

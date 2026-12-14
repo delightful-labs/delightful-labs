@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import {
 	publicFinanceLocation,
 	publicFinanceHref,
@@ -83,10 +84,6 @@ function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandS
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
 function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 	return {
-		// Withdraw scope-derived names while retaining ordinary static control text.
-		controlLabels: view?.controlLabels
-			? { ...view.controlLabels, accountRows: {}, leaveWorkspace: '' }
-			: undefined,
 		type: 'VIEW',
 		sharing: null,
 		canOpenSharing: false,
@@ -94,7 +91,6 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		canLeaveWorkspace: false,
 		canReviewInvitation: false,
 		startupMessages: [],
-		invitationPage: null,
 		invitationEntryMessage: null,
 		sessionRevision: view?.sessionRevision ?? 0,
 		transactionKind: view?.transactionKind ?? EXPENSE,
@@ -153,8 +149,7 @@ export function createFinanceWorkerClient(
 	configuration: FinanceWorkerConfiguration,
 	navigate: WorkspaceNavigate,
 	createWorker: () => Worker = () =>
-		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' }),
-	hostText?: { failed: string; retry: string; sessionFailed: string; login: string }
+		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
 ) {
 	const open = financeWorkerOpen.parse({
 		type: 'OPEN',
@@ -180,17 +175,15 @@ export function createFinanceWorkerClient(
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'failed',
-			startupMessages: hostText
-				? [
-						{
-							scope: 'session',
-							text: hostText.failed,
-							error: true,
-							retry: canRetrySession,
-							retryLabel: hostText.retry
-						}
-					]
-				: [],
+			startupMessages: [
+				{
+					scope: 'session',
+					text: m['database.start_error'](),
+					error: true,
+					retry: canRetrySession,
+					retryLabel: m['actions.retry']()
+				}
+			],
 			identityId: view.identityId,
 			identityRestore: {
 				...view.identityRestore,
@@ -200,8 +193,8 @@ export function createFinanceWorkerClient(
 				navigationError: false,
 				busy: false,
 				feedback: 'sessionFailed',
-				message: hostText?.sessionFailed ?? view.identityRestore.message,
-				submitLabel: hostText?.login ?? view.identityRestore.submitLabel
+				message: m['login.session_error'](),
+				submitLabel: m['navigation.login']()
 			},
 			canRetrySession
 		}))

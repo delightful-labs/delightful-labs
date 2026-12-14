@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { onMount, untrack } from 'svelte'
 	import { createActor } from 'xstate'
 	import { Dialog } from 'delightful-ui'
@@ -7,15 +8,10 @@
 	import { financeImageEditorCancel } from '../../contracts/worker-images.js'
 	import { stopAfterShutdown } from '../../runtime/actor-lifecycle.js'
 	let {
-		copy,
 		file,
 		port,
 		onfinish
 	}: {
-		copy: Pick<
-			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
-			'editImage' | 'imageEditor'
-		>
 		file: File
 		port: MessagePort
 		onfinish: () => void
@@ -50,11 +46,11 @@
 </script>
 
 <Dialog
-	heading={copy.editImage}
+	heading={m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}
 	open
 	closedby="any"
 	onclose={() => actor.send({ type: 'CANCEL' })}
 	oninput={(event) => event.stopPropagation()}
 >
-	<ImageEditor labels={copy.imageEditor} {file} {actor} />
+	<ImageEditor {file} {actor} />
 </Dialog>
