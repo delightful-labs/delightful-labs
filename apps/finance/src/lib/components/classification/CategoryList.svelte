@@ -1,8 +1,5 @@
 <script lang="ts">
-	import {
-		classificationManagementRow,
-		classificationManagementLabels
-	} from './management-presentation.js'
+	import type { ComponentProps } from 'svelte'
 	import { EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { TagManager } from 'delightful-ui'
 	import type { Category } from '#lib/queries.js'
@@ -21,9 +18,11 @@
 		counts,
 		manageableCategoryIds,
 		archiveView,
-		onManage
+		onManage,
+		labels
 	}: {
 		categories: readonly Category[]
+		labels: ComponentProps<typeof TagManager>['labels']
 		counts: ReadonlyMap<string, { transactions: number; tags: number }>
 		manageableCategoryIds: readonly string[]
 		archiveView: ManagementView<ClassificationManagementValue>
@@ -53,11 +52,13 @@
 <TagManager
 	normalizeTag={normalizedName}
 	rows={categories.map((category) => ({
-		...classificationManagementRow(category),
+		id: category.id,
+		name: category.name,
+		archived: !!category.archivedAt,
 		readonly: !manageableCategoryIds.includes(category.id)
 	}))}
 	disabled={!archiveView.canSubmit}
-	labels={classificationManagementLabels(m['nouns.category']({ count: 2 }))}
+	{labels}
 	onchange={onManage}
 >
 	{#snippet headers()}

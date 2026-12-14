@@ -275,6 +275,22 @@ sharing browser scenario passes in 24.1 seconds (32.6 including fixture startup)
 All hosted CI passed at the preceding `800528b3` head; the follow-up commit's
 hosted qualification remains tracked separately on PR #65.
 
+### Classification label ownership correction
+
+Classification control-label definitions belong to the classification machine,
+not a presentation-side label registry. This supersedes the earlier reuse
+review's label-helper approach. The running state's typed metadata now owns
+the noun/action/filter keys and projects them through the validated worker view.
+`WorkerClassification.svelte` only translates those selected keys at render time;
+CategoryList and TagList receive the resulting DUI labels. The redundant
+`management-presentation.ts` module is removed. Existing wording and catalogs
+are unchanged, and no translated strings or callbacks cross the worker boundary.
+
+Qualification: all 1,992 Finance tests, application/service-worker/browser-test
+types, nine component browser cases and the complete native sharing browser flow
+pass. The browser flow exercises category and tag management through the actual
+machine metadata; the isolated count-formatting fixture supplies its own labels.
+
 > Original redemption-owner qualification: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
 > [native storage](native-storage.md) and [remaining tasks](../../tasks.md). Earlier review gates

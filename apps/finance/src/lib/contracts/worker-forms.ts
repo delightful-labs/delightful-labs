@@ -98,7 +98,28 @@ export const workerClassificationArchiveView = createWorkerFormViewSchema(
 	}),
 	z.enum(MANAGEMENT_REASON)
 )
+export const workerClassificationLabels = z.strictObject({
+	subjects: z.strictObject({
+		category: z.literal('nouns.category'),
+		tag: z.literal('nouns.tag')
+	}),
+	filter: z.literal('labels.status_subject'),
+	filterSubject: z.literal('nouns.archive'),
+	actions: z.literal('labels.actions'),
+	search: z.literal('actions.search_subject'),
+	active: z.literal('archive_filter.active'),
+	archived: z.literal('archive_filter.archived'),
+	all: z.literal('archive_filter.all'),
+	edit: z.literal('actions.edit_subject'),
+	save: z.literal('actions.save'),
+	archive: z.literal('actions.archive_subject'),
+	restore: z.literal('actions.restore_subject'),
+	delete: z.literal('actions.delete_subject'),
+	cancel: z.literal('actions.cancel')
+})
+export type WorkerClassificationLabels = z.output<typeof workerClassificationLabels>
 export const workerClassificationForms = z.strictObject({
+	labels: workerClassificationLabels,
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,

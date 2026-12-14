@@ -1,8 +1,5 @@
 <script lang="ts">
-	import {
-		classificationManagementRow,
-		classificationManagementLabels
-	} from './management-presentation.js'
+	import type { ComponentProps } from 'svelte'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
@@ -18,9 +15,11 @@
 		categoryNames,
 		archiveView,
 		onManage,
-		deletableTagIds = []
+		deletableTagIds = [],
+		labels
 	}: {
 		tags: readonly Tag[]
+		labels: ComponentProps<typeof TagManager>['labels']
 		categoryNames: ReadonlyMap<string, string>
 		deletableTagIds?: readonly string[] | undefined
 		archiveView: ManagementView<ClassificationManagementValue>
@@ -46,12 +45,14 @@
 <TagManager
 	normalizeTag={tagComparisonKey}
 	rows={tags.map((tag) => ({
-		...classificationManagementRow(tag),
+		id: tag.id,
+		name: tag.name,
+		archived: !!tag.archivedAt,
 		deletable: deletableTagIds.includes(tag.id)
 	}))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
-	labels={classificationManagementLabels(m['nouns.tag']({ count: 2 }))}
+	{labels}
 	onchange={onManage}
 >
 	{#snippet headers()}

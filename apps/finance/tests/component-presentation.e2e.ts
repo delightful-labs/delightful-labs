@@ -275,6 +275,21 @@ test.describe('active application locale', () => {
 						}
 					],
 					counts: new Map([['category', { transactions: 1234, tags: 0 }]]),
+					labels: {
+						name: 'Categories',
+						filter: 'Archive status',
+						actions: 'Actions',
+						search: 'Search Categories',
+						active: 'Default (not archived)',
+						archived: 'Archived only',
+						all: 'All',
+						edit: (name: string) => `Edit ${name}`,
+						save: 'Save',
+						archive: (name: string) => `Archive ${name}`,
+						restore: (name: string) => `Restore ${name}`,
+						delete: (name: string) => `Delete ${name}`,
+						cancel: 'Cancel'
+					},
 					manageableCategoryIds: [],
 					archiveView: {
 						readiness: { kind: 'ready' },

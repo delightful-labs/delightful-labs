@@ -8,6 +8,7 @@ import {
 	workerClassificationForms,
 	classificationForm,
 	type ClassificationForm,
+	type WorkerClassificationLabels,
 	type WorkerFormCommand
 } from '../../contracts/worker-forms.js'
 
@@ -139,6 +140,7 @@ export function createClassificationOwner(options: {
 			context: types<{ observation: ManagementObservation }>(),
 			input: types<ManagementObservation>(),
 			output: types<{ outcome: 'closed' }>(),
+			meta: types<{ labels?: WorkerClassificationLabels }>(),
 			events: {
 				OBSERVE: types<{ observation: ManagementObservation }>(),
 				CLASSIFICATION: types<{ form: ClassificationForm; command: WorkerFormCommand }>(),
@@ -160,6 +162,24 @@ export function createClassificationOwner(options: {
 		output: () => ({ outcome: 'closed' }),
 		states: {
 			running: {
+				meta: {
+					labels: {
+						subjects: { category: 'nouns.category', tag: 'nouns.tag' },
+						filter: 'labels.status_subject',
+						filterSubject: 'nouns.archive',
+						actions: 'labels.actions',
+						search: 'actions.search_subject',
+						active: 'archive_filter.active',
+						archived: 'archive_filter.archived',
+						all: 'archive_filter.all',
+						edit: 'actions.edit_subject',
+						save: 'actions.save',
+						archive: 'actions.archive_subject',
+						restore: 'actions.restore_subject',
+						delete: 'actions.delete_subject',
+						cancel: 'actions.cancel'
+					}
+				},
 				type: 'parallel',
 				onDone: { target: 'closed' },
 				states: {
@@ -260,6 +280,7 @@ export function createClassificationOwner(options: {
 				(child) => selectScopedFormObservation(child) === observation
 			)
 				? workerClassificationForms.safeParse({
+						labels: Object.values(snapshot.getMeta()).find((meta) => meta?.labels)?.labels,
 						createCategory: selectScopedFormView(createCategory, options.categories.create),
 						archiveCategory: selectScopedFormView(archiveCategory, options.categories.archive),
 						createTag: selectScopedFormView(createTag, options.tags.create),

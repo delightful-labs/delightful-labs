@@ -22,6 +22,25 @@
 	} = $props()
 	const data = $derived(view.classification)
 	const scope = $derived(`${view.sessionRevision}:${view.selection.revision}`)
+	const labels = $derived.by(() => {
+		const keys = data?.forms.labels
+		if (!keys) return
+		return {
+			name: m[keys.subjects[kind]]({ count: 2 }),
+			filter: m[keys.filter]({ subject: m[keys.filterSubject]({ count: 1 }) }),
+			actions: m[keys.actions](),
+			search: m[keys.search]({ subject: m[keys.subjects[kind]]({ count: 2 }) }),
+			active: m[keys.active](),
+			archived: m[keys.archived](),
+			all: m[keys.all](),
+			edit: (name: string) => m[keys.edit]({ subject: name }),
+			save: m[keys.save](),
+			archive: (name: string) => m[keys.archive]({ subject: name }),
+			restore: (name: string) => m[keys.restore]({ subject: name }),
+			delete: (name: string) => m[keys.delete]({ subject: name }),
+			cancel: m[keys.cancel]()
+		}
+	})
 	function send(form: ClassificationForm, command: WorkerFormCommand) {
 		onsend(form, command, view)
 	}
@@ -36,7 +55,7 @@
 	}
 </script>
 
-{#if data}
+{#if data && labels}
 	{#if kind === 'category'}
 		<QueryContent
 			keepContentWhileLoading
@@ -45,6 +64,7 @@
 			errorMessage={m['errors.load_subject']({ subject: m['nouns.category']({ count: 2 }) })}
 		>
 			<CategoryList
+				{labels}
 				categories={data.categories}
 				counts={new Map(data.counts)}
 				manageableCategoryIds={data.manageableCategoryIds}
@@ -73,6 +93,7 @@
 	{:else}
 		{#key scope}
 			<TagList
+				{labels}
 				tags={data.tags}
 				categoryNames={new Map(data.categories.map((category) => [category.id, category.name]))}
 				deletableTagIds={data.deletableTagIds}
