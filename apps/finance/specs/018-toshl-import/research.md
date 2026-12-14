@@ -172,9 +172,14 @@ small receipt text matters. WebP is a candidate for both lossy JPEG-derived copi
 and lossless PNG-derived copies; preserve alpha and metadata intentionally rather
 than relying on encoder defaults. Google's [encoder documentation](https://developers.google.com/speed/webp/docs/cwebp)
 distinguishes lossy quality from lossless compression effort and documents exact
-transparent-pixel handling and metadata retention. No new codec dependency or
-final quality/dimension policy is selected here. Keep originals when conversion
-is larger; leave PDFs unchanged. Review actual output readability before upload.
+transparent-pixel handling and metadata retention. The saved-file experiment in
+[coverage](coverage.md) supports proposing original dimensions, JPEG-derived WebP
+quality 85 and lossless exact PNG-derived WebP. Its output is 11.41 MiB, with
+matching source metadata and exact decoded PNG pixels; seven representative pairs
+were reviewed visually. Original files remain when conversion is larger, and
+PDFs remain unchanged. A private gallery is available for user review. No new
+codec dependency has been installed or added to the tool; the reusable preparation
+implementation and its supported encoder boundary still need review.
 
 Optimization reduces ordinary attachment upload/storage costs. If unchanged
 originals also remain in Finance's preserved source material, a complete backup

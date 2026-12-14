@@ -95,6 +95,30 @@ completion independently; never label both as a single lossless success.
 | R24 | Before import, qualify binary size, encoded payload size, record/part counts, memory and storage against current Finance and backup limits. Exceeding a limit blocks import until a supported size-qualified path exists. No truncation or hidden limit increase. |
 | R25 | Provide a simple summary of source/imported counts, amount and media checks, preserved-only features and unresolved items. Claim completion only from verified results, not merely queued writes. No persistent retry history is required. |
 
+## Proposed image preparation policy
+
+The selected-account experiment supports the following initial settings for
+review. This is a conversion step in the standalone tool, after immutable source
+capture and before Finance upload; it is not an additional source/import mode.
+
+| Source | Proposed prepared receipt |
+| --- | --- |
+| JPEG | WebP quality 85 with sharp YUV conversion, at original dimensions |
+| 8-bit PNG | Lossless exact WebP at original dimensions, retaining alpha |
+| PDF | Unchanged bytes |
+| Encoding is larger | Original file and type |
+
+Preserve ICC profiles, EXIF and XMP, check source/output geometry and digests, and
+review readability. Do not force the normal manual-upload 2048-pixel cap onto
+already prepared imports. Finance must validate and store the prepared bytes
+without a second lossy encoding pass. A source format/bit depth/metadata case
+outside the supported preparation contract must stay original or be reported;
+it must not be silently reduced to this sample's capabilities.
+
+Saved prepared media total 11.41 MiB; originals remain immutable. These are
+reviewable local outputs, not an implemented Finance admission path. Complete
+backup sizing must account for preserved originals as well as prepared copies.
+
 ## Separation boundary
 
 The converter owns Toshl API acquisition, media downloads, source reconciliation and

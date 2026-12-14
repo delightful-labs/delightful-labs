@@ -92,27 +92,47 @@ support measuring full-resolution compression first and reviewing receipt text
 before choosing smaller dimensions. The two PDFs stay outside image processing.
 No source image was changed by the metadata inspection.
 
-A local, non-writing encoder experiment used the already installed `cwebp` 1.6.0
-(libsharpyuv 0.4.2). It encoded all 125 images for size statistics without saving
-converted files or changing the source. JPEG candidates used lossy WebP quality
-85 with sharp YUV conversion; PNG candidates used lossless exact WebP. Original
-dimensions and available metadata were retained for this experiment. Candidate
-totals keep the source whenever encoding is larger; 124 of 125 candidates shrink.
+A local preparation experiment used the already installed `cwebp` 1.6.0
+(libsharpyuv 0.4.2). JPEG copies use lossy WebP quality 85 with sharp YUV
+conversion; PNG copies use lossless exact WebP. Original dimensions and supported
+metadata are retained. The private output contains all 127 logical attachments:
+124 optimized copies, one original kept because encoding was larger, and two
+unchanged PDFs. It includes per-file source/output digests, sizes, settings,
+entry references and a local side-by-side HTML review page. No source changed.
 
-| Media | Original bytes | Candidate bytes |
+| Media | Original bytes | Saved prepared bytes |
 | --- | ---: | ---: |
-| JPEG-derived images | 30,148,844 | 9,714,358 |
-| PNG-derived images | 3,607,318 | 1,515,326 |
+| JPEG-derived images | 30,148,844 | 9,728,418 |
+| PNG-derived images | 3,607,318 | 1,638,234 |
 | PDFs, unchanged | 593,240 | 593,240 |
-| Total | 34,349,402 | 11,822,924 |
+| Total | 34,349,402 | 11,959,892 |
 
-The candidate upload total is 11.28 MiB, about 65.6% smaller without resizing. This
-is a compression-size experiment, not final output validation: no derivative
-files were retained for decoding, orientation/color checks or visual review, and
-lossy JPEG conversion does not preserve pixels exactly. No Finance upload occurred
-and no new dependency was installed. Final settings await readable receipt
-examples. Preserving original source bytes in Finance as well still requires the
-larger complete-backup path; this result does not supersede that requirement.
+The saved output total is 11.41 MiB, about 65.2% smaller without resizing. The
+earlier non-writing estimate was 11.28 MiB; encoder statistics omitted final
+container/metadata overhead, so admission must measure saved bytes instead.
+
+All source/output digests and file sizes rechecked successfully. All 125 image
+pairs decode and retain their dimensions; no orientation tags were present.
+Decoded 8-bit RGBA pixels match exactly for all 30 PNG-derived pairs, including
+alpha. ICC profiles, EXIF and XMP bytes match their sources exactly where present;
+the checker accounts for PNG XMP inside iTXt chunks. Sources include multiple
+display profiles, so dropping those profiles is not an acceptable default.
+
+Across 95 JPEG pairs, decoded RGB SSIM ranges from 0.986524 to 1.0, with median
+0.99349. This similarity metric does not prove text accuracy. Agent visual review
+of six JPEG source/output pairs covers the smallest, median and largest source
+files and the three lowest SSIM results; one PNG pair was also compared visually.
+Readable text, orientation and overall appearance remain comparable in those
+samples. Existing source blur remains; no sharpening, cropping or upscaling was
+applied. This is sample review, not certification of every receipt or native
+browser/color-management behavior. The private review page supports user review
+of every pair before committing to the proposed lossy settings.
+
+No Finance upload occurred and no new dependency was installed or added to the
+tool. The preparation/validation scripts are local experiments, not yet a
+supported importer stage. Preserving originals and prepared copies in Finance
+would require at least 46,309,294 media bytes before source JSON and encoding
+overhead, so this result does not supersede the complete-backup prerequisite.
 
 ## Prior attachment export inspection
 
