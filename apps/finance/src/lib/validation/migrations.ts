@@ -12,22 +12,24 @@ export const migrationImportSchema = z.strictObject({
 	status: z.enum(['incomplete', 'active'])
 })
 
-export const migrationFileSchema = member
+export const migrationFileMetadataSchema = member
 	.pick({ sizeBytes: true, sha256: true })
 	.extend({
 		...scope,
 		path: z.union([z.literal('bundle.json'), member.shape.path]),
 		role: z.enum(['manifest', 'source', 'evidence']),
-		mimeType: member.shape.mediaType,
-		data: z.instanceof(Uint8Array)
+		mimeType: member.shape.mediaType
 	})
 	.strict()
-	.refine((file) => file.data.byteLength === file.sizeBytes)
 	.refine((file) =>
 		file.role === 'manifest'
 			? file.path === 'bundle.json' && file.mimeType === 'application/json'
 			: file.path.startsWith(file.role + '/')
 	)
+
+export const migrationFileSchema = migrationFileMetadataSchema
+	.safeExtend({ data: z.instanceof(Uint8Array) })
+	.refine((file) => file.data.byteLength === file.sizeBytes)
 
 const migrationOriginSchema = z.strictObject({
 	...scope,

@@ -1,3 +1,4 @@
+import { financeBackupLimits, financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import { attachmentPositionFields } from '../../domain/transaction-attachments.js'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
@@ -32,7 +33,6 @@ import {
 	type IntegrityCheckedArchive
 } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
-import { payloadLimits } from 'delightful-local-first/backup/archive'
 import { stableUuid } from '../../domain/stable-uuid.js'
 import { app } from '../../queries.js'
 import { validateFinanceBackup } from '../../backup/workspace.js'
@@ -667,7 +667,18 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		files: app.files.where({ transactionId: { in: transactions } }).orderBy('id'),
 		links: app.transactionAttachments.where({ transactionId: { in: transactions } }).orderBy('id'),
 		source: app.files.where({ id: graph.source.file.id }),
-		members: app.organizationMembers.where({ organizationId: workspaceId }).orderBy('id')
+		members: app.organizationMembers.where({ organizationId: workspaceId }).orderBy('id'),
+		preservation: {
+			migrationImports: app.migrationImports.where({ organizationId: workspaceId }),
+			migrationAccountOrigins: app.migrationAccountOrigins.where({ organizationId: workspaceId }),
+			migrationCategoryOrigins: app.migrationCategoryOrigins.where({ organizationId: workspaceId }),
+			migrationTagOrigins: app.migrationTagOrigins.where({ organizationId: workspaceId }),
+			migrationTransactionOrigins: app.migrationTransactionOrigins.where({
+				organizationId: workspaceId
+			}),
+			migrationFileOrigins: app.migrationFileOrigins.where({ organizationId: workspaceId })
+		},
+		privateBytes: app.migrationFiles.where({ organizationId: workspaceId }).orderBy('id')
 	}
 }
 export function readRecovery(
@@ -676,7 +687,13 @@ export function readRecovery(
 	tier: 'remote' | 'local-first'
 ) {
 	return Promise.all([
-		db.all(queries.operation, { tier }),
+		db
+			.all(queries.operation, { tier })
+			.then((rows) =>
+				rows.map(({ sourcePrivate, ...row }) =>
+					sourcePrivate === null ? row : { ...row, sourcePrivate }
+				)
+			),
 		db.all(queries.accounts, { tier }),
 		db.all(queries.categories, { tier }),
 		db.all(queries.tags, { tier }),
@@ -689,7 +706,14 @@ export function readRecovery(
 		db.all(queries.files, { tier }),
 		db.all(queries.links, { tier }).then((rows) => rows.map(attachmentPositionFields)),
 		db.all(queries.members, { tier }),
-		db.all(queries.source, { tier })
+		db.all(queries.source, { tier }),
+		db.all(queries.preservation.migrationImports.orderBy('id'), { tier }),
+		db.all(queries.privateBytes, { tier }),
+		db.all(queries.preservation.migrationAccountOrigins.orderBy('id'), { tier }),
+		db.all(queries.preservation.migrationCategoryOrigins.orderBy('id'), { tier }),
+		db.all(queries.preservation.migrationTagOrigins.orderBy('id'), { tier }),
+		db.all(queries.preservation.migrationTransactionOrigins.orderBy('id'), { tier }),
+		db.all(queries.preservation.migrationFileOrigins.orderBy('id'), { tier })
 	])
 }
 type RecoveryObservation = Awaited<ReturnType<typeof readRecovery>>
@@ -718,7 +742,8 @@ function stageRecovery(
 				graphSha256: intent.plan.expectedGraphSha256,
 				workspaceName: root.name,
 				workspaceKind: root.kind,
-				workspaceCurrency: root.defaultCurrency
+				workspaceCurrency: root.defaultCurrency,
+				...(graph.preservation ? { sourcePrivate: true } : {})
 			},
 			{ id: intent.operation.operationId }
 		)
@@ -788,6 +813,36 @@ function stageRecovery(
 	for (const { id, data, ...row } of graph.files)
 		tx.insert(app.files, { ...row, data: new Uint8Array(data) }, { id })
 	for (const { id, ...row } of graph.links) tx.insert(app.transactionAttachments, row, { id })
+	if (graph.preservation) {
+		for (const { id, ...row } of graph.preservation.imports)
+			tx.insert(app.migrationImports, row, { id })
+		for (const { id, ...row } of graph.preservation.files) {
+			const mapping = intent.plan.mappings.find(
+				(value) =>
+					value.kind === 'record' && value.type === 'migrationFiles' && value.destinationId === id
+			)
+			const source = archive
+				.readPayload()
+				.attachments.find((value) => value.id === mapping?.sourceId)
+			if (!source) throw new Error('Missing preserved restore bytes')
+			const bytes = Uint8Array.from(atob(source.data), (character) => character.charCodeAt(0))
+			try {
+				tx.insert(app.migrationFiles, { ...row, data: bytes }, { id })
+			} finally {
+				bytes.fill(0)
+			}
+		}
+		for (const { id, ...row } of graph.preservation.accountOrigins)
+			tx.insert(app.migrationAccountOrigins, row, { id })
+		for (const { id, ...row } of graph.preservation.categoryOrigins)
+			tx.insert(app.migrationCategoryOrigins, row, { id })
+		for (const { id, ...row } of graph.preservation.tagOrigins)
+			tx.insert(app.migrationTagOrigins, row, { id })
+		for (const { id, ...row } of graph.preservation.transactionOrigins)
+			tx.insert(app.migrationTransactionOrigins, row, { id })
+		for (const { id, ...row } of graph.preservation.fileOrigins)
+			tx.insert(app.migrationFileOrigins, row, { id })
+	}
 }
 /** Native Finance destination; DLF owns the journal, lock and transaction lifetime. */
 export function createFinanceRestoreAdapter(
@@ -819,7 +874,8 @@ export function createFinanceRestoreAdapter(
 		graphSha256: intent.plan.expectedGraphSha256,
 		workspaceName: graph.workspace.name,
 		workspaceKind: graph.workspace.kind,
-		workspaceCurrency: graph.workspace.defaultCurrency
+		workspaceCurrency: graph.workspace.defaultCurrency,
+		...(graph.preservation ? { sourcePrivate: true } : {})
 	}
 	const expectedRows = financeGraphRows(graph)
 	const matchesScope = (observed: RecoveryObservation) => {
@@ -829,6 +885,13 @@ export function createFinanceRestoreAdapter(
 		return canonicalRecovery(rest) === canonicalRecovery(control)
 	}
 	const sourceDigests = new WeakMap<RecoveryObservation, string>()
+	const privateDigests = new WeakMap<RecoveryObservation, boolean>()
+	const observedGraph = (observed: RecoveryObservation) => [
+		...observed.slice(1, 12),
+		...(graph.preservation
+			? [observed[14], observed[15].map(({ data: _data, ...row }) => row), ...observed.slice(16)]
+			: [])
+	]
 	const sourceLayout = (observed: RecoveryObservation | undefined) => {
 		const source = observed?.[13][0]
 		if (!source || observed?.[13].length !== 1) return false
@@ -839,11 +902,15 @@ export function createFinanceRestoreAdapter(
 		)
 	}
 	const matchesGraph = (observed: RecoveryObservation) =>
-		canonicalRecovery(observed.slice(1, 12)) === canonicalRecovery(expectedRows) &&
+		canonicalRecovery(observedGraph(observed)) === canonicalRecovery(expectedRows) &&
+		(graph.preservation
+			? privateDigests.get(observed) === true
+			: observed.slice(14).every((rows) => rows.length === 0)) &&
 		sourceLayout(observed) &&
 		sourceDigests.get(observed) === intent.archive.payloadSha256
 	const noFinancialRows = (observed: RecoveryObservation) =>
-		observed.slice(1, 12).every((rows) => rows.length === 0)
+		observed.slice(1, 12).every((rows) => rows.length === 0) &&
+		observed.slice(14).every((rows) => rows.length === 0)
 	const presence = (
 		observed: RecoveryObservation,
 		input: RecoveryInput
@@ -926,6 +993,21 @@ export function createFinanceRestoreAdapter(
 				if (!observed) throw new Error('Missing source snapshot')
 				const source = observed[13][0]?.data
 				if (!source) throw new Error('Missing source bytes')
+				let privateMatch = true
+				for (const file of observed[15]) {
+					const expected = graph.preservation?.files.find((value) => value.id === file.id)
+					const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(file.data))
+					const sha256 = [...new Uint8Array(digest)]
+						.map((byte) => byte.toString(16).padStart(2, '0'))
+						.join('')
+					if (
+						!expected ||
+						sha256 !== expected.sha256 ||
+						file.data.byteLength !== expected.sizeBytes
+					)
+						privateMatch = false
+				}
+				if (observations.get(handle) === observed) privateDigests.set(observed, privateMatch)
 				const bytes = new Uint8Array(source)
 				try {
 					const digest = await crypto.subtle.digest('SHA-256', bytes)
@@ -1470,7 +1552,7 @@ export function createWorkspaceRestoreController(
 				if (
 					!Number.isSafeInteger(value.file.size) ||
 					value.file.size <= 0 ||
-					value.file.size > 64 * 1024 * 1024
+					value.file.size > financeBackupFileBytes
 				)
 					throw new Error('Invalid restore file size')
 				const bytes = new Uint8Array(await value.file.arrayBuffer())
@@ -1482,7 +1564,7 @@ export function createWorkspaceRestoreController(
 			run: ({ input }) => {
 				const value = restoreFile(input),
 					bytes = required(value.bytes)
-				value.envelope = prepareArchiveOpen(bytes, value.password)
+				value.envelope = prepareArchiveOpen(bytes, value.password, financeBackupLimits)
 				value.password = undefined
 				bytes.fill(0)
 				value.bytes = undefined
@@ -1500,15 +1582,17 @@ export function createWorkspaceRestoreController(
 					size = bytes.length
 				bytes.fill(0)
 				const ids = new Set(
-						payload.records.filter((row) => row.type === 'files').map((row) => row.id)
+						payload.records
+							.filter((row) => row.type === 'files' || row.type === 'migrationFiles')
+							.map((row) => row.id)
 					),
 					files = payload.attachments.filter((file) => ids.has(file.id))
 				if (
-					size > payloadLimits.attachmentBytes ||
+					size > financeBackupLimits.attachmentBytes ||
 					size + files.reduce((sum, file) => sum + file.sizeBytes, 0) >
-						payloadLimits.totalAttachmentBytes ||
-					files.length + 1 > payloadLimits.attachments ||
-					payload.records.length + 2 > payloadLimits.records
+						financeBackupLimits.totalAttachmentBytes ||
+					files.length + 1 > financeBackupLimits.attachments ||
+					payload.records.length + 2 > financeBackupLimits.records
 				)
 					throw new Error('Restore exceeds backup capacity')
 				const name = payload.records.find(

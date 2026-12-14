@@ -1,6 +1,7 @@
 import { createActor, toPromise } from 'xstate'
 import { prepareArchiveInspection } from 'delightful-local-first/backup/inspection'
 import { createArchiveInspectionMachine } from 'delightful-local-first/backup/inspection/workflow'
+import { payloadCeilings } from 'delightful-local-first/backup/archive'
 import { fileSource, stdinPassword } from './io.mjs'
 
 const args = process.argv.slice(2)
@@ -24,6 +25,7 @@ if (!valid) {
 } else {
 	const request = prepareArchiveInspection({
 		source: fileSource(path),
+		limits: payloadCeilings,
 		...(args[1] === '--password-stdin' ? { password: stdinPassword() } : {})
 	})
 	const actor = createActor(createArchiveInspectionMachine(), { input: { request } })

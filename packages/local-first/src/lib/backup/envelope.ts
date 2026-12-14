@@ -1,11 +1,39 @@
 import { z } from 'zod'
 import { base64Size, decodeBase64, encodeBase64 } from './binary.js'
 import { parsePayloadJson } from './json.js'
-import { createArchivePayloadError, type PayloadLimits } from './types.js'
+import {
+	createArchivePayloadError,
+	payloadLimits,
+	resolvePayloadLimits,
+	type PayloadLimits
+} from './types.js'
 
 const utf8 = new TextEncoder()
 export const envelopeBytesLimit = 64 * 1024 * 1024
-const common = { magic: z.literal('DLF-BACKUP'), version: z.literal(1) }
+export function envelopeVersion(limits: PayloadLimits): 1 | 2 {
+	return limits.payloadBytes > payloadLimits.payloadBytes ||
+		limits.attachmentBytes > payloadLimits.attachmentBytes ||
+		limits.totalAttachmentBytes > payloadLimits.totalAttachmentBytes
+		? 2
+		: 1
+}
+export function envelopeByteLimit(limits: PayloadLimits) {
+	return Math.max(envelopeBytesLimit, Math.ceil((limits.payloadBytes + 16) / 3) * 4 + 1024)
+}
+export function envelopePayloadLimits(version: 1 | 2, limits: PayloadLimits): PayloadLimits {
+	return version === 2
+		? limits
+		: {
+				...limits,
+				payloadBytes: Math.min(limits.payloadBytes, payloadLimits.payloadBytes),
+				attachmentBytes: Math.min(limits.attachmentBytes, payloadLimits.attachmentBytes),
+				totalAttachmentBytes: Math.min(
+					limits.totalAttachmentBytes,
+					payloadLimits.totalAttachmentBytes
+				)
+			}
+}
+const common = { magic: z.literal('DLF-BACKUP'), version: z.union([z.literal(1), z.literal(2)]) }
 const passwordHeader = z
 	.strictObject({
 		...common,
@@ -50,7 +78,7 @@ export function isArchiveEnvelopeError(
 }
 
 export function parseEnvelope(bytes: Uint8Array, limits: PayloadLimits) {
-	if (bytes.byteLength > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.byteLength > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	let source: string
 	try {
 		source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -75,21 +103,26 @@ export function parseEnvelope(bytes: Uint8Array, limits: PayloadLimits) {
 	const result = schema.safeParse(parsePayloadJson(source, { ...limits, depth: 4, jsonValues: 32 }))
 	if (!result.success) throw createArchiveEnvelopeError('invalidEnvelope')
 	const envelope = result.data
+	if (envelope.version === 1 && bytes.byteLength > envelopeBytesLimit)
+		throw createArchivePayloadError('limitExceeded')
 	if (envelope.protection === 'password') {
 		if (
 			base64Size(envelope.salt, 16) !== 16 ||
 			base64Size(envelope.iv, 12) !== 12 ||
-			base64Size(envelope.payload, limits.payloadBytes + 16) < 16
+			base64Size(
+				envelope.payload,
+				envelopePayloadLimits(envelope.version, limits).payloadBytes + 16
+			) < 16
 		)
 			throw createArchiveEnvelopeError('invalidEnvelope')
-	} else base64Size(envelope.payload, limits.payloadBytes)
+	} else base64Size(envelope.payload, envelopePayloadLimits(envelope.version, limits).payloadBytes)
 	return envelope
 }
 
-export function newPasswordHeader(): PasswordHeader {
+export function newPasswordHeader(limits: PayloadLimits = resolvePayloadLimits()): PasswordHeader {
 	return Object.freeze({
 		magic: 'DLF-BACKUP',
-		version: 1,
+		version: envelopeVersion(limits),
 		protection: 'password',
 		kdf: 'PBKDF2-HMAC-SHA-256',
 		iterations: 600000,
@@ -125,10 +158,13 @@ export function gcmOptions(header: PasswordHeader): AesGcmParams {
 	}
 }
 
-export function formatEnvelope(value: object): Uint8Array<ArrayBuffer> {
+export function formatEnvelope(
+	value: object,
+	limits: PayloadLimits = resolvePayloadLimits()
+): Uint8Array<ArrayBuffer> {
 	const text = JSON.stringify(value)
-	if (text.length > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (text.length > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	const bytes = utf8.encode(text)
-	if (bytes.length > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.length > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	return bytes
 }

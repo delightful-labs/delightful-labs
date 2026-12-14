@@ -22,6 +22,14 @@ export const payloadLimits = Object.freeze({
 	jsonValues: 500_000
 })
 
+/** Absolute extended-capacity ceilings; ordinary callers keep the original defaults. */
+export const payloadCeilings = Object.freeze({
+	...payloadLimits,
+	payloadBytes: 256 * 1024 * 1024,
+	attachmentBytes: 192 * 1024 * 1024,
+	totalAttachmentBytes: 192 * 1024 * 1024
+})
+
 export type PayloadLimits = { readonly [Key in keyof typeof payloadLimits]: number }
 export type PayloadLimitOverrides = Partial<PayloadLimits>
 
@@ -55,7 +63,7 @@ export function isArchivePayloadError(
 	)
 }
 
-/** Consumers may reduce limits, never raise or disable the v1 bounds. */
+/** Explicit larger byte limits select envelope v2; no caller may exceed the absolute ceilings. */
 export function resolvePayloadLimits(overrides: PayloadLimitOverrides = {}): PayloadLimits {
 	function limit(value: number | undefined, maximum: number) {
 		if (value === undefined) return maximum
@@ -64,9 +72,18 @@ export function resolvePayloadLimits(overrides: PayloadLimitOverrides = {}): Pay
 		return value
 	}
 	return Object.freeze({
-		payloadBytes: limit(overrides.payloadBytes, payloadLimits.payloadBytes),
-		attachmentBytes: limit(overrides.attachmentBytes, payloadLimits.attachmentBytes),
-		totalAttachmentBytes: limit(overrides.totalAttachmentBytes, payloadLimits.totalAttachmentBytes),
+		payloadBytes:
+			overrides.payloadBytes === undefined
+				? payloadLimits.payloadBytes
+				: limit(overrides.payloadBytes, payloadCeilings.payloadBytes),
+		attachmentBytes:
+			overrides.attachmentBytes === undefined
+				? payloadLimits.attachmentBytes
+				: limit(overrides.attachmentBytes, payloadCeilings.attachmentBytes),
+		totalAttachmentBytes:
+			overrides.totalAttachmentBytes === undefined
+				? payloadLimits.totalAttachmentBytes
+				: limit(overrides.totalAttachmentBytes, payloadCeilings.totalAttachmentBytes),
 		records: limit(overrides.records, payloadLimits.records),
 		attachments: limit(overrides.attachments, payloadLimits.attachments),
 		depth: limit(overrides.depth, payloadLimits.depth),

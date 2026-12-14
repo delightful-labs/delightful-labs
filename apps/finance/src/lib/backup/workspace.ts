@@ -1,3 +1,10 @@
+import { financeBackupLimits } from './limits.js'
+import {
+	migrationBackupRows,
+	originTargets,
+	migrationBackupQueries,
+	validMigrationBackup
+} from './migrations.js'
 import { z } from 'zod'
 import type { QueryBuilder } from 'jazz-tools'
 import type {
@@ -10,7 +17,7 @@ import type {
 	ArchiveValue,
 	ArchiveAttachment
 } from 'delightful-local-first/backup/archive'
-import { parseArchivePayload, payloadLimits } from 'delightful-local-first/backup/archive'
+import { parseArchivePayload } from 'delightful-local-first/backup/archive'
 import { app } from '../queries.js'
 import { currencyText, dateOnlyText } from '../validation/transactions.js'
 import { syncOutcome, syncSettlement, syncFailureCode } from '../validation/bank-sync-log.js'
@@ -56,6 +63,14 @@ const check = {
 }
 /** Explicit released-field allowlist. Secret columns, avatars and operational jobs never enter it. */
 const rows = {
+	migrationImports: row(migrationBackupRows.migrationImports.shape),
+	migrationFiles: row(migrationBackupRows.migrationFiles.shape),
+	migrationAccountOrigins: row(migrationBackupRows.migrationAccountOrigins.shape),
+	migrationCategoryOrigins: row(migrationBackupRows.migrationCategoryOrigins.shape),
+	migrationTagOrigins: row(migrationBackupRows.migrationTagOrigins.shape),
+	migrationTransactionOrigins: row(migrationBackupRows.migrationTransactionOrigins.shape),
+	migrationFileOrigins: row(migrationBackupRows.migrationFileOrigins.shape),
+
 	sourceDocuments: z.object({
 		id,
 		organizationId: id,
@@ -211,6 +226,9 @@ const inert = new Set<string>([
 	'simplefinSyncAccountResults'
 ])
 const targets: Record<string, string> = {
+	importId: 'migrationImports',
+	manifestFileId: 'migrationFiles',
+	sourceFileId: 'migrationFiles',
 	organizationId: 'organizations',
 	accountId: 'accounts',
 	categoryId: 'categories',
@@ -235,6 +253,14 @@ const auditColumns: ['$createdAt', '$updatedAt', '$createdBy', '$updatedBy'] = [
 	'$createdBy',
 	'$updatedBy'
 ]
+function recordTypes(version: number) {
+	return Object.keys(rows).filter(
+		(type) =>
+			(version >= 2 || type !== 'sourceDocuments') &&
+			(version >= 3 || !Object.hasOwn(migrationBackupRows, type))
+	)
+}
+
 export function backupFailure(code: JazzExportErrorCode): Error {
 	return Object.assign(new Error(code), { name: 'JazzExportError', code })
 }
@@ -286,9 +312,14 @@ function project(type: RowType, parsed: PlainRow): ArchiveRecord {
 	const fields = Object.fromEntries(
 		Object.entries(parsed)
 			.filter(([name]) => name !== 'id')
-			.map(([name, value]) => [name, scalar(name, value)])
+			.map(([name, value]): [string, ArchiveValue] => [
+				name,
+				originTargets[type] === name && typeof value === 'string'
+					? { kind: 'text', value }
+					: scalar(name, value)
+			])
 	)
-	if (type === 'files' || type === 'sourceDocuments')
+	if (type === 'files' || type === 'sourceDocuments' || type === 'migrationFiles')
 		fields.originalBytes = { kind: 'attachment', id: parsed.id }
 	return { type, id: parsed.id, fields }
 }
@@ -297,14 +328,12 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 	try {
 		if (
 			payload.profile.id !== 'delightful.finance.workspace' ||
-			![1, 2].includes(payload.profile.version) ||
+			![1, 2, 3].includes(payload.profile.version) ||
 			payload.source.applicationId !== 'delightful-finances' ||
 			payload.coverage.consistency !== 'jazz-exclusive-transaction'
 		)
 			return false
-		const types = Object.keys(rows).filter(
-			(type) => payload.profile.version === 2 || type !== 'sourceDocuments'
-		)
+		const types = recordTypes(payload.profile.version)
 		if (
 			payload.coverage.recordTypes.length !== types.length ||
 			!types.every((type) => payload.coverage.recordTypes.includes(type))
@@ -354,7 +383,8 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 				)
 					return false
 				for (const [name, target] of Object.entries(targets))
-					if (value[name] != null && !get(target, value[name])) return false
+					if (name !== originTargets[type] && value[name] != null && !get(target, value[name]))
+						return false
 				if (
 					type === 'organizationMembers' &&
 					value.profileId &&
@@ -468,11 +498,18 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 		if (
 			(groups.get('sourceDocuments')?.size ?? 0) > 1 ||
 			payload.attachments.length !==
-				(groups.get('files')?.size ?? 0) + (groups.get('sourceDocuments')?.size ?? 0) ||
-			payload.attachments.some((file) => !get('files', file.id) && !get('sourceDocuments', file.id))
+				(groups.get('files')?.size ?? 0) +
+					(groups.get('sourceDocuments')?.size ?? 0) +
+					(groups.get('migrationFiles')?.size ?? 0) ||
+			payload.attachments.some(
+				(file) =>
+					!get('files', file.id) &&
+					!get('sourceDocuments', file.id) &&
+					!get('migrationFiles', file.id)
+			)
 		)
 			return false
-		return true
+		return validMigrationBackup(groups, attachments)
 	} catch {
 		return false
 	}
@@ -481,7 +518,7 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 export function validateFinanceBackup(payload: ArchivePayload): boolean {
 	try {
 		let current = payload,
-			remaining = payloadLimits.payloadBytes
+			remaining = financeBackupLimits.payloadBytes
 		for (;;) {
 			if (!validateFinanceGraph(current)) return false
 			const document = current.references.find((row) => row.type === 'sourceDocuments')
@@ -491,7 +528,7 @@ export function validateFinanceBackup(payload: ArchivePayload): boolean {
 			remaining -= file.sizeBytes
 			const bytes = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
 			try {
-				current = parseArchivePayload(bytes)
+				current = parseArchivePayload(bytes, financeBackupLimits)
 			} finally {
 				bytes.fill(0)
 			}
@@ -502,9 +539,9 @@ export function validateFinanceBackup(payload: ArchivePayload): boolean {
 }
 export const financeBackupProfile = {
 	id: 'delightful.finance.workspace',
-	version: 2,
+	version: 3,
 	validate: (payload: ArchivePayload) =>
-		payload.profile.version === 2 && validateFinanceBackup(payload)
+		payload.profile.version === 3 && validateFinanceBackup(payload)
 }
 /** Decode only after the shared released-field and relationship validation succeeds. */
 export function decodeFinanceBackup(payload: ArchivePayload) {
@@ -544,11 +581,21 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 		transactionBatches: decode('transactionBatches', rows.transactionBatches),
 		batchTemplates: decode('batchTemplates', rows.batchTemplates),
 		transactionAttachments: decode('transactionAttachments', rows.transactionAttachments),
-		files: decode('files', rows.files)
+		files: decode('files', rows.files),
+		migrationImports: decode('migrationImports', rows.migrationImports),
+		migrationFiles: decode('migrationFiles', rows.migrationFiles),
+		migrationAccountOrigins: decode('migrationAccountOrigins', rows.migrationAccountOrigins),
+		migrationCategoryOrigins: decode('migrationCategoryOrigins', rows.migrationCategoryOrigins),
+		migrationTagOrigins: decode('migrationTagOrigins', rows.migrationTagOrigins),
+		migrationTransactionOrigins: decode(
+			'migrationTransactionOrigins',
+			rows.migrationTransactionOrigins
+		),
+		migrationFileOrigins: decode('migrationFileOrigins', rows.migrationFileOrigins)
 	}
 }
 type PrivateRead = {
-	version: 1 | 2
+	version: 1 | 2 | 3
 	sources: { sourceFileId: string; payloadSha256: string }[]
 	rows: Map<RowType, PlainRow[]>
 	attachments: ArchiveAttachment[]
@@ -810,7 +857,7 @@ function retainFinanceSourceBindings(
 	)
 		return invalid()
 	const current = data(input)
-	current.version = 2
+	current.version = 3
 	current.sources = values.map((row) => ({
 		sourceFileId: id.parse(row.sourceFileId),
 		payloadSha256: rows.sourceDocuments.shape.payloadSha256.parse(row.payloadSha256)
@@ -826,19 +873,36 @@ export function readFinanceSources(input: JazzArchiveReaderInput) {
 		.then((rows) => retainFinanceSourceBindings(input, rows))
 }
 
-/** Refuse a misleading complete backup until the profile includes private migration data. */
-export function checkFinanceMigrationBackup(input: JazzArchiveReaderInput) {
-	return input
-		.all(app.migrationImports.where({ organizationId: input.binding.workspaceId }).limit(1))
-		.then((imports) => {
-			if (imports.length) throw backupFailure('invalidData')
-		})
+/** Read presence before requesting private rows; another owner's preservation is not omitted. */
+export function readFinanceMigrationImports(input: JazzArchiveReaderInput) {
+	return retain(
+		input,
+		'migrationImports',
+		migrationBackupQueries(input.binding.workspaceId).migrationImports
+	)
+}
+export function financeMigrationsReadable(input: JazzArchiveReaderInput) {
+	return (data(input).rows.get('migrationImports') ?? []).every(
+		(row) => row.ownerId === input.binding.identityId
+	)
+}
+export function readFinanceMigrationRelations(input: JazzArchiveReaderInput) {
+	const queries = migrationBackupQueries(input.binding.workspaceId)
+	return Promise.all([
+		retain(input, 'migrationFiles', queries.migrationFiles),
+		retain(input, 'migrationAccountOrigins', queries.migrationAccountOrigins),
+		retain(input, 'migrationCategoryOrigins', queries.migrationCategoryOrigins),
+		retain(input, 'migrationTagOrigins', queries.migrationTagOrigins),
+		retain(input, 'migrationTransactionOrigins', queries.migrationTransactionOrigins),
+		retain(input, 'migrationFileOrigins', queries.migrationFileOrigins)
+	]).then(() => undefined)
 }
 function financeFiles(input: JazzArchiveReaderInput) {
 	const current = data(input),
 		files = current.rows.get('files') ?? [],
-		sources = current.rows.get('sourceDocuments') ?? []
-	return sources.length ? [...files, ...sources] : files
+		sources = current.rows.get('sourceDocuments') ?? [],
+		privateFiles = current.rows.get('migrationFiles') ?? []
+	return [...files, ...sources, ...privateFiles]
 }
 /** Checks declarations before allocating any file body. */
 export function prepareFinanceFiles(input: JazzArchiveReaderInput) {
@@ -859,6 +923,7 @@ export function prepareFinanceFiles(input: JazzArchiveReaderInput) {
 				return invalid()
 			for (const [name, target] of Object.entries(targets))
 				if (
+					name !== originTargets[type] &&
 					value[name] != null &&
 					(typeof value[name] !== 'string' || !identities.get(target)?.has(value[name]))
 				)
@@ -883,19 +948,21 @@ function file(input: JazzArchiveReaderInput) {
 }
 export function readFinanceFile(input: JazzArchiveReaderInput) {
 	const metadata = file(input)
-	return input
-		.all(app.files.where({ id: metadata.id }).select('id', 'data', 'sizeBytes').limit(2))
-		.then((files) => {
-			const row = files[0]
-			if (
-				files.length !== 1 ||
-				!row?.data ||
-				row.sizeBytes !== metadata.sizeBytes ||
-				row.data.byteLength !== metadata.sizeBytes
-			)
-				return invalid()
-			data(input).bytes = new Uint8Array(row.data)
-		})
+	const query =
+		metadata.importId !== undefined
+			? app.migrationFiles.where({ id: metadata.id }).select('id', 'data', 'sizeBytes').limit(2)
+			: app.files.where({ id: metadata.id }).select('id', 'data', 'sizeBytes').limit(2)
+	return input.all(query).then((files) => {
+		const row = files[0]
+		if (
+			files.length !== 1 ||
+			!row?.data ||
+			row.sizeBytes !== metadata.sizeBytes ||
+			row.data.byteLength !== metadata.sizeBytes
+		)
+			return invalid()
+		data(input).bytes = new Uint8Array(row.data)
+	})
 }
 /** Pure encoding through APIs available in Node 24 and browsers. Bound spread arguments per chunk. */
 export function encodeAttachmentBytes(bytes: Uint8Array): string {
@@ -911,10 +978,14 @@ export function hashFinanceFile(input: JazzArchiveReaderInput) {
 	if (!bytes) return invalid()
 	return input.sha256(bytes).then((sha256) => {
 		const target = data(input)
-		if (metadata.payloadSha256 !== undefined && sha256 !== metadata.payloadSha256) return invalid()
+		if (
+			(metadata.payloadSha256 !== undefined && sha256 !== metadata.payloadSha256) ||
+			(metadata.sha256 !== undefined && sha256 !== metadata.sha256)
+		)
+			return invalid()
 		target.attachments.push({
 			id: metadata.id,
-			fileName: z.string().parse(metadata.fileName),
+			fileName: z.string().parse(metadata.path ?? metadata.fileName),
 			mediaType: z.string().parse(metadata.mimeType),
 			sizeBytes: bytes.length,
 			sha256,
@@ -938,9 +1009,7 @@ export function depositFinanceBackup(input: JazzArchiveReaderInput) {
 		capturedAt: new Date().toISOString(),
 		coverage: {
 			mode: 'complete-supported-graph',
-			recordTypes: Object.keys(rows).filter(
-				(type) => current.version === 2 || type !== 'sourceDocuments'
-			),
+			recordTypes: recordTypes(current.version),
 			history: 'current-data',
 			deletedRecords: 'excluded',
 			consistency: 'jazz-exclusive-transaction'

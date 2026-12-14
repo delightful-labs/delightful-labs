@@ -3,7 +3,12 @@ import vector from '../../../tests/fixtures/archive-envelope-v1.json'
 import { createCipheriv, createDecipheriv, createHash, pbkdf2Sync } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { encodeArchivePayload, type ArchivePayload } from './archive.js'
+import {
+	encodeArchivePayload,
+	payloadCeilings,
+	payloadLimits,
+	type ArchivePayload
+} from './archive.js'
 import {
 	prepareArchiveOpen,
 	prepareArchiveSeal,
@@ -18,6 +23,57 @@ import { envelopeData } from './envelope-operation.js'
 
 const utf8 = new TextEncoder()
 const password = ' test-password-é😀 '
+
+it.each(['none', 'password'] satisfies ('none' | 'password')[])(
+	'uses explicit extended capacity with a version-two %s envelope',
+	async (kind) => {
+		const protection = kind === 'none' ? { kind } : { kind, password }
+		const request = prepareArchiveSeal(sample(), protection, payloadCeilings)
+		const sealed = await run(request)
+		if (sealed.outcome !== 'sealed') throw new Error('Missing extended envelope')
+		const bytes = sealed.archive.copyBytes()
+		expect(JSON.parse(new TextDecoder().decode(bytes))).toMatchObject({ version: 2 })
+		const openedRequest = prepareArchiveOpen(
+			bytes,
+			kind === 'password' ? password : undefined,
+			payloadCeilings
+		)
+		const opened = await run(openedRequest)
+		expect(opened.outcome).toBe('integrityChecked')
+		if (opened.outcome === 'integrityChecked') opened.archive.release()
+		openedRequest.release()
+		sealed.archive.release()
+		request.release()
+	}
+)
+
+it('keeps version-one attachment bounds when the reader permits extended capacity', async () => {
+	const bytes = new Uint8Array(payloadLimits.attachmentBytes + 1)
+	const payload = sample()
+	const oversized = {
+		...payload,
+		attachments: payload.attachments.map((file) => ({
+			...file,
+			sizeBytes: bytes.length,
+			data: Buffer.from(bytes).toString('base64'),
+			sha256: createHash('sha256').update(bytes).digest('hex')
+		}))
+	}
+	const body = encodeArchivePayload(oversized, payloadCeilings)
+	const request = prepareArchiveOpen(
+		wire({
+			magic: 'DLF-BACKUP',
+			version: 1,
+			protection: 'none',
+			payload: Buffer.from(body).toString('base64'),
+			sha256: createHash('sha256').update(body).digest('hex')
+		}),
+		undefined,
+		payloadCeilings
+	)
+	expect(await run(request)).toMatchObject({ outcome: 'failed', code: 'invalidPayload' })
+	request.release()
+})
 function sample(): ArchivePayload {
 	return {
 		archiveId: '12345678-1234-4234-8234-123456789abc',
@@ -247,7 +303,7 @@ describe('tampering, parameters and input bounds', () => {
 		).toEqual({ outcome: 'failed', code: 'authenticationFailed' })
 	})
 	it.each([
-		{ version: 2 },
+		{ version: 3 },
 		{ iterations: 1 },
 		{ iterations: 600001 },
 		{ cipher: 'AES-CBC' },

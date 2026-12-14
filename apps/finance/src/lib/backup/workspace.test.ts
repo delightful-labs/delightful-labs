@@ -1,4 +1,6 @@
+import { financeBackupLimits } from './limits.js'
 import { readFile } from 'node:fs/promises'
+import { seedMigrationPreservation } from '../../../tests/helpers/migration-preservation.js'
 import { prepareBackupSubmission, takeBackupProtection } from './submission.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -345,6 +347,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 		value: {
 			db,
 			profile: financeBackupProfile,
+			limits: financeBackupLimits,
 			binding: {
 				applicationId: 'delightful-finances',
 				environment: 'disposable',
@@ -365,7 +368,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 	} satisfies { files: Uint8Array[]; value: Parameters<typeof prepareJazzArchiveExport>[0] }
 }
 async function open(bytes: Uint8Array, password?: string) {
-	const request = prepareArchiveOpen(bytes, password),
+	const request = prepareArchiveOpen(bytes, password, financeBackupLimits),
 		actor = createActor(createArchiveEnvelopeMachine(), { input: { request } }).start(),
 		result = await toPromise(actor)
 	if (result.outcome !== 'integrityChecked') throw new Error('Retained file did not reopen')
@@ -383,8 +386,39 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it('captures private source bytes and provenance in version three, including a deleted target', async () => {
+		const g = await seed()
+		const source = await seedMigrationPreservation(writer, {
+			organizationId: g.organization,
+			ownerId: identityId,
+			accountId: g.expenseAccount,
+			categoryId: g.expenseCategory,
+			transactionId: g.checkTransaction
+		})
+		await writer.delete(app.transactions, g.checkTransaction).wait({ tier: 'global' })
+		const h = capture(g)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing preservation backup')
+		const payload = await open(file)
+		expect(payload.profile.version).toBe(3)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		expect(decodeFinanceBackup(payload).migrationTransactionOrigins).toMatchObject([
+			{ transactionId: g.checkTransaction, sourcePointer: '/transaction' }
+		])
+		for (const original of source.files) {
+			const saved = payload.attachments.find((value) => value.id === original.id)
+			expect(saved).toMatchObject({ fileName: original.path, sha256: original.sha256 })
+			expect(Buffer.from(saved?.data ?? '', 'base64')).toEqual(Buffer.from(original.data))
+		}
+		expect(
+			payload.records.find((value) => value.type === 'migrationTransactionOrigins')?.fields
+				.transactionId
+		).toEqual({ kind: 'text', value: g.checkTransaction })
+		await h.request.release()
+	})
 	it.each(['incomplete', 'active'] satisfies ('incomplete' | 'active')[])(
-		'refuses to export while %s migration preservation is outside the released backup profile',
+		'refuses %s migration preservation without a valid complete manifest',
 		async (status) => {
 			const g = await seed()
 			await writer
@@ -550,7 +584,7 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			const file = h.files[0]
 			if (!file) throw new Error('Missing file')
 			const payload = await open(file, password)
-			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 2 })
+			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 3 })
 			expect(payload.coverage.recordTypes).toContain('sourceDocuments')
 			expect(financeBackupProfile.validate(payload)).toBe(true)
 			expect(new Set([...payload.records, ...payload.references].map((row) => row.type)).size).toBe(
@@ -713,7 +747,7 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 					.wait({ tier: 'global' })
 			if (kind === 'oversize')
 				await writer
-					.update(app.files, g.file, { sizeBytes: 8 * 1024 * 1024 + 1 })
+					.update(app.files, g.file, { sizeBytes: financeBackupLimits.attachmentBytes + 1 })
 					.wait({ tier: 'global' })
 			if (kind === 'legacyCheck')
 				await writer

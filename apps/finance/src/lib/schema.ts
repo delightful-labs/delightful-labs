@@ -47,7 +47,8 @@ const restoreDefinition = {
 			graphSha256: s.string(),
 			workspaceName: s.string(),
 			workspaceKind: s.enum('personal', 'business'),
-			workspaceCurrency: s.string()
+			workspaceCurrency: s.string(),
+			sourcePrivate: s.boolean().optional()
 		},
 		{ workspace: s.rel('organizations', 'workspaceId'), sourceFile: s.rel('files', 'sourceFileId') }
 	)

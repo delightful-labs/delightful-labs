@@ -130,8 +130,8 @@ exact-byte reconciliation after reconnect. Backup coverage verifies PDF filename
 MIME and exact bytes through capture, reopening and restore decoding. A subsequent
 Chromium backup → restore → backup → restore qualification also verifies unchanged
 PDF bytes and attachment positions through complete destination restores.
-Finance and DUI checks pass without errors/warnings. Current backup size bounds
-remain in force; this work does not admit the full Toshl source archive yet.
+Finance and DUI checks pass without errors/warnings. The PDF prerequisite itself
+does not admit the full Toshl source archive; subsequent backup work is below.
 
 ## Proposed image preparation policy
 
@@ -208,38 +208,38 @@ builds, imported records, provenance, receipts and source retrieval functional.
 
 - [x] E1a: Inspect the supplied ZIP as research evidence; it is not an import mode.
 - [ ] E1b: Capture API metadata; complete the coverage worksheet, privacy scope
-  and source-identity evidence.
+      and source-identity evidence.
 - [ ] E2: Download API-referenced media and verify receipt relationships,
-  pagination, dates, currency/rate semantics and attachment coverage.
-  The standalone [capture tool](../../../../tools/finance-migration/capture.py)
-  is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  All 31 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
-  pass. The first selected-account live capture completed and was inspected;
-  see [coverage](coverage.md) for qualified fields and remaining gaps.
-  It now includes API media downloading in a separate
-  [media module](../../../../tools/finance-migration/media.py). Downloads are
-  streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
-  signatures, 32 MiB per-file and 2 GiB total capture bounds are explicit.
-  Deleted tombstones remain source history; unavailable live media keep the
-  capture incomplete. Media addresses returned by the API are fetched over HTTPS
-  without the API token, without requiring the documentation's example hostname.
-  Live unauthenticated downloads from the API-provided `attachments.toshl.com`
-  origin succeeded for all 127 referenced files in the selected dataset.
+      pagination, dates, currency/rate semantics and attachment coverage.
+      The standalone [capture tool](../../../../tools/finance-migration/capture.py)
+      is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
+      All 31 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+      pass. The first selected-account live capture completed and was inspected;
+      see [coverage](coverage.md) for qualified fields and remaining gaps.
+      It now includes API media downloading in a separate
+      [media module](../../../../tools/finance-migration/media.py). Downloads are
+      streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
+      signatures, 32 MiB per-file and 2 GiB total capture bounds are explicit.
+      Deleted tombstones remain source history; unavailable live media keep the
+      capture incomplete. Media addresses returned by the API are fetched over HTTPS
+      without the API token, without requiring the documentation's example hostname.
+      Live unauthenticated downloads from the API-provided `attachments.toshl.com`
+      origin succeeded for all 127 referenced files in the selected dataset.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
-  scope, source access and backup-size prerequisites with the user.
+      scope, source access and backup-size prerequisites with the user.
 - [ ] E4: Review the implemented bundle schema and finish Finance additive
-  provenance/source/financial changes. Review the destination runtime plan and
-  meaningful tests before admission code.
+      provenance/source/financial changes. Review the destination runtime plan and
+      meaningful tests before admission code.
 - [ ] E5: Capture/inspection and pure offline mapping are implemented with
-  synthetic fixtures and a real private review bundle. Reusable image preparation
-  remains to be implemented; its current outputs are a local experiment.
+      synthetic fixtures and a real private review bundle. Reusable image preparation
+      remains to be implemented; its current outputs are a local experiment.
 - [ ] E6: Implement Finance admission/import using the existing owner, permissions
-  and a single-run workflow. Include native/backup changes only as reviewed.
+      and a single-run workflow. Include native/backup changes only as reviewed.
 - [ ] E7: Verify correct amounts, relationships, media hashes, limits, offline
-  backup/restore and a clear incomplete result on failure. No interruption/resume
-  matrix or cross-device retry tests are in scope.
+      backup/restore and a clear incomplete result on failure. No interruption/resume
+      matrix or cross-device retry tests are in scope.
 - [ ] E8: Produce a dry-run report for the real source and review it before any
-  real destination writes. Production migration is a separate action.
+      real destination writes. Production migration is a separate action.
 
 The ZIP inspection informed media format and size requirements. The user selected
 the API as the sole migration source; no manual export is needed for the workflow.
@@ -254,7 +254,8 @@ prerequisite even for this subset. Resumability remains out of scope. E3–E4 no
 have real transaction/linkage evidence. The standalone capture and offline
 converter use Python's standard library with no dependencies. Finance has the PDF
 prerequisite and a vendor-neutral review validator; destination migration writes,
-provenance/source admission and larger complete backups are not implemented.
+provenance/source admission remain unimplemented. Complete private backups now
+have the size-qualified path described below.
 Native attachment positions are implemented in a separate additive schema
 migration, described in the [bundle contract](bundle.md).
 
@@ -262,10 +263,18 @@ The native private-preservation foundation now has immutable file/origin storage
 and explicit importer-only access, also described in that contract. Only a current
 importing owner may append and seal. Other owners/admins see a minimal import descriptor
 so another owner cannot unknowingly produce a backup that drops inaccessible
-private source. The current backup reader refuses export whenever an import
-descriptor exists; a new complete profile and its restore mapping remain required
-before actual migration admission. Storage schema/policies are not an importer UI
-or a completed source download/backup path.
+private source. Version-three backups retain active preservation owned by the
+exporting user and refuse incomplete/malformed or inaccessible imports. Restore
+remaps the private files and origins, preserves deleted-target provenance and
+keeps the retained original backup private. Versions one/two remain readable.
+Finance explicitly selects a 256 MiB payload and 192 MiB per-file/aggregate
+attachment budget through shared envelope version two. Shared defaults and
+ordinary receipt upload limits stay unchanged. A 46 MiB synthetic account exceeds
+the observed bundle size and passes native capture, file-controller restore and
+re-export; small private fixtures pass two restores with native privacy checks.
+See the [bundle contract](bundle.md) for capacity and compatibility details.
+Storage and complete backups do not supply migration admission or a private
+source retrieval UI. No real Finance import has run.
 
 ### Offline conversion verification
 

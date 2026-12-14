@@ -57,8 +57,9 @@ remain separate from JSON; no base64 duplication is required by this boundary.
 
 All source/evidence members are importer-private preservation data. A collaborator's
 account grant must not expose raw global account/profile/catalog responses.
-Prepared receipts have the transaction's ordinary access. Finance still needs a
-supported provenance/preservation adapter and a complete backup path for both.
+Prepared receipts have the transaction's ordinary access. Finance's native
+preservation and complete backup path are described below; migration admission
+and a source retrieval surface remain separate work.
 
 The manifest records source system/subject, account/category/tag/entry/attachment
 keys, ordered relationships and preserved deleted-entry pointers. Keys identify
@@ -128,6 +129,56 @@ types, generated schema consistency, E2E scope checks and shared guidance pass.
 
 ## Private preservation and provenance
 
+### Complete backup version three
+
+Version three adds the import descriptors, private file metadata/bytes and all
+five typed origin relations to Finance's released backup allowlist. Export reads
+descriptors before private rows and refuses incomplete imports or another
+importer's private source. It hashes each body against its declared digest. Older
+versions remain readable, with their exact record-type coverage and restore-plan
+representation retained.
+
+The existing reader owns the sequence: authority → metadata → ordinary relations
+→ import descriptors/ownership → private relations → files/budgets → body/hash
+loop → deposit. Existing cancellation, scope invalidation and native transaction
+owners remain in place. No import resume workflow is added.
+
+Restore uses the existing fresh-workspace preparation, financial batch and
+publication. A version-three graph adds private metadata and typed provenance;
+it stages body bytes directly from the checked archive. Private-file hashes,
+sizes and metadata participate in verification without expanding image bytes
+into arrays in the plan. Source/target identities are remapped; origins whose
+ledger target was deleted retain an unmaterialized destination identity, never
+a fabricated transaction. A fresh restore assigns private preservation to the
+restoring user, while the unchanged retained source preserves original ownership
+and audit facts.
+
+A restore containing private preservation marks its retained backup as private.
+Neither workspace admins nor account grants may read that retained blob. Original
+version-one/two restore access stays compatible. The optional privacy marker is
+omitted from legacy recovery fingerprints when empty.
+
+Finance explicitly selects 192 MiB per attachment/combined attachment bytes and
+256 MiB payload bytes. The outer envelope budget is derived from the payload's
+base64 size plus fixed crypto/header overhead (under 342 MiB). Ordinary receipt
+upload limits stay unchanged. Shared defaults remain 8 MiB/file, 16 MiB combined,
+32 MiB payload and 64 MiB outer; non-byte ceilings are unchanged.
+
+The shared envelope version two retains the same JSON/base64 and crypto shape.
+Version one keeps its original byte bounds, even when opened by an extended
+reader. Larger bounds are selected by caller configuration before reading;
+untrusted input cannot promote them. Older readers reject version two. The
+independent offline inspector explicitly supports the extended ceilings.
+
+Qualification includes ordinary receipts, private originals, manifest and
+retained backup history. Whole-file JSON/base64 encoding remains memory-bound;
+this is desktop qualification for the first selected account, not a mobile or
+maximum-capacity guarantee. Retained history grows on each restore. Existing
+restore admission counts the retained source and live/private files against the
+next backup's aggregate budgets; writers enforce the encoded payload bound too.
+Repeated restores remain bounded. No compression, streaming codec, dependency
+or import-resume workflow is added.
+
 The Finance-owned schema uses native vendor-neutral relations. `migrationImports`
 contains only workspace/importer IDs, the manifest file ID and an
 `incomplete`/`active` status. Workspace owners/admins and the importing member may
@@ -177,24 +228,30 @@ inventory, JSON pointers and destination mapping before sealing; the native
 status alone does not certify those application checks. This is a publication
 boundary, not a resume mechanism. No new SDK owner or retry journal is added.
 
-The current backup profile cannot carry these tables. Its existing reader now
-checks descriptors after reading relations and before allocating file bodies:
-`relations → checkingMigrationBackup → files`. Any import descriptor makes export
-fail without a downloaded file, including when its private bytes are unavailable
-to the current owner. Workspaces without imports retain the released backup
-behavior. Migration admission stays blocked until a subsequent profile includes
-all private bytes/origins and restores their access boundary. No real import is
-enabled by this foundation, and no backup limit is raised here.
+The version-three reader refuses incomplete/malformed preservation and private
+data owned by another importer, without producing a downloaded file. It exports
+complete active preservation owned by the current owner. Historical versions one
+and two remain readable. No real import is enabled by this backup increment.
 
-Qualification: 191 targeted checks pass (six native migration privacy checks,
-44 backup checks, 123 existing permission checks, five auth/schema-upgrade checks,
-two preservation DTO checks and 11 converter/receiver contract checks). They
-include private bytes and origins surviving a native SQLite/blob-store reopen,
-immutable sealing, membership revocation, target/source scope rejection and
-backup refusal for both incomplete/active imports and another importer's hidden
-bytes. The existing Chromium backup → restore → backup → restore regression also
-passes. Nine attachment browser checks still pass with the new schema, including
-cold offline receipt access. These browser checks qualify ordinary receipts;
-private-source browser retrieval has no application surface yet. Finance/test
-types, generated-schema consistency, E2E scope mapping, guidance and dependency
-links pass. No real financial data was written.
+Qualification: 211 targeted Finance checks pass, including native permissions,
+45 backup checks, five authentication/schema-upgrade checks, preservation DTOs
+and 11 actual converter/receiver contract checks. Five focused restore checks
+cover legacy versions/history, legacy retained-source access, exact PDF bytes and
+positions through two restores, and private bytes/provenance through two restores
+without resurrecting deleted targets. Another administrator can read ordinary
+ledger rows and the minimal descriptor but cannot read private files/origins or
+the retained private backup.
+
+A Chromium native capture → file-controller restore → re-export qualification
+uses 34 MiB of synthetic private media and 12 MiB of ordinary receipts, exceeding
+the real bundle's 46,320,114-byte inventory. The first outer backup exceeds the
+old 64 MiB bound (85,853,331 bytes). The encrypted subsequent backup is
+200,325,422 bytes, includes all 40 original file members plus retained history,
+and reopens with checked hashes/profile. In the retained local measurement,
+browser restore took 29.8 seconds and restore plus encrypted re-export/open took
+60.8 seconds. This qualifies
+the observed scale, not every possible workspace at the absolute ceilings.
+165 shared codec checks, 18 independent reader checks and all nine receipt browser checks pass,
+including cold offline PDF access. Finance/Clipper types, generated schema,
+package exports, E2E scope mapping, guidance and dependency links pass. Private
+source retrieval still has no application surface; no real Finance data was written.

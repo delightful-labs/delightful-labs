@@ -3,7 +3,8 @@ import { encodeBase64 } from './binary.js'
 import {
 	createArchiveEnvelopeError,
 	isArchiveEnvelopeError,
-	envelopeBytesLimit,
+	envelopeByteLimit,
+	envelopeVersion,
 	formatEnvelope,
 	type EnvelopeErrorCode,
 	type EnvelopeMode,
@@ -81,6 +82,7 @@ function createCheckedArchive(input: {
 }
 /** Private payload storage only; lifecycle, verification and iteration belong to the machine. */
 type EnvelopeData = {
+	openedVersion: 1 | 2 | undefined
 	initialMode: EnvelopeMode | undefined
 	readonly limits: PayloadLimits
 	bytes: Uint8Array<ArrayBuffer> | undefined
@@ -137,6 +139,7 @@ export function clearEnvelopeData(request: ArchiveEnvelopeRequest, keepOutput = 
 	data.ciphertext?.fill(0)
 	data.output?.archive.release()
 	data.initialMode = undefined
+	data.openedVersion = undefined
 	data.file = undefined
 	data.parsedEnvelope = undefined
 	data.bytes = undefined
@@ -162,17 +165,23 @@ export function buildSealedArchive(
 	requireEnvelopeValue(data.initialMode)
 	const bytes =
 		mode === 'sealPassword'
-			? formatEnvelope({
-					...requireEnvelopeValue(data.header),
-					payload: encodeBase64(requireEnvelopeValue(data.ciphertext))
-				})
-			: formatEnvelope({
-					magic: 'DLF-BACKUP',
-					version: 1,
-					protection: 'none',
-					payload: encodeBase64(requireEnvelopeValue(data.bytes)),
-					sha256: requireEnvelopeValue(data.digest)
-				})
+			? formatEnvelope(
+					{
+						...requireEnvelopeValue(data.header),
+						payload: encodeBase64(requireEnvelopeValue(data.ciphertext))
+					},
+					data.limits
+				)
+			: formatEnvelope(
+					{
+						magic: 'DLF-BACKUP',
+						version: envelopeVersion(data.limits),
+						protection: 'none',
+						payload: encodeBase64(requireEnvelopeValue(data.bytes)),
+						sha256: requireEnvelopeValue(data.digest)
+					},
+					data.limits
+				)
 	const archive = createSealedArchive(bytes)
 	data.output = { outcome: 'sealed', archive }
 	data.sealedOwner?.(archive)
@@ -200,6 +209,7 @@ function prepare(
 ): ArchiveEnvelopeRequest {
 	const data: EnvelopeData = {
 		initialMode: mode,
+		openedVersion: undefined,
 		limits,
 		bytes: mode.startsWith('seal') ? bytes : undefined,
 		file: mode.startsWith('open') ? bytes : undefined,
@@ -277,7 +287,8 @@ export function prepareArchiveOpen(
 	password?: string,
 	overrides: PayloadLimitOverrides = {}
 ): ArchiveEnvelopeRequest {
-	if (bytes.byteLength > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.byteLength > envelopeByteLimit(resolvePayloadLimits(overrides)))
+		throw createArchivePayloadError('limitExceeded')
 	return prepare('openPlain', Uint8Array.from(bytes), password, resolvePayloadLimits(overrides))
 }
 export function envelopeFailure(

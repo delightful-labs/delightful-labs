@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "1d6c74087f6e069ae101036efae30bff47c6523fc5c96f18b12c32e9090fdcca"
+    "sha256": "f1b2236a54938c5b616722a4a34914ea5a67024cc0e7af96ee10024b8a872f4b"
   },
   "tables": {
     "accountMemberships": {
@@ -341,7 +341,13 @@
           {
             "allOf": [
               { "allOf": ["transactionId = null", "accountId = null"] },
-              "exists (from restoreOperations join organizationMembers as __join_0 on restoreOperations.workspaceId = __join_0.organizationId where restoreOperations.sourceFileId = outer.id and restoreOperations.workspaceId = outer.organizationId and restoreOperations.status = text('active') and __join_0.userId = session.user and __join_0.role in [text('owner'), text('admin')])"
+              "exists (from restoreOperations join organizationMembers as privateMember on restoreOperations.workspaceId = privateMember.organizationId where restoreOperations.sourceFileId = outer.id and restoreOperations.workspaceId = outer.organizationId and restoreOperations.status = text('active') and restoreOperations.sourcePrivate = bool(true) and restoreOperations.ownerId = session.user and privateMember.userId = session.user)"
+            ]
+          },
+          {
+            "allOf": [
+              { "allOf": ["transactionId = null", "accountId = null"] },
+              "exists (from restoreOperations join organizationMembers as __join_0 on restoreOperations.workspaceId = __join_0.organizationId where restoreOperations.sourceFileId = outer.id and restoreOperations.workspaceId = outer.organizationId and restoreOperations.status = text('active') and restoreOperations.sourcePrivate = null and __join_0.userId = session.user and __join_0.role in [text('owner'), text('admin')])"
             ]
           }
         ]
@@ -614,19 +620,38 @@
     "migrationAccountOrigins": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
         "allOf": [
           {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  "exists accounts(id = this.accountId, organizationId = this.organizationId)"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+                  "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+                ]
+              }
             ]
           },
-          "exists accounts(id = this.accountId, organizationId = this.organizationId)",
           "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
         ]
       },
@@ -636,19 +661,38 @@
     "migrationCategoryOrigins": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
         "allOf": [
           {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  "exists categories(id = this.categoryId, organizationId = this.organizationId)"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+                  "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+                ]
+              }
             ]
           },
-          "exists categories(id = this.categoryId, organizationId = this.organizationId)",
           "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
         ]
       },
@@ -658,19 +702,38 @@
     "migrationFileOrigins": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
         "allOf": [
           {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  "exists files(id = this.fileId, organizationId = this.organizationId)"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+                  "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+                ]
+              }
             ]
           },
-          "exists files(id = this.fileId, organizationId = this.organizationId)",
           "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
         ]
       },
@@ -680,14 +743,29 @@
     "migrationFiles": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
-        "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+        "anyOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+            ]
+          }
         ]
       },
       "update": "false",
@@ -705,17 +783,17 @@
           {
             "allOf": [
               "ownerId = session.user",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+              {
+                "anyOf": [
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                ]
+              }
             ]
           }
         ]
       },
-      "insert": {
-        "allOf": [
-          { "allOf": ["ownerId = session.user", "status = 'incomplete'"] },
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
-        ]
-      },
+      "insert": "allOf((ownerId = session.user and status = 'incomplete') and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or (ownerId = session.user and status = 'active') and exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true))",
       "update": {
         "old": {
           "allOf": [
@@ -741,19 +819,38 @@
     "migrationTagOrigins": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
         "allOf": [
           {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  "exists tags(id = this.tagId, organizationId = this.organizationId)"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+                  "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+                ]
+              }
             ]
           },
-          "exists tags(id = this.tagId, organizationId = this.organizationId)",
           "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
         ]
       },
@@ -763,19 +860,38 @@
     "migrationTransactionOrigins": {
       "read": {
         "allOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
           "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
         ]
       },
       "insert": {
         "allOf": [
           {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  "exists transactions(id = this.transactionId, organizationId = this.organizationId)"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete', sourcePrivate = true)",
+                  "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'active')"
+                ]
+              }
             ]
           },
-          "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
           "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
         ]
       },
@@ -911,7 +1027,7 @@
         "new": {
           "allOf": [
             { "allOf": ["ownerId = session.user", "status = 'active'"] },
-            "exists restoreOperations(id = this.id, workspaceId = this.workspaceId, sourceFileId = this.sourceFileId, ownerId = this.ownerId, payloadSha256 = this.payloadSha256, graphSha256 = this.graphSha256, workspaceName = this.workspaceName, workspaceKind = this.workspaceKind, workspaceCurrency = this.workspaceCurrency, status = 'incomplete')"
+            "exists restoreOperations(id = this.id, workspaceId = this.workspaceId, sourceFileId = this.sourceFileId, ownerId = this.ownerId, payloadSha256 = this.payloadSha256, graphSha256 = this.graphSha256, workspaceName = this.workspaceName, workspaceKind = this.workspaceKind, workspaceCurrency = this.workspaceCurrency, sourcePrivate = this.sourcePrivate, status = 'incomplete')"
           ]
         }
       },

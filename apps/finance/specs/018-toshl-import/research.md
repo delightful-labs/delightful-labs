@@ -140,6 +140,11 @@ Proposed media requirements:
 
 ## Backup bounds and image preparation
 
+Implementation update: the [bundle contract](bundle.md#complete-backup-version-three)
+records the bounded larger Finance backup profile and its native desktop
+qualification. The original limits below explain the blocker discovered during
+research; shared defaults still retain those bounds.
+
 The current 16 MiB aggregate attachment ceiling comes from the shared Local First
 v1 backup contract, not a Toshl, Jazz or upload-service limit. It accompanies an
 8 MiB per-file ceiling, 32 MiB decoded JSON payload ceiling and 64 MiB outer-file
@@ -350,13 +355,14 @@ precision. Inventory currency definitions before mapping; incompatible values
 must remain preserved and block complete ledger migration, rather than be
 rounded or assigned a different currency.
 
-In `packages/local-first/src/lib/backup/types.ts`, current limits are 8 MiB per
+In the original `packages/local-first/src/lib/backup/types.ts` profile, limits are 8 MiB per
 attachment, 16 MiB combined attachment bytes, 32 MiB payload, 5,000 attachments
 and 50,000 records. Preserve captured API metadata and live receipt files without
 also ingesting the historical export ZIP. Measure encoded payload as well as
 binary sizes. A new importer must not silently bypass these limits or create a
 workspace that cannot subsequently be backed up. A versioned, size-qualified
-backup change may be a prerequisite; the exact design awaits the real inventory.
+backup change was a prerequisite. The resulting implementation and qualification
+are recorded in the [bundle contract](bundle.md#complete-backup-version-three).
 
 For distribution beyond a personal local tool, Toshl's
 [API terms](https://developer.toshl.com/terms/) describe OAuth authorization,

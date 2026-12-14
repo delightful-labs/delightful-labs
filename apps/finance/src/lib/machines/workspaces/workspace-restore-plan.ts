@@ -23,9 +23,29 @@ import { attachmentPositionFields } from '../../domain/transaction-attachments.j
 import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
+export type MigrationRestoreGraph = {
+	imports: RowOf<typeof app.migrationImports>[]
+	files: Omit<RowOf<typeof app.migrationFiles>, 'data'>[]
+	accountOrigins: RowOf<typeof app.migrationAccountOrigins>[]
+	categoryOrigins: RowOf<typeof app.migrationCategoryOrigins>[]
+	tagOrigins: RowOf<typeof app.migrationTagOrigins>[]
+	transactionOrigins: RowOf<typeof app.migrationTransactionOrigins>[]
+	fileOrigins: RowOf<typeof app.migrationFileOrigins>[]
+}
+export const migrationGraphRows = (graph: MigrationRestoreGraph) => [
+	graph.imports,
+	graph.files,
+	graph.accountOrigins,
+	graph.categoryOrigins,
+	graph.tagOrigins,
+	graph.transactionOrigins,
+	graph.fileOrigins
+]
+
 /** Typed restore plan; no destination client, writes or access grants are acquired here. */
 export type FinanceRestoreGraph = {
 	workspace: Organization
+	preservation?: MigrationRestoreGraph
 	accounts: (Omit<Account, 'archivedAt'> & { archivedAt: string | null })[]
 	categories: (Omit<Category, 'archivedAt'> & { archivedAt: string | null })[]
 	tags: (Omit<Tag, 'archivedAt'> & { archivedAt: string | null })[]
@@ -83,7 +103,8 @@ export const financeGraphRows = (graph: FinanceRestoreGraph) => [
 	graph.transactionTags,
 	graph.transfers,
 	graph.files,
-	graph.links
+	graph.links,
+	...(graph.preservation ? migrationGraphRows(graph.preservation) : [])
 ]
 type Decoded = ReturnType<typeof decodeFinanceBackup>
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
@@ -188,7 +209,35 @@ function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 				sourceId: file.id
 			}))
 		].sort((a, b) => compare(key(a.kind, a.type, a.sourceId), key(b.kind, b.type, b.sourceId))),
-		physicalNames: ['owner-membership', 'source-payload']
+		physicalNames: [
+			'owner-membership',
+			'source-payload',
+			...new Set(
+				[
+					...decoded.migrationAccountOrigins.map((row) => ({
+						type: 'accounts',
+						id: row.accountId
+					})),
+					...decoded.migrationCategoryOrigins.map((row) => ({
+						type: 'categories',
+						id: row.categoryId
+					})),
+					...decoded.migrationTagOrigins.map((row) => ({ type: 'tags', id: row.tagId })),
+					...decoded.migrationTransactionOrigins.map((row) => ({
+						type: 'transactions',
+						id: row.transactionId
+					})),
+					...decoded.migrationFileOrigins.map((row) => ({ type: 'files', id: row.fileId }))
+				]
+					.filter(
+						(value) =>
+							!payload.records.some(
+								(record) => record.type === value.type && record.id === value.id
+							)
+					)
+					.map((value) => key('record', value.type, value.id))
+			)
+		]
 	}
 }
 function savedMappingsMatch(
@@ -252,7 +301,7 @@ function business<Row extends SourceAudit>(row: Row) {
 const ordered = <Row extends { id: string }>(rows: Row[]) =>
 	rows.sort((a, b) => compare(a.id, b.id))
 function financialAttachments(payload: ArchivePayload, decoded: Decoded) {
-	const ids = new Set(decoded.files.map((file) => file.id))
+	const ids = new Set([...decoded.files, ...decoded.migrationFiles].map((file) => file.id))
 	return payload.attachments.filter((file) => ids.has(file.id))
 }
 function project(
@@ -396,6 +445,70 @@ function project(
 			profileId: null,
 			role: 'owner',
 			accountAccessMode: 'all'
+		}
+	}
+	if (new Set(ids.values()).size !== ids.size) throw new Error('Derived restore identity collision')
+	if (rows.migrationImports.length) {
+		const origin = <
+			Value extends SourceAudit & { id: string; importId: string; sourceFileId: string }
+		>(
+			value: Value,
+			type: string
+		) => ({
+			...business(value),
+			id: mapped(type, value.id),
+			organizationId: workspaceId,
+			importId: mapped('migrationImports', value.importId),
+			sourceFileId: mapped('migrationFiles', value.sourceFileId)
+		})
+		graph.preservation = {
+			imports: ordered(
+				rows.migrationImports.map((value) => ({
+					...business(value),
+					id: mapped('migrationImports', value.id),
+					organizationId: workspaceId,
+					ownerId: binding.identityId,
+					manifestFileId: mapped('migrationFiles', value.manifestFileId)
+				}))
+			),
+			files: ordered(
+				rows.migrationFiles.map((value) => ({
+					...business(value),
+					id: mapped('migrationFiles', value.id),
+					organizationId: workspaceId,
+					importId: mapped('migrationImports', value.importId)
+				}))
+			),
+			accountOrigins: ordered(
+				rows.migrationAccountOrigins.map((value) => ({
+					...origin(value, 'migrationAccountOrigins'),
+					accountId: mapped('accounts', value.accountId)
+				}))
+			),
+			categoryOrigins: ordered(
+				rows.migrationCategoryOrigins.map((value) => ({
+					...origin(value, 'migrationCategoryOrigins'),
+					categoryId: mapped('categories', value.categoryId)
+				}))
+			),
+			tagOrigins: ordered(
+				rows.migrationTagOrigins.map((value) => ({
+					...origin(value, 'migrationTagOrigins'),
+					tagId: mapped('tags', value.tagId)
+				}))
+			),
+			transactionOrigins: ordered(
+				rows.migrationTransactionOrigins.map((value) => ({
+					...origin(value, 'migrationTransactionOrigins'),
+					transactionId: mapped('transactions', value.transactionId)
+				}))
+			),
+			fileOrigins: ordered(
+				rows.migrationFileOrigins.map((value) => ({
+					...origin(value, 'migrationFileOrigins'),
+					fileId: mapped('files', value.fileId)
+				}))
+			)
 		}
 	}
 	return graph

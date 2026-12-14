@@ -176,14 +176,21 @@ Native private source storage and typed provenance relations are implemented as
 an additive foundation. Source bytes/origins are readable only by the importing
 member; owner/admin roles and account grants do not widen that access. Sealing
 prevents further appends. Source rows remain immutable and original identities
-remain queryable after a ledger deletion. The current backup profile explicitly
-refuses any workspace with an import descriptor, including one whose private
-bytes the current owner cannot read. Ordinary workspaces still use the released
-backup path. This does not yet qualify complete-source backup/restore.
+remain queryable after a ledger deletion. Version-three backups now retain all
+private files and typed origins. Export refuses incomplete/malformed imports and
+another importer's inaccessible data. Restores remap provenance without creating
+deleted ledger targets and keep the retained whole backup private too.
 
-Source retrieval UI, a size-qualified complete backup profile, transaction source
-admission, reusable preparation and destination migration writes remain
-incomplete. The real review bundle has not been written into Finance.
+Complete backup/restore is qualified with small private fixtures through two
+restores and a 46 MiB synthetic account through native capture, file-controller
+restore and re-export. The latter exceeds the actual bundle inventory and the
+old 64 MiB outer bound. Finance explicitly selects bounded larger capacity;
+shared defaults remain unchanged. See the [bundle contract](bundle.md) for limits,
+access, compatibility and the desktop qualification boundary.
+
+Source retrieval UI, transaction source admission, reusable preparation and
+destination migration writes remain incomplete. The real review bundle has not
+been written into Finance.
 
 ## Prior attachment export inspection
 

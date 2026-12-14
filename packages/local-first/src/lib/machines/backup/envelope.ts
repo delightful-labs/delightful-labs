@@ -14,7 +14,12 @@ import {
 } from '../../backup/envelope-operation.js'
 import { envelopeCrypto, type EnvelopeCryptoEvent } from '../../backup/envelope-native.js'
 import { decodeBase64 } from '../../backup/binary.js'
-import { newPasswordHeader, parseEnvelope, type EnvelopeMode } from '../../backup/envelope.js'
+import {
+	newPasswordHeader,
+	parseEnvelope,
+	envelopePayloadLimits,
+	type EnvelopeMode
+} from '../../backup/envelope.js'
 import { parseArchivePayload } from '../../backup/payload.js'
 export type ArchiveEnvelopeInput = {
 	request: ArchiveEnvelopeRequest
@@ -194,6 +199,7 @@ export function createArchiveEnvelopeMachine() {
 							const data = envelopeData(request)
 							const envelope = parseEnvelope(requireEnvelopeValue(data.file), data.limits)
 							data.parsedEnvelope = envelope
+							data.openedVersion = envelope.version
 							data.file?.fill(0)
 							data.file = undefined
 							return { mode: envelope.protection === 'none' ? 'openPlain' : 'openPassword' }
@@ -274,7 +280,7 @@ export function createArchiveEnvelopeMachine() {
 					},
 					creatingPasswordHeader: {
 						entry: synchronous(({ request }) => {
-							envelopeData(request).header = newPasswordHeader()
+							envelopeData(request).header = newPasswordHeader(envelopeData(request).limits)
 							return {}
 						}),
 						on: {
@@ -558,7 +564,12 @@ export function createArchiveEnvelopeMachine() {
 					parsingPayload: {
 						entry: synchronous(({ request }) => {
 							const data = envelopeData(request)
-							data.payload = parseArchivePayload(requireEnvelopeValue(data.bytes), data.limits)
+							data.payload = parseArchivePayload(
+								requireEnvelopeValue(data.bytes),
+								data.openedVersion
+									? envelopePayloadLimits(data.openedVersion, data.limits)
+									: data.limits
+							)
 							return { attachmentCount: data.payload.attachments.length }
 						}),
 						on: {

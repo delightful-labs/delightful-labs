@@ -49,6 +49,26 @@ Check input file size → bounded envelope tokenization/schema → supported par
 
 A consumer-supplied lower bound is allowed; it cannot raise v1 limits silently. If real data exceeds these limits, redesign/version the format or implement a reviewed bounded streaming format before adoption. Never omit data or split into untracked files and report a complete archive.
 
+### Envelope version two: explicit extended capacity
+
+Version two retains the payload schema, JSON/base64 representation and cryptography.
+It permits explicitly configured ceilings of 256 MiB decoded payload and 192 MiB
+per-file/combined attachment bytes. Other limits remain unchanged. Default library
+limits and version-one output stay as above. Selecting larger byte limits emits
+version two, even for a small payload; no UI format selector is required.
+
+The outer bound is the larger of the original 64 MiB and the configured payload's
+base64 length (including the GCM tag) plus 1024 header bytes. The maximum is under
+342 MiB. The caller configures limits before reading; input headers cannot promote
+them. Opening version one always clamps payload/attachment bounds to the original
+limits, even when the caller supports version two. Older implementations reject
+the unfamiliar envelope version. Raw payload codecs retain the same schema and
+use their explicit caller bounds when reading retained JSON payloads.
+
+This remains a whole-buffer format. Extended capacity requires application memory
+qualification and complete export/open/restore/re-export checks on representative
+data. It does not enable unbounded files or unlimited nested restore history.
+
 ## Independent reading
 
 The independent inspector documents this format and uses standard crypto/file primitives; it imports no Jazz, login, or consumer sessions. It can verify envelope, attachment hashes, typed references, and generic bounds. Without a recognized profile validator its result is `integrityValidProfileUnsupported`, never `restorable`. A fresh app session is only needed to restore to a destination, not to decrypt and inspect a file.
