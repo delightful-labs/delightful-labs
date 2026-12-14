@@ -81,7 +81,14 @@ afterAll(async () => {
 	server?.closeAllConnections()
 	if (server) await new Promise<void>((resolve) => server.close(() => resolve()))
 })
-async function seed(scope: 'complete' | 'ownership' = 'complete') {
+async function seed(
+	scope: 'complete' | 'ownership' = 'complete',
+	attachment = {
+		fileName: 'receipt.bin',
+		mimeType: 'application/octet-stream',
+		data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
+	}
+) {
 	const g = {
 		organization: crypto.randomUUID(),
 		profile: crypto.randomUUID(),
@@ -268,10 +275,8 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		app.files,
 		{
 			transactionId: g.expense,
-			fileName: 'receipt.bin',
-			mimeType: 'application/octet-stream',
-			sizeBytes: 8,
-			data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
+			...attachment,
+			sizeBytes: attachment.data.length
 		},
 		{ id: g.file }
 	)
@@ -526,6 +531,34 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			await expect(h.request.release()).resolves.toBeUndefined()
 		}
 	)
+	it('preserves a PDF attachment name, MIME and exact bytes in a reopenable backup', async () => {
+		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged source receipt\n%%EOF\n')
+		const graph = await seed('complete', {
+			fileName: 'receipt.pdf',
+			mimeType: 'application/pdf',
+			data: bytes
+		})
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing PDF backup')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		const attachment = payload.attachments.find((row) => row.id === graph.file)
+		expect(attachment).toMatchObject({
+			fileName: 'receipt.pdf',
+			mediaType: 'application/pdf',
+			sizeBytes: bytes.length
+		})
+		expect(Buffer.from(attachment?.data ?? '', 'base64')).toEqual(Buffer.from(bytes))
+		expect(decodeFinanceBackup(payload).files).toContainEqual(
+			expect.objectContaining({
+				fileName: 'receipt.pdf',
+				mimeType: 'application/pdf',
+				sizeBytes: bytes.length
+			})
+		)
+	})
 	it.each([0, 2])(
 		'captures a workspace with %i attachments without skipping files',
 		async (count) => {

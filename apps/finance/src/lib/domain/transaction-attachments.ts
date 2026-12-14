@@ -1,7 +1,13 @@
 export const MAX_TRANSACTION_ATTACHMENT_BYTES = 10 * 1024 * 1024
 export const MAX_TRANSACTION_ATTACHMENTS = 5
-export const TRANSACTION_ATTACHMENT_TYPES: readonly ('image/jpeg' | 'image/png' | 'image/webp')[] =
-	['image/jpeg', 'image/png', 'image/webp']
+export const TRANSACTION_IMAGE_TYPES: readonly ('image/jpeg' | 'image/png' | 'image/webp')[] = [
+	'image/jpeg',
+	'image/png',
+	'image/webp'
+]
+export const TRANSACTION_ATTACHMENT_TYPES: readonly (
+	(typeof TRANSACTION_IMAGE_TYPES)[number] | 'application/pdf'
+)[] = [...TRANSACTION_IMAGE_TYPES, 'application/pdf']
 
 export type AttachmentSelectionResult =
 	| { kind: 'accepted'; files: readonly File[] }
@@ -13,6 +19,12 @@ export function isTransactionAttachmentType(
 	type: string
 ): type is (typeof TRANSACTION_ATTACHMENT_TYPES)[number] {
 	return TRANSACTION_ATTACHMENT_TYPES.some((supportedType) => supportedType === type)
+}
+
+export function isTransactionImageType(
+	type: string
+): type is (typeof TRANSACTION_IMAGE_TYPES)[number] {
+	return TRANSACTION_IMAGE_TYPES.some((supportedType) => supportedType === type)
 }
 
 export function validateAttachmentSelection(

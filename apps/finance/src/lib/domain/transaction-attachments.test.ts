@@ -3,6 +3,7 @@ import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
 	MAX_TRANSACTION_ATTACHMENTS,
 	attachmentFile,
+	isTransactionImageType,
 	validateAttachmentSelection
 } from './transaction-attachments.js'
 
@@ -11,6 +12,12 @@ function image(name = 'receipt.webp', type = 'image/webp', size = 1) {
 }
 
 describe('transaction attachment selection', () => {
+	it('accepts PDF files alongside images without making PDFs editable images', () => {
+		const files = [image('receipt.pdf', 'application/pdf'), image()]
+		expect(validateAttachmentSelection(files, 0)).toEqual({ kind: 'accepted', files })
+		expect(isTransactionImageType('application/pdf')).toBe(false)
+		expect(isTransactionImageType('image/png')).toBe(true)
+	})
 	it('accepts supported images within the remaining count and byte limits', () => {
 		const files = [
 			image('one.jpg', 'image/jpeg', MAX_TRANSACTION_ATTACHMENT_BYTES),
@@ -45,6 +52,20 @@ describe('transaction attachment selection', () => {
 			kind: 'limitReached'
 		})
 	})
+})
+
+it('opens saved PDF bytes unchanged with their filename and MIME type', async () => {
+	const data = new TextEncoder().encode('%PDF-1.7\nreceipt\n%%EOF\n')
+	const file = attachmentFile({
+		fileName: 'receipt.pdf',
+		mimeType: 'application/pdf',
+		sizeBytes: data.length,
+		data
+	})
+	if (!file) throw new Error('Missing PDF attachment')
+	expect(file.name).toBe('receipt.pdf')
+	expect(file.type).toBe('application/pdf')
+	expect(new Uint8Array(await file.arrayBuffer())).toEqual(data)
 })
 
 it('opens complete native image bytes with the saved filename and type', async () => {

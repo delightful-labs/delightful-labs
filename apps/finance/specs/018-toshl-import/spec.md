@@ -95,6 +95,42 @@ completion independently; never label both as a single lossless success.
 | R24 | Before import, qualify binary size, encoded payload size, record/part counts, memory and storage against current Finance and backup limits. Exceeding a limit blocks import until a supported size-qualified path exists. No truncation or hidden limit increase. |
 | R25 | Provide a simple summary of source/imported counts, amount and media checks, preserved-only features and unresolved items. Claim completion only from verified results, not merely queued writes. No persistent retry history is required. |
 
+## PDF attachment prerequisite
+
+PDFs are transaction attachments with unchanged bytes, original filename and
+`application/pdf` MIME type. They share the existing count/selection-size limits,
+transaction grants, removal lifecycle and backup byte contract. Image editing and
+resizing remain restricted to JPEG/PNG/WebP. Show a named file tile with native
+open/download actions; a PDF renderer/editor is not required for this increment.
+The shared UI primitive owns presentation and object URLs; Finance owns file
+eligibility, persistence and permissions. No new dependency or schema is needed.
+
+The existing attachment batch remains the owner: read current count → validate
+selection → check interruption/completion → process one image **or** read one PDF
+→ check interruption → store bytes/link → advance → check again. The PDF-read
+child owns one bounded `File.arrayBuffer()` call. Cancellation, scope invalidation
+and shutdown drain that read, discard its late result and prevent new writes.
+Already issued file/link writes keep their existing settlement behavior. Saved
+PDFs travel through the existing worker file report, but are excluded from draft
+and saved image-editor eligibility. Backup/restore must preserve exact PDF bytes.
+
+The prerequisite is implemented for review with no schema, permission or dependency
+change. The user approved attachment wording on 2026-12-14. Transaction guidance
+uses the approved PDF/file wording; avatar guidance retains its image-only text.
+Shared DUI file tiles provide native open/download links and release owned Blob
+URLs. A PDF's rendering is handled by the user's browser/document application.
+
+Verification on disposable data: 28 attachment unit tests, 123 native permission
+tests, 40 native backup tests, 131 DUI unit tests, 13 picker/avatar browser checks
+and nine Finance attachment/image-editor browser tests pass. The PDF browser cases
+verify exact-byte download, save/reload/removal, cold offline access after a full
+browser-process restart, an offline PDF addition surviving another restart, and
+exact-byte reconciliation after reconnect. Backup coverage verifies PDF filename,
+MIME and exact bytes through capture, reopening and restore decoding; a complete
+PDF-specific destination restore round trip has not been separately exercised.
+Finance and DUI checks pass without errors/warnings. Current backup size bounds
+remain in force; this work does not admit the full Toshl source archive yet.
+
 ## Proposed image preparation policy
 
 The selected-account experiment supports the following initial settings for
