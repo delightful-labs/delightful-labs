@@ -54,6 +54,23 @@ function article(title: string): LibraryArticle {
 	}
 }
 
+function rowLabels(): NonNullable<ReturnType<typeof selectLibraryView>['articleLabels'][string]> {
+	return {
+		progress: '0% read',
+		manage: 'Article actions',
+		retry: 'Retry',
+		status: 'Status',
+		statuses: [
+			{ value: 'inbox', label: 'Inbox' },
+			{ value: 'later', label: 'Read later' },
+			{ value: 'archive', label: 'Archive' }
+		],
+		favorite: 'Favorites',
+		trash: 'Move to Trash',
+		tags: 'tags'
+	}
+}
+
 function fixture(title = 'First article') {
 	const first = article(title)
 	const initialView = selectLibraryView(undefined)
@@ -69,6 +86,7 @@ function fixture(title = 'First article') {
 		view: {
 			...initialView,
 			rows: [first],
+			articleLabels: { [first.id]: rowLabels() },
 			readable: { [first.id]: true },
 			canOrganize: true,
 			search: { ...initialView.search, enabled: true },
@@ -79,6 +97,7 @@ function fixture(title = 'First article') {
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
+		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: undefined,
 		article: undefined,
@@ -214,6 +233,7 @@ it('forwards pagination and focuses the newly appended article', async () => {
 		view: {
 			...f.view.view,
 			rows: [f.first, next],
+			articleLabels: { ...f.view.view.articleLabels, [next.id]: rowLabels() },
 			readable: { [f.first.id]: true, [next.id]: true }
 		}
 	})

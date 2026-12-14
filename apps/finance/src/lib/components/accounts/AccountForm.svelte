@@ -4,10 +4,10 @@
 	import type { Snippet } from 'svelte'
 	import { InputText, Select } from 'delightful-ui'
 	import type { AccountCreationView } from '#lib/contracts/account-creation-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
+		copy,
 		scope,
 		defaultCurrency,
 		view,
@@ -17,6 +17,20 @@
 		onreset,
 		onRetryReadiness
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'accountName'
+			| 'accountType'
+			| 'accountsTypeBank'
+			| 'accountsTypeCard'
+			| 'addAccount'
+			| 'cash'
+			| 'currenciesTanzanianShilling'
+			| 'currenciesUsDollar'
+			| 'currency'
+			| 'selectAccountType'
+		>
+
 		scope: unknown
 		defaultCurrency: AccountCurrency
 		view: AccountCreationView
@@ -27,50 +41,38 @@
 		onRetryReadiness: () => void
 	} = $props()
 	const formId = $props.id()
-	const currencyOptions: readonly { code: AccountCurrency; label: () => string }[] = [
-		{ code: ACCOUNT_CURRENCY.USD, label: () => m['currencies.us_dollar']() },
-		{ code: ACCOUNT_CURRENCY.TZS, label: () => m['currencies.tanzanian_shilling']() }
-	]
+	const currencyOptions = $derived<readonly { code: AccountCurrency; label: string }[]>([
+		{ code: ACCOUNT_CURRENCY.USD, label: copy.currenciesUsDollar },
+		{ code: ACCOUNT_CURRENCY.TZS, label: copy.currenciesTanzanianShilling }
+	])
 </script>
 
 <FormFeedback {view} section="readiness" {onRetryReadiness} />
-<FormModal
-	{scope}
-	{trigger}
-	{view}
-	{onopen}
-	{onsubmit}
-	{onreset}
-	label={m['actions.add_subject']({ subject: m['nouns.account']({ count: 1 }) })}
->
+<FormModal {scope} {trigger} {view} {onopen} {onsubmit} {onreset} label={copy.addAccount}>
 	{#snippet fields(form)}
 		<InputText
-			label={m['labels.subject_name']({ subject: m['nouns.account']({ count: 1 }) })}
+			label={copy.accountName}
 			id={`${formId}-name`}
 			name="name"
 			required
 			disabled={!form.fieldsEditable}
 		/>
 		<Select
-			label={m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })}
+			label={copy.accountType}
 			id={`${formId}-kind`}
 			name="kind"
 			required
 			disabled={!form.fieldsEditable}
 			defaultValue=""
 		>
-			<option value="" disabled
-				>{m['actions.select_subject']({
-					subject: m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })
-				})}</option
-			>
-			<option value={ACCOUNT_KIND.CASH}>{m['labels.cash']()}</option>
-			<option value={ACCOUNT_KIND.BANK}>{m['accounts.type.bank']()}</option>
-			<option value={ACCOUNT_KIND.CARD}>{m['accounts.type.card']()}</option>
+			<option value="" disabled>{copy.selectAccountType}</option>
+			<option value={ACCOUNT_KIND.CASH}>{copy.cash}</option>
+			<option value={ACCOUNT_KIND.BANK}>{copy.accountsTypeBank}</option>
+			<option value={ACCOUNT_KIND.CARD}>{copy.accountsTypeCard}</option>
 		</Select>
 		{#key defaultCurrency}
 			<Select
-				label={m['labels.currency']()}
+				label={copy.currency}
 				id={`${formId}-currency`}
 				name="currency"
 				required
@@ -78,7 +80,7 @@
 				defaultValue={defaultCurrency}
 			>
 				{#each currencyOptions as currency (currency.code)}
-					<option value={currency.code}>{currency.label()} ({currency.code})</option>
+					<option value={currency.code}>{currency.label} ({currency.code})</option>
 				{/each}
 			</Select>
 		{/key}

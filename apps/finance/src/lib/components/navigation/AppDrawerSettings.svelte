@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import AppNavigationLink from './AppNavigationLink.svelte'
 	import { NavigationGroup, Navigation } from 'delightful-ui'
 	import type { ComponentProps } from 'svelte'
@@ -11,6 +10,7 @@
 	import AccountIcon from 'tdesign-icons-svg/src/user.svg?component'
 	import SettingsIcon from 'tdesign-icons-svg/src/setting.svg?component'
 	let {
+		copy,
 		pathname,
 		onNavigate,
 		organizations,
@@ -18,6 +18,19 @@
 		organizationQueries,
 		onOrganizationChange
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'account'
+			| 'bankTitle'
+			| 'currentWorkspace'
+			| 'errorsLoadWorkspaces'
+			| 'navigationSettings'
+			| 'selectWorkspace'
+			| 'statusLoadingWorkspaces'
+			| 'workspaceEmpty'
+			| 'workspaces'
+		>
+
 		pathname: string
 		onNavigate: () => void
 		organizations: ComponentProps<typeof WorkspaceSelector>['organizations']
@@ -28,27 +41,28 @@
 </script>
 
 <li>
-	<NavigationGroup label={m['navigation.settings']()} icon={SettingsIcon}>
+	<NavigationGroup label={copy.navigationSettings} icon={SettingsIcon}>
 		<AppDrawerContentSection>
 			<QueryContent
 				queries={organizationQueries}
-				loadingMessage={m['status.loading_subject']({
-					subject: m['nouns.workspace']({ count: 2 })
-				})}
-				errorMessage={m['errors.load_subject']({
-					subject: m['nouns.workspace']({ count: 2 })
-				})}
+				loadingMessage={copy.statusLoadingWorkspaces}
+				errorMessage={copy.errorsLoadWorkspaces}
 			>
-				<WorkspaceSelector {organizations} {organizationId} onchange={onOrganizationChange} />
+				<WorkspaceSelector
+					{copy}
+					{organizations}
+					{organizationId}
+					onchange={onOrganizationChange}
+				/>
 			</QueryContent>
 		</AppDrawerContentSection>
-		<Navigation label={m['navigation.settings']()}>
+		<Navigation label={copy.navigationSettings}>
 			<li>
 				<AppNavigationLink
 					href="/settings/workspace"
 					{pathname}
 					icon={WorkspaceIcon}
-					label={m['nouns.workspace']({ count: 2 })}
+					label={copy.workspaces}
 					onclick={onNavigate}
 				/>
 			</li>
@@ -57,7 +71,7 @@
 					href="/settings/banks"
 					{pathname}
 					icon={BanksIcon}
-					label={m['bank.title']()}
+					label={copy.bankTitle}
 					onclick={onNavigate}
 				/>
 			</li>
@@ -66,7 +80,7 @@
 					href="/account"
 					{pathname}
 					icon={AccountIcon}
-					label={m['nouns.account']({ count: 1 })}
+					label={copy.account}
 					onclick={onNavigate}
 				/>
 			</li>

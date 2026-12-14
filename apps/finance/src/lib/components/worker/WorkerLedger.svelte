@@ -9,8 +9,8 @@
 	import { workspaceHref } from '../../domain/workspace-routes.js'
 	import { transactionListQuery } from '../../domain/transaction-list-routes.js'
 	import { withQueryParams } from '../../domain/query-params.js'
-	import { m } from '../../paraglide/messages.js'
 	let {
+		copy,
 		view,
 		filters,
 		showFilters = true,
@@ -18,6 +18,31 @@
 		onPage,
 		onFilters
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'allCategories'
+			| 'archiveFilterAll'
+			| 'custom'
+			| 'endDate'
+			| 'errorsDateRangeInvalid'
+			| 'filterCategory'
+			| 'filterCurrency'
+			| 'filterDates'
+			| 'filterTransactions'
+			| 'lastMonth'
+			| 'lastWeek'
+			| 'morePages'
+			| 'nextPage'
+			| 'previousPage'
+			| 'searchTransactions'
+			| 'startDate'
+			| 'statusLoadingTransactions'
+			| 'statusUnavailableCategory'
+			| 'transactionsEmptyTitle'
+			| 'transactionsNoAccountsSelected'
+			| 'transactionsPaginationLabel'
+		>
+
 		view: FinanceWorkerView
 		filters?: Filters | undefined
 		showFilters?: boolean
@@ -26,9 +51,12 @@
 		onFilters: (filters: Partial<Filters>, scope: WorkerCommandScope) => void
 	} = $props()
 	const groups = $derived(
-		view.ledger?.groups.map((group) => ({ ...group, totals: new Map(group.totals) })) ?? []
+		view.ledger?.groups.map((group) => ({
+			...group,
+			totals: new Map(group.totals),
+			totalLabels: new Map(group.totalLabels)
+		})) ?? []
 	)
-	const categoryNames = $derived(new Map(view.ledger?.categories ?? []))
 	const tagNames = $derived(new Map(view.ledger?.tags ?? []))
 	const scope = $derived({ sessionRevision: view.sessionRevision, selection: view.selection })
 	function transactionHref(id: string) {
@@ -57,16 +85,19 @@
 
 {#if view.ledger}
 	{#if showFilters}<WorkerLedgerFilters
+			{copy}
 			{view}
 			value={filters}
 			onchange={(filters) => onFilters(filters, scope)}
 		/>{/if}
 	{#if !view.ledger.rangeValid}
-		<p role="status">{m['errors.date_range_invalid']()}</p>
+		<p role="status">{copy.errorsDateRangeInvalid}</p>
 	{:else}
 		<TransactionListView
+			rowLabels={view.ledger?.rowLabels ?? {}}
+			pages={view.ledger?.pages ?? []}
+			{copy}
 			{groups}
-			{categoryNames}
 			tagNamesByTransaction={tagNames}
 			noAccountsSelected={view.ledger.noAccountsSelected}
 			page={view.ledger.page}
@@ -76,19 +107,19 @@
 			onPage={(page) => onPage(page, scope)}
 		>
 			{#snippet item(transaction)}
-				<TransactionListItem
-					{transaction}
-					href={transactionHref(transaction.id)}
-					categoryName={categoryNames.get(transaction.categoryId)}
-					tagNames={tagNames.get(transaction.id) ?? []}
-					onclick={(event) => open(event, transaction.id)}
-				/>
+				{@const labels = view.ledger?.rowLabels[transaction.id]}
+				{#if labels}
+					<TransactionListItem
+						{labels}
+						{transaction}
+						href={transactionHref(transaction.id)}
+						tagNames={tagNames.get(transaction.id) ?? []}
+						onclick={(event) => open(event, transaction.id)}
+					/>
+				{/if}
 			{/snippet}
 		</TransactionListView>
 	{/if}
 {:else if view.status === 'ready' && view.selection.workspaceId}
-	<StatusMessage
-		variant="loading"
-		text={m['status.loading_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
-	/>
+	<StatusMessage variant="loading" text={copy.statusLoadingTransactions} />
 {/if}

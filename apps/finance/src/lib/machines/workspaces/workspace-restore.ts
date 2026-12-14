@@ -1,3 +1,4 @@
+import { backupFeedbackText } from './workspace-backup.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
 import { sameBackupBinding, type BackupBinding } from 'delightful-local-first/backup/binding'
@@ -27,7 +28,6 @@ import {
 import {
 	prepareArchiveOpen,
 	type ArchiveEnvelopeRequest,
-	type ArchiveEnvelopeResult,
 	type IntegrityCheckedArchive
 } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
@@ -48,7 +48,7 @@ import {
 	financeRestorePlanningMachine
 } from './workspace-restore-plan.js'
 import { createCallbackLogic, setup, types, createAsyncLogic, isMachineSnapshot } from 'xstate'
-import type { ActorRefFrom, SnapshotFrom, ActorLogic, EventObject, Snapshot } from 'xstate'
+import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type FinanceRestoreDb = Pick<Db, 'all' | 'getAuthState' | 'beginTransaction'>
@@ -1397,6 +1397,7 @@ export type WorkspaceRestoreCommand = {
 export type WorkspaceRestoreMessage =
 	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | undefined
 export type WorkspaceRestoreView = {
+	messageText: string | null
 	alert: boolean
 	busy: boolean
 	editable: boolean
@@ -1424,6 +1425,7 @@ export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
 	canOpen: false,
 	visibleOutsideSettings: false,
 	message: undefined,
+	messageText: null,
 	workspaceName: undefined,
 	workspaceId: undefined,
 	identityId: undefined
@@ -2262,6 +2264,7 @@ export function selectWorkspaceRestoreReport(
 		workspaceId: context.binding?.workspaceId,
 		identityId: context.binding?.identityId
 	}
+	view.messageText = backupFeedbackText(view.message)
 	view.alert = view.message === 'failed' || view.message === 'conflict'
 	return { request: context.request, view }
 }

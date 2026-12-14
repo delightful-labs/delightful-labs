@@ -14,11 +14,11 @@
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
 	import MenuIcon from 'tdesign-icons-svg/src/menu.svg?component'
 	import { getAccountSettings } from '../runtime/account-settings.js'
-	import { action, noun, t } from '../localization/index.js'
 	import ConnectionStatus from './ConnectionStatus.svelte'
 
 	let { focused = false, open }: { focused?: boolean; open?: boolean } = $props()
 	const settings = getAccountSettings()
+	const labels = $derived(settings.labels)
 	let drawer: ReturnType<typeof Drawer> | undefined = $state()
 	let trigger: ReturnType<typeof Button> | undefined = $state()
 	const viewport = new MediaQuery('(max-width: 48rem)', false)
@@ -50,7 +50,7 @@
 		<Button
 			bind:this={trigger}
 			type="button"
-			aria-label={drawerOpen ? action('close', 'account') : action('show', 'account')}
+			aria-label={drawerOpen ? labels.closeAccount : labels.showAccount}
 			aria-controls={drawer?.getId()}
 			aria-expanded={drawerOpen}
 			onclick={() => drawer?.toggle()}
@@ -65,26 +65,26 @@
 	bind:this={drawer}
 	hidden={focused}
 	class="account-drawer"
-	heading={noun('account')}
+	heading={labels.account}
 	headingHidden
 	showCloseButton={false}
-	closeLabel={action('close', 'account')}
+	closeLabel={labels.closeAccount}
 	onopenchange={(open) => {
 		if (!open) trigger?.focus({ preventScroll: true })
 	}}
 >
 	<div class="sidebar-content">
 		<div class="drawer-brand">
-			<Heading level="h2" size="lg"><a href="/">{t('app.title')}</a></Heading>
+			<Heading level="h2" size="lg"><a href="/">{labels.title}</a></Heading>
 		</div>
-		<Navigation label={t('library.heading')}>
+		<Navigation label={labels.library}>
 			<li>
 				<NavigationLink
 					href="/"
 					aria-current={page.url.pathname === '/' ? 'page' : undefined}
 					onclick={() => {
 						if (mobile) drawer?.close()
-					}}>{t('library.all_articles')}</NavigationLink
+					}}>{labels.articles}</NavigationLink
 				>
 			</li>
 			<li>
@@ -93,7 +93,7 @@
 					aria-current={page.url.pathname === '/account' ? 'page' : undefined}
 					onclick={() => {
 						if (mobile) drawer?.close()
-					}}>{noun('account')}</NavigationLink
+					}}>{labels.account}</NavigationLink
 				>
 			</li>
 		</Navigation>
@@ -107,7 +107,7 @@
 	<button
 		class="drawer-dismiss"
 		type="button"
-		aria-label={action('close', 'account')}
+		aria-label={labels.closeAccount}
 		onclick={() => drawer?.close()}
 	></button>
 {/if}

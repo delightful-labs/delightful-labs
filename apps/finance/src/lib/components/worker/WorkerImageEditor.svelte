@@ -6,8 +6,17 @@
 	import { imageEditorMachine } from '../../machines/images/image-editor.js'
 	import { financeImageEditorCancel } from '../../contracts/worker-images.js'
 	import { stopAfterShutdown } from '../../runtime/actor-lifecycle.js'
-	import { m } from '../../paraglide/messages.js'
-	let { file, port, onfinish }: { file: File; port: MessagePort; onfinish: () => void } = $props()
+	let {
+		copy,
+		file,
+		port,
+		onfinish
+	}: {
+		copy: Pick<import('#lib/contracts/worker-control-labels.js').FinanceControlLabels, 'editImage'>
+		file: File
+		port: MessagePort
+		onfinish: () => void
+	} = $props()
 	const actor = untrack(() =>
 		createActor(imageEditorMachine, { input: { file, mode: 'perspective' } })
 	)
@@ -38,7 +47,7 @@
 </script>
 
 <Dialog
-	heading={m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+	heading={copy.editImage}
 	open
 	closedby="any"
 	onclose={() => actor.send({ type: 'CANCEL' })}

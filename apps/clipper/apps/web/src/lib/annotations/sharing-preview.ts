@@ -12,6 +12,19 @@ import { noun, t } from '../localization/index.js'
 import { stateFeedback } from '../contracts/feedback.js'
 import type { WorkflowMessage } from '../contracts/feedback.js'
 
+function previewLabels() {
+	return {
+		heading: t('publication.preview_heading'),
+		account: t('publication.account'),
+		url: t('capture.url_label'),
+		note: noun('note'),
+		publish: t('publication.publish'),
+		unpublish: t('publication.unpublish'),
+		signIn: t('account.atproto.sign_in'),
+		close: t('actions.close'),
+		retry: t('actions.retry')
+	}
+}
 type Annotation = AnnotationNote | AnnotationHighlight
 function sourceOf(value: Annotation): PublicationSource {
 	return 'anchors' in value ? { highlightId: value.id } : { noteId: value.id }
@@ -104,7 +117,11 @@ export const sharingPreviewMachine = setup({
 			SHUTDOWN: types(),
 			INVALIDATED: types<{ noteId: string }>()
 		},
-		meta: types<{ name?: string; variant?: WorkflowMessage['variant'] }>(),
+		meta: types<{
+			labels?: typeof previewLabels
+			name?: string
+			variant?: WorkflowMessage['variant']
+		}>(),
 		children: {
 			request: types<import('xstate').ActorRefFrom<typeof request>>(),
 			publish: types<import('xstate').ActorRefFrom<typeof publish>>(),
@@ -165,6 +182,7 @@ export const sharingPreviewMachine = setup({
 	}
 }).createMachine({
 	id: 'sharing-preview',
+	meta: { labels: previewLabels },
 	initial: 'closed',
 	context: ({ input }) => ({
 		capability: input.capability,
@@ -404,6 +422,7 @@ export function selectSharingPreview(
 		!!snapshot.context.capability?.isCurrent()
 	const message = open && snapshot ? stateFeedback(Object.values(snapshot.getMeta())) : undefined
 	return {
+		labels: sharingPreviewMachine.config.meta?.labels() ?? previewLabels(),
 		open,
 		requestId: snapshot?.context.requestId ?? 0,
 		source:

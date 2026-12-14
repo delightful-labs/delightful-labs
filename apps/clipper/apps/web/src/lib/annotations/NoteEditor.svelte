@@ -4,13 +4,14 @@
 	import { textFieldSync } from 'jazz-tools/text-field'
 	import type { NoteDraftRecord } from '../notes/schema.js'
 	import type { AnnotationCommand } from './schema.js'
-	import { noun, t } from '../localization/index.js'
 	let {
+		labels,
 		note,
 		documentId,
 		enabled,
 		send
 	}: {
+		labels: import('./machine.js').AnnotationLabels
 		note: { id: string; text: string; drafts?: NoteDraftRecord[] }
 		documentId: string
 		enabled: boolean
@@ -33,20 +34,19 @@
 	})
 </script>
 
-<Textarea bind:element label={noun('note')} defaultValue={initial} disabled={!enabled} />
+<Textarea bind:element label={labels.note} defaultValue={initial} disabled={!enabled} />
 <Button
 	appearance="flat"
 	disabled={!enabled}
-	onclick={() => send({ type: 'DELETE_NOTE', documentId, id: note.id })}
-	>{t('actions.remove_name', { name: noun('note') })}</Button
+	onclick={() => send({ type: 'DELETE_NOTE', documentId, id: note.id })}>{labels.removeNote}</Button
 >
 
 {#each note.drafts ?? [] as record (record.writerId)}
-	<StatusMessage variant="info" text={t('errors.conflict', { subject: noun('note') })} />
-	<Textarea label={noun('note')} defaultValue={record.draft.text} readonly />
+	<StatusMessage variant="info" text={labels.conflict} />
+	<Textarea label={labels.note} defaultValue={record.draft.text} readonly />
 	<Button
 		disabled={!enabled}
 		onclick={() => send({ type: 'KEEP_DRAFT', documentId, id: note.id, writerId: record.writerId })}
-		>{t('notes.keep_text')}</Button
+		>{labels.keep}</Button
 	>
 {/each}

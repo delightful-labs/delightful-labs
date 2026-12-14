@@ -1,3 +1,4 @@
+import { financeControlLabels } from './worker-control-labels.js'
 import {
 	workerInvitationPage,
 	workerSharingCommand,
@@ -43,7 +44,7 @@ import type { WorkspaceNavigate } from './workspace-orchestration-contract.js'
 import { z } from 'zod'
 import type { AccountOrderStorage } from './worker-forms.js'
 import { appAccountSchema, persistedAccountSchema } from '../validation/accounts.js'
-import { appWorkspaceSchema, appProfileSchema } from '../validation/identity.js'
+import { appWorkspaceSchema } from '../validation/identity.js'
 import type { SessionRuntimeConnection } from 'delightful-local-first/session/runtime'
 import type { ArchiveObservation } from '../machines/accounts/account-archive-operation.js'
 import { accountArchiveFeedback } from './account-archive-feedback.js'
@@ -94,16 +95,22 @@ export const workerLedgerFilters = z.strictObject({
 	query: z.string()
 })
 export const workerLedgerView = z.strictObject({
+	rowLabels: z.record(
+		z.string(),
+		z.strictObject({ details: z.string(), category: z.string(), accessibleName: z.string() })
+	),
 	filters: workerLedgerFilters,
 	noAccountsSelected: z.boolean(),
 	rangeValid: z.boolean(),
 	page: z.number().int().positive().safe(),
 	requestedPage: z.number().int().positive().safe(),
 	pageCount: z.number().int().positive().safe(),
+	pages: z.array(z.strictObject({ number: z.number().int().positive(), label: z.string() })),
 	groups: z.array(
 		z.strictObject({
 			bookedOn: z.string(),
 			transactions: z.array(transactionListRowSchema),
+			totalLabels: z.array(z.tuple([z.string(), z.string()])),
 			totals: z.array(z.tuple([z.string(), z.bigint()]))
 		})
 	),
@@ -113,14 +120,17 @@ export const workerLedgerView = z.strictObject({
 	currencies: z.array(z.string())
 })
 export const workerTransferListView = z.strictObject({
+	rowLabels: workerLedgerView.shape.rowLabels,
 	page: workerLedgerView.shape.page,
 	pageCount: workerLedgerView.shape.pageCount,
+	pages: workerLedgerView.shape.pages,
 	requestedPage: workerLedgerView.shape.requestedPage,
 	noAccountsSelected: z.boolean(),
 	groups: z.array(
 		z.strictObject({
 			bookedOn: z.string(),
 			transactions: z.array(transactionLedgerRecordSchema),
+			totalLabels: z.array(z.tuple([z.string(), z.string()])),
 			totals: z.array(z.tuple([z.string(), z.bigint()]))
 		})
 	),
@@ -130,6 +140,7 @@ export const workerTransferListView = z.strictObject({
 })
 export type WorkerTransferListView = z.output<typeof workerTransferListView>
 export const workerOverviewView = z.strictObject({
+	rowLabels: workerLedgerView.shape.rowLabels,
 	rangeValid: z.boolean(),
 	currencies: z.array(z.string()),
 	currency: z.string(),
@@ -142,8 +153,10 @@ export const workerOverviewView = z.strictObject({
 	categories: workerLedgerView.shape.categories,
 	tags: workerLedgerView.shape.tags,
 	total: z.bigint(),
+	totalLabel: z.string(),
 	page: workerLedgerView.shape.page,
 	pageCount: workerLedgerView.shape.pageCount,
+	pages: workerLedgerView.shape.pages,
 	requestedPage: workerLedgerView.shape.requestedPage,
 	groups: workerLedgerView.shape.groups
 })
@@ -462,6 +475,18 @@ export const workerClassificationView = z.strictObject({
 	deletableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({
+	startupMessages: z
+		.array(
+			z.strictObject({
+				scope: z.enum(['session', 'workspace']),
+				text: z.string(),
+				error: z.boolean(),
+				retry: z.boolean(),
+				retryLabel: z.string()
+			})
+		)
+		.default([]),
+	controlLabels: financeControlLabels.optional(),
 	auth: workerAuthView.optional(),
 	sharing: workerSharingView.nullable().default(null),
 	canOpenSharing: z.boolean().default(false),
@@ -493,11 +518,22 @@ export const financeWorkerView = z.strictObject({
 				'failed'
 			]),
 			showContent: z.boolean(),
-			notice: z.strictObject({ active: z.boolean(), loading: z.boolean(), failed: z.boolean() }),
+			notice: z.strictObject({
+				active: z.boolean(),
+				loading: z.boolean(),
+				failed: z.boolean(),
+				message: z.string(),
+				role: z.enum(['status', 'alert']),
+				showActions: z.boolean(),
+				retryLabel: z.string(),
+				selectLabel: z.string()
+			}),
 			canRetry: z.boolean()
 		})
 		.nullable(),
 	identityRestore: z.strictObject({
+		message: z.string().nullable(),
+		submitLabel: z.string(),
 		canSubmit: z.boolean(),
 		busy: z.boolean(),
 		navigationOnly: z.boolean(),
@@ -535,6 +571,9 @@ export const financeWorkerView = z.strictObject({
 	mutationRejected: z.boolean(),
 	workspaceIntegrity: z
 		.strictObject({
+			message: z.string(),
+			urgent: z.boolean(),
+			retryLabel: z.string(),
 			mode: z.enum(['waiting', 'working', 'complete', 'partial', 'conflict', 'failed']),
 			canRetry: z.boolean()
 		})

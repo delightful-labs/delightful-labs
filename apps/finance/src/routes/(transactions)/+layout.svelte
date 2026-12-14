@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { fromStore } from 'svelte/store'
+	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	const controlView = fromStore(getFinanceWorker().client.view)
+	const copy = $derived(requireFinanceControls(controlView.current))
+
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	const navigation = getPageNavigation()
 	import { transactionKindForPath, transactionPages } from '#lib/domain/transaction-kind.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { page } from '$app/state'
 	import TransactionWorkspace from '#lib/components/transactions/TransactionWorkspace.svelte'
@@ -13,21 +17,23 @@
 	const pathname = $derived(url.pathname)
 	const kind = $derived(transactionKindForPath(pathname))
 	const config = $derived(transactionPages[kind])
-	const heading = $derived(m[config.noun]({ count: config.count }))
+	const heading = $derived(kind === 'income' ? copy.income : copy.expenses)
 	const index = $derived(pathname === config.path)
 	const listHref = $derived(page.params.id ? `${config.path}${url.search}` : undefined)
 </script>
 
 <TransactionWorkspace
+	{copy}
 	{navigation}
 	{children}
 	{index}
 	{heading}
-	drawerHeading={m['nouns.transaction']({ count: 2 })}
+	drawerHeading={copy.transactions}
 	{listHref}
 >
 	{#snippet list(showHeading, navigation, closeControl)}
 		<TransactionView
+			{copy}
 			{navigation}
 			{kind}
 			{heading}

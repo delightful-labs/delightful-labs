@@ -5,6 +5,7 @@
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import ArticleListItem from './ArticleListItem.svelte'
 	let {
+		articleLabels,
 		moreLabel,
 		rows,
 		readable,
@@ -17,6 +18,7 @@
 		hasMore,
 		onmore
 	}: {
+		articleLabels: Record<string, import('../../machines/capture/library.js').ArticleControlLabels>
 		moreLabel: string
 		rows: LibraryArticle[]
 		readable: Record<string, boolean>
@@ -86,18 +88,21 @@
 {#if rows.length}
 	<ul id={listId} class="article-list">
 		{#each rows as row (row.id)}
-			<ArticleListItem
-				{row}
-				id={listId + '-' + row.id}
-				readable={readable[row.id] === true}
-				{enabled}
-				onorganize={organize}
-				ontrash={(trigger) =>
-					organize({ id: row.id, field: 'trashed', value: !row.trashed }, trigger)}
-				ontags={(trigger) => ontags(row, trigger)}
-				onretry={() => onretry(row.id)}
-			/>
-		{/each}
+			{@const labels = articleLabels[row.id]}
+			{#if labels}
+				<ArticleListItem
+					{labels}
+					{row}
+					id={listId + '-' + row.id}
+					readable={readable[row.id] === true}
+					{enabled}
+					onorganize={organize}
+					ontrash={(trigger) =>
+						organize({ id: row.id, field: 'trashed', value: !row.trashed }, trigger)}
+					ontags={(trigger) => ontags(row, trigger)}
+					onretry={() => onretry(row.id)}
+				/>
+			{/if}{/each}
 	</ul>
 	{#if hasMore}
 		<Button type="button" aria-controls={listId} onclick={showNext}>{moreLabel}</Button>

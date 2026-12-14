@@ -1,19 +1,23 @@
+import { accountArchiveControl } from '../../machines/accounts/account-archive.js'
+import { controlLabels } from '../../testing/control-labels.js'
 import { describe, expect, it } from 'vitest'
 import { render } from 'svelte/server'
 import type { ComponentProps } from 'svelte'
 import AccountActionsDialog from './AccountActionsDialog.svelte'
 
+const account = {
+	id: 'account',
+	organizationId: 'workspace',
+	name: 'Cash',
+	kind: 'cash',
+	currency: 'USD',
+	archivedAt: null,
+	catalogScope: null
+} satisfies NonNullable<ComponentProps<typeof AccountActionsDialog>['account']>
 const props = {
-	account: {
-		id: 'account',
-		organizationId: 'workspace',
-		name: 'Cash',
-		kind: 'cash',
-		currency: 'USD',
-		archivedAt: null,
-		catalogScope: null
-	},
-	archiveAction: 'available',
+	copy: controlLabels([account]),
+	account,
+	archiveControl: accountArchiveControl('available'),
 	canShare: true,
 	open: true,
 	onArchive: () => {},

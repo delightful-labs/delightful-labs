@@ -12,7 +12,6 @@
 	import { afterNavigate, goto, onNavigate } from '$app/navigation'
 	import { page } from '$app/state'
 	import { SkipControl } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
 	import WorkspaceIntegrityNotice from '#lib/components/workspaces/WorkspaceIntegrityNotice.svelte'
 	import MutationRejectionNotice from '#lib/components/shared/MutationRejectionNotice.svelte'
 	import JazzStartup from '#lib/components/startup/JazzStartup.svelte'
@@ -25,12 +24,16 @@
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
 	import { setFinanceWorker, type FinanceWorkerClient } from '#lib/runtime/worker/context.js'
 
-	let { children: routeContent }: { children: Snippet } = $props()
+	let {
+		children: routeContent,
+		data
+	}: { children: Snippet; data: import('./$types.js').LayoutData } = $props()
 	let client = $state.raw<FinanceWorkerClient>()
 	let serverUrl = $state('')
 	const emptyImageEditor = readable(null)
 	const imageEditor = $derived(client?.imageEditor ?? emptyImageEditor)
 	const live = $derived(client ? fromStore(client.view) : undefined)
+	const copy = $derived(live?.current.controlLabels)
 	setFinanceWorker({
 		get client() {
 			if (!client) throw new Error('Finance worker has not mounted')
@@ -58,7 +61,9 @@
 					shallow: replace && new URL(destination, location.href).pathname === location.pathname,
 					state: page.state
 				})
-			}
+			},
+			undefined,
+			data.bootstrap
 		)
 		client = owner
 		owner.observeRoute()
@@ -85,13 +90,14 @@
 	})
 </script>
 
-<SkipControl href="#main-content">{m['navigation.skip_to_main_content']()}</SkipControl>
+<SkipControl href="#main-content">{data.bootstrap.skip}</SkipControl>
 <DemoViewport enabled={PUBLIC_SIMPLEFIN_DEMO === 'true'} />
 <main id="main-content">
-	{#if client}
+	{#if client && copy}
 		<WorkerSharing {client} />
-		<DeveloperMenu appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
+		<DeveloperMenu {copy} appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
 		<WorkerAccounts
+			{copy}
 			view={client.view}
 			location={client.location}
 			onRetryWorkspaceNavigation={client.retryWorkspaceNavigation}
@@ -103,6 +109,7 @@
 		>
 			{#snippet footer()}
 				<AppDrawerStatus
+					{copy}
 					syncConfigured
 					browserOffline={live?.current.bank?.offline ?? true}
 					bankSync={{
@@ -118,6 +125,7 @@
 			{/snippet}
 			{#snippet notices(view)}
 				<MutationRejectionNotice
+					{copy}
 					notice={view.mutationRejected}
 					onDismiss={() => client?.dismissMutationNotice(view)}
 				/>
@@ -125,11 +133,24 @@
 						view={view.workspaceIntegrity}
 						onRetry={() => client?.retryIntegrity(view)}
 					/>{/if}
-				{#if view.status === 'starting'}<JazzStartup />{/if}
-				{#if view.workspaceStartup === 'checking'}<JazzStartup workspace />{/if}
-				{#if view.canRetrySession}<JazzStartup error onRetry={() => client?.retrySession()} />{/if}
+				{#each view.startupMessages as startup (startup.scope)}
+					<JazzStartup
+						message={startup.text}
+						error={startup.error}
+						retryLabel={startup.retryLabel}
+						{...startup.retry
+							? {
+									onRetry: () =>
+										startup.scope === 'session'
+											? client?.retrySession()
+											: client?.retryInitialization(view)
+								}
+							: {}}
+					/>
+				{/each}
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
+						{copy}
 						kind="download"
 						view={view.backup}
 						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
@@ -137,31 +158,31 @@
 						onreload={() => client?.backupCommand('RELOAD', view)}
 					/>
 				{/if}
-				{#if view.workspaceStartup === 'failed' || view.workspaceStartup === 'unavailable'}<JazzStartup
-						workspace
-						error
-						{...view.canRetryInitialization
-							? { onRetry: () => client?.retryInitialization(view) }
-							: {}}
-					/>{/if}
 			{/snippet}
 			{#snippet children()}
 				{@render routeContent()}
 			{/snippet}
 		</WorkerAccounts>
 	{:else}
-		<JazzStartup />
+		<JazzStartup
+			message={live?.current.startupMessages[0]?.text ?? data.bootstrap.starting}
+			error={live?.current.startupMessages[0]?.error ?? false}
+			retryLabel={data.bootstrap.retry}
+			{...live?.current.startupMessages[0]?.retry ? { onRetry: () => client?.retrySession() } : {}}
+		/>
 	{/if}
-	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
+	{#if client && copy && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
 		<WorkspaceBackup
+			{copy}
 			kind="restore"
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}
 		/>
 	{/if}
-	{#if client && $imageEditor}
+	{#if client && copy && $imageEditor}
 		{#key $imageEditor.port}<WorkerImageEditor
+				{copy}
 				file={$imageEditor.file}
 				port={$imageEditor.port}
 				onfinish={client.closeImageEditor}

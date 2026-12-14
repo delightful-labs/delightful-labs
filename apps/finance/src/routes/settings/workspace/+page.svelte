@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
@@ -8,12 +8,10 @@
 	import WorkspaceNameForm from '#lib/components/workspaces/WorkspaceNameForm.svelte'
 	import WorkspaceCreation from '#lib/components/workspaces/WorkspaceCreation.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
-	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
-	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { Heading, Button } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
+	const copy = $derived(requireFinanceControls(state.current))
 	const navigation = getPageNavigation()
 	function fields(type: 'CHANGE' | 'SUBMIT', event: Event) {
 		event.preventDefault()
@@ -29,20 +27,20 @@
 	}
 </script>
 
-<svelte:head><title>{m['nouns.workspace']({ count: 1 })} · {m['app.name']()}</title></svelte:head>
+<svelte:head><title>{copy.workspace} · {copy.appName}</title></svelte:head>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={m['nouns.workspace']({ count: 1 })} />{/snippet}
+	{#snippet pageHeading()}<PageHeader title={copy.workspace} />{/snippet}
 	<WorkspaceSelector
+		{copy}
 		organizations={state.current.workspaces ?? undefined}
 		organizationId={state.current.selection.workspaceId}
-		label={m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}
+		label={copy.selectWorkspace}
 		onchange={client.navigateWorkspace}
 	/>
 	{#if state.current.selection.workspaceId && state.current.workspace}
-		<Heading level="h2"
-			>{m['labels.subject_settings']({ subject: m['nouns.workspace']({ count: 1 }) })}</Heading
-		>
+		<Heading level="h2">{copy.workspaceSettings}</Heading>
 		<WorkspaceNameForm
+			{copy}
 			name={state.current.workspace.row?.name ?? ''}
 			defaultCurrency={state.current.workspace.row?.defaultCurrency ?? 'USD'}
 			view={state.current.workspace.form}
@@ -54,6 +52,7 @@
 		/>
 		{#if state.current.backup}
 			<WorkspaceBackup
+				{copy}
 				kind="download"
 				view={state.current.backup}
 				ondownload={(protection, password) =>
@@ -65,6 +64,7 @@
 	{/if}
 	{#if state.current.workspaceRestore}
 		<WorkspaceBackup
+			{copy}
 			kind="restore"
 			view={state.current.workspaceRestore}
 			onrestore={(file, password) => client.startWorkspaceRestore(file, password, state.current)}
@@ -77,13 +77,8 @@
 			onclick={() => {
 				const workspaceId = state.current.selection.workspaceId
 				if (workspaceId) client.sharingCommand({ type: 'LEAVE', workspaceId }, state.current)
-			}}
-			>{formatSharingAction(
-				getLocale(),
-				'leave',
-				state.current.workspace?.row?.name ?? m['nouns.workspace']({ count: 1 })
-			)}</Button
+			}}>{copy.leaveWorkspace}</Button
 		>
 	{/if}
-	<WorkspaceCreation />
+	<WorkspaceCreation {copy} />
 </PageLayout>

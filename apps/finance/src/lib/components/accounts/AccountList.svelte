@@ -1,20 +1,32 @@
 <script lang="ts">
-	import { ACCOUNT_KIND } from '#lib/domain/account-kind.js'
 	import { Button, Table, StatusMessage } from 'delightful-ui'
 	import type { WorkerAccountArchiveView } from '#lib/contracts/worker-accounts.js'
 	import AccountArchiveFeedback from './AccountArchiveFeedback.svelte'
 	import AccountActionsDialog from './AccountActionsDialog.svelte'
-	import { m } from '#lib/paraglide/messages.js'
 	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
 
 	let {
+		copy,
 		view,
 		onArchive,
 		canShare,
 		onShare,
 		balances
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'account'
+			| 'accountName'
+			| 'accountRows'
+			| 'accountType'
+			| 'accounts'
+			| 'accountsEmptyTitle'
+			| 'actions'
+			| 'calculatedBalance'
+			| 'currency'
+		>
+
 		view: WorkerAccountArchiveView
 		onArchive: (accountId: string) => void
 		canShare: boolean
@@ -35,36 +47,26 @@
 </script>
 
 {#if view.kind === 'sessionUnavailable'}
-	<p role="status">{m['accounts.archive_session_unavailable']()}</p>
+	<p role="status">{view.statusText}</p>
 {:else if view.kind === 'loading'}
-	<StatusMessage
-		variant="loading"
-		text={m['status.loading_subject']({ subject: m['nouns.account']({ count: 2 }) })}
-	/>
+	<StatusMessage variant="loading" text={view.statusText} />
 {:else if view.kind === 'selectWorkspace'}
-	<p>{m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</p>
+	<p>{view.statusText}</p>
 {:else if view.kind === 'loadFailed'}
-	<StatusMessage
-		variant="error"
-		text={m['errors.load_subject']({ subject: m['nouns.account']({ count: 2 }) })}
-	/>
+	<StatusMessage variant="error" text={view.statusText} />
 {:else if view.kind === 'ready'}
 	<AccountArchiveFeedback feedback={view.feedback} />
 	{#if view.rows.length === 0}
-		<p>{m['accounts.empty.title']()}</p>
+		<p>{copy.accountsEmptyTitle}</p>
 	{:else}
-		<Table caption={m['nouns.account']({ count: 2 })}>
+		<Table caption={copy.accounts}>
 			<thead>
 				<tr>
-					<th scope="col"
-						>{m['labels.subject_name']({ subject: m['nouns.account']({ count: 1 }) })}</th
-					>
-					<th scope="col"
-						>{m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })}</th
-					>
-					<th scope="col">{m['labels.currency']()}</th>
-					<th scope="col">{m['labels.calculated_balance']()}</th>
-					<th scope="col">{m['labels.actions']()}</th>
+					<th scope="col">{copy.accountName}</th>
+					<th scope="col">{copy.accountType}</th>
+					<th scope="col">{copy.currency}</th>
+					<th scope="col">{copy.calculatedBalance}</th>
+					<th scope="col">{copy.actions}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -73,11 +75,7 @@
 					<tr>
 						<td>{account.name}</td>
 						<td>
-							{account.kind === ACCOUNT_KIND.CASH
-								? m['labels.cash']()
-								: account.kind === ACCOUNT_KIND.BANK
-									? m['accounts.type.bank']()
-									: m['accounts.type.card']()}
+							{copy.accountRows[account.id]?.kindLabel}
 						</td>
 						<td>{account.currency}</td>
 						<td>
@@ -88,13 +86,13 @@
 						<td>
 							<Button
 								type="button"
-								aria-label={m['actions.manage_subject']({ subject: account.name })}
+								aria-label={copy.accountRows[account.id]?.manage}
 								onclick={() => {
 									selectedAccountId = account.id
 									dialogOpen = true
 								}}
 							>
-								{m['actions.manage_subject']({ subject: account.name })}
+								{copy.accountRows[account.id]?.manage}
 							</Button>
 						</td>
 					</tr>
@@ -102,8 +100,9 @@
 			</tbody>
 		</Table>
 		<AccountActionsDialog
+			{copy}
 			account={selectedRow?.account}
-			archiveAction={selectedRow?.action}
+			archiveControl={selectedRow?.control}
 			{canShare}
 			bind:open={dialogOpen}
 			onArchive={() => selectedRow && onArchive(selectedRow.account.id)}

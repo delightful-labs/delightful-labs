@@ -1,3 +1,4 @@
+import { financialPageLabels, financialTotalLabels } from './worker-ledger.js'
 import { resolveInternalTransferLinks } from '../../domain/internal-transfer.js'
 import {
 	groupTransactionsByDate,
@@ -62,12 +63,15 @@ export function selectWorkerTransfers(
 	return {
 		page: page.page,
 		pageCount: page.pageCount,
+		pages: financialPageLabels(page.page, page.pageCount),
 		requestedPage,
+		rowLabels: {},
 		noAccountsSelected: selectedAccountIds?.length === 0,
 		groups: page.groups.map((group) => ({
 			bookedOn: group.bookedOn,
 			transactions: group.transactions,
-			totals: [...group.totals]
+			totals: [...group.totals],
+			totalLabels: financialTotalLabels(group.totals)
 		})),
 		pairs: published,
 		selected,

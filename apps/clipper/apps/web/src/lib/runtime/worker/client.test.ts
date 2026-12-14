@@ -1,3 +1,4 @@
+import { selectApplicationView } from '../../machines/runtime/application-readiness.js'
 import { SimulatedClock } from 'xstate'
 import { afterEach, expect, it, vi } from 'vitest'
 import { openApplicationClient } from './client.js'
@@ -26,6 +27,7 @@ const view: RuntimeView = {
 	worker: { windowPresent: false },
 	account: {
 		status: 'starting',
+		labels: selectApplicationView(undefined, true).labels,
 		message: { text: '', variant: 'info' },
 		feedbackMessage: undefined,
 		connectionMessage: undefined,

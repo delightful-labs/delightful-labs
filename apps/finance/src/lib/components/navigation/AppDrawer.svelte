@@ -3,13 +3,18 @@
 	import FinanceLogo from '#lib/assets/delightful-finance-logo.svg?component'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
-	import { m } from '#lib/paraglide/messages.js'
 	let {
+		copy,
 		drawerId,
 		drawerOpen = $bindable(),
 		children,
 		footer
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'appName' | 'closeNavigationLabel' | 'navigationLabel'
+		>
+
 		drawerId: string
 		drawerOpen: boolean
 		children: Snippet
@@ -20,9 +25,9 @@
 <Drawer
 	class="site-drawer"
 	id={drawerId}
-	heading={m['navigation.label']()}
+	heading={copy.navigationLabel}
 	headingHidden
-	closeLabel={m['actions.close_subject']({ subject: m['navigation.label']() })}
+	closeLabel={copy.closeNavigationLabel}
 	showCloseButton={false}
 	bind:open={drawerOpen}
 >
@@ -30,7 +35,7 @@
 		<div>
 			<div class="drawer-brand">
 				<NavigationSpacer />
-				<FinanceLogo class="app-logo" role="img" aria-label={m['app.name']()} />
+				<FinanceLogo class="app-logo" role="img" aria-label={copy.appName} />
 			</div>
 			{@render children()}
 		</div>

@@ -9,7 +9,7 @@
 	import type { LibraryArticle } from '../contracts/articles.js'
 	import { tagComparisonKey, type Tag } from '../capture/tags.js'
 
-	import { action, noun, t } from '../localization/index.js'
+	import { createArticleTagFeedback } from '../machines/capture/tag-input.js'
 	let {
 		actor,
 		row,
@@ -50,7 +50,7 @@
 </script>
 
 <Dialog
-	heading={noun('tag', 2)}
+	heading={$client.view.labels.tags}
 	bind:open
 	closedby="any"
 	onclose={() => {
@@ -64,16 +64,7 @@
 			<div bind:this={inputHost} oninput={() => send({ type: 'RESET' })}>
 				<TagInput
 					normalizeTag={tagComparisonKey}
-					invalidMessage={t('forms.enter_subject', { subject: noun('tag') })}
-					label={noun('tag', 2)}
-					addLabel={action('add', 'tag')}
-					removeLabel={(name) => t('actions.remove_name', { name })}
-					selectedTagsLabel={noun('tag', 2)}
-					addedMessage={(name) => t('status.selected_subject_name', { subject: noun('tag'), name })}
-					removedMessage={(name) =>
-						t('status.removed_subject_name', { subject: noun('tag'), name })}
-					duplicateMessage={(name) =>
-						t('errors.already_selected_subject_name', { subject: noun('tag'), name })}
+					feedback={createArticleTagFeedback()}
 					options={[...tags, ...(row?.tags ?? [])].map((tag) => ({
 						value: tag.id,
 						label: tag.name
@@ -106,7 +97,9 @@
 				/>
 			</div>
 			<div class="actions">
-				<Button type="button" onclick={() => (open = false)}>{t('actions.close')}</Button>
+				<Button type="button" onclick={() => (open = false)}
+					>{$client.view.labels.capture.close}</Button
+				>
 			</div>
 		{/key}
 	{/if}

@@ -79,6 +79,7 @@
 	{#if view.listMessage}<StatusMessage {...view.listMessage} />{/if}
 	{#if view.emptyMessage}<p>{view.emptyMessage.text}</p>{/if}
 	<ArticleList
+		articleLabels={view.articleLabels}
 		moreLabel={labels.more}
 		rows={view.rows}
 		hasMore={$client.hasMore}

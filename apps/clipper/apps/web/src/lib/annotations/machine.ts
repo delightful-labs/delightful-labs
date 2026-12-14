@@ -26,6 +26,23 @@ import type {
 } from './schema.js'
 import type { AnnotationCapability } from '../backend/jazz/annotations.js'
 
+function annotationLabels() {
+	return {
+		leave: t('status.leave_warning'),
+		highlights: noun('highlight', 2),
+		highlight: noun('highlight'),
+		addHighlight: action('add', 'highlight'),
+		addNote: action('add', 'note'),
+		preview: t('publication.preview_action'),
+		unavailable: t('status.unavailable_subject', { subject: noun('highlight') }),
+		removeHighlight: t('actions.remove_name', { name: noun('highlight') }),
+		note: noun('note'),
+		removeNote: t('actions.remove_name', { name: noun('note') }),
+		conflict: t('errors.conflict', { subject: noun('note') }),
+		keep: t('notes.keep_text')
+	}
+}
+export type AnnotationLabels = ReturnType<typeof annotationLabels>
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Annotation owner unavailable')
 	return value
@@ -148,7 +165,12 @@ const model = setup({
 			WRITE_FAILED: types(),
 			WRITE_UNKNOWN: types()
 		},
-		meta: types<{ channel?: string; name?: string; variant?: WorkflowMessage['variant'] }>(),
+		meta: types<{
+			labels?: () => AnnotationLabels
+			channel?: string
+			name?: string
+			variant?: WorkflowMessage['variant']
+		}>(),
 		children: {
 			fingerprint: types<import('xstate').ActorRefFrom<typeof actors.fingerprint>>(),
 			recovery: types<import('xstate').ActorRefFrom<typeof actors.recovery>>(),
@@ -175,6 +197,7 @@ const model = setup({
 })
 export const annotationsMachine = model.createMachine({
 	id: 'annotations',
+	meta: { labels: annotationLabels },
 	initial: 'active',
 	context: ({ input }) => ({
 		capability: input.capability,
@@ -829,6 +852,7 @@ export function selectAnnotations(snapshot: SnapshotFrom<typeof annotationsMachi
 			}
 		})
 	return {
+		labels: required(annotationsMachine.config.meta).labels(),
 		preview: selectSharingPreview(
 			ready ? snapshot?.children.sharingPreview?.getSnapshot() : undefined
 		),

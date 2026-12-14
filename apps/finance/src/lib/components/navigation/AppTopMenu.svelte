@@ -3,14 +3,19 @@
 	import Icon from './AppIcon.svelte'
 	import MenuIcon from 'tdesign-icons-svg/src/menu-fold.svg?component'
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
+		copy,
 		drawerId,
 		toggleId,
 		drawerOpen,
 		onToggle
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'toggleNavigationLabel'
+		>
+
 		drawerId: string
 		toggleId: string
 		drawerOpen: boolean
@@ -26,9 +31,7 @@
 	aria-expanded={drawerOpen}
 	onclick={onToggle}
 >
-	<ScreenReaderText
-		>{m['actions.toggle_subject']({ subject: m['navigation.label']() })}</ScreenReaderText
-	>
+	<ScreenReaderText>{copy.toggleNavigationLabel}</ScreenReaderText>
 	<Icon icon={drawerOpen ? CloseIcon : MenuIcon} />
 </Button>
 

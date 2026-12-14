@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { Button, ButtonContent, StatusMessage } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
 	import SyncIcon from 'tdesign-icons-svg/src/refresh.svg?component'
 	import AppDrawerContentSection from './AppDrawerContentSection.svelte'
 	import PwaUpdateIntegration from '../pwa/PwaUpdateIntegration.svelte'
 	let {
+		copy,
 		bankSync,
 		browserOffline,
 		syncConfigured
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'bankSync' | 'bankSyncOffline' | 'databaseOffline' | 'databaseOnline'
+		>
+
 		bankSync: { visible: boolean; disabled: boolean; loading: boolean; sync: () => void }
 		syncConfigured: boolean
 		browserOffline: boolean
@@ -23,10 +28,10 @@
 			aria-describedby={browserOffline ? 'sidebar-bank-sync-offline' : undefined}
 			onclick={() => bankSync.sync()}
 		>
-			<ButtonContent icon={SyncIcon} text={m['bank.sync']()} loading={bankSync.loading} />
+			<ButtonContent icon={SyncIcon} text={copy.bankSync} loading={bankSync.loading} />
 		</Button>
 		{#if browserOffline}
-			<p id="sidebar-bank-sync-offline">{m['bank.sync_offline']()}</p>
+			<p id="sidebar-bank-sync-offline">{copy.bankSyncOffline}</p>
 		{/if}
 	{/if}
 
@@ -35,10 +40,10 @@
 		<StatusMessage
 			compact
 			text={!syncConfigured
-				? m['database.online']()
+				? copy.databaseOnline
 				: browserOffline
-					? m['database.offline']()
-					: m['database.online']()}
+					? copy.databaseOffline
+					: copy.databaseOnline}
 		/>
 	</div>
 </AppDrawerContentSection>

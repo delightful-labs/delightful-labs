@@ -1,11 +1,18 @@
 <script module lang="ts">
-	export type AttachmentImage = { id: string; fileId: string; name: string; source: string }
+	export type AttachmentImage = {
+		id: string
+		fileId: string
+		name: string
+		source: string
+		previewLabel: string
+		removeLabel: string
+	}
 </script>
 
 <script lang="ts">
 	import { AvatarImageTile, Button } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
 	let {
+		copy,
 		images,
 		canEdit = false,
 		removingIds = [],
@@ -14,6 +21,11 @@
 		onedit,
 		editableIds = []
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'close' | 'editImage' | 'imageDetails' | 'imagesRemoveFailed' | 'removeImage'
+		>
+
 		images: readonly AttachmentImage[]
 		canEdit?: boolean
 		removingIds?: readonly string[]
@@ -30,11 +42,11 @@
 			name={image.name}
 			preview={image.source}
 			downloadUrl={image.source}
-			alt={m['images.preview_name']({ name: image.name })}
-			infoLabel={m['labels.subject_details']({ subject: m['nouns.image']({ count: 1 }) })}
-			closeLabel={m['actions.close']()}
-			removeLabel={m['actions.remove_subject']({ subject: m['nouns.image']({ count: 1 }) })}
-			removeAccessibleLabel={m['actions.remove_name']({ name: image.name })}
+			alt={image.previewLabel}
+			infoLabel={copy.imageDetails}
+			closeLabel={copy.close}
+			removeLabel={copy.removeImage}
+			removeAccessibleLabel={image.removeLabel}
 			disabled={removingIds.includes(image.id)}
 			onremove={canEdit && onremove ? () => onremove?.(image.id) : undefined}
 		>
@@ -48,13 +60,13 @@
 							onedit?.(image.id)
 						}}
 					>
-						{m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+						{copy.editImage}
 					</Button>
 				{/if}
 			{/snippet}
 		</AvatarImageTile>
 		{#if canEdit && failedIds.includes(image.id)}
-			<p role="status">{m['images.remove_failed']()}</p>
+			<p role="status">{copy.imagesRemoveFailed}</p>
 		{/if}
 	</div>
 {/each}

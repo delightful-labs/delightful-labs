@@ -38,6 +38,7 @@ function fixture(initial?: LibraryRender['view']['epubImport']) {
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
+		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: undefined,
 		article: undefined,

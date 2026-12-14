@@ -53,6 +53,11 @@ The former Finance/Local First presentation-translation exception is superseded.
 Local agent files, package memories and historical migration records cannot
 restore a different boundary. They link here for shared practice.
 
+`pnpm monorepo:check-guidance` and CI also check Finance, Clipper and Local First
+Svelte sources for runtime catalog imports. Type-only text contracts and native
+locale formatters remain available. Keep new localization execution with its
+owning machine or static host/load boundary.
+
 ## Message naming and reuse
 
 Use plural-aware `nouns`, reusable `actions` and reusable `labels`. Do not keep

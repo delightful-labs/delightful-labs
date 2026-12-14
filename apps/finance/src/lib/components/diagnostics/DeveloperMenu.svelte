@@ -7,7 +7,26 @@
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import DeveloperMenuDialog from './DeveloperMenuDialog.svelte'
 	import SampleTransactionControls from '../samples/SampleTransactionControls.svelte'
-	let { appId, serverUrl }: { appId: string; serverUrl: string } = $props()
+	let {
+		copy,
+		appId,
+		serverUrl
+	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'close'
+			| 'developerAccountId'
+			| 'developerBrowserOrigin'
+			| 'developerJazzAppId'
+			| 'developerJazzServerUrl'
+			| 'developerMenu'
+			| 'developerUnavailable'
+			| 'openJazzInspector'
+			| 'openStateInspector'
+		>
+		appId: string
+		serverUrl: string
+	} = $props()
 	const { client } = getFinanceWorker()
 	const liveView = fromStore(client.view)
 	const kinds: TransactionKind[] = [INCOME, EXPENSE]
@@ -19,6 +38,7 @@
 
 {#if debugEnabled}
 	<DeveloperMenuDialog
+		{copy}
 		{appId}
 		{serverUrl}
 		{browserOrigin}
@@ -27,10 +47,7 @@
 	>
 		{#each kinds as kind (kind)}
 			<SampleTransactionControls
-				{kind}
-				busy={liveView.current.samples?.[kind].busy ?? true}
-				saved={liveView.current.samples?.[kind].saved ?? 0}
-				failed={liveView.current.samples?.[kind].failed ?? false}
+				view={liveView.current.samples?.[kind]}
 				onadd={() => client.addSamples(kind, liveView.current)}
 			/>
 		{/each}

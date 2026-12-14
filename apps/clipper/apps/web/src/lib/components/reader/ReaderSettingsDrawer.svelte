@@ -1,18 +1,20 @@
 <script lang="ts">
+	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	import type { ReaderHeading } from '../../reader/structure.js'
-	import { t } from '../../localization/index.js'
 	import ReaderToolbar from './ReaderToolbar.svelte'
 
 	let {
+		labels,
 		id,
 		open = $bindable(false),
 		sourceUrl,
 		preferences,
 		progress,
+		progressText,
 		contents,
 		focused,
 		enabled,
@@ -22,10 +24,12 @@
 		onreflow,
 		onclose
 	}: {
+		labels: ReaderControlLabels
 		id: string
 		open?: boolean
 		sourceUrl: string | undefined
 		preferences: ReaderPreferences
+		progressText: string | undefined
 		progress?: number | undefined
 		contents?: Snippet<[() => void]> | undefined
 		focused: boolean
@@ -56,16 +60,17 @@
 	class="reader-drawer"
 	style={`--dui-drawer-height: ${open ? '100dvh' : '0px'}`}
 	side="right"
-	heading={t('reader.controls')}
+	heading={labels.controls}
 	headingHidden
 	showCloseButton={false}
-	closeLabel={t('actions.close')}
+	closeLabel={labels.close}
 	onopenchange={(open) => {
 		onreflow()
 		if (!open) onclose()
 	}}
 >
 	<ReaderToolbar
+		{labels}
 		bind:this={toolbar}
 		oncontents={() => {
 			if (mobile) open = false
@@ -73,6 +78,7 @@
 		{sourceUrl}
 		{preferences}
 		{progress}
+		{progressText}
 		{contents}
 		{enabled}
 		{headings}
@@ -87,7 +93,7 @@
 	<button
 		class="settings-dismiss"
 		type="button"
-		aria-label={t('actions.close')}
+		aria-label={labels.close}
 		onclick={() => (open = false)}
 	></button>
 {/if}

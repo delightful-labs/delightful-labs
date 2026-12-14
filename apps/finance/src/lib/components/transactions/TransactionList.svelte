@@ -7,6 +7,7 @@
 	} from '../../domain/transaction-groups.js'
 	import View from './TransactionListView.svelte'
 	let {
+		copy,
 		groups,
 		requestedPage,
 		...props
@@ -15,4 +16,4 @@
 	const pagination = $derived(paginateTransactionGroups(groups, requestedPage))
 </script>
 
-<View {...props} {...pagination} />
+<View {copy} {...props} {...pagination} />

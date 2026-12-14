@@ -1,13 +1,18 @@
 <script lang="ts">
 	import { InputDate, RadioGroup, RadioItem } from 'delightful-ui'
 	import { dateOnlyRange, todayDateOnly } from '#lib/domain/date-only.js'
-	import { m } from '#lib/paraglide/messages.js'
 	let {
+		copy,
 		start,
 		end,
 		onchange,
 		onpreset
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'custom' | 'endDate' | 'filterDates' | 'lastMonth' | 'lastWeek' | 'startDate'
+		>
+
 		start: string
 		end: string
 		onchange: (change: Partial<{ start: string; end: string }>) => void
@@ -43,7 +48,7 @@
 
 <div class="date-range-filter">
 	<RadioGroup
-		label={m['actions.filter_subject']({ subject: m['nouns.date']({ count: 2 }) })}
+		label={copy.filterDates}
 		value={selected}
 		onchange={(event) => {
 			const choice = event.currentTarget.value
@@ -55,19 +60,19 @@
 			}
 		}}
 	>
-		<RadioItem value="7">{m['labels.last_week']()}</RadioItem>
-		<RadioItem value="30">{m['labels.last_month']()}</RadioItem>
-		<RadioItem value="custom">{m['labels.custom']()}</RadioItem>
+		<RadioItem value="7">{copy.lastWeek}</RadioItem>
+		<RadioItem value="30">{copy.lastMonth}</RadioItem>
+		<RadioItem value="custom">{copy.custom}</RadioItem>
 	</RadioGroup>
 	{#if selected === 'custom'}
 		<InputDate
-			label={m['labels.start_subject']({ subject: m['nouns.date']({ count: 1 }) })}
+			label={copy.startDate}
 			value={start}
 			max={end}
 			oninput={(event) => changeRange({ start: event.currentTarget.value })}
 		/>
 		<InputDate
-			label={m['labels.end_subject']({ subject: m['nouns.date']({ count: 1 }) })}
+			label={copy.endDate}
 			value={end}
 			min={start}
 			oninput={(event) => changeRange({ end: event.currentTarget.value })}

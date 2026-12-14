@@ -24,6 +24,7 @@ export const financeDownloadReply = z.strictObject({
 })
 export const workerBackupView = z
 	.strictObject({
+		messageText: z.string().nullable(),
 		editable: z.boolean(),
 		canDownload: z.boolean(),
 		canCancel: z.boolean(),
@@ -44,6 +45,7 @@ export const workerBackupView = z
 	.transform((view) => ({ ...view, message: view.message }))
 export const workerWorkspaceRestoreView = z
 	.strictObject({
+		messageText: z.string().nullable(),
 		alert: z.boolean(),
 		busy: z.boolean(),
 		editable: z.boolean(),

@@ -178,7 +178,9 @@ describe('workspace creation dialog projection', () => {
 				...unavailableWorkspaceCreationView,
 				mode
 			})
-			expect(view.feedback).toEqual({ kind: mode, priority, visible })
+			expect(view.feedback).toEqual({ text: expect.any(String), priority, visible })
+			expect(view.feedback.text.length > 0).toBe(mode !== 'editing')
+			expect(view.feedback).not.toHaveProperty('kind')
 			expect(view.canOpen).toBe(mode !== 'unavailable')
 			expect(view.content).toBe(mode === 'complete' ? 'complete' : 'fields')
 		}

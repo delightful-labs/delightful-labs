@@ -26,7 +26,7 @@ function fixture(mimeType = 'image/png', held = false) {
 		width = 0
 		height = 0
 	})()
-	vi.stubGlobal('document', { createElement: () => canvas })
+	vi.stubGlobal('document', { cookie: '', createElement: () => canvas })
 	const canvasResource = platform.createEditorCanvas()
 	const decode = vi.spyOn(platform, 'decodeEditorImage').mockResolvedValue(bitmap)
 	const read = vi.fn(async (_bitmap: ImageBitmap): Promise<ImageData> => source)

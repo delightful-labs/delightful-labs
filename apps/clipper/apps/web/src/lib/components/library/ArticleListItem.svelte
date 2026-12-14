@@ -1,14 +1,15 @@
 <script lang="ts">
+	import type { ArticleControlLabels } from '../../machines/capture/library.js'
 	import { Button, Heading } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import { articleHref } from '../../reader/routes.js'
 	import { bookHref } from '../../epub/routes.js'
-	import { action, t } from '../../localization/index.js'
 	import ReadingProgress from '../reader/ReadingProgress.svelte'
 	import ArticleActions from './ArticleActions.svelte'
 	import ArticleActionsPopover from './ArticleActionsPopover.svelte'
 	let {
+		labels,
 		row,
 		id,
 		readable,
@@ -18,6 +19,7 @@
 		ontags,
 		onretry
 	}: {
+		labels: ArticleControlLabels
 		row: LibraryArticle
 		id: string
 		readable: boolean
@@ -38,13 +40,11 @@
 		</Heading>
 	</div>
 	<div class="article-metadata">
-		<ReadingProgress value={row.readingProgress} />
-		<ArticleActionsPopover
-			label={row.contentKind === 'epub' ? action('manage', 'book') : t('library.article_actions')}
-			descriptionId={`${id}-title`}
-		>
+		<ReadingProgress text={labels.progress} />
+		<ArticleActionsPopover label={labels.manage} descriptionId={`${id}-title`}>
 			{#snippet children(dismiss)}
 				<ArticleActions
+					{labels}
 					{row}
 					{enabled}
 					onorganize={(request) => {
@@ -66,7 +66,7 @@
 						onclick={() => {
 							dismiss()
 							onretry()
-						}}>{t('actions.retry')}</Button
+						}}>{labels.retry}</Button
 					>
 				{/if}
 			{/snippet}

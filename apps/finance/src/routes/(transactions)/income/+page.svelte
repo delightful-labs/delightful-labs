@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
+	import { fromStore } from 'svelte/store'
+	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
+	const controlView = fromStore(getFinanceWorker().client.view)
+	const copy = $derived(requireFinanceControls(controlView.current))
 </script>
 
-<svelte:head><title>{m['nouns.income']({ count: 1 })} · {m['app.name']()}</title></svelte:head>
+<svelte:head><title>{copy.income} · {copy.appName}</title></svelte:head>

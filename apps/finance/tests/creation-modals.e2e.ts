@@ -17,9 +17,7 @@ for (const entity of ['category', 'tag']) {
 	const route = category ? '/settings/categories' : '/settings/tags'
 	const field = category ? 'Category name' : 'Tag name'
 	const caption = category ? 'Categories' : 'Tags'
-	const errors = category
-		? ['Enter Category name', 'Select an option for Transaction type']
-		: ['Enter Tag name']
+	const errors = category ? ['Enter Category name'] : ['Enter Tag name']
 
 	test(
 		`${entity} modal validates, saves, resets and persists`,
@@ -28,6 +26,8 @@ for (const entity of ['category', 'tag']) {
 			const { trigger, dialog } = await openCreation(page, route, label)
 
 			const name = dialog.getByLabel(field, { exact: true })
+			if (category)
+				await expect(dialog.getByLabel('Transaction type', { exact: true })).toHaveValue('expense')
 			await name.fill('   ')
 			await dialog.getByRole('button', { name: label, exact: true }).click()
 			await expect(dialog.getByRole('alert').locator('p')).toHaveText(errors)

@@ -27,7 +27,16 @@ export const workerAccountGrant = z.strictObject({
 	sharingBundle: accountSharingBundleSchema.nullable().default(null),
 	membershipId: z.uuid().nullable().optional()
 })
+export const workerAccountArchiveControl = z.strictObject({
+	visible: z.boolean(),
+	disabled: z.boolean(),
+	loading: z.boolean(),
+	label: z.string(),
+	message: z.string().nullable()
+})
+export type WorkerAccountArchiveControl = z.output<typeof workerAccountArchiveControl>
 export const workerAccountArchiveView = z.strictObject({
+	statusText: z.string(),
 	kind: z.enum([
 		'sessionUnavailable',
 		'selectWorkspace',
@@ -39,7 +48,8 @@ export const workerAccountArchiveView = z.strictObject({
 	rows: z.array(
 		z.strictObject({
 			account: persistedAccountSchema,
-			action: z.enum(['available', 'archiving', 'disabled', 'unavailable'])
+			action: z.enum(['available', 'archiving', 'disabled', 'unavailable']),
+			control: workerAccountArchiveControl
 		})
 	),
 	feedback: accountArchiveFeedback.nullable()

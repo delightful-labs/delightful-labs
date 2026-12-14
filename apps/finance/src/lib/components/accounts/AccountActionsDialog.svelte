@@ -1,20 +1,24 @@
 <script lang="ts">
 	import { Button, Dialog } from 'delightful-ui'
-	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
 	import AccountArchiveButton from './AccountArchiveButton.svelte'
 	import type { Account } from '#lib/queries.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { getLocale } from '#lib/paraglide/runtime.js'
 	let {
+		copy,
 		account,
-		archiveAction,
+		archiveControl,
 		canShare,
 		open = $bindable(false),
 		onArchive,
 		onShare
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'account' | 'accountRows' | 'actions'
+		>
+
 		account: Account | undefined
-		archiveAction: 'available' | 'archiving' | 'disabled' | 'unavailable' | undefined
+		archiveControl:
+			import('#lib/contracts/worker-accounts.js').WorkerAccountArchiveControl | undefined
 		canShare: boolean
 		open?: boolean
 		onArchive: () => void
@@ -22,18 +26,18 @@
 	} = $props()
 </script>
 
-<Dialog heading={account?.name ?? m['nouns.account']({ count: 1 })} bind:open closedby="any">
+<Dialog heading={account?.name ?? copy.account} bind:open closedby="any">
 	{#if account}
 		<section>
-			<h3>{m['labels.actions']()}</h3>
-			<AccountArchiveButton action={archiveAction} onarchive={onArchive} />
+			<h3>{copy.actions}</h3>
+			<AccountArchiveButton view={archiveControl} onarchive={onArchive} />
 			{#if canShare}
 				<Button
 					type="button"
 					onclick={() => {
 						open = false
 						onShare()
-					}}>{formatSharingAction(getLocale(), 'share', account.name)}</Button
+					}}>{copy.accountRows[account.id]?.share}</Button
 				>
 			{/if}
 		</section>

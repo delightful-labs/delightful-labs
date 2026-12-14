@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import { createCallbackLogic, setup, types, createAsyncLogic } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
@@ -44,6 +45,10 @@ export function createPwaUpdateMachine(platform: {
 
 	return setup({
 		schemas: {
+			meta: types<{
+				notice?: { text: string; retry?: boolean }
+				labels?: { accept: string; retry: string; later: string }
+			}>(),
 			context: types<{
 				registration: UpdateRegistration | undefined
 				worker: UpdateWorker | null
@@ -60,6 +65,13 @@ export function createPwaUpdateMachine(platform: {
 		actors
 	}).createMachine({
 		id: 'pwa-update',
+		meta: {
+			labels: {
+				accept: m['pwa_update.accept'](),
+				retry: m['actions.retry'](),
+				later: m['pwa_update.later']()
+			}
+		},
 		context: () => ({
 			registration: undefined,
 			worker: null,
@@ -102,10 +114,17 @@ export function createPwaUpdateMachine(platform: {
 				},
 				states: {
 					idle: {},
-					ready: { on: { ACCEPT: { target: 'checking' }, LATER: { target: 'dismissed' } } },
+					ready: {
+						meta: { notice: { text: m['pwa_update.available']() } },
+						on: { ACCEPT: { target: 'checking' }, LATER: { target: 'dismissed' } }
+					},
 					dismissed: {},
-					reloadReady: { on: { ACCEPT: { target: 'reloading' }, LATER: { target: 'dismissed' } } },
+					reloadReady: {
+						meta: { notice: { text: m['pwa_update.activated']() } },
+						on: { ACCEPT: { target: 'reloading' }, LATER: { target: 'dismissed' } }
+					},
 					checking: {
+						meta: { notice: { text: m['pwa_update.busy']() } },
 						always: (args) => {
 							const { context } = args
 							if (context.registration?.waiting != null) {
@@ -121,6 +140,7 @@ export function createPwaUpdateMachine(platform: {
 						}
 					},
 					activating: {
+						meta: { notice: { text: m['pwa_update.busy']() } },
 						initial: 'requesting',
 						after: { 15000: { target: 'failed' } },
 						on: { ACTIVATED: { target: 'reloading' }, READY: {} },
@@ -140,14 +160,21 @@ export function createPwaUpdateMachine(platform: {
 						}
 					},
 					reloading: {
+						meta: { notice: { text: m['pwa_update.busy']() } },
 						on: { READY: {}, ACTIVATED: {} },
 						invoke: { src: 'reload', onError: { target: 'failed' } },
 						after: { 15000: { target: 'failed' } }
 					},
-					failed: { on: { RETRY: { target: 'checking' }, LATER: { target: 'dismissed' } } }
+					failed: {
+						meta: { notice: { text: m['pwa_update.failed'](), retry: true } },
+						on: { RETRY: { target: 'checking' }, LATER: { target: 'dismissed' } }
+					}
 				}
 			},
-			unavailable: { on: { RETRY: { target: 'discovering' }, LATER: { target: 'unsupported' } } },
+			unavailable: {
+				meta: { notice: { text: m['pwa_update.failed'](), retry: true } },
+				on: { RETRY: { target: 'discovering' }, LATER: { target: 'unsupported' } }
+			},
 			unsupported: { type: 'final' },
 			cancelled: { type: 'final' }
 		}
@@ -164,3 +191,24 @@ export function selectPwaUpdateView(
 	if (snapshot.matches({ watching: 'failed' }) || snapshot.matches('unavailable')) return 'failed'
 	return 'hidden'
 }
+
+export function selectPwaUpdatePresentation(
+	snapshot: SnapshotFrom<ReturnType<typeof createPwaUpdateMachine>>
+) {
+	const kind = selectPwaUpdateView(snapshot)
+	const meta = Object.values(snapshot.getMeta())
+	const notice = meta.find((state) => state?.notice)?.notice
+	const labels = meta.find((state) => state?.labels)?.labels
+	if (!labels) throw new Error('Update control text unavailable')
+	const action: 'RETRY' | 'ACCEPT' = notice?.retry ? 'RETRY' : 'ACCEPT'
+	return {
+		visible: kind !== 'hidden',
+		busy: kind === 'busy',
+		canLater: kind !== 'busy',
+		message: notice?.text ?? '',
+		action,
+		actionLabel: notice?.retry ? labels.retry : labels.accept,
+		laterLabel: labels.later
+	}
+}
+export type PwaUpdatePresentation = ReturnType<typeof selectPwaUpdatePresentation>

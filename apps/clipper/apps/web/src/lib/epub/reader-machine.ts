@@ -1,3 +1,4 @@
+import { readingProgressText } from '../machines/reader/experience.js'
 import { createAsyncLogic, matchesState, setup, types, type SnapshotFrom } from 'xstate'
 import { preparedChapterResourcePaths } from 'delightful-epub/prepared'
 import { createLocalReadMachine } from '../machines/storage/local-read.js'
@@ -379,6 +380,7 @@ export type BookReaderView = {
 			kind: 'available'
 			content: BookChapterPayload
 			progress: number
+			progressText: string
 			attachment: BookAttachmentIdentity | undefined
 			contents: { label: string; href: string; depth: number }[]
 			previous: string | undefined
@@ -422,6 +424,7 @@ export function selectBookReaderView(
 			kind: 'available',
 			content,
 			progress: content.book.readingProgress,
+			progressText: readingProgressText(content.book.readingProgress),
 			attachment: attachment?.identity,
 			contents,
 			previous: previous ? bookHref(content.book.id, previous.path) : undefined,

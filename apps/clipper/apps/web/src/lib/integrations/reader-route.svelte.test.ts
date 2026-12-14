@@ -83,6 +83,7 @@ function fixture() {
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
+		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: undefined,
 		article: undefined,
@@ -224,6 +225,7 @@ it('preserves saved DOM, selection and its surface lease during progress and pre
 	f.publish({
 		...f.view,
 		reader: { ...reader, progress: 0.75 },
+		readerProgressText: '75% read',
 		view: {
 			...f.view.view,
 			readerExperience: {

@@ -2,8 +2,7 @@
 	import { onMount } from 'svelte'
 	import { Button } from 'delightful-ui'
 	import { createActor, type SnapshotFrom, type ActorFromLogic } from 'xstate'
-	import { m } from '#lib/paraglide/messages.js'
-	import { photoCropperMachine } from './machine.js'
+	import { photoCropperMachine, selectCropperLabels } from './machine.js'
 	import CropperHandles from './CropperHandles.svelte'
 	import { keyboardNudge, sourcePointFromPointer } from './interaction.js'
 	import type { CropCorner } from './machine.js'
@@ -102,14 +101,15 @@
 		start()
 		return stop
 	})
+	const labels = $derived(selectCropperLabels(snapshot))
 </script>
 
-<section class="cropper" aria-label={m['profile.crop_instruction']()}>
+<section class="cropper" aria-label={labels.cropInstruction}>
 	<div
 		bind:this={viewport}
 		class="viewport"
 		role="application"
-		aria-label={m['profile.crop_instruction']()}
+		aria-label={labels.cropInstruction}
 		onpointerdown={(event) => sendPointer('POINTER_DOWN', event)}
 		onpointermove={(event) => sendPointer('POINTER_MOVE', event)}
 		onpointerup={(event) => sendPointer('POINTER_UP', event)}
@@ -120,7 +120,7 @@
 				dimensions.width / imageSize.width,
 				dimensions.height / imageSize.height
 			)}
-			<img alt={m['nouns.image']({ count: 1 })} src={imageUrl} />
+			<img alt={labels.image} src={imageUrl} />
 			{#if crop}
 				<div
 					class="crop"
@@ -132,12 +132,13 @@
 					<button
 						type="button"
 						class="reposition"
-						aria-label={m['profile.crop_reposition']()}
+						aria-label={labels.cropReposition}
 						onkeydown={(event) => nudge(event, 'move')}
 					>
-						{m['profile.crop_reposition']()}
+						{labels.cropReposition}
 					</button>
 					<CropperHandles
+						{labels}
 						onpointerdown={(event, corner) => {
 							event.stopPropagation()
 							sendPointer('POINTER_DOWN', event, 'resize', corner)
@@ -149,11 +150,11 @@
 		{/if}
 	</div>
 	{#if error || snapshot?.matches('failed')}
-		<p role="alert">{m['profile.crop_failed']()}</p>
+		<p role="alert">{labels.cropFailed}</p>
 	{/if}
 	<div class="actions">
 		<Button type="button" disabled={busy} onclick={cancel}>
-			{m['actions.cancel']()}
+			{labels.cancel}
 		</Button>
 		<Button
 			type="button"
@@ -161,7 +162,7 @@
 			disabled={busy || !snapshot?.matches('ready')}
 			onclick={() => actor?.send({ type: 'CROP' })}
 		>
-			{m['profile.crop_apply']()}
+			{labels.cropApply}
 		</Button>
 	</div>
 </section>

@@ -2,7 +2,11 @@
 	import Application from '@delightful-clipper/web/application'
 	import { accountWorker } from './account-client.js'
 	import Settings from './Settings.svelte'
-	let { title, openLibrary }: { title: string; openLibrary: string } = $props()
+	let {
+		title,
+		openLibrary,
+		reloadLabel
+	}: { title: string; openLibrary: string; reloadLabel: string } = $props()
 	const createWorker = () =>
 		accountWorker(new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' }))
 	const appId = __CLIPPER_APP_ID__
@@ -12,8 +16,13 @@
 <svelte:head><title>{title}</title></svelte:head>
 <main>
 	<h1>{title}</h1>
-	<Application {appId} {serverUrl} gatewayEnabled={false} atprotoEnabled={false} {createWorker}
-		><Settings label={openLibrary} /></Application
+	<Application
+		{reloadLabel}
+		{appId}
+		{serverUrl}
+		gatewayEnabled={false}
+		atprotoEnabled={false}
+		{createWorker}><Settings label={openLibrary} /></Application
 	>
 </main>
 

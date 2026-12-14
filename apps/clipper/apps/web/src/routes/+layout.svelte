@@ -9,8 +9,7 @@
 	import 'delightful-ui/theme.css'
 	import AppShell from '../lib/integrations/AppShell.svelte'
 	import Application from '../lib/integrations/Application.svelte'
-	import { t } from '../lib/localization/index.js'
-	let { children }: { children: Snippet } = $props()
+	let { children, data }: { children: Snippet; data: import('./$types.js').LayoutData } = $props()
 	let admitted = $state(false)
 	const serverUrl = $derived(
 		PUBLIC_JAZZ_SERVER_URL === 'same-origin'
@@ -19,12 +18,17 @@
 	)
 </script>
 
-<svelte:head><title>{t('app.title')}</title></svelte:head>
-{#if !admitted}<div><h1>{t('app.title')}</h1></div>{/if}
+<svelte:head><title>{data.shell.title}</title></svelte:head>
+{#if !admitted}<div><h1>{data.shell.title}</h1></div>{/if}
 {#if admitted}
-	<Application appId={PUBLIC_JAZZ_APP_ID} {serverUrl} gatewayEnabled={CAPTURE_GATEWAY_ENABLED}>
+	<Application
+		reloadLabel={data.shell.reload}
+		appId={PUBLIC_JAZZ_APP_ID}
+		{serverUrl}
+		gatewayEnabled={CAPTURE_GATEWAY_ENABLED}
+	>
 		{#snippet shell(account, content, connectionMessage, accountMessage, runtimeFeedback)}
-			<AppShell {account} {connectionMessage} {accountMessage} {runtimeFeedback}
+			<AppShell labels={data.shell} {account} {connectionMessage} {accountMessage} {runtimeFeedback}
 				>{@render content()}</AppShell
 			>
 		{/snippet}

@@ -1,3 +1,5 @@
+import { workspaceCreationDialogPresentation } from '../../machines/workspaces/workspace-creation.js'
+import { controlLabels } from '../../testing/control-labels.js'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import WorkspaceCreationForm from './WorkspaceCreationForm.svelte'
@@ -14,7 +16,14 @@ function html(view: WorkspaceCreationView) {
 	const onNew = vi.fn()
 	return {
 		body: render(WorkspaceCreationForm, {
-			props: { scope: 'identity', view, onSubmit, onRetry, onNew }
+			props: {
+				copy: controlLabels(),
+				scope: 'identity',
+				view: { ...view, dialog: workspaceCreationDialogPresentation(view) },
+				onSubmit,
+				onRetry,
+				onNew
+			}
 		}).body,
 		onSubmit,
 		onRetry,

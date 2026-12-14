@@ -1,12 +1,8 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
-	let { value }: { value: number } = $props()
-	const percent = $derived(
-		new Intl.NumberFormat('en', { maximumFractionDigits: 0 }).format(value * 100)
-	)
+	let { text }: { text: string } = $props()
 </script>
 
-<span class="reading-progress">{t('reader.progress', { percent })} </span>
+<span class="reading-progress">{text} </span>
 
 <style>
 	.reading-progress {

@@ -151,7 +151,10 @@ function classificationValidation(
 	issues: readonly FormIssue[]
 ): readonly string[] {
 	const subject = classificationSubject(kind)
-	if (kind === 'tag') return creating ? [m['forms.enter_subject']({ subject })] : []
+	if (kind === 'tag')
+		return creating
+			? [m['forms.enter_subject']({ subject: m['labels.subject_name']({ subject }) })]
+			: []
 	const name = m['forms.enter_subject']({ subject: m['labels.subject_name']({ subject }) })
 	if (!creating || !issues.some((issue) => issue.path[0] === 'kind')) return [name]
 	return [

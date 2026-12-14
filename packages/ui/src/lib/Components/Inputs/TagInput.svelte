@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte'
+	import { tick, untrack, onMount } from 'svelte'
+	import { createActor } from 'xstate'
+	import {
+		createTagInputFeedbackMachine,
+		selectTagInputFeedback
+	} from './tag-input-feedback.js'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import ScreenReaderText from '../ScreenReaderText.svelte'
 	import Button from '../Button.svelte'
@@ -7,16 +12,9 @@
 
 	type Option = { value: string; label: string }
 	type Props = {
-		label: string
-		addLabel: string
-		removeLabel: (tag: string) => string
-		selectedTagsLabel: string
-		addedMessage: (tag: string) => string
-		removedMessage: (tag: string) => string
-		duplicateMessage: (tag: string) => string
+		feedback: ReturnType<typeof createTagInputFeedbackMachine>
 		instructions?: string
 		errorMessage?: string
-		invalidMessage?: string
 		'aria-describedby'?: HTMLInputAttributes['aria-describedby']
 		'aria-invalid'?: HTMLInputAttributes['aria-invalid']
 		value?: string[]
@@ -35,16 +33,9 @@
 
 	const generatedId = $props.id()
 	let {
-		label,
-		addLabel,
-		removeLabel,
-		selectedTagsLabel,
-		addedMessage,
-		removedMessage,
-		duplicateMessage,
+		feedback,
 		instructions,
 		errorMessage,
-		invalidMessage,
 		'aria-describedby': ariaDescribedby,
 		'aria-invalid': ariaInvalid,
 		value = $bindable(),
@@ -65,27 +56,33 @@
 		if (value === undefined) value = [...defaultValue]
 	})
 	let tagsList = $state<HTMLUListElement>()
-	let status = $state('')
-	let duplicate = $state(false)
-	let invalidDraft = $state(false)
-	let announcementVersion = 0
-	async function announce(
-		message: string,
-		isDuplicate = false,
-		isInvalid = false
+	const actor = createActor(untrack(() => feedback))
+	let snapshot = $state.raw(actor.getSnapshot())
+	onMount(() => {
+		const subscription = actor.subscribe((next) => (snapshot = next))
+		actor.start()
+		return () => {
+			subscription.unsubscribe()
+			actor.stop()
+		}
+	})
+	const feedbackView = $derived(
+		selectTagInputFeedback(snapshot, (value ?? []).map(optionLabel))
+	)
+	const label = $derived(feedbackView.label)
+	const addLabel = $derived(feedbackView.add)
+	const selectedTagsLabel = $derived(feedbackView.selected)
+	const status = $derived(feedbackView.status)
+	const duplicate = $derived(feedbackView.duplicate)
+	const invalidDraft = $derived(feedbackView.invalid)
+	function announce(
+		kind: 'added' | 'removed' | 'duplicate' | 'invalid',
+		name: string
 	) {
-		const version = ++announcementVersion
-		status = ''
-		duplicate = isDuplicate
-		invalidDraft = isInvalid
-		await tick()
-		if (version === announcementVersion) status = message
+		actor.send({ type: 'ANNOUNCE', notice: { kind, name } })
 	}
 	function clearFeedback() {
-		announcementVersion++
-		status = ''
-		duplicate = false
-		invalidDraft = false
+		actor.send({ type: 'CLEAR' })
 	}
 	let draft = $state('')
 	let addedOptions = $state<Option[]>([])
@@ -164,7 +161,7 @@
 						choices.find((option) => comparisonKey(option.label) === key) ??
 						oncreate?.(candidate))
 		if (!option) {
-			if (invalidMessage) void announce(invalidMessage, true, true)
+			announce('invalid', text)
 			return
 		}
 		if (
@@ -174,7 +171,7 @@
 					: comparisonKey(item) === comparisonKey(option.value)
 			)
 		) {
-			void announce(duplicateMessage(text), true)
+			announce('duplicate', text)
 			return
 		}
 		if (options)
@@ -183,7 +180,7 @@
 				option
 			]
 		value = [...(value ?? []), option.value]
-		void announce(addedMessage(option.label))
+		announce('added', option.label)
 		draft = ''
 		dismissed = true
 		activeIndex = -1
@@ -195,7 +192,7 @@
 		const tag = value?.[index]
 		if (tag === undefined) return
 		value = (value ?? []).filter((_, itemIndex) => itemIndex !== index)
-		void announce(removedMessage(optionLabel(tag)))
+		announce('removed', optionLabel(tag))
 		await tick()
 		const buttons = tagsList?.querySelectorAll<HTMLButtonElement>('button')
 		const next = buttons?.[Math.min(index, buttons.length - 1)]
@@ -362,7 +359,7 @@
 						<button
 							type="button"
 							disabled={locked}
-							aria-label={removeLabel(optionLabel(tag))}
+							aria-label={feedbackView.remove[optionLabel(tag)]}
 							onclick={() => remove(index)}
 							><span aria-hidden="true">×</span></button
 						>

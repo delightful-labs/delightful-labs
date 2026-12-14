@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { selectReaderExperience } from '../../machines/reader/experience.js'
 	import type { ComponentProps } from 'svelte'
 	import SavedContent from '../SavedContent.svelte'
 	import ReaderFootnotes from '../ReaderFootnotes.svelte'
@@ -8,7 +9,7 @@
 	}
 </script>
 
-<ReaderFootnotes>
+<ReaderFootnotes labels={selectReaderExperience(undefined).labels}>
 	{#snippet children(onlink, clear)}
 		<SavedContent
 			{...input}

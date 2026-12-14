@@ -1,12 +1,14 @@
 <script lang="ts">
+	import type { ReaderControlLabels } from '../../machines/reader/experience.js'
 	import { InputRange, Select } from 'delightful-ui'
-	import { t } from '../../localization/index.js'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	let {
+		labels,
 		value,
 		disabled = false,
 		onchange
 	}: {
+		labels: ReaderControlLabels
 		value: ReaderPreferences
 		disabled?: boolean
 		onchange: (change: Exclude<ReaderPreferenceChange, { field: 'position' }>) => void
@@ -18,7 +20,7 @@
 
 <div class="font-settings">
 	<Select
-		label={t('reader.font_family')}
+		label={labels.fontFamily}
 		{disabled}
 		bind:value={
 			() => value.font,
@@ -28,15 +30,13 @@
 			}
 		}
 	>
-		<option value="serif">{t('reader.serif')}</option><option value="sans"
-			>{t('reader.sans_serif')}</option
-		>
+		<option value="serif">{labels.serif}</option><option value="sans">{labels.sans}</option>
 	</Select>
 	<div class="slider-setting">
 		<output for={`${id}-size`}>{number.format(value.size)}px</output>
 		<InputRange
 			id={`${id}-size`}
-			label={t('reader.font_size')}
+			label={labels.fontSize}
 			min={16}
 			max={32}
 			step={1}
@@ -53,7 +53,7 @@
 		<output for={`${id}-spacing`}>{number.format(value.spacing)}</output>
 		<InputRange
 			id={`${id}-spacing`}
-			label={t('reader.line_spacing')}
+			label={labels.spacing}
 			min={1.3}
 			max={2}
 			step={0.1}
@@ -71,7 +71,7 @@
 		<output for={`${id}-width`}>{percentage.format(value.width / 100)}</output>
 		<InputRange
 			id={`${id}-width`}
-			label={t('reader.reading_width')}
+			label={labels.width}
 			min={40}
 			max={100}
 			step={1}

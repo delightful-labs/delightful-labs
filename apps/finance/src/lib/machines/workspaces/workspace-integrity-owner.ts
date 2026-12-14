@@ -1,10 +1,11 @@
+import { m } from '../../paraglide/messages.js'
+import { selectWorkspaceIntegrityView } from '../../contracts/workspace-integrity-contract.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import {
 	sameIntegrityRequest,
 	type IntegrityRequest,
 	type IntegrityStatus,
-	type IntegrityRecipient,
-	type IntegrityStatusEvent
+	type IntegrityRecipient
 } from '../../contracts/workspace-integrity-contract.js'
 import type { IntegrityResult } from './workspace-integrity-transaction.js'
 import { workspaceIntegrity } from './workspace-integrity.js'
@@ -390,3 +391,28 @@ export function createWorkspaceIntegrityOwner(db: Db) {
 		}
 	})
 }
+
+export function selectWorkspaceIntegrityPresentation(
+	report: import('../../contracts/workspace-integrity-contract.js').IntegrityReport | undefined
+): import('../../contracts/workspace-integrity-contract.js').WorkspaceIntegrityView & {
+	message: string
+	urgent: boolean
+	retryLabel: string
+} {
+	const view = selectWorkspaceIntegrityView(report)
+	const messages = {
+		waiting: () => '',
+		complete: () => '',
+		working: () => m['workspace.integrity_working'](),
+		partial: () => m['workspace.integrity_partial'](),
+		conflict: () => m['workspace.integrity_conflict'](),
+		failed: () => m['workspace.integrity_failed']()
+	}
+	return {
+		...view,
+		message: messages[view.mode](),
+		urgent: view.mode === 'failed' || view.mode === 'conflict',
+		retryLabel: m['actions.retry']()
+	}
+}
+export type WorkspaceIntegrityPresentation = ReturnType<typeof selectWorkspaceIntegrityPresentation>

@@ -4,10 +4,25 @@
 	import type { FinanceWorkerView, WorkerCommandScope } from '../../contracts/worker-application.js'
 	import type { WorkerFormCommand } from '../../contracts/worker-forms.js'
 	let {
+		copy,
 		view,
 		trigger,
 		onsend
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'accountName'
+			| 'accountType'
+			| 'accountsTypeBank'
+			| 'accountsTypeCard'
+			| 'addAccount'
+			| 'cash'
+			| 'currenciesTanzanianShilling'
+			| 'currenciesUsDollar'
+			| 'currency'
+			| 'selectAccountType'
+		>
+
 		trigger?: Snippet<[() => void, boolean]> | undefined
 		view: FinanceWorkerView
 		onsend: (command: WorkerFormCommand, scope: WorkerCommandScope) => void
@@ -34,6 +49,7 @@
 
 {#if view.accountCreation}
 	<AccountForm
+		{copy}
 		{trigger}
 		scope={scopeKey}
 		defaultCurrency={currency}

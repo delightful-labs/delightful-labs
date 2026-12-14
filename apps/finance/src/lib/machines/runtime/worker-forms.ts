@@ -1,10 +1,8 @@
+import { selectWorkspaceIntegrityPresentation as selectWorkspaceIntegrityView } from '../workspaces/workspace-integrity-owner.js'
 import type { SharingLink } from 'delightful-local-first/workspace/sharing/contracts'
 import type { WorkerSharingCommand, WorkerSharingView } from '../../contracts/worker-sharing.js'
 import { workerSamplesView } from '../../contracts/worker-forms.js'
-import {
-	selectWorkspaceIntegrityView,
-	type IntegrityReport
-} from '../../contracts/workspace-integrity-contract.js'
+import { type IntegrityReport } from '../../contracts/workspace-integrity-contract.js'
 import type { WorkerBankHistoryCommand } from '../../contracts/worker-banks.js'
 import type { BankEvent } from '../bank-sync/types.js'
 import { workerBankView } from '../../contracts/worker-banks.js'

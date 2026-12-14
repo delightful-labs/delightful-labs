@@ -99,13 +99,39 @@ consumer declaration checking. Form bindings remain consumer-private; neither ap
 exports a message registry to Svelte. Translated rows use the current visible
 catalog: deleted categories are excluded, including their names in tag details.
 
-This qualifies the named workflows and shared consumers, not a repository-wide
-claim that every older static label is converted. Existing Finance transaction/
-account/workspace fields and Clipper reader/annotation/application-shell labels
-still contain direct translation calls. They remain migration work under the
-same monorepo rule; they are not app-specific exceptions.
+The first conversion at `cc302a6a` qualified the named workflows and shared
+consumers. The owner then requested completing the remaining labels immediately.
+The subsequent conversion removes runtime catalog imports from every Finance,
+Clipper and Local First Svelte renderer, including the older form, navigation,
+reader, annotation, image-tool and application-shell controls. Existing approved
+catalog wording, values, native input behavior and persistence policies remain
+unchanged.
 
-Local qualification for this conversion:
+The application worker publishes common control text from root machine metadata;
+account action/type labels are prepared from its authorized account rows. Scope
+withdrawal clears names from host-retained text. Financial list owners share one
+bounded pagination/total-label projection; overview totals reuse the calculated
+amount. Creation, backup, restore, integrity and update owners publish selected
+feedback directly. Reader and annotation owners publish their own controls and
+progress text. Clipper bounds row labels to the rendered library page. SvelteKit
+load functions prepare static bootstrap/error headings before the worker exists;
+native transport failure feedback retains that host text without importing SDK
+or application machines into production rendering code.
+
+DUI's tag input owns the existing live-region sequence as `idle → clearing →
+announced`. A new announcement reenters clearing and cancels the old next-tick
+invocation; clear/unmount cancels pending UI feedback. Both apps bind their private
+catalogs to the same UI interaction machine. Its selector publishes control,
+removal and announcement strings before rendering; domain validation, creation
+intents and persistence keep their existing owners. This is UI interaction work,
+with no SDK/session owner or state machine introduced solely for static copy.
+
+The common guidance command and the existing CI planning job check these Svelte
+sources for runtime catalog imports. Type-only text contracts and native number/
+date formatters remain supported. There is no app-specific translation exception
+or exported product-message registry.
+
+Local qualification for the first conversion at `cc302a6a`:
 
 | Area | Verified coverage |
 | --- | --- |
@@ -124,6 +150,28 @@ and packed output. Removing only the isolated checkout's Vite cache restored the
 matching implementation; the fresh packaged-extension campaign passes. No Vite
 configuration or timeout was changed. Hosted CI and production acceptance remain
 separate from these local results.
+
+Local qualification for the remaining-label conversion (2026-12-14):
+
+| Area | Verified coverage |
+| --- | --- |
+| Finance | Application/service-worker/browser-test types; 1,995 unit/native cases; 69 native worker-binding cases across Chromium, Firefox and WebKit; 142 owner cases rerun after final cleanup. The 272-case application campaign passed 271 cases; the corrected category fixture and its full six-case suite then passed. All nine component, 19 production update/offline/provider-worker cases and the complete two-session sharing flow passed. |
+| Clipper | Web/extension checks, lint and formatting; 1,014 unit/native and 40 component cases; all 77 web, 12 packaged-extension and 13 production-offline browser cases. |
+| Local First | Library/source checks; 1,499 unit/model cases; strict package build and all packed-consumer checks, including native workers. |
+| UI | Source checks and 134 unit cases, including 100 generated announcement sequences bounded to 30 commands; all 21 TagInput/TagManager browser cases, including mobile WebKit. |
+| Other consumers | Website source checks and 152 tests; all shared library builds, including EPUB. |
+| Cross-project | All 28 tooling tests, guidance discovery in six contexts, workspace links, touched-file formatting and whitespace checks. Runtime catalog-import audit passes for all three rendering source trees. |
+
+Native browser coverage caught missing transfer-label forwarding and sample
+controls disappearing while startup or scope replacement was pending. Both now
+receive complete owner-prepared views. Category fixtures assert the existing
+Expense default and report only the invalid name; tag validation retains the
+approved name-field wording. The tag stories bind machine logic in native Svelte
+snippets because Storybook args must remain serializable. The final browser runs
+qualify focus, drafts, announcements, update retry, offline restarts and sharing
+without changing timeouts or the application's persistence/authorization policy.
+Catalogs, lockfile and SDK pins are unchanged. Hosted CI and production acceptance
+remain separate from this local qualification.
 
 ### Earlier cleanup qualification
 

@@ -1,15 +1,27 @@
 <script lang="ts">
 	import { Button, Heading, InputText, Select } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
-	import type {
-		selectWorkspaceBackup,
-		BackupMessage
-	} from '#lib/machines/workspaces/workspace-backup.js'
+	import type { selectWorkspaceBackup } from '#lib/machines/workspaces/workspace-backup.js'
 	import type {
 		WorkspaceRestoreView,
 		WorkspaceRestoreCommand
 	} from '#lib/machines/workspaces/workspace-restore.js'
-	type Props =
+	type Props = {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'backup'
+			| 'cancel'
+			| 'close'
+			| 'createWorkspace'
+			| 'downloadBackup'
+			| 'openWorkspace'
+			| 'password'
+			| 'restoreWorkspace'
+			| 'retry'
+			| 'withPassword'
+			| 'withoutPassword'
+			| 'workspaceName'
+		>
+	} & (
 		| {
 				kind: 'download'
 				view: ReturnType<typeof selectWorkspaceBackup>
@@ -23,25 +35,12 @@
 				onrestore: (file: File, password: string) => void
 				oncommand: (type: WorkspaceRestoreCommand['type']) => void
 		  }
+	)
 	let props: Props = $props()
+	const copy = $derived(props.copy)
 	let protection = $state('password'),
 		password = $state(''),
 		file = $state<File | undefined>()
-	const messages: Record<
-		Exclude<BackupMessage, undefined> | 'restoring' | 'done' | 'conflict',
-		() => string
-	> = {
-		preparing: () => m['status.preparing_subject']({ subject: m['nouns.backup']({ count: 1 }) }),
-		restoring: () => m['status.restoring_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
-		done: () => m['status.done'](),
-		conflict: () => m['errors.data_changed'](),
-		downloaded: () => m['status.download_started'](),
-		cancelled: () => m['status.cancelled'](),
-		permissionDenied: () => m['errors.permission_denied'](),
-		dataChanged: () => m['errors.data_changed'](),
-		failed: () => m['errors.operation_failed'](),
-		password: () => m['forms.enter_subject']({ subject: m['labels.password']() })
-	}
 	$effect(() => {
 		if (!props.view.editable) {
 			password = ''
@@ -58,49 +57,41 @@
 </script>
 
 {#if props.kind === 'download'}
-	<Heading level="h2">{m['nouns.backup']({ count: 1 })}</Heading>
+	<Heading level="h2">{copy.backup}</Heading>
 	<form onsubmit={submit}>
 		<Select
 			id="workspace-backup-protection"
-			label={m['nouns.backup']({ count: 1 })}
+			label={copy.backup}
 			bind:value={protection}
 			disabled={!props.view.editable}
 		>
-			<option value="password">{m['labels.with_password']()}</option><option value="none"
-				>{m['labels.without_password']()}</option
+			<option value="password">{copy.withPassword}</option><option value="none"
+				>{copy.withoutPassword}</option
 			>
 		</Select>
 		{#if protection === 'password'}<InputText
 				id="workspace-backup-password"
 				type="password"
-				label={m['labels.password']()}
+				label={copy.password}
 				bind:value={password}
 				autocomplete="new-password"
 				disabled={!props.view.editable}
 			/>{/if}
-		<Button type="submit" disabled={!props.view.canDownload}
-			>{m['actions.download_subject']({ subject: m['nouns.backup']({ count: 1 }) })}</Button
-		>
-		{#if props.view.canCancel}<Button type="button" onclick={props.oncancel}
-				>{m['actions.cancel']()}</Button
+		<Button type="submit" disabled={!props.view.canDownload}>{copy.downloadBackup}</Button>
+		{#if props.view.canCancel}<Button type="button" onclick={props.oncancel}>{copy.cancel}</Button
 			>{/if}
-		{#if props.view.canReload}<Button type="button" onclick={props.onreload}
-				>{m['actions.retry']()}</Button
+		{#if props.view.canReload}<Button type="button" onclick={props.onreload}>{copy.retry}</Button
 			>{/if}
 		{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>
-				{messages[props.view.message]()}
+				{props.view.messageText}
 			</p>{/if}
 	</form>
 {:else}
-	<section
-		aria-label={m['actions.restore_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}
-	>
-		<Heading level="h2"
-			>{m['actions.restore_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</Heading
-		>
+	<section aria-label={copy.restoreWorkspace}>
+		<Heading level="h2">{copy.restoreWorkspace}</Heading>
 		{#if props.view.editable}
 			<form onsubmit={submit}>
-				<label for="workspace-restore-file">{m['nouns.backup']({ count: 1 })}</label>
+				<label for="workspace-restore-file">{copy.backup}</label>
 				<input
 					id="workspace-restore-file"
 					type="file"
@@ -113,53 +104,45 @@
 				<InputText
 					id="workspace-restore-password"
 					type="password"
-					label={m['labels.password']()}
+					label={copy.password}
 					bind:value={password}
 					autocomplete="current-password"
 				/>
-				<Button type="submit" disabled={!file}
-					>{m['actions.restore_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</Button
-				>
+				<Button type="submit" disabled={!file}>{copy.restoreWorkspace}</Button>
 			</form>
 		{/if}
 		{#if props.view.canConfirm}
 			<p>
-				{m['labels.subject_name']({ subject: m['nouns.workspace']({ count: 1 }) })}: {props.view
-					.workspaceName}
+				{copy.workspaceName}: {props.view.workspaceName}
 			</p>
 			<Button type="button" onclick={() => props.kind === 'restore' && props.oncommand('CONFIRM')}
-				>{props.view.confirmAction === 'retry'
-					? m['actions.retry']()
-					: m['actions.create_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</Button
+				>{props.view.confirmAction === 'retry' ? copy.retry : copy.createWorkspace}</Button
 			>
 		{/if}
 		{#if props.view.canRetryRelease}<Button
 				type="button"
 				onclick={() => props.kind === 'restore' && props.oncommand('RETRY_RELEASE')}
-				>{m['actions.retry']()}</Button
+				>{copy.retry}</Button
 			>{/if}
 		{#if props.view.canReload}<Button
 				type="button"
-				onclick={() => props.kind === 'restore' && props.oncommand('RELOAD')}
-				>{m['actions.retry']()}</Button
+				onclick={() => props.kind === 'restore' && props.oncommand('RELOAD')}>{copy.retry}</Button
 			>{/if}
 		{#if props.view.canCancel}<Button
 				type="button"
-				onclick={() => props.kind === 'restore' && props.oncommand('CANCEL')}
-				>{m['actions.cancel']()}</Button
+				onclick={() => props.kind === 'restore' && props.oncommand('CANCEL')}>{copy.cancel}</Button
 			>{/if}
 		{#if props.view.canOpen}<Button
 				type="button"
 				onclick={() => props.kind === 'restore' && props.oncommand('OPEN')}
-				>{m['actions.open_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</Button
+				>{copy.openWorkspace}</Button
 			>{/if}
 		{#if !props.view.busy && props.view.visibleOutsideSettings}<Button
 				type="button"
-				onclick={() => props.kind === 'restore' && props.oncommand('DISMISS')}
-				>{m['actions.close']()}</Button
+				onclick={() => props.kind === 'restore' && props.oncommand('DISMISS')}>{copy.close}</Button
 			>{/if}
 		{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>
-				{messages[props.view.message]()}
+				{props.view.messageText}
 			</p>{/if}
 	</section>
 {/if}

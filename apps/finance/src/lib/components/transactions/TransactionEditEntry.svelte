@@ -1,4 +1,66 @@
 <script lang="ts">
+	let {
+		copy
+	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'account'
+			| 'addAnotherTransaction'
+			| 'addCategory'
+			| 'addImages'
+			| 'amount'
+			| 'appName'
+			| 'bankSystemAccountName'
+			| 'cancel'
+			| 'cash'
+			| 'category'
+			| 'check'
+			| 'checkDate'
+			| 'checkNumber'
+			| 'close'
+			| 'date'
+			| 'description'
+			| 'editImage'
+			| 'enterAmount'
+			| 'enterCheckDate'
+			| 'enterCheckNumber'
+			| 'enterPaymentMethod'
+			| 'formsEnterDate'
+			| 'formsLoadFailed'
+			| 'formsSelectAccount'
+			| 'formsSelectCategory'
+			| 'formsValidationError'
+			| 'imageDetails'
+			| 'imagesAvatarAlt'
+			| 'imagesEditFailed'
+			| 'imagesFormats'
+			| 'imagesMaxCount'
+			| 'imagesMaxFileSize'
+			| 'imagesRemoveFailed'
+			| 'memo'
+			| 'paymentMethod'
+			| 'removeImage'
+			| 'retry'
+			| 'saveTransaction'
+			| 'selectAccount'
+			| 'selectCategory'
+			| 'selectImages'
+			| 'statusLoading'
+			| 'statusUnavailableAccount'
+			| 'statusUnavailableCategory'
+			| 'transactionDetails'
+			| 'transactionsCreatedAt'
+			| 'transactionsCreatedBy'
+			| 'transactionsMetadata'
+			| 'transactionsPaymentElectronic'
+			| 'transactionsPaymentTransfer'
+			| 'transactionsUnavailable'
+			| 'transactionsUpdatedAt'
+			| 'transactionsUpdatedBy'
+			| 'transfersConvertToTransfer'
+			| 'unspecified'
+		>
+	} = $props()
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '../navigation/page-navigation.js'
@@ -8,12 +70,11 @@
 	import CategoryForm from '../classification/CategoryForm.svelte'
 	import TransactionDetails from './TransactionDetails.svelte'
 	import TransactionForm from './TransactionForm.svelte'
-	import TransactionAttachments from './TransactionAttachments.svelte'
+	import TransactionAttachments, { type AttachmentImage } from './TransactionAttachments.svelte'
 	import InternalTransferDeleteActions from '../transfers/InternalTransferDeleteActions.svelte'
 	import TransactionDeleteActions from './TransactionDeleteActions.svelte'
 	import { StatusMessage } from 'delightful-ui'
 	import { transactionPages } from '#lib/domain/transaction-kind.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
 	import type { WorkerTransferEditCommand } from '#lib/contracts/worker-transfers.js'
 	import type { WorkerTransactionImageCommand } from '#lib/contracts/worker-images.js'
@@ -32,12 +93,14 @@
 		`${liveView.current.sessionRevision}:${liveView.current.selection.workspaceId}:${liveView.current.transactionId}`
 	)
 	let categoryModal: CategoryForm | undefined = $state()
-	let images = $state<{ id: string; fileId: string; name: string; source: string }[]>([])
+	let images = $state<AttachmentImage[]>([])
 	$effect(() => {
 		const sources = (details?.images ?? []).map((image) => ({
 			id: image.id,
 			fileId: image.fileId,
 			name: image.file.name,
+			previewLabel: image.previewLabel,
+			removeLabel: image.removeLabel,
 			source: URL.createObjectURL(image.file)
 		}))
 		images = sources
@@ -72,17 +135,9 @@
 	}
 </script>
 
-<svelte:head
-	><title
-		>{m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })} · {m[
-			'app.name'
-		]()}</title
-	></svelte:head
->
+<svelte:head><title>{copy.transactionDetails} · {copy.appName}</title></svelte:head>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader
-			title={m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })}
-		/>{/snippet}
+	{#snippet pageHeading()}<PageHeader title={copy.transactionDetails} />{/snippet}
 	{#if entry}
 		{#key scope}
 			<FormFeedback
@@ -92,6 +147,7 @@
 			/>
 			{#if entry.initialTransaction}
 				<TransactionForm
+					{copy}
 					mode="edit"
 					kind={entry.kind}
 					paymentEntry={transactionPages[entry.kind].paymentEntry}
@@ -114,6 +170,7 @@
 					onaddcategory={() => categoryModal?.open()}
 					canAddCategory={category?.canOpen ?? false}
 					{createdCategory}
+					transferLabels={transfer?.labels}
 					transferSuggestions={transfer?.suggestions ?? []}
 					transferEditorState={transfer?.state ?? 'unselected'}
 					transferConflict={transfer?.conflict ?? false}
@@ -136,6 +193,7 @@
 				>
 					{#snippet savedImages()}
 						<TransactionAttachments
+							{copy}
 							{images}
 							canEdit={entry.form.fieldsEditable}
 							removingIds={details?.editor?.disabledIds ?? details?.removingIds ?? []}
@@ -146,15 +204,16 @@
 						/>
 						{#if details?.editor?.problem}<StatusMessage
 								variant="error"
-								text={m['images.edit_failed']()}
+								text={copy.imagesEditFailed}
 							/>{/if}
 					{/snippet}
 				</TransactionForm>
 			{:else if liveView.current.status === 'ready'}
-				<p>{m['transactions.unavailable']()}</p>
+				<p>{copy.transactionsUnavailable}</p>
 			{/if}
 			{#if details?.transaction}
 				<TransactionDetails
+					{copy}
 					transaction={details.transaction}
 					creatorProfile={details.creatorProfile}
 					editorProfile={details.editorProfile}
@@ -206,7 +265,7 @@
 	{:else}
 		<StatusMessage
 			variant={liveView.current.status === 'failed' ? 'error' : 'loading'}
-			text={liveView.current.status === 'failed' ? m['forms.load_failed']() : m['status.loading']()}
+			text={liveView.current.status === 'failed' ? copy.formsLoadFailed : copy.statusLoading}
 		/>
 	{/if}
 </PageLayout>

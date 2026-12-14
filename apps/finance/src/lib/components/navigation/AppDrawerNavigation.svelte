@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
-	import Icon from './AppIcon.svelte'
 	import AppNavigationLink from './AppNavigationLink.svelte'
 	import type { Snippet } from 'svelte'
 	import { Navigation } from 'delightful-ui'
@@ -14,23 +12,36 @@
 	import LoginIcon from 'tdesign-icons-svg/src/login.svg?component'
 
 	let {
+		copy,
 		pathname,
 		onNavigate,
 		children
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'categories'
+			| 'expenses'
+			| 'income'
+			| 'navigationLabel'
+			| 'navigationLogin'
+			| 'navigationOverview'
+			| 'tags'
+			| 'transfers'
+		>
+
 		pathname: string
 		onNavigate: () => void
 		children: Snippet
 	} = $props()
 </script>
 
-<Navigation label={m['navigation.label']()}>
+<Navigation label={copy.navigationLabel}>
 	<li>
 		<AppNavigationLink
 			href="/"
 			{pathname}
 			icon={OverviewIcon}
-			label={m['navigation.overview']()}
+			label={copy.navigationOverview}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -39,7 +50,7 @@
 			href={EXPENSES_PATH}
 			{pathname}
 			icon={ExpensesIcon}
-			label={m['nouns.expense']({ count: 2 })}
+			label={copy.expenses}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -48,7 +59,7 @@
 			href={INCOME_PATH}
 			{pathname}
 			icon={IncomeIcon}
-			label={m['nouns.income']({ count: 1 })}
+			label={copy.income}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -58,7 +69,7 @@
 			href="/transfers"
 			{pathname}
 			icon={TransfersIcon}
-			label={m['nouns.transfer']({ count: 2 })}
+			label={copy.transfers}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -68,7 +79,7 @@
 			href="/settings/categories"
 			{pathname}
 			icon={CategoriesIcon}
-			label={m['nouns.category']({ count: 2 })}
+			label={copy.categories}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -77,7 +88,7 @@
 			href="/settings/tags"
 			{pathname}
 			icon={TagsIcon}
-			label={m['nouns.tag']({ count: 2 })}
+			label={copy.tags}
 			onclick={onNavigate}
 		/>
 	</li>
@@ -87,7 +98,7 @@
 			href="/login"
 			{pathname}
 			icon={LoginIcon}
-			label={m['navigation.login']()}
+			label={copy.navigationLogin}
 			onclick={onNavigate}
 		/>
 	</li>

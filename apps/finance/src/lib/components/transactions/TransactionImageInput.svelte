@@ -7,10 +7,10 @@
 		transactionImageSelectionMachine,
 		transactionImageSelectionPresentation
 	} from '#lib/machines/transactions/attachments/transaction-image-selection.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import ImageEditor from '../image-editor/ImageEditor.svelte'
 
 	let {
+		copy,
 		id = 'transaction-attachments',
 		disabled = false,
 		invalid,
@@ -18,6 +18,18 @@
 		savedImages,
 		onfileschange
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'addImages'
+			| 'close'
+			| 'editImage'
+			| 'formsValidationError'
+			| 'imageDetails'
+			| 'imagesEditFailed'
+			| 'removeImage'
+			| 'selectImages'
+		>
+
 		id?: string
 		disabled?: boolean
 		invalid?: boolean | undefined
@@ -58,11 +70,11 @@
 </script>
 
 <InputImages
-	label={m['actions.add_subject']({ subject: m['nouns.image']({ count: 2 }) })}
-	uploadLabel={m['actions.select_subject']({ subject: m['nouns.image']({ count: 2 }) })}
-	infoLabel={m['labels.subject_details']({ subject: m['nouns.image']({ count: 1 }) })}
-	closeLabel={m['actions.close']()}
-	removeLabel={m['actions.remove_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+	label={copy.addImages}
+	uploadLabel={copy.selectImages}
+	infoLabel={copy.imageDetails}
+	closeLabel={copy.close}
+	removeLabel={copy.removeImage}
 	{id}
 	name="attachments"
 	accept="image/jpeg,image/png,image/webp"
@@ -81,21 +93,19 @@
 			onclick={() => {
 				closePreview()
 				send({ type: 'EDIT', file })
-			}}>{m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}</Button
+			}}>{copy.editImage}</Button
 		>
 	{/snippet}
 </InputImages>
 {#if selection.error}
 	<StatusMessage
 		variant="error"
-		text={selection.error === 'editingFailed'
-			? m['images.edit_failed']()
-			: m['forms.validation_error']()}
+		text={selection.error === 'editingFailed' ? copy.imagesEditFailed : copy.formsValidationError}
 	/>
 {/if}
 {#if selection.editor}
 	<Dialog
-		heading={m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+		heading={copy.editImage}
 		open
 		closedby="any"
 		onclose={() => send({ type: 'CLOSE' })}

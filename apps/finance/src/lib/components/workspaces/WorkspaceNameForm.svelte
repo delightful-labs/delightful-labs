@@ -2,11 +2,11 @@
 	import { Button, InputText, Select } from 'delightful-ui'
 	import { ACCOUNT_CURRENCY, type AccountCurrency } from '#lib/domain/account-currency.js'
 	import type { WorkspaceRenameView } from '#lib/contracts/workspace-rename-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import FormContent from '../forms/FormContent.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 
 	let {
+		copy,
 		name,
 		defaultCurrency,
 		view,
@@ -15,6 +15,11 @@
 		oninput,
 		onRetryReadiness
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'currenciesTanzanianShilling' | 'currenciesUsDollar' | 'currency' | 'save' | 'workspaceName'
+		>
+
 		name: string
 		defaultCurrency: AccountCurrency
 		view: WorkspaceRenameView
@@ -24,10 +29,10 @@
 		onRetryReadiness: () => void
 	} = $props()
 
-	const currencyOptions: readonly { code: AccountCurrency; label: () => string }[] = [
-		{ code: ACCOUNT_CURRENCY.USD, label: () => m['currencies.us_dollar']() },
-		{ code: ACCOUNT_CURRENCY.TZS, label: () => m['currencies.tanzanian_shilling']() }
-	]
+	const currencyOptions = $derived<readonly { code: AccountCurrency; label: string }[]>([
+		{ code: ACCOUNT_CURRENCY.USD, label: copy.currenciesUsDollar },
+		{ code: ACCOUNT_CURRENCY.TZS, label: copy.currenciesTanzanianShilling }
+	])
 </script>
 
 {#snippet formFeedback(section: 'readiness' | 'result')}
@@ -38,7 +43,7 @@
 <FormContent {view} {onsubmit} {onreset} {oninput}>
 	{#snippet fields(form)}
 		<InputText
-			label={m['labels.subject_name']({ subject: m['nouns.workspace']({ count: 1 }) })}
+			label={copy.workspaceName}
 			id="workspace-name"
 			name="name"
 			value={name}
@@ -46,7 +51,7 @@
 			disabled={!form.fieldsEditable || view.readiness.kind !== 'ready'}
 		/>
 		<Select
-			label={m['labels.currency']()}
+			label={copy.currency}
 			id="workspace-default-currency"
 			name="defaultCurrency"
 			value={defaultCurrency}
@@ -54,13 +59,13 @@
 			disabled={!form.fieldsEditable || view.readiness.kind !== 'ready'}
 		>
 			{#each currencyOptions as currency (currency.code)}
-				<option value={currency.code}>{currency.label()} ({currency.code})</option>
+				<option value={currency.code}>{currency.label} ({currency.code})</option>
 			{/each}
 		</Select>
 	{/snippet}
 	{#snippet controls(form)}
 		<Button type="submit" disabled={!form.canSubmit}>
-			{m['actions.save']()}
+			{copy.save}
 		</Button>
 	{/snippet}
 	{#snippet feedback()}

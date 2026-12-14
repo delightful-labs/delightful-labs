@@ -1,3 +1,4 @@
+import { controlLabels } from '../../testing/control-labels.js'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'svelte/server'
 import type { ComponentProps } from 'svelte'
@@ -14,7 +15,13 @@ function html(
 ) {
 	const onchange = vi.fn()
 	const result = render(WorkspaceSelector, {
-		props: { organizations, organizationId, onchange, ...(label === undefined ? {} : { label }) }
+		props: {
+			copy: controlLabels(),
+			organizations,
+			organizationId,
+			onchange,
+			...(label === undefined ? {} : { label })
+		}
 	})
 	return { body: result.body, onchange }
 }

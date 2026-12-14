@@ -42,8 +42,8 @@
     "clipper:test:extension": "pnpm --filter delightful-clipper test:extension",
     "clipper:test:e2e": "pnpm --filter delightful-clipper test:e2e",
     "monorepo:check-links": "node scripts/monorepo/check-links.mjs",
-    "monorepo:check-guidance": "node scripts/monorepo/check-guidance.mjs",
-    "monorepo:test-tooling": "node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs scripts/monorepo/check-generated-messages.test.mjs",
+    "monorepo:check-guidance": "node scripts/monorepo/check-guidance.mjs && node scripts/monorepo/check-localization.mjs",
+    "monorepo:test-tooling": "node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs scripts/monorepo/check-generated-messages.test.mjs scripts/monorepo/check-localization.test.mjs",
     "tags:check": "pnpm --filter delightful-tags check",
     "tags:test": "pnpm --filter delightful-tags test"
   }

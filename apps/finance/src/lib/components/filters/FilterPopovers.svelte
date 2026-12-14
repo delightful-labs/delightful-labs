@@ -4,13 +4,21 @@
 	import Icon from '../navigation/AppIcon.svelte'
 	import SearchIcon from 'tdesign-icons-svg/src/search.svg?component'
 	import FilterIcon from 'tdesign-icons-svg/src/filter.svg?component'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
+		copy,
 		search,
 		filters,
 		trailing
-	}: { search: Snippet; filters: Snippet; trailing?: Snippet | undefined } = $props()
+	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			'filterTransactions' | 'searchTransactions'
+		>
+		search: Snippet
+		filters: Snippet
+		trailing?: Snippet | undefined
+	} = $props()
 	const id = $props.id()
 
 	function dismissPopover(event: KeyboardEvent) {
@@ -25,22 +33,14 @@
 <div class="filter-actions">
 	<Button id={`${id}-search-trigger`} type="button" popovertarget={`${id}-search`}>
 		<Icon icon={SearchIcon} />
-		<ScreenReaderText
-			>{m['actions.search_subject']({
-				subject: m['nouns.transaction']({ count: 2 })
-			})}</ScreenReaderText
-		>
+		<ScreenReaderText>{copy.searchTransactions}</ScreenReaderText>
 	</Button>
 	<Popover id={`${id}-search`} onkeydown={dismissPopover}
 		><div class="fields">{@render search()}</div></Popover
 	>
 	<Button id={`${id}-filters-trigger`} type="button" popovertarget={`${id}-filters`}>
 		<Icon icon={FilterIcon} />
-		<ScreenReaderText
-			>{m['actions.filter_subject']({
-				subject: m['nouns.transaction']({ count: 2 })
-			})}</ScreenReaderText
-		>
+		<ScreenReaderText>{copy.filterTransactions}</ScreenReaderText>
 	</Button>
 	<Popover id={`${id}-filters`} onkeydown={dismissPopover}
 		><div class="fields">{@render filters()}</div></Popover

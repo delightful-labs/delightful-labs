@@ -9,9 +9,9 @@
 	import type QueryContent from '../shared/QueryContent.svelte'
 	import { onMount, type ComponentProps, type Snippet } from 'svelte'
 	import { isMobile } from '#lib/runtime/viewport.js'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
+		copy,
 		children,
 		accountCreation,
 		pathname,
@@ -33,6 +33,42 @@
 		onDoneAccountOrder,
 		onMoveAccount
 	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'account'
+			| 'accountRows'
+			| 'accounts'
+			| 'addAccount'
+			| 'allAccounts'
+			| 'appName'
+			| 'bankTitle'
+			| 'calculatedBalance'
+			| 'categories'
+			| 'closeNavigationLabel'
+			| 'currentWorkspace'
+			| 'editOrder'
+			| 'errorsLoadAccounts'
+			| 'errorsLoadWorkspaces'
+			| 'expenses'
+			| 'filterAccounts'
+			| 'income'
+			| 'manageAccounts'
+			| 'navigationLabel'
+			| 'navigationLogin'
+			| 'navigationOverview'
+			| 'navigationSettings'
+			| 'noAccountsYet'
+			| 'selectWorkspace'
+			| 'statusDone'
+			| 'statusLoadingAccounts'
+			| 'statusLoadingWorkspaces'
+			| 'tags'
+			| 'toggleNavigationLabel'
+			| 'transfers'
+			| 'workspaceEmpty'
+			| 'workspaces'
+		>
+
 		children: Snippet<[Snippet]>
 		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		pathname: string
@@ -84,12 +120,13 @@
 
 <div class="app-shell">
 	<div class="navigation-control">
-		<AppTopMenu {drawerId} {toggleId} {drawerOpen} onToggle={toggleDrawer} />
+		<AppTopMenu {copy} {drawerId} {toggleId} {drawerOpen} onToggle={toggleDrawer} />
 	</div>
 	<div class="workspace" data-drawer-open={drawerOpen}>
-		<AppDrawer {drawerId} bind:drawerOpen {footer}>
-			<AppDrawerNavigation {pathname} onNavigate={dismissMobileDrawer}>
+		<AppDrawer {copy} {drawerId} bind:drawerOpen {footer}>
+			<AppDrawerNavigation {copy} {pathname} onNavigate={dismissMobileDrawer}>
 				<AppDrawerAccounts
+					{copy}
 					{pathname}
 					onNavigate={dismissMobileDrawer}
 					{accountCreation}
@@ -107,6 +144,7 @@
 					{onMoveAccount}
 				/>
 				<AppDrawerSettings
+					{copy}
 					{pathname}
 					onNavigate={dismissMobileDrawer}
 					{organizations}
@@ -123,7 +161,7 @@
 			<button
 				class="drawer-dismiss"
 				type="button"
-				aria-label={m['actions.close_subject']({ subject: m['navigation.label']() })}
+				aria-label={copy.closeNavigationLabel}
 				onclick={() => {
 					drawerOpen = false
 					document.getElementById(toggleId)?.focus()

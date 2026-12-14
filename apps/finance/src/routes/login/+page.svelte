@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { Button, InputText, StatusMessage, Dialog } from 'delightful-ui'
 	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
+	import { getFinanceWorker, requireFinanceControls } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
 	import LoginForm from '#lib/components/identity/LoginForm.svelte'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
+	const copy = $derived(requireFinanceControls(state.current))
 	const navigation = getPageNavigation()
 	const labels = $derived(state.current.auth?.labels)
 	const auth = $derived(state.current.auth)
@@ -67,15 +68,8 @@
 			<Button type="button" onclick={client.retryAuth}>{labels.retry}</Button>
 		{/if}
 		<LoginForm
-			canSubmit={state.current.identityRestore.canSubmit}
-			restoring={state.current.identityRestore.busy}
-			navigationOnly={state.current.identityRestore.navigationOnly}
-			restoreError={state.current.identityRestore.feedback === 'invalidPhrase'}
-			sessionError={state.current.status === 'failed' ||
-				state.current.identityRestore.feedback === 'sessionFailed'}
-			navigationError={state.current.identityRestore.navigationError}
-			canRetryNavigation={state.current.identityRestore.canRetryNavigation}
-			draftRevision={state.current.identityRestore.draftRevision}
+			{copy}
+			view={state.current.identityRestore}
 			onRetryNavigation={client.retryRecoveryNavigation}
 			onsubmit={restore}
 		/>

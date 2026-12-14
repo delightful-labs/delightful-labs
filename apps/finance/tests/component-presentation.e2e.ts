@@ -228,7 +228,19 @@ test(
 			document.body.append(target)
 			mount(WorkspaceScopeNotice, {
 				target,
-				props: { active: true, loading: true, onRetry: () => {} }
+				props: {
+					view: {
+						active: true,
+						loading: true,
+						failed: false,
+						message: 'Loading Workspaces…',
+						role: 'status',
+						showActions: false,
+						retryLabel: 'Retry',
+						selectLabel: 'Select Workspace'
+					},
+					onRetry: () => {}
+				}
 			})
 		})
 		const notice = page.locator('#workspace-loading-feedback')
@@ -343,6 +355,12 @@ test.describe('active application locale', () => {
 			mount(TransactionListItem, {
 				target: list,
 				props: {
+					labels: {
+						details: 'Transaction details',
+						category: 'User-owned category',
+						accessibleName:
+							'Transaction details: User-owned category, User-owned description, $1,234.56'
+					},
 					transaction: {
 						id: 'transaction',
 						organizationId: 'workspace',
@@ -356,8 +374,6 @@ test.describe('active application locale', () => {
 						description: 'User-owned description'
 					},
 					href: '/transactions/transaction',
-					categoryName: 'User-owned category',
-					accountName: 'User-owned account',
 					tagNames: ['Travel', 'Client', 'Project']
 				}
 			})

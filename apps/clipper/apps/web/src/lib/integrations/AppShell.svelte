@@ -2,16 +2,17 @@
 	import type { WorkflowMessage } from '../contracts/feedback.js'
 	import type { Snippet } from 'svelte'
 	import { SkipControl } from 'delightful-ui'
-	import { t } from '../localization/index.js'
 	import { setAccountSettings } from '../runtime/account-settings.js'
 	import { useWorkerLibrary } from '../runtime/worker/context.js'
 	let {
+		labels,
 		account,
 		children,
 		connectionMessage,
 		accountMessage,
 		runtimeFeedback
 	}: {
+		labels: import('../../routes/$types.js').LayoutData['shell']
 		account: Snippet
 		children: Snippet
 		connectionMessage: WorkflowMessage | undefined
@@ -19,6 +20,9 @@
 		runtimeFeedback: Snippet
 	} = $props()
 	setAccountSettings({
+		get labels() {
+			return labels
+		},
 		get controls() {
 			return account
 		},
@@ -39,7 +43,7 @@
 	})
 </script>
 
-<SkipControl href="#main-content">{t('navigation.skip_to_main_content')}</SkipControl>
+<SkipControl href="#main-content">{labels.skip}</SkipControl>
 
 <div class="app-shell">
 	<main id="main-content" class="content">

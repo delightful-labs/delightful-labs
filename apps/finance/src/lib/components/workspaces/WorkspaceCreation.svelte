@@ -1,4 +1,18 @@
 <script lang="ts">
+	let {
+		copy
+	}: {
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'cancel'
+			| 'close'
+			| 'createAnotherWorkspace'
+			| 'createWorkspace'
+			| 'openWorkspace'
+			| 'retry'
+			| 'workspaceName'
+		>
+	} = $props()
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import WorkspaceCreationForm from './WorkspaceCreationForm.svelte'
@@ -9,6 +23,7 @@
 
 {#if state.current.workspaceCreation}
 	<WorkspaceCreationForm
+		{copy}
 		{scope}
 		view={state.current.workspaceCreation}
 		onSubmit={(name) => client.workspaceCreationCommand({ type: 'SUBMIT', name }, state.current)}

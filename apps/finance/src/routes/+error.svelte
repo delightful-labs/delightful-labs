@@ -4,27 +4,23 @@
 	import { resolve } from '$app/paths'
 	import { Text } from 'delightful-ui'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
-	import { m } from '#lib/paraglide/messages.js'
 
-	const title = $derived(
-		page.status === 404 ? m['errors.not_found_title']() : m['errors.unexpected_title']()
+	const info = $derived(
+		page.status === 404
+			? page.data.bootstrap.errors.notFound
+			: page.data.bootstrap.errors.unexpected
 	)
+	const title = $derived(info.title)
 </script>
 
 <svelte:head>
-	<title>{page.status} · {title} · {m['app.name']()}</title>
+	<title>{page.status} · {title} · {page.data.bootstrap.appName}</title>
 </svelte:head>
 
 <div>
 	<PageHeader title={`${page.status} · ${title}`} />
 	<Text>
-		{page.status === 404
-			? m['errors.not_found_description']()
-			: m['errors.unexpected_description']()}
+		{info.description}
 	</Text>
-	<Text
-		><AppLink href={resolve('/')}
-			>{m['actions.back_to_subject']({ subject: m['navigation.overview']() })}</AppLink
-		></Text
-	>
+	<Text><AppLink href={resolve('/')}>{page.data.bootstrap.back}</AppLink></Text>
 </div>

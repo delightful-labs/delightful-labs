@@ -1,3 +1,4 @@
+import { articleStatuses } from '../../capture/organization.js'
 import type { LibraryControlLabels } from '../../contracts/library.js'
 import type { ComponentProps } from 'svelte'
 import type { TagManager } from 'delightful-ui'
@@ -37,6 +38,7 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
+import { readingProgressText } from '../reader/experience.js'
 import { action, noun, t, namedAction } from '../../localization/index.js'
 import { bookHref } from '../../epub/routes.js'
 import { normalizedSource } from '../../capture/source.js'
@@ -135,6 +137,19 @@ function isValidSourceUrl(url: string) {
 		return false
 	}
 }
+function articleControlLabels(row: LibraryArticle) {
+	return {
+		progress: readingProgressText(row.readingProgress),
+		manage: row.contentKind === 'epub' ? action('manage', 'book') : t('library.article_actions'),
+		retry: t('actions.retry'),
+		status: t('library.status_label'),
+		statuses: articleStatuses.map((value) => ({ value, label: t(`library.views.${value}`) })),
+		favorite: t(row.favorite ? 'library.unfavorite' : 'library.favorite'),
+		trash: row.trashed ? action('restore', 'article') : action('move_to', 'trash'),
+		tags: noun('tag', 2)
+	}
+}
+export type ArticleControlLabels = ReturnType<typeof articleControlLabels>
 type Meta = {
 	libraryLabels?: LibraryControlLabels
 	tagLabels?: ComponentProps<typeof TagManager>['labels']
@@ -1985,6 +2000,7 @@ export function selectLibraryView(
 			snapshot.matches({ running: { globalTagAvailability: 'ready' } }) &&
 			!snapshot.matches({ running: { organization: 'writing' } }),
 		labels: required(libraryMachine.config.meta?.libraryLabels),
+		articleLabels: Object.fromEntries(rows.map((row) => [row.id, articleControlLabels(row)])),
 		tagLabels: required(libraryMachine.config.meta?.tagLabels),
 		managedTags: visible
 			? c.managedTags.map(({ id, name, archivedAt }) => ({

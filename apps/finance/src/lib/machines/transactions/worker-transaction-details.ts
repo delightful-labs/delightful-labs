@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import { SYSTEM_ACCOUNT_ID } from 'jazz-tools'
 import { createCallbackLogic, setup, types, type SnapshotFrom } from 'xstate'
 import type { Db as JazzDb } from 'jazz-tools'
@@ -10,11 +11,15 @@ import {
 import type { TransactionEntryObservation } from '../../contracts/transaction-entry-contract.js'
 import { attachmentFile } from '../../domain/transaction-attachments.js'
 import type { z } from 'zod'
+type TransactionImage = Pick<
+	WorkerTransactionDetailsView['images'][number],
+	'id' | 'fileId' | 'file'
+>
 type Input = { observation: TransactionEntryObservation }
 type Context = Input & {
 	token: object
 	transaction: WorkerTransactionDetailsView['transaction'] | undefined
-	images: WorkerTransactionDetailsView['images']
+	images: TransactionImage[]
 	creator: z.output<typeof workerProfile> | null
 	editor: z.output<typeof workerProfile> | null
 	failed: boolean
@@ -166,7 +171,7 @@ export function createWorkerTransactionDetails(db: Pick<JazzDb, 'subscribe'>) {
 				DETAIL: types<{
 					token: object
 					transaction: WorkerTransactionDetailsView['transaction']
-					images: WorkerTransactionDetailsView['images']
+					images: TransactionImage[]
 				}>(),
 				CREATOR: types<{ token: object; profile: Context['creator'] }>(),
 				EDITOR: types<{ token: object; profile: Context['editor'] }>(),
@@ -267,7 +272,11 @@ export function selectWorkerTransactionDetails(
 				? ({
 						transactionId: row.id,
 						transaction: c.transaction ?? null,
-						images: c.images,
+						images: c.images.map((image) => ({
+							...image,
+							previewLabel: m['images.preview_name']({ name: image.file.name }),
+							removeLabel: m['actions.remove_name']({ name: image.file.name })
+						})),
 						creatorProfile: c.creator,
 						editorProfile: c.editor,
 						loading: c.transaction === undefined,

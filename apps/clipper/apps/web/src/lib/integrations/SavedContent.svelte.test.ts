@@ -1,3 +1,4 @@
+import { selectReaderExperience } from '../machines/reader/experience.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte'
 import SavedContentHost from './fixtures/SavedContentHost.svelte'
@@ -27,6 +28,7 @@ function fixture() {
 		release = vi.fn(),
 		retry = vi.fn()
 	let input: ComponentProps<typeof SavedContent> = {
+		labels: selectReaderExperience(undefined).labels,
 		asset: {
 			kind: 'available',
 			mediaType: 'text/html',

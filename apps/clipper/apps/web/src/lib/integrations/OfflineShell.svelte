@@ -9,7 +9,6 @@
 		selectShellView
 	} from '../machines/offline/registration.js'
 	import { observeShell } from '../offline/browser.js'
-	import { t } from '../localization/index.js'
 	let { onAdmission }: { onAdmission: () => void } = $props()
 	let snapshot = $state<SnapshotFrom<ReturnType<typeof createShellRegistrationMachine>>>()
 	let retry = () => {}
@@ -46,6 +45,5 @@
 
 {#if !dev}
 	{#if view.message}<StatusMessage {...view.message} />{/if}
-	{#if view.canRetry}<Button type="button" onclick={() => retry()}>{t('actions.retry')}</Button
-		>{/if}
+	{#if view.canRetry}<Button type="button" onclick={() => retry()}>{view.retryLabel}</Button>{/if}
 {/if}

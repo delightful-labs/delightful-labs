@@ -1,19 +1,17 @@
 <script lang="ts">
+	import type { ArticleControlLabels } from '../../machines/capture/library.js'
 	import { Button, Select } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
-	import {
-		articleStatuses,
-		isArticleStatus,
-		type OrganizationRequest
-	} from '../../capture/organization.js'
-	import { action, noun, t } from '../../localization/index.js'
+	import { isArticleStatus, type OrganizationRequest } from '../../capture/organization.js'
 	let {
+		labels,
 		row,
 		enabled,
 		onorganize,
 		ontrash,
 		ontags
 	}: {
+		labels: ArticleControlLabels
 		row: LibraryArticle
 		enabled: boolean
 		onorganize: (request: OrganizationRequest) => void
@@ -24,7 +22,7 @@
 
 <div class="organization-controls">
 	<Select
-		label={t('library.status_label')}
+		label={labels.status}
 		value={row.status ?? 'inbox'}
 		disabled={!enabled}
 		onchange={(event) => {
@@ -32,8 +30,8 @@
 			if (isArticleStatus(value)) onorganize({ id: row.id, field: 'status', value })
 		}}
 	>
-		{#each articleStatuses as status}
-			<option value={status}>{t(`library.views.${status}`)}</option>
+		{#each labels.statuses as status}
+			<option value={status.value}>{status.label}</option>
 		{/each}
 	</Select>
 	<Button
@@ -42,17 +40,16 @@
 		aria-pressed={row.favorite === true}
 		disabled={!enabled}
 		onclick={() => onorganize({ id: row.id, field: 'favorite', value: !row.favorite })}
-		>{t(row.favorite ? 'library.unfavorite' : 'library.favorite')}</Button
+		>{labels.favorite}</Button
 	>
 	<Button
 		type="button"
 		appearance="flat"
 		disabled={!enabled}
-		onclick={(event) => ontrash(event.currentTarget)}
-		>{row.trashed ? action('restore', 'article') : action('move_to', 'trash')}</Button
+		onclick={(event) => ontrash(event.currentTarget)}>{labels.trash}</Button
 	>
 	<Button appearance="flat" disabled={!enabled} onclick={(event) => ontags(event.currentTarget)}
-		>{noun('tag', 2)}</Button
+		>{labels.tags}</Button
 	>
 </div>
 

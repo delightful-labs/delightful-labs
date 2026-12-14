@@ -3,7 +3,6 @@
 	import { Button, Dialog, StatusMessage, Textarea } from 'delightful-ui'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import type { selectSharingPreview } from './sharing-preview.js'
-	import { noun, t } from '../localization/index.js'
 	let {
 		client,
 		documentId,
@@ -19,6 +18,7 @@
 	} = $props()
 	// The parent keys this native dialog by client and request. Capture its original
 	// binding eagerly: queued close events must never read a newer render's scope.
+	const labels = $derived(view.labels)
 	const binding = untrack(() => ({
 		client,
 		documentId,
@@ -73,7 +73,7 @@
 
 <Dialog
 	{id}
-	heading={t('publication.preview_heading')}
+	heading={labels.heading}
 	open={view.open}
 	closedby="any"
 	onclose={(event) => {
@@ -85,9 +85,9 @@
 		{#if view.message}<StatusMessage {...view.message} />{/if}
 		{#if view.value}
 			<dl>
-				<dt>{t('publication.account')}</dt>
+				<dt>{labels.account}</dt>
 				<dd><code>{view.value.publishingDid}</code></dd>
-				{#if 'record' in view.value}<dt>{t('capture.url_label')}</dt>
+				{#if 'record' in view.value}<dt>{labels.url}</dt>
 					<dd>
 						<a href={view.value.record.target.source} target="_blank" rel="noreferrer"
 							>{view.value.record.target.source}</a
@@ -96,31 +96,30 @@
 			</dl>
 			{#if 'record' in view.value && view.value.record.motivation === 'commenting'}<Textarea
 					readonly
-					label={noun('note')}
+					label={labels.note}
 					defaultValue={view.value.record.body.value}
 				/>{:else if view.noteText !== undefined}<Textarea
 					readonly
-					label={noun('note')}
+					label={labels.note}
 					defaultValue={view.noteText}
 				/>{/if}
 		{/if}
 		{#if view.publication}<output><code>{view.publication.uri}</code></output>{/if}
 		<div class="preview-actions">
 			{#if view.canUnpublish}<Button disabled={!enabled} onclick={unpublish}
-					>{t('publication.unpublish')}</Button
+					>{labels.unpublish}</Button
 				>{/if}
-			{#if view.canPublish}<Button disabled={!enabled} onclick={publish}
-					>{t('publication.publish')}</Button
+			{#if view.canPublish}<Button disabled={!enabled} onclick={publish}>{labels.publish}</Button
 				>{/if}
 			{#if view.authorize && view.value}<Button
 					disabled={!enabled}
 					onclick={() =>
 						view.value && binding.client.authorizePublication(view.value.publishingDid)}
-					>{t('account.atproto.sign_in')}</Button
+					>{labels.signIn}</Button
 				>{/if}
-			<Button onclick={close}>{t('actions.close')}</Button>
+			<Button onclick={close}>{labels.close}</Button>
 			{#if view.retry && binding.source}<Button disabled={!enabled} onclick={retry}
-					>{t('actions.retry')}</Button
+					>{labels.retry}</Button
 				>{/if}
 		</div>
 	</div>

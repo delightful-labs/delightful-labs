@@ -7,3 +7,10 @@ export type FinanceWorkerClient = ReturnType<typeof createFinanceWorkerClient>
 export const [getFinanceWorker, setFinanceWorker] = createContext<{
 	readonly client: FinanceWorkerClient
 }>()
+
+export function requireFinanceControls(
+	view: import('../../contracts/worker-application.js').FinanceWorkerView
+) {
+	if (!view.controlLabels) throw new Error('Finance control text is not ready')
+	return view.controlLabels
+}

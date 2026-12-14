@@ -7,15 +7,16 @@
 	import ChevronRight from 'tdesign-icons-svg/src/chevron-right.svg?component'
 	import PaginationLink from '../navigation/PaginationLink.svelte'
 	import SplitRow from '../shared/SplitRow.svelte'
-	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { formatSignedMoney } from '#lib/domain/money.js'
+	import { getLocale } from '#lib/paraglide/runtime.js'
 	import type { TransactionDay, TransactionListRow } from '#lib/domain/transaction-groups.js'
-	import { m } from '#lib/paraglide/messages.js'
 	import TransactionListItem from './TransactionListItem.svelte'
 
 	let {
+		pages,
+		rowLabels,
+		copy,
 		groups,
-		categoryNames,
 		tagNamesByTransaction,
 		noAccountsSelected,
 		page,
@@ -26,8 +27,19 @@
 		item,
 		showTotals = true
 	}: {
-		groups: readonly TransactionDay<Row>[]
-		categoryNames: ReadonlyMap<string, string>
+		copy: Pick<
+			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
+			| 'morePages'
+			| 'nextPage'
+			| 'previousPage'
+			| 'transactionsEmptyTitle'
+			| 'transactionsNoAccountsSelected'
+			| 'transactionsPaginationLabel'
+		>
+
+		pages: readonly { number: number; label: string }[]
+		rowLabels: import('#lib/contracts/worker-application.js').WorkerLedgerView['rowLabels']
+		groups: readonly (TransactionDay<Row> & { totalLabels: ReadonlyMap<string, string> })[]
 		tagNamesByTransaction: ReadonlyMap<string, readonly string[]>
 		noAccountsSelected: boolean
 		page: number
@@ -51,14 +63,6 @@
 		event.preventDefault()
 		onPage(number)
 	}
-	const pageNumbers = $derived.by(() => {
-		// Five slots, including ellipses. Near either boundary, use the spare
-		// slots for page numbers so navigation never shrinks as the page changes.
-		if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1)
-		const start = page <= 3 ? 2 : page >= pageCount - 2 ? pageCount - 2 : page
-		const end = page <= 3 ? 3 : page >= pageCount - 2 ? pageCount - 1 : page
-		return [1, ...Array.from({ length: end - start + 1 }, (_, index) => start + index), pageCount]
-	})
 	const listId = $props.id()
 	const dateFormatter = $derived(
 		new Intl.DateTimeFormat(getLocale(), {
@@ -72,9 +76,9 @@
 </script>
 
 {#if noAccountsSelected}
-	<Text size="sm">{m['transactions.no_accounts_selected']()}</Text>
+	<Text size="sm">{copy.transactionsNoAccountsSelected}</Text>
 {:else if groups.length === 0}
-	<Text size="sm">{m['transactions.empty.title']()}</Text>
+	<Text size="sm">{copy.transactionsEmptyTitle}</Text>
 {:else}
 	<div class="transaction-list">
 		{#each groups as group (group.bookedOn)}
@@ -93,13 +97,7 @@
 							{#snippet trailing()}
 								<div class="totals">
 									{#each showTotals ? [...group.totals] : [] as [currency, amount] (currency)}
-										<Text
-											size="sm"
-											as="span"
-											aria-label={m['transactions.daily_total_amount']({
-												amount: formatSignedMoney(amount, currency, getLocale())
-											})}
-										>
+										<Text size="sm" as="span" aria-label={group.totalLabels.get(currency)}>
 											{formatSignedMoney(amount, currency, getLocale())}
 										</Text>
 									{/each}
@@ -109,13 +107,14 @@
 					{/snippet}
 					<ul class="entries">
 						{#each group.transactions as transaction (transaction.id)}
+							{@const labels = rowLabels[transaction.id]}
 							{#if item}
 								{@render item(transaction)}
-							{:else}
+							{:else if labels}
 								<TransactionListItem
+									{labels}
 									href={transactionHref(transaction.id)}
 									{transaction}
-									categoryName={categoryNames.get(transaction.categoryId)}
 									tagNames={tagNamesByTransaction.get(transaction.id) ?? []}
 								/>
 							{/if}
@@ -125,29 +124,27 @@
 			</section>
 		{/each}
 		{#if pageCount > 1}
-			<Pagination label={m['transactions.pagination.label']()}>
+			<Pagination label={copy.transactionsPaginationLabel}>
 				<PaginationLink
-					label={m['labels.previous_subject']({ subject: m['nouns.page']({ count: 1 }) })}
+					label={copy.previousPage}
 					href={pageHref(page - 1)}
 					onclick={(event) => selectPage(event, page - 1)}
 					disabled={page === 1}>‹</PaginationLink
 				>
-				{#each pageNumbers as number, index (number)}
-					{#if index > 0 && number - (pageNumbers[index - 1] ?? number) > 1}
-						<PaginationLink
-							label={m['labels.more_subjects']({ subjects: m['nouns.page']({ count: 2 }) })}
-							ellipsis>…</PaginationLink
-						>
+				{#each pages as pageItem, index (pageItem.number)}
+					{@const number = pageItem.number}
+					{#if index > 0 && number - (pages[index - 1]?.number ?? number) > 1}
+						<PaginationLink label={copy.morePages} ellipsis>…</PaginationLink>
 					{/if}
 					<PaginationLink
-						label={m['labels.page_number']({ number: number })}
+						label={pageItem.label}
 						href={pageHref(number)}
 						onclick={(event) => selectPage(event, number)}
 						current={page === number}>{number}</PaginationLink
 					>
 				{/each}
 				<PaginationLink
-					label={m['labels.next_subject']({ subject: m['nouns.page']({ count: 1 }) })}
+					label={copy.nextPage}
 					href={pageHref(page + 1)}
 					onclick={(event) => selectPage(event, page + 1)}
 					disabled={page === pageCount}>›</PaginationLink

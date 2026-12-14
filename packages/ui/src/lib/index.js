@@ -107,3 +107,5 @@ export const INPUT_TYPES = Object.freeze({
 /** @typedef {import('./Components/internal/swipe-actions.js').SwipeSide} SwipeSide */
 
 export { default as TagManager } from './Components/TagManager.svelte'
+
+export { createTagInputFeedbackMachine } from './Components/Inputs/tag-input-feedback.js'

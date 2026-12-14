@@ -1,3 +1,4 @@
+import { selectWorkspaceIntegrityPresentation as selectWorkspaceIntegrityView } from '../workspaces/workspace-integrity-owner.js'
 import { sameTransferMutationScope } from '../../contracts/transfer-scope-drain.js'
 import { createWorkerSamples } from '../samples/worker-samples.js'
 import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
@@ -9,7 +10,6 @@ import { createWorkspaceIntegrityOwner } from '../workspaces/workspace-integrity
 import {
 	sameIntegrityBinding,
 	sameIntegrityRequest,
-	selectWorkspaceIntegrityView,
 	type IntegrityBinding,
 	type IntegrityRequest,
 	type IntegrityReport
@@ -508,7 +508,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 				id: 'sampleIncome',
 				src: 'sampleIncome',
 				onSnapshot: ({ event }) => ({
-					context: { sampleIncome: selectSampleTransactionsView(event.snapshot) }
+					context: { sampleIncome: selectSampleTransactionsView(event.snapshot, 'income') }
 				}),
 				onDone: ({ value, event }, enq) => {
 					if (!matchesState('closing', value) || event.output.outcome === 'unresolved')
@@ -521,7 +521,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 				id: 'sampleExpense',
 				src: 'sampleExpense',
 				onSnapshot: ({ event }) => ({
-					context: { sampleExpense: selectSampleTransactionsView(event.snapshot) }
+					context: { sampleExpense: selectSampleTransactionsView(event.snapshot, 'expense') }
 				}),
 				onDone: ({ value, event }, enq) => {
 					if (!matchesState('closing', value) || event.output.outcome === 'unresolved')

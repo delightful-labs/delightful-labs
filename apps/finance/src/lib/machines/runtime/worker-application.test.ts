@@ -2796,7 +2796,9 @@ describe('Finance worker ownership and selected accounts', () => {
 				expect(f.view().archiveFeedback).toEqual({
 					outcome: 'failed',
 					settlement: 'rejected',
-					name: 'Wallet'
+					name: 'Wallet',
+					text: 'Could not archive Account.',
+					variant: 'error'
 				})
 			)
 			expect(f.archiveWrite).toHaveBeenCalledOnce()

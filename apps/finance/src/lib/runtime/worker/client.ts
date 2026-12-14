@@ -83,12 +83,17 @@ function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandS
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
 function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 	return {
+		// Withdraw scope-derived names while retaining ordinary static control text.
+		controlLabels: view?.controlLabels
+			? { ...view.controlLabels, accountRows: {}, leaveWorkspace: '' }
+			: undefined,
 		type: 'VIEW',
 		sharing: null,
 		canOpenSharing: false,
 		sharingCollaborators: [],
 		canLeaveWorkspace: false,
 		canReviewInvitation: false,
+		startupMessages: [],
 		invitationPage: null,
 		invitationEntryMessage: null,
 		sessionRevision: view?.sessionRevision ?? 0,
@@ -104,6 +109,8 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		workspaceNavigation: null,
 		recoveryAvailable: false,
 		identityRestore: {
+			message: null,
+			submitLabel: '',
 			canSubmit: false,
 			busy: false,
 			feedback: 'none',
@@ -146,7 +153,8 @@ export function createFinanceWorkerClient(
 	configuration: FinanceWorkerConfiguration,
 	navigate: WorkspaceNavigate,
 	createWorker: () => Worker = () =>
-		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' })
+		new Worker(new URL('./application.worker.ts', import.meta.url), { type: 'module' }),
+	hostText?: { failed: string; retry: string; sessionFailed: string; login: string }
 ) {
 	const open = financeWorkerOpen.parse({
 		type: 'OPEN',
@@ -172,6 +180,17 @@ export function createFinanceWorkerClient(
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'failed',
+			startupMessages: hostText
+				? [
+						{
+							scope: 'session',
+							text: hostText.failed,
+							error: true,
+							retry: canRetrySession,
+							retryLabel: hostText.retry
+						}
+					]
+				: [],
 			identityId: view.identityId,
 			identityRestore: {
 				...view.identityRestore,
@@ -180,7 +199,9 @@ export function createFinanceWorkerClient(
 				navigationOnly: false,
 				navigationError: false,
 				busy: false,
-				feedback: 'sessionFailed'
+				feedback: 'sessionFailed',
+				message: hostText?.sessionFailed ?? view.identityRestore.message,
+				submitLabel: hostText?.login ?? view.identityRestore.submitLabel
 			},
 			canRetrySession
 		}))
