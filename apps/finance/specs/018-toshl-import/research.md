@@ -321,11 +321,13 @@ now supports one capture run through documented GET endpoints with hidden
 personal-token entry, raw JSON and streamed full receipt downloads outside the
 repository. The [media module](../../../../tools/finance-migration/media.py)
 retains explicit attachment/entry IDs and hashes, and detects JPEG/PNG/PDF bytes.
-Downloads use the documented `img.toshl.com` host without forwarding the API token;
-other hosts/redirects stop capture pending qualification. The implementation has
+Downloads use media addresses returned by the authenticated API without forwarding
+the API token; they require HTTPS and do not follow redirects. The original
+documentation-only hostname restriction was removed after a reported live failure.
+The implementation has
 not been exercised against the user's account. Finance is unchanged. No new
 dependencies, resumability or application framework were introduced. Syntax checks
-and all 26 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
+and all 28 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
 passed. Those checks exposed and fixed pagination-filter loss and missing metadata
 length verification. Real API coverage and media access still need qualification;
 the tests use synthetic responses and no Toshl account.

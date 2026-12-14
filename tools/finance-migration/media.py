@@ -29,8 +29,9 @@ def identity(record: object) -> str:
 
 def download(path: str, filename: str, directory: Path, key: str, remaining: int) -> dict[str, object]:
     parsed = urlsplit(path)
-    if parsed.scheme != "https" or parsed.netloc != "img.toshl.com" or parsed.fragment:
-        raise ValueError("Unqualified media host; capture remains incomplete.")
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username is not None
+            or parsed.password is not None or parsed.port not in (None, 443) or parsed.fragment):
+        raise ValueError("Expected an HTTPS media address without URL credentials, a custom port or a fragment.")
     url = urlunsplit((parsed.scheme, parsed.netloc,
                      parsed.path.rstrip("/") + "/" + quote(filename, safe=""), parsed.query, ""))
     target = urlsplit(url)
@@ -38,7 +39,7 @@ def download(path: str, filename: str, directory: Path, key: str, remaining: int
     limit = min(MAX_FILE_BYTES, remaining)
     if limit <= 0:
         raise ValueError("The capture exceeded the 2 GiB media budget.")
-    connection = http.client.HTTPSConnection("img.toshl.com", timeout=60)
+    connection = http.client.HTTPSConnection(parsed.hostname, timeout=60)
     temporary = directory / (key + ".part")
     try:
         # This host serves media; never forward the API Authorization header.

@@ -143,15 +143,16 @@ builds, imported records, provenance, receipts and source retrieval functional.
   pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  Syntax and all 26 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+  Syntax and all 28 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
   pass. No real API capture has run.
   It now includes API media downloading in a separate
   [media module](../../../../tools/finance-migration/media.py). Downloads are
   streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
   signatures, 32 MiB per-file and 2 GiB total capture bounds are explicit.
   Deleted tombstones remain source history; unavailable live media keep the
-  capture incomplete. The documented media host is used without the API token;
-  actual host/auth behavior still requires qualification.
+  capture incomplete. Media addresses returned by the API are fetched over HTTPS
+  without the API token, without requiring the documentation's example hostname.
+  Live download/auth behavior still requires qualification.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
   scope, source access and backup-size prerequisites with the user.
 - [ ] E4: Finalize bundle schema and Finance additive provenance/source/financial
@@ -200,3 +201,11 @@ Two additional certificate-error checks bring the suite to 26. API trust failure
 now produce Python-installation guidance, with no retry or verification bypass;
 media trust failures retain an incomplete manifest and remove partial files.
 These are mocked failures, not proof of the certificate setup on another computer.
+
+The user's live metadata capture reached 425 entries, then stopped at the old
+single-host media guard. The downloader now uses HTTPS addresses returned by the
+authenticated API, without forwarding the token. Two additional checks bring the
+suite to 28: a CDN host with an explicit standard port and query string succeeds
+offline, while insecure/credential-bearing/custom-port/fragment URLs fail before
+media connection. Redirects remain unsupported. The actual failed media hostname
+and a successful live receipt download have not yet been observed here.

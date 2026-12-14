@@ -442,6 +442,31 @@ def test_media_certificate_failure_keeps_manifest_incomplete_and_removes_partial
         assert not list((output / "media").iterdir())
 
 
+def test_api_supplied_https_cdn_host_preserves_query_without_receiving_token():
+    supplied = routes(images=[image(path="https://receipts-cdn.example:443/originals/?signature=synthetic")])
+    supplied[("receipts-cdn.example", "/originals/wrong.jpg", "0")] = response(PNG)
+    with network(supplied) as (output, calls, log):
+        run(output)
+        row = manifest(output)["media"][0]
+        assert (output / row["file"]).read_bytes() == PNG
+        downloads = [call for call in calls if call[0] == "receipts-cdn.example"]
+        assert len(downloads) == 1
+        assert parse_qs(urlsplit(downloads[0][2]).query) == {"signature": ["synthetic"]}
+        assert "Authorization" not in downloads[0][3]
+        assert TOKEN not in log.getvalue()
+
+
+def test_unsafe_media_addresses_fail_before_any_media_connection():
+    for path in ("http://receipts-cdn.example/originals/", "https://user:password@receipts-cdn.example/originals/",
+                 "https://receipts-cdn.example:8443/originals/", "https://receipts-cdn.example/originals/#fragment",
+                 "https:///originals/"):
+        supplied = routes(images=[image(path=path)])
+        with network(supplied) as (output, calls, log):
+            reject(lambda: run(output), "HTTPS media address")
+            assert all(host == "api.toshl.com" for host, _, _, _ in calls)
+            assert manifest(output)["status"] == "incomplete"
+
+
 def load_tests(loader, standard_tests, pattern):
     functions = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     return unittest.TestSuite(unittest.FunctionTestCase(function) for function in functions)

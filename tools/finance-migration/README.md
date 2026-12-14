@@ -11,7 +11,7 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 26 offline behavior tests pass. They use synthetic HTTP responses and private
+All 28 offline behavior tests pass. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
 throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
@@ -19,6 +19,8 @@ and order, budget history, deleted/unavailable media, truncation, size limits,
 account selection, scoped requests and exclusion of unrelated receipt downloads.
 Certificate failures also verify actionable setup guidance and incomplete capture
 handling, without retrying or disabling verification.
+CDN-origin checks verify that API-provided HTTPS hosts and query strings work
+without receiving the API token, while unsafe URL forms fail before connecting.
 No real token, receipt, network connection or Finance write is used by the tests.
 A real Toshl capture and actual media-host behavior remain unverified.
 
@@ -84,9 +86,11 @@ owner-only directory/file permissions. It contains:
   No thumbnail is requested and no image or PDF is re-encoded.
 
 Metadata uses authenticated HTTPS GET requests to `api.toshl.com`. Media uses
-unauthenticated HTTPS GET requests to the documented `img.toshl.com` host; the
-API token is never forwarded to it. Other media hosts and redirects stop capture
-until live behavior is qualified. Pagination stays on the same metadata resource.
+unauthenticated HTTPS GET requests to the file addresses returned by Toshl's API;
+the API token is never forwarded to media hosts. Media addresses must use HTTPS
+on the standard port, without URL credentials or fragments. Hostnames are not
+hard-coded to the documentation's example, since Toshl can return CDN addresses.
+Redirects still stop capture. Pagination stays on the same metadata resource.
 Each metadata response and media file is limited to 32 MiB, and media totals are
 limited to 2 GiB. Files stream in 256 KiB chunks, without buffering the collection.
 Authentication, rate-limit, request or disk failures stop the run. There are no
