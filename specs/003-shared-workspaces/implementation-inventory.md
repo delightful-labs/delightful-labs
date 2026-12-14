@@ -157,22 +157,28 @@ app/domain children. Remove fabricated membership/workspace identities without
 inventing a universal record schema or changing native transaction boundaries.
 
 **F6 — Medium priority: feedback/localization is a foundational divergence.**
-Finance and Local First use Paraglide, typed feedback descriptors and presentation
-translation. Clipper uses i18next and ready-to-render messages selected inside
-workers/machine metadata. This is an explicitly retained repository boundary,
-but it is not an application feature and prevents one uniform foundation/view
-contract. Generic forms should share only genuinely common behavior: Clipper's
+At the review baseline, Finance and Local First used Paraglide, typed feedback
+descriptors and presentation translation. Clipper used i18next and ready-to-render
+messages selected inside workers/machine metadata. That retained boundary was not
+an application feature and prevented one uniform foundation/view contract.
+Generic forms should share only genuinely common behavior: Clipper's
 single tag-delta dispatcher does not need Finance's full financial form workflow.
 
-Evidence: [Finance feedback](../../apps/finance/src/lib/forms/form-messages.ts),
+Evidence: [Finance feedback owner](../../apps/finance/src/lib/machines/forms/localization.ts),
 [Clipper feedback contract](../../apps/clipper/apps/web/src/lib/contracts/feedback.ts),
 [Clipper localization](../../apps/clipper/apps/web/src/lib/localization/index.ts),
 [current localization boundary](../../.agents/guidance/localization.md).
 
-Required convergence: choose one common feedback/localization pipeline and a
-canonical view contract, then explicitly update the retained localization boundary.
-Do not silently move translation or alter approved copy/catalogs during runtime
-extraction. Product nouns, domain messages and catalogs remain app-specific.
+Current status: PR #65 applies the shared machine-owned translation boundary to
+Finance, Clipper and Local First. Machines publish ready text; native host/load
+boundaries prepare static bootstrap copy. The earlier presentation-translation
+exception is superseded in shared guidance. See the
+[implementation and qualification](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary).
+
+Required convergence: retain that common ownership boundary while consolidating
+shared feedback/view contracts. Generic forms still share only common behavior;
+product nouns, domain messages and private catalogs remain app-specific. Runtime
+extraction does not authorize new copy, catalog or dependency changes.
 
 **F7 — Lower priority: tooling declarations drift despite aligned core runtime.**
 Finance resolves Zod `4.1.11` and Vitest `4.1.11`; Clipper resolves Zod `4.6.7` and
