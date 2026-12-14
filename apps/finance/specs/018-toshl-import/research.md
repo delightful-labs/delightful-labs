@@ -325,7 +325,7 @@ Downloads use the documented `img.toshl.com` host without forwarding the API tok
 other hosts/redirects stop capture pending qualification. The implementation has
 not been exercised against the user's account. Finance is unchanged. No new
 dependencies, resumability or application framework were introduced. Syntax checks
-and all 24 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
+and all 26 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
 passed. Those checks exposed and fixed pagination-filter loss and missing metadata
 length verification. Real API coverage and media access still need qualification;
 the tests use synthetic responses and no Toshl account.

@@ -143,7 +143,7 @@ builds, imported records, provenance, receipts and source retrieval functional.
   pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  Syntax and all 24 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+  Syntax and all 26 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
   pass. No real API capture has run.
   It now includes API media downloading in a separate
   [media module](../../../../tools/finance-migration/media.py). Downloads are
@@ -195,3 +195,8 @@ Four additional checks bring the suite to 24: explicit interactive selection,
 account-scoped requests and media, rejection of out-of-scope entries, and transfer
 references to unselected accounts without companion fetching. The original
 pagination checks now also require the account filter to survive each page.
+
+Two additional certificate-error checks bring the suite to 26. API trust failures
+now produce Python-installation guidance, with no retry or verification bypass;
+media trust failures retain an incomplete manifest and remove partial files.
+These are mocked failures, not proof of the certificate setup on another computer.

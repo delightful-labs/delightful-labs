@@ -11,12 +11,14 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 24 offline behavior tests pass. They use synthetic HTTP responses and private
+All 26 offline behavior tests pass. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
 throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
 and order, budget history, deleted/unavailable media, truncation, size limits,
 account selection, scoped requests and exclusion of unrelated receipt downloads.
+Certificate failures also verify actionable setup guidance and incomplete capture
+handling, without retrying or disabling verification.
 No real token, receipt, network connection or Finance write is used by the tests.
 A real Toshl capture and actual media-host behavior remain unverified.
 
@@ -104,6 +106,31 @@ live entry pointing to one prevents a completed capture. Other unavailable state
 remain explicit in the manifest. Failed partial download files are removed;
 already completed downloads remain in the incomplete capture for inspection.
 Signature detection is not a complete image/PDF decoder validity check.
+
+## Certificate setup
+
+If capture fails with `CERTIFICATE_VERIFY_FAILED` or an issuer-certificate error,
+fix the certificate trust setup of the Python running the script. Verification
+stays enabled; the tool does not have an insecure mode.
+
+On macOS, identify that Python before changing anything:
+
+```sh
+python3 -c "import sys, ssl; print(sys.executable); print(sys.version); print(ssl.get_default_verify_paths())"
+```
+
+For a python.org installation, open **Applications → Python 3.x →
+Install Certificates.command**, using the folder matching the Python version
+above. Run that command and wait for its completion. This is the documented
+[Python macOS installation step](https://docs.python.org/3/using/mac.html).
+The standalone tool still has no third-party dependency; the installer command
+configures that Python installation's trusted roots.
+
+If that folder does not exist, or Python came from another distributor, inspect
+the executable and trust paths rather than running another version's installer
+script. A managed network may also require an organization-provided trusted CA.
+Do not bypass certificate verification. After repairing trust, rerun the capture
+with a new output directory; no Toshl or Finance data needs to be reset.
 
 ## Next inspection
 

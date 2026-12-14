@@ -1,15 +1,17 @@
 """Offline contract checks using synthetic responses and private temporary files."""
 
-from contextlib import contextmanager, redirect_stdout, ExitStack
+from contextlib import contextmanager, redirect_stderr, redirect_stdout, ExitStack
 import base64
 import hashlib
 import io
 import json
 from pathlib import Path
+import ssl
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import capture
@@ -403,6 +405,41 @@ def test_interactive_account_choice_has_no_all_accounts_default():
     for value in ("", "all", "0", "3"):
         with redirect_stdout(io.StringIO()), patch("builtins.input", return_value=value):
             reject(lambda: capture.choose_accounts(accounts), "account number")
+
+
+def test_certificate_failure_gives_macos_setup_guidance_without_retry():
+    error = ssl.SSLCertVerificationError(1, "synthetic issuer error")
+    with network(routes()) as (output, calls, log), ExitStack() as stack:
+        errors = io.StringIO()
+        stack.enter_context(redirect_stderr(errors))
+        stack.enter_context(patch.object(sys, "argv", ["capture.py", "--from", "1970-01-01",
+                                                      "--to", "2100-12-31", "--output", str(output)]))
+        stack.enter_context(patch.object(sys, "platform", "darwin"))
+        stack.enter_context(patch("sys.stdin.isatty", return_value=True))
+        stack.enter_context(patch("getpass.getpass", return_value=TOKEN))
+        connection = stack.enter_context(patch("http.client.HTTPSConnection", side_effect=error))
+        with unittest.TestCase().assertRaises(SystemExit) as stopped:
+            capture.main()
+        assert stopped.exception.code == 1
+        assert connection.call_count == 1
+        assert manifest(output)["status"] == "incomplete"
+        assert "Install Certificates.command" in errors.getvalue()
+        assert "Certificate verification remains enabled" in errors.getvalue()
+        assert TOKEN not in errors.getvalue()
+
+
+def test_media_certificate_failure_keeps_manifest_incomplete_and_removes_partial_file():
+    supplied = routes(images=[image()])
+    receipt = response(PNG)
+    receipt.read = Mock(side_effect=ssl.SSLCertVerificationError(1, "synthetic media issuer error"))
+    supplied[("img.toshl.com", "/originals/wrong.jpg", "0")] = receipt
+    with network(supplied) as (output, calls, log):
+        with unittest.TestCase().assertRaises(ssl.SSLCertVerificationError):
+            run(output)
+        summary = manifest(output)
+        assert summary["status"] == "incomplete" and summary["mediaDownloaded"] is False
+        assert summary["media"][0]["status"] == "failed"
+        assert not list((output / "media").iterdir())
 
 
 def load_tests(loader, standard_tests, pattern):

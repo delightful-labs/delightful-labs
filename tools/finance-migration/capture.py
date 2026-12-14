@@ -12,6 +12,7 @@ import http.client
 import json
 from pathlib import Path
 import re
+import ssl
 import sys
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 
@@ -288,6 +289,15 @@ def main() -> None:
         parser.error("A valid personal token is required.")
     try:
         capture(output, args.start, args.end, token)
+    except ssl.SSLCertVerificationError:
+        print("Python could not verify the server certificate. Certificate verification remains enabled.", file=sys.stderr)
+        if sys.platform == "darwin":
+            version = f"{sys.version_info.major}.{sys.version_info.minor}"
+            print(f"For python.org Python on macOS, run /Applications/Python {version}/Install Certificates.command.",
+                  file=sys.stderr)
+        print("See the README's certificate setup section for your Python installation.", file=sys.stderr)
+        print("Capture incomplete. Fix certificate trust, then use a new output directory.", file=sys.stderr)
+        raise SystemExit(1) from None
     except (ValueError, OSError, http.client.HTTPException) as error:
         # Never expose response bodies, request headers or the token in errors.
         message = str(error) if isinstance(error, ValueError) else "Network or file operation failed."
