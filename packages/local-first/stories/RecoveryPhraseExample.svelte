@@ -33,13 +33,16 @@
 	const currentScope = (): RecoveryScope =>
 		available ? scope : { kind: 'unavailable' }
 	const actor = createActor(
-		createRecoveryPhraseMachine({
-			isCurrentScope: (captured) => available && captured.binding === scope.binding,
-			readPhrase: async () => {
-				if (fail) throw new Error('Synthetic recovery failure')
-				return 'storybook demonstration only — this is not a real recovery phrase'
-			}
-		}),
+		createRecoveryPhraseMachine(
+			{
+				isCurrentScope: (captured) => available && captured.binding === scope.binding,
+				readPhrase: async () => {
+					if (fail) throw new Error('Synthetic recovery failure')
+					return 'storybook demonstration only — this is not a real recovery phrase'
+				}
+			},
+			() => messages
+		),
 		{ input: untrack(currentScope) }
 	)
 	const snapshot = fromStore(
@@ -77,7 +80,6 @@
 {#if mounted}
 	<AccountRecovery
 		{view}
-		{messages}
 		onReveal={() => actor.send({ type: 'REVEAL' })}
 		onRetry={() => actor.send({ type: 'RETRY' })}
 		onHide={() => {
