@@ -46,6 +46,70 @@ the seed/startup ownership extractions, canonical initializer adoption and their
 session, as recorded in the implementation inventory. This specification alone
 does not authorize publication or changes to production data.
 
+## Foundation parity requirements (2026-12-13)
+
+Finance and Clipper must consume the same underlying foundation implementation.
+App differences must correspond to actual domain features or host capabilities.
+The [foundation parity review](implementation-inventory.md#foundation-parity-review-2026-12-13)
+records the source baseline, remaining differences and convergence sequence.
+Its findings include the in-flight sharing branch; they do not claim that branch
+has already merged into main or that the proposed convergence is implemented.
+
+This amendment extends the earlier Finance-starting-point direction: preserve
+qualified native behavior from either app and consolidate it into Local First.
+Copying one app's orchestration into the other does not meet this requirement.
+
+- **FP-01 — Shared ownership.** Local First owns common worker-host and Window-client
+  lifecycles, identity recovery, session/workspace correlation, retained-write
+  custody and native transaction capability/receipt handling. Apps supply typed
+  domain actors, policy facts, native schema bindings, projections and feature
+  effects. Adapters must not recreate those lifecycle workflows.
+- **FP-02 — Recovery.** Both apps validate recovery input before draining active
+  domain resources. Valid recovery follows the same drain, mutation and settlement
+  contract. Recovery-phrase ownership and secret delivery use one shared lifecycle;
+  route navigation and extension continuation remain optional host hooks.
+- **FP-03 — Custody and closure.** Both apps use the same observable owner for
+  retained native work and the same clean-close evidence. Domain drains are
+  app-specific inputs. Closing proceeds through domain release, session close,
+  account-store close and broker release. Rejection, unknown settlement or overdue
+  work must preserve the responsible owner and prevent an unsupported clean result.
+- **FP-04 — Scope and configuration.** Both apps use canonical session, workspace
+  lease, attachment and operation identities in shared host envelopes. Configuration
+  resolution is shared; app namespace/environment values remain distinct. Preserve
+  existing stored account selections, registry keys and restored identities.
+- **FP-05 — Persistence.** Both apps use the existing generic transaction identity
+  and a common native Jazz capability/receipt contract. Do not fabricate workspace
+  or membership IDs for ordinary operations. Financial validation, transfer
+  recovery and content staging remain domain behavior. Native Jazz owns storage
+  authority and transaction settlement.
+- **FP-06 — Presentation and tooling.** Converge on one feedback/localization
+  contract and one dependency version/pinning policy. Explicitly resolve the
+  retained localization boundary in shared guidance before changing it. This
+  specification selects no new dependency version, product wording or catalog.
+- **FP-07 — Native composition.** Use supported Jazz APIs, XState actors/statecharts
+  for lifecycle coordination and Svelte/DUI bindings for presentation. Extend
+  existing shared owners instead of introducing another session manager, generic
+  application framework or app-specific copy of a shared state machine.
+- **FP-08 — Adoption and removal.** Each extraction includes both production app
+  integrations and removal of their replaced orchestration in the same change,
+  plus the Clipper extension integration where its host is affected. Document any
+  retained structural exception with a concrete feature/native constraint for
+  explicit review; historical architecture is not a feature constraint.
+
+Acceptance requires one common behavioral qualification suite against both real
+app adapters, alongside existing affected native/browser suites. It must cover
+local first use and cold restart; invalid recovery without domain drain; valid
+identity replacement through held native work; A -> B -> A scope changes and stale
+reports; Window detach; rejected/unknown writes and failed release; close ordering;
+and overdue closure retaining its actual owners. Separate green app suites alone
+do not establish parity. Shared internals may differ from older implementations,
+but the observable common contract must match in both production compositions.
+
+Keep domain schemas, enforced permissions, money/check/transfer rules, clipping,
+reader/capture effects, extension capabilities and app copy app-owned. This work
+does not enable production Clipper sharing or change its private-library policy.
+No persisted namespace migration, account reset or production cutover is implied.
+
 ## Shared structure for sharing and access changes (2026-12-11)
 
 The same-implementation requirement also applies to future collaboration. Finance

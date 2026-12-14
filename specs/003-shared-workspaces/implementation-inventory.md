@@ -1,5 +1,230 @@
 # Shared workspace implementation inventory
 
+## Foundation parity review (2026-12-13)
+
+Reviewed the production Finance web, Clipper web and Clipper extension entry points
+at `5e83fcc90ab8e2a66e1fac9b032950bd4210c934` on the in-flight
+[sharing PR #65](https://github.com/delightful-labs/delightful-labs/pull/65),
+with fetched `origin/main` at `1f40069d39e7e085b4908ecd355617722a0f8a15`.
+This is a source/contract review;
+no runtime implementation was changed and no new runtime qualification is claimed.
+The older inventories below retain their own baselines and completion history.
+
+**Conclusion:** the native primitives are substantially shared, but application
+composition and transport contracts still implement separate foundations. Sharing
+an SDK or a transaction factory does not establish identical lifecycle behavior.
+Neither app should become the copied template for the other: consolidate the
+best-qualified behavior into Local First and adopt it in both consumers together.
+
+### Already aligned
+
+| Responsibility | Common implementation used by both apps |
+| --- | --- |
+| Native session acquisition and binding | `createJazzSessionRuntime`, `createSessionRuntimeMachine`, `createSessionRuntimeConnection` |
+| Native account selection storage | `createIndexedDbAccountStore`; app configuration/binding wrappers still differ |
+| Workspace initialization and startup | `createWorkspaceInitialization`, `createWorkspaceStartupOwner` |
+| Selection/access/resource lifetime | `createWorkspaceResourceOwner` and `createBoundObservationLogic` |
+| Transaction lifetime and native custody receipts | `createDomainTransaction` / its shared transaction implementation; app receipt retention and adapters still differ |
+| Ordered sign-out | `createOrderedSignOutMachine` |
+| Browser SDK broker and native worker resources | `openBrowserWorkerHost`, `brokerHostClient` and shared channel/control implementation |
+| Sharing authority | Same invitation/administration/transaction owners and reply projection; Finance production and the native Clipper fixture, not production Clipper sharing |
+
+Finance and Clipper web currently resolve the same Jazz `2.0.0-beta.9`, XState
+`6.0.0-beta.1`, Svelte `5.57.2`, SvelteKit `3.0.1` and Vite `8.3.4` in this
+checkout. Shared package development versions and injected consumer peer contexts
+must be distinguished; a different library-development version alone is not
+proof of two incompatible runtimes in an app.
+
+### Findings and consequences
+
+**F1 — High priority: retained-write custody and clean-close evidence differ.**
+Clipper retains detached transaction receipts in a realm-level Set and explicitly
+checks `hasDetachedTransactions()` before its host enters session closure.
+Finance retains them in a database-keyed WeakMap in its persistence adapter;
+additional creation and bootstrap maintain separate WeakMaps. There is no common
+queryable retained-transaction condition consumed by the Finance close path.
+Finance does have domain/query drain guards; this finding does not claim those
+are absent or demonstrate data loss. The unresolved issue is that clean closure
+is established from different evidence in each app, and not every retained receipt
+is represented by the same observable owner.
+
+Evidence: [Finance retention](../../apps/finance/src/lib/machines/persistence/domain-transaction.ts),
+[Finance additional creation](../../apps/finance/src/lib/machines/workspaces/workspace-additional-creation-transaction.ts),
+[Finance bootstrap](../../apps/finance/src/lib/machines/workspaces/workspace-bootstrap-transaction.ts),
+[Clipper retention](../../apps/clipper/apps/web/src/lib/backend/jazz/transaction.ts),
+[Clipper close gate](../../apps/clipper/apps/web/src/lib/runtime/worker/host-machine.ts).
+
+Required convergence: one session/realm-owned custody contract with the actual
+native acquisition/pending/commit receipts and one clean-close rule. Reuse the
+existing Local First custody implementation. Domain drains remain app-owned;
+receipt retention, uncertainty and closure admission do not become app policy.
+Prove behavior with held effects, rejected writes, unknown settlement and abrupt
+stop before making a broader safety claim.
+
+**F2 — High priority: identity restoration has different composition and ordering.**
+Finance hosts `sessionRecoveryMachine`, which composes restoration, validation,
+drain permission, mutation settlement and optional navigation. Clipper invokes
+`restorationMachine` directly inside `application-readiness.ts` and implements
+its surrounding drain/refresh handling separately. In an active Clipper library,
+`RESTORE` sends the library `SHUTDOWN` before the restoration child is entered;
+phrase validation happens later in that child. Finance requests domain drain only
+on the validated coordinator's `RECOVERY_DRAIN_REQUESTED` report. An invalid phrase
+therefore causes an unnecessary library drain/rebuild in Clipper.
+
+Evidence: [Finance coordinator host](../../apps/finance/src/lib/runtime/worker/application.worker.ts),
+[Finance drain admission](../../apps/finance/src/lib/machines/runtime/worker-application.ts),
+[shared recovery coordinator](../../packages/local-first/src/lib/machines/identity/session-recovery.ts),
+[Clipper restoration](../../apps/clipper/apps/web/src/lib/machines/runtime/application-readiness.ts).
+
+Required convergence: one recovery coordination contract and validation-before-
+drain ordering. Route navigation and extension continuation are optional app/host
+hooks, not reasons to implement another restoration lifecycle. Phrase reveal is
+also placed differently: Finance uses the shared Svelte binding and a private
+worker read port; Clipper owns the phrase machine in its worker and sends its
+view to Window. Both use the same phrase primitive, but need one agreed ownership
+and secret-delivery contract.
+
+**F3 — High priority: application host and Window client lifetimes remain separate.**
+Finance's `worker-application.ts` owns session adaptation, domain replacement,
+restoration registration, sign-out, session/store/broker close and navigation.
+Clipper splits these responsibilities across `workerHostMachine` and
+`createApplicationReadinessMachine`. Their close statecharts separately compose
+the same session-close primitive and store/broker operations. Clipper additionally
+models acquisition/session/application overdue stages through `REALM_CLOSE_POLICY`.
+On Window, Clipper has an attached/draining/failed/closed client machine; Finance
+uses a writable view, failure flags and imperative message dispatch/release.
+These are lifecycle implementation differences, not finance or clipping features.
+
+Evidence: [Finance application owner](../../apps/finance/src/lib/machines/runtime/worker-application.ts),
+[Finance Window client](../../apps/finance/src/lib/runtime/worker/client.ts),
+[Clipper host](../../apps/clipper/apps/web/src/lib/runtime/worker/host-machine.ts),
+[Clipper readiness](../../apps/clipper/apps/web/src/lib/machines/runtime/application-readiness.ts),
+[Clipper Window client](../../apps/clipper/apps/web/src/lib/runtime/worker/client.ts),
+[Clipper close policy](../../apps/clipper/apps/web/src/lib/runtime/worker/close-policy.ts).
+
+Required convergence: one small worker-host composition and one Window-client
+lifetime, built over the existing native broker/session/channel owners. Apps
+supply domain construction/drain receipts, command payload validation, bounded
+view projection and Window-only feature effects. Share close failure/overdue
+semantics. Do not move financial workflows or the reader into a generic host,
+or introduce a second native session/broker manager.
+
+**F4 — Medium priority: scope and configuration contracts differ beyond their values.**
+Finance transports a session revision, selection revision/workspace ID and
+optional lease activation. Clipper uses an identity scope, a library scope and
+host binding generation. Both reject stale reports, but the correlation contracts
+and admission code are different. Their host vocabulary also differs (`OPEN` vs
+`INITIALIZE`, `CLOSE` vs `SHUTDOWN`, `RELOAD_PAGE` vs `RELOAD`). Finance accepts an
+explicit SDK application scope for account-store binding. Clipper derives the
+SDK scope from the endpoint; its initialization message still transports an
+`appId` that `serveApplicationWorker` does not use when constructing account input.
+The native IndexedDB store itself is already shared.
+
+Evidence: [Finance scope](../../apps/finance/src/lib/contracts/worker-scope.ts),
+[Finance open protocol](../../apps/finance/src/lib/contracts/worker-application.ts),
+[Clipper protocol](../../apps/clipper/apps/web/src/lib/runtime/worker/protocol.ts),
+[Clipper host binding](../../apps/clipper/apps/web/src/lib/runtime/worker/host-observation.ts),
+[Clipper initialization](../../apps/clipper/apps/web/src/lib/runtime/worker/serve-application.ts),
+[Finance account binding](../../apps/finance/src/lib/runtime/worker/account-store.ts),
+[Clipper account binding](../../apps/clipper/apps/web/src/lib/runtime/worker/account-store.ts).
+
+Required convergence: use canonical session, workspace-lease, attachment and
+operation identities in shared envelopes; domain messages remain app-specific.
+Use one canonical native configuration-to-store binding function with app-supplied
+namespace/environment/scope values. Preserve both apps' existing storage keys and
+restored identities; do not equate structural convergence with shared account data
+or silently change a registry/namespace.
+
+**F5 — Medium priority: persistence adapters still carry compatibility scaffolding.**
+The inner transaction lifetime is shared, but Finance wraps it with a separate
+validation/interruption/result machine. Clipper binds native transactions inside
+a resource wrapper with its own current-scope checks and receipt projection, then
+uses `createOwnedOperation` in its domain owners. Ordinary operations still supply
+workspace-creation-shaped identities: Finance fills `membershipId` with operation
+ID; Clipper save paths fill both `workspaceId` and `membershipId` with operation ID.
+The shared transaction contract already supports a real generic operation identity;
+sharing authorities use it, but ordinary persistence has not adopted it.
+
+Evidence: [Finance persistence](../../apps/finance/src/lib/machines/persistence/domain-transaction.ts),
+[Clipper native adapter](../../apps/clipper/apps/web/src/lib/backend/jazz/transaction.ts),
+[Clipper domain bridge](../../apps/clipper/apps/web/src/lib/machines/storage/domain-transaction.ts),
+[Clipper save identity](../../apps/clipper/apps/web/src/lib/machines/storage/save.ts).
+
+Required convergence: one native Jazz transaction capability/receipt contract and
+the existing generic operation identity, adopted in both apps. Validation,
+financial invariants, multi-stage transfer recovery and content staging remain
+app/domain children. Remove fabricated membership/workspace identities without
+inventing a universal record schema or changing native transaction boundaries.
+
+**F6 — Medium priority: feedback/localization is a foundational divergence.**
+Finance and Local First use Paraglide, typed feedback descriptors and presentation
+translation. Clipper uses i18next and ready-to-render messages selected inside
+workers/machine metadata. This is an explicitly retained repository boundary,
+but it is not an application feature and prevents one uniform foundation/view
+contract. Generic forms should share only genuinely common behavior: Clipper's
+single tag-delta dispatcher does not need Finance's full financial form workflow.
+
+Evidence: [Finance feedback](../../apps/finance/src/lib/forms/form-messages.ts),
+[Clipper feedback contract](../../apps/clipper/apps/web/src/lib/contracts/feedback.ts),
+[Clipper localization](../../apps/clipper/apps/web/src/lib/localization/index.ts),
+[current localization boundary](../../.agents/guidance/localization.md).
+
+Required convergence: choose one common feedback/localization pipeline and a
+canonical view contract, then explicitly update the retained localization boundary.
+Do not silently move translation or alter approved copy/catalogs during runtime
+extraction. Product nouns, domain messages and catalogs remain app-specific.
+
+**F7 — Lower priority: tooling declarations drift despite aligned core runtime.**
+Finance resolves Zod `4.1.11` and Vitest `4.1.11`; Clipper resolves Zod `4.6.7` and
+Vitest `4.1.8`. Finance uses ranges for several tools that Clipper pins exactly.
+Local First develops against additional distinct compatible tool versions. These
+are not demonstrated runtime bugs, but require separate qualification and make
+future shared API/type changes harder to assess. Select one approved version
+family and one pinning convention instead of upgrading each app independently.
+
+Evidence: the Finance, Clipper web/extension/root and Local First manifests and
+resolved local package versions. No dependency upgrade is part of this review.
+
+### Differences that should remain app-owned
+
+- Finance organizations, account grants, financial invariants, money/check/transfer
+  schemas, bank providers, backup/import policy, workspace route resolution and
+  optional financial seeding.
+- Clipper URLs/content, parser/search/image/EPUB workers, annotations/publication,
+  reader DOM leases, and extension popup/offscreen/capture behavior.
+- Native schema/permission declarations and domain staging for each model.
+- Product policy hooks such as explicit existing-account confirmation for extension
+  capture, or signed-in authority for Finance sharing. Both web apps currently
+  start through native device identity; Finance is not generally signup-first.
+- App namespace/environment values, view fields, copy and domain-specific effects.
+
+Clipper's current default library equals the identity ID. That can remain its
+current product policy, but an explicit target must stay an adapter input; it
+must not become a shared foundation invariant. Production Clipper sharing is a
+feature gap, not a reason to duplicate the shared authority machinery when added.
+
+### Convergence order and review gates
+
+1. Write one observable foundation contract and a common black-box qualification
+   suite that runs against both real app adapters. Cover local first use/cold
+   restart, invalid recovery without drain, accepted identity replacement through
+   held native work, A -> B -> A scope changes, UI detach, unknown receipts,
+   rejection/failed release, and session -> store -> broker close ordering.
+2. Consolidate retained custody and host/client closure first. Preserve existing
+   qualified resource ownership and refuse clean closure without actual receipts.
+3. Adopt one identity-recovery composition, including validation-before-drain,
+   phrase ownership and optional post-mutation continuation.
+4. Standardize shared scope/configuration and transaction adapter contracts; adopt
+   them in both apps in the same change while preserving persisted namespaces.
+5. Resolve localization ownership and tool-version decisions explicitly, rather
+   than preserving them as undocumented application features.
+
+Existing shared/native/browser suites remain required. Current independent tests
+exercise many of these cases, but I found no common app-adapter parity suite that
+asserts the same observable foundation contract for both production compositions.
+A passing suite in each app does not prove that their foundation behavior matches.
+
+
 Source baseline: fetched `origin/main` at `e7b8f5e7` (2026-11-23).
 This updates the 2026-11-14 research against the merged production worker code.
 The baseline inventory and design are retained below; later sections record
