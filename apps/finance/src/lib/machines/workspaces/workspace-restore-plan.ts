@@ -19,6 +19,7 @@ import {
 	type InternalTransfer
 } from '../../queries.js'
 import { stableUuid } from '../../domain/stable-uuid.js'
+import { attachmentPositionFields } from '../../domain/transaction-attachments.js'
 import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
@@ -35,7 +36,7 @@ export type FinanceRestoreGraph = {
 	batches: RowOf<typeof app.transactionBatches>[]
 	templates: RowOf<typeof app.batchTemplates>[]
 	files: (Omit<RowOf<typeof app.files>, 'data'> & { data: number[] })[]
-	links: RowOf<typeof app.transactionAttachments>[]
+	links: (Omit<RowOf<typeof app.transactionAttachments>, 'position'> & { position?: number })[]
 	member: RowOf<typeof app.organizationMembers>
 	source: {
 		file: Omit<RowOf<typeof app.files>, 'data'>
@@ -382,7 +383,7 @@ function project(
 		),
 		links: ordered(
 			rows.transactionAttachments.map((row) => ({
-				...business(row),
+				...attachmentPositionFields(business(row)),
 				id: mapped('transactionAttachments', row.id),
 				transactionId: mapped('transactions', row.transactionId),
 				fileId: mapped('files', row.fileId)

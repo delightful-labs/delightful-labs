@@ -146,7 +146,11 @@ const rows = {
 	}),
 	transactionBatches: row({ organizationId: id, name: text.nullable() }),
 	batchTemplates: row({ organizationId: id, name: text }),
-	transactionAttachments: row({ transactionId: id, fileId: id }),
+	transactionAttachments: row({
+		transactionId: id,
+		fileId: id,
+		position: integer.nullable().optional()
+	}),
 	files: row({
 		transactionId: id,
 		accountId: id.nullable(),

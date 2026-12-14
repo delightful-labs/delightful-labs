@@ -93,3 +93,35 @@ scope and member byte budgets. It derives review totals itself. Account mapping,
 native opening balances when needed, imported provenance, private source access,
 ordered attachments and complete backup capacity remain admission prerequisites.
 Source digests establish local integrity, not authenticity or an atomic snapshot.
+
+## Native attachment ordering
+
+The existing transaction/file relation now has an optional integer `position`.
+Source array positions become explicit values during migration; no historical
+order is invented for legacy links without a position. Presentation sorts those
+legacy links first by ID, then positioned links by position and ID as a stable
+tie-breaker. This also handles concurrent ordinary additions without a new lock.
+
+The existing attachment batch keeps its lifecycle: read existing links → validate
+selection → process/read one file → store/link → advance. That initial read also
+provides the next position after the current maximum. Each selected file receives
+the base plus its selection index; failures may leave gaps. Upload validates a
+supplied position before issuing file writes. Removal leaves other positions
+unchanged; replacement updates file ID on the same link and retains its position.
+Cancellation, scope changes and issued-write settlement retain their existing
+owners and drains. No reorder UI or new operation protocol is required.
+
+Backups retain nullable positions and accept older archives where the field is
+absent. Restore remaps IDs and keeps position values. Empty positions are omitted
+from restore plans and their destination comparison, preserving fingerprints for
+existing incomplete restore operations created before this field existed.
+An older Finance reader's strict released-field allowlist refuses an archive containing the new field,
+rather than silently discarding its order. No backup-size limit changes here.
+
+Qualification: 29 attachment domain/actor checks and 169 native permission,
+backup and auth/schema-upgrade checks pass. Two focused restore checks cover
+legacy-position projection and a Chromium full backup → restore → backup →
+restore with exact PDF bytes and positions. All nine attachment browser checks
+pass, including ordered PDFs after a full offline browser restart and an offline
+addition retained through another restart and reconciliation. Finance and test
+types, generated schema consistency, E2E scope checks and shared guidance pass.

@@ -22,7 +22,7 @@ afterEach(() => {
 	vi.unstubAllGlobals()
 })
 
-function setup(existingCount: number) {
+function setup(existingCount: number, positions: (number | null)[] = []) {
 	vi.stubGlobal(
 		'OffscreenCanvas',
 		class {
@@ -49,7 +49,8 @@ function setup(existingCount: number) {
 	const existing = Array.from({ length: existingCount }, (_, index) => ({
 		id: `link-${index}`,
 		transactionId: transaction.id,
-		fileId: `file-${index}`
+		fileId: `file-${index}`,
+		position: positions[index] ?? null
 	}))
 	let fileIndex = 0
 	let linkIndex = 0
@@ -79,6 +80,20 @@ function setup(existingCount: number) {
 }
 
 describe('transaction attachment batch actor', () => {
+	it('appends a selected batch after the existing maximum without filling removal gaps', async () => {
+		const f = setup(2, [0, 4])
+		expect(await toPromise(f.actor())).toMatchObject({ outcome: 'complete', attached: 2 })
+		expect(f.insert).toHaveBeenNthCalledWith(
+			1,
+			app.transactionAttachments,
+			expect.objectContaining({ position: 5 })
+		)
+		expect(f.insert).toHaveBeenNthCalledWith(
+			2,
+			app.transactionAttachments,
+			expect.objectContaining({ position: 6 })
+		)
+	})
 	it('stores PDF bytes unchanged and processes only the image in a mixed batch', async () => {
 		const f = setup(0)
 		const selectedImage = files[0]

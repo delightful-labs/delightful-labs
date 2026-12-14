@@ -9,6 +9,28 @@ export const TRANSACTION_ATTACHMENT_TYPES: readonly (
 	(typeof TRANSACTION_IMAGE_TYPES)[number] | 'application/pdf'
 )[] = [...TRANSACTION_IMAGE_TYPES, 'application/pdf']
 
+type PositionedAttachment = { id: string; position?: number | null }
+/** Keep pre-position restore plans byte-compatible with their recorded fingerprints. */
+export function attachmentPositionFields<Value extends { position?: number | null | undefined }>(
+	value: Value
+) {
+	const { position, ...fields } = value
+	return position == null ? fields : { ...fields, position }
+}
+
+export function orderedTransactionAttachments<Value extends PositionedAttachment>(
+	values: readonly Value[]
+): Value[] {
+	return [...values].sort((left, right) => {
+		const order = (left.position ?? -1) - (right.position ?? -1)
+		return order || (left.id === right.id ? 0 : left.id < right.id ? -1 : 1)
+	})
+}
+
+export function nextAttachmentPosition(values: readonly PositionedAttachment[]): number {
+	return values.reduce((position, value) => Math.max(position, (value.position ?? -1) + 1), 0)
+}
+
 export type AttachmentSelectionResult =
 	| { kind: 'accepted'; files: readonly File[] }
 	| { kind: 'unsupportedType' }

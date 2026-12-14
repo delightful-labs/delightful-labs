@@ -4,7 +4,8 @@ export const attachmentsSchema = {
 	transactionAttachments: s.table(
 		{
 			transactionId: s.uuid(),
-			fileId: s.uuid()
+			fileId: s.uuid(),
+			position: s.int().optional()
 		},
 		{
 			transaction: s.rel('transactions', 'transactionId'),

@@ -5,6 +5,7 @@ import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
 	MAX_TRANSACTION_ATTACHMENTS,
 	isTransactionImageType,
+	nextAttachmentPosition,
 	TRANSACTION_ATTACHMENT_TYPES
 } from '#lib/domain/transaction-attachments.js'
 import { imageProcessingMachine } from '../../images/image-processing.js'
@@ -36,6 +37,7 @@ type Output = {
 }
 type Context = TransactionAttachmentsInput & {
 	existingCount: number | undefined
+	nextPosition: number
 	index: number
 	currentFile: Pick<File, 'name' | 'type' | 'size'> | undefined
 	bytes: Uint8Array | undefined
@@ -128,6 +130,7 @@ export function createTransactionAttachmentsMachine() {
 		context: ({ input }) => ({
 			...input,
 			existingCount: undefined,
+			nextPosition: 0,
 			index: 0,
 			currentFile: undefined,
 			bytes: undefined,
@@ -172,7 +175,13 @@ export function createTransactionAttachmentsMachine() {
 						transactionId: context.transaction.id
 					}),
 					onDone: (args) => {
-						return { target: 'validating', context: { existingCount: args.event.output.length } }
+						return {
+							target: 'validating',
+							context: {
+								existingCount: args.event.output.length,
+								nextPosition: nextAttachmentPosition(args.event.output)
+							}
+						}
 					},
 					onError: (args) => {
 						const { context } = args
@@ -297,6 +306,7 @@ export function createTransactionAttachmentsMachine() {
 					input: ({ context }) => ({
 						db: context.db,
 						transaction: context.transaction,
+						position: context.nextPosition + context.index,
 						file:
 							context.currentFile ??
 							(() => {

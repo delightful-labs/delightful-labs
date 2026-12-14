@@ -127,8 +127,9 @@ and nine Finance attachment/image-editor browser tests pass. The PDF browser cas
 verify exact-byte download, save/reload/removal, cold offline access after a full
 browser-process restart, an offline PDF addition surviving another restart, and
 exact-byte reconciliation after reconnect. Backup coverage verifies PDF filename,
-MIME and exact bytes through capture, reopening and restore decoding; a complete
-PDF-specific destination restore round trip has not been separately exercised.
+MIME and exact bytes through capture, reopening and restore decoding. A subsequent
+Chromium backup → restore → backup → restore qualification also verifies unchanged
+PDF bytes and attachment positions through complete destination restores.
 Finance and DUI checks pass without errors/warnings. Current backup size bounds
 remain in force; this work does not admit the full Toshl source archive yet.
 
@@ -254,6 +255,8 @@ have real transaction/linkage evidence. The standalone capture and offline
 converter use Python's standard library with no dependencies. Finance has the PDF
 prerequisite and a vendor-neutral review validator; destination migration writes,
 provenance/source persistence and larger complete backups are not implemented.
+Native attachment positions are implemented in a separate additive schema
+migration, described in the [bundle contract](bundle.md).
 
 ### Offline conversion verification
 

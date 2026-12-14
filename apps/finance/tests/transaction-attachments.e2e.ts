@@ -88,6 +88,10 @@ test(
 			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
 			page = await context.newPage()
 			await page.goto(route)
+			const ordered = page.getByRole('button', { name: /^Attachment details:/ })
+			await expect(ordered).toHaveCount(2)
+			await expect(ordered.nth(0)).toHaveAccessibleName('Attachment details: first.pdf')
+			await expect(ordered.nth(1)).toHaveAccessibleName('Attachment details: offline.pdf')
 			await page
 				.getByRole('button', { name: 'Attachment details: offline.pdf', exact: true })
 				.click()

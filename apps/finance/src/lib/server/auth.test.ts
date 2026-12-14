@@ -193,11 +193,28 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 			)
 			.wait({ tier: 'global' })
 		const before = await backend.db.all(app.transactions)
+		const legacyFile = await backend.db
+			.insert(baseline.files, {
+				transactionId,
+				fileName: 'legacy.png',
+				mimeType: 'image/png',
+				sizeBytes: 1
+			})
+			.wait({ tier: 'global' })
+		await backend.db
+			.insert(baseline.transactionAttachments, {
+				transactionId,
+				fileId: legacyFile.id
+			})
+			.wait({ tier: 'global' })
 		const appId = backend.appId
 		await backend.close()
 		vi.stubEnv('JAZZ_APP_DIR', fileURLToPath(new URL('../', import.meta.url)))
 		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 		expect(await backend.db.all(app.transactions)).toEqual(before)
+		expect(await backend.db.all(app.transactionAttachments)).toMatchObject([
+			{ transactionId, fileId: legacyFile.id, position: null }
+		])
 		expect(backend.appId).toBe(appId)
 		expect(await backend.db.one(app.organizations.where({ id: organizationId }))).toMatchObject({
 			ownerId,

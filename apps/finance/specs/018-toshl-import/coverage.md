@@ -165,9 +165,15 @@ account, so amounts convert exactly with no rounding. Live count and signed
 amounts reconcile again in both converter and receiver. The source's `custom`
 account type does not establish Cash/Bank/Card; that choice remains unresolved.
 
-These checks qualify offline conversion for this selected dataset. Ordered native
-attachment storage, imported provenance, private source retrieval, larger complete
-backup support, reusable preparation and destination writes remain incomplete.
+These checks qualify offline conversion for this selected dataset. Native
+attachment positions are now implemented with a nullable Jazz migration, stable
+presentation order, append positions and backup/restore retention. Older archives
+without positions still decode; a disposable on-disk schema upgrade retains its
+existing attachment link with a null position. A Chromium full backup → restore →
+backup → restore check preserves positions and exact PDF bytes.
+
+Imported provenance, private source retrieval, larger complete backup support,
+reusable preparation and destination migration writes remain incomplete.
 
 ## Prior attachment export inspection
 

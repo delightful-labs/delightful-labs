@@ -1411,16 +1411,17 @@ describe('browser replica separation', () => {
 					{
 						transactionId: extra.transaction,
 						accountId,
-						fileName: 'second.bin',
-						mimeType: 'application/octet-stream',
-						sizeBytes: 4,
-						data: new Uint8Array([4, 0, 10, 255])
+						fileName: 'second.pdf',
+						mimeType: 'application/pdf',
+						sizeBytes: new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n').length,
+						data: new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')
 					},
 					{ id: extra.file }
 				)
 				tx.insert(app.transactionAttachments, {
 					transactionId: extra.transaction,
-					fileId: extra.file
+					fileId: extra.file,
+					position: 3
 				})
 				tx.insert(
 					app.profiles,
@@ -1687,6 +1688,19 @@ describe('browser replica separation', () => {
 			const empty = await recoverySample(await sealPlanPayload(rootOnly), applicationId, identity)
 			expect(empty.intent.plan.batches).toEqual([])
 			expect(empty.intent.plan.mappings).toHaveLength(1)
+		})
+		it('retains attachment positions and omits absent legacy positions from restore fingerprints', async () => {
+			const sample = await recoverySample(retainedFile, crypto.randomUUID(), crypto.randomUUID())
+			expect(
+				sample.graph.links.filter((row) => row.position !== undefined).map((row) => row.position)
+			).toEqual([3])
+			const legacy = sample.graph.links.find((row) => row.position === undefined)
+			expect(legacy).toBeDefined()
+			expect(legacy && Object.hasOwn(legacy, 'position')).toBe(false)
+			expect(sample.graph.files.find((row) => row.mimeType === 'application/pdf')).toMatchObject({
+				fileName: 'second.pdf',
+				data: [...new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')]
+			})
 		})
 		it('retains complete native bytes and rebuilds identical file IDs', async () => {
 			const file = payload.attachments[0]
@@ -2942,6 +2956,20 @@ describe('browser replica separation', () => {
 						})
 					).toBe(false)
 					const second = await recoverySample(file, core.appId, identity)
+					expect(
+						first.graph.links.filter((row) => row.position !== undefined).map((row) => row.position)
+					).toEqual([3])
+					expect(
+						second.graph.links
+							.filter((row) => row.position !== undefined)
+							.map((row) => row.position)
+					).toEqual([3])
+					expect(
+						second.graph.files.find((row) => row.mimeType === 'application/pdf')
+					).toMatchObject({
+						fileName: 'second.pdf',
+						data: [...new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')]
+					})
 					expect(second.graph.files).toHaveLength(first.graph.files.length)
 					expect(second.graph.files.map((file) => canonicalRecovery(file.data)).sort()).toEqual(
 						first.graph.files.map((file) => canonicalRecovery(file.data)).sort()

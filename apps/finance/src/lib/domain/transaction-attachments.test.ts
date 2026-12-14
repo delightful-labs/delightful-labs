@@ -4,12 +4,35 @@ import {
 	MAX_TRANSACTION_ATTACHMENTS,
 	attachmentFile,
 	isTransactionImageType,
+	nextAttachmentPosition,
+	orderedTransactionAttachments,
 	validateAttachmentSelection
 } from './transaction-attachments.js'
 
 function image(name = 'receipt.webp', type = 'image/webp', size = 1) {
 	return new File([new Uint8Array(size)], name, { type })
 }
+
+it('orders source positions independently of IDs, with stable legacy and concurrent ties', () => {
+	const values = [
+		{ id: 'b', position: 9 },
+		{ id: 'z', position: 0 },
+		{ id: 'legacy-b', position: null },
+		{ id: 'a', position: 9 },
+		{ id: 'legacy-a' }
+	]
+	expect(orderedTransactionAttachments(values).map((value) => value.id)).toEqual([
+		'legacy-a',
+		'legacy-b',
+		'z',
+		'a',
+		'b'
+	])
+	expect(nextAttachmentPosition(values)).toBe(10)
+	expect(values[0]?.id).toBe('b')
+	expect(nextAttachmentPosition([])).toBe(0)
+	expect(nextAttachmentPosition([{ id: 'legacy', position: null }])).toBe(0)
+})
 
 describe('transaction attachment selection', () => {
 	it('accepts PDF files alongside images without making PDFs editable images', () => {

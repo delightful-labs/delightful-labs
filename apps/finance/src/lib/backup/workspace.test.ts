@@ -559,6 +559,41 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			})
 		)
 	})
+	it('retains attachment positions in a reopened backup and accepts older omitted positions', async () => {
+		const g = await seed()
+		const [link] = await writer.all(app.transactionAttachments.where({ fileId: g.file }))
+		if (!link) throw new Error('Missing attachment link')
+		await writer
+			.update(app.transactionAttachments, link.id, { position: 3 })
+			.wait({ tier: 'global' })
+		const h = capture(g)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing ordered attachment backup')
+		const payload = await open(file)
+		expect(payload.records.find((row) => row.id === link.id)?.fields.position).toEqual({
+			kind: 'integer',
+			value: '3'
+		})
+		expect(decodeFinanceBackup(payload).transactionAttachments).toContainEqual(
+			expect.objectContaining({ id: link.id, position: 3 })
+		)
+		const legacy = {
+			...payload,
+			records: payload.records.map((row) =>
+				row.type === 'transactionAttachments'
+					? {
+							...row,
+							fields: Object.fromEntries(
+								Object.entries(row.fields).filter(([name]) => name !== 'position')
+							)
+						}
+					: row
+			)
+		}
+		expect(validateFinanceBackup(legacy)).toBe(true)
+		expect(decodeFinanceBackup(legacy).transactionAttachments[0]?.position).toBeUndefined()
+	})
 	it.each([0, 2])(
 		'captures a workspace with %i attachments without skipping files',
 		async (count) => {
