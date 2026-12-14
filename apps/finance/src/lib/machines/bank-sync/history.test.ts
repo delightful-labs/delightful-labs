@@ -1,4 +1,3 @@
-import { bankMessageText } from '../../forms/bank-messages.js'
 import { expect, it } from 'vitest'
 import type { SyncAttempt } from '#lib/queries.js'
 import { selectBankLogPresentation } from './history.js'
@@ -36,7 +35,7 @@ it.each([
 		const row = { ...attempt, outcome, importSettlement }
 		const view = selectBankLogPresentation({ connections: [], attempts: [row], accounts: [] })
 			.attempts[0]
-		expect(view ? bankMessageText(view.importSettlement) : undefined).toBe(expected)
+		expect(view?.importSettlement.text).toBe(expected)
 		expect(row.importSettlement).toBe(importSettlement)
 	}
 )
@@ -56,9 +55,7 @@ it('preserves uncertainty and import-failure details when some rows were saved',
 		accounts: []
 	}).attempts[0]
 	if (!view) throw new Error('Missing attempt presentation')
-	expect(bankMessageText(view.outcome)).toBe('Failed')
-	expect(bankMessageText(view.importSettlement)).not.toBe('Saved')
-	expect(view.failure ? bankMessageText(view.failure) : undefined).toBe(
-		'Could not save Transactions.'
-	)
+	expect(view.outcome.text).toBe('Failed')
+	expect(view.importSettlement.text).not.toBe('Saved')
+	expect(view.failure?.text).toBe('Could not save Transactions.')
 })

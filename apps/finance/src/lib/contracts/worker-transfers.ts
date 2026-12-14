@@ -6,11 +6,12 @@ import {
 } from '../validation/transactions.js'
 
 export const workerSingleDeleteView = z.strictObject({
+	labels: z.strictObject({ delete: z.string(), cancel: z.string() }).optional(),
 	available: z.boolean(),
 	pending: z.boolean(),
 	feedback: z
 		.strictObject({
-			key: z.enum(['status.saved', 'forms.unknown', 'errors.unexpected_title']),
+			text: z.string(),
 			variant: z.enum(['success', 'error'])
 		})
 		.nullable()
@@ -38,25 +39,11 @@ export const workerTransferPair = z.strictObject({
 	income: transactionLedgerRecordSchema
 })
 
-/** Semantic presentation selected by the workflow; localized only by the UI. */
-export const transferStatusMessage = z.enum([
-	'loadingTransactions',
-	'loadTransactionsFailed',
-	'settling',
-	'transferSaved',
-	'cancelled',
-	'saveTransferFailed',
-	'recoveryRequired'
-])
+/** Ready-to-render status selected by the workflow. */
+export const transferStatusMessage = z.string()
 export type TransferStatusLabel = z.output<typeof transferStatusMessage>
 export const transferDeleteFeedback = z.strictObject({
-	message: z.enum([
-		'settling',
-		'deletedBoth',
-		'deletedSelected',
-		'recoveryRequired',
-		'deleteFailed'
-	]),
+	text: z.string(),
 	variant: z.enum(['loading', 'success', 'error'])
 })
 export type TransferDeleteFeedback = z.output<typeof transferDeleteFeedback>
@@ -86,7 +73,30 @@ export const workerTransferEditCommand = z.discriminatedUnion('type', [
 	})
 ])
 export type WorkerTransferEditCommand = z.output<typeof workerTransferEditCommand>
+export const workerTransferControlLabels = z.record(
+	z.enum([
+		'heading',
+		'linked',
+		'openTransaction',
+		'unlink',
+		'readOnly',
+		'saveFailed',
+		'conflict',
+		'empty',
+		'select',
+		'unavailableAccount',
+		'link',
+		'deleteBoth',
+		'deleteSelected',
+		'deleteBothEffect',
+		'deleteSelectedEffect',
+		'cancel'
+	]),
+	z.string()
+)
+export type WorkerTransferControlLabels = z.output<typeof workerTransferControlLabels>
 export const workerTransferEditView = z.strictObject({
+	labels: workerTransferControlLabels,
 	singleDelete: workerSingleDeleteView.optional(),
 	state: z.enum(['unselected', 'searching', 'matches', 'empty', 'failed', 'linked', 'conflicted']),
 	searchEnabled: z.boolean(),

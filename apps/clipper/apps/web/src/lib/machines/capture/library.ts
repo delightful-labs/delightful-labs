@@ -1,3 +1,6 @@
+import type { LibraryControlLabels } from '../../contracts/library.js'
+import type { ComponentProps } from 'svelte'
+import type { TagManager } from 'delightful-ui'
 import {
 	emptyLibraryIndex,
 	reconcileLibraryIndex,
@@ -34,7 +37,7 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
-import { action, noun, t } from '../../localization/index.js'
+import { action, noun, t, namedAction } from '../../localization/index.js'
 import { bookHref } from '../../epub/routes.js'
 import { normalizedSource } from '../../capture/source.js'
 import { stateFeedback } from '../../contracts/feedback.js'
@@ -133,6 +136,8 @@ function isValidSourceUrl(url: string) {
 	}
 }
 type Meta = {
+	libraryLabels?: LibraryControlLabels
+	tagLabels?: ComponentProps<typeof TagManager>['labels']
 	channel?: string
 	name?: string
 	variant?: WorkflowMessage['variant']
@@ -316,6 +321,50 @@ export const libraryMachine = setup({
 	}
 }).createMachine({
 	id: 'library',
+	meta: {
+		libraryLabels: {
+			heading: t('library.heading'),
+			openTags: action('open', 'tag', 2),
+			search: action('search', 'article', 2),
+			filter: action('filter', 'article', 2),
+			retry: t('actions.retry'),
+			tags: noun('tag', 2),
+			tag: noun('tag'),
+			addTag: action('add', 'tag'),
+			more: action('show', 'article', 2),
+			capture: {
+				add: action('add', 'link'),
+				restore: action('restore', 'article'),
+				url: t('capture.url_label'),
+				close: t('actions.close')
+			},
+			import: {
+				add: action('import', 'book'),
+				open: action('open', 'book'),
+				cancel: t('actions.cancel')
+			},
+			filters: {
+				status: t('library.status_label'),
+				tags: noun('tag', 2),
+				favorites: t('library.views.favorites'),
+				options: libraryViews.map((value) => ({
+					value,
+					label: value === 'trash' ? noun('trash') : t(`library.views.${value}`)
+				}))
+			}
+		},
+		tagLabels: {
+			name: noun('tag', 2),
+			search: action('search', 'tag', 2),
+			filter: t('library.status_label'),
+			actions: t('labels.actions'),
+			active: t('archive_filter.active'),
+			archived: t('archive_filter.archived'),
+			all: t('archive_filter.all'),
+			save: action('save', 'tag'),
+			cancel: t('actions.cancel')
+		}
+	},
 	initial: 'running',
 	context: ({ input }) => ({
 		capability: input,
@@ -1935,8 +1984,20 @@ export function selectLibraryView(
 			snapshot.matches({ running: { collectionLifecycle: 'active' } }) &&
 			snapshot.matches({ running: { globalTagAvailability: 'ready' } }) &&
 			!snapshot.matches({ running: { organization: 'writing' } }),
+		labels: required(libraryMachine.config.meta?.libraryLabels),
+		tagLabels: required(libraryMachine.config.meta?.tagLabels),
 		managedTags: visible
-			? c.managedTags.map(({ id, name, archivedAt }) => ({ id, name, archived: !!archivedAt }))
+			? c.managedTags.map(({ id, name, archivedAt }) => ({
+					id,
+					name,
+					archived: !!archivedAt,
+					actions: {
+						edit: namedAction('edit', name),
+						archive: namedAction('archive', name),
+						restore: namedAction('restore', name),
+						delete: namedAction('delete', name)
+					}
+				}))
 			: [],
 		organizationMessage: stateFeedback(meta, 'organization'),
 		bookMessage: stateFeedback(meta, 'book'),

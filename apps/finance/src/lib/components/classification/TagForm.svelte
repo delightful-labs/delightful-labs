@@ -3,11 +3,11 @@
 	import { InputText, Select } from 'delightful-ui'
 	import type { Tag, Category } from '#lib/queries.js'
 	import type { ManagementView } from '#lib/contracts/management-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { formReasonText } from '#lib/forms/form-messages.js'
+	import type { WorkerClassificationLabels } from '#lib/contracts/worker-forms.js'
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
+		labels,
 		scope,
 		view,
 		onopen,
@@ -17,6 +17,7 @@
 		categories,
 		catalogs = []
 	}: {
+		labels: WorkerClassificationLabels['tag']['form']
 		scope: unknown
 		view: ManagementView<Tag>
 		onopen: () => void
@@ -48,28 +49,12 @@
 	})
 </script>
 
-<FormFeedback
-	{view}
-	subject={m['nouns.tag']({ count: 1 })}
-	reasonText={(reason) => formReasonText[reason]()}
-	invalidMessage={m['forms.enter_subject']({
-		subject: m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })
-	})}
-	section="readiness"
-	{onRetryReadiness}
-/>
-<FormModal
-	{scope}
-	label={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
-	{view}
-	{onopen}
-	{onsubmit}
-	{onreset}
->
+<FormFeedback {view} section="readiness" {onRetryReadiness} />
+<FormModal {scope} label={labels.add} {view} {onopen} {onsubmit} {onreset}>
 	{#snippet fields(form)}
 		{#if catalogs.length > 0}
 			<Select
-				label={m['nouns.account']({ count: 1 })}
+				label={labels.account}
 				id="tag-catalog"
 				name="catalogAccountId"
 				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
@@ -85,14 +70,14 @@
 			</Select>
 		{/if}
 		<InputText
-			label={m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })}
+			label={labels.name}
 			id="tag-name"
 			name="name"
 			required
 			disabled={!form.fieldsEditable}
 		/>
 		<Select
-			label={m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}
+			label={labels.kind}
 			id="tag-kind"
 			name="kind"
 			required
@@ -103,45 +88,29 @@
 				categoryId = ''
 			}}
 		>
-			<option value={EXPENSE}>{m['nouns.expense']({ count: 2 })}</option>
-			<option value={INCOME}>{m['nouns.income']({ count: 1 })}</option>
+			<option value={EXPENSE}>{labels.expense}</option>
+			<option value={INCOME}>{labels.income}</option>
 		</Select>
 		<p>
-			{m['forms.select_subject']({
-				subject: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })
-			})}
+			{labels.kindHelp}
 		</p>
 		<Select
-			label={m['nouns.category']({ count: 1 })}
+			label={labels.category}
 			id="tag-category"
 			name="categoryId"
 			defaultValue=""
 			bind:value={categoryId}
 			disabled={!form.fieldsEditable}
 		>
-			<option value=""
-				>{m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</option
-			>
+			<option value="">{labels.noCategory}</option>
 			{#each categoryOptions.filter((category) => category.kind === kind) as category (category.id)}
 				<option value={category.id}
-					>{category.name} ({category.kind === EXPENSE
-						? m['nouns.expense']({ count: 2 })
-						: m['nouns.income']({ count: 1 })})</option
+					>{category.name} ({category.kind === EXPENSE ? labels.expense : labels.income})</option
 				>
 			{/each}
 		</Select>
 	{/snippet}
 	{#snippet feedback(view)}
-		<FormFeedback
-			{view}
-			subject={m['nouns.tag']({ count: 1 })}
-			reasonText={(reason) => formReasonText[reason]()}
-			invalidMessage={m['forms.enter_subject']({
-				subject: m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })
-			})}
-			successMessage={(value) =>
-				m['status.saved_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name: value.name })}
-			section="all"
-		/>
+		<FormFeedback {view} section="all" />
 	{/snippet}
 </FormModal>

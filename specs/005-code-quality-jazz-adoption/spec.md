@@ -66,6 +66,67 @@ adapter, second SDK/session owner, new dependency or SDK patch was added.
 
 ## Qualification
 
+### Machine-owned localization boundary
+
+The shared [localization guide](../../.agents/guidance/localization.md#ownership-and-translation)
+owns translation placement for both apps and the libraries. Existing state
+metadata selects feedback; machine-side selectors resolve consumer localization
+bindings before publishing worker views. Translated view data is transient and
+does not enter durable operation status, financial rows or persisted snapshots.
+Presentation receives strings and accessibility/severity data, with no translation
+callbacks or message-key resolution.
+
+Scoped forms retain their current states, events, readiness, validation, submission
+and drain ownership. Their selectors publish selected feedback and retry labels.
+Recovery states select feedback and reveal/retry labels while retaining the
+existing sensitive-data lifetime. Sharing keeps its generic operation owner and
+consumer-private catalogs. Classification and Clipper tag management prepare named
+row-action labels before passing rows to DUI's shared TagManager. These changes
+reuse existing copy and do not authorize new wording or localization dependencies.
+
+Finance sharing and invitation entry, classification, scoped-form feedback,
+profile labels, authentication feedback, bank setup/logs and transfer feedback/
+controls now publish translated text before rendering. Classification completion
+values carry semantic actions instead of catalog keys. The bank setup states own
+instructions and the next-action label, removing Svelte's state-to-copy branch.
+Clipper's library/search/filter/capture/import/tag-management and extension sign-in
+controls use the same ready-text boundary. Settings-only extension headings are
+prepared at bootstrap, without introducing a workflow for static copy.
+
+The worker form schema strips internal feedback descriptors and recovery
+capabilities. Its explicit generic Zod output contract preserves strict packed
+consumer declaration checking. Form bindings remain consumer-private; neither app
+exports a message registry to Svelte. Translated rows use the current visible
+catalog: deleted categories are excluded, including their names in tag details.
+
+This qualifies the named workflows and shared consumers, not a repository-wide
+claim that every older static label is converted. Existing Finance transaction/
+account/workspace fields and Clipper reader/annotation/application-shell labels
+still contain direct translation calls. They remain migration work under the
+same monorepo rule; they are not app-specific exceptions.
+
+Local qualification for this conversion:
+
+| Area | Verified coverage |
+| --- | --- |
+| Local First | 1,499 unit/model cases; source/library checks; strict packaging and all packed consumers, including native workers. |
+| Finance | 1,995 unit/native cases; application/service-worker/browser-test types; nine component browser cases and the complete two-session sharing flow. |
+| Clipper | 1,014 unit/native and 40 component cases; web/extension checks; all 12 packaged-extension browser cases. |
+| UI | 131 unit cases, seven TagManager browser cases and source checks. |
+| Other consumers | Website source checks and 152 tests; EPUB source and packed-consumer types. |
+| Cross-project | All 26 tooling tests, guidance discovery in six contexts, workspace links, touched-file formatting and whitespace checks. |
+
+The first final browser campaign exposed an obsolete direct-mount classification
+fixture still supplying label callbacks. The fixture now supplies the typed ready
+row/text contract; all nine cases pass without weakening assertions. Clipper's
+first campaign served an older optimized recovery component despite current source
+and packed output. Removing only the isolated checkout's Vite cache restored the
+matching implementation; the fresh packaged-extension campaign passes. No Vite
+configuration or timeout was changed. Hosted CI and production acceptance remain
+separate from these local results.
+
+### Earlier cleanup qualification
+
 Results are local and apply to their recorded batches; hosted CI and production
 acceptance are separate. Latest main `455b1ca4` is included. R10/R11 is commit
 `b1889600`; combined R15/R18 is `d5783db9`.

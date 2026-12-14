@@ -442,7 +442,7 @@ describe('Finance binding of the shared invitation authority', () => {
 			editor.send({ type: 'DELETE_TRANSACTION' })
 			await waitFor(
 				editor,
-				(snapshot) => edit.selectReport(snapshot).singleDelete?.feedback?.key === 'status.saved'
+				(snapshot) => edit.selectReport(snapshot).singleDelete?.feedback?.text === 'Saved'
 			)
 			editor.send({ type: 'SHUTDOWN' })
 			await toPromise(editor)

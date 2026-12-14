@@ -11,11 +11,7 @@
 		active: 'Default (not archived)',
 		archived: 'Archived only',
 		all: 'All',
-		edit: (name) => `Edit ${name}`,
 		save: 'Save',
-		archive: (name) => `Archive ${name}`,
-		restore: (name) => `Restore ${name}`,
-		delete: (name) => `Delete ${name}`,
 		cancel: 'Cancel'
 	}
 	const { Story } = defineMeta({
@@ -26,8 +22,28 @@
 
 <script lang="ts">
 	let rows = $state([
-		{ id: 'work', name: 'Work', archived: false },
-		{ id: 'past', name: 'Past', archived: true }
+		{
+			id: 'work',
+			name: 'Work',
+			archived: false,
+			actions: {
+				edit: 'Edit Work',
+				archive: 'Archive Work',
+				restore: 'Restore Work',
+				delete: 'Delete Work'
+			}
+		},
+		{
+			id: 'past',
+			name: 'Past',
+			archived: true,
+			actions: {
+				edit: 'Edit Past',
+				archive: 'Archive Past',
+				restore: 'Restore Past',
+				delete: 'Delete Past'
+			}
+		}
 	])
 </script>
 
@@ -46,6 +62,12 @@
 									? {
 											...row,
 											name: change.name ?? row.name,
+											actions: {
+												edit: `Edit ${change.name ?? row.name}`,
+												archive: `Archive ${change.name ?? row.name}`,
+												restore: `Restore ${change.name ?? row.name}`,
+												delete: `Delete ${change.name ?? row.name}`
+											},
 											archived:
 												change.action === 'archive'
 													? true
@@ -68,9 +90,25 @@
 				id: 'system',
 				name: 'System category',
 				archived: false,
+				actions: {
+					edit: 'Edit System category',
+					archive: 'Archive System category',
+					restore: 'Restore System category',
+					delete: 'Delete System category'
+				},
 				readonly: true
 			},
-			{ id: 'custom', name: 'Custom category', archived: false }
+			{
+				id: 'custom',
+				name: 'Custom category',
+				archived: false,
+				actions: {
+					edit: 'Edit Custom category',
+					archive: 'Archive Custom category',
+					restore: 'Restore Custom category',
+					delete: 'Delete Custom category'
+				}
+			}
 		],
 		labels,
 		onchange: () => {}

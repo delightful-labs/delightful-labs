@@ -2,11 +2,7 @@
 	import { fromStore } from 'svelte/store'
 	import { Button, Checkbox } from 'delightful-ui'
 	import SharingView from 'delightful-local-first/workspace/sharing/view'
-	import { createSharingLabels } from 'delightful-local-first/workspace/sharing/messages'
 	import type { FinanceWorkerClient } from '#lib/runtime/worker/context.js'
-	import { sharingMessageText } from '#lib/forms/form-messages.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { getLocale } from '#lib/paraglide/runtime.js'
 	let { client }: { client: FinanceWorkerClient } = $props()
 	const live = $derived(fromStore(client.view))
 	const manual = $derived(fromStore(client.manualSharingLink))
@@ -15,27 +11,15 @@
 	$effect(() => {
 		if (!view?.open) allowSettings = false
 	})
-	const heading = $derived(view?.target?.name ?? m['nouns.account']({ count: 1 }))
-	const labels = $derived(
-		createSharingLabels(getLocale(), {
-			resource: heading,
-			status: m['labels.status_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
-			workspace: m['nouns.workspace']({ count: 1 }),
-			settings: m['labels.subject_settings']({ subject: m['nouns.account']({ count: 1 }) })
-		})
-	)
-	const feedback = $derived(
-		view?.message && !view.message.action
-			? { text: sharingMessageText(view.message), variant: view.message.variant }
-			: undefined
-	)
+	const labels = $derived(view?.labels)
+	const feedback = $derived(view?.message && !view.message.action ? view.message : undefined)
 </script>
 
 <!-- Native close must run while the dialog is mounted to restore opener focus. -->
-{#if view}
+{#if view && labels}
 	<SharingView
 		{view}
-		{heading}
+		heading={labels.heading}
 		{labels}
 		{feedback}
 		manualLink={manual.current}
@@ -57,9 +41,7 @@
 								aria-describedby={`sharing-member-${member.userId}`}
 								onclick={() =>
 									client.sharingCommand({ type: 'REMOVE', subjectId: member.userId }, live.current)}
-								>{m['actions.remove_subject']({
-									subject: m['nouns.permission']({ count: 1 })
-								})}</Button
+								>{labels.removeAccess}</Button
 							>
 						</li>
 					{/each}
@@ -75,7 +57,7 @@
 		{/snippet}
 		{#snippet additionalActions()}
 			{#if view.message?.action === 'signIn'}
-				<a href="/login">{m['login.atproto_sign_in']()}</a>
+				<a href="/login">{labels.signIn}</a>
 			{/if}
 		{/snippet}
 	</SharingView>

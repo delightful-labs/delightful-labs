@@ -1,3 +1,6 @@
+import type { FormIssue } from '../../contracts/form-contract.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
+import { m } from '../../paraglide/messages.js'
 import { setup, types, type SnapshotFrom } from 'xstate'
 import {
 	createScopedFormMachine,
@@ -16,7 +19,11 @@ import { createManagementFormOptions } from './management.js'
 import { categoryFormSchema, categoryArchiveSchema } from '../../validation/categories.js'
 import { tagFormSchema, tagArchiveSchema } from '../../validation/tags.js'
 import type { Category, Tag } from '../../queries.js'
-import type { ManagementObservation } from '../../contracts/management-contract.js'
+import type {
+	ManagementObservation,
+	ManagementReason,
+	ClassificationManagementValue
+} from '../../contracts/management-contract.js'
 import type { z } from 'zod'
 type Dependencies<Result, Values> = {
 	binding: object
@@ -67,14 +74,17 @@ export function createCategoryManagementFormOptions(
 			await dependencies.manage(row.id, request.values)
 			return {
 				name: request.values.name ?? row.name,
-				message:
-					(request.values.action ?? 'archive') === 'archive'
-						? 'status.archived_subject_name'
-						: 'status.saved_subject_name'
+				action: (request.values.action ?? 'archive') === 'archive' ? 'archived' : 'saved'
 			} satisfies import('../../contracts/management-contract.js').ClassificationManagementValue
 		}
 	})
-	return { create: options, archive: archiveOptions }
+	return {
+		create: { ...options, feedback: classificationFeedback<Category>('category', true) },
+		archive: {
+			...archiveOptions,
+			feedback: classificationFeedback<ClassificationManagementValue>('category', false)
+		}
+	}
 }
 
 export function createTagManagementFormOptions(
@@ -122,7 +132,109 @@ export function createTagManagementFormOptions(
 		}),
 		persistence: dependencies.persistence
 	})
-	return { create: options, archive: archiveOptions }
+	return {
+		create: { ...options, feedback: classificationFeedback<Tag>('tag', true) },
+		archive: {
+			...archiveOptions,
+			feedback: classificationFeedback<ClassificationManagementValue>('tag', false)
+		}
+	}
+}
+
+function classificationSubject(kind: 'category' | 'tag', count = 1): string {
+	if (kind === 'category') return m['nouns.category']({ count })
+	return m['nouns.tag']({ count })
+}
+function classificationValidation(
+	kind: 'category' | 'tag',
+	creating: boolean,
+	issues: readonly FormIssue[]
+): readonly string[] {
+	const subject = classificationSubject(kind)
+	if (kind === 'tag') return creating ? [m['forms.enter_subject']({ subject })] : []
+	const name = m['forms.enter_subject']({ subject: m['labels.subject_name']({ subject }) })
+	if (!creating || !issues.some((issue) => issue.path[0] === 'kind')) return [name]
+	return [
+		name,
+		m['forms.select_subject']({
+			subject: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })
+		})
+	]
+}
+function classificationFeedback<Result extends { name: string; action?: 'archived' | 'saved' }>(
+	kind: 'category' | 'tag',
+	creating: boolean
+) {
+	return createFinanceFormFeedback<Result, ManagementReason>({
+		subject: () => classificationSubject(kind),
+		reasonText: financeFormReasonText,
+		invalidMessages: (issues) => classificationValidation(kind, creating, issues),
+		successMessage: (value) => {
+			const input = { subject: classificationSubject(kind), name: value.name }
+			if (value.action === 'archived') return m['status.archived_subject_name'](input)
+			return m['status.saved_subject_name'](input)
+		}
+	})
+}
+
+function classificationCategoryLabel(row: Category | Tag, categories: readonly Category[]): string {
+	const subject = m['nouns.category']({ count: 1 })
+	if (!('categoryId' in row) || !row.categoryId) return m['labels.no_subject']({ subject })
+	return (
+		categories.find((category) => category.id === row.categoryId && !category.deleted)?.name ??
+		m['status.unavailable_subject']({ subject })
+	)
+}
+
+function classificationLabels(kind: 'category' | 'tag', observation: ManagementObservation) {
+	const subject = ({ count }: { count: number }) => classificationSubject(kind, count)
+	const rows =
+		kind === 'category' ? observation.categories.filter((row) => !row.deleted) : observation.tags
+	return {
+		loading: m['status.loading_subject']({ subject: subject({ count: 2 }) }),
+		error: m['errors.load_subject']({ subject: subject({ count: 2 }) }),
+		form: {
+			add: m['actions.add_subject']({ subject: subject({ count: 1 }) }),
+			account: m['nouns.account']({ count: 1 }),
+			name: m['labels.subject_name']({ subject: subject({ count: 1 }) }),
+			kind: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) }),
+			expense: m['nouns.expense']({ count: 2 }),
+			income: m['nouns.income']({ count: 1 }),
+			kindHelp: m['forms.select_subject']({
+				subject: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })
+			}),
+			category: m['nouns.category']({ count: 1 }),
+			noCategory: m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })
+		},
+		name: subject({ count: 2 }),
+		filter: m['labels.status_subject']({ subject: m['nouns.archive']({ count: 1 }) }),
+		actions: m['labels.actions'](),
+		search: m['actions.search_subject']({ subject: subject({ count: 2 }) }),
+		active: m['archive_filter.active'](),
+		archived: m['archive_filter.archived'](),
+		all: m['archive_filter.all'](),
+		save: m['actions.save'](),
+		cancel: m['actions.cancel'](),
+		empty: m['labels.no_subjects_yet']({ subjects: subject({ count: 2 }) }),
+		kind: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) }),
+		transactions: m['nouns.transaction']({ count: 2 }),
+		tags: m['nouns.tag']({ count: 2 }),
+		category: m['nouns.category']({ count: 1 }),
+		rows: rows.map((row) => ({
+			id: row.id,
+			name: row.name,
+			archived: !!row.archivedAt,
+			kindLabel:
+				row.kind === 'expense' ? m['nouns.expense']({ count: 2 }) : m['nouns.income']({ count: 1 }),
+			categoryLabel: classificationCategoryLabel(row, observation.categories),
+			actions: {
+				edit: m['actions.edit_subject']({ subject: row.name }),
+				archive: m['actions.archive_subject']({ subject: row.name }),
+				restore: m['actions.restore_subject']({ subject: row.name }),
+				delete: m['actions.delete_subject']({ subject: row.name })
+			}
+		}))
+	}
 }
 
 /** One workspace-bound classification feature; scoped forms retain policy and writes. */
@@ -140,7 +252,9 @@ export function createClassificationOwner(options: {
 			context: types<{ observation: ManagementObservation }>(),
 			input: types<ManagementObservation>(),
 			output: types<{ outcome: 'closed' }>(),
-			meta: types<{ labels?: WorkerClassificationLabels }>(),
+			meta: types<{
+				labels?: (observation: ManagementObservation) => WorkerClassificationLabels
+			}>(),
 			events: {
 				OBSERVE: types<{ observation: ManagementObservation }>(),
 				CLASSIFICATION: types<{ form: ClassificationForm; command: WorkerFormCommand }>(),
@@ -163,22 +277,10 @@ export function createClassificationOwner(options: {
 		states: {
 			running: {
 				meta: {
-					labels: {
-						subjects: { category: 'nouns.category', tag: 'nouns.tag' },
-						filter: 'labels.status_subject',
-						filterSubject: 'nouns.archive',
-						actions: 'labels.actions',
-						search: 'actions.search_subject',
-						active: 'archive_filter.active',
-						archived: 'archive_filter.archived',
-						all: 'archive_filter.all',
-						edit: 'actions.edit_subject',
-						save: 'actions.save',
-						archive: 'actions.archive_subject',
-						restore: 'actions.restore_subject',
-						delete: 'actions.delete_subject',
-						cancel: 'actions.cancel'
-					}
+					labels: (observation) => ({
+						category: classificationLabels('category', observation),
+						tag: classificationLabels('tag', observation)
+					})
 				},
 				type: 'parallel',
 				onDone: { target: 'closed' },
@@ -280,7 +382,9 @@ export function createClassificationOwner(options: {
 				(child) => selectScopedFormObservation(child) === observation
 			)
 				? workerClassificationForms.safeParse({
-						labels: Object.values(snapshot.getMeta()).find((meta) => meta?.labels)?.labels,
+						labels: Object.values(snapshot.getMeta())
+							.find((meta) => meta?.labels)
+							?.labels?.(observation),
 						createCategory: selectScopedFormView(createCategory, options.categories.create),
 						archiveCategory: selectScopedFormView(archiveCategory, options.categories.archive),
 						createTag: selectScopedFormView(createTag, options.tags.create),

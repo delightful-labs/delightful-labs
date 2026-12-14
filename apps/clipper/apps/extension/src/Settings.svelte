@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { action } from '@delightful-clipper/web/localization'
+	let { label }: { label: string } = $props()
 </script>
 
-<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{action('open', 'library')}</a>
+<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{label}</a>

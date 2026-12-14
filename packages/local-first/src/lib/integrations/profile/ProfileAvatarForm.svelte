@@ -5,12 +5,14 @@
 	import type { ProfileView } from '../../contracts/profile.js'
 	import FormFeedback from '../../components/forms/FormFeedback.svelte'
 	import FormContent from '../../components/forms/FormContent.svelte'
-	import type { FormFeedbackMessages } from '../../contracts/scoped-form.js'
 	const instanceId = $props.id()
 	const avatarId = `${instanceId}-avatar`
 	const helpId = `${instanceId}-avatar-help`
 	let {
-		labels,reasonText,defaultMessages,validateFile,accept,cropper,
+		labels,
+		validateFile,
+		accept,
+		cropper,
 		profileId,
 		avatarData,
 		mimeType,
@@ -22,12 +24,25 @@
 		onRemove,
 		onSelectionChange
 	}: {
-		labels:Record<'formats'|'maxSize'|'resize'|'profile'|'invalidName'|'avatar'|'select'|'details'|'close'|'remove'|'clear'|'edit'|'invalid'|'save'|'saved'|'cropTitle'|'retry',string>
-		reasonText:(reason:import('../../contracts/profile.js').ProfileReason)=>string
-		defaultMessages: FormFeedbackMessages
-		validateFile:(file:File)=>boolean
-		accept:string
-		cropper:Snippet<[File,(file:File)=>void,()=>void]>
+		labels: Record<
+			| 'formats'
+			| 'maxSize'
+			| 'resize'
+			| 'avatar'
+			| 'select'
+			| 'details'
+			| 'close'
+			| 'remove'
+			| 'clear'
+			| 'edit'
+			| 'invalid'
+			| 'save'
+			| 'cropTitle',
+			string
+		>
+		validateFile: (file: File) => boolean
+		accept: string
+		cropper: Snippet<[File, (file: File) => void, () => void]>
 		profileId: string
 		avatarData: Uint8Array | null | undefined
 		mimeType: string | null | undefined
@@ -52,17 +67,8 @@
 	})
 </script>
 
-<Text id={helpId}
-	>{labels.formats} {labels.maxSize} {labels.resize}</Text
->
-<FormFeedback retryLabel={labels.retry} {defaultMessages}
-	{view}
-	subject={labels.profile}
-	{reasonText}
-	invalidMessage={labels.invalidName}
-	section="readiness"
-	{onRetryReadiness}
-/>
+<Text id={helpId}>{labels.formats} {labels.maxSize} {labels.resize}</Text>
+<FormFeedback {view} section="readiness" {onRetryReadiness} />
 {#key profileId}
 	<FormContent {view} {onsubmit} {onreset} {oninput}>
 		{#snippet fields(view)}
@@ -73,12 +79,10 @@
 				bind:value={() => selection.view.selected, selection.select}
 				infoLabel={labels.details}
 				closeLabel={labels.close}
-				removeLabel={!selection.view.dirty
-					? labels.remove
-					: labels.clear}
+				removeLabel={!selection.view.dirty ? labels.remove : labels.clear}
 				id={avatarId}
 				name="file"
-				accept={accept}
+				{accept}
 				aria-describedby={helpId}
 				required
 				disabled={!view.fieldsEditable}
@@ -104,28 +108,19 @@
 			{/if}
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback retryLabel={labels.retry} {defaultMessages}
-				{view}
-				subject={labels.profile}
-				{reasonText}
-				invalidMessage={labels.invalid}
-				successMessage={() =>
-					labels.saved}
-				section="result"
-			/>
+			<FormFeedback {view} section="result" />
 		{/snippet}
 	</FormContent>
 {/key}
 {#if selection.view.crop}
 	{@const crop = selection.view.crop}
 	{#key crop}
-		<Dialog
-			heading={labels.cropTitle}
-			open
-			closedby="any"
-			onclose={() => selection.dismiss(crop)}
-		>
-			{@render cropper(crop.file, (file) => selection.accept(crop, file), () => selection.dismiss(crop))}
+		<Dialog heading={labels.cropTitle} open closedby="any" onclose={() => selection.dismiss(crop)}>
+			{@render cropper(
+				crop.file,
+				(file) => selection.accept(crop, file),
+				() => selection.dismiss(crop)
+			)}
 		</Dialog>
 	{/key}
 {/if}

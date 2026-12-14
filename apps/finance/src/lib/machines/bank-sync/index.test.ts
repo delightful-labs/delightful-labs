@@ -226,6 +226,7 @@ describe('discriminated bank presentation', () => {
 		publishBankSource(actor, { ...source, connections: [] }, 0)
 		expect(selectBankView(actor.getSnapshot()).mode).toEqual({
 			kind: 'setup',
+			panel: null,
 			stage: null,
 			step: 0
 		})
@@ -242,7 +243,10 @@ describe('discriminated bank presentation', () => {
 			records: [{ ...connection, lastSyncAt: at, lastOutcome: 'succeeded', importedCount: 3 }]
 		})
 		const history = selectBankView(actor.getSnapshot()).history
-		expect(history).toMatchObject({ time: at, outcomeKey: 'bank.succeeded', imported: 3 })
+		expect(history).toMatchObject({ time: at, imported: 3 })
+		expect(actor.getSnapshot().context.lastSync?.outcomeKey).toBe('bank.succeeded')
+		expect(history?.text).toContain('Succeeded')
+		expect(history).not.toHaveProperty('outcomeKey')
 		expect(selectBankView(actor.getSnapshot()).activity).toEqual({ kind: 'idle' })
 		actor.send({ type: 'DISCOVER' })
 		expect(selectBankView(actor.getSnapshot()).activity.kind).toBe('working')
@@ -413,7 +417,9 @@ describe('bank report currency and command gating', () => {
 		expect(actor.getSnapshot().context.generation).toBe(before.context.generation)
 		expect(actor.getSnapshot().context.availability).toBe(before.context.availability)
 		expect(actor.getSnapshot().context.mappingActors).toBe(before.context.mappingActors)
-		expect(selectBankView(actor.getSnapshot()).history?.outcomeKey).toBe('bank.failed')
+		expect(actor.getSnapshot().context.lastSync?.outcomeKey).toBe('bank.failed')
+		expect(selectBankView(actor.getSnapshot()).history?.text).toContain('Failed')
+		expect(selectBankView(actor.getSnapshot()).history).not.toHaveProperty('outcomeKey')
 	})
 	it.each(['authority', 'credential'])('drains an active operation when %s changes', (change) => {
 		const actor = start()
@@ -862,6 +868,7 @@ it('renders a missing selected bank owner as restricted idle presentation', () =
 		status: undefined,
 		history: undefined,
 		logging: undefined,
-		providerAccounts: []
+		providerAccounts: [],
+		steps: []
 	})
 })

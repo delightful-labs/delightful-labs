@@ -1,8 +1,8 @@
 import {
+	workerInvitationPage,
 	workerSharingCommand,
 	workerSharingView,
-	workerSharingMessage,
-	financeSharingMessages
+	workerSharingMessage
 } from './worker-sharing.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
@@ -470,7 +470,8 @@ export const financeWorkerView = z.strictObject({
 		.default([]),
 	canLeaveWorkspace: z.boolean().default(false),
 	canReviewInvitation: z.boolean().default(false),
-	invitationEntryMessage: workerSharingMessage.default(financeSharingMessages.loading),
+	invitationPage: workerInvitationPage.nullable().default(null),
+	invitationEntryMessage: workerSharingMessage.nullable().default(null),
 	type: z.literal('VIEW'),
 	sessionRevision,
 	transactionKind: workerTransactionKind,

@@ -87,10 +87,7 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 								input.observation.facts.tags.find((tag) => tag.id === input.request.values.tagId)
 									?.name ??
 								'',
-							message:
-								input.request.values.action === 'archive'
-									? 'status.archived_subject_name'
-									: 'status.saved_subject_name'
+							action: input.request.values.action === 'archive' ? 'archived' : 'saved'
 						},
 						settlement: 'locallyPersisted'
 					}

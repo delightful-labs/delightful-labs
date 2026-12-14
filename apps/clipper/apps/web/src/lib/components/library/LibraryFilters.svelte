@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { Button, Checkbox, RadioGroup, RadioItem } from 'delightful-ui'
-	import { libraryViews, type LibraryView } from '../../capture/organization.js'
+	import { type LibraryView } from '../../capture/organization.js'
 	import type { Tag } from '../../capture/tags.js'
-	import { noun, t } from '../../localization/index.js'
+	import type { LibraryControlLabels } from '../../contracts/library.js'
 	let {
+		labels,
 		view,
 		favorites,
 		tags,
@@ -11,6 +12,7 @@
 		onfilter,
 		ontagfilter
 	}: {
+		labels: LibraryControlLabels['filters']
 		view: LibraryView
 		favorites: boolean
 		tags: Tag[]
@@ -21,19 +23,19 @@
 </script>
 
 <div class="filters">
-	<RadioGroup label={t('library.status_label')} value={view}>
-		{#each libraryViews as status}
-			<RadioItem value={status} onchange={() => onfilter(status, favorites)}
-				>{status === 'trash' ? noun('trash') : t(`library.views.${status}`)}</RadioItem
+	<RadioGroup label={labels.status} value={view}>
+		{#each labels.options as status}
+			<RadioItem value={status.value} onchange={() => onfilter(status.value, favorites)}
+				>{status.label}</RadioItem
 			>
 		{/each}
 	</RadioGroup>
 	<Button type="button" aria-pressed={favorites} onclick={() => onfilter(view, !favorites)}
-		>{t('library.views.favorites')}</Button
+		>{labels.favorites}</Button
 	>
 </div>
 {#if tags.length}
-	<div role="group" aria-label={noun('tag', 2)} class="tag-filters">
+	<div role="group" aria-label={labels.tags} class="tag-filters">
 		{#each tags as tag (tag.id)}
 			<Checkbox
 				label={tag.name}

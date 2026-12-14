@@ -1,19 +1,19 @@
 <script lang="ts">
 	import Application from '@delightful-clipper/web/application'
 	import { accountWorker } from './account-client.js'
-	import { t } from '@delightful-clipper/web/localization'
 	import Settings from './Settings.svelte'
+	let { title, openLibrary }: { title: string; openLibrary: string } = $props()
 	const createWorker = () =>
 		accountWorker(new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' }))
 	const appId = __CLIPPER_APP_ID__
 	const serverUrl = __CLIPPER_SERVER__
 </script>
 
-<svelte:head><title>{t('app.title')}</title></svelte:head>
+<svelte:head><title>{title}</title></svelte:head>
 <main>
-	<h1>{t('app.title')}</h1>
+	<h1>{title}</h1>
 	<Application {appId} {serverUrl} gatewayEnabled={false} atprotoEnabled={false} {createWorker}
-		><Settings /></Application
+		><Settings label={openLibrary} /></Application
 	>
 </main>
 

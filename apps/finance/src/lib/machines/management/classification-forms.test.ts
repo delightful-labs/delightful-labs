@@ -277,3 +277,57 @@ it('reports unexpected child completion without closing or stopping a sibling is
 		f.actor.stop()
 	}
 })
+
+it('publishes translated management and row labels again after an observed rename', async () => {
+	const f = fixture()
+	try {
+		await f.ready('archiveCategory')
+		expect(structuredClone(f.view()?.labels.category)).toMatchObject({
+			name: 'Categories',
+			rows: [
+				expect.objectContaining({
+					id: f.category.id,
+					actions: {
+						edit: 'Edit Food',
+						archive: 'Archive Food',
+						restore: 'Restore Food',
+						delete: 'Delete Food'
+					}
+				})
+			]
+		})
+		f.observe({ ...f.facts(), categories: [{ ...f.category, name: '<Travel>' }] })
+		await vi.waitFor(() =>
+			expect(f.view()?.labels.category.rows[0]?.actions.edit).toBe('Edit <Travel>')
+		)
+		f.observe({ ...f.facts(), categories: [{ ...f.category, deleted: true }] })
+		await vi.waitFor(() => expect(f.view()?.labels.category.rows).toEqual([]))
+		expect(f.view()?.labels.tag.rows[0]?.categoryLabel).toBe('Category unavailable')
+		expect(f.archiveCategory).not.toHaveBeenCalled()
+	} finally {
+		f.actor.stop()
+	}
+})
+
+it('does not ask for a hidden transaction-kind choice when only the category name is invalid', async () => {
+	const f = fixture()
+	try {
+		await f.ready('createCategory')
+		f.command('createCategory', { type: 'OPEN' })
+		f.command('createCategory', { type: 'SUBMIT', values: { name: ' ', kind: 'expense' } })
+		await vi.waitFor(() =>
+			expect(f.view()?.createCategory.feedback).toMatchObject({
+				kind: 'result',
+				result: { outcome: 'invalid' }
+			})
+		)
+		expect(f.view()?.createCategory.feedbackMessages).toContainEqual({
+			paragraphs: ['Enter Category name'],
+			role: 'alert',
+			section: 'result'
+		})
+		expect(f.createCategory).not.toHaveBeenCalled()
+	} finally {
+		f.actor.stop()
+	}
+})

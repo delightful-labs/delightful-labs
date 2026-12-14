@@ -6,8 +6,6 @@
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
-	import { m } from '#lib/paraglide/messages.js'
-	import { sharingMessageText } from '#lib/forms/form-messages.js'
 	const client = getFinanceWorker().client
 	const live = fromStore(client.view)
 	const navigation = getPageNavigation()
@@ -15,6 +13,7 @@
 	const canReview = $derived(live.current.canReviewInvitation)
 	const revision = $derived(live.current.selection.revision)
 	const sessionRevision = $derived(live.current.sessionRevision)
+	const labels = $derived(live.current.invitationPage)
 	const entryMessage = $derived(live.current.invitationEntryMessage)
 	$effect(() => {
 		if (canReview) {
@@ -27,18 +26,18 @@
 	})
 </script>
 
-<svelte:head><title>{m['nouns.account']({ count: 1 })} · {m['app.name']()}</title></svelte:head>
-<PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 1 })} />{/snippet}
-	{#if !live.current.sharing?.open}
-		{#if invalidLink}
-			<StatusMessage
-				text={m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) })}
-			/>
-		{:else if entryMessage.action === 'signIn'}
-			<a href="/login">{m['login.atproto_sign_in']()}</a>
-		{:else}
-			<StatusMessage text={sharingMessageText(entryMessage)} variant={entryMessage.variant} />
+<svelte:head><title>{labels?.documentTitle}</title></svelte:head>
+{#if labels}
+	<PageLayout {navigation}>
+		{#snippet pageHeading()}<PageHeader title={labels.heading} />{/snippet}
+		{#if !live.current.sharing?.open}
+			{#if invalidLink}
+				<StatusMessage text={labels.unavailable} />
+			{:else if entryMessage?.action === 'signIn'}
+				<a href="/login">{entryMessage.text}</a>
+			{:else if entryMessage}
+				<StatusMessage text={entryMessage.text} variant={entryMessage.variant} />
+			{/if}
 		{/if}
-	{/if}
-</PageLayout>
+	</PageLayout>
+{/if}

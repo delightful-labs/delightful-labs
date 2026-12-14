@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createSharingLabels } from 'delightful-local-first/workspace/sharing/messages'
 import { canManageSharing } from '../../domain/organization-permissions.js'
 import {
 	createSharingMachine,
@@ -6,8 +8,8 @@ import {
 import type { SharingLink } from 'delightful-local-first/workspace/sharing/contracts'
 import type { AccountSharingBundle } from '../../validation/accounts.js'
 import {
-	financeSharingMessages,
 	type WorkerSharingMessage,
+	type WorkerSharingLabels,
 	type WorkerSharingCommand,
 	type WorkerSharingView
 } from '../../contracts/worker-sharing.js'
@@ -65,7 +67,7 @@ type Input = {
 	offline: boolean
 }
 type Context = Input & {
-	sharing: WorkerSharingView | undefined
+	sharing: Omit<WorkerSharingView, 'labels'> | undefined
 	sharingGeneration: number
 	workspaceCreation: ReturnType<typeof selectWorkspaceCreationReport> | undefined
 	profileName: WorkerProfileForms['name'] | undefined
@@ -79,7 +81,19 @@ type Context = Input & {
 export function createFinanceIdentityControlsMachine(dependencies: FinanceIdentityDependencies) {
 	const sharing = createSharingMachine<AccountSharingBundle, WorkerSharingMessage>({
 		capability: dependencies.sharing,
-		messages: financeSharingMessages
+		messages: {
+			loading: { text: m['status.loading'](), variant: 'loading' },
+			offline: { text: m['database.offline'](), variant: 'info' },
+			sessionUnavailable: { text: m['login.atproto_sign_in'](), variant: 'info', action: 'signIn' },
+			unavailable: {
+				text: m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) }),
+				variant: 'error'
+			},
+			unknown: { text: m['forms.unknown'](), variant: 'info' },
+			saved: { text: m['status.saved'](), variant: 'success' },
+			copied: { text: m['status.done'](), variant: 'success' },
+			failed: { text: m['errors.unexpected_title'](), variant: 'error' }
+		}
 	})
 	function sharingScope(observation: Input['observation'], generation: number) {
 		const p = observation.profile
@@ -122,6 +136,10 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 		schemas: {
 			input: types<Input>(),
 			context: types<Context>(),
+			meta: types<{
+				sharingLabels?: (name: string | undefined) => WorkerSharingLabels
+				profileLabels?: WorkerProfileForms['labels']
+			}>(),
 			output: types<{ outcome: 'closed' }>(),
 			internalEvents: {
 				SHARING_CLOSED: types(),
@@ -168,6 +186,47 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 		}
 	}).createMachine({
 		id: 'finance-identity-controls',
+		meta: {
+			profileLabels: {
+				name: {
+					profile: m['nouns.profile']({ count: 1 }),
+					description: m['profile.name_description'](),
+					displayName: m['labels.display_name'](),
+					save: m['actions.save']()
+				},
+				avatar: {
+					formats: m['images.formats'](),
+					maxSize: m['images.max_file_size'](),
+					resize: m['images.avatar_resize'](),
+					avatar: m['nouns.avatar']({ count: 1 }),
+					select: m['actions.select_subject']({ subject: m['nouns.image']({ count: 1 }) }),
+					details: m['labels.subject_details']({ subject: m['nouns.avatar']({ count: 1 }) }),
+					close: m['actions.close'](),
+					remove: m['actions.remove_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
+					clear: m['actions.clear_selected_subject']({ subject: m['nouns.image']({ count: 1 }) }),
+					edit: m['actions.edit_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
+					invalid: m['forms.validation_error'](),
+					save: m['actions.save_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
+					cropTitle: m['images.crop_avatar_title']()
+				}
+			},
+			sharingLabels: (name) => {
+				const heading = name ?? m['nouns.account']({ count: 1 })
+				return {
+					heading,
+					...createSharingLabels('en', {
+						resource: heading,
+						status: m['labels.status_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
+						workspace: m['nouns.workspace']({ count: 1 }),
+						settings: m['labels.subject_settings']({ subject: m['nouns.account']({ count: 1 }) })
+					}),
+					removeAccess: m['actions.remove_subject']({
+						subject: m['nouns.permission']({ count: 1 })
+					}),
+					signIn: m['login.atproto_sign_in']()
+				}
+			}
+		},
 		initial: 'active',
 		context: ({ input }) => ({
 			...input,
@@ -193,10 +252,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 					online: !context.offline
 				}),
 				onSnapshot: ({ context, event, value }, enq) => {
-					const view = selectSharingView<AccountSharingBundle, WorkerSharingMessage>(
-						event.snapshot,
-						financeSharingMessages
-					)
+					const view = selectSharingView<AccountSharingBundle, WorkerSharingMessage>(event.snapshot)
 					if (
 						matchesState('active', value) &&
 						view.accepted &&
@@ -500,6 +556,9 @@ export function selectFinanceIdentityControls(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceIdentityControlsMachine>>
 ) {
 	const c = snapshot.context
+	const labels = Object.values(snapshot.getMeta())
+		.find((meta) => meta?.sharingLabels)
+		?.sharingLabels?.(c.sharing?.target?.name)
 	const canOpenSharing =
 		canManageSharing(c.observation.creation.membership) &&
 		c.observation.creation.membership.userId === c.observation.profile.identityId
@@ -533,8 +592,8 @@ export function selectFinanceIdentityControls(
 						? 'closing'
 						: 'active',
 		sharing:
-			c.sharing && (!c.sharing.open || c.sharing.scopeGeneration === c.sharingGeneration)
-				? c.sharing
+			c.sharing && labels && (!c.sharing.open || c.sharing.scopeGeneration === c.sharingGeneration)
+				? { ...c.sharing, labels }
 				: undefined,
 		sharingObservation: c.observation,
 		selectionRevision: c.selectionRevision,
@@ -545,6 +604,8 @@ export function selectFinanceIdentityControls(
 			c.observation.creation.membership.userId === c.observation.profile.identityId
 		),
 		workspaceCreation: c.workspaceCreation,
+		profileLabels: Object.values(snapshot.getMeta()).find((meta) => meta?.profileLabels)
+			?.profileLabels,
 		profileName: c.profileName,
 		profileNameObservation: c.profileNameObservation,
 		profileAvatar: c.profileAvatar,

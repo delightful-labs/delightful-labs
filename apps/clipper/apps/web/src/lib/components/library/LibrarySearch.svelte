@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { InputText } from 'delightful-ui'
-	import { action } from '../../localization/index.js'
 	let {
+		label,
 		query,
 		enabled,
 		onquery
 	}: {
+		label: string
 		query: string
 		enabled: boolean
 		onquery: (query: string) => void
@@ -14,7 +15,7 @@
 
 <InputText
 	type="search"
-	label={action('search', 'article', 2)}
+	{label}
 	maxlength={512}
 	disabled={!enabled}
 	bind:value={() => query, onquery}

@@ -2,11 +2,11 @@
 	import { onDestroy, untrack } from 'svelte'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import { Button, Dialog, FloatingActionButton, InputText, StatusMessage } from 'delightful-ui'
-	import { action, t } from '../localization/index.js'
 
 	let { actor }: { actor: LibraryClient } = $props()
 	// Library keys this form by client: observation and commands share that exact scope.
 	const client = untrack(() => actor)
+	const labels = $derived($client.view.labels.capture)
 	const dialogId = $props.id()
 	let open = $state(false)
 	let url = $state('')
@@ -31,21 +31,21 @@
 			client.send({
 				type: 'ORGANIZE',
 				request: { id, field: 'trashed', value: false }
-			})}>{action('restore', 'article')}</Button
+			})}>{labels.restore}</Button
 	>
 {/if}
 
 <FloatingActionButton
 	type="button"
-	aria-label={action('add', 'link')}
-	title={action('add', 'link')}
+	aria-label={labels.add}
+	title={labels.add}
 	aria-haspopup="dialog"
 	aria-controls={dialogId}
 	disabled={!canAdd}
 	onclick={() => (open = true)}><span aria-hidden="true">+</span></FloatingActionButton
 >
 
-<Dialog id={dialogId} heading={action('add', 'link')} bind:open closedby="any">
+<Dialog id={dialogId} heading={labels.add} bind:open closedby="any">
 	<form
 		onsubmit={(event) => {
 			event.preventDefault()
@@ -55,7 +55,7 @@
 		}}
 	>
 		<InputText
-			label={t('capture.url_label')}
+			label={labels.url}
 			name="url"
 			type="url"
 			bind:value={url}
@@ -65,8 +65,8 @@
 			disabled={!canAdd}
 		/>
 		<div class="dialog-actions">
-			<Button type="button" onclick={() => (open = false)}>{t('actions.close')}</Button>
-			<Button type="submit" disabled={!canAdd}>{action('add', 'link')}</Button>
+			<Button type="button" onclick={() => (open = false)}>{labels.close}</Button>
+			<Button type="submit" disabled={!canAdd}>{labels.add}</Button>
 		</div>
 	</form>
 </Dialog>

@@ -1,3 +1,5 @@
+import type { WorkerTransferControlLabels } from '../../contracts/worker-transfers.js'
+import { m } from '../../paraglide/messages.js'
 import { createTransactionDeleteOwner, type TransactionDeleteView } from './transaction-delete.js'
 import { transactionTransferObservation } from './transfer-observation.js'
 import type { WorkerTransferFacts } from '../../contracts/worker-transfers.js'
@@ -204,6 +206,7 @@ export function createTransactionEditMachine(
 				scopedForm: types<import('xstate').ActorRefFrom<(typeof actors)['form']>>()
 			},
 			meta: types<{
+				labels?: WorkerTransferControlLabels
 				transferStatus?: TransferStatusLabel
 				priority?: number
 				deleteFeedback?: TransferDeleteFeedback
@@ -307,6 +310,32 @@ export function createTransactionEditMachine(
 	})
 	const logic = workflow.createMachine({
 		id: 'transaction-edit-form',
+		meta: {
+			labels: {
+				heading: m['transfers.suggestions_heading'](),
+				linked: m['labels.linked_name']({ name: m['nouns.transfer']({ count: 1 }) }),
+				openTransaction: m['actions.open_subject']({
+					subject: m['nouns.transaction']({ count: 1 })
+				}),
+				unlink: m['actions.unlink_subject']({ subject: m['nouns.transfer']({ count: 1 }) }),
+				readOnly: m['forms.read_only'](),
+				saveFailed: m['errors.save_subject']({ subject: m['nouns.transfer']({ count: 1 }) }),
+				conflict: m['transfers.conflict_notice'](),
+				empty: m['labels.no_subjects_yet']({ subjects: m['nouns.transaction']({ count: 2 }) }),
+				select: m['actions.select_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
+				unavailableAccount: m['status.unavailable_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				}),
+				link: m['actions.link_existing_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
+				deleteBoth: m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 2 }) }),
+				deleteSelected: m['actions.delete_subject']({
+					subject: m['nouns.transaction']({ count: 1 })
+				}),
+				deleteBothEffect: m['transfers.delete_effect_both'](),
+				deleteSelectedEffect: m['transfers.delete_effect_selected'](),
+				cancel: m['actions.cancel']()
+			}
+		},
 		context: ({ input }) => ({
 			observation: { revision: 0, facts: input },
 			singleDeleteView: undefined,
@@ -882,7 +911,9 @@ export function createTransactionEditMachine(
 							conflicted: {},
 							searching: {
 								meta: {
-									transferStatus: 'loadingTransactions',
+									transferStatus: m['status.loading_subject']({
+										subject: m['nouns.transaction']({ count: 2 })
+									}),
 									priority: 3
 								},
 								on: {
@@ -910,7 +941,9 @@ export function createTransactionEditMachine(
 							},
 							failed: {
 								meta: {
-									transferStatus: 'loadTransactionsFailed',
+									transferStatus: m['errors.load_subject']({
+										subject: m['nouns.transaction']({ count: 2 })
+									}),
 									priority: 3
 								},
 								on: {
@@ -976,7 +1009,7 @@ export function createTransactionEditMachine(
 								}
 							},
 							operating: {
-								meta: { transferStatus: 'settling', priority: 1 },
+								meta: { transferStatus: m['forms.settling'](), priority: 1 },
 								invoke: {
 									id: 'linkOperation',
 									src: 'linkOperation',
@@ -1041,7 +1074,9 @@ export function createTransactionEditMachine(
 							},
 							succeeded: {
 								meta: {
-									transferStatus: 'transferSaved',
+									transferStatus: m['status.saved_subject']({
+										subject: m['nouns.transfer']({ count: 1 })
+									}),
 									priority: 1
 								},
 								on: {
@@ -1108,11 +1143,13 @@ export function createTransactionEditMachine(
 										}
 									},
 									cancelled: {
-										meta: { transferStatus: 'cancelled', priority: 1 }
+										meta: { transferStatus: m['status.cancelled'](), priority: 1 }
 									},
 									failed: {
 										meta: {
-											transferStatus: 'saveTransferFailed',
+											transferStatus: m['errors.save_subject']({
+												subject: m['nouns.transfer']({ count: 1 })
+											}),
 											priority: 1
 										}
 									}
@@ -1216,7 +1253,7 @@ export function createTransactionEditMachine(
 								}
 							},
 							operating: {
-								meta: { transferStatus: 'settling', priority: 2 },
+								meta: { transferStatus: m['forms.settling'](), priority: 2 },
 								invoke: {
 									id: 'unlinkOperation',
 									src: 'unlinkOperation',
@@ -1284,7 +1321,9 @@ export function createTransactionEditMachine(
 							},
 							succeeded: {
 								meta: {
-									transferStatus: 'transferSaved',
+									transferStatus: m['status.saved_subject']({
+										subject: m['nouns.transfer']({ count: 1 })
+									}),
 									priority: 2
 								},
 								on: {
@@ -1350,14 +1389,16 @@ export function createTransactionEditMachine(
 										}
 									},
 									cancelled: {
-										meta: { transferStatus: 'cancelled', priority: 2 }
+										meta: { transferStatus: m['status.cancelled'](), priority: 2 }
 									},
 									recoveryRequired: {
-										meta: { transferStatus: 'recoveryRequired', priority: 2 }
+										meta: { transferStatus: m['transfers.recovery_required'](), priority: 2 }
 									},
 									failed: {
 										meta: {
-											transferStatus: 'saveTransferFailed',
+											transferStatus: m['errors.save_subject']({
+												subject: m['nouns.transfer']({ count: 1 })
+											}),
 											priority: 2
 										}
 									}
@@ -1460,7 +1501,7 @@ export function createTransactionEditMachine(
 							},
 							operating: {
 								meta: {
-									deleteFeedback: { message: 'settling', variant: 'loading' }
+									deleteFeedback: { text: m['forms.settling'](), variant: 'loading' }
 								},
 								invoke: {
 									id: 'deleteOperation',
@@ -1544,7 +1585,7 @@ export function createTransactionEditMachine(
 									both: {
 										meta: {
 											deleteFeedback: {
-												message: 'deletedBoth',
+												text: m['transfers.delete_saved_both'](),
 												variant: 'success'
 											}
 										}
@@ -1552,7 +1593,7 @@ export function createTransactionEditMachine(
 									selected: {
 										meta: {
 											deleteFeedback: {
-												message: 'deletedSelected',
+												text: m['transfers.delete_saved_selected'](),
 												variant: 'success'
 											}
 										}
@@ -1626,7 +1667,7 @@ export function createTransactionEditMachine(
 									recoveryRequired: {
 										meta: {
 											deleteFeedback: {
-												message: 'recoveryRequired',
+												text: m['transfers.recovery_required'](),
 												variant: 'error'
 											}
 										}
@@ -1634,7 +1675,9 @@ export function createTransactionEditMachine(
 									failed: {
 										meta: {
 											deleteFeedback: {
-												message: 'deleteFailed',
+												text: m['errors.save_subject']({
+													subject: m['nouns.transaction']({ count: 2 })
+												}),
 												variant: 'error'
 											}
 										}
@@ -1725,6 +1768,7 @@ export function createTransactionEditMachine(
 	return {
 		logic,
 		selectReport: (snapshot: EditSnapshot) => ({
+			labels: required(logic.config.meta?.labels),
 			observation: snapshot.context.observation.facts,
 			singleDelete:
 				snapshot.context.singleDeleteObservation === snapshot.context.observation.facts

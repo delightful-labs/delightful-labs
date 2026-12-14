@@ -3425,7 +3425,7 @@ describe('provider login admission and shutdown', () => {
 			f.actor.send({ type: 'CONFIRM_AUTH', sessionRevision })
 			await waitFor(f.actor, (snapshot) => snapshot.matches('closeFailed'))
 			expect(navigated).not.toHaveBeenCalled()
-			expect(f.view().auth?.message?.key).toBe('login.atproto_failed')
+			expect(f.view().auth?.message?.text).toBe('Sign-in could not be completed. Please try again.')
 		} finally {
 			f.stop()
 		}
@@ -3481,7 +3481,9 @@ describe('ordered provider sign-out', () => {
 			const sessionRevision = await startBackend(f)
 			f.actor.send({ type: 'SIGN_OUT', sessionRevision })
 			await vi.waitFor(() =>
-				expect(f.view().auth?.signOutMessage?.key).toBe('login.sign_out_failed')
+				expect(f.view().auth?.signOutMessage?.text).toBe(
+					'Sign-out could not be completed. Please try again.'
+				)
 			)
 			expect(f.changeIdentity).not.toHaveBeenCalled()
 			expect(f.view().identityId).toBe(userId)
@@ -4141,7 +4143,7 @@ describe('Finance identity ownership of sharing', () => {
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
 			await vi.waitFor(() =>
 				expect(f.view().invitationEntryMessage).toEqual({
-					key: 'login.atproto_sign_in',
+					text: 'Sign in with AT Protocol',
 					variant: 'info',
 					action: 'signIn'
 				})
@@ -4149,12 +4151,12 @@ describe('Finance identity ownership of sharing', () => {
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: true })
 			await vi.waitFor(() =>
 				expect(f.view().invitationEntryMessage).toEqual({
-					key: 'database.offline',
+					text: 'Offline',
 					variant: 'info'
 				})
 			)
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
-			await vi.waitFor(() => expect(f.view().invitationEntryMessage.action).toBe('signIn'))
+			await vi.waitFor(() => expect(f.view().invitationEntryMessage?.action).toBe('signIn'))
 		} finally {
 			f.stop()
 		}
@@ -4184,7 +4186,7 @@ describe('Finance identity ownership of sharing', () => {
 			await f.start()
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
 			await vi.waitFor(() => expect(f.view().canReviewInvitation).toBe(true))
-			expect(f.view().invitationEntryMessage).toEqual({ key: 'status.loading', variant: 'loading' })
+			expect(f.view().invitationEntryMessage).toEqual({ text: 'Loading…', variant: 'loading' })
 			const scope = f.view()
 			expect(
 				selectFinanceSharingAdmission(f.actor.getSnapshot(), {

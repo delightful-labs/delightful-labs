@@ -5,7 +5,7 @@
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
-	import ProfileNameForm from '#lib/components/identity/ProfileNameForm.svelte'
+	import ProfileNameForm from 'delightful-local-first/profile/name-view'
 	import ProfileAvatarForm from '#lib/components/identity/ProfileAvatarForm.svelte'
 	import WorkerRecovery from '#lib/components/worker/WorkerRecovery.svelte'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
@@ -40,13 +40,14 @@
 	{/if}
 	{#if state.current.auth?.signOutMessage}
 		<StatusMessage
-			text={m[state.current.auth.signOutMessage.key]()}
+			text={state.current.auth.signOutMessage.text}
 			variant={state.current.auth.signOutMessage.variant}
 		/>
 	{/if}
 	<WorkerRecovery binding={client.recovery} />
 	{#if state.current.profile}
 		<ProfileNameForm
+			labels={state.current.profile.forms.labels.name}
 			profileId={state.current.profile.row?.id ?? ''}
 			displayName={state.current.profile.row?.displayName}
 			view={state.current.profile.forms.name}
@@ -56,6 +57,7 @@
 			onRetryReadiness={() => send('name', { type: 'RETRY_READINESS' })}
 		/>
 		<ProfileAvatarForm
+			labels={state.current.profile.forms.labels.avatar}
 			profileId={state.current.profile.row?.id ?? ''}
 			avatarData={state.current.profile.row?.avatarData}
 			mimeType={state.current.profile.row?.avatarMimeType}

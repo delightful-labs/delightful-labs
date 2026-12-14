@@ -59,5 +59,5 @@ export type ManagementView<Result> = ScopedFormView<Result, ManagementReason>
 
 export type ClassificationManagementValue = {
 	name: string
-	message: 'status.archived_subject_name' | 'status.saved_subject_name'
+	action: 'archived' | 'saved'
 }

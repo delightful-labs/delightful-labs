@@ -6,10 +6,14 @@
 	import type { RecoveryMessages } from '../../contracts/recovery-messages.js'
 	import RecoveryPhraseBinding from './RecoveryPhraseBinding.svelte'
 
-	let { source, capability, messages }: {
+	let {
+		source,
+		capability,
+		messages
+	}: {
 		source: RecoveryScopeSource
 		capability: RecoveryPhraseCapability
-		messages: RecoveryMessages
+		messages?: RecoveryMessages | undefined
 	} = $props()
 </script>
 

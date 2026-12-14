@@ -39,6 +39,7 @@
 		/>
 		{#if bank.history}
 			<BankSyncLog
+				labels={bank.history.labels}
 				connections={bank.history.connections}
 				connectionId={bank.history.connectionId}
 				attempts={bank.history.attempts}

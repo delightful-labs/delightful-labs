@@ -1,44 +1,38 @@
 import { z } from 'zod'
 import { workerSelection, workerSessionRevision } from './worker-scope.js'
-import type { SharingMessages } from 'delightful-local-first/workspace/sharing/contracts'
 import { accountSharingBundleSchema } from '../validation/accounts.js'
 
 const variant = z.enum(['info', 'loading', 'success', 'error'])
-export const workerSharingMessage = z.union([
-	z.strictObject({
-		key: z.enum([
-			'status.loading',
-			'database.offline',
-			'login.atproto_sign_in',
-			'forms.unknown',
-			'status.saved',
-			'status.done',
-			'errors.unexpected_title'
-		]),
-		variant,
-		action: z.literal('signIn').optional()
-	}),
-	z.strictObject({
-		key: z.literal('status.unavailable_subject'),
-		subject: z.literal('account'),
-		action: z.literal('signIn').optional(),
-		variant
-	})
-])
+export const workerSharingMessage = z.strictObject({
+	text: z.string(),
+	variant,
+	action: z.literal('signIn').optional()
+})
 export type WorkerSharingMessage = z.output<typeof workerSharingMessage>
-/** Existing approved messages, selected by the shared worker workflow. */
-export const financeSharingMessages: SharingMessages<WorkerSharingMessage> = {
-	loading: { key: 'status.loading', variant: 'loading' },
-	offline: { key: 'database.offline', variant: 'info' },
-	sessionUnavailable: { key: 'login.atproto_sign_in', variant: 'info', action: 'signIn' },
-	unavailable: { key: 'status.unavailable_subject', subject: 'account', variant: 'error' },
-	unknown: { key: 'forms.unknown', variant: 'info' },
-	saved: { key: 'status.saved', variant: 'success' },
-	copied: { key: 'status.done', variant: 'success' },
-	failed: { key: 'errors.unexpected_title', variant: 'error' }
-}
+export const workerSharingLabels = z.strictObject({
+	heading: z.string(),
+	share: z.string(),
+	accept: z.string(),
+	copy: z.string(),
+	check: z.string(),
+	leave: z.string(),
+	allowChanges: z.string(),
+	link: z.string(),
+	linkInstructions: z.string(),
+	close: z.string(),
+	removeAccess: z.string(),
+	signIn: z.string()
+})
+export type WorkerSharingLabels = z.output<typeof workerSharingLabels>
+export const workerInvitationPage = z.strictObject({
+	heading: z.string(),
+	documentTitle: z.string(),
+	unavailable: z.string()
+})
+export type WorkerInvitationPage = z.output<typeof workerInvitationPage>
 const target = z.strictObject({ workspaceId: z.uuid(), scopeId: z.uuid(), name: z.string() })
 export const workerSharingView = z.strictObject({
+	labels: workerSharingLabels,
 	open: z.boolean(),
 	scopeGeneration: z.number().int().nonnegative().nullable(),
 	online: z.boolean(),

@@ -94,28 +94,57 @@ export const workerTagFormView = createWorkerFormViewSchema(
 export const workerClassificationArchiveView = createWorkerFormViewSchema(
 	z.strictObject({
 		name: z.string(),
-		message: z.enum(['status.archived_subject_name', 'status.saved_subject_name'])
+		action: z.enum(['archived', 'saved'])
 	}),
 	z.enum(MANAGEMENT_REASON)
 )
-export const workerClassificationLabels = z.strictObject({
-	subjects: z.strictObject({
-		category: z.literal('nouns.category'),
-		tag: z.literal('nouns.tag')
+const classificationLabels = z.strictObject({
+	loading: z.string(),
+	error: z.string(),
+	form: z.strictObject({
+		add: z.string(),
+		account: z.string(),
+		name: z.string(),
+		kind: z.string(),
+		expense: z.string(),
+		income: z.string(),
+		kindHelp: z.string(),
+		category: z.string(),
+		noCategory: z.string()
 	}),
-	filter: z.literal('labels.status_subject'),
-	filterSubject: z.literal('nouns.archive'),
-	actions: z.literal('labels.actions'),
-	search: z.literal('actions.search_subject'),
-	active: z.literal('archive_filter.active'),
-	archived: z.literal('archive_filter.archived'),
-	all: z.literal('archive_filter.all'),
-	edit: z.literal('actions.edit_subject'),
-	save: z.literal('actions.save'),
-	archive: z.literal('actions.archive_subject'),
-	restore: z.literal('actions.restore_subject'),
-	delete: z.literal('actions.delete_subject'),
-	cancel: z.literal('actions.cancel')
+	name: z.string(),
+	filter: z.string(),
+	actions: z.string(),
+	search: z.string(),
+	active: z.string(),
+	archived: z.string(),
+	all: z.string(),
+	save: z.string(),
+	cancel: z.string(),
+	empty: z.string(),
+	kind: z.string(),
+	transactions: z.string(),
+	tags: z.string(),
+	category: z.string(),
+	rows: z.array(
+		z.strictObject({
+			id: z.uuid(),
+			name: z.string(),
+			archived: z.boolean(),
+			kindLabel: z.string(),
+			categoryLabel: z.string(),
+			actions: z.strictObject({
+				edit: z.string(),
+				archive: z.string(),
+				restore: z.string(),
+				delete: z.string()
+			})
+		})
+	)
+})
+export const workerClassificationLabels = z.strictObject({
+	category: classificationLabels,
+	tag: classificationLabels
 })
 export type WorkerClassificationLabels = z.output<typeof workerClassificationLabels>
 export const workerClassificationForms = z.strictObject({
@@ -131,7 +160,29 @@ export const workerProfileFormView = createWorkerFormViewSchema(
 	z.undefined(),
 	z.enum(['sessionUnavailable', 'loadFailed', 'loading', 'profileUnavailable'])
 )
+export const workerProfileLabels = z.strictObject({
+	name: z.record(z.enum(['profile', 'description', 'displayName', 'save']), z.string()),
+	avatar: z.record(
+		z.enum([
+			'formats',
+			'maxSize',
+			'resize',
+			'avatar',
+			'select',
+			'details',
+			'close',
+			'remove',
+			'clear',
+			'edit',
+			'invalid',
+			'save',
+			'cropTitle'
+		]),
+		z.string()
+	)
+})
 export const workerProfileForms = z.strictObject({
+	labels: workerProfileLabels,
 	name: workerProfileFormView,
 	avatar: workerProfileFormView
 })

@@ -1,11 +1,9 @@
 <script lang="ts">
 	import TransactionForm from '../transactions/TransactionForm.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
-	import { formReasonText } from '../../forms/form-messages.js'
 	import type { FinanceWorkerView, WorkerCommandScope } from '../../contracts/worker-application.js'
 	import type { WorkerFormCommand } from '../../contracts/worker-forms.js'
 	import { transactionPages } from '../../domain/transaction-kind.js'
-	import { m } from '../../paraglide/messages.js'
 	let {
 		view,
 		entry = view.transactionEntry,
@@ -54,9 +52,6 @@
 {#if entry}
 	<FormFeedback
 		view={entry.form}
-		subject={m['nouns.transaction']({ count: 1 })}
-		reasonText={(reason) => formReasonText[reason]()}
-		invalidMessage={m['forms.validation_error']()}
 		section={entry.form.readiness.kind === 'ready' ? 'readiness' : 'all'}
 		onRetryReadiness={() => send({ type: 'RETRY_READINESS' })}
 	/>

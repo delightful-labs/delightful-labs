@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import { createAsyncLogic, setup, types, matchesState, type SnapshotFrom } from 'xstate'
 import { required } from '../../domain/required.js'
 import { canDeleteAccount } from '../../domain/organization-permissions.js'
@@ -50,6 +51,7 @@ export function createTransactionDeleteOwner(
 		schemas: {
 			input: types<TransactionEntryObservation>(),
 			context: types<Context>(),
+			meta: types<{ labels?: NonNullable<WorkerSingleDeleteView['labels']> }>(),
 			events: {
 				OBSERVE: types<{ observation: TransactionEntryObservation }>(),
 				DELETE: types(),
@@ -59,6 +61,12 @@ export function createTransactionDeleteOwner(
 		actors: { remove }
 	}).createMachine({
 		id: 'transaction-delete',
+		meta: {
+			labels: {
+				delete: m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 1 }) }),
+				cancel: m['actions.cancel']()
+			}
+		},
 		initial: 'idle',
 		context: ({ input }) => ({
 			facts: input,
@@ -117,7 +125,7 @@ export function createTransactionDeleteOwner(
 							context: {
 								result: {
 									generation: request.generation,
-									feedback: { key: 'errors.unexpected_title', variant: 'error' }
+									feedback: { text: m['errors.unexpected_title'](), variant: 'error' }
 								},
 								request: undefined
 							}
@@ -140,7 +148,7 @@ export function createTransactionDeleteOwner(
 									context: {
 										result: {
 											generation: required(context.request).generation,
-											feedback: { key: 'status.saved', variant: 'success' }
+											feedback: { text: m['status.saved'](), variant: 'success' }
 										},
 										request: undefined
 									}
@@ -153,7 +161,7 @@ export function createTransactionDeleteOwner(
 									context: {
 										result: {
 											generation: required(context.request).generation,
-											feedback: { key: 'forms.unknown', variant: 'error' }
+											feedback: { text: m['forms.unknown'](), variant: 'error' }
 										},
 										request: undefined
 									}
@@ -169,6 +177,7 @@ export function createTransactionDeleteOwner(
 	function selectReport(snapshot: SnapshotFrom<typeof logic>) {
 		const context = snapshot.context
 		const view: TransactionDeleteView = {
+			labels: required(logic.config.meta?.labels),
 			available: snapshot.matches('idle') && allowed(context.facts),
 			pending: snapshot.matches('operating'),
 			feedback: context.result?.generation === context.generation ? context.result.feedback : null

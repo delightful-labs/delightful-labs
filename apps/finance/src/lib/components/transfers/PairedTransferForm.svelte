@@ -6,7 +6,6 @@
 	import { amountInputPattern } from '#lib/domain/money.js'
 	import { todayDateOnly } from '#lib/domain/date-only.js'
 	import { m } from '#lib/paraglide/messages.js'
-	import { internalTransferEntryReasonLabels } from '#lib/forms/form-messages.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	import FormContent from '../forms/FormContent.svelte'
 
@@ -164,11 +163,6 @@
 		{/if}
 	{/snippet}
 	{#snippet feedback()}
-		<FormFeedback
-			{view}
-			subject={m['nouns.transfer']({ count: 1 })}
-			reasonText={(reason) => internalTransferEntryReasonLabels[reason]()}
-			invalidMessage={m['forms.validation_error']()}
-		/>
+		<FormFeedback {view} />
 	{/snippet}
 </FormContent>

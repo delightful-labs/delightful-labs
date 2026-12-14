@@ -34,9 +34,9 @@ compiler details remain integration facts in the shared guide.
 
 The disposition ledger retains original source text as migration evidence and
 marks the retired profiles accordingly. Historical presentation-translation
-wording does not override current guidance. This documentation change does not
-complete runtime adoption: Finance's existing key-based sharing/classification
-views still require conversion to ready-to-render text.
+wording does not override current guidance. At this documentation checkpoint, runtime adoption remained outstanding. The
+subsequent [machine-owned localization change](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary)
+records conversion and qualification of the affected shared workflows and consumers.
 
 Qualification: shared guidance/link discovery passes in all six contexts, all 26
 monorepo tooling tests pass, workspace peer links pass, and whitespace checks pass.

@@ -9,7 +9,6 @@
 	import LibraryFilterPopovers from '../components/library/LibraryFilterPopovers.svelte'
 	import ArticleList from '../components/library/ArticleList.svelte'
 	import ArticleTags from './ArticleTags.svelte'
-	import { action, t, noun, namedAction } from '../localization/index.js'
 	import AddLink from './AddLink.svelte'
 	import ImportBook from './ImportBook.svelte'
 	import { Heading } from 'delightful-ui'
@@ -37,22 +36,21 @@
 	let newTagName = $state('')
 	const filterState = $derived($client.filters)
 	const view = $derived($client.view)
+	const labels = $derived(view.labels)
 </script>
 
-<section aria-label={t('library.heading')}>
+<section aria-label={labels.heading}>
 	<div class="library-header">
-		<Heading level="h1" size="xl" tabindex={-1} {...headingAttachment}
-			>{t('library.heading')}</Heading
-		>
-		<Button type="button" onclick={() => (managementOpen = true)}>{action('open', 'tag', 2)}</Button
-		>
+		<Heading level="h1" size="xl" tabindex={-1} {...headingAttachment}>{labels.heading}</Heading>
+		<Button type="button" onclick={() => (managementOpen = true)}>{labels.openTags}</Button>
 		<LibraryFilterPopovers
-			searchLabel={action('search', 'article', 2)}
+			searchLabel={labels.search}
 			onsearch={() => client.send({ type: 'SEARCH_OPEN' })}
-			filtersLabel={action('filter', 'article', 2)}
+			filtersLabel={labels.filter}
 		>
 			{#snippet search()}
 				<LibrarySearch
+					label={labels.search}
 					query={filterState.query}
 					enabled={view.search.enabled}
 					onquery={(query) => client.send({ type: 'QUERY', query })}
@@ -60,6 +58,7 @@
 			{/snippet}
 			{#snippet filters()}
 				<LibraryFilters
+					labels={labels.filters}
 					view={filterState.view}
 					favorites={filterState.favorites}
 					tags={view.tags}
@@ -74,12 +73,13 @@
 	{#if view.search.message}<StatusMessage {...view.search.message} />{/if}
 	{#if view.search.canRetry}<Button
 			type="button"
-			onclick={() => client.send({ type: 'RETRY_SEARCH' })}>{t('actions.retry')}</Button
+			onclick={() => client.send({ type: 'RETRY_SEARCH' })}>{labels.retry}</Button
 		>{/if}
 	{#if view.organizationMessage}<StatusMessage {...view.organizationMessage} />{/if}
 	{#if view.listMessage}<StatusMessage {...view.listMessage} />{/if}
 	{#if view.emptyMessage}<p>{view.emptyMessage.text}</p>{/if}
 	<ArticleList
+		moreLabel={labels.more}
 		rows={view.rows}
 		hasMore={$client.hasMore}
 		onmore={() => client.more()}
@@ -119,7 +119,7 @@
 	}}
 />
 
-<Dialog heading={noun('tag', 2)} bind:open={managementOpen}>
+<Dialog heading={labels.tags} bind:open={managementOpen}>
 	{#if managementOpen}
 		{#if view.organizationMessage}<StatusMessage {...view.organizationMessage} />{/if}
 		<form
@@ -132,32 +132,18 @@
 			}}
 		>
 			<InputText
-				label={noun('tag')}
+				label={labels.tag}
 				required
 				bind:value={newTagName}
 				disabled={!view.canManageTags}
 			/>
-			<Button type="submit" disabled={!view.canManageTags}>{action('add', 'tag')}</Button>
+			<Button type="submit" disabled={!view.canManageTags}>{labels.addTag}</Button>
 		</form>
 		<TagManager
 			normalizeTag={tagComparisonKey}
 			rows={view.managedTags}
 			disabled={!view.canManageTags}
-			labels={{
-				name: noun('tag', 2),
-				search: action('search', 'tag', 2),
-				filter: t('library.status_label'),
-				actions: t('labels.actions'),
-				active: t('archive_filter.active'),
-				archived: t('archive_filter.archived'),
-				all: t('archive_filter.all'),
-				edit: (name) => namedAction('edit', name),
-				save: action('save', 'tag'),
-				archive: (name) => namedAction('archive', name),
-				restore: (name) => namedAction('restore', name),
-				delete: (name) => namedAction('delete', name),
-				cancel: t('actions.cancel')
-			}}
+			labels={view.tagLabels}
 			onchange={(change) => {
 				if (change.action === 'rename' && change.name !== undefined)
 					client.send({

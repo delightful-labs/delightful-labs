@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte'
 	import { Button } from 'delightful-ui'
-	import { action } from '../../localization/index.js'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import ArticleListItem from './ArticleListItem.svelte'
 	let {
+		moreLabel,
 		rows,
 		readable,
 		enabled,
@@ -17,6 +17,7 @@
 		hasMore,
 		onmore
 	}: {
+		moreLabel: string
 		rows: LibraryArticle[]
 		readable: Record<string, boolean>
 		enabled: boolean
@@ -99,9 +100,7 @@
 		{/each}
 	</ul>
 	{#if hasMore}
-		<Button type="button" aria-controls={listId} onclick={showNext}
-			>{action('show', 'article', 2)}</Button
-		>
+		<Button type="button" aria-controls={listId} onclick={showNext}>{moreLabel}</Button>
 	{/if}
 {/if}
 

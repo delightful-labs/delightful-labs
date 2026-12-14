@@ -1,3 +1,4 @@
+import type { RecoveryMessages } from './recovery-messages.js'
 /** Non-secret scope only. The binding token must never be a database account handle. */
 export type AvailableRecoveryScope = Readonly<{
 	kind: 'available'
@@ -27,6 +28,12 @@ export type RecoveryPhraseEvent =
 	| { type: 'OBSERVE'; scope: RecoveryScope }
 
 /** The revealed variant is sensitive: do not log, persist, inspect, or retain old views. */
-export type RecoveryPhraseView =
+export type RecoveryPresentation = {
+	labels: RecoveryMessages
+	revealLabel: string
+	feedback: { text: string; variant: 'info' | 'loading' | 'error' } | null
+}
+export type RecoveryPhraseView = { presentation?: RecoveryPresentation } & (
 	| { kind: 'unavailable' | 'hidden' | 'revealing' | 'failed' | 'closed' }
 	| { kind: 'revealed'; phrase: string; confirmation: 'unconfirmed' | 'confirmed' }
+)

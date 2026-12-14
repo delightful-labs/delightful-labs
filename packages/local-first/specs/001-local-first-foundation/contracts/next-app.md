@@ -213,10 +213,11 @@ consumers under `fixtures/package-consumer/` for transaction, selection, naming 
 Use `forms/contracts`, `forms/readiness`, `forms/write`, `forms/submission` and `forms/workflow`
 individually or compose a single-write operation through `forms/policy`. Schema validation only
 requires `parseAsync`; it does not require Zod. Supply `validationIssues(error)` to normalize your
-validator's field issues. Supply `defaultMessages` to the feedback/profile presentation,
-not the workflow. The machine selects plain `feedbackDescriptors`; `forms/feedback` formats
-those descriptors with the current locale and caller-owned messages. Complex
-writes supply a persistence actor instead of a promise containing a hidden workflow.
+validator's field issues. Supply consumer-private `feedback` localization bindings to the
+form options. The machine selects feedback in state metadata; its view selector resolves
+translated `feedbackMessages` and `labels` before rendering. Worker projection removes
+internal descriptors. Feedback/profile components render ready text and accept no translation
+callbacks. Complex writes supply a persistence actor instead of a promise containing a hidden workflow.
 
 `forms/svelte` attaches one controller with `observe`, the exact binding/policy options, dependencies
 and optional diagnostics. `forms/lifecycle` drains before stopping. The presentation exports are

@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
@@ -393,6 +395,11 @@ export function createTransactionEntryFormOptions(
 		SnapshotFrom<typeof persistence>
 	>({
 		...common,
+		feedback: createFinanceFormFeedback<void, TransactionEntryReason>({
+			subject: () => m['nouns.transaction']({ count: 1 }),
+			reasonText: financeFormReasonText,
+			invalidMessages: () => [m['forms.validation_error']()]
+		}),
 		schema: withAttachmentSelectionValidation(schema, deps.observe),
 		mode: 'create',
 		successContent: 'replace',
@@ -430,6 +437,11 @@ export function createTransactionEditFormOptions(
 		SnapshotFrom<typeof persistence>
 	>({
 		...common,
+		feedback: createFinanceFormFeedback<void, TransactionEntryReason>({
+			subject: () => m['nouns.transaction']({ count: 1 }),
+			reasonText: financeFormReasonText,
+			invalidMessages: () => [m['forms.validation_error']()]
+		}),
 		schema: withAttachmentSelectionValidation(schema, deps.observe),
 		mode: 'edit',
 		initialValues: (facts) => {

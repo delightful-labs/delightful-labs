@@ -1,6 +1,5 @@
 <script lang="ts">
-	import type { ComponentProps } from 'svelte'
-	import { EXPENSE } from '#lib/domain/transaction-kind.js'
+	import type { WorkerClassificationLabels } from '#lib/contracts/worker-forms.js'
 	import { TagManager } from 'delightful-ui'
 	import type { Category } from '#lib/queries.js'
 	import { normalizedName } from '#lib/domain/names.js'
@@ -9,9 +8,7 @@
 		ManagementView,
 		ClassificationManagementValue
 	} from '#lib/contracts/management-contract.js'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		categories,
@@ -22,7 +19,7 @@
 		labels
 	}: {
 		categories: readonly Category[]
-		labels: ComponentProps<typeof TagManager>['labels']
+		labels: WorkerClassificationLabels['category']
 		counts: ReadonlyMap<string, { transactions: number; tags: number }>
 		manageableCategoryIds: readonly string[]
 		archiveView: ManagementView<ClassificationManagementValue>
@@ -35,47 +32,26 @@
 	const numbers = $derived(new Intl.NumberFormat(getLocale()))
 </script>
 
-<FormFeedback
-	view={archiveView}
-	subject={m['nouns.category']({ count: 1 })}
-	reasonText={(reason) => formReasonText[reason]()}
-	invalidMessage={m['forms.enter_subject']({
-		subject: m['labels.subject_name']({ subject: m['nouns.category']({ count: 1 }) })
-	})}
-	successMessage={(value) =>
-		m[value.message]({ subject: m['nouns.category']({ count: 1 }), name: value.name })}
-	section="result"
-/>
+<FormFeedback view={archiveView} section="result" />
 {#if !categories.length}<p>
-		{m['labels.no_subjects_yet']({ subjects: m['nouns.category']({ count: 2 }) })}
+		{labels.empty}
 	</p>{/if}
 <TagManager
 	normalizeTag={normalizedName}
-	rows={categories.map((category) => ({
-		id: category.id,
-		name: category.name,
-		archived: !!category.archivedAt,
-		readonly: !manageableCategoryIds.includes(category.id)
-	}))}
+	rows={labels.rows.map((row) => ({ ...row, readonly: !manageableCategoryIds.includes(row.id) }))}
 	disabled={!archiveView.canSubmit}
 	{labels}
 	onchange={onManage}
 >
 	{#snippet headers()}
-		<th scope="col"
-			>{m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}</th
-		>
-		<th scope="col">{m['nouns.transaction']({ count: 2 })}</th>
-		<th scope="col">{m['nouns.tag']({ count: 2 })}</th>
+		<th scope="col">{labels.kind}</th>
+		<th scope="col">{labels.transactions}</th>
+		<th scope="col">{labels.tags}</th>
 	{/snippet}
 	{#snippet details(id)}
 		{@const category = categories.find((row) => row.id === id)}
 		{#if category}
-			<td
-				>{category.kind === EXPENSE
-					? m['nouns.expense']({ count: 2 })
-					: m['nouns.income']({ count: 1 })}</td
-			>
+			<td>{labels.rows.find((row) => row.id === id)?.kindLabel}</td>
 			<td>{numbers.format(counts.get(id)?.transactions ?? 0)}</td>
 			<td>{numbers.format(counts.get(id)?.tags ?? 0)}</td>
 		{/if}

@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import type { AccountFormValues } from '#lib/validation/accounts.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import { normalizedName } from '#lib/domain/names.js'
@@ -367,6 +369,31 @@ export function createAccountCreationFormOptions(dependencies: {
 		AccountCreationObservation,
 		SnapshotFrom<typeof availability>
 	>({
+		feedback: createFinanceFormFeedback<Account, AccountCreationReason>({
+			subject: () => m['nouns.account']({ count: 1 }),
+			reasonText: (reason) => {
+				if (reason === 'sessionUnavailable') return m['accounts.create_session_unavailable']()
+				if (reason === 'readOnly') return m['accounts.create_restricted']()
+				if (reason === 'loadFailed')
+					return m['errors.load_subject']({ subject: m['nouns.account']({ count: 2 }) })
+				if (reason === 'loading')
+					return m['status.loading_subject']({ subject: m['nouns.account']({ count: 2 }) })
+				return financeFormReasonText(reason)
+			},
+			invalidMessages: () => [
+				m['forms.enter_subject']({
+					subject: m['labels.subject_name']({ subject: m['nouns.account']({ count: 1 }) })
+				}),
+				m['forms.select_subject']({
+					subject: m['labels.subject_type']({ subject: m['nouns.account']({ count: 1 }) })
+				})
+			],
+			successMessage: (value) =>
+				m['status.saved_subject_name']({
+					subject: m['nouns.account']({ count: 1 }),
+					name: value.name
+				})
+		}),
 		schema: accountFormSchema,
 		mode: 'create',
 		availability,

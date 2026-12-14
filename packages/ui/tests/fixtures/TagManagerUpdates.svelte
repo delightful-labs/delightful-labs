@@ -3,7 +3,17 @@
 	import TagManager from '../../src/lib/Components/TagManager.svelte'
 
 	let rows = $state<ComponentProps<typeof TagManager>['rows']>([
-		{ id: 'work', name: 'Work', archived: false }
+		{
+			id: 'work',
+			name: 'Work',
+			archived: false,
+			actions: {
+				edit: 'Edit Work',
+				archive: 'Archive Work',
+				restore: 'Restore Work',
+				delete: 'Delete Work'
+			}
+		}
 	])
 	let readonly = $state(false)
 	let mutations = $state(0)
@@ -33,11 +43,7 @@
 		active: 'Default (not archived)',
 		archived: 'Archived only',
 		all: 'All',
-		edit: (name) => `Edit ${name}`,
 		save: 'Save',
-		archive: (name) => `Archive ${name}`,
-		restore: (name) => `Restore ${name}`,
-		delete: (name) => `Delete ${name}`,
 		cancel: 'Cancel'
 	}}
 	onchange={() => mutations++}

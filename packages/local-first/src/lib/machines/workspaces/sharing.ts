@@ -137,6 +137,7 @@ export function createSharingMachine<Role, Message>(configuration: {
 			input: types<Observation>(),
 			context: types<Context>(),
 			output: types<{ outcome: 'closed' }>(),
+			meta: types<{ messages?: SharingMessages<Message> }>(),
 			events: {
 				OPEN: types<Omit<Extract<SharingCommandEvent<Role>, { type: 'OPEN' }>, 'type'>>(),
 				REVIEW: types<{ link: SharingLink }>(),
@@ -201,6 +202,7 @@ export function createSharingMachine<Role, Message>(configuration: {
 	}
 	return model.createMachine({
 		id: 'sharing',
+		meta: { messages },
 		initial: 'idle',
 		context: ({ input }) => ({
 			...input,
@@ -544,7 +546,9 @@ export function createSharingMachine<Role, Message>(configuration: {
 }
 export function selectSharingView<Role, Message>(
 	snapshot: SnapshotFrom<ReturnType<typeof createSharingMachine<Role, Message>>>,
-	messages: SharingMessages<Message>
+	messages: SharingMessages<Message> = required(
+		Object.values(snapshot.getMeta()).find((meta) => meta?.messages)?.messages
+	)
 ): SharingView<Role, Message> {
 	const c = snapshot.context
 	const interrupted =

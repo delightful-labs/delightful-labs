@@ -8,7 +8,7 @@
 	import type { RuntimeView } from '../runtime/worker/views.js'
 	import { provideWorkerLibrary } from '../runtime/worker/context.js'
 	import type { WorkflowMessage } from '../contracts/feedback.js'
-	import { action, t, recoveryMessages } from '../localization/index.js'
+	import { action, t } from '../localization/index.js'
 	let {
 		appId,
 		serverUrl,
@@ -154,7 +154,6 @@
 		{/if}
 		{#if recoveryAvailable}<RecoveryView
 				view={recovery}
-				messages={recoveryMessages()}
 				onReveal={() => recover('REVEAL')}
 				onRetry={() => recover('RETRY')}
 				onHide={() => recover('HIDE')}

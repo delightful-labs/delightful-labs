@@ -1,8 +1,9 @@
+import { m } from '../../paraglide/messages.js'
 import { required } from './identity.js'
 import type { BankHistoryRecord, LastSync, Connection } from './types.js'
 import type { SyncAttempt, SyncAccountResult } from '#lib/queries.js'
 import type { BankMessage, BankLogPresentation } from '#lib/contracts/bank-presentation-contract.js'
-import { bankFailureStatuses } from './status.js'
+import { bankFailureMessage } from './status.js'
 import { types, setup } from 'xstate'
 import type { ActorRef, Snapshot } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
@@ -62,13 +63,36 @@ type NativeEvent0 =
 	| import('xstate').ErrorPlatformEvent
 
 export const bankHistoryMachine = setup({
-	schemas: { context: types<Context>(), events: events0, input: types<Input>() },
+	schemas: {
+		context: types<Context>(),
+		events: events0,
+		input: types<Input>(),
+		meta: types<{ labels?: BankLogPresentation['labels'] }>()
+	},
 	guards: {
 		currentRevision: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 			'revision' in event && event.revision === context.revision
 	},
 	actions: {}
 }).createMachine({
+	meta: {
+		labels: {
+			unspecified: m['labels.unspecified'](),
+			unavailable: m['developer.unavailable'](),
+			imported: m['actions.imported'](),
+			existing: m['actions.existing'](),
+			omitted: m['actions.omitted'](),
+			description: m['labels.description'](),
+			heading: m['bank.log_title'](),
+			bank: m['bank.title'](),
+			empty: m['labels.no_subjects_yet']({ subjects: m['bank.log_title']() }),
+			start: m['labels.start_subject']({ subject: m['nouns.date']({ count: 1 }) }),
+			end: m['labels.end_subject']({ subject: m['nouns.date']({ count: 1 }) }),
+			createdBy: m['transactions.created_by'](),
+			status: m['labels.status_subject']({ subject: m['bank.title']() }),
+			more: m['labels.more_subjects']({ subjects: m['bank.log_title']() })
+		}
+	},
 	id: 'bank-history',
 	tags: ['historical-outcome'],
 	context: ({ input }) => ({ ...input, records: [], connectionId: undefined, summary: undefined }),
@@ -199,31 +223,34 @@ export const bankHistoryMachine = setup({
 })
 
 const outcomeMessages = {
-	unfinished: { key: 'labels.unspecified' },
-	succeeded: { key: 'bank.succeeded' },
-	partial: { key: 'bank.partial' },
-	failed: { key: 'bank.failed' },
-	cancelled: { key: 'status.cancelled' }
+	unfinished: { text: m['labels.unspecified']() },
+	succeeded: { text: m['bank.succeeded']() },
+	partial: { text: m['bank.partial']() },
+	failed: { text: m['bank.failed']() },
+	cancelled: { text: m['status.cancelled']() }
 } satisfies Record<SyncAttempt['outcome'], BankMessage>
 const connectionMessages = {
 	active: outcomeMessages.succeeded,
 	error: outcomeMessages.failed,
-	revoked: { key: 'unavailableBank' }
+	revoked: { text: m['status.unavailable_subject']({ subject: m['bank.title']() }) }
 } satisfies Record<Connection['status'], BankMessage>
-const savedMessage: BankMessage = { key: 'status.saved' }
+const savedMessage: BankMessage = { text: m['status.saved']() }
 const settlementMessages = {
-	notStarted: { key: 'bank.step_upcoming' },
+	notStarted: { text: m['bank.step_upcoming']() },
 	locallyPersisted: savedMessage,
 	confirmed: savedMessage,
-	unresolved: { key: 'bank.log_unresolved' }
+	unresolved: { text: m['bank.log_unresolved']() }
 } satisfies Record<SyncAttempt['importSettlement'], BankMessage>
 const failureMessages = {
-	...bankFailureStatuses,
-	authorization: { key: 'developer.unavailable' },
+	passkey: bankFailureMessage('passkey'),
+	provider: bankFailureMessage('provider'),
+	mapping: bankFailureMessage('mapping'),
+	interrupted: bankFailureMessage('interrupted'),
+	authorization: { text: m['developer.unavailable']() },
 	import: {
-		key: 'saveTransactionsFailed'
+		text: m['errors.save_subject']({ subject: m['nouns.transaction']({ count: 2 }) })
 	},
-	unexpected: { key: 'errors.unexpected_title' }
+	unexpected: { text: m['errors.unexpected_title']() }
 } satisfies Record<NonNullable<SyncAttempt['failureCode']>, BankMessage>
 
 export function selectBankLogPresentation(input: {
@@ -232,6 +259,7 @@ export function selectBankLogPresentation(input: {
 	accounts: readonly SyncAccountResult[]
 }): BankLogPresentation {
 	return {
+		labels: required(bankHistoryMachine.config.meta?.labels),
 		connections: input.connections.map((row) => ({
 			...row,
 			status: connectionMessages[row.status]
@@ -252,5 +280,20 @@ export function selectBankLogPresentation(input: {
 			outcome: outcomeMessages[row.outcome],
 			failure: row.failureCode ? failureMessages[row.failureCode] : undefined
 		}))
+	}
+}
+
+export function selectSyncSummary(summary: LastSync | undefined) {
+	if (!summary) return
+	const { outcomeKey, ...counts } = summary
+	return {
+		...counts,
+		text: m['bank.result_time_outcome_imported_existing_omitted']({
+			time: summary.time.toLocaleString(),
+			outcome: m[outcomeKey](),
+			imported: summary.imported,
+			existing: summary.existing,
+			omitted: summary.omitted
+		})
 	}
 }

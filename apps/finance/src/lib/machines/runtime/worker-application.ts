@@ -1,5 +1,7 @@
+import type { WorkerAuthLabels } from '../../contracts/worker-auth.js'
+import type { WorkerInvitationPage } from '../../contracts/worker-sharing.js'
+import { m } from '../../paraglide/messages.js'
 import {
-	financeSharingMessages,
 	type WorkerSharingCommand,
 	type WorkerSharingMessage
 } from '../../contracts/worker-sharing.js'
@@ -484,7 +486,11 @@ export function createFinanceWorkerMachine({
 		schemas: {
 			input: types<Input>(),
 			context: types<Context>(),
-			meta: types<{ authMessage?: FinanceAuthMessage }>(),
+			meta: types<{
+				authMessage?: FinanceAuthMessage
+				authLabels?: WorkerAuthLabels
+				invitationPage?: WorkerInvitationPage
+			}>(),
 			output: types<{ outcome: 'closed'; reloadFrom?: string }>(),
 			events: {
 				BEGIN_AUTH: types<{ handle: string; sessionRevision: number }>(),
@@ -610,6 +616,23 @@ export function createFinanceWorkerMachine({
 		}
 	}).createMachine({
 		id: 'finance-worker',
+		meta: {
+			authLabels: {
+				title: m['navigation.login'](),
+				documentTitle: `${m['navigation.login']()} · ${m['app.name']()}`,
+				handle: m['login.atproto_handle'](),
+				signIn: m['login.atproto_sign_in'](),
+				switchNotice: m['login.switch_notice'](),
+				continueSignIn: m['login.continue_sign_in'](),
+				cancel: m['actions.cancel'](),
+				retry: m['actions.retry']()
+			},
+			invitationPage: {
+				heading: m['nouns.account']({ count: 1 }),
+				documentTitle: `${m['nouns.account']({ count: 1 })} · ${m['app.name']()}`,
+				unavailable: m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) })
+			}
+		},
 		initial: 'running',
 		context: ({ input }) => ({
 			...input,
@@ -701,7 +724,7 @@ export function createFinanceWorkerMachine({
 							continuation: 'resume'
 						},
 						restorationAttempt: context.restorationAttempt + 1,
-						signOutFeedback: { key: 'actions.sign_out', variant: 'loading' },
+						signOutFeedback: { text: m['actions.sign_out'](), variant: 'loading' },
 						authAdmission: undefined,
 						providerDestination: undefined
 					}
@@ -1804,7 +1827,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			draining: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				type: 'parallel',
 				on: {
 					CLOSE: ({ context }) =>
@@ -1913,13 +1936,13 @@ export function createFinanceWorkerMachine({
 							...(event.output.outcome === 'completed' ? { callbackAttempt: undefined } : {}),
 							signOutFeedback:
 								event.output.outcome === 'failed'
-									? { key: 'login.sign_out_failed', variant: 'error' }
+									? { text: m['login.sign_out_failed'](), variant: 'error' }
 									: undefined
 						}
 					}),
 					onError: {
 						target: 'resumingIdentity',
-						context: { signOutFeedback: { key: 'login.sign_out_failed', variant: 'error' } }
+						context: { signOutFeedback: { text: m['login.sign_out_failed'](), variant: 'error' } }
 					}
 				}
 			},
@@ -1959,11 +1982,11 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			drainFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: { CLOSE: {} }
 			},
 			closeFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: {
 					CLOSE: { target: 'closingSession' },
 					RETRY_AUTH: ({ context, event }) =>
@@ -1973,7 +1996,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingSession: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeSession',
@@ -1985,7 +2008,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingAccountStore: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeStore',
@@ -1995,7 +2018,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingBroker: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeBroker',
@@ -2016,7 +2039,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			navigatingProvider: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {} },
 				invoke: {
 					src: 'navigateProvider',
@@ -2029,7 +2052,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			providerNavigationFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: {
 					CLOSE: {},
 					RETRY_AUTH: ({ context, event }) =>
@@ -2083,10 +2106,10 @@ function invitationEntryMessage(facts: {
 	canSignOut: boolean
 	canReview: boolean
 }): WorkerSharingMessage {
-	if (facts.online === false) return financeSharingMessages.offline
+	if (facts.online === false) return { text: m['database.offline'](), variant: 'info' }
 	if (facts.canBegin && !facts.canSignOut && !facts.canReview)
-		return financeSharingMessages.sessionUnavailable
-	return financeSharingMessages.loading
+		return { text: m['login.atproto_sign_in'](), variant: 'info', action: 'signIn' }
+	return { text: m['status.loading'](), variant: 'loading' }
 }
 
 export function selectFinanceWorkerView(
@@ -2154,6 +2177,7 @@ export function selectFinanceWorkerView(
 	)?.authMessage
 
 	const auth = {
+		labels: Object.values(snapshot.getMeta()).find((meta) => meta?.authLabels)?.authLabels,
 		canBegin:
 			snapshot.matches('running') &&
 			(context.ready !== undefined || context.signedOutBinding !== undefined) &&
@@ -2195,6 +2219,9 @@ export function selectFinanceWorkerView(
 		sharingCollaborators: group?.sharingCollaborators ?? [],
 		canLeaveWorkspace: group?.canLeaveWorkspace ?? false,
 		canReviewInvitation,
+		invitationPage:
+			Object.values(snapshot.getMeta()).find((meta) => meta?.invitationPage)?.invitationPage ??
+			null,
 		invitationEntryMessage: invitationEntryMessage({
 			online: group?.sharing?.online,
 			canBegin: auth.canBegin,

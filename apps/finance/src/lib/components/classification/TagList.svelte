@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ComponentProps } from 'svelte'
+	import type { WorkerClassificationLabels } from '#lib/contracts/worker-forms.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
@@ -7,20 +7,16 @@
 		ManagementView,
 		ClassificationManagementValue
 	} from '#lib/contracts/management-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
 		tags,
-		categoryNames,
 		archiveView,
 		onManage,
 		deletableTagIds = [],
 		labels
 	}: {
 		tags: readonly Tag[]
-		labels: ComponentProps<typeof TagManager>['labels']
-		categoryNames: ReadonlyMap<string, string>
+		labels: WorkerClassificationLabels['tag']
 		deletableTagIds?: readonly string[] | undefined
 		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
@@ -31,50 +27,27 @@
 	} = $props()
 </script>
 
-<FormFeedback
-	view={archiveView}
-	subject={m['nouns.tag']({ count: 1 })}
-	reasonText={(reason) => formReasonText[reason]()}
-	section="result"
-	successMessage={(value) =>
-		m[value.message]({ subject: m['nouns.tag']({ count: 1 }), name: value.name })}
-/>
+<FormFeedback view={archiveView} section="result" />
 {#if !tags.length}<p>
-		{m['labels.no_subjects_yet']({ subjects: m['nouns.tag']({ count: 2 }) })}
+		{labels.empty}
 	</p>{/if}
 <TagManager
 	normalizeTag={tagComparisonKey}
-	rows={tags.map((tag) => ({
-		id: tag.id,
-		name: tag.name,
-		archived: !!tag.archivedAt,
-		deletable: deletableTagIds.includes(tag.id)
-	}))}
+	rows={labels.rows.map((row) => ({ ...row, deletable: deletableTagIds.includes(row.id) }))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
 	{labels}
 	onchange={onManage}
 >
 	{#snippet headers()}
-		<th scope="col"
-			>{m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}</th
-		>
-		<th scope="col">{m['nouns.category']({ count: 1 })}</th>
+		<th scope="col">{labels.kind}</th>
+		<th scope="col">{labels.category}</th>
 	{/snippet}
 	{#snippet details(id)}
 		{@const tag = tags.find((row) => row.id === id)}
 		{#if tag}
-			<td
-				>{tag.kind === 'expense'
-					? m['nouns.expense']({ count: 2 })
-					: m['nouns.income']({ count: 1 })}</td
-			>
-			<td
-				>{tag.categoryId
-					? (categoryNames.get(tag.categoryId) ??
-						m['status.unavailable_subject']({ subject: m['nouns.category']({ count: 1 }) }))
-					: m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</td
-			>
+			<td>{labels.rows.find((row) => row.id === id)?.kindLabel}</td>
+			<td>{labels.rows.find((row) => row.id === id)?.categoryLabel}</td>
 		{/if}
 	{/snippet}
 </TagManager>

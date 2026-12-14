@@ -12,7 +12,6 @@
 	import InternalTransferDeleteActions from '../transfers/InternalTransferDeleteActions.svelte'
 	import TransactionDeleteActions from './TransactionDeleteActions.svelte'
 	import { StatusMessage } from 'delightful-ui'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { transactionPages } from '#lib/domain/transaction-kind.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
@@ -24,6 +23,7 @@
 	const entry = $derived(liveView.current.transactionEdit)
 	const transfer = $derived(liveView.current.transferEdit)
 	const details = $derived(liveView.current.transactionDetails)
+	const categoryLabels = $derived(liveView.current.classification?.forms.labels.category.form)
 	const category = $derived(liveView.current.classification?.forms.createCategory)
 	const createdCategory = $derived(
 		category?.content.kind === 'success' ? category.content.value : undefined
@@ -87,9 +87,6 @@
 		{#key scope}
 			<FormFeedback
 				view={entry.form}
-				subject={m['nouns.transaction']({ count: 1 })}
-				reasonText={(reason) => formReasonText[reason]()}
-				invalidMessage={m['forms.validation_error']()}
 				section="readiness"
 				onRetryReadiness={() => send({ type: 'RETRY_READINESS' })}
 			/>
@@ -166,6 +163,7 @@
 				</TransactionDetails>
 			{/if}
 			<InternalTransferDeleteActions
+				labels={transfer?.labels}
 				transactionId={entry.transactionId}
 				available={transfer?.deleteAvailable ?? false}
 				pending={transfer?.deletePending ?? false}
@@ -179,8 +177,9 @@
 				/>
 			{/if}
 		{/key}
-		{#if category}
+		{#if category && categoryLabels}
 			<CategoryForm
+				labels={categoryLabels}
 				bind:this={categoryModal}
 				{scope}
 				fixedKind={entry.kind}

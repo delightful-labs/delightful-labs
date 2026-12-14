@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import type { AccountCurrency } from '#lib/domain/account-currency.js'
 import type {
@@ -168,6 +170,25 @@ export function createWorkspaceRenameFormOptions<Write>(
 		SnapshotFrom<typeof availability>,
 		SnapshotFrom<typeof persistence>
 	>({
+		feedback: createFinanceFormFeedback<void, WorkspaceRenameReason>({
+			subject: () => m['labels.subject_settings']({ subject: m['nouns.workspace']({ count: 1 }) }),
+			reasonText: (reason) => {
+				if (reason === 'workspaceUnavailable') return financeFormReasonText('selectWorkspace')
+				const subject = m['labels.subject_settings']({
+					subject: m['nouns.workspace']({ count: 1 })
+				})
+				if (reason === 'loadFailed') return m['errors.load_subject']({ subject })
+				if (reason === 'loading') return m['status.loading_subject']({ subject })
+				return financeFormReasonText(reason)
+			},
+			invalidMessages: () => [
+				m['forms.enter_subject']({
+					subject: m['labels.subject_name']({ subject: m['nouns.workspace']({ count: 1 }) })
+				})
+			],
+			successMessage: () => m['workspace.settings_saved'](),
+			blockedRole: (reason) => (reason === 'loadFailed' ? 'alert' : 'status')
+		}),
 		schema: workspaceSettingsFormSchema,
 		mode: 'edit',
 		initialValues: (facts: WorkspaceRenameObservation): Values => ({

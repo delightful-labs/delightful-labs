@@ -1,7 +1,6 @@
 <script lang="ts">
 	import CategoryForm from '../classification/CategoryForm.svelte'
 	import QueryContent from '../shared/QueryContent.svelte'
-	import { m } from '#lib/paraglide/messages.js'
 	import CategoryList from '../classification/CategoryList.svelte'
 	import TagForm from '../classification/TagForm.svelte'
 	import TagList from '../classification/TagList.svelte'
@@ -22,25 +21,8 @@
 	} = $props()
 	const data = $derived(view.classification)
 	const scope = $derived(`${view.sessionRevision}:${view.selection.revision}`)
-	const labels = $derived.by(() => {
-		const keys = data?.forms.labels
-		if (!keys) return
-		return {
-			name: m[keys.subjects[kind]]({ count: 2 }),
-			filter: m[keys.filter]({ subject: m[keys.filterSubject]({ count: 1 }) }),
-			actions: m[keys.actions](),
-			search: m[keys.search]({ subject: m[keys.subjects[kind]]({ count: 2 }) }),
-			active: m[keys.active](),
-			archived: m[keys.archived](),
-			all: m[keys.all](),
-			edit: (name: string) => m[keys.edit]({ subject: name }),
-			save: m[keys.save](),
-			archive: (name: string) => m[keys.archive]({ subject: name }),
-			restore: (name: string) => m[keys.restore]({ subject: name }),
-			delete: (name: string) => m[keys.delete]({ subject: name }),
-			cancel: m[keys.cancel]()
-		}
-	})
+	const labels = $derived(data?.forms.labels[kind])
+
 	function send(form: ClassificationForm, command: WorkerFormCommand) {
 		onsend(form, command, view)
 	}
@@ -60,8 +42,8 @@
 		<QueryContent
 			keepContentWhileLoading
 			queries={[{ isLoading: data.countsLoading, error: null }]}
-			loadingMessage={m['status.loading_subject']({ subject: m['nouns.category']({ count: 2 }) })}
-			errorMessage={m['errors.load_subject']({ subject: m['nouns.category']({ count: 2 }) })}
+			loadingMessage={labels.loading}
+			errorMessage={labels.error}
 		>
 			<CategoryList
 				{labels}
@@ -82,6 +64,7 @@
 			/>
 		</QueryContent>
 		<CategoryForm
+			labels={labels.form}
 			{scope}
 			catalogs={data.catalogs}
 			view={data.forms.createCategory}
@@ -95,7 +78,6 @@
 			<TagList
 				{labels}
 				tags={data.tags}
-				categoryNames={new Map(data.categories.map((category) => [category.id, category.name]))}
 				deletableTagIds={data.deletableTagIds}
 				archiveView={data.forms.archiveTag}
 				onManage={(change) =>
@@ -111,6 +93,7 @@
 			/>
 		{/key}
 		<TagForm
+			labels={labels.form}
 			{scope}
 			catalogs={data.catalogs}
 			view={data.forms.createTag}

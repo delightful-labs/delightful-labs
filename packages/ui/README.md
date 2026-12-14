@@ -322,7 +322,8 @@ Inside a form, each committed tag submits a separate field under `name`; read ta
 
 `TagManager` renders searchable active/archived/all views and emits typed
 `rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
-Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable` and `readonly`), localized
+Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable` and `readonly`),
+with ready `actions.edit/archive/restore/delete` strings for each row, localized
 `labels`, operation `disabled` state and an optional `details(id)` snippet for
 domain-specific information. Applications own creation forms, validation,
 authorization, persistence and outcome feedback. Renaming retains the draft until

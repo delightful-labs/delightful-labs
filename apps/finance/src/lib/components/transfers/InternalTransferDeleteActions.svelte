@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { transferDeleteText } from '#lib/forms/form-messages.js'
 	import { Button, Dialog, StatusMessage } from 'delightful-ui'
 	import type { InternalTransferDeleteChoice } from '#lib/machines/transfers/internal-transfer.js'
 	import type { TransferDeleteFeedback } from '#lib/contracts/worker-transfers.js'
-	import { m } from '#lib/paraglide/messages.js'
+	import type { WorkerTransferControlLabels } from '#lib/contracts/worker-transfers.js'
 
 	let {
+		labels,
 		transactionId,
 		available,
 		pending,
 		feedback,
 		onDelete
 	}: {
+		labels?: WorkerTransferControlLabels | undefined
 		transactionId: string
 		available: boolean
 		pending: boolean
@@ -25,28 +26,26 @@
 	}
 </script>
 
-{#if available}
-	<Button type="button" disabled={pending} onclick={() => (open = true)}>
-		{m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
-	</Button>
-{/if}
+{#if labels}
+	{#if available}
+		<Button type="button" disabled={pending} onclick={() => (open = true)}>
+			{labels.deleteBoth}
+		</Button>
+	{/if}
 
-{#if feedback}
-	<StatusMessage variant={feedback.variant} text={transferDeleteText[feedback.message]()} />
-{/if}
+	{#if feedback}
+		<StatusMessage variant={feedback.variant} text={feedback.text} />
+	{/if}
 
-<Dialog
-	heading={m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
-	bind:open
-	closedby="any"
->
-	<p>{m['transfers.delete_effect_both']()}</p>
-	<Button type="button" onclick={() => choose({ kind: 'both' })}>
-		{m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
-	</Button>
-	<p>{m['transfers.delete_effect_selected']()}</p>
-	<Button type="button" onclick={() => choose({ kind: 'selected', transactionId })}>
-		{m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 1 }) })}
-	</Button>
-	<Button type="button" onclick={() => (open = false)}>{m['actions.cancel']()}</Button>
-</Dialog>
+	<Dialog heading={labels.deleteBoth} bind:open closedby="any">
+		<p>{labels.deleteBothEffect}</p>
+		<Button type="button" onclick={() => choose({ kind: 'both' })}>
+			{labels.deleteBoth}
+		</Button>
+		<p>{labels.deleteSelectedEffect}</p>
+		<Button type="button" onclick={() => choose({ kind: 'selected', transactionId })}>
+			{labels.deleteSelected}
+		</Button>
+		<Button type="button" onclick={() => (open = false)}>{labels.cancel}</Button>
+	</Dialog>
+{/if}

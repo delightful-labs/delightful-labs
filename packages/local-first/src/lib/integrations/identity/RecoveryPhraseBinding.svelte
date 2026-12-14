@@ -13,17 +13,24 @@
 	} from '../../machines/identity/recovery-phrase.js'
 	import AccountRecovery from '../../components/identity/RecoveryPhraseView.svelte'
 
-	let { source, capability, messages }: {
+	let {
+		source,
+		capability,
+		messages
+	}: {
 		source: RecoveryScopeSource
 		capability: RecoveryPhraseCapability
-		messages: RecoveryMessages
+		messages?: RecoveryMessages | undefined
 	} = $props()
 
 	// This component owns exactly one immutable dependency pair; its parent keys replacements.
 	const dependencies = untrack(() => ({ source, capability }))
-	const actor = createActor(createRecoveryPhraseMachine(dependencies.capability), {
-		input: { kind: 'unavailable' }
-	})
+	const actor = createActor(
+		createRecoveryPhraseMachine(dependencies.capability, () => messages),
+		{
+			input: { kind: 'unavailable' }
+		}
+	)
 	const snapshot = fromStore(
 		readable(actor.getSnapshot(), (set) => {
 			const subscription = actor.subscribe(set)
@@ -56,7 +63,6 @@
 
 <AccountRecovery
 	{view}
-	{messages}
 	onReveal={() => actor.send({ type: 'REVEAL' })}
 	onRetry={() => actor.send({ type: 'RETRY' })}
 	onHide={() => {

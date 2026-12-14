@@ -1,5 +1,5 @@
 /** SDK-, actor-, schema- and localization-free operation/view protocols.
- * Consumer feedback rendering may decorate these views without becoming a shared workflow input.
+ * Consumer localization bindings resolve state metadata before views reach rendering.
  */
 export type FormIssue = { path: readonly PropertyKey[]; code: string; message?: string | undefined }
 /** A validation leaf only; I/O/resource workflows belong in an invoked operation actor. */
@@ -44,6 +44,8 @@ export type FormResult<Result, Reason> =
 	| (FormRecovery & { outcome: 'invalid'; issues: readonly FormIssue[]; settlement: 'notStarted' })
 export type ScopedFormView<Result, Reason> = {
 	feedbackDescriptors?: readonly FormFeedbackDescriptor[]
+	feedbackMessages?: readonly (FeedbackMessage & { section: 'readiness' | 'result' })[] | undefined
+	labels?: { retry: string; close: string; cancel: string } | undefined
 	readiness: FormReadiness<Reason> | { kind: 'observing' | 'failed' | 'closed' }
 	content: { kind: 'fields' } | { kind: 'success'; value: Result }
 	activity:
@@ -61,7 +63,14 @@ export type ScopedFormView<Result, Reason> = {
 /** Shared rendering surface for form components. */
 export type FormPresentation = Pick<
 	ScopedFormView<unknown, unknown>,
-	'activity' | 'content' | 'canSubmit' | 'canReset' | 'canOpen' | 'fieldsEditable' | 'draftRevision'
+	| 'labels'
+	| 'activity'
+	| 'content'
+	| 'canSubmit'
+	| 'canReset'
+	| 'canOpen'
+	| 'fieldsEditable'
+	| 'draftRevision'
 >
 
 /** Revision is assigned by the owner; domain availability must echo it. */
@@ -149,7 +158,7 @@ export type FormFeedbackInput<Result, Reason> = {
 	blockedRole: (reason: Reason) => 'alert' | 'status'
 }
 
-/** State-selected message identifiers; view data can cross a native Worker boundary. */
+/** Internal state-selected identifiers; worker rendering receives resolved feedback text. */
 export const FORM_FEEDBACK = Object.freeze({
 	loading: 'loading',
 	readinessBlocked: 'readinessBlocked',
@@ -168,7 +177,7 @@ export type FormFeedbackDescriptor = {
 	section: 'readiness' | 'result'
 	message: FormFeedbackKind
 }
-/** UI-owned translation callbacks. They never enter the workflow or its views. */
+/** Consumer localization bindings stay private to machine construction/selectors. */
 export type FormFeedbackMessages = {
 	unknown: () => string
 	loading: (input: { subject: string }) => string
@@ -179,4 +188,17 @@ export type FormFeedbackMessages = {
 	archiveFailed: (input: { subject: string }) => string
 	saveFailed: (input: { subject: string }) => string
 	settling: () => string
+}
+
+export type FormFeedbackBinding<Result, Reason> = {
+	subject: () => string
+	reasonText: (reason: Reason) => string
+	defaults: FormFeedbackMessages
+	retry: () => string
+	close: () => string
+	cancel: () => string
+	invalidMessages?: (issues: readonly FormIssue[]) => readonly string[]
+	successMessage?: (value: Result) => string
+	action?: 'save' | 'archive'
+	blockedRole?: (reason: Reason) => 'alert' | 'status'
 }

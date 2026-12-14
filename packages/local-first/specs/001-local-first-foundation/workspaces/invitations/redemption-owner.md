@@ -280,7 +280,8 @@ hosted qualification remains tracked separately on PR #65.
 The [shared localization rule](../../../../../../.agents/guidance/localization.md#ownership-and-translation)
 supersedes the render-time translation boundary below. This checkpoint moved
 keys into machine metadata but did not complete machine-side translation;
-Finance's runtime conversion remains outstanding.
+The subsequent [runtime conversion](../../../../../../specs/005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary)
+qualifies the new boundary; the checkpoint below remains historical.
 
 Classification control-label definitions belong to the classification machine,
 not a presentation-side label registry. This supersedes the earlier reuse
