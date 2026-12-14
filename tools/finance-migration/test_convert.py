@@ -1,12 +1,14 @@
 """Synthetic offline conversion and cross-language receiver contract fixtures."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout, redirect_stderr
 from decimal import Decimal, localcontext
 import hashlib
+import io
 import json
 from pathlib import Path
 import shutil
 import unittest
+from unittest.mock import patch
 
 import capture
 import convert
@@ -213,6 +215,79 @@ def test_explicit_account_kind_and_wrong_currency_precision_are_checked():
         capture_data = convert.read_capture(source)
         capture_data["currencies"]["USD"]["precision"] = 3
         reject(lambda: mapping.map_records(capture_data["resources"], capture_data["currencies"], ["selected"], {}), "precision")
+
+
+@contextmanager
+def cli(source, prepared, output, *, terminal=True, answers=(), options=()):
+    arguments = ["convert.py", "--capture", str(source), "--prepared", str(prepared), "--output", str(output), *options]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with patch.object(convert.sys, "argv", arguments), patch.object(convert.sys.stdin, "isatty", return_value=terminal), patch("builtins.input", side_effect=answers) as ask, redirect_stdout(stdout), redirect_stderr(stderr):
+        yield ask, stdout, stderr
+
+
+def test_interactive_conversion_asks_for_selected_account_and_rejects_empty_or_invalid_choices():
+    with fixture() as (source, prepared, output, _):
+        with cli(source, prepared, output, answers=["", "custom", "0", " CaSh "]) as (ask, stdout, stderr):
+            convert.main()
+        bundle = json.loads((output / "bundle.json").read_bytes())
+        assert bundle["accounts"][0]["kind"] == "cash"
+        assert json.loads(stdout.getvalue())["pendingAccountKinds"] == 0
+        assert ask.call_count == 4
+        prompt = ask.call_args.args[0]
+        assert '"Cash"' in prompt and "USD" in prompt and "no default" in prompt
+        assert "Private other account" not in prompt
+        assert stderr.getvalue().count("Choose Cash, Bank or Card") == 3
+
+
+def test_interactive_types_follow_selected_source_identities_even_when_names_match():
+    with fixture() as (source, _, _, _):
+        data = convert.read_capture(source)
+        first = data["resources"]["accounts"][0][0]
+        second = {**first, "id": "second", "balance": 0, "count": 0}
+        data["resources"]["accounts"].append((second, {"file": "source/accounts-0000.json", "pointer": "/2"}))
+        data["manifest"]["accountIds"] = ["second", "selected"]
+        with patch("builtins.input", side_effect=["bank", "card"]) as ask:
+            kinds = convert.choose_account_kinds(data)
+        assert kinds == {"second": "bank", "selected": "card"}
+        assert ask.call_count == 2
+        assert "unselected" not in kinds
+
+
+def test_noninteractive_conversion_never_asks_or_guesses_account_types():
+    with fixture() as (source, prepared, output, _):
+        with cli(source, prepared, output, terminal=False) as (ask, stdout, _):
+            convert.main()
+        ask.assert_not_called()
+        assert json.loads(stdout.getvalue())["pendingAccountKinds"] == 1
+        assert json.loads((output / "bundle.json").read_bytes())["accounts"][0]["kind"] is None
+
+
+def test_explicit_cli_type_options_skip_interactive_questions():
+    for use_file in (False, True):
+        with fixture() as (source, prepared, output, _):
+            path = source.parent / "kinds.json"
+            path.write_text(json.dumps({"selected": "bank"}))
+            path.chmod(0o600)
+            options = ["--account-kinds-file", str(path)] if use_file else ["--account-kind", "bank"]
+            with cli(source, prepared, output, options=options) as (ask, _, _):
+                convert.main()
+            ask.assert_not_called()
+            assert json.loads((output / "bundle.json").read_bytes())["accounts"][0]["kind"] == "bank"
+
+
+def test_cancelled_interactive_selection_creates_no_output():
+    for error in (EOFError(), KeyboardInterrupt()):
+        with fixture() as (source, prepared, output, _):
+            with cli(source, prepared, output, answers=[error]) as (_, stdout, stderr):
+                try:
+                    convert.main()
+                except SystemExit as result:
+                    assert result.code == 1
+                else:
+                    raise AssertionError("Cancelled selection should stop conversion")
+            assert not output.exists()
+            assert stdout.getvalue() == ""
+            assert "cancelled; no bundle was written" in stderr.getvalue()
 
 
 def test_tag_context_preserves_actual_classification_and_does_not_merge_source_ids():

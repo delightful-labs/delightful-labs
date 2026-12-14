@@ -87,8 +87,12 @@ still exist after the user edits/deletes ordinary attachments.
   account has zero opening balance. Nonzero openings require native balance
   support before destination admission. Captured live count and opening plus
   signed entries must reconcile exactly to the captured account checkpoint.
-- Account kind is an explicit user mapping. A missing choice is `null` in the
-  review bundle; it is never silently guessed from Toshl's `custom` type.
+- Account kind is an explicit user mapping. Interactive conversion asks for each
+  selected account's Cash/Bank/Card type, showing its name and currency, with no
+  default. Invalid or empty answers ask again; EOF/cancellation stops before output
+  creation. Explicit CLI mappings skip prompts. Without a terminal or a mapping,
+  a missing choice is `null` in the review bundle and blocks delivery; it is never
+  silently guessed from Toshl's `custom` type.
 - Map only categories/tags referenced by live selected entries, plus primary
   categories needed by those tags. Preserve all other catalogs privately in the
   original responses. Keep distinct source IDs even where labels coincide.
@@ -348,7 +352,7 @@ member byte-for-byte. Standalone encrypted packaging/extraction also passes with
 HTTP/TCP/fetch disabled and exact password stdin. Failure cases cover changed
 members, invalid pointers, unresolved mapping and non-overwriting publication.
 
-All 44 Python checks pass locally, including actual `cwebp`/`dwebp` preparation,
+All 49 Python checks pass locally, including actual `cwebp`/`dwebp` preparation,
 lossless synthetic pixel comparison and bounded metadata handling. The reusable
 command reproduces the real 127-file 11,959,892-byte prepared inventory; all 125
 source images qualify its geometry/color checks. Real-source read-only review
@@ -356,5 +360,16 @@ verifies 266 members including the neutral manifest and projects 1,748 native
 records. All three hypothetical account kinds fit restore/next-backup admission
 with a roughly 61.85 MiB payload; no delivery file or Finance write was produced
 by that check. Twenty-two source tag identities map to 24 native tags, with eight
-category-context mappings covering 24 differing tag links. The actual account
-kind and user readability review remain required before personal import.
+category-context mappings covering 24 differing tag links. The user subsequently
+confirmed Cash for the selected account; image readability review remains required
+before personal import.
+
+Interactive type selection is also qualified for multiple selected identities,
+duplicate names, invalid/empty answers, EOF and cancellation before output creation.
+Explicit CLI types skip prompting; non-terminal conversion never prompts or guesses.
+After the user's Cash choice, offline packaging verified and published an
+86,475,199-byte owner-only delivery file with all 421 transactions and 127 receipts.
+It was independently reopened before publication; no Finance import has run.
+The edit/cold-restart scenario observes accepted edits through the live transaction
+reader, rather than reusing the historical restore fixture's remote snapshot.
+Subsequent backup checks still verify edited values, provenance and exact originals.

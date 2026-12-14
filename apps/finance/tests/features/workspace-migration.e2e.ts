@@ -6,6 +6,7 @@ import { migrationBundleFixture } from '../helpers/migration-bundle.js'
 import { createMigrationCommand } from '../../src/lib/migration/cli.js'
 import { installWorkspaceSettingsTest, start as startWorkspace } from '../helpers/workspace.js'
 import { financeFixture } from '../helpers/worker-fixture.js'
+import { persisted } from '../helpers/transactions.js'
 import { migrationBundleSchema } from '../../src/lib/validation/migration-bundle.js'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
@@ -58,14 +59,16 @@ test(
 			const route = `/expenses/${transaction.id}?workspace=${actual.workspaceId}`
 			await page.goto(route)
 			await installWorkspaceSettingsTest(page)
+			await expect(page.getByLabel('Description', { exact: true })).toHaveValue(
+				transaction.description ?? ''
+			)
 			await page.getByLabel('Description', { exact: true }).fill('Edited imported receipt')
 			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+			await expect(
+				page.getByRole('status').filter({ hasText: /^Transaction saved\.$/ })
+			).toBeVisible()
 			await expect
-				.poll(
-					async () =>
-						(await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')).rows
-							.transactions[0]?.description
-				)
+				.poll(async () => (await persisted(page, transaction.id)).description)
 				.toBe('Edited imported receipt')
 			await page.evaluate(async () => {
 				await navigator.serviceWorker.ready
@@ -115,11 +118,7 @@ test(
 			await context.setOffline(false)
 			await installWorkspaceSettingsTest(page)
 			await expect
-				.poll(
-					async () =>
-						(await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')).rows
-							.transactions[0]
-				)
+				.poll(() => persisted(page, transaction.id))
 				.toMatchObject({
 					source: 'migration',
 					description: 'Edited offline receipt',

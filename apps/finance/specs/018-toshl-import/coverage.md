@@ -206,7 +206,7 @@ hypothetical account kinds, without making the real choice or writing a delivery
 file. The real review bundle has not been written into Finance.
 
 All 1,983 Finance unit/native tests, 110 restore recovery checks, ten receipt/import
-browser scenarios and 44 Python checks pass locally. The full browser import
+browser scenarios and 49 Python checks pass locally. The full browser import
 starts with an actual Python-produced directory, confirms in Restore, retains
 provenance during editing and two cold offline restarts, verifies PDF bytes and
 all five origins in a subsequent backup, and extracts every original private
@@ -214,6 +214,12 @@ member unchanged. Encrypted standalone packaging/extraction passes with network
 access disabled. The new preparation command also passes a native lossless pixel
 check; all 125 real source images qualify its bounded geometry/color checks.
 See the [bundle contract](bundle.md) for limits and remaining user review.
+
+The user subsequently confirmed Cash for the selected account. Offline packaging
+verified and published a private 86,475,199-byte delivery file, independently
+reopening it before publication. It contains 421 transactions and 127 receipts;
+no real Finance write occurred. Interactive conversion now asks for each selected
+account type, with explicit flags retained for unattended runs.
 
 ## Prior attachment export inspection
 

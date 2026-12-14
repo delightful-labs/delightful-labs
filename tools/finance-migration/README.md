@@ -23,20 +23,24 @@ No new application screen, alternate source mode or import-resume system is used
      --output "$HOME/Downloads/finance-toshl-prepared"
    ```
 
-3. Review original/prepared receipts and convert with explicit account kinds:
+3. Review original/prepared receipts and convert. In a terminal, the script asks
+   for each selected account's Finance type (Cash, Bank or Card), showing its name
+   and currency. There is no default; blank or invalid answers ask again. Cancelling
+   stops before creating the bundle.
 
    ```sh
    python3 -B tools/finance-migration/convert.py \
      --capture "$HOME/Downloads/finance-toshl-capture" \
      --prepared "$HOME/Downloads/finance-toshl-prepared" \
-     --output "$HOME/Downloads/finance-toshl-bundle" \
-     --account-kind cash
+     --output "$HOME/Downloads/finance-toshl-bundle"
    ```
 
-   Use `cash`, `bank` or `card` for the selected single account. For multiple
-   accounts, use `--account-kinds-file` with a private mode-600 JSON object mapping
+   For unattended conversion, use `--account-kind cash` (or `bank` / `card`) for a
+   single account. For multiple accounts, use `--account-kinds-file` with a private mode-600 JSON object mapping
    each captured account ID to its kind. It must contain exactly the selection.
-   A missing choice leaves a review bundle that cannot be packaged for import.
+   These explicit options skip the prompt. Without terminal input or either option,
+   conversion leaves unresolved types in a review bundle that cannot be packaged
+   for import.
 
 4. From this repository with Node 24.22.2, pnpm 10.28.0 and the existing workspace
    dependencies installed, create the delivery file:
@@ -97,7 +101,7 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 44 offline behavior tests pass locally, including the native WebP encoder
+All 49 offline behavior tests pass locally, including the native WebP encoder
 check. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
@@ -273,7 +277,8 @@ their source member. All files are owner-only. The manifest is written last,
 after each copied file's digest verifies. A failed directory is not resumed.
 
 For a single selected account, `--account-kind cash`, `bank` or `card` records an
-explicit mapping. Without that option, kind stays unresolved for review. Do not
+explicit mapping. Without explicit mapping options, interactive conversion asks
+for each selected account's type; non-interactive review leaves it unresolved. Do not
 guess a type from Toshl's `custom` label. Conversion checks live count and exact
 opening-plus-ledger balance against the account checkpoint; unsupported financial
 features or missing relationships stop conversion. Exact amounts cross the

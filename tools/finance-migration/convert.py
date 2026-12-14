@@ -226,12 +226,30 @@ def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | 
     return bundle
 
 
+def choose_account_kinds(capture: dict) -> dict[str, str]:
+    """Collect explicit terminal choices for selected accounts before creating output."""
+    records = map_records(capture["resources"], capture["currencies"], capture["manifest"]["accountIds"], {})
+    kinds = {}
+    for account in records["accounts"]:
+        label = json.dumps(account["name"], ensure_ascii=False)
+        while True:
+            try:
+                choice = input(f'Account type for {label} ({account["currency"]}) [cash/bank/card; no default]: ').strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                raise ValueError("Account type selection was cancelled; no bundle was written.") from None
+            if choice in ("cash", "bank", "card"):
+                kinds[account["source"]["id"]] = choice
+                break
+            print("Choose Cash, Bank or Card for each account mapping.", file=sys.stderr)
+    return kinds
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--capture", required=True, type=Path)
     parser.add_argument("--prepared", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--account-kind", choices=("cash", "bank", "card"), help="Explicit kind for a capture containing one selected account; otherwise leave unresolved for review.")
+    parser.add_argument("--account-kind", choices=("cash", "bank", "card"), help="Explicit kind for one selected account; otherwise ask in a terminal or leave unresolved for non-interactive review.")
     parser.add_argument("--account-kinds-file", type=Path)
     args = parser.parse_args()
     try:
@@ -253,6 +271,8 @@ def main() -> None:
             if len(selected) != 1:
                 raise ValueError("The single account-kind option requires exactly one selected account.")
             mapping[selected[0]] = args.account_kind
+        if not args.account_kind and not args.account_kinds_file and sys.stdin.isatty():
+            mapping = choose_account_kinds(read_capture(args.capture.expanduser().resolve()))
         bundle = convert(args.capture, args.prepared, args.output, mapping)
         print(json.dumps({"status": "review-bundle-written", "accounts": len(bundle["accounts"]), "transactions": len(bundle["transactions"]), "deletedEntriesPreserved": len(bundle["deletedEntries"]), "attachments": len(bundle["attachments"]), "pendingAccountKinds": sum(row["kind"] is None for row in bundle["accounts"]), "destinationWrites": False}))
     except (ValueError, OSError) as error:

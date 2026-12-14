@@ -223,7 +223,7 @@ builds, imported records, provenance, receipts and source retrieval functional.
 - [x] Verify complete synthetic import, editing, two cold offline restarts,
       subsequent backup and byte-for-byte original-source recovery through the real app.
 - [x] Run 1,983 Finance unit/native tests, 110 restore recovery checks and all ten
-      receipt/import browser scenarios. All 44 Python checks pass locally, including
+      receipt/import browser scenarios. All 49 Python checks pass locally, including
       native WebP preparation. Finance/test types, generated schema and scope checks pass.
 - [x] Produce a read-only real-source projection/capacity assessment for all three
       possible account kinds without choosing one, creating a delivery file or writing
@@ -231,7 +231,9 @@ builds, imported records, provenance, receipts and source retrieval functional.
       preserved tombstones, 12 categories, 24 native tags from 22 source identities,
       127 receipts and 265 indexed members totaling 46,314,883 bytes. The manifest plus
       every member verifies, and all 1,748 projected native records fit admission.
-- [ ] User review of account kind, prepared receipt readability and the PR; any
+- [x] Confirm Cash for the first selected account. Interactive conversion now asks
+      for each selected account type; explicit mappings support unattended use.
+- [ ] User review of prepared receipt readability and the PR; any
       personal/production migration remains a separate explicit action.
 
 Twenty-four tag links differ from their Toshl tag's default category. Eight
@@ -247,8 +249,12 @@ See the [bundle contract](bundle.md) for states, ownership, bounds and compatibi
 The source tool uses Python's standard library plus installed WebP command-line
 programs for preparation. Finance packaging uses existing workspace dependencies;
 no dependency or production deployment was added. Prepared media remain
-11,959,892 bytes, with all originals preserved. Account kind is unresolved for the
-real data, and no real Finance import has run.
+11,959,892 bytes, with all originals preserved. The user confirmed Cash for the
+first real account; no real Finance import has run.
+The offline packager subsequently wrote and independently reopened a private Cash
+delivery file: one account, 421 transactions, 127 receipts and 86,475,199 bytes.
+This is a local review artifact; receipt readability and the actual Restore
+confirmation remain pending.
 
 ### Capture verification
 
