@@ -141,7 +141,17 @@ The whole-tree Finance formatter still reports seven unchanged paths: four
 tracked README/research/generated-fixture files also fail formatting at the
 parent commit, and three are generated inlang metadata. All 51 changed Finance
 TypeScript/Svelte files pass their formatter. This correction does not reformat
-those unrelated files. Test assertions, timeouts and worker counts are unchanged.
+those unrelated files. Existing test outcomes, timeouts and worker counts are
+retained; the backup navigation tests additionally assert native disabled/enabled
+controls while real worker-view delivery is paused.
+
+Hosted workspace tests exposed retained backup/restore controls accepting clicks
+before the worker acknowledged a new route. Window now disables those controls
+using the existing pending-navigation fact; the worker still rejects commands
+with stale scope. A controlled native view-delivery barrier reproduces the
+enabled-control failure before the fix, then verifies retry/reload and restore
+cancellation after acknowledgment. Source and browser-test types and both
+affected browser cases pass. Full workspace qualification follows separately.
 
 Historical qualification for the earlier conversion follows; it is not evidence
 for subsequent changes.

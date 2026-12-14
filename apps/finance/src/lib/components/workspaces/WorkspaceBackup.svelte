@@ -6,6 +6,7 @@
 		WorkspaceRestoreCommand
 	} from '#lib/machines/workspaces/workspace-restore.js'
 	type Props = {
+		disabled?: boolean
 		copy: Pick<
 			import('#lib/contracts/worker-control-labels.js').FinanceControlLabels,
 			| 'backup'
@@ -49,6 +50,7 @@
 	})
 	function submit(event: SubmitEvent) {
 		event.preventDefault()
+		if (props.disabled) return
 		if (props.kind === 'download')
 			props.ondownload(protection === 'none' ? 'none' : 'password', password)
 		else if (file) props.onrestore(file, password)
@@ -63,7 +65,7 @@
 			id="workspace-backup-protection"
 			label={copy.backup}
 			bind:value={protection}
-			disabled={!props.view.editable}
+			disabled={props.disabled || !props.view.editable}
 		>
 			<option value="password">{copy.withPassword}</option><option value="none"
 				>{copy.withoutPassword}</option
@@ -75,12 +77,20 @@
 				label={copy.password}
 				bind:value={password}
 				autocomplete="new-password"
-				disabled={!props.view.editable}
+				disabled={props.disabled || !props.view.editable}
 			/>{/if}
-		<Button type="submit" disabled={!props.view.canDownload}>{copy.downloadBackup}</Button>
-		{#if props.view.canCancel}<Button type="button" onclick={props.oncancel}>{copy.cancel}</Button
+		<Button type="submit" disabled={props.disabled || !props.view.canDownload}
+			>{copy.downloadBackup}</Button
+		>
+		{#if props.view.canCancel}<Button
+				type="button"
+				disabled={props.disabled}
+				onclick={props.oncancel}>{copy.cancel}</Button
 			>{/if}
-		{#if props.view.canReload}<Button type="button" onclick={props.onreload}>{copy.retry}</Button
+		{#if props.view.canReload}<Button
+				type="button"
+				disabled={props.disabled}
+				onclick={props.onreload}>{copy.retry}</Button
 			>{/if}
 		{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>
 				{props.view.messageText}
@@ -95,6 +105,7 @@
 				<input
 					id="workspace-restore-file"
 					type="file"
+					disabled={props.disabled}
 					accept=".dlf"
 					required
 					onchange={(event) => {
@@ -107,38 +118,47 @@
 					label={copy.password}
 					bind:value={password}
 					autocomplete="current-password"
+					disabled={props.disabled}
 				/>
-				<Button type="submit" disabled={!file}>{copy.restoreWorkspace}</Button>
+				<Button type="submit" disabled={props.disabled || !file}>{copy.restoreWorkspace}</Button>
 			</form>
 		{/if}
 		{#if props.view.canConfirm}
 			<p>
 				{copy.workspaceName}: {props.view.workspaceName}
 			</p>
-			<Button type="button" onclick={() => props.kind === 'restore' && props.oncommand('CONFIRM')}
+			<Button
+				type="button"
+				disabled={props.disabled}
+				onclick={() => props.kind === 'restore' && props.oncommand('CONFIRM')}
 				>{props.view.confirmAction === 'retry' ? copy.retry : copy.createWorkspace}</Button
 			>
 		{/if}
 		{#if props.view.canRetryRelease}<Button
 				type="button"
+				disabled={props.disabled}
 				onclick={() => props.kind === 'restore' && props.oncommand('RETRY_RELEASE')}
 				>{copy.retry}</Button
 			>{/if}
 		{#if props.view.canReload}<Button
 				type="button"
+				disabled={props.disabled}
 				onclick={() => props.kind === 'restore' && props.oncommand('RELOAD')}>{copy.retry}</Button
 			>{/if}
 		{#if props.view.canCancel}<Button
 				type="button"
+				disabled={props.disabled}
 				onclick={() => props.kind === 'restore' && props.oncommand('CANCEL')}>{copy.cancel}</Button
 			>{/if}
 		{#if props.view.canOpen}<Button
 				type="button"
+				disabled={props.disabled}
 				onclick={() => props.kind === 'restore' && props.oncommand('OPEN')}
 				>{copy.openWorkspace}</Button
 			>{/if}
 		{#if !props.view.busy && props.view.visibleOutsideSettings}<Button
 				type="button"
+				disabled={props.disabled}
 				onclick={() => props.kind === 'restore' && props.oncommand('DISMISS')}>{copy.close}</Button
 			>{/if}
 		{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>

@@ -152,6 +152,7 @@
 					<WorkspaceBackup
 						{copy}
 						kind="download"
+						disabled={!view.workspaceNavigation}
 						view={view.backup}
 						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
 						oncancel={() => client?.backupCommand('CANCEL', view)}
@@ -175,6 +176,7 @@
 		<WorkspaceBackup
 			{copy}
 			kind="restore"
+			disabled={!live.current.workspaceNavigation}
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}
