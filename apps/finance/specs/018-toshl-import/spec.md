@@ -41,7 +41,8 @@ completion independently; never label both as a single lossless success.
 
 ## User journeys
 
-1. The user starts the local tool and enters a read-only Toshl token. The tool
+1. The user starts the local tool and supplies a read-only Toshl token through a
+   hidden prompt or a private env file. The tool
    discovers and lists accounts by name, currency and status. The user chooses
    account numbers explicitly; there is no all-accounts default. The tool fetches
    scoped records and downloads their referenced media. Nothing is written to Finance yet.
@@ -84,7 +85,7 @@ completion independently; never label both as a single lossless success.
 | R18 | Scope writes to the importing identity and destination workspace. Recheck access at admission, consumption and commit boundaries. Cancellation and identity/access replacement take precedence over late results. |
 | R19 | Start each run in a fresh workspace and do not apply the bundle to an existing workspace. Do not automatically retry application writes or resume an incomplete run. A new attempt uses a new workspace after the user discards the failed one. |
 | R20 | Do not report an incomplete workspace as a completed migration or share it during import. Use an existing draft/publication mechanism if suitable; do not add a custom recovery subsystem. Discarding a failed workspace is an explicit user action, not automatic deletion or rollback. |
-| R21 | Keep credentials transient and absent from arguments, logs, captures and bundles. API acquisition requires explicit initiation. Converting already captured API data runs offline without another source-mode choice. |
+| R21 | Accept credentials through a hidden prompt or an explicitly selected private env file outside Git. An env file is plaintext, owner-only and parsed without executing shell content; it avoids Keychain prompts. Never copy credentials into arguments, logs, captures or bundles. API acquisition requires explicit initiation. Converting already captured API data runs offline without another source-mode choice. |
 | R22 | Keep raw account-wide API data restricted to the importing user by default. Ordinary account/receipt grants do not grant raw source access. Any expansion of source access must be explicit; account-wide responses can include private profile metadata. |
 | R23 | Preserve source and media through later Finance backup/restore, with the same access boundaries. The user must be able to retrieve source material without the converter. Never rely on a file remaining in Downloads. |
 | R24 | Before import, qualify binary size, encoded payload size, record/part counts, memory and storage against current Finance and backup limits. Exceeding a limit blocks import until a supported size-qualified path exists. No truncation or hidden limit increase. |
@@ -143,8 +144,9 @@ builds, imported records, provenance, receipts and source retrieval functional.
   pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  Syntax and all 28 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
-  pass. No real API capture has run.
+  All 31 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+  pass. The first selected-account live capture completed and was inspected;
+  see [coverage](coverage.md) for qualified fields and remaining gaps.
   It now includes API media downloading in a separate
   [media module](../../../../tools/finance-migration/media.py). Downloads are
   streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
@@ -152,7 +154,8 @@ builds, imported records, provenance, receipts and source retrieval functional.
   Deleted tombstones remain source history; unavailable live media keep the
   capture incomplete. Media addresses returned by the API are fetched over HTTPS
   without the API token, without requiring the documentation's example hostname.
-  Live download/auth behavior still requires qualification.
+  Live unauthenticated downloads from the API-provided `attachments.toshl.com`
+  origin succeeded for all 127 referenced files in the selected dataset.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
   scope, source access and backup-size prerequisites with the user.
 - [ ] E4: Finalize bundle schema and Finance additive provenance/source/financial
@@ -169,43 +172,36 @@ builds, imported records, provenance, receipts and source retrieval functional.
 
 The ZIP inspection informed media format and size requirements. The user selected
 the API as the sole migration source; no manual export is needed for the workflow.
-The next evidence is an actual API capture with explicit transaction/media IDs.
-The full historical ZIP contains about 709 MiB, exceeding the current 16 MiB
-combined backup limit. Measure the selected accounts' actual capture before
-deciding whether that subset needs a size-qualified backup change;
-resumability remains out of scope. E2–E4 depend on transaction/linkage evidence; documentary
-requirements and architecture review can proceed. Finance runtime/schema code
+The first selected capture contains 421 live entries, four tombstones and 127
+linked receipts. All stored digests and relationships passed inspection; opening
+balance plus live amounts exactly matches the source account balance. A subsequent
+read returned unchanged selected-account and entry objects. This is useful
+consistency evidence, not an atomic snapshot guarantee. Other source features
+remain unqualified. The selected media alone total 32.76 MiB, exceeding the current
+16 MiB combined backup attachment limit, so a size-qualified backup change is a
+prerequisite even for this subset. Resumability remains out of scope. E3–E4 can now
+use real transaction/linkage evidence. Finance runtime/schema code
 is unchanged. The standalone capture script and media module are the only executable
 implementation so far; they use Python's standard library and have no dependencies.
 
-### Offline capture verification
+### Capture verification
 
-On 2026-12-14, 20 synthetic HTTP/file contract tests passed without contacting
-Toshl. The initial run exposed dropped pagination filters and missing metadata
-length verification. Pagination now retains the original date/deletion/expansion
-filters and rejects scope changes; metadata length mismatches stop capture even
-when the received prefix parses as valid JSON.
+On 2026-12-14, all 31 synthetic HTTP/file contract tests passed without contacting
+Toshl. They cover exact numeric/media bytes, shared references and ordering,
+tombstones and unavailable files, budget history, request/truncation failures,
+size limits, explicit account selection, scoped pagination and external transfer
+references. Earlier checks exposed and fixed dropped filters and missing metadata
+length verification. Certificate failures provide installation guidance without
+retrying or bypassing verification. API-provided HTTPS CDN addresses work without
+the API token; unsafe URL forms fail before connection and redirects stop capture.
 
-The suite also verifies unchanged numeric text and media bytes, shared references,
-attachment order, tombstones, unavailable files, budget history, request failures,
-size limits and isolation of API credentials from files/logs/media requests.
-These results qualify the offline implementation, not the user's live API
-coverage, media host or full image/PDF decoding. No Finance data was accessed.
+The optional env file is user-requested private plaintext credential storage,
+outside the repository with owner-only permissions. Three checks verify literal
+parsing, permission/content rejection and CLI acquisition without a password
+prompt or token leakage into logs/captures. No shell content is executed and no
+Keychain dependency is introduced.
 
-Four additional checks bring the suite to 24: explicit interactive selection,
-account-scoped requests and media, rejection of out-of-scope entries, and transfer
-references to unselected accounts without companion fetching. The original
-pagination checks now also require the account filter to survive each page.
-
-Two additional certificate-error checks bring the suite to 26. API trust failures
-now produce Python-installation guidance, with no retry or verification bypass;
-media trust failures retain an incomplete manifest and remove partial files.
-These are mocked failures, not proof of the certificate setup on another computer.
-
-The user's live metadata capture reached 425 entries, then stopped at the old
-single-host media guard. The downloader now uses HTTPS addresses returned by the
-authenticated API, without forwarding the token. Two additional checks bring the
-suite to 28: a CDN host with an explicit standard port and query string succeeds
-offline, while insecure/credential-bearing/custom-port/fragment URLs fail before
-media connection. Redirects remain unsupported. The actual failed media hostname
-and a successful live receipt download have not yet been observed here.
+The real selected-account capture separately verifies live receipt access, saved
+hashes, source relationships and ledger reconciliation as recorded in coverage.
+All source data and exact balance calculations remain outside Git. No Finance
+data was accessed or changed, and broader source coverage is not yet established.

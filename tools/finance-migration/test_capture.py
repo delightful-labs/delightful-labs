@@ -467,6 +467,48 @@ def test_unsafe_media_addresses_fail_before_any_media_connection():
             assert manifest(output)["status"] == "incomplete"
 
 
+def test_private_env_file_reads_token_without_executing_shell_text():
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "toshl.env"
+        path.write_text("# Private credential\nTOSHL_TOKEN='$(not-a-command)'\n")
+        path.chmod(0o600)
+        assert capture.read_token_file(path) == "$(not-a-command)"
+
+
+def test_env_file_rejects_broad_permissions_and_malformed_contents():
+    with TemporaryDirectory() as temporary:
+        path = Path(temporary) / "toshl.env"
+        path.write_text("TOSHL_TOKEN=" + TOKEN + "\n")
+        path.chmod(0o644)
+        reject(lambda: capture.read_token_file(path), "owner-only")
+        path.chmod(0o600)
+        for value in ("TOSHL_TOKEN=\n", "OTHER_TOKEN=value\n", "TOSHL_TOKEN=a\nTOSHL_TOKEN=b\n",
+                      "TOSHL_TOKEN='unterminated\n", "TOSHL_TOKEN='two words'\n", "TOSHL_TOKEN='a:b'\n"):
+            path.write_text(value)
+            with unittest.TestCase().assertRaises(ValueError) as rejected:
+                capture.read_token_file(path)
+            assert TOKEN not in str(rejected.exception)
+
+
+def test_cli_env_file_avoids_password_prompt_and_excludes_token_from_capture():
+    with network(routes()) as (output, calls, log), ExitStack() as stack:
+        path = output.parent / "toshl.env"
+        path.write_text("TOSHL_TOKEN=" + TOKEN + "\n")
+        path.chmod(0o600)
+        stack.enter_context(patch.object(sys, "argv", ["capture.py", "--from", "1970-01-01", "--to", "2100-12-31",
+                                                      "--output", str(output), "--env-file", str(path)]))
+        stack.enter_context(patch("sys.stdin.isatty", return_value=True))
+        prompt = stack.enter_context(patch("getpass.getpass", side_effect=AssertionError("No hidden prompt expected")))
+        stack.enter_context(patch("builtins.input", return_value="1"))
+        capture.main()
+        assert prompt.call_count == 0
+        assert manifest(output)["status"] == "captured"
+        assert TOKEN not in log.getvalue()
+        for saved in output.rglob("*"):
+            if saved.is_file():
+                assert TOKEN.encode() not in saved.read_bytes()
+
+
 def load_tests(loader, standard_tests, pattern):
     functions = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     return unittest.TestSuite(unittest.FunctionTestCase(function) for function in functions)

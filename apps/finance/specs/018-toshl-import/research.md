@@ -3,8 +3,9 @@
 Research dates: 2026-12-13–14. Status: research and proposed requirements, not an
 approved implementation spec. Initial research used no real exports. Subsequently,
 the user supplied an attachment ZIP, inspected locally as recorded in
-[coverage](coverage.md). No Toshl account access, credentials or financial writes
-were used. Finance inspection is based on commit `e7b8f5e7`;
+[coverage](coverage.md). The user subsequently authorized read-only API access and
+one selected-account capture, whose sanitized results are recorded there. No
+financial writes were made. Finance inspection is based on commit `e7b8f5e7`;
 recheck the target branch before implementation. The active feature selector is
 unchanged.
 
@@ -23,7 +24,8 @@ boundary into Finance. Use Toshl's read-only API for all financial records,
 attachment metadata and full media downloads. The user selected this single path
 on 2026-12-14. There is no local-export import option, CSV/ZIP parser or fallback
 receipt matching. Files saved by the API tool are intermediate capture artifacts.
-Live API behavior against the user's account remains unverified.
+The first selected-account capture verifies live media access and ledger
+reconciliation; it does not qualify every account or source feature.
 
 Finance should own destination validation, preview, authorization, persistence,
 and backup compatibility. Toshl authentication, network requests, media downloads,
@@ -239,15 +241,19 @@ These are proposed acceptance criteria, not tests implemented or executed here:
 
 ## Next research needed before fixing the implementation spec
 
-The next evidence is an API capture of structured transactions, their attachment
-IDs and full media. Include old/archived accounts and stored future entries;
-verify date coverage and references rather than assuming an all-time response.
+The first selected-account capture now provides structured transactions, explicit
+attachment IDs and full media. Its live ledger reconciles and all referenced files
+were captured. Broader qualification still needs representative old/archived
+accounts and features absent from this subset; a bounded date request is not proof
+of all-time coverage. The [coverage worksheet](coverage.md) records the evidence.
 
 Capture is initiated explicitly using the local tool. Toshl documents
 [personal tokens](https://developer.toshl.com/docs/basic/) as manually generated,
 revocable, non-expiring tokens used as a Basic-auth username with an empty
-password. A local tool can accept one through a hidden prompt, keep it transient,
-and keep it out of logs, command arguments, bundles and source control. Its
+password. A local tool accepts one through a hidden prompt or, at the user's
+request, an owner-only plaintext env file outside the repository to avoid native
+Keychain prompts. The file is parsed literally, never sourced. Credentials stay
+out of logs, command arguments, captures, bundles and source control. Its
 [OAuth documentation](https://developer.toshl.com/docs/oauth/) describes app
 registration and read scopes; OAuth and browser CORS/PKCE support would require
 separate qualification for a distributed web app. This scope remains a personal
@@ -278,7 +284,8 @@ of this research change.
 The [draft spec](spec.md) and [coverage worksheet](coverage.md) make the proposed
 boundary and acceptance criteria reviewable. Initial filename searches found no
 Toshl archive; the user subsequently supplied the media-only ZIP recorded in
-the coverage worksheet. Structured transaction coverage remains unverified.
+the coverage worksheet. Structured transaction coverage is now established for
+the first selected account, with broader features still unqualified.
 
 The earlier export investigation is complete enough to choose a single source.
 No additional manual export or archive-format work is planned.
@@ -311,9 +318,10 @@ public connector. No app registration or external contact was performed.
 
 The subsequent real attachment inspection establishes two practical requirements:
 detect actual file types (some `.jpg` members are PNG), and address the current
-backup total-size limit before importing this roughly 709 MiB media collection.
-The ZIP has no transaction manifest. Structured transaction inspection is still
-needed to establish receipt-to-entry linkage; a date/category filename is insufficient.
+backup total-size limit before importing either the full roughly 709 MiB media
+collection or the selected 32.76 MiB subset. The ZIP has no transaction manifest;
+the API capture now supplies explicit receipt-to-entry linkage. A date/category
+filename is insufficient.
 See the coverage worksheet for counts and verification limits.
 
 The [standalone capture script](../../../../tools/finance-migration/capture.py)
@@ -324,10 +332,14 @@ retains explicit attachment/entry IDs and hashes, and detects JPEG/PNG/PDF bytes
 Downloads use media addresses returned by the authenticated API without forwarding
 the API token; they require HTTPS and do not follow redirects. The original
 documentation-only hostname restriction was removed after a reported live failure.
-The implementation has
-not been exercised against the user's account. Finance is unchanged. No new
-dependencies, resumability or application framework were introduced. Syntax checks
-and all 28 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
-passed. Those checks exposed and fixed pagination-filter loss and missing metadata
-length verification. Real API coverage and media access still need qualification;
-the tests use synthetic responses and no Toshl account.
+The implementation has been exercised against the user's selected account:
+425 entries (421 live), 127
+receipts and 32.76 MiB of full media. All file digests and source relationships
+checked out, and live ledger totals reconcile exactly with the account checkpoint.
+The selected subset therefore already exceeds the existing backup attachment cap.
+Finance is unchanged. No new dependencies, resumability or application framework
+were introduced. All 31 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
+passed, including private env-file use. Those checks exposed and fixed
+pagination-filter loss and missing metadata length verification; their synthetic
+fixtures remain separate from the private live capture. See coverage for the
+remaining gaps and observed field dispositions.

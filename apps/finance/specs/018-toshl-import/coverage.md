@@ -1,6 +1,7 @@
 # Toshl source coverage worksheet
 
-Status: API-only migration selected; live API capture still needed. The supplied
+Status: API-only migration selected; first selected-account API capture inspected.
+The supplied
 ZIP was inspected as research evidence, not a supported importer input. This is a
 partial coverage record. The [draft spec](spec.md) defines required destination behavior;
 [research](research.md) links the official source models.
@@ -13,24 +14,73 @@ synthetic examples. Even aggregate counts should be checked before publication.
 
 | Evidence | Current result |
 | --- | --- |
-| Source-user namespace and evidence of stability | Not inspected |
+| Source-user namespace and evidence of stability | String user ID returned by `/me`; captured once, long-term identity stability unqualified |
 | Prior export inspection | Supplied ZIP inspected; 717,407,408 bytes; private archive digest recorded; not ingested by the importer |
 | Source export type, generation time and filter settings | Attachments only; filename labels Jan 1, 1970 through Dec 13, 2026; actual export filters not independently verified |
 | Archive member inventory and expanded sizes | 1,477 files; 717,407,408-byte ZIP; 743,039,215 expanded bytes; no non-media members |
-| Raw API JSON, numeric precision and resource shapes | Not captured |
-| Oldest/latest stored date, future entries and archived accounts | Not inspected |
-| API record IDs and transaction/media relationships | Awaiting API capture; no export-filename matching is planned |
-| Currency codes, definitions and actual decimal precision | Not inspected |
+| Raw API JSON, numeric precision and resource shapes | Twelve raw response pages, 555,801 bytes; digests rechecked; exact Decimal inspection without modifying raw JSON |
+| Oldest/latest stored date, future entries and archived accounts | Selected entries span 2026-01-06–2026-12-12 within requested 1970–2100; no future entries observed; other accounts unqualified |
+| API record IDs and transaction/media relationships | 425 unique entries, 127 distinct referenced attachments; every entry/attachment ID and array position matches the saved manifest |
+| Currency codes, definitions and actual decimal precision | All selected entries use TZS at account rate 1; definition precision 2, observed amounts whole-valued; exact conversion to minor units is possible |
 | JPEG/PDF counts, byte totals, largest file and orphan count | 1,156 JPEG, 78 PNG, 243 PDF by signature; largest file 4,254,202 bytes; orphan status unknown without transaction data |
-| Ledger checkpoint totals and account balances | Not inspected |
+| Ledger checkpoint totals and account balances | 421 live entries match account count; opening balance plus signed live amounts exactly equals captured account balance; four deleted entries excluded |
 | Source unchanged during generation/capture | ZIP digest unchanged before/after local inspection; source consistency during Toshl generation unknown |
-| Relevant API cursor/page/header evidence | Not captured |
+| Relevant API cursor/page/header evidence | Four image-inventory pages (500/500/500/248); scoped entries fit one page; Link, ETag and Toshl-Modified headers preserved where returned |
 
 ## Resource matrix
 
-Transaction/resource fields below remain **unverified against the live API**.
-Attachment byte/layout evidence is recorded separately below. API fields/endpoints
-are documented candidates, not a declaration that they must all be requested.
+The selected-account results below qualify only observed fields. Features absent
+from that dataset remain unqualified. The resource matrix also lists documented
+candidates; absence here does not establish absence across other accounts.
+
+## First selected-account API inspection
+
+The read-only capture completed on 2026-12-14. The user explicitly selected one
+account; no other account's entries or media were fetched. Shared metadata remains
+private. Raw responses and full receipt files are outside Git with owner-only
+permissions; exact balances and source identifiers remain in the private report.
+
+- All 127 referenced attachments downloaded: 95 JPEG, 30 PNG and two PDF, totaling
+  34,349,402 bytes (32.76 MiB); largest file 1,298,602 bytes. Every SHA-256 digest,
+  size, recognized signature and entry reference/order passed a subsequent check.
+  All references belong to live entries. No failed, missing or partial files remain.
+- The API returned `https://attachments.toshl.com` addresses. HTTPS GETs without
+  the API token succeeded, resolving the earlier documentation-host restriction.
+  All 30 PNGs retain `.jpg` original filenames; local extensions follow bytes.
+- Of these logical files, 125 match bytes in the prior export inventory. One JPEG
+  and one PNG do not; their source history is unresolved, and neither is omitted
+  or replaced. Seven repeated byte instances remain as distinct attachment IDs.
+  Even unique bytes total 33,954,218, exceeding the 16 MiB backup attachment cap.
+- Every live category/tag reference resolves. No transfer, split, repeat, reminder,
+  location, import, pending, review or settle object occurs in these entries;
+  scoped location and budget lists are empty. Those source features need a
+  representative account or synthetic qualification before broader support claims.
+- All entries carry `completed: false`. Toshl documents this as the paid flag for
+  entries with reminders, not a general ledger-eligibility test. No reminders are
+  present here. Preserve it without excluding otherwise live booked entries.
+  See the [entry model](https://developer.toshl.com/docs/entries/).
+
+The initial account checkpoint reconciles exactly, without a balancing adjustment.
+Subsequent account and entry reads returned unchanged selected objects. This
+establishes checkpoint and short-run consistency evidence, not an atomic source
+snapshot or complete all-account history. Signature recognition does not prove
+full image/PDF validity.
+No Finance data has been written.
+
+| Observed field group | Draft mapping or preservation decision |
+| --- | --- |
+| Entry `id`, `account`, `date`, signed `amount`, `currency.code` | Stable source provenance, selected financial account, booked date and exact non-negative minor units with income/expense kind; reject incompatible precision/range |
+| Entry `category`, `tags`, `desc`, `images` | ID-based catalog links, original description, all tag associations and ordered full-file attachments |
+| Entry `deleted` | Preserve four tombstones as inert history; never create live transactions for them |
+| Entry `completed`, `created`, `modified`, currency `rate`, `main_rate`, `fixed` | Preserve source fields; source timestamps remain distinct from destination audit fields; no paid-state behavior inferred without reminders |
+| Account `initial_balance`, `balance`, `count`, currency | Opening/checkpoint evidence and exact reconciliation; opening balance needs a non-spending destination representation |
+| Account type/status/order and remaining account/catalog/profile/currency fields | Review supported native mappings; preserve complete raw objects privately, including unknown and aggregate fields; never expose global profile/catalog data through selected-account grants |
+| Attachment `id`, `path`, `filename`, `type`, `status`, `deleted` | Preserve metadata and ID linkage, retain every downloaded logical file; detected content type controls the local extension |
+
+The selected subset already needs a bounded backup change before admission into
+Finance. Per-file and count limits fit; aggregate attachment bytes do not. The
+eventual bundle and complete backup must also include preserved source data and
+encoding overhead. No new backup format or size limit is chosen by this inspection.
 
 ## Prior attachment export inspection
 
@@ -69,7 +119,7 @@ The documented [entry representation](https://developer.toshl.com/docs/entries/)
 contains entry IDs and an attachment-reference array. The
 [attachment representation](https://developer.toshl.com/docs/images/) provides
 attachment IDs and download paths/filenames. This is a documented path to explicit
-linkage; it has not been verified against the user's account. Download full files
+linkage; the selected-account capture above verifies this path. Download full files
 using those API references and preserve attachment IDs directly. The existing ZIP
 remains a user-held backup outside the importer workflow.
 

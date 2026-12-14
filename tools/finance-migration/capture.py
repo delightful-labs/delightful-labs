@@ -10,9 +10,11 @@ import getpass
 import hashlib
 import http.client
 import json
+import os
 from pathlib import Path
 import re
 import ssl
+import stat
 import sys
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 
@@ -21,6 +23,35 @@ from media import capture_media, deleted, identity
 
 API = "https://api.toshl.com"
 MAX_RESPONSE = 32 * 1024 * 1024
+
+
+def read_token_file(path: Path) -> str:
+    target = path.expanduser().resolve()
+    if target.is_relative_to(Path(__file__).resolve().parents[2]):
+        raise ValueError("Keep the token env file outside the repository.")
+    try:
+        with target.open("r", encoding="utf-8") as file:
+            details = os.fstat(file.fileno())
+            if not stat.S_ISREG(details.st_mode):
+                raise ValueError("The token env file must be a regular file.")
+            if os.name == "posix" and (details.st_uid != os.getuid() or details.st_mode & 0o077):
+                raise ValueError("The token env file must belong to you and have owner-only permissions (chmod 600).")
+            content = file.read(8193)
+    except UnicodeError:
+        raise ValueError("The token env file must contain UTF-8 text.") from None
+    if len(content) > 8192:
+        raise ValueError("The token env file exceeds its 8 KiB limit.")
+    lines = [line.strip() for line in content.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    if len(lines) != 1 or not lines[0].startswith("TOSHL_TOKEN="):
+        raise ValueError("The env file must contain one TOSHL_TOKEN= assignment.")
+    token = lines[0].partition("=")[2].strip()
+    if token.startswith(("'", '"')):
+        if len(token) < 2 or token[-1] != token[0]:
+            raise ValueError("The token env file contains unmatched quotes.")
+        token = token[1:-1]
+    if not token or any(character.isspace() or character == ":" for character in token):
+        raise ValueError("The env file must contain a non-empty token without whitespace or colons.")
+    return token
 
 
 def calendar_date(value: str) -> str:
@@ -272,6 +303,7 @@ def main() -> None:
     parser.add_argument("--from", dest="start", required=True, type=calendar_date)
     parser.add_argument("--to", dest="end", required=True, type=calendar_date)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--env-file", type=Path, help="Read TOSHL_TOKEN from an owner-only file outside the repository.")
     args = parser.parse_args()
     output = args.output.expanduser().resolve()
     if args.start > args.end:
@@ -283,11 +315,11 @@ def main() -> None:
     if not output.parent.is_dir():
         parser.error("The output directory's parent must already exist.")
     if not sys.stdin.isatty():
-        parser.error("Run in an interactive terminal for the hidden token prompt.")
-    token = getpass.getpass("Toshl read-only personal token (hidden): ")
-    if not token or any(character in token for character in "\r\n:"):
-        parser.error("A valid personal token is required.")
+        parser.error("Run in an interactive terminal to select accounts.")
     try:
+        token = read_token_file(args.env_file) if args.env_file else getpass.getpass("Toshl read-only personal token (hidden): ")
+        if not token or any(character in token for character in "\r\n:"):
+            raise ValueError("A valid personal token is required.")
         capture(output, args.start, args.end, token)
     except ssl.SSLCertVerificationError:
         print("Python could not verify the server certificate. Certificate verification remains enabled.", file=sys.stderr)

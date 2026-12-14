@@ -11,7 +11,7 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 28 offline behavior tests pass. They use synthetic HTTP responses and private
+All 31 offline behavior tests pass. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
 throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
@@ -21,8 +21,9 @@ Certificate failures also verify actionable setup guidance and incomplete captur
 handling, without retrying or disabling verification.
 CDN-origin checks verify that API-provided HTTPS hosts and query strings work
 without receiving the API token, while unsafe URL forms fail before connecting.
-No real token, receipt, network connection or Finance write is used by the tests.
-A real Toshl capture and actual media-host behavior remain unverified.
+Private env-file checks also cover permissions, validation, literal parsing and
+CLI use without the hidden token prompt. No real token, receipt, network
+connection or Finance write is used by the tests.
 
 ```sh
 python3 -B -m unittest discover -s tools/finance-migration -p 'test_*.py' -v
@@ -47,8 +48,16 @@ python3 tools/finance-migration/capture.py \
   --output "$HOME/Downloads/finance-toshl-capture"
 ```
 
-The token prompt is hidden. Do not put the token in chat, command arguments or
-files. Toshl tokens do not expire automatically; revoke it in Toshl after use.
+The token prompt is hidden. Do not put the token in chat or command arguments.
+For local unattended credential access without macOS Keychain prompts, add
+`--env-file "$HOME/.config/delightful-finance/toshl.env"`. The optional file must
+live outside the repository, belong to the current user and have owner-only
+permissions (`chmod 600`). Keep its parent directory private (`chmod 700`). It
+contains one `TOSHL_TOKEN=...` assignment, optionally quoted, with blank lines and
+comments allowed. The tool parses it as text; it never sources or executes it.
+This is plaintext credential storage: keep the file private and remove it after
+the migration. The token is never copied into captures or bundles. Toshl tokens
+do not expire automatically; revoke it in Toshl after use.
 The tool then lists your non-deleted financial accounts with names, currencies
 and status (including archived accounts). Enter the numbers you want, separated
 by commas, for example `2,5`. There is no default selection of all accounts.
@@ -111,6 +120,14 @@ remain explicit in the manifest. Failed partial download files are removed;
 already completed downloads remain in the incomplete capture for inspection.
 Signature detection is not a complete image/PDF decoder validity check.
 
+The first selected-account live capture completed on 2026-12-14: 425 entries
+(421 live, four deleted) and all 127 referenced attachments, totaling 34,349,402
+bytes. Every saved metadata/media digest and attachment relation checked out.
+Unauthenticated media GETs worked at the API-provided `attachments.toshl.com`
+origin. Opening balance plus live amounts exactly matched Toshl's account balance.
+These results qualify that selected dataset; other accounts and source features
+still require inspection. See the [coverage worksheet](../../apps/finance/specs/018-toshl-import/coverage.md).
+
 ## Certificate setup
 
 If capture fails with `CERTIFICATE_VERIFY_FAILED` or an issuer-certificate error,
@@ -141,8 +158,8 @@ with a new output directory; no Toshl or Finance data needs to be reset.
 Inspect the local capture for transaction/attachment IDs, actual date coverage,
 currency precision, account balances, transfers, splits and repeat templates.
 Verify downloaded media counts, bytes, digests and transaction relationships.
-Live media host behavior and authorization requirements have not yet been
-qualified against the user's account. The previously inspected ZIP remains a
+The initial selected-account capture qualifies live media host behavior and
+authorization for its referenced files. The previously inspected ZIP remains a
 separate user-held backup and research reference; the tool will not parse it or
 match receipts by exported filename.
 
