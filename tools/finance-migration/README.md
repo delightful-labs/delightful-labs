@@ -11,11 +11,12 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 20 offline behavior tests pass. They use synthetic HTTP responses and private
+All 24 offline behavior tests pass. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
 throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
-and order, budget history, deleted/unavailable media, truncation and size limits.
+and order, budget history, deleted/unavailable media, truncation, size limits,
+account selection, scoped requests and exclusion of unrelated receipt downloads.
 No real token, receipt, network connection or Finance write is used by the tests.
 A real Toshl capture and actual media-host behavior remain unverified.
 
@@ -44,6 +45,22 @@ python3 tools/finance-migration/capture.py \
 
 The token prompt is hidden. Do not put the token in chat, command arguments or
 files. Toshl tokens do not expire automatically; revoke it in Toshl after use.
+The tool then lists your non-deleted financial accounts with names, currencies
+and status (including archived accounts). Enter the numbers you want, separated
+by commas, for example `2,5`. There is no default selection of all accounts.
+An empty or invalid selection stops before transaction/media fetching.
+
+Selected account IDs are recorded in the manifest and sent as filters for
+transactions, locations and budgets. Pagination retains that scope. The tool
+rejects transaction responses outside it and downloads only attachments referenced
+by selected-account entries in the chosen dates. Transfers to unselected accounts
+are listed in `externalTransfers`; it does not fetch their companion entries or
+add accounts to your selection. This is a selected-account capture, not a complete
+capture of every account in Toshl.
+
+Account discovery and shared category/tag/currency/image inventories still contain
+account-wide metadata, kept privately in the raw capture. Only the chosen account
+IDs may become live Finance accounts; the importer must respect that manifest.
 The example date range includes stored future entries through 2100; it is an
 explicit bound, not proof of all-time coverage. Change it if the source requires
 different dates. Keep Toshl data unchanged during capture where possible; this
@@ -79,9 +96,10 @@ proven complete. The tool does not query review queues, reports, devices or
 payments or expand projected transactions. History for
 deleted budgets and records outside the requested dates remains unqualified.
 Unknown fields and exact numeric text are preserved in the raw responses.
-The media inventory includes unreferenced files returned by `/images`; an empty
-entry-reference list does not establish that a file is orphaned outside the chosen
-date range. Deleted attachment tombstones are retained without a download, and a
+The raw `/images` inventory can contain unrelated or unreferenced files. They are
+not downloaded, since the inventory alone cannot assign them to chosen accounts.
+The media manifest covers only attachments referenced by captured entries.
+Deleted referenced attachment tombstones are retained without a download, and a
 live entry pointing to one prevents a completed capture. Other unavailable states
 remain explicit in the manifest. Failed partial download files are removed;
 already completed downloads remain in the incomplete capture for inspection.

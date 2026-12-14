@@ -41,8 +41,14 @@ def image(key="receipt", filename="wrong.jpg", **extra):
 
 
 def routes(images=None, entries=None):
+    if entries is None:
+        entries = ([{"id": "entry", "images": [{"id": row["id"]} for row in images]}]
+                   if images else [])
+    entries = [{"account": "selected", **entry} for entry in entries]
     values = {"/me": {"id": "user"}, "/currencies": {"USD": {"precision": 2}},
-              "/accounts": [], "/categories": [], "/tags": [],
+              "/accounts": [{"id": "selected", "name": "Checking", "status": "active"},
+                            {"id": "other", "name": "Savings", "status": "archived"}],
+              "/categories": [], "/tags": [],
               "/images": images or [], "/entries": entries or [],
               "/entries/locations": [], "/budgets": []}
     return {("api.toshl.com", path, "0"): response(value) for path, value in values.items()}
@@ -74,7 +80,7 @@ def network(supplied):
 
 
 def run(output):
-    capture.capture(output, "1970-01-01", "2100-12-31", TOKEN)
+    capture.capture(output, "1970-01-01", "2100-12-31", TOKEN, lambda accounts: ["selected"])
 
 
 def manifest(output):
@@ -87,8 +93,8 @@ def reject(operation, text):
 
 
 def test_capture_preserves_raw_decimals_unknown_fields_and_pagination():
-    first = b'[{"id":"one","amount":-9007199254740993.123456789,"unknown":{"flag":true}}]'
-    second = b'[{"id":"two","amount":0.000000001}]'
+    first = b'[{"id":"one","account":"selected","amount":-9007199254740993.123456789,"unknown":{"flag":true}}]'
+    second = b'[{"id":"two","account":"selected","amount":0.000000001}]'
     supplied = routes()
     supplied[("api.toshl.com", "/entries", "0")] = response(first, headers={
         "Link": '</entries?page=1>; rel="next"', "Toshl-Modified": "opaque-server-cursor"})
@@ -130,6 +136,7 @@ def test_pagination_keeps_date_and_deletion_filters():
             assert query.get("to") == ["2100-12-31"]
             assert query.get("include_deleted") == ["true"]
             assert query.get("expand") == ["false"]
+            assert query.get("accounts") == ["selected"]
 
 
 def test_pagination_rejects_changed_scope():
@@ -178,9 +185,9 @@ def test_truncated_metadata_is_rejected_even_if_json_parses():
         assert manifest(output)["status"] == "incomplete"
 
 
-def test_png_wrong_extension_shared_links_and_unreferenced_pdf():
+def test_png_wrong_extension_shared_links_and_pdf():
     supplied = routes(images=[image(), image("invoice", "invoice.pdf")], entries=[
-        {"id": "first", "images": [{"id": "receipt"}]},
+        {"id": "first", "images": [{"id": "receipt"}, {"id": "invoice"}]},
         {"id": "second", "images": [{"id": "receipt"}]}])
     supplied[("img.toshl.com", "/originals/wrong.jpg", "0")] = response(PNG)
     pdf = response(PDF)
@@ -196,7 +203,8 @@ def test_png_wrong_extension_shared_links_and_unreferenced_pdf():
         assert receipt["entryReferences"] == [
             {"entryId": "first", "position": 0, "entryDeleted": False},
             {"entryId": "second", "position": 0, "entryDeleted": False}]
-        assert rows["invoice"]["entryReferences"] == []
+        assert rows["invoice"]["entryReferences"] == [
+            {"entryId": "first", "position": 1, "entryDeleted": False}]
         for key, data in (("receipt", PNG), ("invoice", PDF)):
             row = rows[key]
             assert (output / row["file"]).read_bytes() == data
@@ -231,7 +239,7 @@ def test_missing_inventory_record_is_resolved_by_explicit_id():
 def test_deleted_tombstone_needs_no_download_but_live_reference_blocks_completion():
     for linked in (False, True):
         supplied = routes(images=[{"id": "deleted", "deleted": True}], entries=(
-            [{"id": "live", "images": [{"id": "deleted"}]}] if linked else []))
+            [{"id": "entry", "deleted": not linked, "images": [{"id": "deleted"}]}]))
         with network(supplied) as (output, calls, log):
             if linked:
                 reject(lambda: run(output), "unavailable")
@@ -351,6 +359,50 @@ def test_invalid_json_and_unrecognized_media_cannot_complete():
     with network(supplied) as (output, calls, log):
         reject(lambda: run(output), "Unrecognized media")
         assert manifest(output)["status"] == "incomplete"
+
+
+def test_account_selection_filters_requests_and_downloads_only_referenced_media():
+    supplied = routes(images=[image("wanted"), image("unselected", "skip.jpg")], entries=[
+        {"id": "entry", "account": "selected", "images": [{"id": "wanted"}]}])
+    supplied[("img.toshl.com", "/originals/wrong.jpg", "0")] = response(PNG)
+    with network(supplied) as (output, calls, log):
+        run(output)
+        summary = manifest(output)
+        assert summary["accountIds"] == ["selected"]
+        assert [row["attachmentId"] for row in summary["media"]] == ["wanted"]
+        assert len([call for call in calls if call[0] == "img.toshl.com"]) == 1
+        for host, method, target, headers in calls:
+            if urlsplit(target).path in ("/entries", "/entries/locations", "/budgets"):
+                assert parse_qs(urlsplit(target).query)["accounts"] == ["selected"]
+
+
+def test_unselected_entry_response_is_rejected_before_media_download():
+    supplied = routes(entries=[{"id": "wrong", "account": "other"}])
+    with network(supplied) as (output, calls, log):
+        reject(lambda: run(output), "outside the selected accounts")
+        assert manifest(output)["status"] == "incomplete"
+        assert all(host != "img.toshl.com" for host, _, _, _ in calls)
+
+
+def test_external_transfer_is_recorded_without_fetching_unselected_companion():
+    supplied = routes(entries=[{"id": "outgoing", "transaction": {
+        "id": "unselected-entry", "account": "other", "amount": 12}}])
+    with network(supplied) as (output, calls, log):
+        run(output)
+        assert manifest(output)["externalTransfers"] == [
+            {"entryId": "outgoing", "otherAccountId": "other"}]
+        assert "Flagged 1 transfer" in log.getvalue()
+        assert all("unselected-entry" not in target for _, _, target, _ in calls)
+
+
+def test_interactive_account_choice_has_no_all_accounts_default():
+    accounts = [{"id": "one", "name": "Checking", "status": "active"},
+                {"id": "two", "name": "Savings", "status": "archived"}]
+    with redirect_stdout(io.StringIO()), patch("builtins.input", return_value="2,2"):
+        assert capture.choose_accounts(accounts) == ["two"]
+    for value in ("", "all", "0", "3"):
+        with redirect_stdout(io.StringIO()), patch("builtins.input", return_value=value):
+            reject(lambda: capture.choose_accounts(accounts), "account number")
 
 
 def load_tests(loader, standard_tests, pattern):

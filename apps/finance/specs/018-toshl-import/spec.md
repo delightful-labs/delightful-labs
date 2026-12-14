@@ -7,7 +7,7 @@ and the [coverage worksheet](coverage.md). No active feature selector changes.
 
 ## Goal and proposed first release
 
-Move the user's complete Toshl financial history and stored receipts into a fresh
+Move the selected Toshl financial accounts' history and stored receipts into a fresh
 Delightful Finance personal workspace, retaining source data that Finance cannot
 yet represent. Make every omission and semantic limitation visible before import.
 After migration, Finance records and receipt bytes must work without Toshl or the
@@ -22,9 +22,10 @@ Proposed defaults, pending review:
   parser, source selector or fallback matching against exported filenames.
 - The supplied ZIP remains independent research evidence and a user-held backup.
   It is not an importer input or required dependency of the migration.
-- One complete source-user dataset into one fresh personal workspace. No initial
-  merge into populated workspaces, account subset import, bank reconnection, or
-  continuing Toshl sync. These can be separately specified later.
+- Let the user choose financial accounts before transaction/media acquisition.
+  Capture those accounts in the chosen date range into one fresh personal
+  workspace. Merging into populated workspaces, bank reconnection and continuing
+  Toshl sync remain outside this first import.
 - One run on one device. No resumable imports, cross-device coordination, import
   journal or automatic replay. If a run fails, discard its incomplete workspace
   and start again from the unchanged source files in a fresh workspace.
@@ -41,8 +42,9 @@ completion independently; never label both as a single lossless success.
 ## User journeys
 
 1. The user starts the local tool and enters a read-only Toshl token. The tool
-   fetches structured records and attachment metadata, then downloads full media
-   using the API-provided references. Nothing is written to Finance yet.
+   discovers and lists accounts by name, currency and status. The user chooses
+   account numbers explicitly; there is no all-accounts default. The tool fetches
+   scoped records and downloads their referenced media. Nothing is written to Finance yet.
 2. The tool saves the raw API responses and media locally, then inspects coverage,
    references, currencies and totals. These local files are the output of the API
    workflow, not a separate export-import option. Conversion can run offline after
@@ -66,10 +68,11 @@ completion independently; never label both as a single lossless success.
 | R03 | Determine temporal and account coverage from evidence. Include archived/inactive accounts and stored future records; identify deleted, projected and template records separately. |
 | R04 | Retain source resource IDs where available to map relationships and trace imported records. Filename, label or date/amount similarity is insufficient to merge records. |
 | R05 | Require source IDs for records and attachment relationships. Missing or contradictory API identities are reported as unresolved; do not infer identity from filenames or add a CSV identity scheme. No cross-run deduplication is required. |
+| R05a | Account selection is authoritative and recorded in the capture manifest. Filter transactions, locations and budgets by those IDs, retain the filters across pages, reject out-of-scope entries and download only their referenced media. Discovery/shared catalogs can be account-wide private source data; they do not authorize importing extra live accounts. |
 | R06 | Preserve exact source decimal values, currency definitions, rates and signs. Convert to Finance minor units only when the value is exactly representable and within all destination/backup bounds. Unsupported codes or precision block complete ledger conversion. |
 | R07 | Keep purchase dates as calendar dates. Preserve source audit timestamps separately from native Jazz audit metadata. Never assign invented historical dates to archive/status changes. |
 | R08 | Preserve original transaction currency and account valuation when different. Qualify rate direction, scale and rounding against source facts; never fetch current FX rates as a historical replacement. Unexplained balances block completion. |
-| R09 | Preserve both transfer legs and pair by explicit source references. Support distinct leg currencies/amounts. Missing/contradictory counterparts block the affected transfer, without inventing a balancing leg. |
+| R09 | For transfers within the selected scope, preserve both legs and pair by explicit references, including distinct currencies/amounts. For a companion account outside the selection, preserve only the selected ledger leg plus inert source counterpart metadata and an explicit external-transfer disposition. Do not fetch/import the other account, fabricate a leg or claim an internal pair. Other missing/contradictory counterparts remain unresolved. |
 | R10 | Map account, category and tag identities independently of names. Preserve all category/tag associations, duplicate names, unused/archived catalogs and source account types. Explicitly report unsupported type/hierarchy mappings. |
 | R11 | Separate persisted ledger entries from repeat templates, projected occurrences, deleted records and split lineage. Never double-count split parents and children. Paid/completed and pending state must not silently become settled ledger history. |
 | R12 | Retrieve and retain full stored image/PDF bytes and all logical attachment links. Detect MIME type from content rather than extensions: the inspected ZIP includes PNGs named `.jpg`. Preserve original filenames and verify size/digest. No recompression, PDF rasterization, thumbnail substitution or remote-only receipt URLs. |
@@ -117,6 +120,8 @@ builds, imported records, provenance, receipts and source retrieval functional.
 | Scenario | Required outcome |
 | --- | --- |
 | Two genuine transactions share date, amount and description | Both survive; name/amount matching does not merge them. |
+| User selects two of many financial accounts | Only those accounts' entries and referenced receipt files are captured for live import; discovery/shared catalogs remain inert source metadata. |
+| Selected account transfers to an unselected account | Keep the selected leg and report the outside counterpart; do not expand the selection or create a false internal pair. |
 | Import fails or the browser closes before completion | Run remains incomplete. Discard that workspace and start fresh from the source files; no resume or replay support required. |
 | JPEG, PNG named `.jpg`, PDF and multiple attachments on one entry | Full stored bytes and all links survive import and backup/restore; MIME type reflects content. |
 | API inventory references receipts that could not be downloaded | Report unresolved files; do not fall back to filename matching against a ZIP. |
@@ -138,7 +143,7 @@ builds, imported records, provenance, receipts and source retrieval functional.
   pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  Syntax and all 20 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+  Syntax and all 24 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
   pass. No real API capture has run.
   It now includes API media downloading in a separate
   [media module](../../../../tools/finance-migration/media.py). Downloads are
@@ -164,8 +169,9 @@ builds, imported records, provenance, receipts and source retrieval functional.
 The ZIP inspection informed media format and size requirements. The user selected
 the API as the sole migration source; no manual export is needed for the workflow.
 The next evidence is an actual API capture with explicit transaction/media IDs.
-The supplied media total about 709 MiB, exceeding the current 16 MiB combined
-backup limit. A complete backup path needs a focused size-qualified change;
+The full historical ZIP contains about 709 MiB, exceeding the current 16 MiB
+combined backup limit. Measure the selected accounts' actual capture before
+deciding whether that subset needs a size-qualified backup change;
 resumability remains out of scope. E2–E4 depend on transaction/linkage evidence; documentary
 requirements and architecture review can proceed. Finance runtime/schema code
 is unchanged. The standalone capture script and media module are the only executable
@@ -184,3 +190,8 @@ attachment order, tombstones, unavailable files, budget history, request failure
 size limits and isolation of API credentials from files/logs/media requests.
 These results qualify the offline implementation, not the user's live API
 coverage, media host or full image/PDF decoding. No Finance data was accessed.
+
+Four additional checks bring the suite to 24: explicit interactive selection,
+account-scoped requests and media, rejection of out-of-scope entries, and transfer
+references to unselected accounts without companion fetching. The original
+pagination checks now also require the account filter to survive each page.

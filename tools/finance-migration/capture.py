@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from collections.abc import Callable
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import getpass
@@ -14,7 +15,7 @@ import re
 import sys
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 
-from media import capture_media
+from media import capture_media, deleted, identity
 
 
 API = "https://api.toshl.com"
@@ -110,20 +111,40 @@ def next_page(link: str, current: str, endpoint: str) -> str | None:
     return parsed._replace(query=urlencode(parameters)).geturl()
 
 
-def capture(output: Path, start: str, end: str, token: str) -> None:
+def choose_accounts(accounts: list[dict[str, object]]) -> list[str]:
+    print("Choose the Toshl financial accounts to capture:")
+    for number, account in enumerate(accounts, 1):
+        currency = account.get("currency")
+        code = currency.get("code", "") if isinstance(currency, dict) else ""
+        print(f"  {number}. {account.get('name', account['id'])} ({code}, {account.get('status', 'unknown')})")
+    choices = input("Account numbers, separated by commas (no default): ").split(",")
+    if not choices or any(not item.strip().isdigit() for item in choices):
+        raise ValueError("Select at least one valid account number.")
+    numbers = list(dict.fromkeys(int(item.strip()) for item in choices))
+    if any(number < 1 or number > len(accounts) for number in numbers):
+        raise ValueError("An account number is outside the displayed list.")
+    return [identity(accounts[number - 1]) for number in numbers]
+
+
+def capture(output: Path, start: str, end: str, token: str,
+            select_accounts: Callable[[list[dict[str, object]]], list[str]] = choose_accounts) -> None:
     authorization = "Basic " + base64.b64encode((token + ":").encode()).decode("ascii")
     output.mkdir(mode=0o700)
     manifest: dict[str, object] = {
-        "format": "delightful-finance-toshl-research", "version": 2,
+        "format": "delightful-finance-toshl-research", "version": 3,
         "status": "incomplete", "startedAt": timestamp(),
         "entryDateRange": {"from": start, "to": end},
         "coverage": "Requested API records and media; source completeness and consistency unverified.",
         "mediaDownloaded": False, "pages": [],
+        "mediaScope": "Only attachments referenced by selected-account entries in the date range.",
     }
     pages: list[dict[str, object]] = []
     manifest["pages"] = pages
     media: list[dict[str, object]] = []
     manifest["media"] = media
+    selected: list[str] = []
+    external_transfers: list[dict[str, str]] = []
+    manifest["externalTransfers"] = external_transfers
 
     def save_manifest() -> None:
         path = output / "manifest.json"
@@ -150,6 +171,16 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
                 shape == "object" and not isinstance(value, dict)
             ):
                 raise ValueError("Unexpected API response shape; capture remains incomplete.")
+            if name == "entries" and isinstance(value, list):
+                for entry in value:
+                    if not isinstance(entry, dict) or entry.get("account") not in selected:
+                        raise ValueError("Toshl returned an entry outside the selected accounts.")
+                    companion = entry.get("transaction")
+                    if isinstance(companion, dict) and companion.get("account") not in selected:
+                        other_account = companion.get("account")
+                        if not isinstance(other_account, str) or not other_account:
+                            raise ValueError("A transfer has no companion account identity.")
+                        external_transfers.append({"entryId": identity(entry), "otherAccountId": other_account})
             filename = f"{name}-{page:04d}.json"
             with (output / filename).open("xb") as file:
                 (output / filename).chmod(0o600)
@@ -165,7 +196,7 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
             })
             save_manifest()
             print(f"Saved {name}, page {page}: {count} items.")
-            if name == "budgets" and isinstance(value, list):
+            if name in ("accounts", "budgets") and isinstance(value, list):
                 rows.extend(value)
             url = next_page(headers.get("link", ""), url, endpoint)
             page += 1
@@ -180,25 +211,44 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
     dates = {"from": start, "to": end, "expand": "false"}
     try:
         resource("me", "/me", {}, "object")
+        discovered = resource("accounts", "/accounts", all_rows, "list")
+        if not isinstance(discovered, list):
+            raise ValueError("Expected an account list.")
+        eligible = []
+        for account in discovered:
+            identity(account)
+            if isinstance(account, dict) and not deleted(account):
+                eligible.append(account)
+        if not eligible:
+            raise ValueError("No financial accounts are available to select.")
+        available_ids = [identity(account) for account in eligible]
+        if len(set(available_ids)) != len(available_ids):
+            raise ValueError("Account discovery repeated an identity.")
+        selected = list(dict.fromkeys(select_accounts(eligible)))
+        if not selected or any(key not in available_ids for key in selected):
+            raise ValueError("Choose at least one account from the discovered list.")
+        manifest["accountIds"] = selected
+        save_manifest()
+        scope = {"accounts": ",".join(selected)}
         resource("currencies", "/currencies", {}, "object")
-        for name in ("accounts", "categories", "tags", "images"):
+        for name in ("categories", "tags", "images"):
             resource(name, "/" + name, all_rows, "list")
-        resource("entries", "/entries", {**all_rows, **dates}, "list")
+        resource("entries", "/entries", {**all_rows, **dates, **scope}, "list")
         resource("locations", "/entries/locations", {
-            "include_unused": "true", "per_page": "500"
+            "from": start, "to": end, "per_page": "500", **scope
         }, "list")
-        budgets = resource("budgets", "/budgets", {**all_rows, **dates}, "list")
+        budgets = resource("budgets", "/budgets", {**all_rows, **dates, **scope}, "list")
         if not isinstance(budgets, list):
             raise ValueError("Expected a budget list.")
         ids = set()
         for budget in budgets:
             if isinstance(budget, dict) and not budget.get("deleted"):
-                identity = budget.get("id")
-                if not isinstance(identity, str) or not identity:
+                budget_id = budget.get("id")
+                if not isinstance(budget_id, str) or not budget_id:
                     raise ValueError("A budget has no usable ID for history capture.")
-                ids.add(identity)
-        for index, identity in enumerate(sorted(ids)):
-            resource(f"budget-history-{index:04d}", "/budgets/" + quote(identity, safe="") + "/history", {
+                ids.add(budget_id)
+        for index, budget_id in enumerate(sorted(ids)):
+            resource(f"budget-history-{index:04d}", "/budgets/" + quote(budget_id, safe="") + "/history", {
                 "from": start, "to": end, "per_page": "500"
             }, "list")
         if not capture_media(output, pages, media, read_json, lookup_image):
@@ -207,6 +257,8 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
         manifest["status"] = "captured"
         manifest["finishedAt"] = timestamp()
         save_manifest()
+        if external_transfers:
+            print(f"Flagged {len(external_transfers)} transfer legs to unselected accounts; no companion entries were fetched.")
         print("Records and receipts captured. Source coverage still needs inspection; no Finance data changed.")
     except BaseException:
         manifest["status"] = "incomplete"

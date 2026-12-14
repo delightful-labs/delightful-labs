@@ -11,6 +11,10 @@ unchanged.
 Scope clarification: the user requested a simple one-time importer. Resumability,
 cross-device retries and durable import journals are out of scope. Failed runs
 use a discard-and-start-fresh workflow; the draft spec reflects that decision.
+The user subsequently requested selecting a few financial accounts to start.
+Selection is explicit before transaction/media capture, and the importer must
+respect it. Shared catalogs remain inert source data rather than additional live
+accounts; outside-account transfer references must not expand the selection.
 
 ## Selected approach: API only
 
@@ -114,8 +118,9 @@ downloads. Whether Toshl retains the original pre-upload image is unverified.
 The [attachment inventory](https://developer.toshl.com/docs/images/list/) can be
 enumerated separately from entries and includes status/deletion controls.
 [Attachment lookup](https://developer.toshl.com/docs/images/get/) documents both
-`images:r` and `entries:r`. Compare the global inventory with entry references and
-API-downloaded files to find orphaned or omitted media.
+`images:r` and `entries:r`. Use the global inventory to resolve attachment metadata,
+but download only files referenced by the selected accounts' captured entries.
+Unreferenced inventory files cannot safely be assigned to a selected account.
 
 Proposed media requirements:
 
@@ -320,7 +325,7 @@ Downloads use the documented `img.toshl.com` host without forwarding the API tok
 other hosts/redirects stop capture pending qualification. The implementation has
 not been exercised against the user's account. Finance is unchanged. No new
 dependencies, resumability or application framework were introduced. Syntax checks
-and all 20 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
+and all 24 [offline behavior checks](../../../../tools/finance-migration/test_capture.py)
 passed. Those checks exposed and fixed pagination-filter loss and missing metadata
 length verification. Real API coverage and media access still need qualification;
 the tests use synthetic responses and no Toshl account.

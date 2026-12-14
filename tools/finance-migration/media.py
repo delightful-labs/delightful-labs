@@ -122,7 +122,8 @@ def capture_media(
                     "entryId": key, "position": position, "entryDeleted": deleted(value),
                 })
 
-    for key in sorted(inventory.keys() | references.keys()):
+    # The global inventory cannot assign unreferenced files to selected accounts.
+    for key in sorted(references):
         records.append({"attachmentId": key, "entryReferences": references.get(key, []),
                         "status": "pending"})
     directory = output / "media"
