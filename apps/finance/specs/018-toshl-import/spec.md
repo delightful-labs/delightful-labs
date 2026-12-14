@@ -138,7 +138,8 @@ builds, imported records, provenance, receipts and source retrieval functional.
   pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
-  Syntax was checked; functional checks and a real API capture have not run.
+  Syntax and all 20 [offline behavior tests](../../../../tools/finance-migration/test_capture.py)
+  pass. No real API capture has run.
   It now includes API media downloading in a separate
   [media module](../../../../tools/finance-migration/media.py). Downloads are
   streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
@@ -169,3 +170,17 @@ resumability remains out of scope. E2–E4 depend on transaction/linkage evidenc
 requirements and architecture review can proceed. Finance runtime/schema code
 is unchanged. The standalone capture script and media module are the only executable
 implementation so far; they use Python's standard library and have no dependencies.
+
+### Offline capture verification
+
+On 2026-12-14, 20 synthetic HTTP/file contract tests passed without contacting
+Toshl. The initial run exposed dropped pagination filters and missing metadata
+length verification. Pagination now retains the original date/deletion/expansion
+filters and rejects scope changes; metadata length mismatches stop capture even
+when the received prefix parses as valid JSON.
+
+The suite also verifies unchanged numeric text and media bytes, shared references,
+attachment order, tombstones, unavailable files, budget history, request failures,
+size limits and isolation of API credentials from files/logs/media requests.
+These results qualify the offline implementation, not the user's live API
+coverage, media host or full image/PDF decoding. No Finance data was accessed.

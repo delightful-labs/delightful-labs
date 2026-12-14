@@ -9,18 +9,19 @@ and full receipt files through API references, saves them locally, then converts
 and imports them into Finance. Local capture files are an intermediate artifact,
 not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
-## Review status
+## Verification
 
-The metadata and media implementation is ready for review. Only syntax and documentation
-checks have been performed; behavior tests and a real capture have not run.
-The workspace's review-before-test rule applies before functional qualification.
-Proposed checks use synthetic HTTP responses and temporary files: preserve exact
-decimal bytes and unknown fields across multiple pages; reject external/repeated
-page links; stop cleanly on authorization/throttling failures; and ensure tokens
-do not appear in output files. Receipt checks should also cover streamed PDFs,
-PNGs named `.jpg`, shared attachment references, deleted/unavailable media,
-truncated downloads, byte limits and credential isolation from the media host.
-No real token or Toshl account is needed for these mocked checks.
+All 20 offline behavior tests pass. They use synthetic HTTP responses and private
+temporary files, with every HTTPS connection mocked. They cover exact decimal
+bytes and unknown fields, pagination/filter preservation, authentication and
+throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
+and order, budget history, deleted/unavailable media, truncation and size limits.
+No real token, receipt, network connection or Finance write is used by the tests.
+A real Toshl capture and actual media-host behavior remain unverified.
+
+```sh
+python3 -B -m unittest discover -s tools/finance-migration -p 'test_*.py' -v
+```
 
 ## Capture
 
@@ -32,7 +33,7 @@ supports user-selected access rights. Select **read only**, with these scopes:
 user:r entries:r accounts:r categories:r tags:r images:r locations:r budgets:r
 ```
 
-After review/qualification, run locally in a terminal:
+For the first real capture, run locally in a terminal from the repository root:
 
 ```sh
 python3 tools/finance-migration/capture.py \

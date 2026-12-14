@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from urllib.parse import quote, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 
 from media import capture_media
 
@@ -73,10 +73,15 @@ def request(url: str, authorization: str) -> tuple[bytes, dict[str, str]]:
                 f"Toshl returned HTTP {response.status}. No retry was made; "
                 "check token permissions or rate limits before starting a fresh capture."
             )
+        headers = {name.lower(): value for name, value in response.getheaders()}
+        length = headers.get("content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_RESPONSE):
+            raise ValueError("Invalid or excessive metadata response length.")
         body = response.read(MAX_RESPONSE + 1)
         if len(body) > MAX_RESPONSE:
             raise ValueError("An API response exceeded the 32 MiB capture limit.")
-        headers = {name.lower(): value for name, value in response.getheaders()}
+        if length is not None and len(body) != int(length):
+            raise ValueError("A metadata response was truncated; capture remains incomplete.")
         return body, headers
     finally:
         connection.close()
@@ -93,9 +98,16 @@ def next_page(link: str, current: str, endpoint: str) -> str | None:
     if len(next_links) != 1:
         raise ValueError("Ambiguous pagination header.")
     target = urljoin(current, next_links[0])
-    if urlsplit(target).path != endpoint:
+    parsed = urlsplit(target)
+    if parsed.path != endpoint:
         raise ValueError("Pagination changed the requested resource.")
-    return target
+    parameters = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    for name, value in parse_qsl(urlsplit(current).query, keep_blank_values=True):
+        if name != "page":
+            if name in parameters and parameters[name] != value:
+                raise ValueError("Pagination changed the request filters.")
+            parameters[name] = value
+    return parsed._replace(query=urlencode(parameters)).geturl()
 
 
 def capture(output: Path, start: str, end: str, token: str) -> None:
