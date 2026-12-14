@@ -131,6 +131,12 @@ Qualification for the state-dependent-label correction:
 | DUI | Source check, package, lint, all 134 unit tests and 21 TagInput/TagManager browser cases including mobile WebKit. |
 | Monorepo | Guidance/link/discovery and prepared-text audit, all 28 tooling tests, changed-file formatting and whitespace checks. |
 
+Clipper's existing Vite prebundle list includes the lazy recovery presentation
+entry. A cold optimizer cache reproduced an account-navigation reload when that
+entry was missing; the same no-reload assertion and all 22 account browser cases
+pass with an empty cache after including it. The earlier full 77-case web run
+also passes. No assertion, retry, timeout or worker-count relaxation is involved.
+
 The whole-tree Finance formatter still reports seven unchanged paths: four
 tracked README/research/generated-fixture files also fail formatting at the
 parent commit, and three are generated inlang metadata. All 51 changed Finance
