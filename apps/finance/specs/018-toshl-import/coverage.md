@@ -131,8 +131,43 @@ of every pair before committing to the proposed lossy settings.
 No Finance upload occurred and no new dependency was installed or added to the
 tool. The preparation/validation scripts are local experiments, not yet a
 supported importer stage. Preserving originals and prepared copies in Finance
-would require at least 46,309,294 media bytes before source JSON and encoding
-overhead, so this result does not supersede the complete-backup prerequisite.
+would require both sets of media. The converter below reuses unchanged members
+instead of physically copying them twice; complete-backup sizing must use its
+actual inventory, including source JSON and encoding overhead.
+
+### Offline conversion qualification
+
+The [version-one review bundle](bundle.md) was produced privately from the
+completed capture and prepared files, without another API request or a Finance
+write. Finance's canonical receiver accepts the actual emitted manifest.
+
+| Review result | Verified value |
+| --- | ---: |
+| Live transactions / preserved deleted entries | 421 / 4 |
+| Native catalog closure: categories / tags | 12 / 22 |
+| Attachments / entries with multiple attachments | 127 / 2 |
+| Indexed members | 265 |
+| Source bytes, including originals and capture metadata | 34,975,346 |
+| Additional smaller prepared image bytes | 11,227,328 |
+| Total member bytes, including preparation evidence | 46,320,114 |
+| Label normalizations / nonzero opening balances | 0 / 0 |
+| Unresolved account kinds | 1 |
+
+All indexed sizes and SHA-256 digests were rechecked. Every copied source member
+equals its original bytes; the output has owner-only permissions and no unindexed
+files. The difference from the full prepared-media total is deliberate: unchanged
+PDFs and the retained original image reference source members without duplicate
+storage. Raw unused/global catalogs remain private source material.
+
+System-category references require directional catalog keys; original IDs and
+JSON pointers remain attached. Finance's native USD/TZS precision matches this
+account, so amounts convert exactly with no rounding. Live count and signed
+amounts reconcile again in both converter and receiver. The source's `custom`
+account type does not establish Cash/Bank/Card; that choice remains unresolved.
+
+These checks qualify offline conversion for this selected dataset. Ordered native
+attachment storage, imported provenance, private source retrieval, larger complete
+backup support, reusable preparation and destination writes remain incomplete.
 
 ## Prior attachment export inspection
 

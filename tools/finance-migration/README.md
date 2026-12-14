@@ -1,7 +1,8 @@
 # Local Finance migration research
 
-This standalone Python standard-library tool captures Toshl records and receipt files for local
-inspection. It has no Finance imports, third-party dependencies or ledger writes.
+This standalone Python standard-library tool captures Toshl records and receipt files and
+converts them into an offline Finance review bundle. It has no Finance imports,
+third-party dependencies or ledger writes.
 It is a research aid, not the finished importer. Python 3.10 or newer is required.
 
 The migration has one source: Toshl's API. The intended workflow fetches metadata
@@ -11,7 +12,7 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Verification
 
-All 31 offline behavior tests pass. They use synthetic HTTP responses and private
+All 40 offline behavior tests pass. They use synthetic HTTP responses and private
 temporary files, with every HTTPS connection mocked. They cover exact decimal
 bytes and unknown fields, pagination/filter preservation, authentication and
 throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
@@ -24,6 +25,10 @@ without receiving the API token, while unsafe URL forms fail before connecting.
 Private env-file checks also cover permissions, validation, literal parsing and
 CLI use without the hidden token prompt. No real token, receipt, network
 connection or Finance write is used by the tests.
+Conversion checks cover exact minor units without Decimal-context rounding,
+selected catalog mapping, unchanged source bytes, smaller derivatives, PDFs,
+attachment order, reconciliation failures, unsafe paths and preparation digests.
+Finance also validates actual Python fixture output in its receiver contract tests.
 
 ```sh
 python3 -B -m unittest discover -s tools/finance-migration -p 'test_*.py' -v
@@ -153,7 +158,41 @@ script. A managed network may also require an organization-provided trusted CA.
 Do not bypass certificate verification. After repairing trust, rerun the capture
 with a new output directory; no Toshl or Finance data needs to be reset.
 
-## Next inspection
+## Offline review bundle
+
+After capture and image preparation, run the converter without a token:
+
+```sh
+python3 -B tools/finance-migration/convert.py \
+  --capture "$HOME/Downloads/finance-toshl-capture" \
+  --prepared "$HOME/Downloads/finance-toshl-prepared" \
+  --output "$HOME/Downloads/finance-toshl-bundle"
+```
+
+Image preparation is still a private experiment, not a supported command in this
+tool. `--prepared` requires its version-one preparation manifest and files, bound
+by digest to the capture. The converter verifies those bytes; it does not itself
+encode images or certify receipt readability.
+
+The output must be new, outside Git and separate from both inputs. It contains
+`bundle.json`, unchanged response/media files under `source/`, smaller prepared
+images under `receipts/`, and preparation evidence. Unchanged PDFs and images reuse
+their source member. All files are owner-only. The manifest is written last,
+after each copied file's digest verifies. A failed directory is not resumed.
+
+For a single selected account, `--account-kind cash`, `bank` or `card` records an
+explicit mapping. Without that option, kind stays unresolved for review. Do not
+guess a type from Toshl's `custom` label. Conversion checks live count and exact
+opening-plus-ledger balance against the account checkpoint; unsupported financial
+features or missing relationships stop conversion. Exact amounts cross the
+boundary as integer text, without rounding or floating-point arithmetic.
+
+The [bundle contract](../../apps/finance/specs/018-toshl-import/bundle.md) describes
+the neutral boundary and remaining admission requirements. This directory is a
+review artifact, not a Finance backup or an executable import. Nothing is written
+to Finance, and passing its receiver schema does not authorize destination writes.
+
+## Further source inspection
 
 Inspect the local capture for transaction/attachment IDs, actual date coverage,
 currency precision, account balances, transfers, splits and repeat templates.

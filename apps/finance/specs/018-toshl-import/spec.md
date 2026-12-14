@@ -3,7 +3,8 @@
 Status: draft for review, updated 2026-12-14. The user selected the API-only path.
 This document proposes scope and requirements; it does not authorize production
 migration or claim the source format has been qualified. See [research](research.md)
-and the [coverage worksheet](coverage.md). No active feature selector changes.
+and the [coverage worksheet](coverage.md). The [bundle contract](bundle.md) defines
+the implemented offline review boundary. No active feature selector changes.
 
 ## Goal and proposed first release
 
@@ -168,9 +169,10 @@ field dispositions, preservation material and a reconciliation report. Exact
 decimals and integers cross this boundary as text; bytes live in identified binary
 members rather than arbitrary embedded JSON arrays.
 
-Choose the final container and byte-level schema after API capture inspection.
-The contract must identify its version, validate references and member digests,
-and bound resource consumption. A digest detects changed bytes; it does not prove
+The first review container is a directory with `bundle.json` and indexed binary
+members, defined in the [bundle contract](bundle.md) and its canonical Finance
+receiver schema. The contract identifies its version, validates references,
+declares member digests and bounds resource consumption. A digest detects changed bytes; it does not prove
 the source export was complete or authentic. A durable operation identity or
 mapping journal is unnecessary for the single-run workflow.
 
@@ -224,10 +226,12 @@ builds, imported records, provenance, receipts and source retrieval functional.
   origin succeeded for all 127 referenced files in the selected dataset.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
   scope, source access and backup-size prerequisites with the user.
-- [ ] E4: Finalize bundle schema and Finance additive provenance/source/financial
-  changes. Review exact runtime/migration plan and meaningful tests before code.
-- [ ] E5: Implement converter capture/inspection and pure offline mapping in small
-  reviewable batches; qualify with synthetic fixtures derived from observed shapes.
+- [ ] E4: Review the implemented bundle schema and finish Finance additive
+  provenance/source/financial changes. Review the destination runtime plan and
+  meaningful tests before admission code.
+- [ ] E5: Capture/inspection and pure offline mapping are implemented with
+  synthetic fixtures and a real private review bundle. Reusable image preparation
+  remains to be implemented; its current outputs are a local experiment.
 - [ ] E6: Implement Finance admission/import using the existing owner, permissions
   and a single-run workflow. Include native/backup changes only as reviewed.
 - [ ] E7: Verify correct amounts, relationships, media hashes, limits, offline
@@ -245,10 +249,28 @@ read returned unchanged selected-account and entry objects. This is useful
 consistency evidence, not an atomic snapshot guarantee. Other source features
 remain unqualified. The selected media alone total 32.76 MiB, exceeding the current
 16 MiB combined backup attachment limit, so a size-qualified backup change is a
-prerequisite even for this subset. Resumability remains out of scope. E3–E4 can now
-use real transaction/linkage evidence. Finance runtime/schema code
-is unchanged. The standalone capture script and media module are the only executable
-implementation so far; they use Python's standard library and have no dependencies.
+prerequisite even for this subset. Resumability remains out of scope. E3–E4 now
+have real transaction/linkage evidence. The standalone capture and offline
+converter use Python's standard library with no dependencies. Finance has the PDF
+prerequisite and a vendor-neutral review validator; destination migration writes,
+provenance/source persistence and larger complete backups are not implemented.
+
+### Offline conversion verification
+
+All 40 Python capture/conversion checks and 11 Finance receiver contract tests
+pass. The receiver tests parse actual Python converter output. Exact money checks
+cover safe-integer boundaries, rejected rounding and a deliberately low Decimal
+context precision; media cases cover smaller derivatives, unchanged PDFs,
+source-byte retention and attachment order. Finance type checking reports zero
+errors/warnings.
+
+The real private review bundle validates in Finance: 421 transactions, four
+preserved tombstones, 12 categories, 22 tags and 127 attachments. All 265 indexed
+members were rehashed and every source copy compared byte-for-byte with capture;
+owner-only permissions and absence of unindexed files were verified. Total member
+size is 46,320,114 bytes, including private source and preparation evidence.
+Account kind remains unresolved pending the user's choice. This is a conversion
+dry run, not destination admission or a completed migration.
 
 ### Capture verification
 
