@@ -1,6 +1,7 @@
 # Toshl source coverage worksheet
 
-Status: supplied All data export inspected; structured transaction source still needed. This is a
+Status: API-only migration selected; live API capture still needed. The supplied
+ZIP was inspected as research evidence, not a supported importer input. This is a
 partial coverage record. The [draft spec](spec.md) defines required destination behavior;
 [research](research.md) links the official source models.
 
@@ -13,13 +14,12 @@ synthetic examples. Even aggregate counts should be checked before publication.
 | Evidence | Current result |
 | --- | --- |
 | Source-user namespace and evidence of stability | Not inspected |
-| All-data export path, original byte count and SHA-256 | Supplied ZIP inspected; 717,407,408 bytes; private archive digest recorded |
-| Attachment export path/digest, if separate | Supplied ZIP contains only media; no separate download is assumed |
+| Prior export inspection | Supplied ZIP inspected; 717,407,408 bytes; private archive digest recorded; not ingested by the importer |
 | Source export type, generation time and filter settings | Attachments only; filename labels Jan 1, 1970 through Dec 13, 2026; actual export filters not independently verified |
 | Archive member inventory and expanded sizes | 1,477 files; 717,407,408-byte ZIP; 743,039,215 expanded bytes; no non-media members |
-| CSV encoding/BOM, delimiter, locale and date/number format | Not inspected |
+| Raw API JSON, numeric precision and resource shapes | Not captured |
 | Oldest/latest stored date, future entries and archived accounts | Not inspected |
-| Unique record IDs and cross-file/media relationships | No transaction manifest or explicit record-ID map in supplied ZIP; awaiting transaction-side linkage |
+| API record IDs and transaction/media relationships | Awaiting API capture; no export-filename matching is planned |
 | Currency codes, definitions and actual decimal precision | Not inspected |
 | JPEG/PDF counts, byte totals, largest file and orphan count | 1,156 JPEG, 78 PNG, 243 PDF by signature; largest file 4,254,202 bytes; orphan status unknown without transaction data |
 | Ledger checkpoint totals and account balances | Not inspected |
@@ -28,11 +28,11 @@ synthetic examples. Even aggregate counts should be checked before publication.
 
 ## Resource matrix
 
-Transaction/resource fields below remain **unverified in the actual export**.
+Transaction/resource fields below remain **unverified against the live API**.
 Attachment byte/layout evidence is recorded separately below. API fields/endpoints
 are documented candidates, not a declaration that they must all be requested.
 
-## Attachment inspection results
+## Prior attachment export inspection
 
 The user confirms the supplied ZIP came from Toshl's All data export. Irrespective
 of the UI label, the inspected contents contain only media under
@@ -62,25 +62,23 @@ not evidence that the ordinary Finance attachment store itself has a 16 MiB cap.
 The private inventory contains per-member paths, sizes, detected formats and
 digests outside Git. No receipt contents or transaction labels are copied here.
 The archive has no amounts, account references or explicit entry IDs to establish
-a ledger or reliable receipt associations by itself. Qualify the API as the next
-source for transactions and explicit receipt references; do not assume the user
-has a second manual export. Matching by date/category guesses would not establish
-a safe join.
+a ledger or reliable receipt associations by itself. This helped select the API
+as the sole source; no export parser or date/category filename matching is planned.
 
 The documented [entry representation](https://developer.toshl.com/docs/entries/)
 contains entry IDs and an attachment-reference array. The
 [attachment representation](https://developer.toshl.com/docs/images/) provides
 attachment IDs and download paths/filenames. This is a documented path to explicit
-linkage; it has not been verified against the user's account. If the ZIP names
-cannot be reliably associated, download the API-referenced files directly rather
-than guessing links. Keep the existing ZIP as independent source material.
+linkage; it has not been verified against the user's account. Download full files
+using those API references and preserve attachment IDs directly. The existing ZIP
+remains a user-held backup outside the importer workflow.
 
-| Resource/fields to inspect | API candidate if missing or needed for verification | Proposed destination disposition |
+| Resource/fields to inspect | API source to qualify | Proposed destination disposition |
 | --- | --- | --- |
 | User ID, main currency, custom currency, locale, timezone, month start | `/me` | Stable namespace; supported workspace settings; other metadata preserved privately |
 | Currency code, type, precision | `/currencies` | Verify Finance compatibility; retain exact definitions |
 | Account ID/name/type/currency/status/order/parent | `/accounts` | Live account identity and reviewed type mapping; richer metadata preserved |
-| Opening balance and balance checkpoints | `/accounts`, source reports | Correct non-spending ledger treatment; block unexplained differences |
+| Opening balance and balance checkpoints | `/accounts` and captured ledger | Correct non-spending ledger treatment; block unexplained differences |
 | Entry ID, account, signed amount, currency, date | `/entries` | Exact live financial record for eligible persisted entries |
 | Category ID/name/kind/status and unused categories | `/categories` | Separate ID-based catalogs, including unused records |
 | Tag ID/name/kind/category and all entry-tag links | `/tags`, `/entries` | Preserve every identity and association |
@@ -98,40 +96,38 @@ than guessing links. Keep the existing ZIP as independent source material.
 | Deleted/tombstoned and archived source records | `include_deleted` / status where documented | Inert source history; never automatically resurrect |
 | Creation/modification timestamps | Relevant resources | Source provenance, distinct from Jazz audit fields |
 | Bank-import provenance and connection references | `/entries`, account metadata | Preserve metadata; no new live bank connections or stored credentials |
-| Settings, profile, payments, devices and other archive members | Supplied archive first | Private inert preservation; do not automatically share or call extra endpoints |
-| Unknown columns/JSON keys/files | Actual inventory | Preserve verbatim and flag for disposition |
+| Settings/profile included in financial API capture | `/me` and qualified settings reads | Private inert preservation; do not automatically share profile data |
+| Unknown JSON keys and downloaded media types | API capture inventory | Preserve verbatim and flag for disposition |
 
 ## Inspection procedure
 
-1. Hash each supplied input before opening it. Inspect the archive directory
-   without executing members or following paths outside the inspection root.
-   Record member names privately, sizes, compression and file signatures.
-2. Identify file roles from content rather than guessed names. Inspect column
-   shapes and parsing rules locally; avoid logging transaction rows, descriptions,
-   bank details, receipt contents or personal identifiers into the research notes.
+1. Run the read-only API capture with explicit date coverage. Save response bytes,
+   page metadata and digests outside Git; qualify all returned pages and filters.
+2. Inspect JSON resource shapes and exact numeric text locally. Avoid logging
+   transaction rows, descriptions, bank details, receipt contents or personal
+   identifiers into the research notes.
 3. Count each resource, check ID uniqueness/references, and record actual stored
    date/currency/state coverage. Preserve source lexemes while examining numbers.
-4. Compare attachment members with transaction references and, if available, an
-   independent Toshl inventory. Zero media members requires verification rather
-   than a conclusion of zero receipts.
+4. Download full files using API attachment references. Compare every attachment
+   ID in the inventory with entry references, downloaded bytes and detected MIME
+   types. Missing files remain unresolved.
 5. Calculate exact per-account/currency/state totals. Compare against at least one
    source balance checkpoint per account; explain opening balances, FX,
    adjustments and planning state before accepting equivalence.
-6. For every matrix row, record source member/column or JSON pointer, observed
+6. For every matrix row, record resource ID and JSON pointer, observed
    cardinality, candidate mapping, unsupported fields, evidence and disposition.
    Distinguish absent, present-empty, unavailable and not inspected.
-7. Determine whether API supplementation is necessary. Request only the read
-   scopes/resources justified by gaps; preserve acquisition coverage independently
-   of destination mapping results. Do not turn this inspection into a live sync.
+7. Resolve remaining API coverage gaps within this single acquisition path.
+   Do not add another source mode or turn this one-time capture into live sync.
 8. Measure normalized bundle, preserved source and future backup sizes, including
    duplicate byte storage, encoding overhead and file parts. Record which current
    limits prevent a complete migration.
-9. Rehash inputs afterward. Keep originals immutable and produce a private
+9. Verify capture digests afterward. Keep raw responses/media immutable and produce a private
    evidence report, plus a sanitized field-coverage summary for review.
 
 ## Evidence needed to close the research phase
 
-- Actual source shape and media linkage established, with any API gap list.
+- Actual API resource shapes and media linkage established, with any remaining gap list.
 - Every observed financial resource and field has a reviewed disposition.
 - Exact amounts, account balances and supported currency precision reconcile.
 - All stored media are accounted for, with inaccessible/deleted cases explained.

@@ -1,6 +1,6 @@
 # Toshl migration — draft specification
 
-Status: draft for review, 2026-12-13. The user authorized research toward a spec.
+Status: draft for review, updated 2026-12-14. The user selected the API-only path.
 This document proposes scope and requirements; it does not authorize production
 migration or claim the source format has been qualified. See [research](research.md)
 and the [coverage worksheet](coverage.md). No active feature selector changes.
@@ -17,9 +17,11 @@ source material.
 Proposed defaults, pending review:
 
 - A standalone local converter, with Toshl-specific code outside Finance.
-- Preserve the supplied All data export ZIP. It contains media only, so the next
-  source to qualify is read-only API capture for transactions and explicit receipt
-  links. Do not require the user to find a different manual export to proceed.
+- One source: Toshl's read-only API for financial records, attachment metadata
+  and downloads of full stored receipt files. No CSV/ZIP import mode, export
+  parser, source selector or fallback matching against exported filenames.
+- The supplied ZIP remains independent research evidence and a user-held backup.
+  It is not an importer input or required dependency of the migration.
 - One complete source-user dataset into one fresh personal workspace. No initial
   merge into populated workspaces, account subset import, bank reconnection, or
   continuing Toshl sync. These can be separately specified later.
@@ -38,12 +40,13 @@ completion independently; never label both as a single lossless success.
 
 ## User journeys
 
-1. The user selects supplied export files or a local API capture. Inspection produces a file/resource
-   inventory, date range, source namespace, currency definitions, media counts and
-   coverage report without writing any Finance data.
-2. The user resolves missing media, ambiguous identities and source-format gaps.
-   If API capture is needed, the tool explains what it reads and produces a sealed
-   local capture that can be remapped offline without credentials.
+1. The user starts the local tool and enters a read-only Toshl token. The tool
+   fetches structured records and attachment metadata, then downloads full media
+   using the API-provided references. Nothing is written to Finance yet.
+2. The tool saves the raw API responses and media locally, then inspects coverage,
+   references, currencies and totals. These local files are the output of the API
+   workflow, not a separate export-import option. Conversion can run offline after
+   acquisition; unresolved data prevents a complete result.
 3. Conversion produces a versioned migration bundle. Its preview distinguishes
    live ledger records, inert preserved history, unsupported features and blockers.
    The user can inspect totals, account/category mappings and receipt examples.
@@ -58,11 +61,11 @@ completion independently; never label both as a single lossless success.
 
 | ID | Requirement |
 | --- | --- |
-| R01 | Preserve each supplied source file unchanged, with byte count and digest. Derived normalized data must remain linked to the source member, row/JSON pointer and source identity where available. |
+| R01 | Preserve raw API response bytes and downloaded media, with byte counts and digests. Link normalized data to the source resource ID and JSON location. The pre-existing export ZIP is not ingested. |
 | R02 | Enumerate all observed resources, columns and fields, including unknown files/fields, with an explicit coverage disposition. No dropped rows or attachments hidden behind a successful total. |
 | R03 | Determine temporal and account coverage from evidence. Include archived/inactive accounts and stored future records; identify deleted, projected and template records separately. |
 | R04 | Retain source resource IDs where available to map relationships and trace imported records. Filename, label or date/amount similarity is insufficient to merge records. |
-| R05 | If exports lack IDs, use source file/member and row positions to distinguish records within that input, provided relationships can still be established reliably. Obtain API IDs only where needed for correct mapping. Do not build deduplication across runs or exports. |
+| R05 | Require source IDs for records and attachment relationships. Missing or contradictory API identities are reported as unresolved; do not infer identity from filenames or add a CSV identity scheme. No cross-run deduplication is required. |
 | R06 | Preserve exact source decimal values, currency definitions, rates and signs. Convert to Finance minor units only when the value is exactly representable and within all destination/backup bounds. Unsupported codes or precision block complete ledger conversion. |
 | R07 | Keep purchase dates as calendar dates. Preserve source audit timestamps separately from native Jazz audit metadata. Never assign invented historical dates to archive/status changes. |
 | R08 | Preserve original transaction currency and account valuation when different. Qualify rate direction, scale and rounding against source facts; never fetch current FX rates as a historical replacement. Unexplained balances block completion. |
@@ -78,15 +81,15 @@ completion independently; never label both as a single lossless success.
 | R18 | Scope writes to the importing identity and destination workspace. Recheck access at admission, consumption and commit boundaries. Cancellation and identity/access replacement take precedence over late results. |
 | R19 | Start each run in a fresh workspace and do not apply the bundle to an existing workspace. Do not automatically retry application writes or resume an incomplete run. A new attempt uses a new workspace after the user discards the failed one. |
 | R20 | Do not report an incomplete workspace as a completed migration or share it during import. Use an existing draft/publication mechanism if suitable; do not add a custom recovery subsystem. Discarding a failed workspace is an explicit user action, not automatic deletion or rollback. |
-| R21 | Keep credentials transient and absent from arguments, logs, captures and bundles. Network capture requires explicit initiation; reading/converting a local archive must not contact Toshl. |
-| R22 | Keep raw account-wide source material restricted to the importing user by default. Ordinary account/receipt grants do not grant raw export access. Any expansion of source access must be explicit; source archives can contain unrelated profile/device/payment metadata. |
+| R21 | Keep credentials transient and absent from arguments, logs, captures and bundles. API acquisition requires explicit initiation. Converting already captured API data runs offline without another source-mode choice. |
+| R22 | Keep raw account-wide API data restricted to the importing user by default. Ordinary account/receipt grants do not grant raw source access. Any expansion of source access must be explicit; account-wide responses can include private profile metadata. |
 | R23 | Preserve source and media through later Finance backup/restore, with the same access boundaries. The user must be able to retrieve source material without the converter. Never rely on a file remaining in Downloads. |
 | R24 | Before import, qualify binary size, encoded payload size, record/part counts, memory and storage against current Finance and backup limits. Exceeding a limit blocks import until a supported size-qualified path exists. No truncation or hidden limit increase. |
 | R25 | Provide a simple summary of source/imported counts, amount and media checks, preserved-only features and unresolved items. Claim completion only from verified results, not merely queued writes. No persistent retry history is required. |
 
 ## Separation boundary
 
-The converter owns archive parsing, Toshl API access, source reconciliation and
+The converter owns Toshl API acquisition, media downloads, source reconciliation and
 vendor-to-neutral mapping. Finance owns neutral bundle admission, domain mapping,
 authorization, writes and subsequent backups. The converter must run without
 Finance private source imports or Jazz credentials.
@@ -97,7 +100,7 @@ field dispositions, preservation material and a reconciliation report. Exact
 decimals and integers cross this boundary as text; bytes live in identified binary
 members rather than arbitrary embedded JSON arrays.
 
-Choose the final container and byte-level schema after real-export size inspection.
+Choose the final container and byte-level schema after API capture inspection.
 The contract must identify its version, validate references and member digests,
 and bound resource consumption. A digest detects changed bytes; it does not prove
 the source export was complete or authentic. A durable operation identity or
@@ -116,7 +119,7 @@ builds, imported records, provenance, receipts and source retrieval functional.
 | Two genuine transactions share date, amount and description | Both survive; name/amount matching does not merge them. |
 | Import fails or the browser closes before completion | Run remains incomplete. Discard that workspace and start fresh from the source files; no resume or replay support required. |
 | JPEG, PNG named `.jpg`, PDF and multiple attachments on one entry | Full stored bytes and all links survive import and backup/restore; MIME type reflects content. |
-| Full CSV export has no receipts but media are expected | Coverage remains unresolved; request/inspect full attachment export or API inventory. |
+| API inventory references receipts that could not be downloaded | Report unresolved files; do not fall back to filename matching against a ZIP. |
 | An attachment is inaccessible or a filename collides | Preserve identities; report missing bytes; never substitute another file. |
 | USD account contains an EUR entry and cross-currency transfer | Preserve original money and account valuation; independently reconcile both legs and balances. |
 | Source contains precision Finance cannot represent | Keep exact source; block ledger-complete result without rounding. |
@@ -128,14 +131,15 @@ builds, imported records, provenance, receipts and source retrieval functional.
 
 ## Evidence and implementation sequence
 
-- [x] E1a: Inspect the supplied ZIP; inventory and verify all media bytes locally.
-- [ ] E1b: Obtain structured transaction data and receipt references; complete the
-  coverage worksheet, privacy scope and source-identity evidence.
-- [ ] E2: Resolve export gaps through an authorized read-only capture if needed;
-  verify pagination, dates, currency/rate semantics and attachment inventory.
+- [x] E1a: Inspect the supplied ZIP as research evidence; it is not an import mode.
+- [ ] E1b: Capture API metadata; complete the coverage worksheet, privacy scope
+  and source-identity evidence.
+- [ ] E2: Download API-referenced media and verify receipt relationships,
+  pagination, dates, currency/rate semantics and attachment coverage.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
   Syntax was checked; functional checks and a real API capture have not run.
+  It currently captures metadata only; API media downloading remains to implement.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
   scope, source access and backup-size prerequisites with the user.
 - [ ] E4: Finalize bundle schema and Finance additive provenance/source/financial
@@ -150,10 +154,9 @@ builds, imported records, provenance, receipts and source retrieval functional.
 - [ ] E8: Produce a dry-run report for the real source and review it before any
   real destination writes. Production migration is a separate action.
 
-E1a has a verified media inventory. The user confirmed this is the file obtained
-from Toshl's All data export; its contents have no structured transaction data.
-E1b therefore needs another structured source, with the read-only API as the next
-candidate to qualify. No further manual export is assumed to exist.
+The ZIP inspection informed media format and size requirements. The user selected
+the API as the sole migration source; no manual export is needed for the workflow.
+The next evidence is an actual API capture with explicit transaction/media IDs.
 The supplied media total about 709 MiB, exceeding the current 16 MiB combined
 backup limit. A complete backup path needs a focused size-qualified change;
 resumability remains out of scope. E2–E4 depend on transaction/linkage evidence; documentary

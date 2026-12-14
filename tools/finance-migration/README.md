@@ -4,6 +4,11 @@ This standalone Python standard-library tool captures Toshl metadata for local
 inspection. It has no Finance imports, third-party dependencies or ledger writes.
 It is a research aid, not the finished importer. Python 3.10 or newer is required.
 
+The migration has one source: Toshl's API. The intended workflow fetches metadata
+and full receipt files through API references, saves them locally, then converts
+and imports them into Finance. Local capture files are an intermediate artifact,
+not an alternative import mode. CSV/ZIP export ingestion is out of scope.
+
 ## Review status
 
 The initial implementation is ready for review. Only syntax and documentation
@@ -66,9 +71,11 @@ Unknown fields and exact numeric text are preserved in the raw responses.
 
 Inspect the local capture for transaction/attachment IDs, actual date coverage,
 currency precision, account balances, transfers, splits and repeat templates.
-Compare attachment references with the already inspected ZIP. If there is no
-reliable association, use API-referenced originals rather than filename guesses.
-No roughly 709 MiB media re-download is initiated by this tool.
+The next implementation step is downloading full media through those API
+references and retaining the explicit attachment IDs and entry relationships.
+This metadata-only script does not yet perform those downloads. The previously
+inspected ZIP remains a separate user-held backup and research reference; the
+tool will not parse it or match receipts by exported filename.
 
 Keep captures outside Git. They contain personal financial data and profile
 metadata. The importing user retains them locally while the spec's permanent

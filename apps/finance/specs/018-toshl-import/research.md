@@ -1,6 +1,6 @@
 # Toshl migration research
 
-Research date: 2026-12-13. Status: research and proposed requirements, not an
+Research dates: 2026-12-13–14. Status: research and proposed requirements, not an
 approved implementation spec. Initial research used no real exports. Subsequently,
 the user supplied an attachment ZIP, inspected locally as recorded in
 [coverage](coverage.md). No Toshl account access, credentials or financial writes
@@ -12,17 +12,17 @@ Scope clarification: the user requested a simple one-time importer. Resumability
 cross-device retries and durable import journals are out of scope. Failed runs
 use a discard-and-start-fresh workflow; the draft spec reflects that decision.
 
-## Recommendation
+## Selected approach: API only
 
 Build a separate local migration tool, initially a CLI, with a versioned file
-boundary into Finance. Retain the supplied **All data export** unchanged. It
-contains media only; the user confirmed this is the download from that feature.
-Qualify read-only API capture next for structured transactions and explicit
-attachment references, rather than assuming another manual export is available.
-API behavior against the user's account remains unverified.
+boundary into Finance. Use Toshl's read-only API for all financial records,
+attachment metadata and full media downloads. The user selected this single path
+on 2026-12-14. There is no local-export import option, CSV/ZIP parser or fallback
+receipt matching. Files saved by the API tool are intermediate capture artifacts.
+Live API behavior against the user's account remains unverified.
 
 Finance should own destination validation, preview, authorization, persistence,
-and backup compatibility. Toshl authentication, network requests, export parsing,
+and backup compatibility. Toshl authentication, network requests, media downloads,
 and source-specific transformations should live entirely outside Finance. A
 standalone app/package in the monorepo can later move to another repository
 without changing its file contract. This is a recommendation, not a new app or
@@ -41,15 +41,19 @@ Migration cannot claim complete success with missing media, unexplained balance
 differences, or silent mapping losses. It also cannot recover originals already
 deleted or discarded by Toshl.
 
-## Export and API findings
+## Routes evaluated during research
+
+This comparison explains the API choice. The other routes are not supported
+import modes. The supplied ZIP remains independent research evidence and a
+user-held backup; it is not required by the importer.
 
 | Route | Documented coverage | Assessment |
 | --- | --- | --- |
-| All data export | CSV plus image attachments and metadata such as settings/payments | Best independent source archive; exact files, IDs, relationships and PDF coverage need inspection |
-| Ordinary CSV/XLS export with attachments | Transaction file and media folders in ZIP; transfers and balance reconciliations included by default | Useful cross-check; date/account/category/tag filters can omit data |
+| All data export | Policy describes CSV, image attachments and metadata; supplied ZIP contains media only | Not selected: supplied file has no structured transactions or explicit receipt links |
+| Ordinary CSV/XLS export with attachments | Transaction file and media folders in ZIP; transfers and balance reconciliations included by default | Not selected: requires another parser and relationship qualification |
 | PDF report | Readable statements and embedded receipts | Useful visual reference, unsuitable as canonical structured input |
 | OFX | Transaction export, without categories/tags | Inadequate as the migration source |
-| API JSON and attachment downloads | Rich structured records, IDs, links and metadata | Best candidate for supplementing and verifying the export; live behavior still needs qualification |
+| API JSON and attachment downloads | Rich structured records, IDs, links and metadata | Selected sole source; live behavior still needs qualification |
 
 Sources: Toshl's [data portability policy](https://toshl.com/privacy/) explicitly
 distinguishes All data export from richer API access and cautions that export
@@ -58,13 +62,8 @@ formats can limit budgets, locations, and repeat settings. Its
 documents the ordinary export/media behavior above. These sources do not publish
 a complete All data export file schema.
 
-The [export API](https://developer.toshl.com/docs/exports/) exposes asynchronous
-generation, `type=user_data`, and expiring download links. The
-[create endpoint](https://developer.toshl.com/docs/exports/create/) requires read
-scopes for entries, budgets, accounts, categories and tags. An automated
-`POST /exports` would generate an export, not modify the ledger, but is not needed
-for initial research: the user can download the archive through Toshl. Do not
-assume `user_data` has precisely the same payload as an ordinary CSV export.
+The selected tool reads resources directly. It does not generate a Toshl export
+through `POST /exports` or depend on manually downloading one.
 
 Many developer pages were last modified in January 2024; the ordinary export
 announcement is from 2021. They were read during this research, but are documented
@@ -78,8 +77,8 @@ values, and opaque modification values. Proposed capture requirements:
 
 - Pin the API version; preserve raw response bodies and relevant response headers.
 - Follow every next-page link. Never equate one successful page with completion.
-- Observe actual rate limits and back off on throttling within a capture run.
-  A failed capture can be restarted; persistent download checkpoints are not required.
+- Stop clearly on throttling or request failure. A fresh capture can be started;
+  automatic retries and persistent download checkpoints are not required.
 - Preserve exact numeric text before decimal conversion; do not first parse money
   into binary floating point and attempt to repair precision afterward.
 - Preserve unknown fields in the external archive. Typed mapping consumes known
@@ -116,7 +115,7 @@ The [attachment inventory](https://developer.toshl.com/docs/images/list/) can be
 enumerated separately from entries and includes status/deletion controls.
 [Attachment lookup](https://developer.toshl.com/docs/images/get/) documents both
 `images:r` and `entries:r`. Compare the global inventory with entry references and
-archive members to find orphaned or omitted files.
+API-downloaded files to find orphaned or omitted media.
 
 Proposed media requirements:
 
@@ -124,13 +123,13 @@ Proposed media requirements:
   byte counts, SHA-256 digests and acquisition outcomes in a manifest.
 - Missing, pending, error, deleting, or inaccessible files stay visible as
   unresolved items. Do not replace them with thumbnails or silently skip them.
-- Deduplicate byte storage by digest if useful while preserving every logical
-  attachment and relationship. Equal filenames do not establish identity.
+- Preserve every attachment ID and relationship, including byte-identical files.
+  No deduplication feature is required.
 - Verify bytes after writing to Finance and after a Finance backup/restore round
   trip. Receipts must remain available offline without Toshl URLs or credentials.
 - For API downloads, qualify authorization and redirects; do not forward an API
-  token to an arbitrary media host. Reject archive path traversal and bound
-  decompressed size/member counts. Retain unknown archive files even when not mapped.
+  token to an arbitrary media host. Use controlled local filenames based on IDs,
+  keep original filenames as metadata, and bound downloads before import.
 
 ## Source semantics and Finance fit
 
@@ -177,8 +176,8 @@ ZIP as a Finance backup, or assume existing restore supports this proposal.
 ## Proposed separation contract
 
 ```text
-Supplied Toshl export + structured API capture (next to qualify)
-  -> standalone capture / parse / reconcile / map tool
+Toshl read-only API: structured resources + full receipt downloads
+  -> standalone capture / inspect / map tool
   -> versioned migration bundle + preservation archive + report
   -> Finance generic preview / authorized import
   -> ordinary Finance records + durable provenance / source access
@@ -195,11 +194,9 @@ external identities and preservation references. Keep queryable origin/identity
 in dedicated relations under Finance's schema policy; raw vendor JSON belongs in
 source documents, not sparse columns or arbitrary blobs on transaction rows.
 
-Retain source IDs to map relationships and trace records. When IDs are absent in
-CSV, source member and row position can identify records within that one input;
-do not merge by date/amount/description, since identical real transactions exist.
-API enrichment may still be necessary for relationships. Each run targets a fresh
-workspace; deduplication across devices, restarts or exports is out of scope.
+Use API IDs to map relationships and trace records. Missing identities are
+unresolved, not a reason to guess from filenames, dates or amounts. Each run
+targets a fresh workspace; cross-run deduplication is out of scope.
 
 Prefer a new destination workspace for the first migration. Importing into a
 populated workspace requires a separate conflict policy, especially for existing
@@ -214,7 +211,7 @@ an untracked file left only in Downloads is insufficient.
 
 These are proposed acceptance criteria, not tests implemented or executed here:
 
-1. Inventory every input member and API resource. Every field/resource gets a
+1. Inventory every captured API resource and downloaded file. Every field/resource gets a
    disposition: mapped, preserved only, deliberately excluded with explanation,
    or unresolved. Unknown fields must not disappear.
 2. Reconcile counts and exact sums by account, original currency, calendar period
@@ -237,26 +234,24 @@ These are proposed acceptance criteria, not tests implemented or executed here:
 
 ## Next research needed before fixing the implementation spec
 
-The supplied All data export has now been inspected locally; it contains only
-media. The next evidence needed is structured transactions and their attachment
-IDs, with the read-only API as the proposed source. Include old/archived accounts
-and stored future entries; verify coverage independently of the archive filename.
+The next evidence is an API capture of structured transactions, their attachment
+IDs and full media. Include old/archived accounts and stored future entries;
+verify date coverage and references rather than assuming an all-time response.
 
-Then, if structural coverage is insufficient, make an explicitly authorized
-read-only API capture and compare it field by field. Toshl documents
+Capture is initiated explicitly using the local tool. Toshl documents
 [personal tokens](https://developer.toshl.com/docs/basic/) as manually generated,
 revocable, non-expiring tokens used as a Basic-auth username with an empty
 password. A local tool can accept one through a hidden prompt, keep it transient,
 and keep it out of logs, command arguments, bundles and source control. Its
 [OAuth documentation](https://developer.toshl.com/docs/oauth/) describes app
 registration and read scopes; OAuth and browser CORS/PKCE support would require
-separate qualification for a distributed web app. No credential is needed for
-the archive-first inspection.
+separate qualification for a distributed web app. This scope remains a personal
+local tool using a read-only token.
 
 Resolve these decisions from evidence:
 
-- Does the archive contain stable IDs, complete original media, relationship
-  metadata, budgets/history and repeat templates? Which API reads are necessary?
+- Do the API responses provide complete record/media coverage, relationships,
+  budgets/history and repeat templates for the user's account?
 - Which preserved-only features must be usable in Finance on migration day?
   Recurring bills, paid state and FX balances are consequential examples.
 - Can the generic import reuse the released Finance restore contract, or does it
@@ -280,12 +275,8 @@ boundary and acceptance criteria reviewable. Initial filename searches found no
 Toshl archive; the user subsequently supplied the media-only ZIP recorded in
 the coverage worksheet. Structured transaction coverage remains unverified.
 
-The export announcement's **All data exports** section describes both a full
-attachment export and a full CSV-data export. Therefore, even with the privacy
-policy's description, verify whether one download includes both or whether two
-downloads are needed. An archive with zero media members is not proof that the
-account has no receipts. Check that the attachment export has no account/date
-filters.
+The earlier export investigation is complete enough to choose a single source.
+No additional manual export or archive-format work is planned.
 
 Toshl's [currency model](https://developer.toshl.com/docs/currencies/) supports
 precision from zero to nine decimal places and fiat, commodity, crypto and
@@ -300,9 +291,8 @@ rounded or assigned a different currency.
 
 In `packages/local-first/src/lib/backup/types.ts`, current limits are 8 MiB per
 attachment, 16 MiB combined attachment bytes, 32 MiB payload, 5,000 attachments
-and 50,000 records. The existing Finance source document can contain preceding
-source material, so retaining an entire media archive alongside live receipt
-bytes can consume the same limits twice. Measure encoded payload as well as
+and 50,000 records. Preserve captured API metadata and live receipt files without
+also ingesting the historical export ZIP. Measure encoded payload as well as
 binary sizes. A new importer must not silently bypass these limits or create a
 workspace that cannot subsequently be backed up. A versioned, size-qualified
 backup change may be a prerequisite; the exact design awaits the real inventory.
