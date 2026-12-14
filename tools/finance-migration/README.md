@@ -1,6 +1,6 @@
 # Local Finance migration research
 
-This standalone Python standard-library tool captures Toshl metadata for local
+This standalone Python standard-library tool captures Toshl records and receipt files for local
 inspection. It has no Finance imports, third-party dependencies or ledger writes.
 It is a research aid, not the finished importer. Python 3.10 or newer is required.
 
@@ -11,13 +11,16 @@ not an alternative import mode. CSV/ZIP export ingestion is out of scope.
 
 ## Review status
 
-The initial implementation is ready for review. Only syntax and documentation
+The metadata and media implementation is ready for review. Only syntax and documentation
 checks have been performed; behavior tests and a real capture have not run.
 The workspace's review-before-test rule applies before functional qualification.
 Proposed checks use synthetic HTTP responses and temporary files: preserve exact
 decimal bytes and unknown fields across multiple pages; reject external/repeated
 page links; stop cleanly on authorization/throttling failures; and ensure tokens
-do not appear in output files. No real token or Toshl account is needed for these.
+do not appear in output files. Receipt checks should also cover streamed PDFs,
+PNGs named `.jpg`, shared attachment references, deleted/unavailable media,
+truncated downloads, byte limits and credential isolation from the media host.
+No real token or Toshl account is needed for these mocked checks.
 
 ## Capture
 
@@ -54,28 +57,44 @@ owner-only directory/file permissions. It contains:
   budgets. Supported deleted-record flags are requested; repeat expansion is off.
 - A manifest containing request paths, page counts, byte counts, digests and
   selected pagination/modification/rate headers. It contains no token.
+- Full stored receipt files under `media/`, with API attachment IDs, original
+  filenames, transaction references and order recorded in the manifest. Local
+  filenames use hashes of attachment IDs, with extensions determined from bytes.
+  Receipts are streamed unchanged; JPEG, PNG and PDF headers are recognized.
+  No thumbnail is requested and no image or PDF is re-encoded.
 
-Only HTTPS GET requests to `api.toshl.com` are supported. Pagination stays on the
-same resource; redirects are not followed. Each response is limited to 32 MiB.
+Metadata uses authenticated HTTPS GET requests to `api.toshl.com`. Media uses
+unauthenticated HTTPS GET requests to the documented `img.toshl.com` host; the
+API token is never forwarded to it. Other media hosts and redirects stop capture
+until live behavior is qualified. Pagination stays on the same metadata resource.
+Each metadata response and media file is limited to 32 MiB, and media totals are
+limited to 2 GiB. Files stream in 256 KiB chunks, without buffering the collection.
 Authentication, rate-limit, request or disk failures stop the run. There are no
 automatic retries, persistent checkpoints or resume support. An incomplete
 capture is marked accordingly; a fresh attempt uses a new directory.
 
-`captured` means the requested pages were saved, not that all Toshl data has been
+`captured` means requested pages and available non-deleted media were saved, not that all Toshl data has been
 proven complete. The tool does not query review queues, reports, devices or
-payments, expand projected transactions, or download receipt bytes. History for
+payments or expand projected transactions. History for
 deleted budgets and records outside the requested dates remains unqualified.
 Unknown fields and exact numeric text are preserved in the raw responses.
+The media inventory includes unreferenced files returned by `/images`; an empty
+entry-reference list does not establish that a file is orphaned outside the chosen
+date range. Deleted attachment tombstones are retained without a download, and a
+live entry pointing to one prevents a completed capture. Other unavailable states
+remain explicit in the manifest. Failed partial download files are removed;
+already completed downloads remain in the incomplete capture for inspection.
+Signature detection is not a complete image/PDF decoder validity check.
 
 ## Next inspection
 
 Inspect the local capture for transaction/attachment IDs, actual date coverage,
 currency precision, account balances, transfers, splits and repeat templates.
-The next implementation step is downloading full media through those API
-references and retaining the explicit attachment IDs and entry relationships.
-This metadata-only script does not yet perform those downloads. The previously
-inspected ZIP remains a separate user-held backup and research reference; the
-tool will not parse it or match receipts by exported filename.
+Verify downloaded media counts, bytes, digests and transaction relationships.
+Live media host behavior and authorization requirements have not yet been
+qualified against the user's account. The previously inspected ZIP remains a
+separate user-held backup and research reference; the tool will not parse it or
+match receipts by exported filename.
 
 Keep captures outside Git. They contain personal financial data and profile
 metadata. The importing user retains them locally while the spec's permanent

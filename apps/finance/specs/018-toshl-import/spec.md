@@ -139,7 +139,13 @@ builds, imported records, provenance, receipts and source retrieval functional.
   The standalone [capture tool](../../../../tools/finance-migration/capture.py)
   is implemented for review, with [local usage notes](../../../../tools/finance-migration/README.md).
   Syntax was checked; functional checks and a real API capture have not run.
-  It currently captures metadata only; API media downloading remains to implement.
+  It now includes API media downloading in a separate
+  [media module](../../../../tools/finance-migration/media.py). Downloads are
+  streamed unchanged, hashed, and linked by attachment/entry IDs. JPEG/PNG/PDF
+  signatures, 32 MiB per-file and 2 GiB total capture bounds are explicit.
+  Deleted tombstones remain source history; unavailable live media keep the
+  capture incomplete. The documented media host is used without the API token;
+  actual host/auth behavior still requires qualification.
 - [ ] E3: Review native-support versus preservation-only decisions, fresh-workspace
   scope, source access and backup-size prerequisites with the user.
 - [ ] E4: Finalize bundle schema and Finance additive provenance/source/financial
@@ -161,5 +167,5 @@ The supplied media total about 709 MiB, exceeding the current 16 MiB combined
 backup limit. A complete backup path needs a focused size-qualified change;
 resumability remains out of scope. E2–E4 depend on transaction/linkage evidence; documentary
 requirements and architecture review can proceed. Finance runtime/schema code
-is unchanged. The standalone research capture script is the only executable
-implementation so far; it uses Python's standard library and has no dependencies.
+is unchanged. The standalone capture script and media module are the only executable
+implementation so far; they use Python's standard library and have no dependencies.

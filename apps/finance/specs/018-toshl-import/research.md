@@ -312,8 +312,12 @@ needed to establish receipt-to-entry linkage; a date/category filename is insuff
 See the coverage worksheet for counts and verification limits.
 
 The [standalone capture script](../../../../tools/finance-migration/capture.py)
-now makes the next step concrete: one metadata-only run through documented GET
-endpoints, hidden personal-token entry, raw JSON files and a small digest manifest
-outside the repository. It does not download media or modify Finance. No new
+now supports one capture run through documented GET endpoints with hidden
+personal-token entry, raw JSON and streamed full receipt downloads outside the
+repository. The [media module](../../../../tools/finance-migration/media.py)
+retains explicit attachment/entry IDs and hashes, and detects JPEG/PNG/PDF bytes.
+Downloads use the documented `img.toshl.com` host without forwarding the API token;
+other hosts/redirects stop capture pending qualification. The implementation has
+not been exercised against the user's account. Finance is unchanged. No new
 dependencies, resumability or application framework were introduced. Syntax checks
 passed; behavior checks await implementation review under the workspace guide.

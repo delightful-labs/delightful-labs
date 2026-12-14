@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture Toshl metadata for local migration research; never write to Toshl."""
+"""Capture Toshl records and full receipt files locally; never write to Toshl."""
 
 import argparse
 import base64
@@ -13,6 +13,8 @@ from pathlib import Path
 import re
 import sys
 from urllib.parse import quote, urlencode, urljoin, urlsplit
+
+from media import capture_media
 
 
 API = "https://api.toshl.com"
@@ -100,14 +102,16 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
     authorization = "Basic " + base64.b64encode((token + ":").encode()).decode("ascii")
     output.mkdir(mode=0o700)
     manifest: dict[str, object] = {
-        "format": "delightful-finance-toshl-research", "version": 1,
+        "format": "delightful-finance-toshl-research", "version": 2,
         "status": "incomplete", "startedAt": timestamp(),
         "entryDateRange": {"from": start, "to": end},
-        "coverage": "Requested metadata only; source completeness and consistency unverified.",
+        "coverage": "Requested API records and media; source completeness and consistency unverified.",
         "mediaDownloaded": False, "pages": [],
     }
     pages: list[dict[str, object]] = []
     manifest["pages"] = pages
+    media: list[dict[str, object]] = []
+    manifest["media"] = media
 
     def save_manifest() -> None:
         path = output / "manifest.json"
@@ -116,11 +120,12 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
             json.dump(manifest, file, indent=2, ensure_ascii=False)
             file.write("\n")
 
-    def resource(name: str, endpoint: str, params: dict[str, str], shape: str) -> list[object]:
+    def resource(name: str, endpoint: str, params: dict[str, str], shape: str) -> object:
         query = urlencode(params)
         url = API + endpoint + ("?" + query if query else "")
         seen = set()
         rows: list[object] = []
+        result: object = None
         page = 0
         while url:
             if url in seen:
@@ -128,6 +133,7 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
             seen.add(url)
             body, headers = request(url, authorization)
             value = read_json(body)
+            result = value
             if (shape == "list" and not isinstance(value, list)) or (
                 shape == "object" and not isinstance(value, dict)
             ):
@@ -151,7 +157,11 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
                 rows.extend(value)
             url = next_page(headers.get("link", ""), url, endpoint)
             page += 1
-        return rows
+        return rows if shape == "list" else result
+
+    def lookup_image(identity: str) -> object:
+        key = hashlib.sha256(identity.encode()).hexdigest()
+        return resource("image-details-" + key, "/images/" + quote(identity, safe=""), {}, "object")
 
     save_manifest()
     all_rows = {"include_deleted": "true", "per_page": "500"}
@@ -166,6 +176,8 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
             "include_unused": "true", "per_page": "500"
         }, "list")
         budgets = resource("budgets", "/budgets", {**all_rows, **dates}, "list")
+        if not isinstance(budgets, list):
+            raise ValueError("Expected a budget list.")
         ids = set()
         for budget in budgets:
             if isinstance(budget, dict) and not budget.get("deleted"):
@@ -177,10 +189,13 @@ def capture(output: Path, start: str, end: str, token: str) -> None:
             resource(f"budget-history-{index:04d}", "/budgets/" + quote(identity, safe="") + "/history", {
                 "from": start, "to": end, "per_page": "500"
             }, "list")
+        if not capture_media(output, pages, media, read_json, lookup_image):
+            raise ValueError("Some attachments are unavailable; inspect the media manifest before a fresh capture.")
+        manifest["mediaDownloaded"] = True
         manifest["status"] = "captured"
         manifest["finishedAt"] = timestamp()
         save_manifest()
-        print("Metadata captured. Coverage and receipt links still need inspection; no Finance data changed.")
+        print("Records and receipts captured. Source coverage still needs inspection; no Finance data changed.")
     except BaseException:
         manifest["status"] = "incomplete"
         save_manifest()
