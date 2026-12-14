@@ -43,12 +43,14 @@
 			PUBLIC_JAZZ_SERVER_URL === 'same-origin' ? '/jazz' : PUBLIC_JAZZ_SERVER_URL || '/jazz',
 			window.location.origin
 		).href
+		let legacyAccountScope: string | undefined
+		if (PUBLIC_JAZZ_SERVER_URL !== 'same-origin' && PUBLIC_JAZZ_APP_ID)
+			legacyAccountScope = PUBLIC_JAZZ_APP_ID
 		const owner = createFinanceWorkerClient(
 			{
 				serverUrl,
-				scope:
-					(PUBLIC_JAZZ_SERVER_URL !== 'same-origin' ? PUBLIC_JAZZ_APP_ID : '') ||
-					serverUrl.replace(/\/+$/, ''),
+				scope: legacyAccountScope ?? serverUrl.replace(/\/+$/, ''),
+				legacyAccountScope,
 				environment: window.location.origin
 			},
 			async (destination, signal, origin, replace = false) => {

@@ -129,6 +129,25 @@ files pass without reformatting unrelated README/research/generated metadata.
 Hosted CI is separate from these local results. Earlier results below apply to
 their recorded commits, not these changes.
 
+The follow-up CI run exposed a separate native account-founding integration bug.
+Finance passed its endpoint-based storage namespace as Jazz's explicit legacy
+`scope`. In Jazz `2.0.0-beta.9`, an explicit scope preserves accounts founded under
+a legacy app ID and skips backend app-ID discovery. The worker now receives that
+legacy scope only when it is configured for the external endpoint. Endpoint-based
+sessions omit the native scope so Jazz owns discovery; the existing account-store
+namespace and selection key remain unchanged. No storage reset, retry layer or
+additional session owner is introduced. The flag/refresh browser test now observes
+the native founding request as well as retained identity and seeded records; the
+new discovery assertion failed before the fix and passed afterward.
+
+Follow-up local qualification passes source/service-worker and browser-test types,
+all 1,995 unit/native tests, the exact 56-case CI workspace project, the separate
+74-case workspace-focused suite, all four seed/debug combinations, seven native
+cold-start/offline cases and the complete real-auth two-session sharing flow.
+The legacy endpoint cases retain their configured app scope. Changed-file
+formatting, whitespace and six-context guidance discovery also pass. Hosted CI
+must qualify the follow-up commit separately.
+
 Historical qualification for the earlier conversion follows; it is not evidence
 for subsequent changes.
 

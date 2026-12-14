@@ -371,12 +371,14 @@ export const financeRecoveryReply = z.discriminatedUnion('outcome', [
 	z.strictObject({ outcome: z.literal('ready'), phrase: z.string().min(1).max(8192) }),
 	z.strictObject({ outcome: z.literal('unavailable') })
 ])
+const accountScope = z.string().trim().min(1).max(8192)
 export const financeWorkerOpen = z.strictObject({
 	type: z.literal('OPEN'),
 	callbackAttempt: z.string().nullable().optional(),
 	hostId: z.uuid(),
 	serverUrl: z.url().max(8192),
-	scope: z.string().trim().min(1).max(8192),
+	scope: accountScope,
+	legacyAccountScope: accountScope.optional(),
 	environment: z.string().min(1).max(8192)
 })
 export const workerTransactionCatalog = z.strictObject({

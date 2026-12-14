@@ -10,6 +10,14 @@ test('fake data follows its own flag and survives refresh without duplication', 
 }, info) => {
 	const enabled = info.config.metadata.seedEnabled === true
 	const debug = info.config.metadata.debugEnabled === true
+	let discoversAccountApp = false
+	page.context().on('request', (request) => {
+		if (
+			request.method() === 'GET' &&
+			new URL(request.url()).pathname.endsWith('/accounts/founding')
+		)
+			discoversAccountApp = true
+	})
 	const errors: string[] = []
 	page.on('pageerror', (error) => errors.push(error.message))
 	await page.goto('/accounts')
@@ -19,6 +27,7 @@ test('fake data follows its own flag and survives refresh without duplication', 
 	// Readiness is independent of optional seeding; wait for its observable data result.
 	if (enabled) await expect.poll(async () => (await records(page)).transactionIds.length).toBe(120)
 	const initial = await records(page)
+	expect(discoversAccountApp, 'a fresh guest learns its founding app from the backend').toBe(true)
 	expect(initial.accountIds).toHaveLength(enabled ? 3 : 0)
 	expect(initial.transactionIds).toHaveLength(enabled ? 120 : 0)
 	if (enabled) expect(initial.kinds).toEqual(['bank', 'card', 'cash'])

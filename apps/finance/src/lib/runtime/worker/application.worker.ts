@@ -228,7 +228,7 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 			control = event.ports[1]
 		if (!data || !control) return
 		try {
-			const { serverUrl, scope, environment, hostId } = open.data
+			const { serverUrl, scope, legacyAccountScope, environment, hostId } = open.data
 			const store = createFinanceAccountStore({
 				serverUrl,
 				scope,
@@ -241,7 +241,7 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 			const native = createJazzSessionRuntime(
 				{
 					serverUrl,
-					scope,
+					...(legacyAccountScope ? { scope: legacyAccountScope } : {}),
 					env: environment,
 					store,
 					initial: 'device',
