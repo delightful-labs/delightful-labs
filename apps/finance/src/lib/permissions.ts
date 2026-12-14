@@ -129,6 +129,32 @@ const canUpdateTransactionFile = (file: s.Row<typeof schema, 'files'>) =>
 const transactionMatches = (transactionId: s.Uuid, organizationId: s.Uuid) =>
 	exists.transactions({ id: transactionId, organizationId })
 
+const ownsMigration = (importId: s.Uuid, organizationId: s.Uuid) =>
+	allOf(
+		isOrganizationMember(organizationId),
+		exists.migrationImports({ id: importId, organizationId, ownerId: session.user })
+	)
+
+const canAppendMigration = (importId: s.Uuid, organizationId: s.Uuid) =>
+	allOf(
+		isOrganizationMemberWithRole(organizationId, 'owner'),
+		exists.migrationImports({
+			id: importId,
+			organizationId,
+			ownerId: session.user,
+			status: 'incomplete'
+		})
+	)
+
+const validMigrationSource = (sourceFileId: s.Uuid, importId: s.Uuid, organizationId: s.Uuid) =>
+	exists.migrationFiles({
+		id: sourceFileId,
+		importId,
+		organizationId,
+		role: 'source',
+		mimeType: 'application/json'
+	})
+
 const transferEndpointsFinancialsMatch = (
 	expenseTransactionId: s.Uuid,
 	organizationId: s.Uuid,
@@ -422,6 +448,103 @@ const transferReferencesTransaction = (
 	)
 
 export const permissions = definePermissions({
+	migrationImports: {
+		// Minimal presence metadata lets every owner detect preservation they cannot export.
+		read: (value) =>
+			anyOf(
+				isAdmin(value.organizationId),
+				allOf({ ownerId: session.user }, isOrganizationMember(value.organizationId))
+			),
+		insert: (value) =>
+			allOf(
+				{ ownerId: session.user, status: 'incomplete' },
+				isOrganizationMemberWithRole(value.organizationId, 'owner')
+			),
+		updateIf: (value) =>
+			allOf(
+				{ ownerId: session.user, status: 'incomplete' },
+				isOrganizationMemberWithRole(value.organizationId, 'owner')
+			),
+		updateTo: (value, old) =>
+			allOf(
+				{
+					organizationId: old.organizationId,
+					ownerId: old.ownerId,
+					manifestFileId: old.manifestFileId,
+					status: 'active'
+				},
+				isOrganizationMemberWithRole(value.organizationId, 'owner'),
+				value.manifest.where({
+					importId: value.id,
+					organizationId: value.organizationId,
+					role: 'manifest',
+					path: 'bundle.json',
+					mimeType: 'application/json'
+				})
+			),
+		delete: false
+	},
+	migrationFiles: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) => canAppendMigration(value.importId, value.organizationId),
+		update: false,
+		delete: false
+	},
+	migrationAccountOrigins: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) =>
+			allOf(
+				canAppendMigration(value.importId, value.organizationId),
+				exists.accounts({ id: value.accountId, organizationId: value.organizationId }),
+				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
+			),
+		update: false,
+		delete: false
+	},
+	migrationCategoryOrigins: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) =>
+			allOf(
+				canAppendMigration(value.importId, value.organizationId),
+				exists.categories({ id: value.categoryId, organizationId: value.organizationId }),
+				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
+			),
+		update: false,
+		delete: false
+	},
+	migrationTagOrigins: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) =>
+			allOf(
+				canAppendMigration(value.importId, value.organizationId),
+				exists.tags({ id: value.tagId, organizationId: value.organizationId }),
+				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
+			),
+		update: false,
+		delete: false
+	},
+	migrationTransactionOrigins: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) =>
+			allOf(
+				canAppendMigration(value.importId, value.organizationId),
+				exists.transactions({ id: value.transactionId, organizationId: value.organizationId }),
+				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
+			),
+		update: false,
+		delete: false
+	},
+	migrationFileOrigins: {
+		read: (value) => ownsMigration(value.importId, value.organizationId),
+		insert: (value) =>
+			allOf(
+				canAppendMigration(value.importId, value.organizationId),
+				exists.files({ id: value.fileId, organizationId: value.organizationId }),
+				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
+			),
+		update: false,
+		delete: false
+	},
 	...authPermissions,
 	accountMemberships: {
 		read: (accountMembership) => canReadMembership(accountMembership.organizationId),

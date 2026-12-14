@@ -254,9 +254,18 @@ prerequisite even for this subset. Resumability remains out of scope. E3–E4 no
 have real transaction/linkage evidence. The standalone capture and offline
 converter use Python's standard library with no dependencies. Finance has the PDF
 prerequisite and a vendor-neutral review validator; destination migration writes,
-provenance/source persistence and larger complete backups are not implemented.
+provenance/source admission and larger complete backups are not implemented.
 Native attachment positions are implemented in a separate additive schema
 migration, described in the [bundle contract](bundle.md).
+
+The native private-preservation foundation now has immutable file/origin storage
+and explicit importer-only access, also described in that contract. Only a current
+importing owner may append and seal. Other owners/admins see a minimal import descriptor
+so another owner cannot unknowingly produce a backup that drops inaccessible
+private source. The current backup reader refuses export whenever an import
+descriptor exists; a new complete profile and its restore mapping remain required
+before actual migration admission. Storage schema/policies are not an importer UI
+or a completed source download/backup path.
 
 ### Offline conversion verification
 

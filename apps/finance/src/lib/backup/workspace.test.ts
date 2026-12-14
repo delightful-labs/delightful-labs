@@ -383,6 +383,65 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it.each(['incomplete', 'active'] satisfies ('incomplete' | 'active')[])(
+		'refuses to export while %s migration preservation is outside the released backup profile',
+		async (status) => {
+			const g = await seed()
+			await writer
+				.insert(app.migrationImports, {
+					organizationId: g.organization,
+					ownerId: identityId,
+					manifestFileId: crypto.randomUUID(),
+					status
+				})
+				.wait({ tier: 'global' })
+			const h = capture(g)
+			expect(await toPromise(h.actor)).toMatchObject({ outcome: 'failed', code: 'invalidData' })
+			expect(h.files).toEqual([])
+			await h.request.release()
+		}
+	)
+	it('detects private preservation owned by another identity instead of silently omitting it', async () => {
+		const g = await seed()
+		const importId = crypto.randomUUID(),
+			sourceFileId = crypto.randomUUID()
+		await writer
+			.insert(
+				app.migrationImports,
+				{
+					organizationId: g.organization,
+					ownerId: crypto.randomUUID(),
+					manifestFileId: sourceFileId,
+					status: 'active'
+				},
+				{ id: importId }
+			)
+			.wait({ tier: 'global' })
+		await writer
+			.insert(
+				app.migrationFiles,
+				{
+					organizationId: g.organization,
+					importId,
+					path: 'bundle.json',
+					role: 'manifest',
+					mimeType: 'application/json',
+					sizeBytes: 2,
+					sha256: '0'.repeat(64),
+					data: new TextEncoder().encode('{}')
+				},
+				{ id: sourceFileId }
+			)
+			.wait({ tier: 'global' })
+		expect(await db.all(app.migrationFiles.where({ importId }), { tier: 'remote' })).toEqual([])
+		expect(
+			await db.all(app.migrationImports.where({ id: importId }), { tier: 'remote' })
+		).toHaveLength(1)
+		const h = capture(g)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'failed', code: 'invalidData' })
+		expect(h.files).toEqual([])
+		await h.request.release()
+	})
 	it.each([1, 2])(
 		'decodes alpha.59 v%i assignments without changing the released archive',
 		async (version) => {

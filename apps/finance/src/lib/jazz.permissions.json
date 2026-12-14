@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "2ce1851fe6964431dcc465ba72d748f4d9289f71ee130b4d690e62b08586fcec"
+    "sha256": "1d6c74087f6e069ae101036efae30bff47c6523fc5c96f18b12c32e9090fdcca"
   },
   "tables": {
     "accountMemberships": {
@@ -610,6 +610,177 @@
           }
         ]
       }
+    },
+    "migrationAccountOrigins": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists accounts(id = this.accountId, organizationId = this.organizationId)",
+          "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "migrationCategoryOrigins": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists categories(id = this.categoryId, organizationId = this.organizationId)",
+          "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "migrationFileOrigins": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists files(id = this.fileId, organizationId = this.organizationId)",
+          "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "migrationFiles": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "migrationImports": {
+      "read": {
+        "anyOf": [
+          {
+            "anyOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            ]
+          },
+          {
+            "allOf": [
+              "ownerId = session.user",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+            ]
+          }
+        ]
+      },
+      "insert": {
+        "allOf": [
+          { "allOf": ["ownerId = session.user", "status = 'incomplete'"] },
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+        ]
+      },
+      "update": {
+        "old": {
+          "allOf": [
+            { "allOf": ["ownerId = session.user", "status = 'incomplete'"] },
+            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+          ]
+        },
+        "new": {
+          "allOf": [
+            {
+              "allOf": [
+                "exists migrationImports(id = this.id, organizationId = this.organizationId, ownerId = this.ownerId, manifestFileId = this.manifestFileId)",
+                "status = 'active'"
+              ]
+            },
+            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+            "exists migrationFiles(id = this.manifestFileId, importId = this.id, organizationId = this.organizationId, role = 'manifest', path = 'bundle.json', mimeType = 'application/json')"
+          ]
+        }
+      },
+      "delete": "false"
+    },
+    "migrationTagOrigins": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists tags(id = this.tagId, organizationId = this.organizationId)",
+          "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
+    "migrationTransactionOrigins": {
+      "read": {
+        "allOf": [
+          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+          "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user)"
+        ]
+      },
+      "insert": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+              "exists migrationImports(id = this.importId, organizationId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
+          "exists migrationFiles(id = this.sourceFileId, importId = this.importId, organizationId = this.organizationId, role = 'source', mimeType = 'application/json')"
+        ]
+      },
+      "update": "false",
+      "delete": "false"
     },
     "organizationMembers": {
       "read": {

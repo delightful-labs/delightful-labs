@@ -17,6 +17,7 @@ import {
 	readFinanceMetadata,
 	readFinanceRelations,
 	readFinanceSources,
+	checkFinanceMigrationBackup,
 	readFinanceFiles,
 	prepareFinanceFiles,
 	hasFinanceFile,
@@ -61,6 +62,7 @@ const readerActors = {
 		await readFinanceSources(input)
 	}),
 	files: leaf(readFinanceFiles),
+	migrationBackup: leaf(checkFinanceMigrationBackup),
 	validate: leaf(prepareFinanceFiles),
 	readFile: leaf(readFinanceFile),
 	hash: leaf(hashFinanceFile),
@@ -97,6 +99,8 @@ export const financeBackupReader = setup({
 			metadata: types<import('xstate').ActorRefFrom<(typeof readerActors)['metadata']>>(),
 			relations: types<import('xstate').ActorRefFrom<(typeof readerActors)['relations']>>(),
 			files: types<import('xstate').ActorRefFrom<(typeof readerActors)['files']>>(),
+			migrationBackup:
+				types<import('xstate').ActorRefFrom<(typeof readerActors)['migrationBackup']>>(),
 			validate: types<import('xstate').ActorRefFrom<(typeof readerActors)['validate']>>(),
 			readFile: types<import('xstate').ActorRefFrom<(typeof readerActors)['readFile']>>(),
 			hash: types<import('xstate').ActorRefFrom<(typeof readerActors)['hash']>>(),
@@ -147,10 +151,18 @@ export const financeBackupReader = setup({
 			invoke: {
 				src: 'relations',
 				input: ({ context }) => context.read,
-				onDone: { target: 'files' },
+				onDone: { target: 'checkingMigrationBackup' },
 				onError: (args) => {
 					return { target: 'failed', context: patchFail(args) }
 				}
+			}
+		},
+		checkingMigrationBackup: {
+			invoke: {
+				src: 'migrationBackup',
+				input: ({ context }) => context.read,
+				onDone: { target: 'files' },
+				onError: (args) => ({ target: 'failed', context: patchFail(args) })
 			}
 		},
 		files: {

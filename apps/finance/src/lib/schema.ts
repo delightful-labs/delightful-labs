@@ -11,6 +11,7 @@ import { integrationsSchema } from './schema/integrations.js'
 import { bankSyncLogSchema } from './schema/bank-sync-log.js'
 import { tagsSchema } from './schema/tags.js'
 import { transactionsSchema } from './schema/transactions.js'
+import { migrationsSchema } from './schema/migrations.js'
 
 const baseDefinition = {
 	...authTables,
@@ -23,7 +24,8 @@ const baseDefinition = {
 	...integrationsSchema,
 	...bankSyncLogSchema,
 	...attachmentsSchema,
-	...batchesSchema
+	...batchesSchema,
+	...migrationsSchema
 }
 
 const restoreDefinition = {

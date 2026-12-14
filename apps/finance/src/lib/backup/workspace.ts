@@ -825,6 +825,15 @@ export function readFinanceSources(input: JazzArchiveReaderInput) {
 		)
 		.then((rows) => retainFinanceSourceBindings(input, rows))
 }
+
+/** Refuse a misleading complete backup until the profile includes private migration data. */
+export function checkFinanceMigrationBackup(input: JazzArchiveReaderInput) {
+	return input
+		.all(app.migrationImports.where({ organizationId: input.binding.workspaceId }).limit(1))
+		.then((imports) => {
+			if (imports.length) throw backupFailure('invalidData')
+		})
+}
 function financeFiles(input: JazzArchiveReaderInput) {
 	const current = data(input),
 		files = current.rows.get('files') ?? [],

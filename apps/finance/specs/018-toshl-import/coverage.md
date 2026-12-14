@@ -172,8 +172,18 @@ without positions still decode; a disposable on-disk schema upgrade retains its
 existing attachment link with a null position. A Chromium full backup → restore →
 backup → restore check preserves positions and exact PDF bytes.
 
-Imported provenance, private source retrieval, larger complete backup support,
-reusable preparation and destination migration writes remain incomplete.
+Native private source storage and typed provenance relations are implemented as
+an additive foundation. Source bytes/origins are readable only by the importing
+member; owner/admin roles and account grants do not widen that access. Sealing
+prevents further appends. Source rows remain immutable and original identities
+remain queryable after a ledger deletion. The current backup profile explicitly
+refuses any workspace with an import descriptor, including one whose private
+bytes the current owner cannot read. Ordinary workspaces still use the released
+backup path. This does not yet qualify complete-source backup/restore.
+
+Source retrieval UI, a size-qualified complete backup profile, transaction source
+admission, reusable preparation and destination migration writes remain
+incomplete. The real review bundle has not been written into Finance.
 
 ## Prior attachment export inspection
 

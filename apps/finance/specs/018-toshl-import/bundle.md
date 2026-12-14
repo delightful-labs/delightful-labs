@@ -125,3 +125,76 @@ restore with exact PDF bytes and positions. All nine attachment browser checks
 pass, including ordered PDFs after a full offline browser restart and an offline
 addition retained through another restart and reconciliation. Finance and test
 types, generated schema consistency, E2E scope checks and shared guidance pass.
+
+## Private preservation and provenance
+
+The Finance-owned schema uses native vendor-neutral relations. `migrationImports`
+contains only workspace/importer IDs, the manifest file ID and an
+`incomplete`/`active` status. Workspace owners/admins and the importing member may
+read this minimal descriptor; ordinary account collaborators cannot.
+It exposes no source user ID, account names, labels, paths or bytes. It lets a
+different owner detect preserved data even when they cannot read that data.
+
+`migrationFiles` stores the unchanged neutral manifest, original source members
+and preparation evidence as native Jazz byte values with paths, MIME types,
+sizes and SHA-256 digests. Prepared receipts belong in the ordinary transaction
+file table; they are not duplicated in private preservation. The manifest retains
+their digests. Dedicated account, category, tag, transaction and file origin
+tables link each destination record to its bundle key, original source ID, JSON
+file and pointer. The installed Jazz compiler requires each referenced ID to name
+its target table; a polymorphic record ID is not supported. Shared origin fields
+and validation remain small plain records. Origins remain after an
+ordinary ledger deletion, preserving source history. No transaction is labeled
+manual or SimpleFIN by this storage increment; the transaction source enum and
+actual migration admission still need their own change.
+
+An attachment origin identifies its native receipt **file**, retaining the source
+association even if a link is later replaced. Imported receipt files must carry
+their workspace ID. The installed Jazz policy compiler can verify that direct
+file/workspace match. It rejects correlating a transaction's workspace through an
+attachment-first joined query; no SDK patch or custom policy layer is introduced.
+
+Private files/origins require both the original importer's identity and current
+workspace membership. Owner/admin roles or selected-account grants do not grant
+private source access. Revoking membership removes subsequent native access;
+cached/copied bytes cannot be recalled. Ownership is not silently transferred.
+An explicit future source-sharing design is required to widen this boundary.
+
+```mermaid
+stateDiagram-v2
+  [*] --> incomplete: Owner creates descriptor
+  incomplete --> incomplete: Importer appends files and origins
+  incomplete --> active: Importer seals after validation
+  active --> [*]
+```
+
+Only an importing owner may append data or seal. Sealing retains descriptor
+identity/scope and requires its declared manifest in the same import. Files and
+origins are immutable, and active imports reject further appends or reopening.
+Native policies validate origin target type/workspace and source-file scope.
+The future admission owner must also verify byte digests, the complete declared
+inventory, JSON pointers and destination mapping before sealing; the native
+status alone does not certify those application checks. This is a publication
+boundary, not a resume mechanism. No new SDK owner or retry journal is added.
+
+The current backup profile cannot carry these tables. Its existing reader now
+checks descriptors after reading relations and before allocating file bodies:
+`relations → checkingMigrationBackup → files`. Any import descriptor makes export
+fail without a downloaded file, including when its private bytes are unavailable
+to the current owner. Workspaces without imports retain the released backup
+behavior. Migration admission stays blocked until a subsequent profile includes
+all private bytes/origins and restores their access boundary. No real import is
+enabled by this foundation, and no backup limit is raised here.
+
+Qualification: 191 targeted checks pass (six native migration privacy checks,
+44 backup checks, 123 existing permission checks, five auth/schema-upgrade checks,
+two preservation DTO checks and 11 converter/receiver contract checks). They
+include private bytes and origins surviving a native SQLite/blob-store reopen,
+immutable sealing, membership revocation, target/source scope rejection and
+backup refusal for both incomplete/active imports and another importer's hidden
+bytes. The existing Chromium backup → restore → backup → restore regression also
+passes. Nine attachment browser checks still pass with the new schema, including
+cold offline receipt access. These browser checks qualify ordinary receipts;
+private-source browser retrieval has no application surface yet. Finance/test
+types, generated-schema consistency, E2E scope mapping, guidance and dependency
+links pass. No real financial data was written.
