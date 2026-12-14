@@ -82,6 +82,38 @@ Finance. Per-file and count limits fit; aggregate attachment bytes do not. The
 eventual bundle and complete backup must also include preserved source data and
 encoding overhead. No new backup format or size limit is chosen by this inspection.
 
+### Image preparation inspection
+
+Read-only image metadata inspection found 95 JPEGs totaling 30,148,844 bytes;
+93 have an edge over 2048 pixels, and the maximum edge is 3000. The 30 PNGs total
+3,607,318 bytes, have alpha channels, and all fit within 1408 pixels per edge.
+Do not apply one JPEG/resizing rule indiscriminately to both groups. These facts
+support measuring full-resolution compression first and reviewing receipt text
+before choosing smaller dimensions. The two PDFs stay outside image processing.
+No source image was changed by the metadata inspection.
+
+A local, non-writing encoder experiment used the already installed `cwebp` 1.6.0
+(libsharpyuv 0.4.2). It encoded all 125 images for size statistics without saving
+converted files or changing the source. JPEG candidates used lossy WebP quality
+85 with sharp YUV conversion; PNG candidates used lossless exact WebP. Original
+dimensions and available metadata were retained for this experiment. Candidate
+totals keep the source whenever encoding is larger; 124 of 125 candidates shrink.
+
+| Media | Original bytes | Candidate bytes |
+| --- | ---: | ---: |
+| JPEG-derived images | 30,148,844 | 9,714,358 |
+| PNG-derived images | 3,607,318 | 1,515,326 |
+| PDFs, unchanged | 593,240 | 593,240 |
+| Total | 34,349,402 | 11,822,924 |
+
+The candidate upload total is 11.28 MiB, about 65.6% smaller without resizing. This
+is a compression-size experiment, not final output validation: no derivative
+files were retained for decoding, orientation/color checks or visual review, and
+lossy JPEG conversion does not preserve pixels exactly. No Finance upload occurred
+and no new dependency was installed. Final settings await readable receipt
+examples. Preserving original source bytes in Finance as well still requires the
+larger complete-backup path; this result does not supersede that requirement.
+
 ## Prior attachment export inspection
 
 The user confirms the supplied ZIP came from Toshl's All data export. Irrespective

@@ -50,7 +50,10 @@ completion independently; never label both as a single lossless success.
    references, currencies and totals. These local files are the output of the API
    workflow, not a separate export-import option. Conversion can run offline after
    acquisition; unresolved data prevents a complete result.
-3. Conversion produces a versioned migration bundle. Its preview distinguishes
+3. Conversion prepares optimized image copies before upload, retaining unchanged
+   originals as source material. Its preview includes before/after sizes and
+   representative receipt readability checks. It produces a versioned migration
+   bundle whose preview distinguishes
    live ledger records, inert preserved history, unsupported features and blockers.
    The user can inspect totals, account/category mappings and receipt examples.
 4. An authorized Finance user reviews that bundle and explicitly starts import.
@@ -76,7 +79,8 @@ completion independently; never label both as a single lossless success.
 | R09 | For transfers within the selected scope, preserve both legs and pair by explicit references, including distinct currencies/amounts. For a companion account outside the selection, preserve only the selected ledger leg plus inert source counterpart metadata and an explicit external-transfer disposition. Do not fetch/import the other account, fabricate a leg or claim an internal pair. Other missing/contradictory counterparts remain unresolved. |
 | R10 | Map account, category and tag identities independently of names. Preserve all category/tag associations, duplicate names, unused/archived catalogs and source account types. Explicitly report unsupported type/hierarchy mappings. |
 | R11 | Separate persisted ledger entries from repeat templates, projected occurrences, deleted records and split lineage. Never double-count split parents and children. Paid/completed and pending state must not silently become settled ledger history. |
-| R12 | Retrieve and retain full stored image/PDF bytes and all logical attachment links. Detect MIME type from content rather than extensions: the inspected ZIP includes PNGs named `.jpg`. Preserve original filenames and verify size/digest. No recompression, PDF rasterization, thumbnail substitution or remote-only receipt URLs. |
+| R12 | Retrieve and retain full stored image/PDF bytes and all logical attachment links. Detect MIME type from content rather than extensions: the inspected ZIP includes PNGs named `.jpg`. Preserve original filenames and verify original size/digest. Captured originals remain immutable; optimized upload copies are distinct derivatives. No PDF rasterization, thumbnail substitution or remote-only receipt URLs. |
+| R12a | Optimize images locally before upload. Measure full-resolution compression first; preserve aspect ratio, orientation, transparency, color interpretation and readable receipt detail. Never upscale, crop, flatten transparency or repeatedly recompress. Keep the original when a candidate is larger or fails validation/readability review. Leave PDFs unchanged in this step. Record source attachment ID, original/derived digests, dimensions, MIME types, byte sizes and processing settings. Show lossy conversion/resizing explicitly; do not describe it as byte-preserving. Verify final uploaded bytes against the selected derivative. |
 | R13 | Account for orphaned attachments and multiple files with equal names. Preserve them as source material with access controlled independently of ordinary transaction links. Missing/error files remain blockers to archival completeness. |
 | R14 | Preserve budgets/history, recurrence rules, locations, reminders, preferences, bank-import metadata and unrecognized fields as inert source material unless explicitly mapped. Mark unavailable application behavior in the preview. |
 | R15 | Give imported records durable, queryable provenance. Do not label them manual or SimpleFIN to satisfy the current enum. Keep vendor data outside core transaction columns. |
@@ -126,6 +130,8 @@ builds, imported records, provenance, receipts and source retrieval functional.
 | Import fails or the browser closes before completion | Run remains incomplete. Discard that workspace and start fresh from the source files; no resume or replay support required. |
 | JPEG, PNG named `.jpg`, PDF and multiple attachments on one entry | Full stored bytes and all links survive import and backup/restore; MIME type reflects content. |
 | API inventory references receipts that could not be downloaded | Report unresolved files; do not fall back to filename matching against a ZIP. |
+| Image optimization changes bytes | Original source bytes remain recoverable; derivative provenance and byte checks remain distinct; review receipt detail before upload. |
+| Optimization enlarges a file or changes its orientation/transparency incorrectly | Use the original or report the file unresolved; no silent quality downgrade to meet backup limits. |
 | An attachment is inaccessible or a filename collides | Preserve identities; report missing bytes; never substitute another file. |
 | USD account contains an EUR entry and cross-currency transfer | Preserve original money and account valuation; independently reconcile both legs and balances. |
 | Source contains precision Finance cannot represent | Keep exact source; block ledger-complete result without rounding. |

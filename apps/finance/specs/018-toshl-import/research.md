@@ -138,6 +138,50 @@ Proposed media requirements:
   token to an arbitrary media host. Use controlled local filenames based on IDs,
   keep original filenames as metadata, and bound downloads before import.
 
+## Backup bounds and image preparation
+
+The current 16 MiB aggregate attachment ceiling comes from the shared Local First
+v1 backup contract, not a Toshl, Jazz or upload-service limit. It accompanies an
+8 MiB per-file ceiling, 32 MiB decoded JSON payload ceiling and 64 MiB outer-file
+ceiling. See [implemented bounds](../../../../packages/local-first/src/lib/backup/types.ts)
+and the [original scale rationale](../../../../packages/local-first/specs/003-verified-backup/plan.md).
+V1 builds the complete payload in memory and stores attachments as base64 text;
+the envelope adds further encoding. Its initial limits deliberately bounded
+allocation and work. Historical desktop measurements showed substantial memory
+amplification and event-loop delays even with an 8 MiB attachment; those are
+prototype observations, not present-day phone qualification. See
+[measurements](../../../../packages/local-first/specs/003-verified-backup/test-app-performance.md).
+
+The real Toshl subset establishes a need to revisit these initial bounds. Raising
+only the aggregate attachment constant is insufficient: payload/envelope bounds,
+memory behavior and complete round-trip retention must agree. Prefer the smallest
+coordinated change that fits measured data; a streaming format is not assumed
+necessary before that investigation.
+
+The existing Finance attachment workflow already fits images within 2048×2048
+and re-encodes at quality 0.85 while retaining the input MIME type. See the
+[attachment actor](../../src/lib/machines/transactions/attachments/transaction-attachments.ts)
+and [image operations](../../src/lib/domain/image-processing.ts). Toshl acquisition
+deliberately captures source bytes before this separate preparation stage. The
+user now requests optimization before upload. Apply it to derived copies, keeping
+the captured originals and all attachment identities intact. This changes the
+earlier ban on any recompression; it does not authorize overwriting source files.
+
+Measure compression at original dimensions before reducing resolution, since
+small receipt text matters. WebP is a candidate for both lossy JPEG-derived copies
+and lossless PNG-derived copies; preserve alpha and metadata intentionally rather
+than relying on encoder defaults. Google's [encoder documentation](https://developers.google.com/speed/webp/docs/cwebp)
+distinguishes lossy quality from lossless compression effort and documents exact
+transparent-pixel handling and metadata retention. No new codec dependency or
+final quality/dimension policy is selected here. Keep originals when conversion
+is larger; leave PDFs unchanged. Review actual output readability before upload.
+
+Optimization reduces ordinary attachment upload/storage costs. If unchanged
+originals also remain in Finance's preserved source material, a complete backup
+must include them too, so image optimization alone does not remove the backup-size
+prerequisite. Report original preservation and optimized receipt usability
+separately; retain the existing no-data-loss requirement.
+
 ## Source semantics and Finance fit
 
 The [entry model](https://developer.toshl.com/docs/entries/) includes signed
