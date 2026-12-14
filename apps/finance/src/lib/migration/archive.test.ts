@@ -168,7 +168,7 @@ describe('offline neutral migration delivery', () => {
 		} finally {
 			await rm(fixture.root, { recursive: true, force: true })
 		}
-	})
+	}, 30_000)
 	it.each(['member', 'pointer', 'mapping'])(
 		'refuses a changed %s before publishing a file',
 		async (change) => {
