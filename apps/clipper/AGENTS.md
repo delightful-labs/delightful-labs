@@ -3,7 +3,7 @@
 Read the [workspace entry](../../AGENTS.md) and its shared engineering guides.
 Use the local [workflow boundaries](.specify/memory/xstate.md),
 [runtime boundaries](.specify/memory/worker-runtime.md) and
-[catalog layout](../../.agents/guidance/localization/clipper.md) for Clipper-specific details.
+[shared localization guide](../../.agents/guidance/localization.md) for copy and catalog details.
 
 - Product scope/decisions remain in `specs/001-jazz-clipper/{spec,design-decisions,tasks}.md`.
   The [technical plan](specs/001-jazz-clipper/plan.md) and
@@ -23,7 +23,6 @@ Use the local [workflow boundaries](.specify/memory/xstate.md),
   layout and qualify direct/offline reader loads. The offscreen extension owner
   retains its own capture/session lifetime.
 - Use DUI defaults and inputs; keep app CSS structural, without a separate palette,
-  decorative skin or font system. Clipper machines select localized ready-to-render
-  i18next feedback; components render it without reconstructing workflow outcomes.
+  decorative skin or font system.
 - `.specify/feature.json` selects this coordinator's active feature. Shared helpers
   run here or use `SPECIFY_INIT_DIR`; never overwrite a sibling selector.

@@ -16,8 +16,6 @@ Product behavior remains in [the Clipper spec](../../specs/001-jazz-clipper/spec
 - [Draft mutation](../../apps/web/src/lib/notes/draft-mutation-machine.ts) keeps its
   IndexedDB comparisons/writes atomic. Extension notifications validate sender and
   capture scope before private reads and acknowledge only completed display.
-- Clipper machines select ready-to-render feedback through i18next. Components
-  render that feedback; they do not reconstruct workflow status from domain flags.
 
 See [runtime boundaries](worker-runtime.md) for account, capture and close policy.
 Historical migration syntax and qualification stay in Git and the product records.

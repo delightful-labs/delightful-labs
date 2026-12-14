@@ -127,10 +127,13 @@ editing, validation readiness, capabilities, submission and operation coordinati
 Simple input/disclosure remains presentation state. Do not relocate a large
 component into a controller or extract components merely to move templates.
 
-Machines own status/outcome-to-message selection. Views do not reinterpret domain
-statuses with lookup maps. Preserve reactive locale and the designed translation
-boundary; see [localization](localization.md) for the retained descriptor versus
-worker-rendered-text distinction. Do not persist translated text or credentials.
+Machines own control labels and status/outcome messages. Define and translate
+them in state metadata, state-local resolvers or transition-owned results;
+worker-side selectors publish ready-to-render text. Svelte receives translated
+strings and severity, without translation keys or status-to-message lookup maps.
+Use the same [localization boundary](localization.md#ownership-and-translation)
+in every app and package. Locale changes refresh the view without restarting
+issued operations. Do not persist UI translations or credentials as durable state.
 
 ## Transactions, persistence and local usability
 

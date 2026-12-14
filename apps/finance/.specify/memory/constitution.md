@@ -35,7 +35,6 @@ Finance uses SvelteKit, Svelte 5, DUI and Paraglide. Follow the repo-level
 [localization](../../../../.agents/guidance/localization.md) and
 [state/Worker ownership](../../../../.agents/guidance/state-machines.md) rules.
 Keep Finance wireframe-like until the owner approves a visual direction.
-Finance-specific catalog conventions remain in [localization.md](../../../../.agents/guidance/localization/finance.md).
 
 ### VI. Provider Secrets and Imports
 

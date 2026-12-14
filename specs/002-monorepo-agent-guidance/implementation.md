@@ -23,6 +23,25 @@ the original specification remains the reviewed requirements baseline.
   PR #38 as merged, Finance draft #67 as deferred and Finance issue #61 as retained
   cleanup work. Old repositories remain available and unarchived.
 
+## Shared localization authority (2026-12-13)
+
+The user superseded the retained Finance/Local First versus Clipper translation
+boundary. The [monorepo localization guide](../../.agents/guidance/localization.md)
+now owns the common rule: machines define, select and translate their labels and
+feedback before publishing views to Svelte. App/package entries link to that
+guide; their separate localization profiles are retired. Catalog locations and
+compiler details remain integration facts in the shared guide.
+
+The disposition ledger retains original source text as migration evidence and
+marks the retired profiles accordingly. Historical presentation-translation
+wording does not override current guidance. This documentation change does not
+complete runtime adoption: Finance's existing key-based sharing/classification
+views still require conversion to ready-to-render text.
+
+Qualification: shared guidance/link discovery passes in all six contexts, all 26
+monorepo tooling tests pass, workspace peer links pass, and whitespace checks pass.
+No application code, catalog wording or dependencies changed.
+
 ## Historical slice checkpoints
 
 The entries below record earlier checkpoints and their then-pending work. Later

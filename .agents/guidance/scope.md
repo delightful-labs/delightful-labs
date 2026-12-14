@@ -9,8 +9,10 @@ The user explicitly directed the stricter engineering rules to apply to all
 projects on 2026-11-11. Common approval, type-safety, workflow ownership, worker,
 copy, accessibility/test and dependency restrictions therefore use the strict
 baseline, even where an old local entry was looser. A local file cannot silently
-waive a shared gate. Different formatting tools or translation architectures are
-not ranked by age/location; preserve those explicit boundaries pending review.
+waive a shared gate. Shared engineering guidance belongs in the monorepo guides;
+local entries link to it rather than maintain alternate versions. Different
+catalog paths, libraries or formatter commands are integration facts, not
+permission for different translation or workflow ownership rules.
 
 Current system/developer/user instructions and actual task-specific user approvals
 retain their precedence. Authorization persists within scope and can supersede a
