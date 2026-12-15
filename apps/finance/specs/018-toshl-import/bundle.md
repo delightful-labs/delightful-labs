@@ -361,8 +361,9 @@ records. All three hypothetical account kinds fit restore/next-backup admission
 with a roughly 61.85 MiB payload; no delivery file or Finance write was produced
 by that check. Twenty-two source tag identities map to 24 native tags, with eight
 category-context mappings covering 24 differing tag links. The user subsequently
-confirmed Cash for the selected account; image readability review remains required
-before personal import.
+confirmed Cash for the selected account and approved image readability on
+2026-12-15 after reviewing the portable comparison artifact. PR review and the
+actual personal import remain pending.
 
 Interactive type selection is also qualified for multiple selected identities,
 duplicate names, invalid/empty answers, EOF and cancellation before output creation.

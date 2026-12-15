@@ -220,6 +220,9 @@ verified and published a private 86,475,199-byte delivery file, independently
 reopening it before publication. It contains 421 transactions and 127 receipts;
 no real Finance write occurred. Interactive conversion now asks for each selected
 account type, with explicit flags retained for unattended runs.
+On 2026-12-15, the user approved receipt readability after reviewing the portable
+comparison artifact. The immutable capture, preparation evidence and delivery
+file remain unchanged; the actual personal import has not been run.
 
 ## Prior attachment export inspection
 

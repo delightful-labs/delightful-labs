@@ -233,7 +233,9 @@ builds, imported records, provenance, receipts and source retrieval functional.
       every member verifies, and all 1,748 projected native records fit admission.
 - [x] Confirm Cash for the first selected account. Interactive conversion now asks
       for each selected account type; explicit mappings support unattended use.
-- [ ] User review of prepared receipt readability and the PR; any
+- [x] User review of prepared receipt readability, approved on 2026-12-15 after
+      reviewing the portable receipt comparison artifact.
+- [ ] User review of the PR; any
       personal/production migration remains a separate explicit action.
 
 Twenty-four tag links differ from their Toshl tag's default category. Eight
@@ -253,8 +255,8 @@ no dependency or production deployment was added. Prepared media remain
 first real account; no real Finance import has run.
 The offline packager subsequently wrote and independently reopened a private Cash
 delivery file: one account, 421 transactions, 127 receipts and 86,475,199 bytes.
-This is a local review artifact; receipt readability and the actual Restore
-confirmation remain pending.
+The user approved receipt readability on 2026-12-15. PR review and the actual
+Restore confirmation remain pending.
 
 ### Capture verification
 
