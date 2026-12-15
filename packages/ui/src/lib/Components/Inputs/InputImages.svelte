@@ -10,6 +10,8 @@
 		label,
 		leadingImages,
 		imageActions,
+		openLabel,
+		downloadLabel,
 		uploadLabel = 'Upload',
 		removeLabel = 'Remove',
 		closeLabel = 'Close',
@@ -21,7 +23,12 @@
 		accept = 'image/*',
 		disabled = false,
 		...attributes
-	}: ImageInputProps & { value?: File[]; leadingImages?: Snippet } = $props()
+	}: ImageInputProps & {
+		value?: File[]
+		leadingImages?: Snippet
+		openLabel?: string | undefined
+		downloadLabel?: string | undefined
+	} = $props()
 	const inputId = $derived(id ?? generatedId)
 	let input = $state<HTMLInputElement>()
 
@@ -45,6 +52,8 @@
 				{removeLabel}
 				{closeLabel}
 				{infoLabel}
+				{openLabel}
+				{downloadLabel}
 				onremove={() => remove(file)}
 			>
 				{#snippet actions(close)}

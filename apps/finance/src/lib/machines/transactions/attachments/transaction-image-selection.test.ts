@@ -34,6 +34,18 @@ async function edit(f: ReturnType<typeof fixture>) {
 }
 
 describe('transaction image draft selection owner', () => {
+	it('keeps PDFs in the draft selection without admitting them to the image editor', () => {
+		const f = fixture()
+		const pdf = new File(['%PDF-1.7\nreceipt'], 'receipt.pdf', { type: 'application/pdf' })
+		f.actor.send({ type: 'SELECT', files: [pdf, f.first] })
+		expect(f.actor.getSnapshot().context.files).toEqual([pdf, f.first])
+		expect(transactionImageSelectionPresentation(f.actor.getSnapshot()).editableFiles).toEqual([
+			f.first
+		])
+		f.actor.send({ type: 'EDIT', file: pdf })
+		expect(f.decode).not.toHaveBeenCalled()
+		expect(f.actor.getSnapshot().matches('ready')).toBe(true)
+	})
 	it('applies one edited file in place while retaining the other selected file and source bytes', async () => {
 		const f = fixture()
 		const editor = await edit(f)

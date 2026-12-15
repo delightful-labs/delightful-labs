@@ -1,5 +1,6 @@
 import * as envelopeOperations from './envelope-operation.js'
 import type { IntegrityCheckedArchive } from './envelope-operation.js'
+import { archiveEnvelopeByteLimit } from './envelope-api.js'
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
@@ -206,10 +207,15 @@ describe('password and input boundaries', () => {
 	it('forwards the strict file byte limit and rejects oversized input', async () => {
 		const input = source()
 		const result = await run(prepareArchiveInspection({ source: input }))
-		expect(input.read).toHaveBeenCalledWith(expect.any(AbortSignal), 64 * 1024 * 1024)
+		expect(input.read).toHaveBeenCalledWith(expect.any(AbortSignal), archiveEnvelopeByteLimit())
 		if ('report' in result) result.report.release()
 		expect(
-			await run(prepareArchiveInspection({ source: source(new Uint8Array(64 * 1024 * 1024 + 1)) }))
+			await run(
+				prepareArchiveInspection({
+					source: source(new Uint8Array(archiveEnvelopeByteLimit({ payloadBytes: 1 }) + 1)),
+					limits: { payloadBytes: 1 }
+				})
+			)
 		).toEqual({ outcome: 'failed', code: 'limitExceeded' })
 	})
 	it.each(['throw', 'reject'])('sanitizes %s from a file reader', async (mode) => {

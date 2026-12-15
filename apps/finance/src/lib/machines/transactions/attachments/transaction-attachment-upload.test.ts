@@ -20,6 +20,45 @@ const file = { name: 'receipt.webp', type: 'image/webp', size: 600 * 1024 }
 const bytes = Uint8Array.from({ length: file.size }, (_, index) => index % 251)
 
 describe('transaction attachment upload actor', () => {
+	it('stores a PDF with exact native bytes and its original filename and MIME', async () => {
+		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')
+		const file = { name: 'original.pdf', type: 'application/pdf', size: bytes.length }
+		const actor = createActor(transactionAttachmentUploadMachine, {
+			input: { db: authority.db, transaction, file, bytes }
+		}).start()
+		try {
+			expect(await toPromise(actor)).toMatchObject({ outcome: 'attached' })
+			const [saved] = await authority.db.all(app.files)
+			expect(saved).toMatchObject({
+				fileName: file.name,
+				mimeType: file.type,
+				sizeBytes: bytes.length,
+				data: bytes
+			})
+			expect(await authority.db.all(app.transactionAttachments)).toMatchObject([
+				{ transactionId: transaction.id, fileId: saved?.id }
+			])
+		} finally {
+			actor.stop()
+		}
+	})
+
+	it('rejects mismatched PDF size before a native write', async () => {
+		const actor = createActor(transactionAttachmentUploadMachine, {
+			input: {
+				db: authority.db,
+				transaction,
+				file: { name: 'receipt.pdf', type: 'application/pdf', size: 5 },
+				bytes: new Uint8Array(2)
+			}
+		}).start()
+		try {
+			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
+			expect(await authority.db.all(app.files)).toEqual([])
+		} finally {
+			actor.stop()
+		}
+	})
 	it('stores complete native bytes and links the durable file', async () => {
 		const actor = createActor(transactionAttachmentUploadMachine, {
 			input: { db: authority.db, transaction, file, bytes }

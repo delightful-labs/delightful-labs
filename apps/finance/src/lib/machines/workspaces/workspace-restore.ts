@@ -1,3 +1,4 @@
+import { financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
 import { sameBackupBinding, type BackupBinding } from 'delightful-local-first/backup/binding'
@@ -1469,7 +1470,7 @@ export function createWorkspaceRestoreController(
 				if (
 					!Number.isSafeInteger(value.file.size) ||
 					value.file.size <= 0 ||
-					value.file.size > 64 * 1024 * 1024
+					value.file.size > financeBackupFileBytes
 				)
 					throw new Error('Invalid restore file size')
 				const bytes = new Uint8Array(await value.file.arrayBuffer())

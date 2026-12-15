@@ -1,6 +1,7 @@
 import { financeFixture } from './helpers/worker-fixture.js'
-import { expect, test, type Page } from '@playwright/test'
+import { chromium, expect, test, type Page } from '@playwright/test'
 import { seedTransaction } from './helpers/transactions.js'
+import { readFile } from 'node:fs/promises'
 
 async function attachmentState(page: Page, transactionId: string) {
 	return financeFixture(page, 'transaction-attachments.e2e:5', transactionId)
@@ -13,6 +14,168 @@ async function findTransactionByDescription(page: Page, description: string) {
 const onePixelPng = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
 	'base64'
+)
+
+function pdfReceipt() {
+	const content = 'BT /F1 12 Tf 20 100 Td (PDF receipt fixture) Tj ET\n'
+	const objects = [
+		'<< /Type /Catalog /Pages 2 0 R >>',
+		'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+		'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+		'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+		`<< /Length ${Buffer.byteLength(content)} >>\nstream\n${content}endstream`
+	]
+	let value = '%PDF-1.4\n'
+	const offsets = objects.map((object, index) => {
+		const offset = Buffer.byteLength(value)
+		value += `${index + 1} 0 obj\n${object}\nendobj\n`
+		return offset
+	})
+	const crossReference = Buffer.byteLength(value)
+	value += `xref\n0 6\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${crossReference}\n%%EOF\n`
+	return Buffer.from(value)
+}
+
+test(
+	'retains PDF bytes and offline attachment changes through full browser restarts',
+	{ tag: ['@transactions', '@transaction-edit', '@attachments'] },
+	async ({ baseURL }, testInfo) => {
+		if (!baseURL) throw new Error('Missing isolated Finance URL')
+		const profile = testInfo.outputPath('pdf-profile')
+		let context = await chromium.launchPersistentContext(profile, { baseURL })
+		try {
+			let page = await context.newPage()
+			const seed = await seedTransaction(page)
+			const bytes = pdfReceipt()
+			const route = `/expenses/${seed.id}`
+			await page.goto(route)
+			await page
+				.getByLabel('Add Attachments', { exact: true })
+				.setInputFiles({ name: 'first.pdf', mimeType: 'application/pdf', buffer: bytes })
+			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+			await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(1)
+			await page.evaluate(async () => {
+				await navigator.serviceWorker.ready
+			})
+			await expect
+				.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+				.toBe(true)
+			await context.close()
+
+			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
+			page = await context.newPage()
+			await page.goto(route)
+			await page.getByRole('button', { name: 'Attachment details: first.pdf', exact: true }).click()
+			let dialog = page.getByRole('dialog', { name: 'first.pdf', exact: true })
+			let url = await dialog
+				.getByRole('link', { name: 'Open Attachment', exact: true })
+				.getAttribute('href')
+			if (!url) throw new Error('Missing cold offline PDF URL')
+			expect(
+				await page.evaluate(
+					async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
+					url
+				)
+			).toEqual([...bytes])
+			await page.keyboard.press('Escape')
+			await page
+				.getByLabel('Add Attachments', { exact: true })
+				.setInputFiles({ name: 'offline.pdf', mimeType: 'application/pdf', buffer: bytes })
+			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+			await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(2)
+			await context.close()
+
+			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
+			page = await context.newPage()
+			await page.goto(route)
+			const ordered = page.getByRole('button', { name: /^Attachment details:/ })
+			await expect(ordered).toHaveCount(2)
+			await expect(ordered.nth(0)).toHaveAccessibleName('Attachment details: first.pdf')
+			await expect(ordered.nth(1)).toHaveAccessibleName('Attachment details: offline.pdf')
+			await page
+				.getByRole('button', { name: 'Attachment details: offline.pdf', exact: true })
+				.click()
+			dialog = page.getByRole('dialog', { name: 'offline.pdf', exact: true })
+			url = await dialog
+				.getByRole('link', { name: 'Open Attachment', exact: true })
+				.getAttribute('href')
+			if (!url) throw new Error('Missing persisted offline PDF URL')
+			expect(
+				await page.evaluate(
+					async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
+					url
+				)
+			).toEqual([...bytes])
+			const rows = await attachmentState(page, seed.id)
+			const added = rows.find((row) => row.fileName === 'offline.pdf')
+			if (!added) throw new Error('Missing offline attachment after restart')
+			await context.setOffline(false)
+			await expect
+				.poll(async () => {
+					const file = await financeFixture(page, 'transaction-attachments.e2e:104', added.fileId)
+					return { mimeType: file?.mimeType, bytes: Object.values(file?.data ?? {}) }
+				})
+				.toEqual({ mimeType: 'application/pdf', bytes: [...bytes] })
+		} finally {
+			await context.close()
+		}
+	}
+)
+
+test(
+	'stores, opens, downloads and removes a PDF without image processing',
+	{ tag: ['@transactions', '@transaction-edit', '@attachments'] },
+	async ({ page }) => {
+		const seed = await seedTransaction(page)
+		const bytes = pdfReceipt()
+		await page.goto(`/expenses/${seed.id}`)
+		const main = page.getByRole('main')
+		const input = main.getByLabel('Add Attachments', { exact: true })
+		await expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp,application/pdf')
+		await input.setInputFiles({ name: 'receipt.pdf', mimeType: 'application/pdf', buffer: bytes })
+		await page.getByRole('button', { name: 'Attachment details: receipt.pdf', exact: true }).click()
+		let dialog = page.getByRole('dialog', { name: 'receipt.pdf', exact: true })
+		await expect(dialog.getByRole('img')).toHaveCount(0)
+		await expect(dialog.getByRole('button', { name: 'Edit Image', exact: true })).toHaveCount(0)
+		await expect(
+			dialog.getByRole('link', { name: 'Open Attachment', exact: true })
+		).toHaveAttribute('target', '_blank')
+		await page.keyboard.press('Escape')
+		await main.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+		await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(1)
+		const [stored] = await attachmentState(page, seed.id)
+		expect(stored).toMatchObject({
+			fileName: 'receipt.pdf',
+			mimeType: 'application/pdf',
+			bytes: [...bytes]
+		})
+		await page.reload()
+		await page.getByRole('button', { name: 'Attachment details: receipt.pdf', exact: true }).click()
+		dialog = page.getByRole('dialog', { name: 'receipt.pdf', exact: true })
+		await expect(dialog.getByRole('img')).toHaveCount(0)
+		await expect(dialog.getByRole('button', { name: 'Edit Image', exact: true })).toHaveCount(0)
+		const open = dialog.getByRole('link', { name: 'Open Attachment', exact: true })
+		const href = await open.getAttribute('href')
+		if (!href) throw new Error('Missing PDF object URL')
+		const read = await page.evaluate(async (url) => {
+			const response = await fetch(url)
+			return {
+				type: response.headers.get('content-type'),
+				bytes: [...new Uint8Array(await response.arrayBuffer())]
+			}
+		}, href)
+		expect(read).toEqual({ type: 'application/pdf', bytes: [...bytes] })
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			dialog.getByRole('link', { name: 'Download Attachment', exact: true }).click()
+		])
+		expect(download.suggestedFilename()).toBe('receipt.pdf')
+		const downloadedPath = await download.path()
+		if (!downloadedPath) throw new Error('Missing downloaded PDF')
+		expect(await readFile(downloadedPath)).toEqual(bytes)
+		await dialog.getByRole('button', { name: 'Remove receipt.pdf', exact: true }).click()
+		await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(0)
+	}
 )
 
 test(
@@ -46,7 +209,7 @@ test(
 		if (!transactionId) throw new Error('Saved transaction was not found')
 		await page.goto(`/expenses/${transactionId}`)
 		const information = page.getByRole('button', {
-			name: 'Image details: receipt.png',
+			name: 'Attachment details: receipt.png',
 			exact: true
 		})
 		await information.focus()
@@ -113,8 +276,8 @@ test(
 			.boundingBox()
 		if (!inputBounds || !firstBounds) throw new Error('Missing picker or preview')
 		expect(firstBounds.x + firstBounds.width).toBeLessThanOrEqual(inputBounds.x)
-		await page.getByRole('button', { name: 'Image details: second.png', exact: true }).click()
-		await page.getByRole('button', { name: 'Remove Image: second.png', exact: true }).focus()
+		await page.getByRole('button', { name: 'Attachment details: second.png', exact: true }).click()
+		await page.getByRole('button', { name: 'Remove Attachment: second.png', exact: true }).focus()
 		await page.keyboard.press('Enter')
 		await expect(imageInput).toBeFocused()
 		await expect(page.getByRole('img', { name: 'second.png', exact: true })).toHaveCount(0)
@@ -137,7 +300,7 @@ test(
 		await main.getByLabel('Amount', { exact: true }).fill('12.34')
 		await expect(
 			main.getByText(
-				'JPEG, PNG, or WebP images. Up to five images per transaction. Up to 10 MiB per image.'
+				'JPEG, PNG, WebP, or PDF files. Up to five attachments per transaction. Up to 10 MiB per file.'
 			)
 		).toBeVisible()
 		await main.locator('input[type="file"]').setInputFiles(

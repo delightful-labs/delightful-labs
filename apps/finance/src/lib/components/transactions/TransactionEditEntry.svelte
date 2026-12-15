@@ -8,7 +8,7 @@
 	import CategoryForm from '../classification/CategoryForm.svelte'
 	import TransactionDetails from './TransactionDetails.svelte'
 	import TransactionForm from './TransactionForm.svelte'
-	import TransactionAttachments from './TransactionAttachments.svelte'
+	import TransactionAttachments, { type AttachmentImage } from './TransactionAttachments.svelte'
 	import InternalTransferDeleteActions from '../transfers/InternalTransferDeleteActions.svelte'
 	import { StatusMessage } from 'delightful-ui'
 	import { formReasonText } from '#lib/forms/form-messages.js'
@@ -31,12 +31,13 @@
 		`${liveView.current.sessionRevision}:${liveView.current.selection.workspaceId}:${liveView.current.transactionId}`
 	)
 	let categoryModal: CategoryForm | undefined = $state()
-	let images = $state<{ id: string; fileId: string; name: string; source: string }[]>([])
+	let images = $state<AttachmentImage[]>([])
 	$effect(() => {
 		const sources = (details?.images ?? []).map((image) => ({
 			id: image.id,
 			fileId: image.fileId,
 			name: image.file.name,
+			mimeType: image.file.type,
 			source: URL.createObjectURL(image.file)
 		}))
 		images = sources

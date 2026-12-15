@@ -267,6 +267,21 @@ Supply a localized label. The browser supplies the file-selector button wording.
 The caller owns validation and any import/upload operation; `accept` is a picker
 hint. This primitive creates no preview or object URL.
 
+## Attachment file tiles
+
+`AvatarImageTile` also presents non-image files as a named file tile. Pass a
+`file` or supply `mediaType` alongside a caller-owned `preview` URL. Non-images
+are never placed in an `<img>` element; their dialog provides native open and
+download links. Optional caller-localized `openLabel` and `downloadLabel` default
+to the filename. The browser owns document viewing. Consumers own MIME/byte
+validation and attachment policy. Blob URLs created for `file` are released on
+replacement/unmount; supplied URLs remain caller-owned.
+
+`InputImages` forwards these optional labels and uses each selected file's MIME
+type. Consumers may include PDFs in `accept`; the picker retains the existing
+multiple-file, reset, keyboard and removal contract. Consumer `imageActions`
+snippets must offer image editing only for supported image types.
+
 ## InputImage
 
 ```svelte

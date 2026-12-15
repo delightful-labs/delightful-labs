@@ -295,7 +295,9 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 			payload.profile.id !== 'delightful.finance.workspace' ||
 			![1, 2].includes(payload.profile.version) ||
 			payload.source.applicationId !== 'delightful-finances' ||
-			payload.coverage.consistency !== 'jazz-exclusive-transaction'
+			!['jazz-exclusive-transaction', 'quiescent-single-user'].includes(
+				payload.coverage.consistency
+			)
 		)
 			return false
 		const types = Object.keys(rows).filter(

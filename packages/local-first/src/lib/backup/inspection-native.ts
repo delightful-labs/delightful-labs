@@ -1,5 +1,5 @@
 import { createCallbackLogic } from 'xstate'
-import { envelopeBytesLimit } from './envelope.js'
+import { envelopeByteLimit } from './envelope.js'
 import {
 	clearInspectionData,
 	inspectionData,
@@ -33,7 +33,7 @@ export const inspectionReads = createCallbackLogic<
 			if (command.type === 'READ_SOURCE') {
 				const source = requireInspectionValue(data.input).source
 				void Promise.resolve()
-					.then(() => source.read(abort.signal, envelopeBytesLimit))
+					.then(() => source.read(abort.signal, envelopeByteLimit(data.limits)))
 					.then((bytes) => {
 						if (report) {
 							data.bytes = bytes

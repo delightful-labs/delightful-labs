@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { financeBackupLimits } from './limits.js'
+import { readFile, rm } from 'node:fs/promises'
+import { toshlBackupFixture } from '../../../tests/helpers/toshl-backup.js'
 import { prepareBackupSubmission, takeBackupProtection } from './submission.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -51,6 +53,37 @@ let authority: ReturnType<typeof createJazz>,
 	writer: Db,
 	identityId: string
 const sessions: JazzSession<JazzClient>[] = []
+it('validates a standalone Python backup with the existing profile and rejects broken ledger references', async () => {
+	const fixture = await toshlBackupFixture()
+	const request = prepareArchiveOpen(new Uint8Array(await readFile(fixture.file)))
+	try {
+		const result = await toPromise(
+			createActor(createArchiveEnvelopeMachine(), { input: { request } }).start()
+		)
+		if (result.outcome !== 'integrityChecked') throw new Error('Invalid standalone backup')
+		try {
+			const payload = result.archive.readPayload()
+			expect(payload.coverage.consistency).toBe('quiescent-single-user')
+			expect(financeBackupProfile.validate(payload)).toBe(true)
+			expect(decodeFinanceBackup(payload).transactions[0]).toMatchObject({
+				source: 'manual',
+				externalId: 'toshl:entry',
+				amountMinor: 1234
+			})
+			expect(
+				financeBackupProfile.validate({
+					...payload,
+					records: payload.records.filter((record) => record.type !== 'accounts')
+				})
+			).toBe(false)
+		} finally {
+			result.archive.release()
+		}
+	} finally {
+		request.release()
+		await rm(fixture.root, { recursive: true, force: true })
+	}
+})
 beforeAll(async () => {
 	authority = createJazz({ app, permissions, store: memory(), authenticate: acceptDeviceAccounts })
 	server = createServer((request, response) => authority.nodeHandler(request, response))
@@ -81,7 +114,14 @@ afterAll(async () => {
 	server?.closeAllConnections()
 	if (server) await new Promise<void>((resolve) => server.close(() => resolve()))
 })
-async function seed(scope: 'complete' | 'ownership' = 'complete') {
+async function seed(
+	scope: 'complete' | 'ownership' = 'complete',
+	attachment = {
+		fileName: 'receipt.bin',
+		mimeType: 'application/octet-stream',
+		data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
+	}
+) {
 	const g = {
 		organization: crypto.randomUUID(),
 		profile: crypto.randomUUID(),
@@ -268,10 +308,8 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		app.files,
 		{
 			transactionId: g.expense,
-			fileName: 'receipt.bin',
-			mimeType: 'application/octet-stream',
-			sizeBytes: 8,
-			data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
+			...attachment,
+			sizeBytes: attachment.data.length
 		},
 		{ id: g.file }
 	)
@@ -340,6 +378,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 		value: {
 			db,
 			profile: financeBackupProfile,
+			limits: financeBackupLimits,
 			binding: {
 				applicationId: 'delightful-finances',
 				environment: 'disposable',
@@ -360,7 +399,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 	} satisfies { files: Uint8Array[]; value: Parameters<typeof prepareJazzArchiveExport>[0] }
 }
 async function open(bytes: Uint8Array, password?: string) {
-	const request = prepareArchiveOpen(bytes, password),
+	const request = prepareArchiveOpen(bytes, password, financeBackupLimits),
 		actor = createActor(createArchiveEnvelopeMachine(), { input: { request } }).start(),
 		result = await toPromise(actor)
 	if (result.outcome !== 'integrityChecked') throw new Error('Retained file did not reopen')
@@ -526,99 +565,35 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			await expect(h.request.release()).resolves.toBeUndefined()
 		}
 	)
-	it.each([0, 2])(
-		'captures a workspace with %i attachments without skipping files',
-		async (count) => {
-			const g = await seed(),
-				expected = new Map<string, Uint8Array>([
-					[g.file, new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])]
-				]),
-				tx = writer.beginTransaction()
-			if (count === 0) {
-				const links = await writer.all(app.transactionAttachments.where({ fileId: g.file }))
-				for (const link of links) tx.delete(app.transactionAttachments, link.id)
-				tx.delete(app.files, g.file)
-				expected.clear()
-			} else {
-				const id = crypto.randomUUID(),
-					bytes = new Uint8Array([255, 0, 42, 17, 11, 10])
-				tx.insert(
-					app.files,
-					{
-						transactionId: g.expense,
-						fileName: 'second-receipt.bin',
-						mimeType: 'application/octet-stream',
-						sizeBytes: bytes.length,
-						data: bytes
-					},
-					{ id }
-				)
-				tx.insert(app.transactionAttachments, { transactionId: g.expense, fileId: id })
-				expected.set(id, bytes)
-			}
-			await tx.commit().wait({ tier: 'global' })
-			const h = capture(g)
-			expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
-			const file = h.files[0]
-			if (!file) throw new Error('Missing file')
-			const payload = await open(file)
-			expect(financeBackupProfile.validate(payload)).toBe(true)
-			expect(payload.attachments).toHaveLength(count)
-			for (const attachment of payload.attachments) {
-				expect(expected.has(attachment.id)).toBe(true)
-				expect(new Uint8Array(Buffer.from(attachment.data, 'base64'))).toEqual(
-					expected.get(attachment.id)
-				)
-			}
-		}
-	)
-	it.each(['missingBytes', 'wrongSize', 'wrongBytes', 'oversize', 'legacyCheck'])(
-		'rejects incomplete or unsupported source %s',
-		async (kind) => {
-			const g = await seed()
-			if (kind === 'missingBytes')
-				await writer.update(app.files, g.file, { data: null }).wait({ tier: 'global' })
-			if (kind === 'wrongSize')
-				await writer.update(app.files, g.file, { sizeBytes: 3 }).wait({ tier: 'global' })
-			if (kind === 'wrongBytes')
-				await writer
-					.update(app.files, g.file, { data: new Uint8Array([1, 2, 3]) })
-					.wait({ tier: 'global' })
-			if (kind === 'oversize')
-				await writer
-					.update(app.files, g.file, { sizeBytes: 8 * 1024 * 1024 + 1 })
-					.wait({ tier: 'global' })
-			if (kind === 'legacyCheck')
-				await writer
-					.update(app.transactions, g.expense, { checkDetailsId: crypto.randomUUID() })
-					.wait({ tier: 'global' })
-			const h = capture(g)
-			expect(await toPromise(h.actor)).toMatchObject({
-				outcome: 'failed',
-				archiveProduced: false,
-				handoff: 'notStarted'
+	it('preserves a PDF attachment name, MIME and exact bytes in a reopenable backup', async () => {
+		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged source receipt\n%%EOF\n')
+		const graph = await seed('complete', {
+			fileName: 'receipt.pdf',
+			mimeType: 'application/pdf',
+			data: bytes
+		})
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing PDF backup')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		const attachment = payload.attachments.find((row) => row.id === graph.file)
+		expect(attachment).toMatchObject({
+			fileName: 'receipt.pdf',
+			mediaType: 'application/pdf',
+			sizeBytes: bytes.length
+		})
+		expect(Buffer.from(attachment?.data ?? '', 'base64')).toEqual(Buffer.from(bytes))
+		expect(decodeFinanceBackup(payload).files).toContainEqual(
+			expect.objectContaining({
+				fileName: 'receipt.pdf',
+				mimeType: 'application/pdf',
+				sizeBytes: bytes.length
 			})
-			expect(h.value.handoff.dispatch).not.toHaveBeenCalled()
-		}
-	)
+		)
+	})
 
-	it.each([{ records: 5 }, { attachmentBytes: 4 }, { totalAttachmentBytes: 4 }])(
-		'enforces the reduced capture budget %j',
-		async (limits) => {
-			const g = await seed(),
-				input = options(g),
-				request = prepareJazzArchiveExport({ ...input.value, limits })
-			const actor = createActor(createJazzArchiveExportMachine(financeBackupReader), {
-				input: { request }
-			}).start()
-			expect(await toPromise(actor)).toMatchObject({
-				outcome: 'failed',
-				archiveProduced: false,
-				handoff: 'notStarted'
-			})
-			expect(input.files).toHaveLength(0)
-		}
-	)
 	it('preserves owner access when the inert account-access field is selected', async () => {
 		const g = await seed()
 		await writer

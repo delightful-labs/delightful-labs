@@ -4,7 +4,7 @@ import { app } from '#lib/queries.js'
 import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
 	MAX_TRANSACTION_ATTACHMENTS,
-	isTransactionAttachmentType,
+	isTransactionImageType,
 	TRANSACTION_ATTACHMENT_TYPES
 } from '#lib/domain/transaction-attachments.js'
 import { imageProcessingMachine } from '../../images/image-processing.js'
@@ -54,8 +54,11 @@ function result(context: Context, outcome: Output['outcome']): Output {
 	}
 }
 
-/** Loads, stores, and links each image sequentially after the transaction has been saved. */
+/** Prepares, stores, and links each attachment sequentially after saving the transaction. */
 export function createTransactionAttachmentsMachine() {
+	const readPdf = createAsyncLogic({
+		run: async ({ input }: { input: File }) => new Uint8Array(await input.arrayBuffer())
+	})
 	const readExisting = createAsyncLogic({
 		run: ({ input }: { input: { db: Db; transactionId: string } }) =>
 			input.db.all(app.transactionAttachments.where({ transactionId: input.transactionId }), {
@@ -81,6 +84,7 @@ export function createTransactionAttachmentsMachine() {
 			input: types<TransactionAttachmentsInput>(),
 			output: types<Output>(),
 			children: {
+				readPdf: types<import('xstate').ActorRefFrom<typeof readPdf>>(),
 				imageProcessing: types<
 					import('xstate').ActorRefFrom<
 						{
@@ -111,6 +115,7 @@ export function createTransactionAttachmentsMachine() {
 			}
 		},
 		actors: {
+			readPdf,
 			imageProcessing: imageProcessingMachine,
 			storeAttachment: transactionAttachmentUploadMachine,
 			readExisting
@@ -209,7 +214,34 @@ export function createTransactionAttachmentsMachine() {
 					if (context.index >= context.files.length) {
 						return { target: 'complete', context: { output: result(context, 'complete') } }
 					}
+					if (context.files[context.index]?.type === 'application/pdf')
+						return { target: 'readingPdf' }
 					return { target: 'uploading' }
+				}
+			},
+			readingPdf: {
+				invoke: {
+					src: 'readPdf',
+					input: ({ context }) => {
+						const file = context.files[context.index]
+						if (!file) throw new Error('Missing transaction PDF')
+						return file
+					},
+					onDone: (args) => {
+						const { context, event } = args
+						if (context.interruption !== undefined) return { target: 'checking' }
+						const file = context.files[context.index]
+						if (!file || event.output.byteLength !== file.size)
+							return { target: 'checking', context: patchRecordFailure(args) }
+						return {
+							target: 'storing',
+							context: {
+								bytes: event.output,
+								currentFile: { name: file.name, type: file.type, size: file.size }
+							}
+						}
+					},
+					onError: (args) => ({ target: 'checking', context: patchRecordFailure(args) })
 				}
 			},
 			uploading: {
@@ -224,7 +256,7 @@ export function createTransactionAttachmentsMachine() {
 							options: {
 								maxWidth: 2048,
 								maxHeight: 2048,
-								mimeType: isTransactionAttachmentType(file.type)
+								mimeType: isTransactionImageType(file.type)
 									? file.type
 									: (() => {
 											throw new Error('Unsupported transaction image')

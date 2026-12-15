@@ -3,7 +3,7 @@ import type { Db as JazzDb } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
-	isTransactionAttachmentType
+	isTransactionImageType
 } from '#lib/domain/transaction-attachments.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom } from 'xstate'
@@ -119,7 +119,7 @@ export const transactionAttachmentReplacementMachine = setup({
 			always: (args) => {
 				const { context } = args
 				if (
-					isTransactionAttachmentType(context.request.file.type) &&
+					isTransactionImageType(context.request.file.type) &&
 					context.request.bytes.byteLength > 0 &&
 					context.request.bytes.byteLength <= MAX_TRANSACTION_ATTACHMENT_BYTES &&
 					context.request.bytes.byteLength === context.request.file.size
