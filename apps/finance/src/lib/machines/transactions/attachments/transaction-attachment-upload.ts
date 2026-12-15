@@ -1,6 +1,9 @@
 import type { Db as JazzDb } from 'jazz-tools'
 import { app } from '#lib/queries.js'
-import { TRANSACTION_ATTACHMENT_TYPES } from '#lib/domain/transaction-attachments.js'
+import {
+	MAX_TRANSACTION_ATTACHMENT_BYTES,
+	isTransactionAttachmentType
+} from '#lib/domain/transaction-attachments.js'
 import { setup, types, createAsyncLogic } from 'xstate'
 
 type Db = Pick<JazzDb, 'insert' | 'insertStreaming'>
@@ -75,7 +78,13 @@ export const transactionAttachmentUploadMachine = setup({
 	states: {
 		validating: {
 			always: (args) => {
-				if (TRANSACTION_ATTACHMENT_TYPES.some((type) => type === args.context.file.type)) {
+				const { file, bytes } = args.context
+				if (
+					isTransactionAttachmentType(file.type) &&
+					file.size > 0 &&
+					file.size <= MAX_TRANSACTION_ATTACHMENT_BYTES &&
+					bytes.byteLength === file.size
+				) {
 					return { target: 'registeringFile' }
 				}
 				return { target: 'failed' }

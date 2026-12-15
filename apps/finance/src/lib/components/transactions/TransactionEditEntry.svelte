@@ -38,6 +38,7 @@
 			id: image.id,
 			fileId: image.fileId,
 			name: image.file.name,
+			mimeType: image.file.type,
 			source: URL.createObjectURL(image.file)
 		}))
 		images = sources

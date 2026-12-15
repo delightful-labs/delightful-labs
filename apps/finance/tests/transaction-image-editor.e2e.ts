@@ -68,7 +68,7 @@ async function savedImage(page: Page, transactionId: string) {
 	return image
 }
 async function information(page: Page) {
-	const button = page.getByRole('button', { name: 'Image details: receipt.png', exact: true })
+	const button = page.getByRole('button', { name: 'Attachment details: receipt.png', exact: true })
 	await button.focus()
 	await button.press('Enter')
 	const dialog = page.getByRole('dialog', { name: 'receipt.png', exact: true })
@@ -87,7 +87,7 @@ async function editor(page: Page) {
 }
 async function uploadSaved(page: Page, id: string) {
 	await page.goto(`/expenses/${id}`)
-	const input = page.getByLabel('Add Images', { exact: true })
+	const input = page.getByLabel('Add Attachments', { exact: true })
 	await expect(input).toBeEnabled()
 	await input.setInputFiles(await receipt(page))
 	await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
@@ -117,7 +117,7 @@ test(
 		await page.getByLabel('Category', { exact: true }).selectOption(ledger.categoryId)
 		await page.getByLabel('Amount', { exact: true }).fill('12.34')
 		await page.getByLabel('Description', { exact: true }).fill('Editor draft receipt')
-		const input = page.getByLabel('Add Images', { exact: true })
+		const input = page.getByLabel('Add Attachments', { exact: true })
 		await expect(input).toBeEnabled()
 		await input.setInputFiles(await receipt(page))
 		const dialog = await editor(page)
@@ -257,7 +257,7 @@ test(
 		const ledger = await seed(page)
 		await uploadSaved(page, ledger.transactionId)
 		await financeFixture(page, 'transaction-image-editor.e2e:323')
-		await expect(page.getByLabel('Add Images', { exact: true })).toBeDisabled()
+		await expect(page.getByLabel('Add Attachments', { exact: true })).toBeDisabled()
 		const dialog = await information(page)
 		await expect(dialog.getByRole('link', { name: 'receipt.png', exact: true })).toBeVisible()
 		await expect(page.getByRole('button', { name: 'Edit Image', exact: true })).toHaveCount(0)
@@ -272,7 +272,7 @@ test(
 		await page.keyboard.press('Escape')
 		await expect(dialog).toBeHidden()
 		await expect(
-			page.getByRole('button', { name: 'Image details: receipt.png', exact: true })
+			page.getByRole('button', { name: 'Attachment details: receipt.png', exact: true })
 		).toBeFocused()
 	}
 )

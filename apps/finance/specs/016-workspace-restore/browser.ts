@@ -1,3 +1,4 @@
+import { financeBackupLimits } from '../../src/lib/backup/limits.js'
 import { bindWorkspaceRestoreFile } from '../../src/lib/runtime/jazz-session-binding.js'
 import {
 	createJazzClient as createSession,
@@ -95,6 +96,7 @@ export type RecoverySample = {
 import { createRecoveryProbe, type RecoveryInput } from '../../tests/helpers/restore-probe.js'
 
 const recovery = {
+	financeBackupLimits,
 	bindWorkspaceRestoreFile,
 	financeBackupReader,
 	financeBackupProfile,

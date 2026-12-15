@@ -5,6 +5,7 @@
 	import Button from '../Button.svelte'
 	import Dialog from '../Dialog.svelte'
 	import ImageIcon from 'tdesign-icons-svg/src/image.svg?component'
+	import FileIcon from 'tdesign-icons-svg/src/file.svg?component'
 	import LoadingSpinner from '../LoadingSpinner.svelte'
 	import AvatarTile from './AvatarTile.svelte'
 
@@ -15,6 +16,9 @@
 		picker,
 		preview,
 		downloadUrl,
+		mediaType,
+		openLabel,
+		downloadLabel,
 		alt = name,
 		removeAccessibleLabel,
 		previewFailed = false,
@@ -32,6 +36,10 @@
 		file?: File
 		name: string
 		downloadUrl?: string
+		/** Needed for a caller-owned URL representing a non-image attachment. */
+		mediaType?: string | undefined
+		openLabel?: string | undefined
+		downloadLabel?: string | undefined
 		alt?: string
 		removeAccessibleLabel?: string
 		preview?: string
@@ -49,6 +57,9 @@
 	const localPreview = objectUrl(() => file)
 	let failedLocalPreview = $state<string>()
 	const imageUrl = $derived(localPreview() ?? preview)
+	const isImage = $derived(
+		(file?.type ?? mediaType ?? 'image/').startsWith('image/')
+	)
 	const imageFailed = $derived(
 		previewFailed || (imageUrl !== undefined && failedLocalPreview === imageUrl)
 	)
@@ -80,8 +91,11 @@
 		{:else if imageState?.status === 'error' || imageFailed}
 			<Icon icon={ImageIcon} width="24" height="24" />
 			<span role="alert">{imageState?.label ?? name}</span>
-		{:else if imageUrl}
+		{:else if imageUrl && isImage}
 			{@render image()}
+		{:else if imageUrl}
+			<Icon icon={FileIcon} width="24" height="24" />
+			<span>{name}</span>
 		{/if}
 		<button
 			class="trigger"
@@ -92,16 +106,26 @@
 		></button>
 	</AvatarTile>
 	<Dialog heading={name} bind:open closedby="any">
-		{#if open && imageUrl && !imageFailed && imageState?.status !== 'error' && imageState?.status !== 'uploading'}
+		{#if open && imageUrl && isImage && !imageFailed && imageState?.status !== 'error' && imageState?.status !== 'uploading'}
 			{@render image(true)}
 		{:else if imageFailed || imageState?.status === 'error'}
 			<p role="alert">{imageState?.label ?? name}</p>
 		{:else if imageState?.status === 'uploading'}
 			<LoadingSpinner text={imageState.label ?? name} />
+		{:else if open && imageUrl && !isImage}
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Consumer-owned file URL. -->
+			<a
+				class="filename"
+				href={imageUrl}
+				target="_blank"
+				rel="noopener noreferrer">{openLabel ?? name}</a
+			>
 		{/if}
-		{#if downloadUrl}
+		{#if downloadUrl || (!isImage && imageUrl)}
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- Native download URLs belong to the consumer. -->
-			<a class="filename" href={downloadUrl} download={name}>{name}</a>
+			<a class="filename" href={downloadUrl ?? imageUrl} download={name}
+				>{downloadLabel ?? name}</a
+			>
 		{/if}
 		<div class="actions">
 			{#if actions}{@render actions(close)}{/if}

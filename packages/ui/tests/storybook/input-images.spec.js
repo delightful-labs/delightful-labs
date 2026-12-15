@@ -12,6 +12,55 @@ async function open(page) {
 	return page.getByLabel('Images', { exact: true })
 }
 
+test('represents a PDF as a file with native open/download actions and releases its URL', async ({
+	page
+}) => {
+	const input = await open(page)
+	const bytes = Buffer.from('%PDF-1.7\nprivate synthetic receipt\n%%EOF\n')
+	await input.setInputFiles({
+		name: 'receipt.pdf',
+		mimeType: 'application/pdf',
+		buffer: bytes
+	})
+	await expect(page.getByRole('img')).toHaveCount(0)
+	const dialog = await openPreview(page, 'receipt.pdf')
+	await expect(dialog.getByRole('img')).toHaveCount(0)
+	const openLink = dialog.locator('a[target="_blank"]')
+	const downloadLink = dialog.locator('a[download]')
+	await expect(openLink).toHaveText('receipt.pdf')
+	await expect(downloadLink).toHaveAttribute('download', 'receipt.pdf')
+	const url = await openLink.getAttribute('href')
+	if (!url) throw new Error('Missing PDF URL')
+	expect(
+		await page.evaluate(
+			async (source) => [
+				...new Uint8Array(await (await fetch(source)).arrayBuffer())
+			],
+			url
+		)
+	).toEqual([...bytes])
+	await dialog
+		.getByRole('button', { name: 'Remove image: receipt.pdf', exact: true })
+		.click()
+	await expect(input).toBeFocused()
+	await expect(page.getByRole('status')).toHaveText('No images')
+	await expect
+		.poll(() =>
+			page.evaluate((source) => {
+				if (!('imageUrls' in window)) return false
+				const tracking = window.imageUrls
+				return (
+					typeof tracking === 'object' &&
+					tracking !== null &&
+					'revoked' in tracking &&
+					Array.isArray(tracking.revoked) &&
+					tracking.revoked.includes(source)
+				)
+			}, url)
+		)
+		.toBe(true)
+})
+
 test('adds images beside the picker, accumulates later selections, submits and removes one file', async ({
 	page
 }) => {

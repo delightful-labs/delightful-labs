@@ -9,9 +9,9 @@ export type ArchiveAttachment = z.output<PayloadSchemas['attachment']>
 export type ArchivePayload = z.output<PayloadSchemas['payload']>
 
 export const payloadLimits = Object.freeze({
-	payloadBytes: 32 * 1024 * 1024,
-	attachmentBytes: 8 * 1024 * 1024,
-	totalAttachmentBytes: 16 * 1024 * 1024,
+	payloadBytes: 256 * 1024 * 1024,
+	attachmentBytes: 192 * 1024 * 1024,
+	totalAttachmentBytes: 192 * 1024 * 1024,
 	records: 50_000,
 	attachments: 5_000,
 	depth: 32,
@@ -55,7 +55,7 @@ export function isArchivePayloadError(
 	)
 }
 
-/** Consumers may reduce limits, never raise or disable the v1 bounds. */
+/** Callers may lower these resource bounds; envelope versions do not change them. */
 export function resolvePayloadLimits(overrides: PayloadLimitOverrides = {}): PayloadLimits {
 	function limit(value: number | undefined, maximum: number) {
 		if (value === undefined) return maximum

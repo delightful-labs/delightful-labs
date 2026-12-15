@@ -433,7 +433,11 @@
 				{#if attachmentIssue}
 					<p id="transaction-attachments-error" role="alert">{m['forms.validation_error']()}</p>
 				{/if}
-				<p>{m['images.formats']()} {m['images.max_count']()} {m['images.max_file_size']()}</p>
+				<p>
+					{m['attachments.formats']()}
+					{m['images.max_count']()}
+					{m['attachments.max_file_size']()}
+				</p>
 			{/if}
 		{/snippet}
 		{#snippet controls(form)}

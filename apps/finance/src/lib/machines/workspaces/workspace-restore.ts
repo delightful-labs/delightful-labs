@@ -1,5 +1,6 @@
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { backupFeedbackText } from './workspace-backup.js'
+import { financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
 import { sameBackupBinding, type BackupBinding } from 'delightful-local-first/backup/binding'
@@ -655,7 +656,10 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		transactions = graph.transactions.map((row) => row.id)
 	return {
 		operation: app.restoreOperations.where({ id: operationId }),
-		accounts: app.accounts.where({ organizationId: workspaceId }).orderBy('id'),
+		accounts: app.accounts
+			.where({ organizationId: workspaceId })
+			.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt')
+			.orderBy('id'),
 		categories: app.categories
 			.where({ organizationId: workspaceId })
 			.select('id', 'organizationId', 'name', 'kind', 'isSystem', 'deleted', 'archivedAt')
@@ -1538,7 +1542,7 @@ export function createWorkspaceRestoreController(
 				if (
 					!Number.isSafeInteger(value.file.size) ||
 					value.file.size <= 0 ||
-					value.file.size > 64 * 1024 * 1024
+					value.file.size > financeBackupFileBytes
 				)
 					throw new Error('Invalid restore file size')
 				const bytes = new Uint8Array(await value.file.arrayBuffer())
