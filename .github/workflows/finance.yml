@@ -64,7 +64,21 @@ jobs:
       - run: pnpm check
       - run: pnpm check:tests
       - run: pnpm check:e2e
-      - run: pnpm test:unit --run
+      - name: Run unit tests
+        run: pnpm test:unit --run --exclude src/lib/backup/workspace.test.ts
+      - name: Run native backup unit tests with retained diagnostics
+        # This single-file thread shares the host's regular stderr file, while
+        # other native fixtures keep their existing process isolation.
+        run: |
+          mkdir -p test-results
+          pnpm test:unit --run src/lib/backup/workspace.test.ts --pool threads 2>test-results/unit-native.log
+      - name: Retain native unit diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-native-diagnostics
+          path: apps/finance/test-results/unit-native.log
+          retention-days: 3
       - name: Build without a live or production Jazz service
         run: pnpm build
         env:

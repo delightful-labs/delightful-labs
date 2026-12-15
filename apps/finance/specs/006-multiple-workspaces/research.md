@@ -481,8 +481,13 @@ writes. Startup's screenshot/trace output has its own subdirectory so Playwright
 cleanup cannot unlink the already-open log. Reporter paths are absolute because
 relative report paths resolve against the config directory, not the app root.
 This is version-qualified test tooling, not an SDK patch or application logger.
-Restore's single-file
-suite uses Vitest's thread pool and a regular stderr file. Query thresholds,
+Finance's backup unit file and single-file restore suite use Vitest's thread pool
+and regular stderr files. The remaining unit files retain their usual fork pool;
+CI runs both selections, covering the complete suite. The thread pool is limited
+to these single-file fixtures to preserve isolation between concurrent native
+cores. A lost backup core otherwise cascades into export failures and cancellation
+timeouts.
+Query thresholds,
 financial/access assertions, worker counts, retries and timeouts are unchanged.
 The frozen alpha.59 archives remain separate compatibility evidence; the recovery
 fixture explicitly projects a v1 archive from the canonical payload builder.
