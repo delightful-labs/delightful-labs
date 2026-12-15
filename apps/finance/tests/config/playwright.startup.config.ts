@@ -4,6 +4,12 @@ import base from './base.js'
 // Run in an isolated checkout: this suite generates a production build.
 export default defineConfig({
 	...base,
+	// Retain all worker output, including native logs outside a test, in the blob artifact.
+	quiet: true,
+	reporter: [
+		...(Array.isArray(base.reporter) ? base.reporter : []),
+		['blob', { outputFile: 'test-results/startup-native.zip' }]
+	],
 	fullyParallel: false,
 	testIgnore: [],
 	tsconfig: '../tsconfig.json',

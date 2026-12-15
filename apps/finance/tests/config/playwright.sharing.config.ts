@@ -18,7 +18,7 @@ export default defineConfig({
 		video: 'off'
 	},
 	webServer: {
-		command: `FINANCE_PREVIEW=true pnpm exec vite build --config vite.sharing-e2e.config.ts && FINANCE_PREVIEW=true pnpm exec vite preview --config vite.sharing-e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort`,
+		command: `FINANCE_PREVIEW=true pnpm exec vite build --config vite.sharing-e2e.config.ts && mkdir -p test-results && FINANCE_PREVIEW=true pnpm exec vite preview --config vite.sharing-e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort 2>test-results/sharing-server.log`,
 		url: baseURL,
 		timeout: 180_000,
 		reuseExistingServer: false,

@@ -970,7 +970,7 @@ export function hashFinanceFile(input: JazzArchiveReaderInput) {
 		target.fileIndex += 1
 	})
 }
-export function depositFinanceBackup(input: JazzArchiveReaderInput) {
+export function financeBackupPayload(input: JazzArchiveReaderInput): ArchivePayload {
 	const current = data(input),
 		records: ArchiveRecord[] = [],
 		references: ArchiveRecord[] = []
@@ -992,5 +992,8 @@ export function depositFinanceBackup(input: JazzArchiveReaderInput) {
 		references,
 		attachments: current.attachments
 	}
-	input.accept(payload)
+	return payload
+}
+export function depositFinanceBackup(input: JazzArchiveReaderInput) {
+	input.accept(financeBackupPayload(input))
 }

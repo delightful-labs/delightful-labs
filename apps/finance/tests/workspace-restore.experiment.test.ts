@@ -1,3 +1,4 @@
+import { stageAccountAvailability } from '../src/lib/data/account-availability.js'
 import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest'
 import { dirname, resolve } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -34,8 +35,7 @@ import { createFinanceRestoreAdapter } from '../src/lib/machines/workspaces/work
 import {
 	financeBackupProfile,
 	validateFinanceBackup,
-	readFinanceAuthority,
-	readFinanceRelations,
+	financeBackupPayload,
 	encodeAttachmentBytes
 } from '../src/lib/backup/workspace.js'
 import {
@@ -77,20 +77,33 @@ function jazzRuntimeAssets(): Plugin {
 		})
 	}
 }
-// Exercise the released writer against the actual preceding schema; new application exports use v2.
+// Construct a v1 source graph for legacy recovery. Frozen alpha.59 archives are
+// independently exercised by workspace-alpha59-restore.e2e.ts.
 const legacyFinanceBackupProfile = {
 	id: financeBackupProfile.id,
 	version: 1,
 	validate: (payload: ArchivePayload) =>
 		payload.profile.version === 1 && validateFinanceBackup(payload)
 }
+function legacyFinancePayload(payload: ArchivePayload): ArchivePayload {
+	const currentOnly = new Set(['accountCategories', 'accountTags', 'sourceDocuments'])
+	return {
+		...payload,
+		profile: { ...payload.profile, version: 1 },
+		coverage: {
+			...payload.coverage,
+			recordTypes: payload.coverage.recordTypes.filter((type) => !currentOnly.has(type))
+		},
+		records: payload.records.filter((row) => !currentOnly.has(row.type)),
+		references: payload.references.filter((row) => !currentOnly.has(row.type))
+	}
+}
 const legacyFinanceBackupReader = financeBackupReader.provide({
 	actors: {
-		authority: createAsyncLogic<void, JazzArchiveReaderInput>({
-			run: ({ input }) => readFinanceAuthority(input)
-		}),
-		relations: createAsyncLogic<void, JazzArchiveReaderInput>({
-			run: ({ input }) => readFinanceRelations(input)
+		deposit: createAsyncLogic<void, JazzArchiveReaderInput>({
+			run: async ({ input }) => {
+				input.accept(legacyFinancePayload(financeBackupPayload(input)))
+			}
 		})
 	}
 })
@@ -215,6 +228,12 @@ function stage(
 			},
 			{ id: categoryId }
 		)
+		stageAccountAvailability(tx, {
+			organizationId: ids.workspace,
+			accountId,
+			categoryIds: [categoryId],
+			tagIds: []
+		})
 		tx.insert(
 			tables.transactions,
 			{
@@ -1447,8 +1466,15 @@ describe('browser replica separation', () => {
 					},
 					{ id: extra.transaction }
 				)
+				stageAccountAvailability(tx, {
+					organizationId,
+					accountId,
+					categoryIds: [],
+					tagIds: [extra.tag]
+				})
 				tx.insert(app.transactionTags, {
 					organizationId,
+					accountId,
 					transactionId: extra.transaction,
 					tagId: extra.tag
 				})

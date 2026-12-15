@@ -226,7 +226,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --workspace-root monorepo:check-links
       - name: Verify native isolation and browser recovery against disposable Jazz servers
-        run: pnpm exec vitest run --mode restore-experiment --reporter=verbose
+        # Native cores run in Vitest threads, sharing this regular stderr file.
+        run: |
+          mkdir -p test-results
+          pnpm exec vitest run --mode restore-experiment --reporter=verbose 2>test-results/restore-native.log
+      - name: Retain native restore diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: restore-recovery-diagnostics
+          path: apps/finance/test-results/
+          retention-days: 3
 
   debugging:
     needs: plan
