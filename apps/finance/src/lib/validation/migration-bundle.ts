@@ -95,7 +95,6 @@ export const migrationBundleSchema = z
 		format: z.literal('delightful-finance-migration'),
 		version: z.literal(1),
 		source: z.strictObject({ system: key, subjectId: key, captureManifest: relativePath }),
-		preservationAccess: z.literal('importer-only'),
 		accounts: z.array(account).min(1).max(1000),
 		categories: z.array(category).max(50_000),
 		tags: z.array(tag).max(50_000),

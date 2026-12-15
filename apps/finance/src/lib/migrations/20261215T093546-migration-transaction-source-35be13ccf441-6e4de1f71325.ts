@@ -1,8 +1,9 @@
 import { schema as s, migration as m } from 'jazz-tools'
 
 export default m.defineMigration({
-	fromHash: '61a3c0980e1f',
-	toHash: '33978701a378',
+	fromHash: '35be13ccf441',
+	toHash: '6e4de1f71325',
+	// Adding an enum variant does not rewrite existing transactions.
 	migrate: { transactions: {} },
 	from: {
 		transactions: s.table(

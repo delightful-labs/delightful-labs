@@ -12,20 +12,20 @@ Keep real values and personal data in a private local capture directory outside
 Git. This repository should receive only field shapes, aggregate findings and
 synthetic examples. Even aggregate counts should be checked before publication.
 
-| Evidence | Current result |
-| --- | --- |
-| Source-user namespace and evidence of stability | String user ID returned by `/me`; captured once, long-term identity stability unqualified |
-| Prior export inspection | Supplied ZIP inspected; 717,407,408 bytes; private archive digest recorded; not ingested by the importer |
-| Source export type, generation time and filter settings | Attachments only; filename labels Jan 1, 1970 through Dec 13, 2026; actual export filters not independently verified |
-| Archive member inventory and expanded sizes | 1,477 files; 717,407,408-byte ZIP; 743,039,215 expanded bytes; no non-media members |
-| Raw API JSON, numeric precision and resource shapes | Twelve raw response pages, 555,801 bytes; digests rechecked; exact Decimal inspection without modifying raw JSON |
-| Oldest/latest stored date, future entries and archived accounts | Selected entries span 2026-01-06–2026-12-12 within requested 1970–2100; no future entries observed; other accounts unqualified |
-| API record IDs and transaction/media relationships | 425 unique entries, 127 distinct referenced attachments; every entry/attachment ID and array position matches the saved manifest |
-| Currency codes, definitions and actual decimal precision | All selected entries use TZS at account rate 1; definition precision 2, observed amounts whole-valued; exact conversion to minor units is possible |
-| JPEG/PDF counts, byte totals, largest file and orphan count | 1,156 JPEG, 78 PNG, 243 PDF by signature; largest file 4,254,202 bytes; orphan status unknown without transaction data |
-| Ledger checkpoint totals and account balances | 421 live entries match account count; opening balance plus signed live amounts exactly equals captured account balance; four deleted entries excluded |
-| Source unchanged during generation/capture | ZIP digest unchanged before/after local inspection; source consistency during Toshl generation unknown |
-| Relevant API cursor/page/header evidence | Four image-inventory pages (500/500/500/248); scoped entries fit one page; Link, ETag and Toshl-Modified headers preserved where returned |
+| Evidence                                                        | Current result                                                                                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source-user namespace and evidence of stability                 | String user ID returned by `/me`; captured once, long-term identity stability unqualified                                                             |
+| Prior export inspection                                         | Supplied ZIP inspected; 717,407,408 bytes; private archive digest recorded; not ingested by the importer                                              |
+| Source export type, generation time and filter settings         | Attachments only; filename labels Jan 1, 1970 through Dec 13, 2026; actual export filters not independently verified                                  |
+| Archive member inventory and expanded sizes                     | 1,477 files; 717,407,408-byte ZIP; 743,039,215 expanded bytes; no non-media members                                                                   |
+| Raw API JSON, numeric precision and resource shapes             | Twelve raw response pages, 555,801 bytes; digests rechecked; exact Decimal inspection without modifying raw JSON                                      |
+| Oldest/latest stored date, future entries and archived accounts | Selected entries span 2026-01-06–2026-12-12 within requested 1970–2100; no future entries observed; other accounts unqualified                        |
+| API record IDs and transaction/media relationships              | 425 unique entries, 127 distinct referenced attachments; every entry/attachment ID and array position matches the saved manifest                      |
+| Currency codes, definitions and actual decimal precision        | All selected entries use TZS at account rate 1; definition precision 2, observed amounts whole-valued; exact conversion to minor units is possible    |
+| JPEG/PDF counts, byte totals, largest file and orphan count     | 1,156 JPEG, 78 PNG, 243 PDF by signature; largest file 4,254,202 bytes; orphan status unknown without transaction data                                |
+| Ledger checkpoint totals and account balances                   | 421 live entries match account count; opening balance plus signed live amounts exactly equals captured account balance; four deleted entries excluded |
+| Source unchanged during generation/capture                      | ZIP digest unchanged before/after local inspection; source consistency during Toshl generation unknown                                                |
+| Relevant API cursor/page/header evidence                        | Four image-inventory pages (500/500/500/248); scoped entries fit one page; Link, ETag and Toshl-Modified headers preserved where returned             |
 
 ## Resource matrix
 
@@ -67,20 +67,20 @@ snapshot or complete all-account history. Signature recognition does not prove
 full image/PDF validity.
 No Finance data has been written.
 
-| Observed field group | Draft mapping or preservation decision |
-| --- | --- |
-| Entry `id`, `account`, `date`, signed `amount`, `currency.code` | Stable source provenance, selected financial account, booked date and exact non-negative minor units with income/expense kind; reject incompatible precision/range |
-| Entry `category`, `tags`, `desc`, `images` | ID-based catalog links, original description, all tag associations and ordered full-file attachments |
-| Entry `deleted` | Preserve four tombstones as inert history; never create live transactions for them |
-| Entry `completed`, `created`, `modified`, currency `rate`, `main_rate`, `fixed` | Preserve source fields; source timestamps remain distinct from destination audit fields; no paid-state behavior inferred without reminders |
-| Account `initial_balance`, `balance`, `count`, currency | Opening/checkpoint evidence and exact reconciliation; opening balance needs a non-spending destination representation |
+| Observed field group                                                            | Draft mapping or preservation decision                                                                                                                                                      |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry `id`, `account`, `date`, signed `amount`, `currency.code`                 | Stable source provenance, selected financial account, booked date and exact non-negative minor units with income/expense kind; reject incompatible precision/range                          |
+| Entry `category`, `tags`, `desc`, `images`                                      | ID-based catalog links, original description, all tag associations and ordered full-file attachments                                                                                        |
+| Entry `deleted`                                                                 | Preserve four tombstones as inert history; never create live transactions for them                                                                                                          |
+| Entry `completed`, `created`, `modified`, currency `rate`, `main_rate`, `fixed` | Preserve source fields; source timestamps remain distinct from destination audit fields; no paid-state behavior inferred without reminders                                                  |
+| Account `initial_balance`, `balance`, `count`, currency                         | Opening/checkpoint evidence and exact reconciliation; opening balance needs a non-spending destination representation                                                                       |
 | Account type/status/order and remaining account/catalog/profile/currency fields | Review supported native mappings; preserve complete raw objects privately, including unknown and aggregate fields; never expose global profile/catalog data through selected-account grants |
-| Attachment `id`, `path`, `filename`, `type`, `status`, `deleted` | Preserve metadata and ID linkage, retain every downloaded logical file; detected content type controls the local extension |
+| Attachment `id`, `path`, `filename`, `type`, `status`, `deleted`                | Preserve metadata and ID linkage, retain every downloaded logical file; detected content type controls the local extension                                                                  |
 
-The selected subset already needs a bounded backup change before admission into
-Finance. Per-file and count limits fit; aggregate attachment bytes do not. The
-eventual bundle and complete backup must also include preserved source data and
-encoding overhead. No new backup format or size limit is chosen by this inspection.
+The unoptimized subset exceeded the former aggregate backup limit. Current shared
+limits are raised for every supported envelope version. Finance delivery/backup
+sizing counts ledger records, actual receipt bodies and encoding overhead; external
+source archives are not part of that budget.
 
 ### Image preparation inspection
 
@@ -100,12 +100,12 @@ metadata are retained. The private output contains all 127 logical attachments:
 unchanged PDFs. It includes per-file source/output digests, sizes, settings,
 entry references and a local side-by-side HTML review page. No source changed.
 
-| Media | Original bytes | Saved prepared bytes |
-| --- | ---: | ---: |
-| JPEG-derived images | 30,148,844 | 9,728,418 |
-| PNG-derived images | 3,607,318 | 1,638,234 |
-| PDFs, unchanged | 593,240 | 593,240 |
-| Total | 34,349,402 | 11,959,892 |
+| Media               | Original bytes | Saved prepared bytes |
+| ------------------- | -------------: | -------------------: |
+| JPEG-derived images |     30,148,844 |            9,728,418 |
+| PNG-derived images  |      3,607,318 |            1,638,234 |
+| PDFs, unchanged     |        593,240 |              593,240 |
+| Total               |     34,349,402 |           11,959,892 |
 
 The saved output total is 11.41 MiB, about 65.2% smaller without resizing. The
 earlier non-writing estimate was 11.28 MiB; encoder statistics omitted final
@@ -131,99 +131,41 @@ of every pair before committing to the proposed lossy settings.
 No Finance upload occurred and no new dependency was installed or added to the
 tool. Those measurements were a local preparation experiment; the reusable
 preparation command now reproduces the inventory and verifies geometry and
-ICC/EXIF/XMP retention. Both originals and prepared copies are retained in Finance.
-The converter reuses unchanged bundle members
-instead of physically copying them twice; complete-backup sizing must use its
-actual inventory, including source JSON and encoding overhead.
+ICC/EXIF/XMP retention. Originals remain in the external capture. Finance receives
+only the chosen receipt copy; unchanged PDFs and images are not duplicated.
 
-### Earlier offline conversion review
+### Current delivery boundary
 
-The [version-one review bundle](bundle.md) was produced privately from the
-completed capture and prepared files, without another API request or a Finance
-write. Finance's canonical receiver accepts the actual emitted manifest.
+The user confirmed Cash and approved receipt readability on 2026-12-15. The current importer
+writes only selected ledger records and their receipt attachments into Finance. Original
+API responses, raw-media archives, preparation evidence and deleted history stay in the
+separate external capture. Earlier native source-preservation and backup-profile-v3 work
+was removed at the user's direction, including its schema, permissions, extraction command
+and preservation-only tests. No real Finance import has run.
 
-| Review result | Verified value |
-| --- | ---: |
-| Live transactions / preserved deleted entries | 421 / 4 |
-| Native catalog closure: categories / tags | 12 / 22 |
-| Attachments / entries with multiple attachments | 127 / 2 |
-| Indexed members | 265 |
-| Source bytes, including originals and capture metadata | 34,975,346 |
-| Additional smaller prepared image bytes | 11,227,328 |
-| Total member bytes, including preparation evidence | 46,320,114 |
-| Label normalizations / nonzero opening balances | 0 / 0 |
-| Unresolved account kinds | 1 |
+The ledger has 421 live transactions, four excluded deleted entries, 12 categories,
+24 native tags from 22 source identities and 127 receipts. Eight category-context mappings
+retain actual transaction categories. The prepared receipt bodies total 11,959,892 bytes and
+are unchanged from the comparison artifact approved by the user.
 
-All indexed sizes and SHA-256 digests were rechecked. Every copied source member
-equals its original bytes; the output has owner-only permissions and no unindexed
-files. The difference from the full prepared-media total is deliberate: unchanged
-PDFs and the retained original image reference source members without duplicate
-storage. Raw unused/global catalogs remain private source material.
+The local bundle still verifies source pointers and member hashes. The Finance delivery
+omits those source/evidence members entirely and uses existing backup profile v2. Native
+records carry only ordinary ledger fields, source `migration` and the original transaction
+ID in the existing external-ID field. Normal Finance backups retain the imported ledger
+and receipts; they do not archive Toshl captures.
 
-System-category references require directional catalog keys; original IDs and
-JSON pointers remain attached. Finance's native USD/TZS precision matches this
-account, so amounts convert exactly with no rounding. Live count and signed
-amounts reconcile again in both converter and receiver. The source's `custom`
-account type does not establish Cash/Bank/Card; that choice remains unresolved.
+The replacement receipt-only delivery independently verifies as envelope v1 / Finance
+profile v2, with 1,020 native records, 127 receipt attachments and 22,527,095 bytes.
+Every receipt body matches the approved preparation inventory; the preparation manifest
+still matches its approval digest. There are no source-archive records, references or JSON
+attachments. The older archive-bearing delivery was moved into a private obsolete directory.
 
-These checks qualify offline conversion for this selected dataset. Native
-attachment positions are now implemented with a nullable Jazz migration, stable
-presentation order, append positions and backup/restore retention. Older archives
-without positions still decode; a disposable on-disk schema upgrade retains its
-existing attachment link with a null position. A Chromium full backup → restore →
-backup → restore check preserves positions and exact PDF bytes.
-
-Native private source storage and typed provenance relations are implemented as
-an additive foundation. Source bytes/origins are readable only by the importing
-member; owner/admin roles and account grants do not widen that access. Sealing
-prevents further appends. Source rows remain immutable and original identities
-remain queryable after a ledger deletion. Version-three backups now retain all
-private files and typed origins. Export refuses incomplete/malformed imports and
-another importer's inaccessible data. Restores remap provenance without creating
-deleted ledger targets and keep the retained whole backup private too.
-
-Complete backup/restore is qualified with small private fixtures through two
-restores and a 46 MiB synthetic account through native capture, file-controller
-restore and re-export. The latter exceeds the actual bundle inventory and the
-old 64 MiB outer bound. Shared backup limits are now raised for all supported
-versions, without a size-based format change or legacy clamp. Finance uses those
-defaults. See the [bundle contract](bundle.md) for limits,
-access, compatibility and the desktop qualification boundary.
-
-### Completed importer qualification
-
-The standalone tool now captures, prepares and converts, and Finance's generic
-offline command creates a checked delivery file for the existing Restore UI.
-Finance's original-source extraction command needs neither Toshl nor a Finance
-login. There is no separate source retrieval screen or additional import runtime.
-
-The latest converter maps the 24 tag links whose categories differ from Toshl's
-tag defaults into eight category contexts. The real review has 24 native tags
-from 22 source identities, 12 categories, 421 transactions, four tombstones and
-127 attachments. Its 265 indexed members total 46,314,883 bytes. All 266 files,
-including the neutral manifest, were verified in read-only Finance projection.
-The 1,748 projected native records fit restore/next-backup admission for all three
-hypothetical account kinds, without making the real choice or writing a delivery
-file. The real review bundle has not been written into Finance.
-
-All 1,983 Finance unit/native tests, 110 restore recovery checks, ten receipt/import
-browser scenarios and 49 Python checks pass locally. The full browser import
-starts with an actual Python-produced directory, confirms in Restore, retains
-provenance during editing and two cold offline restarts, verifies PDF bytes and
-all five origins in a subsequent backup, and extracts every original private
-member unchanged. Encrypted standalone packaging/extraction passes with network
-access disabled. The new preparation command also passes a native lossless pixel
-check; all 125 real source images qualify its bounded geometry/color checks.
-See the [bundle contract](bundle.md) for limits and remaining user review.
-
-The user subsequently confirmed Cash for the selected account. Offline packaging
-verified and published a private 86,475,199-byte delivery file, independently
-reopening it before publication. It contains 421 transactions and 127 receipts;
-no real Finance write occurred. Interactive conversion now asks for each selected
-account type, with explicit flags retained for unattended runs.
-On 2026-12-15, the user approved receipt readability after reviewing the portable
-comparison artifact. The immutable capture, preparation evidence and delivery
-file remain unchanged; the actual personal import has not been run.
+All 1,971 Finance unit/native tests, 108 restore experiments and 49 Python tests pass.
+The 10 receipt/import browser scenarios pass, including actual conversion, Restore UI,
+two cold offline restarts and ordinary backup. Both historical alpha.59 v1/v2 restore
+UI scenarios pass. Finance/test types, generated schema, E2E scopes, formatting,
+guidance and dependency links pass. These are local results; hosted CI is reported
+separately. No real Finance import has run.
 
 ## Prior attachment export inspection
 
@@ -266,31 +208,31 @@ linkage; the selected-account capture above verifies this path. Download full fi
 using those API references and preserve attachment IDs directly. The existing ZIP
 remains a user-held backup outside the importer workflow.
 
-| Resource/fields to inspect | API source to qualify | Proposed destination disposition |
-| --- | --- | --- |
-| User ID, main currency, custom currency, locale, timezone, month start | `/me` | Stable namespace; supported workspace settings; other metadata preserved privately |
-| Currency code, type, precision | `/currencies` | Verify Finance compatibility; retain exact definitions |
-| Account ID/name/type/currency/status/order/parent | `/accounts` | Live account identity and reviewed type mapping; richer metadata preserved |
-| Opening balance and balance checkpoints | `/accounts` and captured ledger | Correct non-spending ledger treatment; block unexplained differences |
-| Entry ID, account, signed amount, currency, date | `/entries` | Exact live financial record for eligible persisted entries |
-| Category ID/name/kind/status and unused categories | `/categories` | Separate ID-based catalogs, including unused records |
-| Tag ID/name/kind/category and all entry-tag links | `/tags`, `/entries` | Preserve every identity and association |
-| Description, import memo/payee | `/entries` | Reviewed mapping to description/memo; retain distinct original fields |
-| Account FX rate, main rate and fixed flag | `/entries` | Preserve exact values; native valuation decision required |
-| Companion entry ID, account, amount and currency | `/entries` | Two explicitly paired transfer legs |
-| Split parent and children | `/entries` | Preserve lineage; verify eligible ledger rows without double counting |
-| Repeat ID/rule/template/iteration and stored future entries | `/entries`, repeat controls | Preserve rule/template; native scheduling is separate from historical import |
-| Reminders, completed/paid state, pending/review state | `/entries` | Preserve; qualify inclusion/state before live ledger mapping |
-| Location ID, venue/name/address/coordinates | `/entries/locations`, `/entries` | Preserve complete location data; native support decision |
-| Budgets, recurrence, filters and rollover | `/budgets` | Preserve; native budget behavior decision |
-| Historical budgets/iterations | `/budgets/{id}/history` | Preserve independently of current budget coverage |
-| Attachment ID, path/filename, type/status/deleted | `/images`, `/images/{id}` | Full media bytes, metadata, links and unresolved-file inventory |
-| Entry-attachment references and attachment order | `/entries` plus attachment inventory | Every logical relation retained; explicit handling of absent ordering |
-| Deleted/tombstoned and archived source records | `include_deleted` / status where documented | Inert source history; never automatically resurrect |
-| Creation/modification timestamps | Relevant resources | Source provenance, distinct from Jazz audit fields |
-| Bank-import provenance and connection references | `/entries`, account metadata | Preserve metadata; no new live bank connections or stored credentials |
-| Settings/profile included in financial API capture | `/me` and qualified settings reads | Private inert preservation; do not automatically share profile data |
-| Unknown JSON keys and downloaded media types | API capture inventory | Preserve verbatim and flag for disposition |
+| Resource/fields to inspect                                             | API source to qualify                       | Proposed destination disposition                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- |
+| User ID, main currency, custom currency, locale, timezone, month start | `/me`                                       | Stable namespace; supported workspace settings; other metadata preserved privately |
+| Currency code, type, precision                                         | `/currencies`                               | Verify Finance compatibility; retain exact definitions                             |
+| Account ID/name/type/currency/status/order/parent                      | `/accounts`                                 | Live account identity and reviewed type mapping; richer metadata preserved         |
+| Opening balance and balance checkpoints                                | `/accounts` and captured ledger             | Correct non-spending ledger treatment; block unexplained differences               |
+| Entry ID, account, signed amount, currency, date                       | `/entries`                                  | Exact live financial record for eligible persisted entries                         |
+| Category ID/name/kind/status and unused categories                     | `/categories`                               | Separate ID-based catalogs, including unused records                               |
+| Tag ID/name/kind/category and all entry-tag links                      | `/tags`, `/entries`                         | Preserve every identity and association                                            |
+| Description, import memo/payee                                         | `/entries`                                  | Reviewed mapping to description/memo; retain distinct original fields              |
+| Account FX rate, main rate and fixed flag                              | `/entries`                                  | Preserve exact values; native valuation decision required                          |
+| Companion entry ID, account, amount and currency                       | `/entries`                                  | Two explicitly paired transfer legs                                                |
+| Split parent and children                                              | `/entries`                                  | Preserve lineage; verify eligible ledger rows without double counting              |
+| Repeat ID/rule/template/iteration and stored future entries            | `/entries`, repeat controls                 | Preserve rule/template; native scheduling is separate from historical import       |
+| Reminders, completed/paid state, pending/review state                  | `/entries`                                  | Preserve; qualify inclusion/state before live ledger mapping                       |
+| Location ID, venue/name/address/coordinates                            | `/entries/locations`, `/entries`            | Preserve complete location data; native support decision                           |
+| Budgets, recurrence, filters and rollover                              | `/budgets`                                  | Preserve; native budget behavior decision                                          |
+| Historical budgets/iterations                                          | `/budgets/{id}/history`                     | Preserve independently of current budget coverage                                  |
+| Attachment ID, path/filename, type/status/deleted                      | `/images`, `/images/{id}`                   | Full media bytes, metadata, links and unresolved-file inventory                    |
+| Entry-attachment references and attachment order                       | `/entries` plus attachment inventory        | Every logical relation retained; explicit handling of absent ordering              |
+| Deleted/tombstoned and archived source records                         | `include_deleted` / status where documented | Inert source history; never automatically resurrect                                |
+| Creation/modification timestamps                                       | Relevant resources                          | Source provenance, distinct from Jazz audit fields                                 |
+| Bank-import provenance and connection references                       | `/entries`, account metadata                | Preserve metadata; no new live bank connections or stored credentials              |
+| Settings/profile included in financial API capture                     | `/me` and qualified settings reads          | Private inert preservation; do not automatically share profile data                |
+| Unknown JSON keys and downloaded media types                           | API capture inventory                       | Preserve verbatim and flag for disposition                                         |
 
 ## Inspection procedure
 

@@ -44,31 +44,11 @@ describe('offline neutral migration delivery', () => {
 			)
 			expect(JSON.parse(output)).toMatchObject({ outcome: 'written' })
 			expect(output).not.toContain(password)
-			const recovered = resolve(fixture.root, 'cli-extract')
-			const extracted = execFileSync(
-				process.execPath,
-				[
-					'--import',
-					blockNetwork,
-					command,
-					'extract',
-					'--input',
-					fixture.file,
-					'--output',
-					recovered,
-					'--password-stdin'
-				],
-				{ input: password, encoding: 'utf8', timeout: 25_000 }
-			)
-			expect(JSON.parse(extracted)).toMatchObject({ outcome: 'extracted' })
-			expect(await readFile(resolve(recovered, 'import-0001/bundle.json'))).toEqual(
-				await readFile(resolve(fixture.bundle, 'bundle.json'))
-			)
 		} finally {
 			await rm(fixture.root, { recursive: true, force: true })
 		}
 	}, 60_000)
-	it('packages actual Python output and extracts every original private member without credentials', async () => {
+	it('packages actual Python output with only ledger records and receipt attachments', async () => {
 		const fixture = await migrationBundleFixture()
 		try {
 			const pack = createMigrationCommand({
@@ -102,14 +82,16 @@ describe('offline neutral migration delivery', () => {
 				expect(rows.transactions[0]).toMatchObject({
 					amountMinor: 1234,
 					source: 'migration',
+					externalId: 'toshl:entry',
 					bookedOn: '2026-01-02'
 				})
 				expect(rows.transactions[0]?.sourceCreatedAt).toBe(null)
-				expect(rows.migrationAccountOrigins).toHaveLength(1)
-				expect(rows.migrationCategoryOrigins).toHaveLength(2)
-				expect(rows.migrationTagOrigins).toHaveLength(1)
-				expect(rows.migrationTransactionOrigins).toHaveLength(1)
-				expect(rows.migrationFileOrigins).toHaveLength(2)
+				expect(payload.attachments).toHaveLength(2)
+				expect(payload.references).toEqual([])
+				expect(payload.attachments.every((file) => file.mediaType !== 'application/json')).toBe(
+					true
+				)
+				expect(payload.records.some((record) => record.type.startsWith('migration'))).toBe(false)
 				const ordered = [...rows.transactionAttachments].sort(
 					(a, b) => (a.position ?? -1) - (b.position ?? -1)
 				)
@@ -123,34 +105,15 @@ describe('offline neutral migration delivery', () => {
 				expect(
 					financeBackupProfile.validate({
 						...payload,
-						records: payload.records.filter((row) => row.type !== 'migrationTransactionOrigins')
+						records: [
+							...payload.records,
+							{ type: 'migrationFiles', id: crypto.randomUUID(), fields: {} }
+						]
 					})
 				).toBe(false)
 			} finally {
 				result.archive.release()
 				open.release()
-			}
-			const output = resolve(fixture.root, 'recovered'),
-				extract = createMigrationCommand({
-					command: 'extract',
-					input: fixture.file,
-					output,
-					passwordStdin: false
-				})
-			expect(await toPromise(createActor(extract.machine, { input: {} }).start())).toMatchObject({
-				outcome: 'extracted'
-			})
-			const manifest = migrationBundleSchema.parse(
-				JSON.parse(await readFile(resolve(fixture.bundle, 'bundle.json'), 'utf8'))
-			)
-			expect(await readFile(resolve(output, 'import-0001/bundle.json'))).toEqual(
-				await readFile(resolve(fixture.bundle, 'bundle.json'))
-			)
-			for (const file of manifest.files) {
-				if (file.role === 'prepared') continue
-				const target = resolve(output, 'import-0001', file.path)
-				expect(await readFile(target)).toEqual(await readFile(resolve(fixture.bundle, file.path)))
-				expect((await stat(target)).mode & 0o077).toBe(0)
 			}
 			const originalDelivery = await readFile(fixture.file)
 			const repeated = createMigrationCommand({

@@ -206,9 +206,8 @@ constructed plaintext/password version-one and version-two files above the forme
 attachment bound, lower-bound refusal, the unchanged fixed v1 vector, and a v1 file
 above the former 32 MiB payload / 16 MiB aggregate / 64 MiB outer bounds. All 18
 independent reader checks, packaged consumers, library packaging/publint and
-Finance/Clipper types pass. Finance's 50 focused backup/delivery checks and two
-native Chromium restore scenarios pass, including 46 MiB of receipts/private
-originals through capture, restore and encrypted re-export. The existing private
-86,475,199-byte version-two delivery file also passes independent integrity reading
-with the new defaults and remains identical to its approved digest. No real
-financial import, streaming format or new dependency is introduced.
+Finance/Clipper types pass. Finance's earlier large-delivery qualification exercised
+these bounds, but its source-archive storage was subsequently removed from the
+unreleased importer at the user's direction. Current ledger/receipt-only delivery
+qualification belongs in [Toshl coverage](../../../../apps/finance/specs/018-toshl-import/coverage.md).
+No real financial import, streaming format or new dependency is introduced.

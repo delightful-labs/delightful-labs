@@ -15,42 +15,33 @@ import {
 	migrationReview,
 	type MigrationBundle
 } from '../validation/migration-bundle.js'
-import { financeBackupLimits, financeBackupFileBytes } from '../backup/limits.js'
-import { financeBackupProfile, decodeFinanceBackup } from '../backup/workspace.js'
+import { financeBackupLimits } from '../backup/limits.js'
+import { financeBackupProfile } from '../backup/workspace.js'
 import {
 	createMigrationArchive,
 	migrationArchiveFitsRestore,
 	verifyMigrationPointers,
 	type MigrationMember
 } from './archive.js'
-import {
-	privateRead,
-	privateRoot,
-	outputPath,
-	writePrivateFile,
-	createExtractionRoot,
-	writeExtracted,
-	sha256
-} from './files.js'
+import { privateRead, privateRoot, outputPath, writePrivateFile, sha256 } from './files.js'
 
 export type MigrationCommand = {
-	command: 'pack' | 'extract'
+	command: 'pack'
 	input: string
 	output: string
 	name?: string
 	passwordStdin: boolean
 }
 type Report = {
-	outcome: 'written' | 'extracted' | 'failed'
+	outcome: 'written' | 'failed'
 	code: string
 	accounts?: number
 	transactions?: number
 	categories?: number
 	tags?: number
-	deletedEntriesPreserved?: number
+	deletedEntriesExcluded?: number
 	tagCategoryNormalizations?: number
 	attachments?: number
-	preservedFiles?: number
 	outputBytes?: number
 }
 const required = <Value>(value: Value | undefined): Value => {
@@ -104,8 +95,7 @@ export function createMigrationCommand(options: MigrationCommand) {
 		sealed?: SealedArchive
 		checked?: IntegrityCheckedArchive
 		members: Map<string, MigrationMember>
-		extraction: { path: string; data: string; sizeBytes: number }[]
-	} = { members: new Map(), extraction: [] }
+	} = { members: new Map() }
 	const release = () => {
 		custody.checked?.release()
 		custody.sealed?.release()
@@ -115,7 +105,6 @@ export function createMigrationCommand(options: MigrationCommand) {
 		custody.current?.fill(0)
 		for (const value of custody.members.values()) value.bytes.fill(0)
 		custody.members.clear()
-		custody.extraction = []
 		delete custody.password
 		delete custody.raw
 		delete custody.current
@@ -129,26 +118,14 @@ export function createMigrationCommand(options: MigrationCommand) {
 	type Context = { index: number; total: number; report: Report }
 	const actors = {
 		read: leaf<void, number>(async () => {
-			custody.root =
-				options.command === 'pack' ? await privateRoot(options.input) : resolve(options.input)
+			custody.root = await privateRoot(options.input)
 			custody.output = await outputPath(options.output, custody.root)
-			custody.raw = await privateRead(
-				options.command === 'pack' ? resolve(custody.root, 'bundle.json') : custody.root,
-				options.command === 'pack' ? 32 * 1024 * 1024 : financeBackupFileBytes
-			)
-			if (options.command === 'extract') return 0
+			custody.raw = await privateRead(resolve(custody.root, 'bundle.json'), 32 * 1024 * 1024)
 			custody.bundle = migrationBundleSchema.parse(JSON.parse(utf8.decode(custody.raw)))
 			const review = migrationReview(custody.bundle)
 			if (review.pendingAccountKinds.length) throw new Error('accountKindRequired')
 			if (review.nonzeroOpeningBalances.length) throw new Error('unsupportedOpeningBalance')
-			if (review.totalMemberBytes > financeBackupLimits.totalAttachmentBytes)
-				throw new Error('backupCapacityExceeded')
 			return custody.bundle.files.length
-		}),
-		hashManifest: leaf<void, void>(async () => {
-			const bytes = required(custody.raw)
-			custody.members.set('bundle.json', { bytes, sha256: await sha256(bytes) })
-			delete custody.raw
 		}),
 		readMember: leaf<number, void>(async (index) => {
 			const file = required(custody.bundle?.files[index])
@@ -225,45 +202,21 @@ export function createMigrationCommand(options: MigrationCommand) {
 			)
 		}),
 		prepareOpen: leaf<void, void>(() => {
-			const bytes =
-				options.command === 'pack' ? required(custody.sealed).copyBytes() : required(custody.raw)
+			const bytes = required(custody.sealed).copyBytes()
 			try {
 				custody.openRequest = prepareArchiveOpen(bytes, custody.password, financeBackupLimits)
 			} finally {
 				bytes.fill(0)
-				delete custody.raw
 			}
 		}),
 		envelope: createArchiveEnvelopeMachine(),
-		verifyArchive: leaf<void, number>(() => {
+		verifyArchive: leaf<void, void>(() => {
 			const payload = required(custody.checked).readPayload()
 			if (
 				!financeBackupProfile.validate(payload) ||
-				(options.command === 'pack' && payload.archiveId !== custody.payload?.archiveId)
+				payload.archiveId !== custody.payload?.archiveId
 			)
 				throw new Error('invalidArchive')
-			if (options.command === 'pack') return 0
-			const decoded = decodeFinanceBackup(payload),
-				imports = decoded.migrationImports.sort((a, b) => a.id.localeCompare(b.id)),
-				attachments = new Map(payload.attachments.map((file) => [file.id, file]))
-			if (!imports.length) throw new Error('noPreservation')
-			custody.extraction = decoded.migrationFiles
-				.map((file) => {
-					const body = required(attachments.get(file.id)),
-						index = imports.findIndex((value) => value.id === file.importId)
-					if (index < 0) throw new Error('invalidImport')
-					return {
-						path: 'import-' + String(index + 1).padStart(4, '0') + '/' + file.path,
-						data: body.data,
-						sizeBytes: file.sizeBytes
-					}
-				})
-				.sort(
-					(a, b) =>
-						Number(a.path.endsWith('/bundle.json')) - Number(b.path.endsWith('/bundle.json')) ||
-						a.path.localeCompare(b.path)
-				)
-			return custody.extraction.length
 		}),
 		write: leaf<void, Report>(async () => {
 			const bytes = required(custody.sealed).copyBytes()
@@ -277,24 +230,11 @@ export function createMigrationCommand(options: MigrationCommand) {
 					transactions: review.transactions,
 					categories: review.categories,
 					tags: review.tags,
-					deletedEntriesPreserved: review.deletedEntriesPreserved,
+					deletedEntriesExcluded: review.deletedEntriesPreserved,
 					tagCategoryNormalizations: review.tagCategoryNormalizations,
 					attachments: review.attachments,
-					preservedFiles:
-						required(custody.bundle).files.filter((file) => file.role !== 'prepared').length + 1,
 					outputBytes: bytes.length
 				}
-			} finally {
-				bytes.fill(0)
-			}
-		}),
-		createOutput: leaf<void, void>(() => createExtractionRoot(required(custody.output))),
-		extract: leaf<number, void>(async (index) => {
-			const file = required(custody.extraction[index]),
-				bytes = Uint8Array.from(atob(file.data), (char) => char.charCodeAt(0))
-			try {
-				if (bytes.length !== file.sizeBytes) throw new Error('changedMember')
-				await writeExtracted(required(custody.output), file.path, bytes)
 			} finally {
 				bytes.fill(0)
 			}
@@ -317,7 +257,7 @@ export function createMigrationCommand(options: MigrationCommand) {
 					src: 'read',
 					input: () => undefined,
 					onDone: ({ event }) => ({
-						target: options.command === 'pack' ? 'hashingManifest' : 'password',
+						target: 'readingMember',
 						context: { total: event.output }
 					}),
 					onError: ({ event }) => ({
@@ -330,7 +270,6 @@ export function createMigrationCommand(options: MigrationCommand) {
 									[
 										'accountKindRequired',
 										'unsupportedOpeningBalance',
-										'backupCapacityExceeded',
 										'invalidPrivateFile',
 										'invalidPrivateDirectory',
 										'invalidOutput',
@@ -341,14 +280,6 @@ export function createMigrationCommand(options: MigrationCommand) {
 							}
 						}
 					})
-				}
-			},
-			hashingManifest: {
-				invoke: {
-					src: 'hashManifest',
-					input: () => undefined,
-					onDone: { target: 'readingMember' },
-					onError: failure
 				}
 			},
 			readingMember: {
@@ -402,7 +333,7 @@ export function createMigrationCommand(options: MigrationCommand) {
 				invoke: {
 					src: 'password',
 					input: () => undefined,
-					onDone: { target: options.command === 'pack' ? 'preparingSeal' : 'preparingOpen' },
+					onDone: { target: 'preparingSeal' },
 					onError: failure
 				}
 			},
@@ -456,10 +387,7 @@ export function createMigrationCommand(options: MigrationCommand) {
 				invoke: {
 					src: 'verifyArchive',
 					input: () => undefined,
-					onDone: ({ event }) => ({
-						target: options.command === 'pack' ? 'writing' : 'creatingOutput',
-						context: { total: event.output, index: 0 }
-					}),
+					onDone: { target: 'writing' },
 					onError: failure
 				}
 			},
@@ -471,36 +399,6 @@ export function createMigrationCommand(options: MigrationCommand) {
 					onError: {
 						target: 'cleanupFailure',
 						context: { report: { outcome: 'failed', code: 'outputNotWritten' } }
-					}
-				}
-			},
-			creatingOutput: {
-				invoke: {
-					src: 'createOutput',
-					input: () => undefined,
-					onDone: { target: 'extracting' },
-					onError: {
-						target: 'cleanupFailure',
-						context: { report: { outcome: 'failed', code: 'outputNotCreated' } }
-					}
-				}
-			},
-			extracting: {
-				invoke: {
-					src: 'extract',
-					input: ({ context }) => context.index,
-					onDone: ({ context }) =>
-						context.index + 1 < context.total
-							? { target: 'extracting', reenter: true, context: { index: context.index + 1 } }
-							: {
-									target: 'cleanupSuccess',
-									context: {
-										report: { outcome: 'extracted', code: 'ok', preservedFiles: context.total }
-									}
-								},
-					onError: {
-						target: 'cleanupFailure',
-						context: { report: { outcome: 'failed', code: 'extractionIncomplete' } }
 					}
 				}
 			},
@@ -536,7 +434,7 @@ export function createMigrationCommand(options: MigrationCommand) {
 export async function main(args: string[]) {
 	try {
 		const command = args[0]
-		if (command !== 'pack' && command !== 'extract') throw new Error('usage')
+		if (command !== 'pack') throw new Error('usage')
 		const { values, positionals } = parseArgs({
 			args: args.slice(1),
 			strict: true,
@@ -548,13 +446,7 @@ export async function main(args: string[]) {
 				'password-stdin': { type: 'boolean' }
 			}
 		})
-		if (
-			!values.input ||
-			!values.output ||
-			positionals.length ||
-			(command === 'pack' && !values.name) ||
-			(command === 'extract' && values.name)
-		)
+		if (!values.input || !values.output || positionals.length || !values.name)
 			throw new Error('usage')
 		const job = createMigrationCommand({
 			command,

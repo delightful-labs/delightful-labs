@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { open, realpath, stat, mkdir, link, unlink } from 'node:fs/promises'
+import { open, realpath, stat, link, unlink } from 'node:fs/promises'
 import { dirname, resolve, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -79,15 +79,6 @@ export async function writePrivateFile(path: string, bytes: Uint8Array) {
 	} finally {
 		await unlink(temporary)
 	}
-}
-export async function createExtractionRoot(path: string) {
-	await mkdir(path, { mode: 0o700 })
-}
-export async function writeExtracted(root: string, path: string, bytes: Uint8Array) {
-	const target = resolve(root, path)
-	if (!inside(root, target) || target === root) throw new Error('invalidMemberPath')
-	await mkdir(dirname(target), { recursive: true, mode: 0o700 })
-	await writePrivateFile(target, bytes)
 }
 export async function sha256(bytes: Uint8Array) {
 	return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))]

@@ -1,21 +1,27 @@
 # Local Toshl importer
 
-This standalone tool captures selected Toshl financial accounts, prepares receipt
-copies and converts them into a neutral Finance bundle. Python 3.10 or newer is
-required; Python uses only its standard library. Image preparation uses the
-already-installed `cwebp` and `dwebp` programs. The Finance-owned offline command
-uses the workspace's existing Node/pnpm dependencies to turn the bundle into a
-checked import file. Finance's existing Restore screen performs the actual import
-into a fresh workspace after confirmation. No Finance credentials leave the app.
+A one-time API importer for selected financial accounts. Python 3.10+ uses its standard
+library; image preparation uses installed `cwebp`/`dwebp`. The offline Finance packager uses
+the repository's existing Node/pnpm dependencies. No Finance credentials leave the app.
 
-Toshl code remains entirely in this directory. Finance's generic migration source,
-backup/restore and original-source extraction continue working if it is removed.
-No new application screen, alternate source mode or import-resume system is used.
+Finance receives accounts, referenced categories/tags, transactions and receipt files.
+Toshl API JSON, capture archives, preparation reports, deleted history and unused original
+media stay outside Finance. There are no source-preservation tables or extraction commands.
 
 ## Complete workflow
 
-1. Capture through the API command below, explicitly selecting accounts.
-2. Prepare receipt copies, leaving the capture unchanged:
+Run from the repository root. Every output must be new and outside Git.
+
+1. Capture through the API, then explicitly select the accounts to import:
+
+   ```sh
+   python3 -B tools/finance-migration/capture.py \
+     --from 1970-01-01 --to 2100-12-31 \
+     --env-file "$HOME/.config/delightful-finance/toshl.env" \
+     --output "$HOME/Downloads/finance-toshl-capture"
+   ```
+
+2. Prepare receipts without changing the capture:
 
    ```sh
    python3 -B tools/finance-migration/prepare.py \
@@ -23,10 +29,13 @@ No new application screen, alternate source mode or import-resume system is used
      --output "$HOME/Downloads/finance-toshl-prepared"
    ```
 
-3. Review original/prepared receipts and convert. In a terminal, the script asks
-   for each selected account's Finance type (Cash, Bank or Card), showing its name
-   and currency. There is no default; blank or invalid answers ask again. Cancelling
-   stops before creating the bundle.
+   JPEG uses WebP quality 85 with sharp YUV; PNG uses lossless exact WebP. Dimensions
+   and supported ICC/EXIF/XMP remain intact. PDFs and images that would grow stay unchanged.
+   Unsupported metadata/geometry or encoder errors stop preparation. Compare receipt text
+   before importing; full originals stay in your separate capture archive.
+
+3. Convert. In a terminal, the script asks Cash/Bank/Card for each selected account,
+   showing its name and currency. There is no default. Cancellation creates no bundle.
 
    ```sh
    python3 -B tools/finance-migration/convert.py \
@@ -35,15 +44,13 @@ No new application screen, alternate source mode or import-resume system is used
      --output "$HOME/Downloads/finance-toshl-bundle"
    ```
 
-   For unattended conversion, use `--account-kind cash` (or `bank` / `card`) for a
-   single account. For multiple accounts, use `--account-kinds-file` with a private mode-600 JSON object mapping
-   each captured account ID to its kind. It must contain exactly the selection.
-   These explicit options skip the prompt. Without terminal input or either option,
-   conversion leaves unresolved types in a review bundle that cannot be packaged
-   for import.
+   For unattended use, supply `--account-kind cash` (or `bank` / `card`) for one account,
+   or `--account-kinds-file` with a private mode-600 JSON object mapping exactly the selected
+   source account IDs. These options skip prompts. Without terminal input or a mapping,
+   the bundle is unresolved and cannot be packaged. Unsupported FX, transfers, splits,
+   recurrence, reminders, pending states and nonzero openings stop before delivery.
 
-4. From this repository with Node 24.22.2, pnpm 10.28.0 and the existing workspace
-   dependencies installed, create the delivery file:
+4. With Node 24.22.2, pnpm 10.28.0 and existing workspace dependencies installed:
 
    ```sh
    pnpm --dir apps/finance migration pack \
@@ -52,77 +59,42 @@ No new application screen, alternate source mode or import-resume system is used
      --name "My imported finances"
    ```
 
-   The command prints counts and a machine-readable outcome. It verifies every
-   member's size/digest, source pointers/identities, mappings, the native Finance
-   profile and backup capacity; it independently reopens the sealed file before
-   publishing it. Existing outputs are never overwritten. The default local file
-   is unencrypted and owner-only, like the capture. To encrypt it, add
-   `--password-stdin` and supply the exact password through standard input; do not
-   put a password in command arguments. A trailing newline is part of that password.
+   The local bundle contains source pointers/evidence for validation. The delivery file
+   contains only normal Finance ledger records and their receipt attachments, not that
+   bundle, its JSON responses or extra original media. Deleted entries stay excluded from
+   the live ledger. Existing transaction source/external-ID fields retain the import marker
+   and original entry ID; there is no importer database/provenance graph.
 
-5. Use Finance built from this change; older versions reject these archives.
-   Open **Workspaces → Restore Workspace**, select that file, supply
-   its password if encrypted, press **Restore Workspace**, review the workspace
+   The command verifies digests, pointers, mappings and capacity, independently reopens the
+   sealed file, then publishes it atomically with owner-only permissions. It never overwrites
+   existing output. Add `--password-stdin` for encryption and supply exact password bytes via
+   stdin. Never put passwords in arguments; a trailing newline is part of the password.
+   Without encryption the local file is plaintext and owner-only, like the capture.
+
+5. Use Finance built from this change. Open **Workspaces → Restore Workspace**, select
+   the delivery, enter its password if needed, press **Restore Workspace**, review the
    name and confirm **Create Workspace**. Wait for **Done**, then **Open Workspace**.
-   Check the selected accounts, balances, tags and receipts. The CLI does not
-   write to Finance; this explicit app confirmation is the write boundary.
-6. Export a new complete Finance backup. Recover original source files using the
-   Finance-owned command below. Keep the private capture until review is complete.
+   Check balances, categories, tags and receipts. The app confirmation owns actual writes.
 
-Every output path must be new and outside Git. A failed run has no completed
-delivery file; use a new output path. The qualified first release supports the
-observed USD/TZS precision-two, zero-opening-balance ledger subset. Unsupported
-FX, transfer, split, recurrence, reminder and pending-state mappings stop
-conversion. They are not silently flattened or dropped.
+6. Export a normal Finance backup to verify the imported data/receipts. Keep the untouched
+   Toshl capture separately if you want the original archive. Finance does not store it.
 
-## Original-source recovery
-
-This command belongs to Finance and works without the Toshl tool or token. After
-downloading a complete backup, make its local permissions private and run:
-
-```sh
-chmod 600 "$HOME/Downloads/finance-backup.dlfbackup"
-pnpm --dir apps/finance migration extract \
-  --input "$HOME/Downloads/finance-backup.dlfbackup" \
-  --output "$HOME/Downloads/finance-original-sources"
-```
-
-Add `--password-stdin` for an encrypted backup. Each `import-0001/` directory
-contains the unchanged neutral `bundle.json`, original `source/` responses/media
-and preparation `evidence/`. Every body is checked before extraction; files and
-directories are owner-only. This recovers preservation, not historical prepared
-copies of ordinary attachments that were subsequently edited/deleted. Original
-receipt bytes remain available in `source/media/` independently of those edits.
-
-The migration has one source: Toshl's API. The intended workflow fetches metadata
-and full receipt files through API references, saves them locally, then converts
-and imports them into Finance. Local capture files are an intermediate artifact,
-not an alternative import mode. CSV/ZIP export ingestion is out of scope.
+The standalone tool is removable after migration. Imported rows and receipts remain ordinary
+Finance data. PDF receipts retain their exact bytes and native open/download; image editors
+stay image-only. Prepared receipts are not re-encoded during import. A failed run uses a new
+output; no new import-resume or cross-run deduplication protocol is added.
 
 ## Verification
-
-All 49 offline behavior tests pass locally, including the native WebP encoder
-check. They use synthetic HTTP responses and private
-temporary files, with every HTTPS connection mocked. They cover exact decimal
-bytes and unknown fields, pagination/filter preservation, authentication and
-throttling failures, credential isolation, JPEG/PNG/PDF bytes, attachment links
-and order, budget history, deleted/unavailable media, truncation, size limits,
-account selection, scoped requests and exclusion of unrelated receipt downloads.
-Certificate failures also verify actionable setup guidance and incomplete capture
-handling, without retrying or disabling verification.
-CDN-origin checks verify that API-provided HTTPS hosts and query strings work
-without receiving the API token, while unsafe URL forms fail before connecting.
-Private env-file checks also cover permissions, validation, literal parsing and
-CLI use without the hidden token prompt. No real token, receipt, network
-connection or Finance write is used by the tests.
-Conversion checks cover exact minor units without Decimal-context rounding,
-selected catalog mapping, unchanged source bytes, smaller derivatives, PDFs,
-attachment order, reconciliation failures, unsafe paths and preparation digests.
-Finance also validates actual Python fixture output in its receiver contract tests.
 
 ```sh
 python3 -B -m unittest discover -s tools/finance-migration -p 'test_*.py' -v
 ```
+
+All 49 Python checks pass locally, including native WebP encoding/decoding. Finance's tests
+consume actual Python-produced directories, require receipt-only delivery, and verify imports,
+PDF bytes, source identity and ordinary backup after cold offline browser restarts. Standalone
+encrypted packaging is checked with network APIs disabled. No real token or financial data
+is used by tests. Source-preservation schema/extraction tests were removed with that feature.
 
 ## Capture
 
@@ -247,68 +219,3 @@ the executable and trust paths rather than running another version's installer
 script. A managed network may also require an organization-provided trusted CA.
 Do not bypass certificate verification. After repairing trust, rerun the capture
 with a new output directory; no Toshl or Finance data needs to be reset.
-
-## Offline review bundle
-
-After capture and image preparation, run the converter without a token:
-
-```sh
-python3 -B tools/finance-migration/convert.py \
-  --capture "$HOME/Downloads/finance-toshl-capture" \
-  --prepared "$HOME/Downloads/finance-toshl-prepared" \
-  --output "$HOME/Downloads/finance-toshl-bundle"
-```
-
-`prepare.py` supplies the version-one preparation manifest and files bound by
-digest to the capture. JPEG copies use WebP quality 85 with sharp YUV at original
-dimensions. PNG copies use lossless exact WebP, preserving alpha and invisible
-RGB values. ICC/EXIF/XMP bytes and dimensions are compared, and derivatives are
-decoded before acceptance. PDFs remain unchanged; images that would grow reuse
-the original. Unsupported geometry/metadata or a failed encoder stops the run.
-The tool does not certify receipt readability. Review the copies before import;
-the full originals remain immutable and preserved regardless of optimization.
-See the [encoder options](https://developers.google.com/speed/webp/docs/cwebp)
-and [container specification](https://developers.google.com/speed/webp/docs/riff_container).
-
-The output must be new, outside Git and separate from both inputs. It contains
-`bundle.json`, unchanged response/media files under `source/`, smaller prepared
-images under `receipts/`, and preparation evidence. Unchanged PDFs and images reuse
-their source member. All files are owner-only. The manifest is written last,
-after each copied file's digest verifies. A failed directory is not resumed.
-
-For a single selected account, `--account-kind cash`, `bank` or `card` records an
-explicit mapping. Without explicit mapping options, interactive conversion asks
-for each selected account's type; non-interactive review leaves it unresolved. Do not
-guess a type from Toshl's `custom` label. Conversion checks live count and exact
-opening-plus-ledger balance against the account checkpoint; unsupported financial
-features or missing relationships stop conversion. Exact amounts cross the
-boundary as integer text, without rounding or floating-point arithmetic.
-
-Toshl's tag category is a default; Finance's category-scoped tags constrain
-assignment. When actual use differs, conversion creates a category-specific tag
-with the original name and source ID/pointer. It retains the original default
-category and source object privately and reports `tagCategoryNormalizations`.
-No transaction changes its category or loses a tag association. Separate source
-IDs are never merged by label.
-
-The [bundle contract](../../apps/finance/specs/018-toshl-import/bundle.md) describes
-the neutral boundary and Finance-owned packaging. This directory is a review
-artifact; the pack command creates the complete delivery file. Only the app's
-Restore confirmation authorizes destination writes. Imported transactions retain
-the generic `migration` source when edited; they are never labelled manual or
-SimpleFIN.
-
-## Further source inspection
-
-Inspect the local capture for transaction/attachment IDs, actual date coverage,
-currency precision, account balances, transfers, splits and repeat templates.
-Verify downloaded media counts, bytes, digests and transaction relationships.
-The initial selected-account capture qualifies live media host behavior and
-authorization for its referenced files. The previously inspected ZIP remains a
-separate user-held backup and research reference; the tool will not parse it or
-match receipts by exported filename.
-
-Keep captures outside Git. They contain personal financial data and profile
-metadata. Native private preservation requires the importing identity and current
-membership; workspace admins and account grants do not disclose it. A different
-owner cannot export a misleading backup that omits inaccessible source data.

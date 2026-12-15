@@ -11,7 +11,6 @@ import { integrationsSchema } from './schema/integrations.js'
 import { bankSyncLogSchema } from './schema/bank-sync-log.js'
 import { tagsSchema } from './schema/tags.js'
 import { transactionsSchema } from './schema/transactions.js'
-import { migrationsSchema } from './schema/migrations.js'
 
 const baseDefinition = {
 	...authTables,
@@ -24,8 +23,7 @@ const baseDefinition = {
 	...integrationsSchema,
 	...bankSyncLogSchema,
 	...attachmentsSchema,
-	...batchesSchema,
-	...migrationsSchema
+	...batchesSchema
 }
 
 const restoreDefinition = {
@@ -47,8 +45,7 @@ const restoreDefinition = {
 			graphSha256: s.string(),
 			workspaceName: s.string(),
 			workspaceKind: s.enum('personal', 'business'),
-			workspaceCurrency: s.string(),
-			sourcePrivate: s.boolean().optional()
+			workspaceCurrency: s.string()
 		},
 		{ workspace: s.rel('organizations', 'workspaceId'), sourceFile: s.rel('files', 'sourceFileId') }
 	)

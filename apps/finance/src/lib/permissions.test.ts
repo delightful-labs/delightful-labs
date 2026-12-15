@@ -1109,6 +1109,26 @@ describe('immutable transaction provenance', () => {
 			)
 		).resolves.toBeUndefined()
 	})
+	it('rejects ordinary migration insertion and relabeling', async () => {
+		await expect(
+			db.expectDenied((writer) =>
+				writer.insert(app.transactions, {
+					...transaction('expense'),
+					source: 'migration',
+					externalId: 'toshl:forged'
+				})
+			)
+		).resolves.toBeUndefined()
+		const row = await db.insert(app.transactions, transaction('expense')).wait({ tier: 'global' })
+		await expect(
+			db.expectDenied((writer) =>
+				writer.update(app.transactions, row.id, {
+					source: 'migration',
+					externalId: 'toshl:forged'
+				})
+			)
+		).resolves.toBeUndefined()
+	})
 })
 
 describe('internal transfer read safety during unlink recovery', () => {

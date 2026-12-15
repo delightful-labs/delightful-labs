@@ -102,7 +102,6 @@ describe('vendor-neutral migration bundle boundary', () => {
 		if (!first) throw new Error('Missing fixture member')
 		for (const value of [
 			{ ...bundle, source: { ...bundle.source, captureManifest: 'source/../private.json' } },
-			{ ...bundle, preservationAccess: 'workspace-members' },
 			{
 				...bundle,
 				attachments: bundle.attachments.map((attachment) => ({

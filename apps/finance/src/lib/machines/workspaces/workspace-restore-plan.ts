@@ -23,29 +23,9 @@ import { attachmentPositionFields } from '../../domain/transaction-attachments.j
 import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
-export type MigrationRestoreGraph = {
-	imports: RowOf<typeof app.migrationImports>[]
-	files: Omit<RowOf<typeof app.migrationFiles>, 'data'>[]
-	accountOrigins: RowOf<typeof app.migrationAccountOrigins>[]
-	categoryOrigins: RowOf<typeof app.migrationCategoryOrigins>[]
-	tagOrigins: RowOf<typeof app.migrationTagOrigins>[]
-	transactionOrigins: RowOf<typeof app.migrationTransactionOrigins>[]
-	fileOrigins: RowOf<typeof app.migrationFileOrigins>[]
-}
-export const migrationGraphRows = (graph: MigrationRestoreGraph) => [
-	graph.imports,
-	graph.files,
-	graph.accountOrigins,
-	graph.categoryOrigins,
-	graph.tagOrigins,
-	graph.transactionOrigins,
-	graph.fileOrigins
-]
-
 /** Typed restore plan; no destination client, writes or access grants are acquired here. */
 export type FinanceRestoreGraph = {
 	workspace: Organization
-	preservation?: MigrationRestoreGraph
 	accounts: (Omit<Account, 'archivedAt'> & { archivedAt: string | null })[]
 	categories: (Omit<Category, 'archivedAt'> & { archivedAt: string | null })[]
 	tags: (Omit<Tag, 'archivedAt'> & { archivedAt: string | null })[]
@@ -106,8 +86,7 @@ export const financeGraphRows = (graph: FinanceRestoreGraph) => [
 	graph.transactionTags,
 	graph.transfers,
 	graph.files,
-	graph.links,
-	...(graph.preservation ? migrationGraphRows(graph.preservation) : [])
+	graph.links
 ]
 type DecodedFinanceBackup = ReturnType<typeof decodeFinanceBackup>
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
@@ -206,30 +185,6 @@ function savedIntentMatches(
 function indexIdentities(source: Source, decoded: DecodedFinanceBackup): IdentityIndex {
 	const payload = source.payload
 	const attachments = restoredAttachments(payload, decoded)
-	const originTargets = [
-		...decoded.migrationAccountOrigins.map((origin) => ({
-			type: 'accounts',
-			id: origin.accountId
-		})),
-		...decoded.migrationCategoryOrigins.map((origin) => ({
-			type: 'categories',
-			id: origin.categoryId
-		})),
-		...decoded.migrationTagOrigins.map((origin) => ({ type: 'tags', id: origin.tagId })),
-		...decoded.migrationTransactionOrigins.map((origin) => ({
-			type: 'transactions',
-			id: origin.transactionId
-		})),
-		...decoded.migrationFileOrigins.map((origin) => ({ type: 'files', id: origin.fileId }))
-	]
-	// Deleted ledger records still need stable target IDs for their preserved origins.
-	const missingOriginTargets = originTargets.filter(
-		(target) =>
-			!payload.records.some((record) => record.type === target.type && record.id === target.id)
-	)
-	const missingTargetNames = missingOriginTargets.map((target) =>
-		restoreIdentityKey('record', target.type, target.id)
-	)
 	return {
 		sources: [
 			...payload.records.map((row): IdentitySource => ({
@@ -248,7 +203,7 @@ function indexIdentities(source: Source, decoded: DecodedFinanceBackup): Identit
 				restoreIdentityKey(b.kind, b.type, b.sourceId)
 			)
 		),
-		physicalNames: ['owner-membership', 'source-payload', ...new Set(missingTargetNames)]
+		physicalNames: ['owner-membership', 'source-payload']
 	}
 }
 function savedMappingsMatch(
@@ -294,7 +249,7 @@ function newMappings(
 const sortById = <Row extends { id: string }>(rows: Row[]) =>
 	rows.sort((leftRow, rightRow) => compare(leftRow.id, rightRow.id))
 function restoredAttachments(payload: ArchivePayload, decoded: DecodedFinanceBackup) {
-	const ids = new Set([...decoded.files, ...decoded.migrationFiles].map((file) => file.id))
+	const ids = new Set(decoded.files.map((file) => file.id))
 	return payload.attachments.filter((file) => ids.has(file.id))
 }
 function projectRestoreGraph(
@@ -479,76 +434,7 @@ function projectRestoreGraph(
 	}
 	if (new Set(destinationIds.values()).size !== destinationIds.size)
 		throw new Error('Derived restore identity collision')
-	if (sourceRows.migrationImports.length) {
-		const restoreOriginMetadata = (
-			origin: Pick<
-				DecodedFinanceBackup['migrationAccountOrigins'][number],
-				'id' | 'importId' | 'sourceFileId' | 'sourceRecordId' | 'sourcePointer' | 'bundleKey'
-			>,
-			type: string
-		) => ({
-			id: destinationRecordId(type, origin.id),
-			organizationId: workspaceId,
-			importId: destinationRecordId('migrationImports', origin.importId),
-			sourceFileId: destinationRecordId('migrationFiles', origin.sourceFileId),
-			bundleKey: origin.bundleKey,
-			sourceRecordId: origin.sourceRecordId,
-			sourcePointer: origin.sourcePointer
-		})
-		graph.preservation = {
-			imports: sortById(
-				sourceRows.migrationImports.map((migrationImport) => ({
-					id: destinationRecordId('migrationImports', migrationImport.id),
-					organizationId: workspaceId,
-					ownerId: binding.identityId,
-					manifestFileId: destinationRecordId('migrationFiles', migrationImport.manifestFileId),
-					status: migrationImport.status
-				}))
-			),
-			files: sortById(
-				sourceRows.migrationFiles.map((file) => ({
-					id: destinationRecordId('migrationFiles', file.id),
-					organizationId: workspaceId,
-					importId: destinationRecordId('migrationImports', file.importId),
-					path: file.path,
-					role: file.role,
-					mimeType: file.mimeType,
-					sizeBytes: file.sizeBytes,
-					sha256: file.sha256
-				}))
-			),
-			accountOrigins: sortById(
-				sourceRows.migrationAccountOrigins.map((origin) => ({
-					...restoreOriginMetadata(origin, 'migrationAccountOrigins'),
-					accountId: destinationRecordId('accounts', origin.accountId)
-				}))
-			),
-			categoryOrigins: sortById(
-				sourceRows.migrationCategoryOrigins.map((origin) => ({
-					...restoreOriginMetadata(origin, 'migrationCategoryOrigins'),
-					categoryId: destinationRecordId('categories', origin.categoryId)
-				}))
-			),
-			tagOrigins: sortById(
-				sourceRows.migrationTagOrigins.map((origin) => ({
-					...restoreOriginMetadata(origin, 'migrationTagOrigins'),
-					tagId: destinationRecordId('tags', origin.tagId)
-				}))
-			),
-			transactionOrigins: sortById(
-				sourceRows.migrationTransactionOrigins.map((origin) => ({
-					...restoreOriginMetadata(origin, 'migrationTransactionOrigins'),
-					transactionId: destinationRecordId('transactions', origin.transactionId)
-				}))
-			),
-			fileOrigins: sortById(
-				sourceRows.migrationFileOrigins.map((origin) => ({
-					...restoreOriginMetadata(origin, 'migrationFileOrigins'),
-					fileId: destinationRecordId('files', origin.fileId)
-				}))
-			)
-		}
-	}
+
 	return graph
 }
 function identitiesAreUnique(

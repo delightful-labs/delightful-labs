@@ -11,7 +11,7 @@ import {
 import { appWorkspaceSchema } from '../validation/identity.js'
 import { financeBackupLimits } from '../backup/limits.js'
 import {
-	migrationArchiveRecord,
+	financeArchiveRecord,
 	financeBackupProfile,
 	financeBackupRecordTypes,
 	encodeAttachmentBytes
@@ -19,7 +19,6 @@ import {
 
 export type MigrationMember = { bytes: Uint8Array; sha256: string }
 export type MigrationMembers = ReadonlyMap<string, MigrationMember>
-type Source = MigrationBundle['accounts'][number]['source']
 
 /** Reserve retained input plus conservative native audit/metadata growth before delivery. */
 export function migrationArchiveFitsRestore(payload: ArchivePayload, sourceBytes: number) {
@@ -106,8 +105,7 @@ export function createMigrationArchive(input: {
 		defaultCurrency: bundle.accounts[0]?.currency
 	})
 	const workspaceId = input.newId(),
-		ownerId = input.newId(),
-		importId = input.newId()
+		ownerId = input.newId()
 	const records: ArchiveRecord[] = [],
 		attachments: ArchiveAttachment[] = []
 	const identities = new Map<string, string>()
@@ -130,10 +128,8 @@ export function createMigrationArchive(input: {
 		sourceUpdatedIssuer: null,
 		sourceUpdatedSubject: null
 	}
-	const row = (
-		type: Parameters<typeof migrationArchiveRecord>[0],
-		values: Record<string, unknown>
-	) => records.push(migrationArchiveRecord(type, { ...audit, ...values }))
+	const row = (type: Parameters<typeof financeArchiveRecord>[0], values: Record<string, unknown>) =>
+		records.push(financeArchiveRecord(type, { ...audit, ...values }))
 	const member = (path: string) => {
 		const value = input.members.get(path)
 		if (!value) throw new Error('missingMember')
@@ -150,53 +146,7 @@ export function createMigrationArchive(input: {
 			data: encodeAttachmentBytes(value.bytes)
 		})
 	}
-	const origin = (
-		type:
-			| 'migrationAccountOrigins'
-			| 'migrationCategoryOrigins'
-			| 'migrationTagOrigins'
-			| 'migrationTransactionOrigins'
-			| 'migrationFileOrigins',
-		target: Record<string, string>,
-		key: string,
-		source: Source
-	) =>
-		row(type, {
-			id: input.newId(),
-			organizationId: workspaceId,
-			importId,
-			bundleKey: key,
-			sourceRecordId: source.id,
-			sourceFileId: identity('migrationFiles', source.file),
-			sourcePointer: source.pointer,
-			...target
-		})
 	row('organizations', { id: workspaceId, ...root, ownerId })
-	row('migrationImports', {
-		id: importId,
-		organizationId: workspaceId,
-		ownerId,
-		manifestFileId: identity('migrationFiles', 'bundle.json'),
-		status: 'active'
-	})
-	for (const entry of [
-		{ path: 'bundle.json', role: 'manifest', mediaType: 'application/json' },
-		...bundle.files.filter((value) => value.role !== 'prepared')
-	]) {
-		const id = identity('migrationFiles', entry.path),
-			value = member(entry.path)
-		row('migrationFiles', {
-			id,
-			organizationId: workspaceId,
-			importId,
-			path: entry.path,
-			role: entry.role,
-			mimeType: entry.mediaType,
-			sizeBytes: value.bytes.length,
-			sha256: value.sha256
-		})
-		file(id, entry.path, entry.path, entry.mediaType)
-	}
 	for (const value of bundle.accounts) {
 		const id = identity('accounts', value.id)
 		row('accounts', {
@@ -207,7 +157,6 @@ export function createMigrationArchive(input: {
 			currency: value.currency,
 			archivedAt: value.archived ? new Date(input.capturedAt) : null
 		})
-		origin('migrationAccountOrigins', { accountId: id }, value.id, value.source)
 	}
 	for (const value of bundle.categories) {
 		const id = identity('categories', value.id)
@@ -219,7 +168,6 @@ export function createMigrationArchive(input: {
 			isSystem: value.isSystem,
 			archivedAt: null
 		})
-		origin('migrationCategoryOrigins', { categoryId: id }, value.id, value.source)
 	}
 	for (const value of bundle.tags) {
 		const id = identity('tags', value.id)
@@ -231,7 +179,6 @@ export function createMigrationArchive(input: {
 			categoryId: value.categoryId === null ? null : identity('categories', value.categoryId),
 			archivedAt: null
 		})
-		origin('migrationTagOrigins', { tagId: id }, value.id, value.source)
 	}
 	const receiptIndex = new Map(bundle.attachments.map((value) => [value.id, value])),
 		fileIndex = new Map(bundle.files.map((value) => [value.path, value]))
@@ -253,10 +200,9 @@ export function createMigrationArchive(input: {
 			checkDetailsId: null,
 			internalTransferId: null,
 			source: 'migration',
-			externalId: null,
+			externalId: bundle.source.system + ':' + value.source.id,
 			batchId: null
 		})
-		origin('migrationTransactionOrigins', { transactionId: id }, value.id, value.source)
 		for (const tagId of value.tagIds)
 			row('transactionTags', {
 				id: input.newId(),
@@ -293,7 +239,6 @@ export function createMigrationArchive(input: {
 			})
 			file(fileId, receipt.file, fileName, metadata.mediaType)
 			row('transactionAttachments', { id: input.newId(), transactionId: id, fileId, position })
-			origin('migrationFileOrigins', { fileId }, receipt.id, receipt.source)
 		}
 	}
 	const payload: ArchivePayload = {

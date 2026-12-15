@@ -1,5 +1,5 @@
 import { chromium, expect, test } from '@playwright/test'
-import { readFile, chmod, rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createActor, toPromise } from 'xstate'
 import { migrationBundleFixture } from '../helpers/migration-bundle.js'
@@ -14,7 +14,7 @@ import { financeBackupLimits } from '../../src/lib/backup/limits.js'
 import { decodeFinanceBackup, financeBackupProfile } from '../../src/lib/backup/workspace.js'
 
 test(
-	'imports a neutral API bundle, edits it offline after cold restarts, and recovers every original from a subsequent backup',
+	'imports ledger data and receipts, retains cold offline edits, and backs up without Toshl source archives',
 	{ tag: ['@workspaces', '@backup', '@transactions', '@transaction-edit', '@attachments'] },
 	async ({ baseURL }, info) => {
 		test.setTimeout(180_000)
@@ -50,6 +50,7 @@ test(
 			expect(actual.rows.transactions).toHaveLength(1)
 			expect(transaction).toMatchObject({
 				source: 'migration',
+				externalId: 'toshl:entry',
 				amountMinor: 1234,
 				bookedOn: '2026-01-02'
 			})
@@ -121,6 +122,7 @@ test(
 				.poll(() => persisted(page, transaction.id))
 				.toMatchObject({
 					source: 'migration',
+					externalId: 'toshl:entry',
 					description: 'Edited offline receipt',
 					amountMinor: 1234
 				})
@@ -150,37 +152,22 @@ test(
 				const payload = checked.archive.readPayload(),
 					rows = decodeFinanceBackup(payload)
 				expect(financeBackupProfile.validate(payload)).toBe(true)
-				expect(rows.migrationAccountOrigins).toHaveLength(1)
-				expect(rows.migrationCategoryOrigins).toHaveLength(2)
-				expect(rows.migrationTagOrigins).toHaveLength(1)
-				expect(rows.migrationTransactionOrigins).toHaveLength(1)
-				expect(rows.migrationFileOrigins).toHaveLength(2)
+				expect(payload.records.some((record) => record.type.startsWith('migration'))).toBe(false)
+				for (const attachment of payload.attachments.filter(
+					(file) => file.mediaType === 'application/json'
+				)) {
+					const retained = JSON.parse(Buffer.from(attachment.data, 'base64').toString('utf8'))
+					expect(retained.profile?.id).toBe('delightful.finance.workspace')
+				}
 				expect(rows.transactions[0]).toMatchObject({
 					source: 'migration',
+					externalId: 'toshl:entry',
 					description: 'Edited offline receipt'
 				})
 			} finally {
 				checked.archive.release()
 				request.release()
 			}
-			await chmod(path, 0o600)
-			const recovered = resolve(fixture.root, 'after-restore'),
-				extract = createMigrationCommand({
-					command: 'extract',
-					input: path,
-					output: recovered,
-					passwordStdin: false
-				})
-			expect(await toPromise(createActor(extract.machine, { input: {} }).start())).toMatchObject({
-				outcome: 'extracted'
-			})
-			for (const file of bundle.files.filter((value) => value.role !== 'prepared'))
-				expect(await readFile(resolve(recovered, 'import-0001', file.path))).toEqual(
-					await readFile(resolve(fixture.bundle, file.path))
-				)
-			expect(await readFile(resolve(recovered, 'import-0001/bundle.json'))).toEqual(
-				await readFile(resolve(fixture.bundle, 'bundle.json'))
-			)
 		} finally {
 			await context.close()
 			await rm(fixture.root, { recursive: true, force: true })

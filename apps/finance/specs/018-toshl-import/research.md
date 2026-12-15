@@ -1,5 +1,10 @@
 # Toshl migration research
 
+Current scope clarification (2026-12-15): source archives stay outside Finance. The
+user explicitly rejected storing Toshl backups/captures in Finance. Preservation-layer
+proposals below are historical research, superseded by the [current spec](spec.md) and
+[receipt-only delivery contract](bundle.md).
+
 Research dates: 2026-12-13–14. Status: research and proposed requirements, not an
 approved implementation spec. Initial research used no real exports. Subsequently,
 the user supplied an attachment ZIP, inspected locally as recorded in
@@ -53,13 +58,13 @@ This comparison explains the API choice. The other routes are not supported
 import modes. The supplied ZIP remains independent research evidence and a
 user-held backup; it is not required by the importer.
 
-| Route | Documented coverage | Assessment |
-| --- | --- | --- |
-| All data export | Policy describes CSV, image attachments and metadata; supplied ZIP contains media only | Not selected: supplied file has no structured transactions or explicit receipt links |
-| Ordinary CSV/XLS export with attachments | Transaction file and media folders in ZIP; transfers and balance reconciliations included by default | Not selected: requires another parser and relationship qualification |
-| PDF report | Readable statements and embedded receipts | Useful visual reference, unsuitable as canonical structured input |
-| OFX | Transaction export, without categories/tags | Inadequate as the migration source |
-| API JSON and attachment downloads | Rich structured records, IDs, links and metadata | Selected sole source; live behavior still needs qualification |
+| Route                                    | Documented coverage                                                                                  | Assessment                                                                           |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| All data export                          | Policy describes CSV, image attachments and metadata; supplied ZIP contains media only               | Not selected: supplied file has no structured transactions or explicit receipt links |
+| Ordinary CSV/XLS export with attachments | Transaction file and media folders in ZIP; transfers and balance reconciliations included by default | Not selected: requires another parser and relationship qualification                 |
+| PDF report                               | Readable statements and embedded receipts                                                            | Useful visual reference, unsuitable as canonical structured input                    |
+| OFX                                      | Transaction export, without categories/tags                                                          | Inadequate as the migration source                                                   |
+| API JSON and attachment downloads        | Rich structured records, IDs, links and metadata                                                     | Selected sole source; live behavior still needs qualification                        |
 
 Sources: Toshl's [data portability policy](https://toshl.com/privacy/) explicitly
 distinguishes All data export from richer API access and cautions that export
@@ -140,10 +145,10 @@ Proposed media requirements:
 
 ## Backup bounds and image preparation
 
-Implementation update: the [bundle contract](bundle.md#complete-backup-version-three)
+Implementation update: the [current delivery contract](bundle.md)
 records the bounded larger Finance backup profile and its native desktop
 qualification. The original limits below explain the blocker discovered during
-research; shared defaults still retain those bounds.
+research; current shared limits have since been raised for all supported envelope versions.
 
 The current 16 MiB aggregate attachment ceiling comes from the shared Local First
 v1 backup contract, not a Toshl, Jazz or upload-service limit. It accompanies an
@@ -186,11 +191,9 @@ PDFs remain unchanged. A private gallery is available for user review. No new
 codec dependency has been installed or added to the tool; the reusable preparation
 implementation and its supported encoder boundary still need review.
 
-Optimization reduces ordinary attachment upload/storage costs. If unchanged
-originals also remain in Finance's preserved source material, a complete backup
-must include them too, so image optimization alone does not remove the backup-size
-prerequisite. Report original preservation and optimized receipt usability
-separately; retain the existing no-data-loss requirement.
+Optimization reduces ordinary attachment upload/storage costs. Original media stay
+in the external capture; Finance receives only the chosen receipt copy. Measure
+Finance backup size using its actual ledger records, receipts and encoding overhead.
 
 ## Source semantics and Finance fit
 
@@ -215,17 +218,17 @@ identity, name, address and coordinates beyond an entry's location reference.
 
 Local code references are relative to `apps/finance/`:
 
-| Source concern | Inspected Finance capability | Spec implication |
-| --- | --- | --- |
-| Amount, sign, date | `src/lib/schema/transactions.ts`: integer minor amount, explicit income/expense, currency, `bookedOn` | Convert exact decimals by supported currency exponent; retain date-only values without timezone shifts; block unrepresentable precision/range |
-| Per-entry foreign exchange | Transaction currency exists; no per-entry exchange-rate field found | Preserve original amount/rates and determine ledger/reporting policy; never substitute today's rate |
-| Transfers | Same file has linked expense/income and per-leg currencies/amounts | Pair by source IDs, preserve both legs, validate cross-currency cases, report missing counterparts |
-| Categories and tags | `src/lib/schema/categories.ts`, `tags.ts`, transaction tag join table | Map source IDs rather than names; preserve kind, links, unused/archived records and duplicates |
-| Accounts | `src/lib/schema/accounts.ts`: cash/bank/card, currency, archive timestamp | Toshl's richer types/hierarchy and opening balances need explicit treatment; do not invent historical archive dates |
-| Attachments | `src/lib/schema/attachments.ts`: file metadata, byte parts and transaction links | Existing storage is a candidate; verify permissions, limits and byte preservation rather than assuming UI upload support equals import support |
-| Provenance | Source enum and backup validator accept only manual/SimpleFIN | Need a generic imported origin or approved additive schema; do not disguise Toshl as SimpleFIN/manual |
-| Budgets, repeat automation, split lineage, location, reminders, pending/paid state | No equivalent fields found in inspected core transaction schema | Preserve source structures; identify which require native support before calling the migration usable |
-| Source timestamps | Jazz audit and `bookedOn` are distinct | Keep Toshl timestamps as source provenance; never forge Jazz audit identity/time |
+| Source concern                                                                     | Inspected Finance capability                                                                          | Spec implication                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Amount, sign, date                                                                 | `src/lib/schema/transactions.ts`: integer minor amount, explicit income/expense, currency, `bookedOn` | Convert exact decimals by supported currency exponent; retain date-only values without timezone shifts; block unrepresentable precision/range  |
+| Per-entry foreign exchange                                                         | Transaction currency exists; no per-entry exchange-rate field found                                   | Preserve original amount/rates and determine ledger/reporting policy; never substitute today's rate                                            |
+| Transfers                                                                          | Same file has linked expense/income and per-leg currencies/amounts                                    | Pair by source IDs, preserve both legs, validate cross-currency cases, report missing counterparts                                             |
+| Categories and tags                                                                | `src/lib/schema/categories.ts`, `tags.ts`, transaction tag join table                                 | Map source IDs rather than names; preserve kind, links, unused/archived records and duplicates                                                 |
+| Accounts                                                                           | `src/lib/schema/accounts.ts`: cash/bank/card, currency, archive timestamp                             | Toshl's richer types/hierarchy and opening balances need explicit treatment; do not invent historical archive dates                            |
+| Attachments                                                                        | `src/lib/schema/attachments.ts`: file metadata, byte parts and transaction links                      | Existing storage is a candidate; verify permissions, limits and byte preservation rather than assuming UI upload support equals import support |
+| Provenance                                                                         | Source enum and backup validator accept only manual/SimpleFIN                                         | Need a generic imported origin or approved additive schema; do not disguise Toshl as SimpleFIN/manual                                          |
+| Budgets, repeat automation, split lineage, location, reminders, pending/paid state | No equivalent fields found in inspected core transaction schema                                       | Preserve source structures; identify which require native support before calling the migration usable                                          |
+| Source timestamps                                                                  | Jazz audit and `bookedOn` are distinct                                                                | Keep Toshl timestamps as source provenance; never forge Jazz audit identity/time                                                               |
 
 `src/lib/backup/workspace.ts` validates Finance's released archive profile and
 contains a v2 source-document facility. It is **not** an arbitrary foreign-data
@@ -239,9 +242,10 @@ ZIP as a Finance backup, or assume existing restore supports this proposal.
 ```text
 Toshl read-only API: structured resources + full receipt downloads
   -> standalone capture / inspect / map tool
-  -> versioned migration bundle + preservation archive + report
-  -> Finance generic preview / authorized import
-  -> ordinary Finance records + durable provenance / source access
+  -> local review bundle + external capture + report
+  -> offline Finance packager
+  -> ordinary ledger records + receipts in the existing backup profile
+  -> existing Restore Workspace flow into a new workspace
 ```
 
 The external tool owns all Toshl knowledge. Its pure mapping layer can run again
@@ -249,11 +253,11 @@ offline against a sealed capture. It must not depend on Finance private modules,
 Jazz sessions or application actors. Shared contracts should use supported exports
 and plain serializable data, with exact decimals/large integers encoded as text.
 
-Finance owns a narrow, versioned migration-bundle validator and persistence adapter.
-Specify accounts, categories, tags, transaction legs, transfer links, attachments,
-external identities and preservation references. Keep queryable origin/identity
-in dedicated relations under Finance's schema policy; raw vendor JSON belongs in
-source documents, not sparse columns or arbitrary blobs on transaction rows.
+Finance owns a narrow local bundle validator and offline packager. It projects
+accounts, categories, tags, supported transactions and receipts through the existing
+backup profile. Original transaction IDs use the existing external-ID field and a
+generic migration source. Raw vendor JSON, original media archives and preparation
+evidence stay external; no provenance tables or foreign source documents are added.
 
 Use API IDs to map relationships and trace records. Missing identities are
 unresolved, not a reason to guess from filenames, dates or amounts. Each run
@@ -263,10 +267,9 @@ Prefer a new destination workspace for the first migration. Importing into a
 populated workspace requires a separate conflict policy, especially for existing
 SimpleFIN transactions. Never fuzzy-merge or delete user records automatically.
 
-Removing the standalone tool must leave all imported records, receipt bytes,
-external identities and preserved source material readable and included in future
-Finance backups. The spec must choose how Finance retains/exports that archive;
-an untracked file left only in Downloads is insufficient.
+Removing the standalone tool must leave imported records, receipt bytes and external
+transaction IDs readable and included in ordinary Finance backups. Archiving the
+external source capture is a separate user-owned task.
 
 ## Completeness requirements for the spec
 
@@ -362,7 +365,7 @@ also ingesting the historical export ZIP. Measure encoded payload as well as
 binary sizes. A new importer must not silently bypass these limits or create a
 workspace that cannot subsequently be backed up. A versioned, size-qualified
 backup change was a prerequisite. The resulting implementation and qualification
-are recorded in the [bundle contract](bundle.md#complete-backup-version-three).
+are recorded in the [current delivery contract](bundle.md).
 
 For distribution beyond a personal local tool, Toshl's
 [API terms](https://developer.toshl.com/terms/) describe OAuth authorization,

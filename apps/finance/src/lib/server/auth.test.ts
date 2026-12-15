@@ -220,58 +220,6 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 			ownerId,
 			name: 'Existing workspace'
 		})
-		const importId = crypto.randomUUID(),
-			manifestFileId = crypto.randomUUID()
-		const preserved = new TextEncoder().encode('[{"id":"original-account","unknown":"retained"}]')
-		const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', preserved))]
-			.map((byte) => byte.toString(16).padStart(2, '0'))
-			.join('')
-		await backend.db
-			.insert(
-				app.migrationImports,
-				{ organizationId, ownerId, manifestFileId, status: 'incomplete' },
-				{ id: importId }
-			)
-			.wait({ tier: 'global' })
-		const sourceFile = await backend.db
-			.insert(app.migrationFiles, {
-				organizationId,
-				importId,
-				path: 'source/accounts-0000.json',
-				role: 'source',
-				mimeType: 'application/json',
-				sizeBytes: preserved.length,
-				sha256,
-				data: preserved
-			})
-			.wait({ tier: 'global' })
-		await backend.db
-			.insert(app.migrationAccountOrigins, {
-				organizationId,
-				importId,
-				accountId,
-				bundleKey: 'account:original-account',
-				sourceRecordId: 'original-account',
-				sourceFileId: sourceFile.id,
-				sourcePointer: '/0'
-			})
-			.wait({ tier: 'global' })
-		await backend.close()
-		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
-		expect(await backend.db.one(app.migrationFiles.where({ id: sourceFile.id }))).toMatchObject({
-			data: preserved,
-			sha256,
-			sizeBytes: preserved.length
-		})
-		expect(await backend.db.all(app.migrationAccountOrigins)).toMatchObject([
-			{
-				accountId,
-				sourceFileId: sourceFile.id,
-				sourceRecordId: 'original-account',
-				sourcePointer: '/0'
-			}
-		])
-		expect(await backend.db.all(app.transactions)).toEqual(before)
 		const origin = 'https://finance.invalid',
 			secret = 'finance-test-secret-at-least-thirty-two-characters'
 		const auth = createAtprotoAuthServer(

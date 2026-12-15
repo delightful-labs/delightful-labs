@@ -1,4 +1,3 @@
-import { financeBackupLimits } from '../../backup/limits.js'
 import { takeBackupProtection, type BackupSubmission } from '../../backup/submission.js'
 import { z } from 'zod'
 import {
@@ -18,9 +17,6 @@ import {
 	readFinanceMetadata,
 	readFinanceRelations,
 	readFinanceSources,
-	readFinanceMigrationImports,
-	readFinanceMigrationRelations,
-	financeMigrationsReadable,
 	readFinanceFiles,
 	prepareFinanceFiles,
 	hasFinanceFile,
@@ -65,8 +61,6 @@ const readerActors = {
 		await readFinanceSources(input)
 	}),
 	files: leaf(readFinanceFiles),
-	migrationBackup: leaf(readFinanceMigrationImports),
-	migrationRelations: leaf(readFinanceMigrationRelations),
 	validate: leaf(prepareFinanceFiles),
 	readFile: leaf(readFinanceFile),
 	hash: leaf(hashFinanceFile),
@@ -103,10 +97,6 @@ export const financeBackupReader = setup({
 			metadata: types<import('xstate').ActorRefFrom<(typeof readerActors)['metadata']>>(),
 			relations: types<import('xstate').ActorRefFrom<(typeof readerActors)['relations']>>(),
 			files: types<import('xstate').ActorRefFrom<(typeof readerActors)['files']>>(),
-			migrationBackup:
-				types<import('xstate').ActorRefFrom<(typeof readerActors)['migrationBackup']>>(),
-			migrationRelations:
-				types<import('xstate').ActorRefFrom<(typeof readerActors)['migrationRelations']>>(),
 			validate: types<import('xstate').ActorRefFrom<(typeof readerActors)['validate']>>(),
 			readFile: types<import('xstate').ActorRefFrom<(typeof readerActors)['readFile']>>(),
 			hash: types<import('xstate').ActorRefFrom<(typeof readerActors)['hash']>>(),
@@ -157,29 +147,10 @@ export const financeBackupReader = setup({
 			invoke: {
 				src: 'relations',
 				input: ({ context }) => context.read,
-				onDone: { target: 'checkingMigrationBackup' },
+				onDone: { target: 'files' },
 				onError: (args) => {
 					return { target: 'failed', context: patchFail(args) }
 				}
-			}
-		},
-		checkingMigrationBackup: {
-			invoke: {
-				src: 'migrationBackup',
-				input: ({ context }) => context.read,
-				onDone: ({ context }) =>
-					financeMigrationsReadable(context.read)
-						? { target: 'readingMigrationRelations' }
-						: { target: 'failed', context: { result: { outcome: 'failed', code: 'invalidData' } } },
-				onError: (args) => ({ target: 'failed', context: patchFail(args) })
-			}
-		},
-		readingMigrationRelations: {
-			invoke: {
-				src: 'migrationRelations',
-				input: ({ context }) => context.read,
-				onDone: { target: 'files' },
-				onError: (args) => ({ target: 'failed', context: patchFail(args) })
 			}
 		},
 		files: {
@@ -314,7 +285,7 @@ export function createWorkspaceBackupMachine(options: Options) {
 				return prepareJazzArchiveExport({
 					db: options.db,
 					handoff: options.handoff,
-					limits: { ...financeBackupLimits, ...options.limits },
+					...(options.limits ? { limits: options.limits } : {}),
 					profile: financeBackupProfile,
 					protection,
 					binding: {

@@ -115,7 +115,6 @@ def test_converter_preserves_indexed_bytes_and_only_maps_selected_supporting_cat
         assert bundle["tags"][0]["name"] == "Café"
         assert {row["name"] for row in bundle["categories"]} == {"Food", "Unsorted"}
         assert bundle["attachments"][0]["file"] == bundle["attachments"][0]["originalFile"]
-        assert bundle["preservationAccess"] == "importer-only"
         assert any(row == {"resource": "entries", "field": "unknown", "disposition": "preserved"} for row in bundle["coverage"])
         assert json.loads((output / "bundle.json").read_bytes()) == bundle
         for row in bundle["files"]:

@@ -129,50 +129,6 @@ const canUpdateTransactionFile = (file: s.Row<typeof schema, 'files'>) =>
 const transactionMatches = (transactionId: s.Uuid, organizationId: s.Uuid) =>
 	exists.transactions({ id: transactionId, organizationId })
 
-const ownsMigration = (importId: s.Uuid, organizationId: s.Uuid) =>
-	allOf(
-		anyOf(isOrganizationMember(organizationId), ownsIncompleteRestore(organizationId)),
-		exists.migrationImports({ id: importId, organizationId, ownerId: session.user })
-	)
-
-const canAppendMigration = (importId: s.Uuid, organizationId: s.Uuid) =>
-	allOf(
-		isOrganizationMemberWithRole(organizationId, 'owner'),
-		exists.migrationImports({
-			id: importId,
-			organizationId,
-			ownerId: session.user,
-			status: 'incomplete'
-		})
-	)
-
-const ownsPrivateRestore = (organizationId: s.Uuid) =>
-	exists.restoreOperations({
-		workspaceId: organizationId,
-		ownerId: session.user,
-		status: 'incomplete',
-		sourcePrivate: true
-	})
-const canRestoreMigration = (importId: s.Uuid, organizationId: s.Uuid) =>
-	allOf(
-		ownsPrivateRestore(organizationId),
-		exists.migrationImports({
-			id: importId,
-			organizationId,
-			ownerId: session.user,
-			status: 'active'
-		})
-	)
-
-const validMigrationSource = (sourceFileId: s.Uuid, importId: s.Uuid, organizationId: s.Uuid) =>
-	exists.migrationFiles({
-		id: sourceFileId,
-		importId,
-		organizationId,
-		role: 'source',
-		mimeType: 'application/json'
-	})
-
 const transferEndpointsFinancialsMatch = (
 	expenseTransactionId: s.Uuid,
 	organizationId: s.Uuid,
@@ -466,146 +422,6 @@ const transferReferencesTransaction = (
 	)
 
 export const permissions = definePermissions({
-	migrationImports: {
-		// Minimal presence metadata lets every owner detect preservation they cannot export.
-		read: (value) =>
-			anyOf(
-				isAdmin(value.organizationId),
-				allOf(
-					{ ownerId: session.user },
-					anyOf(
-						isOrganizationMember(value.organizationId),
-						ownsIncompleteRestore(value.organizationId)
-					)
-				)
-			),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						{ ownerId: session.user, status: 'incomplete' },
-						isOrganizationMemberWithRole(value.organizationId, 'owner')
-					),
-					allOf(
-						{ ownerId: session.user, status: 'active' },
-						ownsPrivateRestore(value.organizationId)
-					)
-				)
-			),
-		updateIf: (value) =>
-			allOf(
-				{ ownerId: session.user, status: 'incomplete' },
-				isOrganizationMemberWithRole(value.organizationId, 'owner')
-			),
-		updateTo: (value, old) =>
-			allOf(
-				{
-					organizationId: old.organizationId,
-					ownerId: old.ownerId,
-					manifestFileId: old.manifestFileId,
-					status: 'active'
-				},
-				isOrganizationMemberWithRole(value.organizationId, 'owner'),
-				value.manifest.where({
-					importId: value.id,
-					organizationId: value.organizationId,
-					role: 'manifest',
-					path: 'bundle.json',
-					mimeType: 'application/json'
-				})
-			),
-		delete: false
-	},
-	migrationFiles: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			anyOf(
-				canAppendMigration(value.importId, value.organizationId),
-				canRestoreMigration(value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
-	migrationAccountOrigins: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						canAppendMigration(value.importId, value.organizationId),
-						exists.accounts({ id: value.accountId, organizationId: value.organizationId })
-					),
-					canRestoreMigration(value.importId, value.organizationId)
-				),
-				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
-	migrationCategoryOrigins: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						canAppendMigration(value.importId, value.organizationId),
-						exists.categories({ id: value.categoryId, organizationId: value.organizationId })
-					),
-					canRestoreMigration(value.importId, value.organizationId)
-				),
-				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
-	migrationTagOrigins: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						canAppendMigration(value.importId, value.organizationId),
-						exists.tags({ id: value.tagId, organizationId: value.organizationId })
-					),
-					canRestoreMigration(value.importId, value.organizationId)
-				),
-				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
-	migrationTransactionOrigins: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						canAppendMigration(value.importId, value.organizationId),
-						exists.transactions({ id: value.transactionId, organizationId: value.organizationId })
-					),
-					canRestoreMigration(value.importId, value.organizationId)
-				),
-				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
-	migrationFileOrigins: {
-		read: (value) => ownsMigration(value.importId, value.organizationId),
-		insert: (value) =>
-			allOf(
-				anyOf(
-					allOf(
-						canAppendMigration(value.importId, value.organizationId),
-						exists.files({ id: value.fileId, organizationId: value.organizationId })
-					),
-					canRestoreMigration(value.importId, value.organizationId)
-				),
-				validMigrationSource(value.sourceFileId, value.importId, value.organizationId)
-			),
-		update: false,
-		delete: false
-	},
 	...authPermissions,
 	accountMemberships: {
 		read: (accountMembership) => canReadMembership(accountMembership.organizationId),
@@ -680,24 +496,6 @@ export const permissions = definePermissions({
 					exists(
 						from
 							.restoreOperations()
-							.join(from.organizationMembers('privateMember'), {
-								on: [['restoreOperations.workspaceId', 'privateMember.organizationId']]
-							})
-							.where({
-								'restoreOperations.sourceFileId': outer('id'),
-								'restoreOperations.workspaceId': outer('organizationId'),
-								'restoreOperations.status': typed.text('active'),
-								'restoreOperations.sourcePrivate': typed.bool(true),
-								'restoreOperations.ownerId': session.user,
-								'privateMember.userId': session.user
-							})
-					)
-				),
-				allOf(
-					{ transactionId: null, accountId: null },
-					exists(
-						from
-							.restoreOperations()
 							.join(from.organizationMembers('__join_0'), {
 								on: [['restoreOperations.workspaceId', '__join_0.organizationId']]
 							})
@@ -705,7 +503,6 @@ export const permissions = definePermissions({
 								'restoreOperations.sourceFileId': outer('id'),
 								'restoreOperations.workspaceId': outer('organizationId'),
 								'restoreOperations.status': typed.text('active'),
-								'restoreOperations.sourcePrivate': null,
 								'__join_0.userId': session.user,
 								'__join_0.role': [typed.text('owner'), typed.text('admin')]
 							})
@@ -1052,7 +849,6 @@ export const permissions = definePermissions({
 					workspaceName: restoreOperation.workspaceName,
 					workspaceKind: restoreOperation.workspaceKind,
 					workspaceCurrency: restoreOperation.workspaceCurrency,
-					sourcePrivate: restoreOperation.sourcePrivate,
 					status: 'incomplete'
 				})
 			),
@@ -1269,10 +1065,7 @@ export const permissions = definePermissions({
 				validAmountMinor(transaction.amountMinor),
 				anyOf(
 					{ source: ['manual', 'simplefin'] },
-					allOf(
-						{ source: 'migration', externalId: null },
-						ownsPrivateRestore(transaction.organizationId)
-					)
+					allOf({ source: 'migration' }, ownsIncompleteRestore(transaction.organizationId))
 				),
 				anyOf(
 					allOf(

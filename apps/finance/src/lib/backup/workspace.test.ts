@@ -1,6 +1,5 @@
 import { financeBackupLimits } from './limits.js'
 import { readFile } from 'node:fs/promises'
-import { seedMigrationPreservation } from '../../../tests/helpers/migration-preservation.js'
 import { prepareBackupSubmission, takeBackupProtection } from './submission.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -386,96 +385,6 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
-	it('captures private source bytes and provenance in version three, including a deleted target', async () => {
-		const g = await seed()
-		const source = await seedMigrationPreservation(writer, {
-			organizationId: g.organization,
-			ownerId: identityId,
-			accountId: g.expenseAccount,
-			categoryId: g.expenseCategory,
-			transactionId: g.checkTransaction
-		})
-		await writer.delete(app.transactions, g.checkTransaction).wait({ tier: 'global' })
-		const h = capture(g)
-		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
-		const file = h.files[0]
-		if (!file) throw new Error('Missing preservation backup')
-		const payload = await open(file)
-		expect(payload.profile.version).toBe(3)
-		expect(validateFinanceBackup(payload)).toBe(true)
-		expect(decodeFinanceBackup(payload).migrationTransactionOrigins).toMatchObject([
-			{ transactionId: g.checkTransaction, sourcePointer: '/transaction' }
-		])
-		for (const original of source.files) {
-			const saved = payload.attachments.find((value) => value.id === original.id)
-			expect(saved).toMatchObject({ fileName: original.path, sha256: original.sha256 })
-			expect(Buffer.from(saved?.data ?? '', 'base64')).toEqual(Buffer.from(original.data))
-		}
-		expect(
-			payload.records.find((value) => value.type === 'migrationTransactionOrigins')?.fields
-				.transactionId
-		).toEqual({ kind: 'text', value: g.checkTransaction })
-		await h.request.release()
-	})
-	it.each(['incomplete', 'active'] satisfies ('incomplete' | 'active')[])(
-		'refuses %s migration preservation without a valid complete manifest',
-		async (status) => {
-			const g = await seed()
-			await writer
-				.insert(app.migrationImports, {
-					organizationId: g.organization,
-					ownerId: identityId,
-					manifestFileId: crypto.randomUUID(),
-					status
-				})
-				.wait({ tier: 'global' })
-			const h = capture(g)
-			expect(await toPromise(h.actor)).toMatchObject({ outcome: 'failed', code: 'invalidData' })
-			expect(h.files).toEqual([])
-			await h.request.release()
-		}
-	)
-	it('detects private preservation owned by another identity instead of silently omitting it', async () => {
-		const g = await seed()
-		const importId = crypto.randomUUID(),
-			sourceFileId = crypto.randomUUID()
-		await writer
-			.insert(
-				app.migrationImports,
-				{
-					organizationId: g.organization,
-					ownerId: crypto.randomUUID(),
-					manifestFileId: sourceFileId,
-					status: 'active'
-				},
-				{ id: importId }
-			)
-			.wait({ tier: 'global' })
-		await writer
-			.insert(
-				app.migrationFiles,
-				{
-					organizationId: g.organization,
-					importId,
-					path: 'bundle.json',
-					role: 'manifest',
-					mimeType: 'application/json',
-					sizeBytes: 2,
-					sha256: '0'.repeat(64),
-					data: new TextEncoder().encode('{}')
-				},
-				{ id: sourceFileId }
-			)
-			.wait({ tier: 'global' })
-		expect(await db.all(app.migrationFiles.where({ importId }), { tier: 'remote' })).toEqual([])
-		expect(
-			await db.all(app.migrationImports.where({ id: importId }), { tier: 'remote' })
-		).toHaveLength(1)
-		const h = capture(g)
-		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'failed', code: 'invalidData' })
-		expect(h.files).toEqual([])
-		await h.request.release()
-	})
 	it.each([1, 2])(
 		'decodes alpha.59 v%i assignments without changing the released archive',
 		async (version) => {
@@ -584,7 +493,7 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			const file = h.files[0]
 			if (!file) throw new Error('Missing file')
 			const payload = await open(file, password)
-			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 3 })
+			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 2 })
 			expect(payload.coverage.recordTypes).toContain('sourceDocuments')
 			expect(financeBackupProfile.validate(payload)).toBe(true)
 			expect(new Set([...payload.records, ...payload.references].map((row) => row.type)).size).toBe(

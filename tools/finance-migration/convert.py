@@ -200,7 +200,7 @@ def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | 
         raise ValueError("The review bundle exceeds its 50,000-record preparation budget.")
     bundle = {"format": "delightful-finance-migration", "version": 1,
               "source": {"system": "toshl", "subjectId": identity(capture["resources"]["me"][0][0]), "captureManifest": "source/manifest.json"},
-              "preservationAccess": "importer-only", **records, "attachments": attachments,
+              **records, "attachments": attachments,
               "files": [row for _, row in members], "coverage": capture["coverage"]}
     document = json.dumps(bundle, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
     if len(document) > MAX_FILE:
