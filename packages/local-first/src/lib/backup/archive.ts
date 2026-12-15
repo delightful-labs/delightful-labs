@@ -4,7 +4,6 @@ export {
 	createArchivePayloadError,
 	isArchivePayloadError,
 	payloadLimits,
-	payloadCeilings,
 	type ArchiveAttachment,
 	type ArchivePayload,
 	type ArchivePayloadErrorCode,

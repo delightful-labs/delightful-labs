@@ -185,8 +185,9 @@ deleted ledger targets and keep the retained whole backup private too.
 Complete backup/restore is qualified with small private fixtures through two
 restores and a 46 MiB synthetic account through native capture, file-controller
 restore and re-export. The latter exceeds the actual bundle inventory and the
-old 64 MiB outer bound. Finance explicitly selects bounded larger capacity;
-shared defaults remain unchanged. See the [bundle contract](bundle.md) for limits,
+old 64 MiB outer bound. Shared backup limits are now raised for all supported
+versions, without a size-based format change or legacy clamp. Finance uses those
+defaults. See the [bundle contract](bundle.md) for limits,
 access, compatibility and the desktop qualification boundary.
 
 ### Completed importer qualification

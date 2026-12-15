@@ -9,9 +9,9 @@ export type ArchiveAttachment = z.output<PayloadSchemas['attachment']>
 export type ArchivePayload = z.output<PayloadSchemas['payload']>
 
 export const payloadLimits = Object.freeze({
-	payloadBytes: 32 * 1024 * 1024,
-	attachmentBytes: 8 * 1024 * 1024,
-	totalAttachmentBytes: 16 * 1024 * 1024,
+	payloadBytes: 256 * 1024 * 1024,
+	attachmentBytes: 192 * 1024 * 1024,
+	totalAttachmentBytes: 192 * 1024 * 1024,
 	records: 50_000,
 	attachments: 5_000,
 	depth: 32,
@@ -20,14 +20,6 @@ export const payloadLimits = Object.freeze({
 	idBytes: 256,
 	fieldsPerRecord: 256,
 	jsonValues: 500_000
-})
-
-/** Absolute extended-capacity ceilings; ordinary callers keep the original defaults. */
-export const payloadCeilings = Object.freeze({
-	...payloadLimits,
-	payloadBytes: 256 * 1024 * 1024,
-	attachmentBytes: 192 * 1024 * 1024,
-	totalAttachmentBytes: 192 * 1024 * 1024
 })
 
 export type PayloadLimits = { readonly [Key in keyof typeof payloadLimits]: number }
@@ -63,7 +55,7 @@ export function isArchivePayloadError(
 	)
 }
 
-/** Explicit larger byte limits select envelope v2; no caller may exceed the absolute ceilings. */
+/** Callers may lower these resource bounds; envelope versions do not change them. */
 export function resolvePayloadLimits(overrides: PayloadLimitOverrides = {}): PayloadLimits {
 	function limit(value: number | undefined, maximum: number) {
 		if (value === undefined) return maximum
@@ -72,18 +64,9 @@ export function resolvePayloadLimits(overrides: PayloadLimitOverrides = {}): Pay
 		return value
 	}
 	return Object.freeze({
-		payloadBytes:
-			overrides.payloadBytes === undefined
-				? payloadLimits.payloadBytes
-				: limit(overrides.payloadBytes, payloadCeilings.payloadBytes),
-		attachmentBytes:
-			overrides.attachmentBytes === undefined
-				? payloadLimits.attachmentBytes
-				: limit(overrides.attachmentBytes, payloadCeilings.attachmentBytes),
-		totalAttachmentBytes:
-			overrides.totalAttachmentBytes === undefined
-				? payloadLimits.totalAttachmentBytes
-				: limit(overrides.totalAttachmentBytes, payloadCeilings.totalAttachmentBytes),
+		payloadBytes: limit(overrides.payloadBytes, payloadLimits.payloadBytes),
+		attachmentBytes: limit(overrides.attachmentBytes, payloadLimits.attachmentBytes),
+		totalAttachmentBytes: limit(overrides.totalAttachmentBytes, payloadLimits.totalAttachmentBytes),
 		records: limit(overrides.records, payloadLimits.records),
 		attachments: limit(overrides.attachments, payloadLimits.attachments),
 		depth: limit(overrides.depth, payloadLimits.depth),

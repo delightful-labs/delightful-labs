@@ -237,17 +237,18 @@ Neither workspace admins nor account grants may read that retained blob. Origina
 version-one/two restore access stays compatible. The optional privacy marker is
 omitted from legacy recovery fingerprints when empty.
 
-Finance explicitly selects 192 MiB per attachment/combined attachment bytes and
-256 MiB payload bytes. The outer envelope budget is derived from the payload's
+Finance uses the shared 192 MiB per attachment/combined attachment bytes and
+256 MiB payload limit for every supported backup version. The outer envelope budget is derived from the payload's
 base64 size plus fixed crypto/header overhead (under 342 MiB). Ordinary receipt
-upload limits stay unchanged. Shared defaults remain 8 MiB/file, 16 MiB combined,
-32 MiB payload and 64 MiB outer; non-byte ceilings are unchanged.
+upload limits and non-byte ceilings stay unchanged.
 
-The shared envelope version two retains the same JSON/base64 and crypto shape.
-Version one keeps its original byte bounds, even when opened by an extended
-reader. Larger bounds are selected by caller configuration before reading;
-untrusted input cannot promote them. Older readers reject version two. The
-independent offline inspector explicitly supports the extended ceilings.
+Size limits are resource policy, not a format version. New archives use envelope
+version one; readers also accept the earlier capacity-only version two so existing
+delivery files remain readable. Both use the same bounds without a legacy clamp.
+The independent offline inspector uses the same defaults. A caller may lower the
+bounds before reading; untrusted input cannot change them. Encryption authenticates
+the version actually stored in the file. Older builds retain their own size checks
+until updated.
 
 Qualification includes ordinary receipts, private originals, manifest and
 retained backup history. Whole-file JSON/base64 encoding remains memory-bound;

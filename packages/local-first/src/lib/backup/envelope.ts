@@ -1,38 +1,13 @@
 import { z } from 'zod'
 import { base64Size, decodeBase64, encodeBase64 } from './binary.js'
 import { parsePayloadJson } from './json.js'
-import {
-	createArchivePayloadError,
-	payloadLimits,
-	resolvePayloadLimits,
-	type PayloadLimits
-} from './types.js'
+import { createArchivePayloadError, resolvePayloadLimits, type PayloadLimits } from './types.js'
 
 const utf8 = new TextEncoder()
-export const envelopeBytesLimit = 64 * 1024 * 1024
-export function envelopeVersion(limits: PayloadLimits): 1 | 2 {
-	return limits.payloadBytes > payloadLimits.payloadBytes ||
-		limits.attachmentBytes > payloadLimits.attachmentBytes ||
-		limits.totalAttachmentBytes > payloadLimits.totalAttachmentBytes
-		? 2
-		: 1
-}
 export function envelopeByteLimit(limits: PayloadLimits) {
-	return Math.max(envelopeBytesLimit, Math.ceil((limits.payloadBytes + 16) / 3) * 4 + 1024)
+	return Math.ceil((limits.payloadBytes + 16) / 3) * 4 + 1024
 }
-export function envelopePayloadLimits(version: 1 | 2, limits: PayloadLimits): PayloadLimits {
-	return version === 2
-		? limits
-		: {
-				...limits,
-				payloadBytes: Math.min(limits.payloadBytes, payloadLimits.payloadBytes),
-				attachmentBytes: Math.min(limits.attachmentBytes, payloadLimits.attachmentBytes),
-				totalAttachmentBytes: Math.min(
-					limits.totalAttachmentBytes,
-					payloadLimits.totalAttachmentBytes
-				)
-			}
-}
+// Read version two files from the earlier capacity-only variant; new writes use version one.
 const common = { magic: z.literal('DLF-BACKUP'), version: z.union([z.literal(1), z.literal(2)]) }
 const passwordHeader = z
 	.strictObject({
@@ -103,26 +78,21 @@ export function parseEnvelope(bytes: Uint8Array, limits: PayloadLimits) {
 	const result = schema.safeParse(parsePayloadJson(source, { ...limits, depth: 4, jsonValues: 32 }))
 	if (!result.success) throw createArchiveEnvelopeError('invalidEnvelope')
 	const envelope = result.data
-	if (envelope.version === 1 && bytes.byteLength > envelopeBytesLimit)
-		throw createArchivePayloadError('limitExceeded')
 	if (envelope.protection === 'password') {
 		if (
 			base64Size(envelope.salt, 16) !== 16 ||
 			base64Size(envelope.iv, 12) !== 12 ||
-			base64Size(
-				envelope.payload,
-				envelopePayloadLimits(envelope.version, limits).payloadBytes + 16
-			) < 16
+			base64Size(envelope.payload, limits.payloadBytes + 16) < 16
 		)
 			throw createArchiveEnvelopeError('invalidEnvelope')
-	} else base64Size(envelope.payload, envelopePayloadLimits(envelope.version, limits).payloadBytes)
+	} else base64Size(envelope.payload, limits.payloadBytes)
 	return envelope
 }
 
-export function newPasswordHeader(limits: PayloadLimits = resolvePayloadLimits()): PasswordHeader {
+export function newPasswordHeader(): PasswordHeader {
 	return Object.freeze({
 		magic: 'DLF-BACKUP',
-		version: envelopeVersion(limits),
+		version: 1,
 		protection: 'password',
 		kdf: 'PBKDF2-HMAC-SHA-256',
 		iterations: 600000,

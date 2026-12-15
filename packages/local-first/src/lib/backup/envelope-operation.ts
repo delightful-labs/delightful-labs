@@ -4,7 +4,6 @@ import {
 	createArchiveEnvelopeError,
 	isArchiveEnvelopeError,
 	envelopeByteLimit,
-	envelopeVersion,
 	formatEnvelope,
 	type EnvelopeErrorCode,
 	type EnvelopeMode,
@@ -82,7 +81,6 @@ function createCheckedArchive(input: {
 }
 /** Private payload storage only; lifecycle, verification and iteration belong to the machine. */
 type EnvelopeData = {
-	openedVersion: 1 | 2 | undefined
 	initialMode: EnvelopeMode | undefined
 	readonly limits: PayloadLimits
 	bytes: Uint8Array<ArrayBuffer> | undefined
@@ -139,7 +137,6 @@ export function clearEnvelopeData(request: ArchiveEnvelopeRequest, keepOutput = 
 	data.ciphertext?.fill(0)
 	data.output?.archive.release()
 	data.initialMode = undefined
-	data.openedVersion = undefined
 	data.file = undefined
 	data.parsedEnvelope = undefined
 	data.bytes = undefined
@@ -175,7 +172,7 @@ export function buildSealedArchive(
 			: formatEnvelope(
 					{
 						magic: 'DLF-BACKUP',
-						version: envelopeVersion(data.limits),
+						version: 1,
 						protection: 'none',
 						payload: encodeBase64(requireEnvelopeValue(data.bytes)),
 						sha256: requireEnvelopeValue(data.digest)
@@ -209,7 +206,6 @@ function prepare(
 ): ArchiveEnvelopeRequest {
 	const data: EnvelopeData = {
 		initialMode: mode,
-		openedVersion: undefined,
 		limits,
 		bytes: mode.startsWith('seal') ? bytes : undefined,
 		file: mode.startsWith('open') ? bytes : undefined,

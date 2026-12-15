@@ -10,7 +10,6 @@ import { Readable } from 'node:stream'
 import { createActor, toPromise, waitFor } from 'xstate'
 import { boundedReadMachine } from './machines/read.mjs'
 import { archiveEnvelopeByteLimit } from 'delightful-local-first/backup/envelope'
-import { payloadCeilings } from 'delightful-local-first/backup/archive'
 
 const vector = JSON.parse(await readFile('tests/fixtures/archive-envelope-v1.json', 'utf8'))
 const directory = await mkdtemp(join(tmpdir(), 'dlf-reader-'))
@@ -97,7 +96,7 @@ test('requests a password independently of login and opens with exact stdin byte
 	assert.equal(JSON.parse(result.stdout).outcome, 'integrityValidProfileUnsupported')
 	assert.ok(!result.stdout.includes(vector.password))
 })
-test('reads an explicitly extended version-two envelope without login or network', async () => {
+test('reads an existing version-two envelope without login or network', async () => {
 	const path = join(directory, 'extended.dlfbackup')
 	const original = JSON.stringify({ ...JSON.parse(plain), version: 2 })
 	await writeFile(path, original)
@@ -168,7 +167,7 @@ test('keeps a concurrent file growth read inside its byte budget', async () => {
 test('rejects a file beyond the public outer limit', async () => {
 	const path = join(directory, 'oversized.dlfbackup')
 	await writeFile(path, '')
-	await truncate(path, archiveEnvelopeByteLimit(payloadCeilings) + 1)
+	await truncate(path, archiveEnvelopeByteLimit() + 1)
 	const result = await execute([path])
 	assert.equal(result.code, 1)
 	assert.equal(result.stderr, '')
