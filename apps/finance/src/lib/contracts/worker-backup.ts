@@ -5,6 +5,7 @@ const scope = workerCommandScope.shape
 /** Passwords and selected files use the private host boundary, never ordinary actor commands/views. */
 export const financeBackupRequest = z.strictObject({
 	type: z.literal('START_BACKUP'),
+	targetWorkspaceId: z.uuid().optional(),
 	...scope,
 	protection: z.enum(['none', 'password']),
 	password: z.string()

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button, Dialog, InputText, Select } from 'delightful-ui'
-	import type { Snippet } from 'svelte'
+	import WorkspaceSelector from './WorkspaceSelector.svelte'
 	import { m } from '#lib/paraglide/messages.js'
 	import type {
 		selectWorkspaceBackup,
@@ -13,15 +13,14 @@
 	type Props = {
 		notice?: boolean
 		resume?: boolean
-		onopen?: () => void
-		onclose?: () => void
 		scope?: string | null
-		workspaceSelector?: Snippet
 	} & (
 		| {
 				kind: 'download'
+				workspaces?: readonly { id: string; name: string }[] | undefined
+				workspaceId?: string | null
 				view: ReturnType<typeof selectWorkspaceBackup>
-				ondownload: (protection: 'none' | 'password', password: string) => void
+				ondownload: (workspaceId: string, protection: 'none' | 'password', password: string) => void
 				oncancel: () => void
 				onreload: () => void
 		  }
@@ -47,14 +46,16 @@
 		props.scope
 		password = ''
 		file = undefined
+		targetWorkspaceId = props.kind === 'download' ? (props.workspaceId ?? null) : null
 	})
 	function close() {
 		password = ''
 		file = undefined
+		targetWorkspaceId = props.kind === 'download' ? (props.workspaceId ?? null) : null
 		open = false
 		if (props.kind === 'restore') props.oncommand('DISMISS')
-		props.onclose?.()
 	}
+	let targetWorkspaceId = $state<string | null>(null)
 	let protection = $state('password'),
 		password = $state(''),
 		file = $state<File | undefined>()
@@ -80,21 +81,15 @@
 	})
 	function submit(event: SubmitEvent) {
 		event.preventDefault()
-		if (props.kind === 'download')
-			props.ondownload(protection === 'none' ? 'none' : 'password', password)
-		else if (file) props.onrestore(file, password)
+		if (props.kind === 'download' && targetWorkspaceId)
+			props.ondownload(targetWorkspaceId, protection === 'none' ? 'none' : 'password', password)
+		else if (props.kind === 'restore' && file) props.onrestore(file, password)
 		password = ''
 	}
 </script>
 
 {#if !props.notice}
-	<Button
-		type="button"
-		onclick={() => {
-			props.onopen?.()
-			open = true
-		}}>{title}</Button
-	>
+	<Button type="button" onclick={() => (open = true)}>{title}</Button>
 {/if}
 <Dialog
 	heading={title}
@@ -107,7 +102,17 @@
 >
 	{#if open}
 		{#if props.kind === 'download'}
-			{#if !busy}{@render props.workspaceSelector?.()}{/if}
+			{#if !busy && props.workspaces}
+				<WorkspaceSelector
+					organizations={props.workspaces}
+					organizationId={targetWorkspaceId}
+					label={m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}
+					onchange={(id) => {
+						targetWorkspaceId = id
+						password = ''
+					}}
+				/>
+			{/if}
 			<form onsubmit={submit}>
 				<Select
 					id="workspace-backup-protection"
@@ -127,7 +132,7 @@
 						autocomplete="new-password"
 						disabled={!props.view.editable}
 					/>{/if}
-				<Button type="submit" disabled={!props.view.canDownload}
+				<Button type="submit" disabled={!props.view.canDownload || !targetWorkspaceId}
 					>{m['actions.download_subject']({ subject: m['nouns.backup']({ count: 1 }) })}</Button
 				>
 				{#if props.view.canCancel}<Button type="button" onclick={props.oncancel}

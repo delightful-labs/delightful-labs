@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { fromStore } from 'svelte/store'
-	import { page } from '$app/state'
-	import { replaceState } from '$app/navigation'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
@@ -55,25 +53,16 @@
 		{#if state.current.backup}
 			<WorkspaceBackup
 				kind="download"
-				resume={page.state.backupDialogOpen || state.current.backup.busy}
-				onopen={() => replaceState(page.url.href, { ...page.state, backupDialogOpen: true })}
-				onclose={() => replaceState(page.url.href, { ...page.state, backupDialogOpen: false })}
+				resume={state.current.backup.busy}
+				workspaces={state.current.workspaces ?? undefined}
+				workspaceId={state.current.selection.workspaceId}
 				scope={`${state.current.sessionRevision}:${state.current.identityId ?? ''}:${state.current.selection.workspaceId ?? ''}`}
 				view={state.current.backup}
-				ondownload={(protection, password) =>
-					client.startBackup(protection, password, state.current)}
+				ondownload={(workspaceId, protection, password) =>
+					client.startBackup(protection, password, state.current, workspaceId)}
 				oncancel={() => client.backupCommand('CANCEL', state.current)}
 				onreload={() => client.backupCommand('RELOAD', state.current)}
-			>
-				{#snippet workspaceSelector()}
-					<WorkspaceSelector
-						organizations={state.current.workspaces ?? undefined}
-						organizationId={state.current.selection.workspaceId}
-						label={m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}
-						onchange={client.navigateWorkspace}
-					/>
-				{/snippet}
-			</WorkspaceBackup>
+			/>
 		{/if}
 	{/if}
 	{#if state.current.workspaceRestore}

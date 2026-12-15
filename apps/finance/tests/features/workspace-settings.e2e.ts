@@ -108,10 +108,23 @@ for (const role of ['admin', 'member', 'viewer']) {
 				await expect(name).toHaveValue('Shared workspace')
 				await subject.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
 				const backup = subject.getByRole('dialog', { name: 'Backup Workspace', exact: true })
-				await expect(
-					backup.getByRole('button', { name: 'Download Backup', exact: true })
-				).toBeDisabled()
+				await backup.getByLabel('Backup', { exact: true }).selectOption('none')
+				const deniedDownloads: string[] = []
+				const recordDeniedDownload = () => deniedDownloads.push('unexpected')
+				subject.on('download', recordDeniedDownload)
+				await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+				await expect(backup.getByRole('alert')).toHaveText('You don’t have permission to do this.')
+				expect(deniedDownloads).toEqual([])
+				subject.off('download', recordDeniedDownload)
 				await expect(backup.getByLabel('Select Workspace', { exact: true })).toBeEnabled()
+				await backup.getByLabel('Select Workspace', { exact: true }).selectOption(ownWorkspaceId)
+				const ownDownload = subject.waitForEvent('download')
+				await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+				expect(await (await ownDownload).failure()).toBeNull()
+				await expect(subject).toHaveURL(
+					(url) => url.searchParams.get('workspace') === organizationId
+				)
+				await expect(selector).toHaveValue(organizationId)
 				await backup.getByRole('button', { name: 'Close', exact: true }).click()
 				await expect(currency).toHaveValue('USD')
 				if (role === 'admin') {
@@ -482,10 +495,17 @@ test(
 		const workspaceId = new URL(href, page.url()).searchParams.get('workspace')
 		if (!workspaceId) throw new Error('Missing chosen workspace')
 		await creation.getByRole('button', { name: 'Close', exact: true }).click()
+		const origin = page.url()
+		const activeWorkspaceId = await page
+			.getByLabel('Current Workspace', { exact: true })
+			.inputValue()
 		const backup = await openCreationModal(page, 'Backup Workspace')
 		await backup.getByLabel('Password', { exact: true }).fill('old-workspace-draft')
 		await backup.getByLabel('Select Workspace', { exact: true }).selectOption(workspaceId)
-		await expect(page).toHaveURL((url) => url.searchParams.get('workspace') === workspaceId)
+		await expect(page).toHaveURL(origin)
+		await expect(page.getByLabel('Current Workspace', { exact: true })).toHaveValue(
+			activeWorkspaceId
+		)
 		await expect(backup).toBeVisible()
 		await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(workspaceId)
 		await expect(backup.getByLabel('Password', { exact: true })).toHaveValue('')
@@ -504,6 +524,15 @@ test(
 			if (opened.outcome !== 'integrityChecked')
 				throw new Error('Chosen workspace backup did not open')
 			expect(opened.archive.readPayload().source.workspaceId).toBe(workspaceId)
+			await expect(page).toHaveURL(origin)
+			await expect(page.getByLabel('Current Workspace', { exact: true })).toHaveValue(
+				activeWorkspaceId
+			)
+			await backup.getByRole('button', { name: 'Close', exact: true }).click()
+			await page.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
+			await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(
+				activeWorkspaceId
+			)
 		} finally {
 			if (opened.outcome === 'integrityChecked') opened.archive.release()
 			request.release()

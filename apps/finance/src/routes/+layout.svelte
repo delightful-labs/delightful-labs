@@ -130,7 +130,8 @@
 						kind="download"
 						notice
 						view={view.backup}
-						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
+						ondownload={(workspaceId, protection, password) =>
+							client?.startBackup(protection, password, view, workspaceId)}
 						oncancel={() => client?.backupCommand('CANCEL', view)}
 						onreload={() => client?.backupCommand('RELOAD', view)}
 					/>

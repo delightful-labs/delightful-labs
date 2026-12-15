@@ -998,3 +998,62 @@ it.each([
 		actor.stop()
 	}
 })
+
+it.each(['owner', 'admin'] satisfies ('owner' | 'admin')[])(
+	'checks the selected backup target independently of the active workspace (%s)',
+	async (targetRole) => {
+		const origin = await seed()
+		const target = await seed()
+		await writer
+			.update(app.organizationMembers, origin.member, { role: 'admin' })
+			.wait({ tier: 'global' })
+		if (targetRole === 'admin')
+			await writer
+				.update(app.organizationMembers, target.member, { role: targetRole })
+				.wait({ tier: 'global' })
+		const facts: BackupObservation = { ...backupFacts(origin), role: 'admin' }
+		const files: Uint8Array[] = []
+		const actor = createActor(
+			createWorkspaceBackupMachine({
+				db,
+				environment: 'test',
+				observe: () => facts,
+				handoff: {
+					dispatch: async (file) => {
+						files.push(file.copyBytes())
+						return 'dispatched'
+					}
+				}
+			}),
+			{ input: {} }
+		).start()
+		try {
+			actor.send({
+				type: 'SUBMIT',
+				submission: prepareBackupSubmission('none', '', target.organization)
+			})
+			await waitFor(actor, (snapshot) => {
+				const view = selectWorkspaceBackup(snapshot)
+				return (
+					view.message === 'downloaded' ||
+					view.message === 'permissionDenied' ||
+					view.message === 'failed'
+				)
+			})
+			expect(actor.getSnapshot().context.facts.workspaceId).toBe(origin.organization)
+			if (targetRole === 'owner') {
+				expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('downloaded')
+				expect(files).toHaveLength(1)
+				const file = files[0]
+				if (!file) throw new Error('Missing selected target backup')
+				expect((await open(file)).source.workspaceId).toBe(target.organization)
+			} else {
+				expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('permissionDenied')
+				expect(files).toHaveLength(0)
+			}
+		} finally {
+			actor.send({ type: 'SHUTDOWN' })
+			await toPromise(actor)
+		}
+	}
+)
