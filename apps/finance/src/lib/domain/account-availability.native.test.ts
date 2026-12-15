@@ -186,6 +186,33 @@ describe('shared definitions with account availability', () => {
 		).rejects.toThrow()
 	})
 
+	it('cannot disclose a private category by pointing a readable tag at it', async () => {
+		const collaborator = await client('collaborator')
+		const linkId = crypto.randomUUID()
+		const tx = collaborator.beginTransaction()
+		const tag = tx.insert(app.tags, {
+			organizationId: workspaceId,
+			name: 'Guessed parent',
+			kind: 'expense',
+			categoryId: privateCategoryId,
+			initialAvailabilityId: linkId
+		})
+		tx.insert(
+			app.accountTags,
+			{ organizationId: workspaceId, accountId: sharedAccountId, tagId: tag.id },
+			{ id: linkId }
+		)
+		await expect(tx.commit().wait({ tier: 'global' })).rejects.toThrow()
+		await expect(
+			collaborator
+				.update(app.tags, tagId, { categoryId: privateCategoryId })
+				.wait({ tier: 'global' })
+		).rejects.toThrow()
+		expect(
+			await collaborator.one(app.categories.where({ id: privateCategoryId }), { tier: 'remote' })
+		).toBeNull()
+	})
+
 	it('creates a category and tag with immutable first links in one native transaction', async () => {
 		const collaborator = await client('collaborator')
 		const categoryLinkId = crypto.randomUUID(),
