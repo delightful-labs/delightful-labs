@@ -12,7 +12,6 @@
 	import type { TransactionEntryView } from '#lib/contracts/transaction-entry-contract.js'
 	import type { WorkerTransactionAccountOptions } from '#lib/contracts/worker-application.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import FormContent from '../forms/FormContent.svelte'
 	import TransactionFields from './TransactionFields.svelte'
@@ -381,13 +380,7 @@
 			{/if}
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback
-				{view}
-				subject={m['nouns.transaction']({ count: 1 })}
-				reasonText={(reason) => formReasonText[reason]()}
-				invalidMessage={m['forms.validation_error']()}
-				section="result"
-			/>
+			<FormFeedback {view} section="result" />
 		{/snippet}
 	</FormContent>
 {/key}

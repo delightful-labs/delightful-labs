@@ -39,8 +39,8 @@ backfill. No user store has been opened or migrated. Production backfill is not
 an app startup effect and remains separately authorized.
 
 After integrating main's Toshl import and PDF receipt support, local verification
-passes 2,000 Finance unit/native cases, source/service-worker and browser-test
-types, and native generation checks. Nine of those native cases exercise the
+passes 2,001 Finance unit/native cases, source/service-worker and browser-test
+types, and native generation checks. Ten of those native cases exercise the
 actual schema and policies, including prior-schema redeploy, unused scoped
 entries, distinct same-name IDs, unchanged financial identities/money, private
 account isolation, collaborator editing, replay and stale-source refusal.
