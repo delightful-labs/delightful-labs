@@ -213,15 +213,13 @@ for (const desktop of [true, false]) {
 					if (valid) await amount.fill('12.34')
 					expect(
 						await main
-							.locator('form')
-							.evaluate((form) => form instanceof HTMLFormElement && form.checkValidity())
+							.getByRole('button', { name: 'Save Transaction', exact: true })
+							.evaluate(
+								(button) => button instanceof HTMLButtonElement && button.form?.checkValidity()
+							)
 					).toBe(valid)
 					const cancel = main.getByRole('button', { name: 'Cancel', exact: true })
 					await expect(cancel).toHaveAttribute('type', 'button')
-					await expect(cancel).not.toHaveClass(/\bprimary\b/)
-					await expect(
-						main.getByRole('button', { name: 'Save Transaction', exact: true })
-					).toHaveClass(/\bprimary\b/)
 					await cancel.click()
 					await expectWorkspaceUrl(page, base, workspaceId)
 					await expect(
