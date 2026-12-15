@@ -330,7 +330,7 @@ test.describe('workspace backup downloads', () => {
 					await expect(restoreRegion.getByRole('status')).toHaveText('The request was cancelled.')
 					await navigateSidebar(page, 'Workspaces')
 					await installWorkspaceSettingsTest(page)
-					await page.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+					await openCreationModal(page, 'Restore Workspace')
 					await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
 					await restoreRegion
 						.getByRole('button', { name: 'Restore Workspace', exact: true })

@@ -96,7 +96,15 @@
 		}}>{title}</Button
 	>
 {/if}
-<Dialog heading={title} bind:open closedby={busy ? 'none' : 'any'} onclose={close}>
+<Dialog
+	heading={title}
+	bind:open
+	closedby={busy ? 'none' : 'any'}
+	onclose={(event) => {
+		// Navigation removes the old dialog; its native close must not dismiss the replacement.
+		if (event.currentTarget.isConnected && !event.currentTarget.open) close()
+	}}
+>
 	{#if open}
 		{#if props.kind === 'download'}
 			{#if !busy}{@render props.workspaceSelector?.()}{/if}
