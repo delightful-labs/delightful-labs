@@ -185,9 +185,15 @@ jobs:
           artifact-ids: ${{ needs.browser_build.outputs.artifact_id }}
           path: apps/finance/.svelte-kit/output/
       - name: Run against a disposable in-memory Jazz server
+        if: ${{ matrix.suite != 'startup' }}
         run: pnpm exec playwright test --config=${{ matrix.config }} ${{ matrix.selection }} --forbid-only
         env:
           FINANCE_E2E_PREBUILT: ${{ matrix.reuse_build && 'true' || 'false' }}
+      - name: Retain native startup worker stderr without a pipe
+        if: ${{ matrix.suite == 'startup' }}
+        # Playwright 1.64's diagnostic mode inherits worker stderr. Native Rust
+        # writes then reach the script's regular file, including before/after tests.
+        run: pnpm test:startup --forbid-only
       - name: Retain browser diagnostics and durations
         if: always()
         uses: actions/upload-artifact@v7

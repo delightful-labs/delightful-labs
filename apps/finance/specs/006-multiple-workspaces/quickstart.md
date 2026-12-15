@@ -46,21 +46,23 @@ actual schema and policies, including prior-schema redeploy, unused scoped
 entries, distinct same-name IDs, unchanged financial identities/money, private
 account isolation, collaborator editing, replay and stale-source refusal.
 
-All 18 targeted browser regressions pass, including offline inline creation,
+All 277 Finance application browser cases pass, including offline inline creation,
 permission checks, account creation, actual alpha.59 v1/v2 restore, 521-transaction
 backups and Toshl import. Local First passes 1,506 unit/model cases, its full check
 and public/packed consumers including native workers. DUI passes 134 unit/model
 cases, its source check and 29 affected tag/media browser cases. Shared builds,
-links and six-context guidance checks pass.
+links and six-context guidance checks pass. Clipper also passes 1,014 unit cases,
+40 component cases and its complete web browser replay.
 
-The beta.9 baseline additionally passed 275 full browser cases, the 61-case
-follow-up for main's transaction-field extraction, ten presentation cases, seven
-startup cases, the real-auth sharing flow and all 107 restore-recovery cases.
-The latter also passes in the thread pool used to retain native stderr safely.
-A separate raw-file-descriptor check confirms Playwright's blob artifact retains
-diagnostics omitted from the live CI stream.
+Beta.10 also passes all 19 production PWA cases, seven production startup/offline
+cases and the real-auth sharing flow locally. Hosted qualification on the beta.10
+implementation passes all 107 restore-recovery cases, the feature-flag matrix,
+sharing and the application/workspace suites, plus Foundation, EPUB and Clipper.
+Startup's native-core failure and PWA setup failures prompted retained regular-file
+diagnostics. A raw-file-descriptor check verifies that the pinned Playwright runner's
+diagnostic mode gives startup workers a regular stderr file and retains native writes.
 
-Final beta.10 browser replay and hosted qualification are tracked on
+Final PR-head hosted qualification is tracked on
 [PR #65](https://github.com/delightful-labs/delightful-labs/pull/65). The regression
 run followed an earlier full run's 11 failures; its obsolete fixture assumptions
 and restore expectations have been corrected. Native upgrade coverage also

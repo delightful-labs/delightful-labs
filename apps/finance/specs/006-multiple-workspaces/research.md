@@ -470,9 +470,18 @@ patched modules using upstream's ESM/browser/ES2022 and minification settings,
 with matching full/plain beta.10 WASM assets. No new SDK behavior is patched.
 
 Linux CI also exposed native-core shutdown failures while large query-plan
-diagnostics were being forwarded through bounded stderr pipes. Dev/sharing servers retain stderr in
-artifact files. Startup uses Playwright's quiet output with JSON/blob artifacts
-so raw output, including output outside a test, is retained. Restore's single-file
+diagnostics were being forwarded through bounded stderr pipes. Dev/sharing/PWA
+servers retain stderr in artifact files. Startup's core runs inside a Playwright
+worker. The pinned 1.64 runner's `PW_RUNNER_DEBUG=1` inherits stderr rather than
+piping it or replacing its JavaScript writer; the startup script redirects it to
+a regular artifact file. Inspection of the pinned runner confirms these are the
+flag's only two uses; it does not enable browser debugging or change scheduling.
+A disposable descriptor-level test verifies both the file type and retained raw
+writes. Startup's screenshot/trace output has its own subdirectory so Playwright's
+cleanup cannot unlink the already-open log. Reporter paths are absolute because
+relative report paths resolve against the config directory, not the app root.
+This is version-qualified test tooling, not an SDK patch or application logger.
+Restore's single-file
 suite uses Vitest's thread pool and a regular stderr file. Query thresholds,
 financial/access assertions, worker counts, retries and timeouts are unchanged.
 The frozen alpha.59 archives remain separate compatibility evidence; the recovery
