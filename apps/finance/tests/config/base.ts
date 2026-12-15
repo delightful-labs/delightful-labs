@@ -40,7 +40,10 @@ export default defineConfig({
 		env: { PUBLIC_DEBUG: 'true' },
 		// Offline worker creation needs the real production asset/service-worker cache.
 		// The dedicated E2E config retains static fixtures and disposable native data.
-		command: `${build}FINANCE_PREVIEW=true pnpm exec vite preview --config vite.e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort`,
+		// Native slow-query reports can exceed a pipe's capacity while holding the
+		// server thread. Keep stderr in the uploaded diagnostics instead of mixing
+		// native synchronous writes with Node's asynchronous pipe writes.
+		command: `${build}mkdir -p test-results && FINANCE_PREVIEW=true pnpm exec vite preview --config vite.e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort 2>test-results/preview.log`,
 		url: baseURL,
 		timeout: 180_000,
 		reuseExistingServer: process.env.FINANCE_E2E_REUSE_SERVER === 'true' && !process.env.CI
