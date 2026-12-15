@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import type { Snippet } from 'svelte'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
@@ -11,6 +10,7 @@
 	import WorkerAccountCreation from '../worker/WorkerAccountCreation.svelte'
 	import { withQueryParams } from '#lib/domain/query-params.js'
 	import { transactionListLocation } from '#lib/domain/transaction-list-routes.js'
+	import { m } from '#lib/paraglide/messages.js'
 	let {
 		navigation,
 		kind,
@@ -63,10 +63,5 @@
 			onFilters={client.setLedgerFilters}
 		/>
 	{/if}
-	<FloatingActionLink
-		href={newHref}
-		label={kind === 'income'
-			? m['actions.add_subject']({ subject: m['nouns.income']({ count: 1 }) })
-			: m['actions.add_subject']({ subject: m['nouns.expense']({ count: 2 }) })}
-	/>
+	<FloatingActionLink href={newHref} label={m['actions.add_subject']({ subject: heading })} />
 </PageLayout>

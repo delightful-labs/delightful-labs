@@ -37,7 +37,8 @@
 			| 'edit'
 			| 'invalid'
 			| 'save'
-			| 'cropTitle',
+			| 'cropTitle'
+			| 'retry',
 			string
 		>
 		validateFile: (file: File) => boolean
@@ -68,7 +69,7 @@
 </script>
 
 <Text id={helpId}>{labels.formats} {labels.maxSize} {labels.resize}</Text>
-<FormFeedback {view} section="readiness" {onRetryReadiness} />
+<FormFeedback {view} section="readiness" retryLabel={labels.retry} {onRetryReadiness} />
 {#key profileId}
 	<FormContent {view} {onsubmit} {onreset} {oninput}>
 		{#snippet fields(view)}
@@ -108,7 +109,7 @@
 			{/if}
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback {view} section="result" />
+			<FormFeedback {view} section="result" retryLabel={labels.retry} />
 		{/snippet}
 	</FormContent>
 {/key}

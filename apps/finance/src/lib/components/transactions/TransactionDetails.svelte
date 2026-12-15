@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { Details } from 'delightful-ui'
 	import type { z } from 'zod'
 	import type { workerTransactionMetadata } from '#lib/contracts/worker-images.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import Avatar, { type AvatarImage } from '../identity/Avatar.svelte'
 
 	type AttributionProfile = AvatarImage & { displayName?: string | null | undefined }

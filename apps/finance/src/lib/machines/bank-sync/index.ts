@@ -2136,15 +2136,7 @@ export function selectBankView(
 					mapping: required(row.context.mapping),
 					selectedAccountId: row.context.selectedAccountId,
 					availableAccounts: row.context.eligibleAccounts,
-					showExisting: row.hasTag('show-existing'),
-					addAccountLabel: m['actions.add_subject_name']({
-						subject: m['nouns.account']({ count: 1 }),
-						name: row.context.provider.name
-					}),
-					linkedLabel:
-						row.context.mapping?.kind === 'linked'
-							? m['labels.linked_name']({ name: row.context.mapping.account.name })
-							: null
+					showExisting: row.hasTag('show-existing')
 				}
 			}
 		)

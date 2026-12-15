@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { tick } from 'svelte'
+	import { action } from '../../localization/index.js'
 	import { Button } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import ArticleListItem from './ArticleListItem.svelte'
 	let {
 		articleLabels,
-		moreLabel,
 		rows,
 		readable,
 		enabled,
@@ -22,7 +22,6 @@
 			string,
 			ReturnType<typeof import('../../machines/capture/library.js').selectArticleActionLabels>
 		>
-		moreLabel: string
 		rows: LibraryArticle[]
 		readable: Record<string, boolean>
 		enabled: boolean
@@ -108,7 +107,9 @@
 			{/if}{/each}
 	</ul>
 	{#if hasMore}
-		<Button type="button" aria-controls={listId} onclick={showNext}>{moreLabel}</Button>
+		<Button type="button" aria-controls={listId} onclick={showNext}
+			>{action('show', 'article', 2)}</Button
+		>
 	{/if}
 {/if}
 

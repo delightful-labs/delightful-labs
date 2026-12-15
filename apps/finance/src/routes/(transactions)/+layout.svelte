@@ -1,12 +1,8 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
-	import { fromStore } from 'svelte/store'
-	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
-	const controlView = fromStore(getFinanceWorker().client.view)
-
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	const navigation = getPageNavigation()
 	import { transactionKindForPath, transactionPages } from '#lib/domain/transaction-kind.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { page } from '$app/state'
 	import TransactionWorkspace from '#lib/components/transactions/TransactionWorkspace.svelte'
@@ -17,9 +13,7 @@
 	const pathname = $derived(url.pathname)
 	const kind = $derived(transactionKindForPath(pathname))
 	const config = $derived(transactionPages[kind])
-	const heading = $derived(
-		kind === 'income' ? m['nouns.income']({ count: 1 }) : m['nouns.expense']({ count: 2 })
-	)
+	const heading = $derived(m[config.noun]({ count: config.count }))
 	const index = $derived(pathname === config.path)
 	const listHref = $derived(page.params.id ? `${config.path}${url.search}` : undefined)
 </script>

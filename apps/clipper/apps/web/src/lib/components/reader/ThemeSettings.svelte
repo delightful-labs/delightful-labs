@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
 	import { RadioGroup, RadioItem } from 'delightful-ui'
+	import { t } from '../../localization/index.js'
 	import type { ReaderPreferences } from '../../reader/schema.js'
 	let {
 		value,

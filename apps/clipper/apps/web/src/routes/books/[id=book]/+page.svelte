@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { t, action, noun } from '../../../lib/localization/index.js'
 	import ReaderAnnotations from '../../../lib/annotations/ReaderAnnotations.svelte'
 	import { page } from '$app/state'
 	import { tick, untrack } from 'svelte'
@@ -7,6 +6,7 @@
 	import { useWorkerLibrary } from '../../../lib/runtime/worker/context.js'
 	import type { LibraryClient } from '../../../lib/runtime/worker/client.js'
 	import type { LibraryIntent } from '../../../lib/runtime/worker/protocol.js'
+	import { action, noun, t } from '../../../lib/localization/index.js'
 	import AccountDrawer from '../../../lib/integrations/AccountDrawer.svelte'
 	import SavedContent from '../../../lib/integrations/SavedContent.svelte'
 	import ReaderView from '../../../lib/components/reader/ReaderView.svelte'
@@ -198,7 +198,6 @@
 					sourceUrl={undefined}
 					preferences={reading.preferences}
 					progress={book.progress}
-					progressText={book.progressText}
 					focused={reading.focused}
 					enabled={reading.enabled}
 					headings={[]}

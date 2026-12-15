@@ -12,7 +12,6 @@
 		id: string
 		name: string
 		archived: boolean
-		actions: { edit: string; archive: string; restore: string; delete: string }
 		deletable?: boolean
 		readonly?: boolean
 	}
@@ -36,6 +35,10 @@
 			active: string
 			archived: string
 			all: string
+			edit: (name: string) => string
+			archive: (name: string) => string
+			restore: (name: string) => string
+			delete: (name: string) => string
 			save: string
 			cancel: string
 		}
@@ -145,7 +148,7 @@
 									onclick={() => {
 										editing = row.id
 										name = row.name
-									}}>{row.actions.edit}</Button
+									}}>{labels.edit(row.name)}</Button
 								>
 							{/if}
 							<Button
@@ -159,7 +162,9 @@
 									})
 								}}
 							>
-								{row.archived ? row.actions.restore : row.actions.archive}
+								{row.archived
+									? labels.restore(row.name)
+									: labels.archive(row.name)}
 							</Button>
 							<Button
 								type="button"
@@ -167,7 +172,7 @@
 								onclick={() => {
 									deletingId = row.id
 									confirmationOpen = true
-								}}>{row.actions.delete}</Button
+								}}>{labels.delete(row.name)}</Button
 							>
 						{/if}
 					</td>
@@ -177,7 +182,7 @@
 	</Table>
 {/if}
 <Dialog
-	heading={deleting ? deleting.actions.delete : labels.name}
+	heading={deleting ? labels.delete(deleting.name) : labels.name}
 	bind:open={confirmationOpen}
 	onclose={(event) => {
 		// Native return-focus completes before close. Ignore an old close event
@@ -195,7 +200,7 @@
 					onchange({ id: deleting.id, action: 'delete' })
 				}
 				confirmationOpen = false
-			}}>{deleting.actions.delete}</Button
+			}}>{labels.delete(deleting.name)}</Button
 		>
 	{/if}
 	<Button type="button" onclick={() => (confirmationOpen = false)}

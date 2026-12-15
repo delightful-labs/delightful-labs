@@ -1,18 +1,14 @@
 <script lang="ts">
-	import { action, noun } from '../../localization/index.js'
 	import { Popover } from 'delightful-ui'
+	import { action, noun } from '../../localization/index.js'
 	import type { ReaderFootnote } from '../../reader/structure.js'
 	let {
 		id,
 		note,
 		onfullnote,
 		onclose
-	}: {
-		id: string
-		note: ReaderFootnote | undefined
-		onfullnote: () => void
-		onclose: () => void
-	} = $props()
+	}: { id: string; note: ReaderFootnote | undefined; onfullnote: () => void; onclose: () => void } =
+		$props()
 </script>
 
 <Popover

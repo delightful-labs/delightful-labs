@@ -1,20 +1,16 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { Button, Popover, ScreenReaderText } from 'delightful-ui'
 	import Icon from '../navigation/AppIcon.svelte'
 	import SearchIcon from 'tdesign-icons-svg/src/search.svg?component'
 	import FilterIcon from 'tdesign-icons-svg/src/filter.svg?component'
+	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		search,
 		filters,
 		trailing
-	}: {
-		search: Snippet
-		filters: Snippet
-		trailing?: Snippet | undefined
-	} = $props()
+	}: { search: Snippet; filters: Snippet; trailing?: Snippet | undefined } = $props()
 	const id = $props.id()
 
 	function dismissPopover(event: KeyboardEvent) {

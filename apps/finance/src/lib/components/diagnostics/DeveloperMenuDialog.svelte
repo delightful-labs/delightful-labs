@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Dialog, SkipControl } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
+	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		children,
@@ -43,9 +43,7 @@
 		<dd><code>{accountId || m['developer.unavailable']()}</code></dd>
 	</dl>
 	<Button type="button" onclick={onOpenStateInspector}
-		>{m['actions.open_subject']({
-			subject: m['developer.stately_inspector']()
-		})}</Button
+		>{m['actions.open_subject']({ subject: m['developer.stately_inspector']() })}</Button
 	>
 	<a href="https://v2.inspector.jazz.tools/" target="_blank" rel="noopener noreferrer"
 		>{m['actions.open_subject']({ subject: m['developer.jazz_inspector']() })}</a

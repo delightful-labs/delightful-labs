@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { onMount } from 'svelte'
 	import { Button } from 'delightful-ui'
 	import { createActor, type SnapshotFrom, type ActorFromLogic } from 'xstate'
+	import { m } from '#lib/paraglide/messages.js'
 	import { photoCropperMachine } from './machine.js'
 	import CropperHandles from './CropperHandles.svelte'
 	import { keyboardNudge, sourcePointFromPointer } from './interaction.js'
@@ -10,7 +10,6 @@
 
 	let {
 		file,
-
 		aspectRatio = 1,
 		mask = 'none',
 		oncomplete,

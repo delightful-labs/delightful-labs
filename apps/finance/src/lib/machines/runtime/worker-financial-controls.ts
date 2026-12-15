@@ -508,7 +508,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 				id: 'sampleIncome',
 				src: 'sampleIncome',
 				onSnapshot: ({ event }) => ({
-					context: { sampleIncome: selectSampleTransactionsView(event.snapshot, 'income') }
+					context: { sampleIncome: selectSampleTransactionsView(event.snapshot) }
 				}),
 				onDone: ({ value, event }, enq) => {
 					if (!matchesState('closing', value) || event.output.outcome === 'unresolved')
@@ -521,7 +521,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 				id: 'sampleExpense',
 				src: 'sampleExpense',
 				onSnapshot: ({ event }) => ({
-					context: { sampleExpense: selectSampleTransactionsView(event.snapshot, 'expense') }
+					context: { sampleExpense: selectSampleTransactionsView(event.snapshot) }
 				}),
 				onDone: ({ value, event }, enq) => {
 					if (!matchesState('closing', value) || event.output.outcome === 'unresolved')

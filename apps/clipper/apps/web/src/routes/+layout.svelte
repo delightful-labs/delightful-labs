@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { t } from '../lib/localization/index.js'
 	import OfflineShell from '../lib/integrations/OfflineShell.svelte'
 	import type { Snippet } from 'svelte'
 	import {
@@ -10,6 +9,7 @@
 	import 'delightful-ui/theme.css'
 	import AppShell from '../lib/integrations/AppShell.svelte'
 	import Application from '../lib/integrations/Application.svelte'
+	import { t } from '../lib/localization/index.js'
 	let { children }: { children: Snippet } = $props()
 	let admitted = $state(false)
 	const serverUrl = $derived(

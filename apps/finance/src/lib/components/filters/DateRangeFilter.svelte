@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { InputDate, RadioGroup, RadioItem } from 'delightful-ui'
 	import { dateOnlyRange, todayDateOnly } from '#lib/domain/date-only.js'
+	import { m } from '#lib/paraglide/messages.js'
 	let {
 		start,
 		end,

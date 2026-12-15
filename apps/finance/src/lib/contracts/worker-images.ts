@@ -21,8 +21,6 @@ export const workerSavedImageView = z.strictObject({
 	activity: z.enum(['idle', 'loading', 'editing', 'saving'])
 })
 export const workerTransactionImage = z.strictObject({
-	previewLabel: z.string(),
-	removeLabel: z.string(),
 	id: z.uuid(),
 	fileId: z.uuid(),
 	file: z.file()

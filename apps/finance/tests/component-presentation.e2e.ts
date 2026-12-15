@@ -235,9 +235,7 @@ test(
 						failed: false,
 						message: 'Loading Workspaces…',
 						role: 'status',
-						showActions: false,
-						retryLabel: 'Retry',
-						selectLabel: 'Select Workspace'
+						showActions: false
 					},
 					onRetry: () => {}
 				}
@@ -287,21 +285,6 @@ test.describe('active application locale', () => {
 						}
 					],
 					counts: new Map([['category', { transactions: 1234, tags: 0 }]]),
-					rows: [
-						{
-							id: 'category',
-							name: 'User-owned category',
-							archived: false,
-							kindLabel: 'Expense',
-							categoryLabel: '',
-							actions: {
-								edit: 'Edit User-owned category',
-								archive: 'Archive User-owned category',
-								restore: 'Restore User-owned category',
-								delete: 'Delete User-owned category'
-							}
-						}
-					] satisfies import('../src/lib/contracts/worker-forms.js').WorkerClassificationRows['category'],
 					manageableCategoryIds: [],
 					archiveView: {
 						readiness: { kind: 'ready' },
@@ -326,12 +309,7 @@ test.describe('active application locale', () => {
 			mount(TransactionListItem, {
 				target: list,
 				props: {
-					labels: {
-						details: 'Transaction details',
-						category: 'User-owned category',
-						accessibleName:
-							'Transaction details: User-owned category, User-owned description, $1,234.56'
-					},
+					categoryName: 'User-owned category',
 					transaction: {
 						id: 'transaction',
 						organizationId: 'workspace',
@@ -359,4 +337,39 @@ test.describe('active application locale', () => {
 		)
 		await expect(fixture.getByText('User-owned description', { exact: true })).toBeVisible()
 	})
+})
+
+test('renders static sample controls before runtime feedback is available', async ({ page }) => {
+	await page.goto(fixtureURL)
+	await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeEnabled()
+	await page.evaluate(async () => {
+		const sveltePath = '/node_modules/svelte/src/index-client.js'
+		const samplePath = '/src/lib/components/samples/SampleTransactionControls.svelte'
+		const { mount }: typeof import('svelte') = await import(sveltePath)
+		const {
+			default: SampleTransactionControls
+		}: typeof import('../src/lib/components/samples/SampleTransactionControls.svelte') =
+			await import(samplePath)
+		const target = document.createElement('section')
+		target.id = 'sample-startup-fixture'
+		document.body.append(target)
+		mount(SampleTransactionControls, {
+			target,
+			props: {
+				kind: 'expense',
+				view: undefined,
+				onadd: () => {
+					throw new Error('A missing runtime cannot issue sample writes')
+				}
+			}
+		})
+	})
+	const fixture = page.locator('#sample-startup-fixture')
+	const add = fixture.getByRole('button', {
+		name: 'Add 25 sample Expense Transactions',
+		exact: true
+	})
+	await expect(add).toBeVisible()
+	await expect(add).toBeDisabled()
+	await expect(fixture.getByRole('status')).toHaveCount(0)
 })

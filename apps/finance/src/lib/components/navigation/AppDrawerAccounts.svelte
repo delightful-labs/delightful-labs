@@ -61,7 +61,9 @@
 					loadingMessage={m['status.loading_subject']({
 						subject: m['nouns.account']({ count: 2 })
 					})}
-					errorMessage={m['errors.load_subject']({ subject: m['nouns.account']({ count: 2 }) })}
+					errorMessage={m['errors.load_subject']({
+						subject: m['nouns.account']({ count: 2 })
+					})}
 				>
 					{#if accounts.length > 0}
 						<AccountSelection

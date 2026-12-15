@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { t, action, noun } from '../localization/index.js'
 	import { onMount, untrack } from 'svelte'
 	import { beforeNavigate } from '$app/navigation'
 	import { Button, Heading, StatusMessage } from 'delightful-ui'
 	import type { LibraryClient } from '../runtime/worker/client.js'
+	import { action, noun, t } from '../localization/index.js'
 	import { measureReaderText, measureSelection, renderHighlights } from './surface.js'
 	import type { BookAttachmentIdentity } from '../epub/reader-contracts.js'
 	import type { AnnotationCommand } from './schema.js'
@@ -24,7 +24,6 @@
 	} = $props()
 	const annotations = $derived($client.view.annotations)
 	const preview = $derived(annotations.preview)
-
 	function send(command: AnnotationCommand) {
 		client?.send({ type: 'ANNOTATION', command, ...(book ? { book } : {}) })
 	}

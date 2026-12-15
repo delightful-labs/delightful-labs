@@ -51,7 +51,6 @@ function createFormViewSchema<Result extends z.ZodType, Reason extends z.ZodType
 		})
 	])
 	return z.strictObject({
-		labels: z.strictObject({ retry: z.string(), close: z.string(), cancel: z.string() }).optional(),
 		feedbackMessages: z
 			.array(
 				z.union([

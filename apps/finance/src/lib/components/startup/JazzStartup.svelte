@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import Icon from '../navigation/AppIcon.svelte'
 	import { Button } from 'delightful-ui'
 	import LoadingContent from '../shared/LoadingContent.svelte'
@@ -7,12 +8,10 @@
 	let {
 		error = false,
 		message,
-		retryLabel,
 		onRetry
 	}: {
 		error?: boolean
 		message: string
-		retryLabel: string
 		onRetry?: () => void
 	} = $props()
 </script>
@@ -26,7 +25,7 @@
 	{#if error && onRetry}
 		<Button type="button" onclick={onRetry}>
 			<Icon style="width: 1em; height: 1em;" icon={RefreshIcon} />
-			{retryLabel}
+			{m['actions.retry']()}
 		</Button>
 	{/if}
 </div>

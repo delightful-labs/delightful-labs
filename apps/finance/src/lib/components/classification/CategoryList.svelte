@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import type { WorkerClassificationRows } from '#lib/contracts/worker-forms.js'
 	import { TagManager } from 'delightful-ui'
 	import type { Category } from '#lib/queries.js'
 	import { normalizedName } from '#lib/domain/names.js'
@@ -16,11 +15,9 @@
 		counts,
 		manageableCategoryIds,
 		archiveView,
-		onManage,
-		rows
+		onManage
 	}: {
 		categories: readonly Category[]
-		rows: WorkerClassificationRows['category']
 		counts: ReadonlyMap<string, { transactions: number; tags: number }>
 		manageableCategoryIds: readonly string[]
 		archiveView: ManagementView<ClassificationManagementValue>
@@ -39,7 +36,14 @@
 	</p>{/if}
 <TagManager
 	normalizeTag={normalizedName}
-	rows={rows.map((row) => ({ ...row, readonly: !manageableCategoryIds.includes(row.id) }))}
+	rows={categories
+		.filter((row) => !row.deleted)
+		.map((row) => ({
+			id: row.id,
+			name: row.name,
+			archived: !!row.archivedAt,
+			readonly: !manageableCategoryIds.includes(row.id)
+		}))}
 	disabled={!archiveView.canSubmit}
 	labels={{
 		name: m['nouns.category']({ count: 2 }),
@@ -49,6 +53,10 @@
 		active: m['archive_filter.active'](),
 		archived: m['archive_filter.archived'](),
 		all: m['archive_filter.all'](),
+		edit: (name) => m['actions.edit_subject']({ subject: name }),
+		archive: (name) => m['actions.archive_subject']({ subject: name }),
+		restore: (name) => m['actions.restore_subject']({ subject: name }),
+		delete: (name) => m['actions.delete_subject']({ subject: name }),
 		save: m['actions.save'](),
 		cancel: m['actions.cancel']()
 	}}
@@ -64,7 +72,11 @@
 	{#snippet details(id)}
 		{@const category = categories.find((row) => row.id === id)}
 		{#if category}
-			<td>{rows.find((row) => row.id === id)?.kindLabel}</td>
+			<td
+				>{category.kind === 'expense'
+					? m['nouns.expense']({ count: 2 })
+					: m['nouns.income']({ count: 1 })}</td
+			>
 			<td>{numbers.format(counts.get(id)?.transactions ?? 0)}</td>
 			<td>{numbers.format(counts.get(id)?.tags ?? 0)}</td>
 		{/if}

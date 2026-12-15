@@ -91,9 +91,11 @@ Finance's common control-label schema, lookup guard, view composer and copy-prop
 chains are removed. Feature controls, image/cropper labels, navigation and page
 headings call their own catalog at rendering sites. Existing machine-selected
 form feedback, account/archive outcomes, setup panels, startup results and update
-actions retain their owners. Classification's worker report retains authorized
-row data and current row actions rather than a static catalog. Shared profile and
-sharing compositions receive their normal labels at the mounting component.
+actions retain their owners. Classification's worker report retains form outcomes;
+authorized category/tag records already accompany it. Svelte binds the shared
+TagManager's named-action functions without a second row/translation catalog.
+The existing Finance profile components bind their own static copy to shared views;
+sharing compositions receive their natural caller labels.
 
 Clipper's library, reader, annotation, account and extension controls use the same
 boundary. Fixed library/account view wrappers, shell label context and static load
@@ -111,7 +113,7 @@ Retained backup/restore controls still wait for the worker's existing route
 acknowledgment before accepting commands. The strengthened native view-delivery
 barrier tests and strict session/selection/lease guards remain intact.
 
-Local qualification for the static-label simplification:
+Qualification at `c43577f4`, before the December 15 review:
 
 | Area | Verified coverage |
 | --- | --- |
@@ -147,6 +149,40 @@ cold-start/offline cases and the complete real-auth two-session sharing flow.
 The legacy endpoint cases retain their configured app scope. Changed-file
 formatting, whitespace and six-context guidance discovery also pass. Hosted CI
 must qualify the follow-up commit separately.
+
+The December 15 review compared all 145 Svelte files changed at `c43577f4` with
+the PR base and followed their matching machine selectors, worker contracts,
+catalog bindings and tests. It found incomplete removals from the earlier
+conversion: form Close/Cancel/Retry fields and a label-based rendering gate;
+startup/workspace retry and select labels; worker copies of transaction totals,
+page/row descriptions, category/tag actions, image labels and reading percentages;
+fixed-label prop chains; and unused route subscriptions. Those are removed.
+`FormModal.svelte` is identical to the PR base. App-owned static controls translate
+locally, named-record interpolation uses existing data, and the existing shared
+TagManager label functions resolve the current row name. Its current-row deletion
+and access guards remain intact. State-selected messages and changing actions
+retain their machine owners. Import/format-only component changes are restored to
+the base to keep the review focused. No catalogs, data permissions, SDK ownership,
+storage keys, timeouts or retry limits change in this correction.
+
+Completed local coverage for this review includes all source/service-worker and
+test types; Finance's 1,994 unit/native cases; Clipper's 1,014 unit/native, 40
+component, 77 cold-cache web and 12 packaged-extension cases; Local First's 1,499
+unit/model and 63 browser cases plus packed consumers; and DUI's 134 unit/model
+and seven TagManager browser cases. All ten standalone Finance component cases
+pass, including a new check that fixed sample controls remain visible and disabled
+before runtime feedback exists. The obsolete worker-label projection test is
+removed; native rename, archive/restore, deletion and access-withdrawal checks
+remain. Shared-library packaging, formatting/lint, links, six-context guidance
+discovery and all 26 monorepo tooling cases pass.
+
+The first full Finance browser run passed 269 cases and failed three final backup
+cases. Its first failure was a native metadata-read failure before the intended
+fixture commit fault; all three cases then passed unchanged against a fresh
+disposable backend. Full-sequence replay and hosted qualification are tracked on
+[PR #65](https://github.com/delightful-labs/delightful-labs/pull/65); isolated success
+is not evidence that the first whole-run failure was fixed. Backup assertions,
+native release/route barriers, worker counts and timing remain unchanged.
 
 Historical qualification for the earlier conversion follows; it is not evidence
 for subsequent changes.

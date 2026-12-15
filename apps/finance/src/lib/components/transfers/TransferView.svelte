@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import type { Snippet } from 'svelte'
 	import { fromStore } from 'svelte/store'
@@ -7,19 +6,14 @@
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { withQueryParams } from '#lib/domain/query-params.js'
 	import { Heading, StatusMessage } from 'delightful-ui'
+	import { m } from '#lib/paraglide/messages.js'
 	import PageHeader from '../navigation/PageHeader.svelte'
 	import FloatingActionLink from '../navigation/FloatingActionLink.svelte'
 	import TransferList from './TransferList.svelte'
 	import SavedTransferForm from './SavedTransferForm.svelte'
 	import TransactionWorkspace from '../transactions/TransactionWorkspace.svelte'
 	import Message from '../shared/Message.svelte'
-	let {
-		children,
-		navigation
-	}: {
-		children: Snippet
-		navigation: Snippet
-	} = $props()
+	let { children, navigation }: { children: Snippet; navigation: Snippet } = $props()
 	const { client } = getFinanceWorker()
 	const state = fromStore(client.view)
 	const url = $derived(page.shallow?.url ?? page.url)
@@ -56,9 +50,7 @@
 	{#if page.params.id}
 		<PageLayout {navigation}>
 			{#snippet pageHeading()}<PageHeader
-					title={m['labels.subject_details']({
-						subject: m['nouns.transfer']({ count: 1 })
-					})}
+					title={m['labels.subject_details']({ subject: m['nouns.transfer']({ count: 1 }) })}
 				/>{/snippet}
 			{#if view?.selected}
 				<SavedTransferForm
@@ -68,9 +60,7 @@
 				/>
 			{:else if view}
 				<Message
-					message={m['status.unavailable_subject']({
-						subject: m['nouns.transfer']({ count: 1 })
-					})}
+					message={m['status.unavailable_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
 				/>
 			{:else}
 				<StatusMessage

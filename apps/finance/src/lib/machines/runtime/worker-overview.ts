@@ -1,9 +1,3 @@
-import {
-	expenseTotalLabel,
-	financialPageLabels,
-	financialTotalLabels,
-	transactionRowLabels
-} from '../../localization/financial-lists.js'
 import { EXPENSE } from '../../domain/transaction-kind.js'
 import { resolveInternalTransferLinks } from '../../domain/internal-transfer.js'
 import {
@@ -70,7 +64,6 @@ export function selectWorkerOverview(
 	const visible = expenses.filter(
 		(row) => activeCategory === null || row.categoryId === activeCategory
 	)
-	const total = slices.reduce((sum, row) => sum + row.value, 0n)
 	const page = paginateTransactionGroups(groupTransactionsByDate(visible), requestedPage)
 	const rendered = page.groups.flatMap((group) => group.transactions)
 	return {
@@ -82,20 +75,14 @@ export function selectWorkerOverview(
 		hasExpenses: expenses.length > 0,
 		categoryIds: [...new Set(searched.map((row) => row.categoryId))].sort(),
 		categories: [...names],
-		rowLabels: Object.fromEntries(
-			rendered.map((row) => [row.id, transactionRowLabels(row, names.get(row.categoryId))])
-		),
 		tags: rendered.map((row) => [row.id, row.tagNames]),
-		total,
-		totalLabel: expenseTotalLabel(total, currency),
+		total: slices.reduce((sum, row) => sum + row.value, 0n),
 		page: page.page,
 		pageCount: page.pageCount,
-		pages: financialPageLabels(page.page, page.pageCount),
 		requestedPage,
 		groups: page.groups.map((group) => ({
 			bookedOn: group.bookedOn,
 			totals: [...group.totals],
-			totalLabels: financialTotalLabels(group.totals),
 			transactions: group.transactions.map(
 				({ id, bookedOn, amountMinor, currency, categoryId, description }) => ({
 					id,

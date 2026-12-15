@@ -3,26 +3,24 @@
 	import type { TransactionRow } from '#lib/queries.js'
 	let {
 		transactions,
-		rowLabels,
+		categoryNames,
 		tagNamesByTransaction,
 		transactionHref
 	}: {
 		transactions: readonly TransactionRow[]
-		rowLabels: import('#lib/contracts/worker-application.js').WorkerLedgerView['rowLabels']
+		categoryNames: ReadonlyMap<string, string>
 		tagNamesByTransaction: ReadonlyMap<string, readonly string[]>
 		transactionHref: (id: string) => string
 	} = $props()
 </script>
 
 <ul class="transactions" aria-live="polite">
-	{#each transactions as transaction (transaction.id)}
-		{@const labels = rowLabels[transaction.id]}
-		{#if labels}<TransactionListItem
-				{labels}
-				{transaction}
-				href={transactionHref(transaction.id)}
-				tagNames={tagNamesByTransaction.get(transaction.id) ?? []}
-			/>{/if}{/each}
+	{#each transactions as transaction (transaction.id)}<TransactionListItem
+			{transaction}
+			href={transactionHref(transaction.id)}
+			categoryName={categoryNames.get(transaction.categoryId)}
+			tagNames={tagNamesByTransaction.get(transaction.id) ?? []}
+		/>{/each}
 </ul>
 
 <style>

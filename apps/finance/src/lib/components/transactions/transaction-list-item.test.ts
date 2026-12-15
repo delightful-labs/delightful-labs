@@ -1,8 +1,3 @@
-import {
-	financialPageLabels,
-	financialTotalLabels,
-	transactionRowLabels
-} from '../../localization/financial-lists.js'
 import type { WorkerTransferListView } from '#lib/contracts/worker-application.js'
 import { groupTransactionsByDate } from '#lib/domain/transaction-groups.js'
 import { expect, it } from 'vitest'
@@ -42,7 +37,7 @@ it('renders a native list item with one named link, row content and query inheri
 		props: {
 			href: '/expenses/expense',
 			transaction,
-			labels: transactionRowLabels(transaction, 'Food'),
+			categoryName: 'Food',
 			tagNames: ['Weekly', 'Home']
 		},
 		context
@@ -60,7 +55,7 @@ it('keeps a useful accessible name when category and description are unavailable
 		props: {
 			href: '/expenses/expense?page=3',
 			transaction: { ...transaction, description: null },
-			labels: transactionRowLabels({ ...transaction, description: null }, undefined)
+			categoryName: undefined
 		},
 		context
 	})
@@ -90,7 +85,6 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 		props: {
 			view: {
 				pairs,
-				rowLabels: {},
 				selected: null,
 				accounts: [
 					{ id: 'checking', name: 'Checking', kind: 'cash', currency: 'USD' },
@@ -98,13 +92,11 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 				],
 				groups: groupTransactionsByDate(pairs.map((pair) => pair.expense)).map((group) => ({
 					...group,
-					totals: [...group.totals],
-					totalLabels: financialTotalLabels(group.totals)
+					totals: [...group.totals]
 				})),
 				noAccountsSelected: false,
 				page: 1,
 				pageCount: 1,
-				pages: financialPageLabels(1, 1),
 				requestedPage: 1
 			},
 			onPage: () => {},

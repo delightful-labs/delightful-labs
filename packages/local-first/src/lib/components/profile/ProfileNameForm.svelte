@@ -15,7 +15,7 @@
 		oninput,
 		onRetryReadiness
 	}: {
-		labels: { profile: string; description: string; displayName: string; save: string }
+		labels: { profile: string; description: string; displayName: string; save: string; retry: string }
 		profileId: string
 		displayName: string | null | undefined
 		view: ProfileView
@@ -28,7 +28,7 @@
 
 <Heading level="h2">{labels.profile}</Heading>
 <Text>{labels.description}</Text>
-<FormFeedback {view} section="readiness" {onRetryReadiness} />
+<FormFeedback {view} section="readiness" retryLabel={labels.retry} {onRetryReadiness} />
 {#key profileId}
 	<FormContent {view} {onsubmit} {onreset} {oninput}>
 		{#snippet fields(view)}
@@ -45,7 +45,7 @@
 			<Button type="submit" disabled={!view.canSubmit}>{labels.save}</Button>
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback {view} section="result" />
+			<FormFeedback {view} section="result" retryLabel={labels.retry} />
 		{/snippet}
 	</FormContent>
 {/key}

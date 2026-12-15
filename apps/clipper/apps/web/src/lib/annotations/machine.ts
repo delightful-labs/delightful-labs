@@ -148,11 +148,7 @@ const model = setup({
 			WRITE_FAILED: types(),
 			WRITE_UNKNOWN: types()
 		},
-		meta: types<{
-			channel?: string
-			name?: string
-			variant?: WorkflowMessage['variant']
-		}>(),
+		meta: types<{ channel?: string; name?: string; variant?: WorkflowMessage['variant'] }>(),
 		children: {
 			fingerprint: types<import('xstate').ActorRefFrom<typeof actors.fingerprint>>(),
 			recovery: types<import('xstate').ActorRefFrom<typeof actors.recovery>>(),

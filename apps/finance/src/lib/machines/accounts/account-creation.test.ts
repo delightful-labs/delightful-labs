@@ -110,9 +110,6 @@ describe('account creation scoped adoption', () => {
 		const f = fixture({
 			subject: () => 'Account',
 			defaults: messages,
-			retry: fallback,
-			close: () => 'Close',
-			cancel: () => 'Cancel',
 			reasonText: (reason) => locale + ':' + reason,
 			successMessage: (value) => locale + ':' + value.name
 		})

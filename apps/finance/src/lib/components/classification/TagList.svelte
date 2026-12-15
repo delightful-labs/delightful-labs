@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import type { WorkerClassificationRows } from '#lib/contracts/worker-forms.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
@@ -11,13 +10,13 @@
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
 		tags,
+		categoryNames,
 		archiveView,
 		onManage,
-		deletableTagIds = [],
-		rows
+		deletableTagIds = []
 	}: {
 		tags: readonly Tag[]
-		rows: WorkerClassificationRows['tag']
+		categoryNames: ReadonlyMap<string, string>
 		deletableTagIds?: readonly string[] | undefined
 		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
@@ -34,7 +33,12 @@
 	</p>{/if}
 <TagManager
 	normalizeTag={tagComparisonKey}
-	rows={rows.map((row) => ({ ...row, deletable: deletableTagIds.includes(row.id) }))}
+	rows={tags.map((row) => ({
+		id: row.id,
+		name: row.name,
+		archived: !!row.archivedAt,
+		deletable: deletableTagIds.includes(row.id)
+	}))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
 	labels={{
@@ -45,6 +49,10 @@
 		active: m['archive_filter.active'](),
 		archived: m['archive_filter.archived'](),
 		all: m['archive_filter.all'](),
+		edit: (name) => m['actions.edit_subject']({ subject: name }),
+		archive: (name) => m['actions.archive_subject']({ subject: name }),
+		restore: (name) => m['actions.restore_subject']({ subject: name }),
+		delete: (name) => m['actions.delete_subject']({ subject: name }),
 		save: m['actions.save'](),
 		cancel: m['actions.cancel']()
 	}}
@@ -59,8 +67,17 @@
 	{#snippet details(id)}
 		{@const tag = tags.find((row) => row.id === id)}
 		{#if tag}
-			<td>{rows.find((row) => row.id === id)?.kindLabel}</td>
-			<td>{rows.find((row) => row.id === id)?.categoryLabel}</td>
+			<td
+				>{tag.kind === 'expense'
+					? m['nouns.expense']({ count: 2 })
+					: m['nouns.income']({ count: 1 })}</td
+			>
+			<td
+				>{tag.categoryId
+					? (categoryNames.get(tag.categoryId) ??
+						m['status.unavailable_subject']({ subject: m['nouns.category']({ count: 1 }) }))
+					: m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</td
+			>
 		{/if}
 	{/snippet}
 </TagManager>

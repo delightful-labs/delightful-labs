@@ -21,7 +21,6 @@
 	} = $props()
 	const data = $derived(view.classification)
 	const scope = $derived(`${view.sessionRevision}:${view.selection.revision}`)
-	const rows = $derived(data?.forms.rows[kind] ?? [])
 
 	function send(form: ClassificationForm, command: WorkerFormCommand) {
 		onsend(form, command, view)
@@ -41,7 +40,6 @@
 	{#if kind === 'category'}
 		{#if data.countsMessage}<StatusMessage variant="loading" text={data.countsMessage} />{/if}
 		<CategoryList
-			{rows}
 			categories={data.categories}
 			counts={new Map(data.counts)}
 			manageableCategoryIds={data.manageableCategoryIds}
@@ -69,7 +67,11 @@
 	{:else}
 		{#key scope}
 			<TagList
-				{rows}
+				categoryNames={new Map(
+					data.categories
+						.filter((row) => !row.deleted)
+						.map((category) => [category.id, category.name])
+				)}
 				tags={data.tags}
 				deletableTagIds={data.deletableTagIds}
 				archiveView={data.forms.archiveTag}

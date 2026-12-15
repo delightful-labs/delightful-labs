@@ -204,7 +204,6 @@ export function selectShellView(
 		status: meta.find((state) => state !== undefined)?.status,
 		message: stateFeedback(meta),
 		admitted: snapshot?.matches({ running: { admission: 'open' } }) ?? false,
-		retryLabel: t('actions.retry'),
 		canRetry: snapshot ? snapshot.hasTag('retryable') && snapshot.can({ type: 'RETRY' }) : false
 	}
 }

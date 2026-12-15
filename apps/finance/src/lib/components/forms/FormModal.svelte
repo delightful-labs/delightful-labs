@@ -3,6 +3,7 @@
 	import { ButtonContent } from 'delightful-ui'
 	import type { ComponentProps } from 'svelte'
 	import type { FormPresentation } from '#lib/contracts/form-contract.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import AddIcon from 'tdesign-icons-svg/src/add.svg?component'
 	import SaveIcon from 'tdesign-icons-svg/src/save.svg?component'
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
@@ -17,17 +18,15 @@
 	const icons = { add: AddIcon, save: SaveIcon, close: CloseIcon }
 </script>
 
-{#if props.view.labels}
-	<Shared
-		{...props}
-		bind:this={modal}
-		closeLabel={props.view.labels.close}
-		cancelLabel={props.view.labels.cancel}
-	>
-		{#snippet buttonContent(kind, text, loading)}<ButtonContent
-				icon={icons[kind]}
-				{text}
-				{loading}
-			/>{/snippet}
-	</Shared>
-{/if}
+<Shared
+	{...props}
+	bind:this={modal}
+	closeLabel={m['actions.close']()}
+	cancelLabel={m['actions.cancel']()}
+>
+	{#snippet buttonContent(kind, text, loading)}<ButtonContent
+			icon={icons[kind]}
+			{text}
+			{loading}
+		/>{/snippet}
+</Shared>

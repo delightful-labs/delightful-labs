@@ -2,10 +2,12 @@
 	import { Button } from 'delightful-ui'
 	import type { ScopedFormView } from '../../contracts/scoped-form.js'
 	let {
+		retryLabel,
 		view,
 		section = 'all',
 		onRetryReadiness
 	}: {
+		retryLabel: string
 		view: ScopedFormView<Result, Reason>
 		section?: 'all' | 'readiness' | 'result'
 		onRetryReadiness?: (() => void) | undefined
@@ -28,6 +30,6 @@
 		<p role={message.role}>{message.text}</p>
 	{/if}
 {/each}
-{#if section !== 'result' && view.canRetryReadiness && view.labels && onRetryReadiness}
-	<Button type="button" onclick={onRetryReadiness}>{view.labels?.retry}</Button>
+{#if section !== 'result' && view.canRetryReadiness && onRetryReadiness}
+	<Button type="button" onclick={onRetryReadiness}>{retryLabel}</Button>
 {/if}

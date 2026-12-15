@@ -33,6 +33,7 @@
 	>
 		{#each kinds as kind (kind)}
 			<SampleTransactionControls
+				{kind}
 				view={liveView.current.samples?.[kind]}
 				onadd={() => client.addSamples(kind, liveView.current)}
 			/>

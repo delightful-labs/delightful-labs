@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { t } from '../../../lib/localization/index.js'
 	import ReaderAnnotations from '../../../lib/annotations/ReaderAnnotations.svelte'
 	import { page } from '$app/state'
 	import { useWorkerLibrary } from '../../../lib/runtime/worker/context.js'
@@ -7,6 +6,7 @@
 	import type { LibraryClient } from '../../../lib/runtime/worker/client.js'
 	import type { LibraryIntent } from '../../../lib/runtime/worker/protocol.js'
 	import { Button, Heading, StatusMessage } from 'delightful-ui'
+	import { t } from '../../../lib/localization/index.js'
 	import AccountDrawer from '../../../lib/integrations/AccountDrawer.svelte'
 	import ReaderFootnotes from '../../../lib/integrations/ReaderFootnotes.svelte'
 	import ReaderSettingsDrawer from '../../../lib/components/reader/ReaderSettingsDrawer.svelte'
@@ -196,7 +196,6 @@
 										sourceUrl={originalUrl}
 										preferences={reading.preferences}
 										progress={reader.progress}
-										progressText={$client?.readerProgressText}
 										focused={reading.focused}
 										enabled={reading.enabled}
 										{headings}

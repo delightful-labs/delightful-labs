@@ -89,22 +89,16 @@ export const workerLedgerFilters = z.strictObject({
 	query: z.string()
 })
 export const workerLedgerView = z.strictObject({
-	rowLabels: z.record(
-		z.string(),
-		z.strictObject({ details: z.string(), category: z.string(), accessibleName: z.string() })
-	),
 	filters: workerLedgerFilters,
 	noAccountsSelected: z.boolean(),
 	rangeValid: z.boolean(),
 	page: z.number().int().positive().safe(),
 	requestedPage: z.number().int().positive().safe(),
 	pageCount: z.number().int().positive().safe(),
-	pages: z.array(z.strictObject({ number: z.number().int().positive(), label: z.string() })),
 	groups: z.array(
 		z.strictObject({
 			bookedOn: z.string(),
 			transactions: z.array(transactionListRowSchema),
-			totalLabels: z.array(z.tuple([z.string(), z.string()])),
 			totals: z.array(z.tuple([z.string(), z.bigint()]))
 		})
 	),
@@ -114,17 +108,14 @@ export const workerLedgerView = z.strictObject({
 	currencies: z.array(z.string())
 })
 export const workerTransferListView = z.strictObject({
-	rowLabels: workerLedgerView.shape.rowLabels,
 	page: workerLedgerView.shape.page,
 	pageCount: workerLedgerView.shape.pageCount,
-	pages: workerLedgerView.shape.pages,
 	requestedPage: workerLedgerView.shape.requestedPage,
 	noAccountsSelected: z.boolean(),
 	groups: z.array(
 		z.strictObject({
 			bookedOn: z.string(),
 			transactions: z.array(transactionLedgerRecordSchema),
-			totalLabels: z.array(z.tuple([z.string(), z.string()])),
 			totals: z.array(z.tuple([z.string(), z.bigint()]))
 		})
 	),
@@ -134,7 +125,6 @@ export const workerTransferListView = z.strictObject({
 })
 export type WorkerTransferListView = z.output<typeof workerTransferListView>
 export const workerOverviewView = z.strictObject({
-	rowLabels: workerLedgerView.shape.rowLabels,
 	rangeValid: z.boolean(),
 	currencies: z.array(z.string()),
 	currency: z.string(),
@@ -147,10 +137,8 @@ export const workerOverviewView = z.strictObject({
 	categories: workerLedgerView.shape.categories,
 	tags: workerLedgerView.shape.tags,
 	total: z.bigint(),
-	totalLabel: z.string(),
 	page: workerLedgerView.shape.page,
 	pageCount: workerLedgerView.shape.pageCount,
-	pages: workerLedgerView.shape.pages,
 	requestedPage: workerLedgerView.shape.requestedPage,
 	groups: workerLedgerView.shape.groups
 })
@@ -478,8 +466,7 @@ export const financeWorkerView = z.strictObject({
 				scope: z.enum(['session', 'workspace']),
 				text: z.string(),
 				error: z.boolean(),
-				retry: z.boolean(),
-				retryLabel: z.string()
+				retry: z.boolean()
 			})
 		)
 		.default([]),
@@ -519,9 +506,7 @@ export const financeWorkerView = z.strictObject({
 				failed: z.boolean(),
 				message: z.string(),
 				role: z.enum(['status', 'alert']),
-				showActions: z.boolean(),
-				retryLabel: z.string(),
-				selectLabel: z.string()
+				showActions: z.boolean()
 			}),
 			canRetry: z.boolean()
 		})
@@ -568,7 +553,6 @@ export const financeWorkerView = z.strictObject({
 		.strictObject({
 			message: z.string(),
 			urgent: z.boolean(),
-			retryLabel: z.string(),
 			mode: z.enum(['waiting', 'working', 'complete', 'partial', 'conflict', 'failed']),
 			canRetry: z.boolean()
 		})

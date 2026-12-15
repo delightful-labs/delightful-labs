@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { onMount, tick, untrack, type Snippet } from 'svelte'
 	import { stopAfterShutdown } from '#lib/runtime/actor-lifecycle.js'
 	import { createActor } from 'xstate'
@@ -8,6 +7,7 @@
 		transactionImageSelectionMachine,
 		transactionImageSelectionPresentation
 	} from '#lib/machines/transactions/attachments/transaction-image-selection.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import ImageEditor from '../image-editor/ImageEditor.svelte'
 
 	let {

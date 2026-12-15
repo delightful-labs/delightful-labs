@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { t, noun } from '../../localization/index.js'
 	import { Button, Checkbox, RadioGroup, RadioItem } from 'delightful-ui'
 	import { libraryViews, type LibraryView } from '../../capture/organization.js'
 	import type { Tag } from '../../capture/tags.js'
+	import { noun, t } from '../../localization/index.js'
 	let {
 		view,
 		favorites,

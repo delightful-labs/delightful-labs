@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { t, action } from '../../localization/index.js'
 	import { Button, LoadingSpinner, StatusMessage } from 'delightful-ui'
 	import type { ImageView } from '../../images/view-machine.js'
+	import { action, t } from '../../localization/index.js'
 	let {
 		view,
 		alt,

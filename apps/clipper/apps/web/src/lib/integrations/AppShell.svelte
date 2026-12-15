@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { t } from '../localization/index.js'
 	import type { WorkflowMessage } from '../contracts/feedback.js'
 	import type { Snippet } from 'svelte'
 	import { SkipControl } from 'delightful-ui'
+	import { t } from '../localization/index.js'
 	import { setAccountSettings } from '../runtime/account-settings.js'
 	import { useWorkerLibrary } from '../runtime/worker/context.js'
 	let {

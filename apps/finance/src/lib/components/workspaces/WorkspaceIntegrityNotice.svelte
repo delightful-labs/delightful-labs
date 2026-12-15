@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, ScreenReaderText } from 'delightful-ui'
 	import type { WorkspaceIntegrityPresentation } from '#lib/machines/workspaces/workspace-integrity-owner.js'
 	let {
@@ -17,4 +18,4 @@
 {#if view.mode !== 'working' && message}
 	<p aria-hidden="true">{message}</p>
 {/if}
-{#if view.canRetry}<Button type="button" onclick={onRetry}>{view.retryLabel}</Button>{/if}
+{#if view.canRetry}<Button type="button" onclick={onRetry}>{m['actions.retry']()}</Button>{/if}

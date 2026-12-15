@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { untrack } from 'svelte'
 	import { fromStore } from 'svelte/store'
 	import { page } from '$app/state'
@@ -14,9 +13,9 @@
 	import type { WorkerCommandScope } from '#lib/contracts/worker-application.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import { withQueryParams } from '#lib/domain/query-params.js'
+	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const liveView = fromStore(client.view)
-
 	const url = $derived(page.shallow?.url ?? page.url)
 	const navigation = getPageNavigation()
 	const scopeKey = $derived.by(() => {

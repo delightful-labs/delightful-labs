@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { t, action } from '../localization/index.js'
 	import { onDestroy, untrack } from 'svelte'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import { Button, Dialog, FloatingActionButton, InputText, StatusMessage } from 'delightful-ui'
+	import { action, t } from '../localization/index.js'
 
 	let { actor }: { actor: LibraryClient } = $props()
 	// Library keys this form by client: observation and commands share that exact scope.
 	const client = untrack(() => actor)
-
 	const dialogId = $props.id()
 	let open = $state(false)
 	let url = $state('')

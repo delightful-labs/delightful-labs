@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { InputCurrency, InputDate, InputText, Select } from 'delightful-ui'
 	import type { Account, TransactionRow } from '#lib/queries.js'
 	import { minorUnitsToInput } from '#lib/domain/money.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import AppLink from '../navigation/AppLink.svelte'
 	let {
 		expense,
@@ -26,12 +26,8 @@
 	{#each [{ row: expense, source: true, path: '/expenses' }, { row: income, source: false, path: '/income' }] as side (side.row.id)}
 		<Select
 			label={side.source
-				? m['transfers.source_subject']({
-						subject: m['nouns.account']({ count: 1 })
-					})
-				: m['transfers.destination_subject']({
-						subject: m['nouns.account']({ count: 1 })
-					})}
+				? m['transfers.source_subject']({ subject: m['nouns.account']({ count: 1 }) })
+				: m['transfers.destination_subject']({ subject: m['nouns.account']({ count: 1 }) })}
 			id={`${id}-${side.row.id}-account`}
 			value={side.row.accountId}
 			disabled
@@ -51,12 +47,8 @@
 		/>
 		<InputDate
 			label={side.source
-				? m['transfers.source_subject']({
-						subject: m['nouns.date']({ count: 1 })
-					})
-				: m['transfers.destination_subject']({
-						subject: m['nouns.date']({ count: 1 })
-					})}
+				? m['transfers.source_subject']({ subject: m['nouns.date']({ count: 1 }) })
+				: m['transfers.destination_subject']({ subject: m['nouns.date']({ count: 1 }) })}
 			id={`${id}-${side.row.id}-date`}
 			value={side.row.bookedOn}
 			disabled
@@ -68,9 +60,9 @@
 				disabled
 			/>{/if}
 		<AppLink href={`${side.path}/${encodeURIComponent(side.row.id)}`}
-			>{side.source
-				? m['labels.subject_details']({ subject: m['nouns.expense']({ count: 1 }) })
-				: m['labels.subject_details']({ subject: m['nouns.income']({ count: 1 }) })}</AppLink
+			>{m['labels.subject_details']({
+				subject: side.source ? m['nouns.expense']({ count: 1 }) : m['nouns.income']({ count: 1 })
+			})}</AppLink
 		>
 	{/each}
 </form>

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	import type { ReaderHeading } from '../../reader/structure.js'
+	import { t } from '../../localization/index.js'
 	import ReaderToolbar from './ReaderToolbar.svelte'
 
 	let {
@@ -13,7 +13,6 @@
 		sourceUrl,
 		preferences,
 		progress,
-		progressText,
 		contents,
 		focused,
 		enabled,
@@ -27,7 +26,6 @@
 		open?: boolean
 		sourceUrl: string | undefined
 		preferences: ReaderPreferences
-		progressText: string | undefined
 		progress?: number | undefined
 		contents?: Snippet<[() => void]> | undefined
 		focused: boolean
@@ -75,7 +73,6 @@
 		{sourceUrl}
 		{preferences}
 		{progress}
-		{progressText}
 		{contents}
 		{enabled}
 		{headings}

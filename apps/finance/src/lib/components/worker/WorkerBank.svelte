@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import { beforeNavigate } from '$app/navigation'
 	import { getFinanceWorker } from '../../runtime/worker/context.js'
@@ -7,6 +6,7 @@
 	import BankSync from '../banks/BankSync.svelte'
 	import BankSyncLog from '../banks/BankSyncLog.svelte'
 	import { StatusMessage } from 'delightful-ui'
+	import { m } from '../../paraglide/messages.js'
 	const { client } = getFinanceWorker()
 	const state = fromStore(client.view)
 	const bank = $derived(state.current.bank)

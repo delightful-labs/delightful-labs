@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t, action, noun } from '../localization/index.js'
+	import { t, action, noun, namedAction } from '../localization/index.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { untrack } from 'svelte'
 	import { createAttachmentKey } from 'svelte/attachments'
@@ -53,7 +53,6 @@
 		>
 			{#snippet search()}
 				<LibrarySearch
-					label={action('search', 'article', 2)}
 					query={filterState.query}
 					enabled={view.search.enabled}
 					onquery={(query) => client.send({ type: 'QUERY', query })}
@@ -82,7 +81,6 @@
 	{#if view.emptyMessage}<p>{view.emptyMessage.text}</p>{/if}
 	<ArticleList
 		articleLabels={view.articleLabels}
-		moreLabel={action('show', 'article', 2)}
 		rows={view.rows}
 		hasMore={$client.hasMore}
 		onmore={() => client.more()}
@@ -154,6 +152,10 @@
 				active: t('archive_filter.active'),
 				archived: t('archive_filter.archived'),
 				all: t('archive_filter.all'),
+				edit: (name) => namedAction('edit', name),
+				archive: (name) => namedAction('archive', name),
+				restore: (name) => namedAction('restore', name),
+				delete: (name) => namedAction('delete', name),
 				save: action('save', 'tag'),
 				cancel: t('actions.cancel')
 			}}

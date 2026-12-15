@@ -39,13 +39,10 @@ export function financeFormReasonText(reason: keyof typeof formReasonText): stri
 	return formReasonText[reason]()
 }
 export function createFinanceFormFeedback<Result, Reason>(
-	binding: Omit<FormFeedbackBinding<Result, Reason>, 'defaults' | 'retry' | 'close' | 'cancel'>
+	binding: Omit<FormFeedbackBinding<Result, Reason>, 'defaults'>
 ): FormFeedbackBinding<Result, Reason> {
 	return {
 		...binding,
-		defaults: formMessages,
-		retry: () => m['actions.retry'](),
-		close: () => m['actions.close'](),
-		cancel: () => m['actions.cancel']()
+		defaults: formMessages
 	}
 }

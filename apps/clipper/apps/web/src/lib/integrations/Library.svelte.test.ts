@@ -84,7 +84,6 @@ function fixture(title = 'First article') {
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
-		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: undefined,
 		article: undefined,

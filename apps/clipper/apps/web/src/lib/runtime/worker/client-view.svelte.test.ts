@@ -31,7 +31,6 @@ function render(scope = crypto.randomUUID()): LibraryRender {
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
-		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: undefined,
 		article: undefined,

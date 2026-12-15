@@ -10,7 +10,6 @@
 		type PwaUpdatePresentation
 	} from '#lib/machines/pwa/pwa-update.js'
 
-	let { laterLabel }: { laterLabel: string } = $props()
 	let view = $state<PwaUpdatePresentation>()
 	let accept = () => {}
 	let later = () => {}

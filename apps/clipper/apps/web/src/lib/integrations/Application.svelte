@@ -110,61 +110,61 @@
 	{/if}
 {/snippet}
 {#snippet controls()}
-	{#if view}<section class="account-controls" aria-label={t('app.title')}>
-			{#if oauth?.message}<StatusMessage {...oauth.message} />{/if}
-			{#if atprotoEnabled && view?.canRestore && !view.canLogout}
-				<form
-					onsubmit={(event) => {
-						event.preventDefault()
-						client?.post({ type: 'ATPROTO', scope: accountScope, handle })
-					}}
-				>
-					<InputText
-						label={t('account.atproto.handle_label')}
-						bind:value={handle}
-						autocomplete="username"
-						required
-						disabled={oauth?.busy}
-					/>
-					<Button type="submit" disabled={oauth?.busy}>{t('account.atproto.sign_in')}</Button>
-				</form>
-			{/if}
-			{#if !shell && view?.message.text}<StatusMessage {...view.message} />{/if}
-			{#if view?.feedbackMessage}<StatusMessage {...view.feedbackMessage} />{/if}
-			{#if view?.showIdentityForm}<Button type="button" onclick={() => account({ type: 'CREATE' })}
-					>{action('create', 'account')}</Button
-				>{/if}
-			{#if view?.canRestore}
-				<form
-					onsubmit={(event) => {
-						event.preventDefault()
-						const value = phrase
-						phrase = ''
-						account({ type: 'RESTORE', phrase: value })
-					}}
-				>
-					<Textarea
-						label={t('account.recovery.phrase_label')}
-						bind:value={phrase}
-						autocomplete="off"
-						spellcheck={false}
-						required
-					/>
-					<Button type="submit">{action('restore', 'account')}</Button>
-				</form>
-			{/if}
-			{#if recoveryAvailable}<RecoveryView
-					labels={recoveryMessages()}
-					view={recovery}
-					onReveal={() => recover('REVEAL')}
-					onRetry={() => recover('RETRY')}
-					onHide={() => recover('HIDE')}
-				/>{/if}
-			{#if !shell}{@render retryControls()}{/if}
-			{#if view?.canLogout}<Button type="button" onclick={() => account({ type: 'LOGOUT' })}
-					>{t('actions.sign_out')}</Button
-				>{/if}
-		</section>{/if}
+	<section class="account-controls" aria-label={t('app.title')}>
+		{#if oauth?.message}<StatusMessage {...oauth.message} />{/if}
+		{#if atprotoEnabled && view?.canRestore && !view.canLogout}
+			<form
+				onsubmit={(event) => {
+					event.preventDefault()
+					client?.post({ type: 'ATPROTO', scope: accountScope, handle })
+				}}
+			>
+				<InputText
+					label={t('account.atproto.handle_label')}
+					bind:value={handle}
+					autocomplete="username"
+					required
+					disabled={oauth?.busy}
+				/>
+				<Button type="submit" disabled={oauth?.busy}>{t('account.atproto.sign_in')}</Button>
+			</form>
+		{/if}
+		{#if !shell && view?.message.text}<StatusMessage {...view.message} />{/if}
+		{#if view?.feedbackMessage}<StatusMessage {...view.feedbackMessage} />{/if}
+		{#if view?.showIdentityForm}<Button type="button" onclick={() => account({ type: 'CREATE' })}
+				>{action('create', 'account')}</Button
+			>{/if}
+		{#if view?.canRestore}
+			<form
+				onsubmit={(event) => {
+					event.preventDefault()
+					const value = phrase
+					phrase = ''
+					account({ type: 'RESTORE', phrase: value })
+				}}
+			>
+				<Textarea
+					label={t('account.recovery.phrase_label')}
+					bind:value={phrase}
+					autocomplete="off"
+					spellcheck={false}
+					required
+				/>
+				<Button type="submit">{action('restore', 'account')}</Button>
+			</form>
+		{/if}
+		{#if recoveryAvailable}<RecoveryView
+				labels={recoveryMessages()}
+				view={recovery}
+				onReveal={() => recover('REVEAL')}
+				onRetry={() => recover('RETRY')}
+				onHide={() => recover('HIDE')}
+			/>{/if}
+		{#if !shell}{@render retryControls()}{/if}
+		{#if view?.canLogout}<Button type="button" onclick={() => account({ type: 'LOGOUT' })}
+				>{t('actions.sign_out')}</Button
+			>{/if}
+	</section>
 {/snippet}
 {#if shell}{@render shell(
 		controls,

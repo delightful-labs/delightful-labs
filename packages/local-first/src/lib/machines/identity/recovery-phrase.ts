@@ -269,7 +269,7 @@ export function selectRecoveryPhraseView(
 	const labels =
 		meta.find((state) => state?.messages)?.messages?.() ??
 		workflowMessages(createRecoveryMessages('en'))
-	const presentation: Omit<RecoveryPresentation, 'labels'> = {
+	const presentation: RecoveryPresentation = {
 		revealLabel: meta.find((state) => state?.revealLabel)?.revealLabel?.(labels) ?? labels.show,
 		feedback: meta.find((state) => state?.feedback)?.feedback?.(labels) ?? null
 	}

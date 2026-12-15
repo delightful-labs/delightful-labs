@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { noun } from '../../lib/localization/index.js'
 	import AccountDrawer from '../../lib/integrations/AccountDrawer.svelte'
 	import { Heading } from 'delightful-ui'
 	import { getAccountSettings } from '../../lib/runtime/account-settings.js'
+	import { noun } from '../../lib/localization/index.js'
 	const settings = getAccountSettings()
 	let accountDrawer: ReturnType<typeof AccountDrawer> | undefined = $state()
 	const accountControl = $derived(accountDrawer?.getControl())

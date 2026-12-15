@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t, action } from '../../localization/index.js'
 	import { Button } from 'delightful-ui'
+	import { t, action } from '../../localization/index.js'
 	let {
 		trashed,
 		archived,

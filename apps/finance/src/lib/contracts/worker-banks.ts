@@ -81,9 +81,7 @@ export const workerBankPresentation = z
 				]),
 				selectedAccountId: z.string(),
 				availableAccounts: z.array(persistedAccountSchema),
-				showExisting: z.boolean(),
-				addAccountLabel: z.string(),
-				linkedLabel: z.string().nullable()
+				showExisting: z.boolean()
 			})
 		)
 	})

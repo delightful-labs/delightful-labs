@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Checkbox } from 'delightful-ui'
 	import type { Account } from '../../queries.js'
 	import Icon from '../navigation/AppIcon.svelte'
@@ -7,6 +6,7 @@
 	import IncomeIcon from 'tdesign-icons-svg/src/arrow-down.svg?component'
 	import { formatSignedMoney } from '../../domain/money.js'
 	import { getLocale } from '../../paraglide/runtime.js'
+	import { m } from '../../paraglide/messages.js'
 	let {
 		accounts,
 		accountBalances = null,

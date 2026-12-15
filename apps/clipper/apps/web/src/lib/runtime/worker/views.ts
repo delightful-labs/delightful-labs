@@ -1,4 +1,3 @@
-import { readingProgressText } from '../../localization/reader.js'
 import { readingProgressSchema, documentReadingProgress } from '../../reader/schema.js'
 import { selectAtprotoView } from '../../machines/runtime/atproto.js'
 import type { LibraryArticle } from '../../contracts/articles.js'
@@ -27,7 +26,7 @@ function projectBookProgress(
 ) {
 	if (book.kind !== 'available') return book
 	const progress = documentReadingProgress(book.content.book, readings)
-	return { ...book, progress, progressText: readingProgressText(progress) }
+	return { ...book, progress }
 }
 /** Only explicit render projections cross the channel. SDK/actor contexts never do. */
 function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>) {
@@ -107,8 +106,6 @@ function projectRuntimePayload(snapshot: SnapshotFrom<typeof workerHostMachine>)
 					reader,
 					// Progress changes independently of the immutable reader payload revision.
 					readerProgress: currentProgress,
-					readerProgressText:
-						currentProgress === undefined ? undefined : readingProgressText(currentProgress),
 					readerRevision: readerRevision(content),
 					tagArticle: tagArticle ? rowView(tagArticle) : undefined,
 					article: article

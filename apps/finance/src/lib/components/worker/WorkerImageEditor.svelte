@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { onMount, untrack } from 'svelte'
 	import { createActor } from 'xstate'
 	import { Dialog } from 'delightful-ui'
@@ -7,15 +6,8 @@
 	import { imageEditorMachine } from '../../machines/images/image-editor.js'
 	import { financeImageEditorCancel } from '../../contracts/worker-images.js'
 	import { stopAfterShutdown } from '../../runtime/actor-lifecycle.js'
-	let {
-		file,
-		port,
-		onfinish
-	}: {
-		file: File
-		port: MessagePort
-		onfinish: () => void
-	} = $props()
+	import { m } from '../../paraglide/messages.js'
+	let { file, port, onfinish }: { file: File; port: MessagePort; onfinish: () => void } = $props()
 	const actor = untrack(() =>
 		createActor(imageEditorMachine, { input: { file, mode: 'perspective' } })
 	)

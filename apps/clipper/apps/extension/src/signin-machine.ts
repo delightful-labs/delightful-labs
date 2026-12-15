@@ -201,10 +201,7 @@ export function createSignInMachine(cap: {
 }
 export function signInView(
 	account: ApplicationSnapshot | undefined,
-	confirmation: {
-		context: Context
-		hasTag: (tag: 'confirming') => boolean
-	}
+	confirmation: { context: Context; hasTag: (tag: 'confirming') => boolean }
 ) {
 	const view = selectApplicationView(account, true)
 	return {

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { readingProgressText } from '../../localization/reader.js'
 	import type { selectArticleActionLabels } from '../../machines/capture/library.js'
 	import { t, action } from '../../localization/index.js'
 	import { Button, Heading } from 'delightful-ui'
@@ -42,7 +41,7 @@
 		</Heading>
 	</div>
 	<div class="article-metadata">
-		<ReadingProgress text={readingProgressText(row.readingProgress)} />
+		<ReadingProgress value={row.readingProgress} />
 		<ArticleActionsPopover
 			label={row.contentKind === 'epub' ? action('manage', 'book') : t('library.article_actions')}
 			descriptionId={`${id}-title`}

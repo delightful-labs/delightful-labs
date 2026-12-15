@@ -2,12 +2,8 @@
 	import type { ComponentProps } from 'svelte'
 	import SavedContent from '../SavedContent.svelte'
 	import ReaderFootnotes from '../ReaderFootnotes.svelte'
-	let {
-		input
-	}: {
-		input: ComponentProps<typeof SavedContent> & {}
-	} = $props()
-	export function update(next: ComponentProps<typeof SavedContent> & {}) {
+	let { input }: { input: ComponentProps<typeof SavedContent> } = $props()
+	export function update(next: ComponentProps<typeof SavedContent>) {
 		input = next
 	}
 </script>

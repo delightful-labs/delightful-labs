@@ -180,8 +180,7 @@ export function createFinanceWorkerClient(
 					scope: 'session',
 					text: m['database.start_error'](),
 					error: true,
-					retry: canRetrySession,
-					retryLabel: m['actions.retry']()
+					retry: canRetrySession
 				}
 			],
 			identityId: view.identityId,

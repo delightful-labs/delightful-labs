@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
 	import type { Snippet } from 'svelte'
 	import TopNavigation from '../../integrations/TopNavigation.svelte'
 	import { Button, Icon } from 'delightful-ui'
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
 	import SettingsIcon from 'tdesign-icons-svg/src/setting-1.svg?component'
+	import { t } from '../../localization/index.js'
 
 	let {
 		controlsId,

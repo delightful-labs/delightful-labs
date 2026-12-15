@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import NavigationSpacer from '../navigation/NavigationSpacer.svelte'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '../navigation/PageHeader.svelte'
@@ -8,6 +7,7 @@
 	import { onMount, type Snippet } from 'svelte'
 	import { page } from '$app/state'
 	import { isMobile } from '#lib/runtime/viewport.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import Icon from '../navigation/AppIcon.svelte'
 	import ListIcon from 'tdesign-icons-svg/src/view-list.svg?component'
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
@@ -119,9 +119,7 @@
 				<Icon icon={drawerOpen ? CloseIcon : ListIcon} />
 				<ScreenReaderText
 					>{drawerOpen
-						? m['actions.close_subject']({
-								subject: m['nouns.transaction']({ count: 2 })
-							})
+						? m['actions.close_subject']({ subject: m['nouns.transaction']({ count: 2 }) })
 						: m['actions.open_subject']({
 								subject: m['nouns.transaction']({ count: 2 })
 							})}</ScreenReaderText

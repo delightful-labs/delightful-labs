@@ -1,5 +1,4 @@
 <script lang="ts" generics="Row extends TransactionListRow = TransactionRow">
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import type { TransactionRow } from '#lib/queries.js'
 	import { Details, Heading, Pagination, Text } from 'delightful-ui'
@@ -8,16 +7,15 @@
 	import ChevronRight from 'tdesign-icons-svg/src/chevron-right.svg?component'
 	import PaginationLink from '../navigation/PaginationLink.svelte'
 	import SplitRow from '../shared/SplitRow.svelte'
-	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
+	import { formatSignedMoney } from '#lib/domain/money.js'
 	import type { TransactionDay, TransactionListRow } from '#lib/domain/transaction-groups.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import TransactionListItem from './TransactionListItem.svelte'
 
 	let {
-		pages,
-		rowLabels,
-
 		groups,
+		categoryNames,
 		tagNamesByTransaction,
 		noAccountsSelected,
 		page,
@@ -28,9 +26,8 @@
 		item,
 		showTotals = true
 	}: {
-		pages: readonly { number: number; label: string }[]
-		rowLabels: import('#lib/contracts/worker-application.js').WorkerLedgerView['rowLabels']
-		groups: readonly (TransactionDay<Row> & { totalLabels: ReadonlyMap<string, string> })[]
+		groups: readonly TransactionDay<Row>[]
+		categoryNames: ReadonlyMap<string, string>
 		tagNamesByTransaction: ReadonlyMap<string, readonly string[]>
 		noAccountsSelected: boolean
 		page: number
@@ -54,6 +51,14 @@
 		event.preventDefault()
 		onPage(number)
 	}
+	const pageNumbers = $derived.by(() => {
+		// Five slots, including ellipses. Near either boundary, use the spare
+		// slots for page numbers so navigation never shrinks as the page changes.
+		if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1)
+		const start = page <= 3 ? 2 : page >= pageCount - 2 ? pageCount - 2 : page
+		const end = page <= 3 ? 3 : page >= pageCount - 2 ? pageCount - 1 : page
+		return [1, ...Array.from({ length: end - start + 1 }, (_, index) => start + index), pageCount]
+	})
 	const listId = $props.id()
 	const dateFormatter = $derived(
 		new Intl.DateTimeFormat(getLocale(), {
@@ -88,7 +93,13 @@
 							{#snippet trailing()}
 								<div class="totals">
 									{#each showTotals ? [...group.totals] : [] as [currency, amount] (currency)}
-										<Text size="sm" as="span" aria-label={group.totalLabels.get(currency)}>
+										<Text
+											size="sm"
+											as="span"
+											aria-label={m['transactions.daily_total_amount']({
+												amount: formatSignedMoney(amount, currency, getLocale())
+											})}
+										>
 											{formatSignedMoney(amount, currency, getLocale())}
 										</Text>
 									{/each}
@@ -98,14 +109,13 @@
 					{/snippet}
 					<ul class="entries">
 						{#each group.transactions as transaction (transaction.id)}
-							{@const labels = rowLabels[transaction.id]}
 							{#if item}
 								{@render item(transaction)}
-							{:else if labels}
+							{:else}
 								<TransactionListItem
-									{labels}
 									href={transactionHref(transaction.id)}
 									{transaction}
+									categoryName={categoryNames.get(transaction.categoryId)}
 									tagNames={tagNamesByTransaction.get(transaction.id) ?? []}
 								/>
 							{/if}
@@ -122,16 +132,15 @@
 					onclick={(event) => selectPage(event, page - 1)}
 					disabled={page === 1}>‹</PaginationLink
 				>
-				{#each pages as pageItem, index (pageItem.number)}
-					{@const number = pageItem.number}
-					{#if index > 0 && number - (pages[index - 1]?.number ?? number) > 1}
+				{#each pageNumbers as number, index (number)}
+					{#if index > 0 && number - (pageNumbers[index - 1] ?? number) > 1}
 						<PaginationLink
 							label={m['labels.more_subjects']({ subjects: m['nouns.page']({ count: 2 }) })}
 							ellipsis>…</PaginationLink
 						>
 					{/if}
 					<PaginationLink
-						label={pageItem.label}
+						label={m['labels.page_number']({ number: number })}
 						href={pageHref(number)}
 						onclick={(event) => selectPage(event, number)}
 						current={page === number}>{number}</PaginationLink

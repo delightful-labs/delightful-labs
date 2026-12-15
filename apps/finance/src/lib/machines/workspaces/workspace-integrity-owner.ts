@@ -397,7 +397,6 @@ export function selectWorkspaceIntegrityPresentation(
 ): import('../../contracts/workspace-integrity-contract.js').WorkspaceIntegrityView & {
 	message: string
 	urgent: boolean
-	retryLabel: string
 } {
 	const view = selectWorkspaceIntegrityView(report)
 	const messages = {
@@ -411,8 +410,7 @@ export function selectWorkspaceIntegrityPresentation(
 	return {
 		...view,
 		message: messages[view.mode](),
-		urgent: view.mode === 'failed' || view.mode === 'conflict',
-		retryLabel: m['actions.retry']()
+		urgent: view.mode === 'failed' || view.mode === 'conflict'
 	}
 }
 export type WorkspaceIntegrityPresentation = ReturnType<typeof selectWorkspaceIntegrityPresentation>

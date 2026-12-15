@@ -315,8 +315,7 @@ function sampleFeedbackText(busy: boolean, saved: number, failed: boolean): stri
 
 export function selectSampleTransactionsView(
 	snapshot:
-		import('xstate').SnapshotFrom<ReturnType<typeof createSampleTransactionsMachine>> | undefined,
-	kind: TransactionKind
+		import('xstate').SnapshotFrom<ReturnType<typeof createSampleTransactionsMachine>> | undefined
 ) {
 	const busy =
 		!snapshot ||
@@ -326,12 +325,6 @@ export function selectSampleTransactionsView(
 	const failed = snapshot?.matches('failure') === true || snapshot?.matches('partial') === true
 	const saved = snapshot?.context.saved ?? 0
 	return {
-		addLabel: m['actions.add_sample_count_kind_subjects']({
-			count: 25,
-			kind: kind === 'income' ? m['nouns.income']({ count: 1 }) : m['nouns.expense']({ count: 1 }),
-			subjects: m['nouns.transaction']({ count: 25 })
-		}),
-		description: m['transactions.samples.description'](),
 		message: sampleFeedbackText(busy, saved, failed),
 		busy,
 		saved,

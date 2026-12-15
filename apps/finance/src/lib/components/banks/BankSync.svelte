@@ -169,12 +169,15 @@
 					<li>
 						<p>{provider.name}</p>
 						{#if provider.mapping.kind === 'linked'}
-							<p>{provider.linkedLabel}</p>
+							<p>{m['labels.linked_name']({ name: provider.mapping.account.name })}</p>
 						{:else if provider.mapping.kind === 'broken'}
 							<p>{m['bank.mapping_failure']()}</p>
 						{:else}
 							<Button type="button" disabled={busy} onclick={() => onCreateAccount(provider.id)}
-								>{provider.addAccountLabel}</Button
+								>{m['actions.add_subject_name']({
+									subject: m['nouns.account']({ count: 1 }),
+									name: provider.name
+								})}</Button
 							>
 						{/if}
 						{#if provider.showExisting}

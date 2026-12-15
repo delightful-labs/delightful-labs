@@ -45,7 +45,6 @@ export type FormResult<Result, Reason> =
 export type ScopedFormView<Result, Reason> = {
 	feedbackDescriptors?: readonly FormFeedbackDescriptor[]
 	feedbackMessages?: readonly (FeedbackMessage & { section: 'readiness' | 'result' })[] | undefined
-	labels?: { retry: string; close: string; cancel: string } | undefined
 	readiness: FormReadiness<Reason> | { kind: 'observing' | 'failed' | 'closed' }
 	content: { kind: 'fields' } | { kind: 'success'; value: Result }
 	activity:
@@ -63,14 +62,7 @@ export type ScopedFormView<Result, Reason> = {
 /** Shared rendering surface for form components. */
 export type FormPresentation = Pick<
 	ScopedFormView<unknown, unknown>,
-	| 'labels'
-	| 'activity'
-	| 'content'
-	| 'canSubmit'
-	| 'canReset'
-	| 'canOpen'
-	| 'fieldsEditable'
-	| 'draftRevision'
+	'activity' | 'content' | 'canSubmit' | 'canReset' | 'canOpen' | 'fieldsEditable' | 'draftRevision'
 >
 
 /** Revision is assigned by the owner; domain availability must echo it. */
@@ -194,9 +186,6 @@ export type FormFeedbackBinding<Result, Reason> = {
 	subject: () => string
 	reasonText: (reason: Reason) => string
 	defaults: FormFeedbackMessages
-	retry: () => string
-	close: () => string
-	cancel: () => string
 	invalidMessages?: (issues: readonly FormIssue[]) => readonly string[]
 	successMessage?: (value: Result) => string
 	action?: 'save' | 'archive'

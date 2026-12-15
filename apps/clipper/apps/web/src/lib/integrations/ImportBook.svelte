@@ -1,14 +1,13 @@
 <script lang="ts">
-	import { t, action } from '../localization/index.js'
 	import { goto } from '$app/navigation'
 	import { onDestroy, untrack } from 'svelte'
 	import { Button, InputFile, StatusMessage } from 'delightful-ui'
 	import type { LibraryClient } from '../runtime/worker/client.js'
+	import { action, t } from '../localization/index.js'
 
 	let { actor }: { actor: LibraryClient } = $props()
 	// Library keys this attachment by client. Its gesture binding cannot cross scope.
 	const client = untrack(() => actor)
-
 	const view = $derived($client.view.epubImport)
 	let file = $state<File | null>(null)
 	let operationId: string | undefined

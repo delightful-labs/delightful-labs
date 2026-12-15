@@ -132,7 +132,6 @@
 					<JazzStartup
 						message={startup.text}
 						error={startup.error}
-						retryLabel={startup.retryLabel}
 						{...startup.retry
 							? {
 									onRetry: () =>
@@ -162,7 +161,6 @@
 		<JazzStartup
 			message={live?.current.startupMessages[0]?.text ?? m['database.starting']()}
 			error={live?.current.startupMessages[0]?.error ?? false}
-			retryLabel={m['actions.retry']()}
 			{...live?.current.startupMessages[0]?.retry ? { onRetry: () => client?.retrySession() } : {}}
 		/>
 	{/if}

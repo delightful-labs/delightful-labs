@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { t, noun } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import { Textarea, Button, StatusMessage } from 'delightful-ui'
 	import { textFieldSync } from 'jazz-tools/text-field'
 	import type { NoteDraftRecord } from '../notes/schema.js'
 	import type { AnnotationCommand } from './schema.js'
+	import { noun, t } from '../localization/index.js'
 	let {
 		note,
 		documentId,

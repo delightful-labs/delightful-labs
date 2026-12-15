@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { action, t } from '@delightful-clipper/web/localization'
 	import { onMount } from 'svelte'
 	import { Button, StatusMessage, Textarea } from 'delightful-ui'
 	import { openApplicationClient } from '@delightful-clipper/web/worker/client'
+	import { action, t } from '@delightful-clipper/web/localization'
 	import { accountWorker, type ConnectionView } from './account-client.js'
-	let view = $state<ConnectionView>()
+	let view = $state<ConnectionView>({ message: undefined, canRestore: false, canRetry: false })
 	let phrase = $state('')
 	let native: ReturnType<typeof accountWorker> | undefined
 	onMount(() => {
@@ -24,7 +24,7 @@
 			publish: () => {},
 			recovery: () => {},
 			failed: () => {
-				if (view) view = { ...view, canRestore: false, canRetry: false }
+				view = { ...view, canRestore: false, canRetry: false }
 			}
 		})
 		return () => {
@@ -35,34 +35,32 @@
 </script>
 
 <svelte:head><title>{t('app.title')}</title></svelte:head>
-{#if view}
-	<main>
-		<h1>{action('restore', 'account')}</h1>
-		{#if view.message}<StatusMessage {...view.message} />{/if}
-		<form
-			onsubmit={(event) => {
-				event.preventDefault()
-				const value = phrase
-				phrase = ''
-				native?.post({ type: 'RESTORE', phrase: value })
-			}}
-		>
-			<Textarea
-				label={t('account.recovery.phrase_label')}
-				bind:value={phrase}
-				autocomplete="off"
-				spellcheck={false}
-				required
-				disabled={!view.canRestore}
-			/>
-			<Button type="submit" disabled={!view.canRestore}>{action('restore', 'account')}</Button>
-		</form>
-		{#if view.canRetry}<Button onclick={() => native?.post({ type: 'RETRY' })}
-				>{t('actions.retry')}</Button
-			>{/if}
-		<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{action('open', 'library')}</a>
-	</main>
-{/if}
+<main>
+	<h1>{action('restore', 'account')}</h1>
+	{#if view.message}<StatusMessage {...view.message} />{/if}
+	<form
+		onsubmit={(event) => {
+			event.preventDefault()
+			const value = phrase
+			phrase = ''
+			native?.post({ type: 'RESTORE', phrase: value })
+		}}
+	>
+		<Textarea
+			label={t('account.recovery.phrase_label')}
+			bind:value={phrase}
+			autocomplete="off"
+			spellcheck={false}
+			required
+			disabled={!view.canRestore}
+		/>
+		<Button type="submit" disabled={!view.canRestore}>{action('restore', 'account')}</Button>
+	</form>
+	{#if view.canRetry}<Button onclick={() => native?.post({ type: 'RETRY' })}
+			>{t('actions.retry')}</Button
+		>{/if}
+	<a href={__CLIPPER_WEB__} target="_blank" rel="noreferrer">{action('open', 'library')}</a>
+</main>
 
 <style>
 	main {

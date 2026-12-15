@@ -1,4 +1,3 @@
-import { m } from '../../paraglide/messages.js'
 import { SYSTEM_ACCOUNT_ID } from 'jazz-tools'
 import { createCallbackLogic, setup, types, type SnapshotFrom } from 'xstate'
 import type { Db as JazzDb } from 'jazz-tools'
@@ -272,11 +271,7 @@ export function selectWorkerTransactionDetails(
 				? ({
 						transactionId: row.id,
 						transaction: c.transaction ?? null,
-						images: c.images.map((image) => ({
-							...image,
-							previewLabel: m['images.preview_name']({ name: image.file.name }),
-							removeLabel: m['actions.remove_name']({ name: image.file.name })
-						})),
+						images: c.images,
 						creatorProfile: c.creator,
 						editorProfile: c.editor,
 						loading: c.transaction === undefined,

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
 	import { Details } from 'delightful-ui'
+	import { t } from '../../localization/index.js'
 	import type { ReaderHeading } from '../../reader/structure.js'
 	let { headings, onnavigate }: { headings: ReaderHeading[]; onnavigate?: () => void } = $props()
 </script>

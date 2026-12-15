@@ -9,6 +9,7 @@
 	import 'microlighter/themes/github.css'
 	import { savedBookContent } from '../epub/content.js'
 	import type { BookChapterPayload } from '../epub/reader-contracts.js'
+
 	type Content = {
 		book: BookChapterPayload | undefined
 		imageViews: Record<string, ImageView>
@@ -76,9 +77,7 @@
 
 		function update(value: Content) {
 			current = value
-			for (const image of images) {
-				image.props.view = value.imageViews[image.url]
-			}
+			for (const image of images) image.props.view = value.imageViews[image.url]
 			const bytes = value.asset.kind === 'available' ? value.asset.bytes : undefined
 			const mediaType = value.asset.kind === 'available' ? value.asset.mediaType : undefined
 			// Typed arrays are not Svelte proxies; preserve selection/focus during unrelated updates.

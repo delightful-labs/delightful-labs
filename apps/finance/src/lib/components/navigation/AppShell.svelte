@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import NavigationSpacer from './NavigationSpacer.svelte'
 	import { setPageNavigation } from './page-navigation.js'
 	import AppTopMenu from './AppTopMenu.svelte'
@@ -10,6 +9,7 @@
 	import type QueryContent from '../shared/QueryContent.svelte'
 	import { onMount, type ComponentProps, type Snippet } from 'svelte'
 	import { isMobile } from '#lib/runtime/viewport.js'
+	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		children,

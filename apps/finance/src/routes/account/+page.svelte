@@ -6,7 +6,7 @@
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
-	import ProfileNameForm from 'delightful-local-first/profile/name-view'
+	import ProfileNameForm from '#lib/components/identity/ProfileNameForm.svelte'
 	import ProfileAvatarForm from '#lib/components/identity/ProfileAvatarForm.svelte'
 	import WorkerRecovery from '#lib/components/worker/WorkerRecovery.svelte'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
@@ -48,12 +48,6 @@
 	<WorkerRecovery binding={client.recovery} />
 	{#if state.current.profile}
 		<ProfileNameForm
-			labels={{
-				profile: m['nouns.profile']({ count: 1 }),
-				description: m['profile.name_description'](),
-				displayName: m['labels.display_name'](),
-				save: m['actions.save']()
-			}}
 			profileId={state.current.profile.row?.id ?? ''}
 			displayName={state.current.profile.row?.displayName}
 			view={state.current.profile.forms.name}
@@ -63,21 +57,6 @@
 			onRetryReadiness={() => send('name', { type: 'RETRY_READINESS' })}
 		/>
 		<ProfileAvatarForm
-			labels={{
-				formats: m['images.formats'](),
-				maxSize: m['images.max_file_size'](),
-				resize: m['images.avatar_resize'](),
-				avatar: m['nouns.avatar']({ count: 1 }),
-				select: m['actions.select_subject']({ subject: m['nouns.image']({ count: 1 }) }),
-				details: m['labels.subject_details']({ subject: m['nouns.avatar']({ count: 1 }) }),
-				close: m['actions.close'](),
-				remove: m['actions.remove_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
-				clear: m['actions.clear_selected_subject']({ subject: m['nouns.image']({ count: 1 }) }),
-				edit: m['actions.edit_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
-				invalid: m['forms.validation_error'](),
-				save: m['actions.save_subject']({ subject: m['nouns.avatar']({ count: 1 }) }),
-				cropTitle: m['images.crop_avatar_title']()
-			}}
 			profileId={state.current.profile.row?.id ?? ''}
 			avatarData={state.current.profile.row?.avatarData}
 			mimeType={state.current.profile.row?.avatarMimeType}

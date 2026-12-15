@@ -1,9 +1,4 @@
 import {
-	financialPageLabels,
-	financialTotalLabels,
-	transactionRowLabels
-} from '../../localization/financial-lists.js'
-import {
 	groupTransactionsByDate,
 	paginateTransactionGroups
 } from '../../domain/transaction-groups.js'
@@ -50,11 +45,9 @@ export function selectWorkerLedger(
 		page: page.page,
 		requestedPage,
 		pageCount: page.pageCount,
-		pages: financialPageLabels(page.page, page.pageCount),
 		groups: page.groups.map((group) => ({
 			bookedOn: group.bookedOn,
 			totals: [...group.totals],
-			totalLabels: financialTotalLabels(group.totals),
 			transactions: group.transactions.map(
 				({ id, bookedOn, amountMinor, currency, categoryId, description }) => ({
 					id,
@@ -66,9 +59,6 @@ export function selectWorkerLedger(
 				})
 			)
 		})),
-		rowLabels: Object.fromEntries(
-			visible.map((row) => [row.id, transactionRowLabels(row, categories.get(row.categoryId))])
-		),
 		categories: [...new Set(visible.map((row) => row.categoryId))].flatMap((id) => {
 			const name = categories.get(id)
 			return name === undefined ? [] : [[id, name] satisfies [string, string]]

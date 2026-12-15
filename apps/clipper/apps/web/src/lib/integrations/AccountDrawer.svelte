@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { t, action, noun } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import { MediaQuery } from 'svelte/reactivity'
 	import { page } from '$app/state'
@@ -15,11 +14,11 @@
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
 	import MenuIcon from 'tdesign-icons-svg/src/menu.svg?component'
 	import { getAccountSettings } from '../runtime/account-settings.js'
+	import { action, noun, t } from '../localization/index.js'
 	import ConnectionStatus from './ConnectionStatus.svelte'
 
 	let { focused = false, open }: { focused?: boolean; open?: boolean } = $props()
 	const settings = getAccountSettings()
-
 	let drawer: ReturnType<typeof Drawer> | undefined = $state()
 	let trigger: ReturnType<typeof Button> | undefined = $state()
 	const viewport = new MediaQuery('(max-width: 48rem)', false)

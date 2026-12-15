@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import PageLayout from '#lib/components/navigation/PageLayout.svelte'
 	import { EXPENSES_PATH } from '#lib/domain/transaction-kind.js'
@@ -12,6 +11,9 @@
 	import type { WorkerOverviewView } from '#lib/contracts/worker-application.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import { dateOnlyRange } from '#lib/domain/date-only.js'
+	import { formatSignedMoney } from '#lib/domain/money.js'
+	import { getLocale } from '#lib/paraglide/runtime.js'
+	import { m } from '#lib/paraglide/messages.js'
 	let {
 		navigation = emptyNavigation,
 		data,
@@ -34,11 +36,7 @@
 	const categoryNames = $derived(new Map(data?.categories ?? []))
 	const tagNamesByTransaction = $derived(new Map(data?.tags ?? []))
 	const groups = $derived(
-		data?.groups.map((group) => ({
-			...group,
-			totals: new Map(group.totals),
-			totalLabels: new Map(group.totalLabels)
-		})) ?? []
+		data?.groups.map((group) => ({ ...group, totals: new Map(group.totals) })) ?? []
 	)
 	function categoryColor(categoryId: string) {
 		const hue = (130 + categoryIds.indexOf(categoryId) * 137.507764) % 360
@@ -49,9 +47,7 @@
 			...slice,
 			label:
 				slice.name ??
-				m['status.unavailable_subject']({
-					subject: m['nouns.category']({ count: 1 })
-				}),
+				m['status.unavailable_subject']({ subject: m['nouns.category']({ count: 1 }) }),
 			color: categoryColor(slice.key)
 		})) ?? []
 	)
@@ -75,9 +71,7 @@
 			<FilterPopovers>
 				{#snippet search()}
 					<InputText
-						label={m['actions.search_subject']({
-							subject: m['nouns.transaction']({ count: 2 })
-						})}
+						label={m['actions.search_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
 						type="search"
 						value={value.query}
 						oninput={(event) => onfilterschange({ query: event.currentTarget.value })}
@@ -126,20 +120,21 @@
 		>
 		{#if !data}<StatusMessage
 				variant="loading"
-				text={m['status.loading_subject']({
-					subject: m['nouns.transaction']({ count: 2 })
-				})}
+				text={m['status.loading_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
 			/>
 		{:else if !validRange}<p role="status">{m['errors.date_range_invalid']()}</p>
 		{:else if !data.hasExpenses}<Text
-				>{m['labels.no_subjects_in_period']({
-					subjects: m['nouns.expense']({ count: 0 })
-				})}</Text
+				>{m['labels.no_subjects_in_period']({ subjects: m['nouns.expense']({ count: 0 }) })}</Text
 			>
 		{:else}
 			<div class="results">
 				<div>
-					<Text>{data?.totalLabel}</Text>
+					<Text
+						>{m['labels.total_subject_amount']({
+							subject: m['nouns.expense']({ count: 2 }),
+							amount: formatSignedMoney(total, currency, getLocale())
+						})}</Text
+					>
 					{#if total > 0n}
 						<div class="chart" aria-label={m['overview_expenses.chart']()}>
 							{#key JSON.stringify(categoryIds)}
@@ -173,14 +168,13 @@
 								})}</Heading
 					>
 					<TransactionListView
-						rowLabels={data?.rowLabels ?? {}}
-						pages={data?.pages ?? []}
 						{groups}
 						page={data.page}
 						pageCount={data.pageCount}
 						{onPage}
 						{pageHref}
 						noAccountsSelected={false}
+						{categoryNames}
 						{tagNamesByTransaction}
 						transactionHref={(transactionId) =>
 							`${EXPENSES_PATH}/${encodeURIComponent(transactionId)}`}

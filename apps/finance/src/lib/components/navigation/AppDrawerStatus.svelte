@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { Button, ButtonContent, StatusMessage } from 'delightful-ui'
+	import { m } from '#lib/paraglide/messages.js'
 	import SyncIcon from 'tdesign-icons-svg/src/refresh.svg?component'
 	import AppDrawerContentSection from './AppDrawerContentSection.svelte'
 	import PwaUpdateIntegration from '../pwa/PwaUpdateIntegration.svelte'
@@ -31,7 +31,7 @@
 	{/if}
 
 	<div class="sidebar-status">
-		<PwaUpdateIntegration laterLabel={m['pwa_update.later']()} />
+		<PwaUpdateIntegration />
 		<StatusMessage
 			compact
 			text={!syncConfigured

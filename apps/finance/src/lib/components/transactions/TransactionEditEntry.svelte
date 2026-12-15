@@ -37,8 +37,6 @@
 			id: image.id,
 			fileId: image.fileId,
 			name: image.file.name,
-			previewLabel: image.previewLabel,
-			removeLabel: image.removeLabel,
 			source: URL.createObjectURL(image.file)
 		}))
 		images = sources

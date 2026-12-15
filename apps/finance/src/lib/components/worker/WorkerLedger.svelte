@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { StatusMessage } from 'delightful-ui'
 	import TransactionListItem from '../transactions/TransactionListItem.svelte'
 	import TransactionListView from '../transactions/TransactionListView.svelte'
@@ -10,6 +9,7 @@
 	import { workspaceHref } from '../../domain/workspace-routes.js'
 	import { transactionListQuery } from '../../domain/transaction-list-routes.js'
 	import { withQueryParams } from '../../domain/query-params.js'
+	import { m } from '../../paraglide/messages.js'
 	let {
 		view,
 		filters,
@@ -26,12 +26,9 @@
 		onFilters: (filters: Partial<Filters>, scope: WorkerCommandScope) => void
 	} = $props()
 	const groups = $derived(
-		view.ledger?.groups.map((group) => ({
-			...group,
-			totals: new Map(group.totals),
-			totalLabels: new Map(group.totalLabels)
-		})) ?? []
+		view.ledger?.groups.map((group) => ({ ...group, totals: new Map(group.totals) })) ?? []
 	)
+	const categoryNames = $derived(new Map(view.ledger?.categories ?? []))
 	const tagNames = $derived(new Map(view.ledger?.tags ?? []))
 	const scope = $derived({ sessionRevision: view.sessionRevision, selection: view.selection })
 	function transactionHref(id: string) {
@@ -68,9 +65,8 @@
 		<p role="status">{m['errors.date_range_invalid']()}</p>
 	{:else}
 		<TransactionListView
-			rowLabels={view.ledger?.rowLabels ?? {}}
-			pages={view.ledger?.pages ?? []}
 			{groups}
+			{categoryNames}
 			tagNamesByTransaction={tagNames}
 			noAccountsSelected={view.ledger.noAccountsSelected}
 			page={view.ledger.page}
@@ -80,24 +76,19 @@
 			onPage={(page) => onPage(page, scope)}
 		>
 			{#snippet item(transaction)}
-				{@const labels = view.ledger?.rowLabels[transaction.id]}
-				{#if labels}
-					<TransactionListItem
-						{labels}
-						{transaction}
-						href={transactionHref(transaction.id)}
-						tagNames={tagNames.get(transaction.id) ?? []}
-						onclick={(event) => open(event, transaction.id)}
-					/>
-				{/if}
+				<TransactionListItem
+					{transaction}
+					href={transactionHref(transaction.id)}
+					categoryName={categoryNames.get(transaction.categoryId)}
+					tagNames={tagNames.get(transaction.id) ?? []}
+					onclick={(event) => open(event, transaction.id)}
+				/>
 			{/snippet}
 		</TransactionListView>
 	{/if}
 {:else if view.status === 'ready' && view.selection.workspaceId}
 	<StatusMessage
 		variant="loading"
-		text={m['status.loading_subject']({
-			subject: m['nouns.transaction']({ count: 2 })
-		})}
+		text={m['status.loading_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
 	/>
 {/if}

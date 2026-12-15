@@ -98,28 +98,7 @@ export const workerClassificationArchiveView = createWorkerFormViewSchema(
 	}),
 	z.enum(MANAGEMENT_REASON)
 )
-const classificationRows = z.array(
-	z.strictObject({
-		id: z.uuid(),
-		name: z.string(),
-		archived: z.boolean(),
-		kindLabel: z.string(),
-		categoryLabel: z.string(),
-		actions: z.strictObject({
-			edit: z.string(),
-			archive: z.string(),
-			restore: z.string(),
-			delete: z.string()
-		})
-	})
-)
-export const workerClassificationRows = z.strictObject({
-	category: classificationRows,
-	tag: classificationRows
-})
-export type WorkerClassificationRows = z.output<typeof workerClassificationRows>
 export const workerClassificationForms = z.strictObject({
-	rows: workerClassificationRows,
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,
@@ -221,8 +200,6 @@ export const workerTransferCreationView = createWorkerFormViewSchema(
 export type WorkerTransferCreationView = z.output<typeof workerTransferCreationView>
 
 export const workerSampleView = z.strictObject({
-	addLabel: z.string(),
-	description: z.string(),
 	message: z.string().nullable(),
 	busy: z.boolean(),
 	saved: z.number().int().nonnegative(),

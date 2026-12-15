@@ -104,10 +104,7 @@ export const sharingPreviewMachine = setup({
 			SHUTDOWN: types(),
 			INVALIDATED: types<{ noteId: string }>()
 		},
-		meta: types<{
-			name?: string
-			variant?: WorkflowMessage['variant']
-		}>(),
+		meta: types<{ name?: string; variant?: WorkflowMessage['variant'] }>(),
 		children: {
 			request: types<import('xstate').ActorRefFrom<typeof request>>(),
 			publish: types<import('xstate').ActorRefFrom<typeof publish>>(),

@@ -1,17 +1,14 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import AppLink from '#lib/components/navigation/AppLink.svelte'
 	import { page } from '$app/state'
 	import { resolve } from '$app/paths'
 	import { Text } from 'delightful-ui'
 	import PageHeader from '#lib/components/navigation/PageHeader.svelte'
+	import { m } from '#lib/paraglide/messages.js'
 
-	const info = $derived(
-		page.status === 404
-			? { title: m['errors.not_found_title'](), description: m['errors.not_found_description']() }
-			: { title: m['errors.unexpected_title'](), description: m['errors.unexpected_description']() }
+	const title = $derived(
+		page.status === 404 ? m['errors.not_found_title']() : m['errors.unexpected_title']()
 	)
-	const title = $derived(info.title)
 </script>
 
 <svelte:head>
@@ -21,7 +18,9 @@
 <div>
 	<PageHeader title={`${page.status} · ${title}`} />
 	<Text>
-		{info.description}
+		{page.status === 404
+			? m['errors.not_found_description']()
+			: m['errors.unexpected_description']()}
 	</Text>
 	<Text
 		><AppLink href={resolve('/')}

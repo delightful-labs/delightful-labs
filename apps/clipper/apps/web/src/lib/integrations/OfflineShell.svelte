@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '../localization/index.js'
 	import { machineDiagnostics } from '../diagnostics/inspect.js'
 	import { onMount } from 'svelte'
 	import { dev } from '$app/env'
@@ -45,5 +46,6 @@
 
 {#if !dev}
 	{#if view.message}<StatusMessage {...view.message} />{/if}
-	{#if view.canRetry}<Button type="button" onclick={() => retry()}>{view.retryLabel}</Button>{/if}
+	{#if view.canRetry}<Button type="button" onclick={() => retry()}>{t('actions.retry')}</Button
+		>{/if}
 {/if}

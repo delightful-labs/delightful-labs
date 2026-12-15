@@ -2199,39 +2199,34 @@ export function selectFinanceWorkerView(
 		text: string
 		error: boolean
 		retry: boolean
-		retryLabel: string
 	}[] = []
 	if (status === 'starting')
 		startupMessages.push({
 			scope: 'session',
 			text: m['database.starting'](),
 			error: false,
-			retry: false,
-			retryLabel: m['actions.retry']()
+			retry: false
 		})
 	if (snapshot.matches('failed') && !context.forms && !context.restoration)
 		startupMessages.push({
 			scope: 'session',
 			text: m['database.start_error'](),
 			error: true,
-			retry: true,
-			retryLabel: m['actions.retry']()
+			retry: true
 		})
 	if (group?.initialization === 'checking')
 		startupMessages.push({
 			scope: 'workspace',
 			text: m['workspace.loading'](),
 			error: false,
-			retry: false,
-			retryLabel: m['actions.retry']()
+			retry: false
 		})
 	if (group?.initialization === 'failed' || group?.initialization === 'unavailable')
 		startupMessages.push({
 			scope: 'workspace',
 			text: m['workspace.setup_error'](),
 			error: true,
-			retry: group?.canRetryInitialization ?? false,
-			retryLabel: m['actions.retry']()
+			retry: group?.canRetryInitialization ?? false
 		})
 
 	const identityRestore: Omit<FinanceWorkerView['identityRestore'], 'message' | 'submitLabel'> = {
@@ -2405,8 +2400,8 @@ export function selectFinanceWorkerView(
 					)
 				: null,
 		samples: group?.samples ?? {
-			income: selectSampleTransactionsView(undefined, 'income'),
-			expense: selectSampleTransactionsView(undefined, 'expense')
+			income: selectSampleTransactionsView(undefined),
+			expense: selectSampleTransactionsView(undefined)
 		},
 		canRetrySession: snapshot.matches('failed') && !context.forms && !context.restoration,
 		canRetryInitialization: group?.canRetryInitialization ?? false,
@@ -2731,8 +2726,6 @@ function workspaceNavigationNotice(
 			? m['status.loading_subject']({ subject: m['nouns.workspace']({ count: 2 }) })
 			: m['workspace.unavailable'](),
 		role: status === 'failed' ? 'alert' : 'status',
-		showActions: active && !loading,
-		retryLabel: m['actions.retry'](),
-		selectLabel: m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })
+		showActions: active && !loading
 	}
 }

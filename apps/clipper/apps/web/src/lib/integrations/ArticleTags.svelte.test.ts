@@ -64,7 +64,6 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 		readerId: '',
 		reader: undefined,
 		readerProgress: undefined,
-		readerProgressText: undefined,
 		readerRevision: '',
 		tagArticle: row,
 		article: undefined,

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { action, t } from '@delightful-clipper/web/localization'
 	import Application from '@delightful-clipper/web/application'
 	import { accountWorker } from './account-client.js'
+	import { t } from '@delightful-clipper/web/localization'
 	import Settings from './Settings.svelte'
 	const createWorker = () =>
 		accountWorker(new Worker(new URL('./settings.worker.ts', import.meta.url), { type: 'module' }))
@@ -13,7 +13,7 @@
 <main>
 	<h1>{t('app.title')}</h1>
 	<Application {appId} {serverUrl} gatewayEnabled={false} atprotoEnabled={false} {createWorker}
-		><Settings label={action('open', 'library')} /></Application
+		><Settings /></Application
 	>
 </main>
 

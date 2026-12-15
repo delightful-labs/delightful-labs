@@ -30,8 +30,6 @@ export type ProviderAccountView = {
 	selectedAccountId: string
 	availableAccounts: readonly Account[]
 	showExisting: boolean
-	addAccountLabel: string
-	linkedLabel: string | null
 }
 export type BankPresentation = {
 	logging?: SyncLogOutput | undefined

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
+	import { m } from '#lib/paraglide/messages.js'
 	import { dateOnlyRange } from '#lib/domain/date-only.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import DateRangeFilter from './DateRangeFilter.svelte'
@@ -30,9 +30,7 @@
 	<FilterPopovers trailing={closeControl}>
 		{#snippet search()}
 			<InputText
-				label={m['actions.search_subject']({
-					subject: m['nouns.transaction']({ count: 2 })
-				})}
+				label={m['actions.search_subject']({ subject: m['nouns.transaction']({ count: 2 }) })}
 				type="search"
 				value={value.query}
 				oninput={(event) => onchange({ query: event.currentTarget.value })}

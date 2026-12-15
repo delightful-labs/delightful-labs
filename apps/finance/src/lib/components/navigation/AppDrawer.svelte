@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import NavigationSpacer from './NavigationSpacer.svelte'
 	import FinanceLogo from '#lib/assets/delightful-finance-logo.svg?component'
 	import { Drawer } from 'delightful-ui'
 	import type { Snippet } from 'svelte'
+	import { m } from '#lib/paraglide/messages.js'
 	let {
 		drawerId,
 		drawerOpen = $bindable(),

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { t } from '../../localization/index.js'
 	import { InputRange, Select } from 'delightful-ui'
+	import { t } from '../../localization/index.js'
 	import type { ReaderPreferences, ReaderPreferenceChange } from '../../reader/schema.js'
 	let {
 		value,

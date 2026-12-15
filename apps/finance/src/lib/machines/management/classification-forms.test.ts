@@ -278,32 +278,6 @@ it('reports unexpected child completion without closing or stopping a sibling is
 	}
 })
 
-it('publishes current row actions again after an observed rename', async () => {
-	const f = fixture()
-	try {
-		await f.ready('archiveCategory')
-		expect(structuredClone(f.view()?.rows.category)).toEqual([
-			expect.objectContaining({
-				id: f.category.id,
-				actions: {
-					edit: 'Edit Food',
-					archive: 'Archive Food',
-					restore: 'Restore Food',
-					delete: 'Delete Food'
-				}
-			})
-		])
-		f.observe({ ...f.facts(), categories: [{ ...f.category, name: '<Travel>' }] })
-		await vi.waitFor(() => expect(f.view()?.rows.category[0]?.actions.edit).toBe('Edit <Travel>'))
-		f.observe({ ...f.facts(), categories: [{ ...f.category, deleted: true }] })
-		await vi.waitFor(() => expect(f.view()?.rows.category).toEqual([]))
-		expect(f.view()?.rows.tag[0]?.categoryLabel).toBe('Category unavailable')
-		expect(f.archiveCategory).not.toHaveBeenCalled()
-	} finally {
-		f.actor.stop()
-	}
-})
-
 it('does not ask for a hidden transaction-kind choice when only the category name is invalid', async () => {
 	const f = fixture()
 	try {

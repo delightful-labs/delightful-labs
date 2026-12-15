@@ -34,7 +34,7 @@ import { z } from 'zod'
 import { createSearchMachine, selectSearchView } from '../../search/machine.js'
 import { querySchema } from '../../search/schema.js'
 import { matchesTags } from '../../capture/tags.js'
-import { action, noun, t, namedAction } from '../../localization/index.js'
+import { action, noun, t } from '../../localization/index.js'
 import { bookHref } from '../../epub/routes.js'
 import { normalizedSource } from '../../capture/source.js'
 import { stateFeedback } from '../../contracts/feedback.js'
@@ -1941,13 +1941,7 @@ export function selectLibraryView(
 			? c.managedTags.map(({ id, name, archivedAt }) => ({
 					id,
 					name,
-					archived: !!archivedAt,
-					actions: {
-						edit: namedAction('edit', name),
-						archive: namedAction('archive', name),
-						restore: namedAction('restore', name),
-						delete: namedAction('delete', name)
-					}
+					archived: !!archivedAt
 				}))
 			: [],
 		organizationMessage: stateFeedback(meta, 'organization'),

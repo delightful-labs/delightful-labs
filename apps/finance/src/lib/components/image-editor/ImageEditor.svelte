@@ -13,7 +13,6 @@
 	// The consumer keys this component by file and owns the containing dialog.
 	let {
 		file,
-
 		actor: providedActor,
 		mode = 'perspective',
 		oncomplete,

@@ -1008,7 +1008,6 @@ export function selectScopedFormView<
 	const { feedbackDescriptors, ...rendered } = view
 	return {
 		...rendered,
-		labels: { retry: binding.retry(), close: binding.close(), cancel: binding.cancel() },
 		feedbackMessages: (feedbackDescriptors ?? []).flatMap((descriptor) =>
 			formatFormFeedback(
 				descriptor,

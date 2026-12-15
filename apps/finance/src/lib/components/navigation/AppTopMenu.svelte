@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { m } from '#lib/paraglide/messages.js'
 	import { Button, ScreenReaderText } from 'delightful-ui'
 	import Icon from './AppIcon.svelte'
 	import MenuIcon from 'tdesign-icons-svg/src/menu-fold.svg?component'
 	import CloseIcon from 'tdesign-icons-svg/src/close.svg?component'
+	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		drawerId,
