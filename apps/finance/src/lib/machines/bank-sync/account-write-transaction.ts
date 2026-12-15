@@ -1,3 +1,4 @@
+import { accountQuery, categoryQuery } from '#lib/queries.js'
 import { stageAccountAvailability } from '../../data/account-availability.js'
 import {
 	systemCategoriesForAccount,
@@ -51,10 +52,10 @@ const destination = createAsyncLogic({
 						})
 					)
 				),
-				relatedRead(() => input.tx.all(app.accounts.where({ id: input.request.accountId }))),
+				relatedRead(() => input.tx.all(accountQuery.where({ id: input.request.accountId }))),
 				relatedRead(() =>
 					input.tx.all(
-						app.categories.where({
+						categoryQuery.where({
 							organizationId: input.request.work.scope.organizationId,
 							isSystem: true
 						})

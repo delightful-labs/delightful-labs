@@ -3616,7 +3616,7 @@ describe('browser replica separation', () => {
 							api.recoveryQueries(sample.graph, sample.intent.operation.operationId),
 							'remote'
 						)
-						return api.canonicalRecovery(rows.slice(1, 12))
+						return api.canonicalRecovery(api.financeGraphRows(rows))
 					}, sample)
 					expect(actual).toBe(canonicalRecovery(financeGraphRows(sample.graph)))
 				} finally {
@@ -4380,7 +4380,10 @@ describe('browser replica separation', () => {
 							),
 							'remote'
 						)
-						return { rows: api.canonicalRecovery(snapshot.slice(1, 12)), members: snapshot[12] }
+						return {
+							rows: api.canonicalRecovery(api.financeGraphRows(snapshot)),
+							members: snapshot.members
+						}
 					})
 					expect(published).toEqual({
 						rows: canonicalRecovery(financeGraphRows(sample.graph)),

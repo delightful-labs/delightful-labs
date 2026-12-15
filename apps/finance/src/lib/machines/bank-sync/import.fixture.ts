@@ -1,3 +1,4 @@
+import type { Account } from '#lib/queries.js'
 import { publishBankSource } from './reports.fixture.js'
 import { afterEach, vi } from 'vitest'
 import type { RowOf } from 'jazz-tools'
@@ -27,10 +28,7 @@ type TransactionMachine = ReturnType<typeof createTransactionImportMachine>
 type YieldLogic = CallbackActorLogic<{ type: 'CONTINUE' }>
 type PersistInput = import('./import-transaction.js').TransactionPersistInput
 type OutcomeInput = import('./operation.js').OperationOutcomeInput
-export const accounts: RowOf<typeof app.accounts>[] = [
-	account,
-	{ ...account, id: id(14), name: 'Savings' }
-]
+export const accounts: Account[] = [account, { ...account, id: id(14), name: 'Savings' }]
 export { categories } from './test-fixtures.js'
 export const raw = (identity: string) => ({
 	id: identity,

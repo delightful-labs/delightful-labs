@@ -21,7 +21,10 @@ export const operation68 = async () => {
 		role: 'owner',
 		accountAccessMode: 'all'
 	})
-	for (const kind of ['expense', 'income'])
+	for (const kind of [
+		'expense',
+		'income'
+	] satisfies import('#lib/domain/transaction-kind.js').TransactionKind[])
 		await db
 			.insert(app.categories, {
 				organizationId: workspace.id,

@@ -1,6 +1,5 @@
+import type { Category } from '#lib/queries.js'
 import { vi } from 'vitest'
-import type { RowOf } from 'jazz-tools'
-import type { app } from '#lib/queries.js'
 import type { Account } from '#lib/queries.js'
 import type { BankSource, Connection, Dependencies, Observation } from './types.js'
 
@@ -63,14 +62,13 @@ export const dependencies = (observe = () => observation): Dependencies => ({
 	passkeyName: () => 'Test'
 })
 
-export const categories: RowOf<typeof app.categories>[] = [
+export const categories: Category[] = [
 	{
 		id: id(6),
 		organizationId: id(2),
 		name: 'Expense',
 		kind: 'expense',
 		isSystem: true,
-		initialAvailabilityId: null,
 
 		archivedAt: null,
 		deleted: false
@@ -81,7 +79,6 @@ export const categories: RowOf<typeof app.categories>[] = [
 		name: 'Income',
 		kind: 'income',
 		isSystem: true,
-		initialAvailabilityId: null,
 
 		archivedAt: null,
 		deleted: false

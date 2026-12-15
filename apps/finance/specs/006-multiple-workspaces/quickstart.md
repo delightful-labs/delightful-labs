@@ -31,16 +31,30 @@ Local success means local durability; server-policy assertions require authorita
 
 ## Sharing qualification target
 
-The counts and flows below qualify the earlier copy-on-sharing implementation.
-They are historical evidence, not qualification of the [December 15 redesign](plan.md#shared-definition-redesign-design-review-before-implementation-2026-12-15).
-For its implementation, begin with native schema/permission and creation/reuse
-cases, then actual worker/financial and backup/restore integration, then the
-existing browser sharing/permission/startup flows. Replace assertions about copied
-IDs/catalog ownership and definition deletion with shared identity, availability,
-archive/history and denied deletion; retain the unrelated financial/access checks.
-Native research results and remaining full-app gates are in
-[research.md](research.md#implementation-qualification-still-required). No new
-production qualification is claimed by these documentation changes.
+### Shared definitions and availability: December 15 implementation
+
+PR #65 now uses shared definition IDs and native `accountCategories`/`accountTags`.
+The additive schema retains immutable legacy scope metadata for the explicit
+backfill. No user store has been opened or migrated. Production backfill is not
+an app startup effect and remains separately authorized.
+
+Current local qualification is being rerun after integrating main's Toshl import
+and PDF receipt support. Nine native cases pass against the regenerated actual
+schema and policies, including prior-schema redeploy, unused scoped definitions,
+separate same-name identities, financial identity/money preservation, private
+account isolation, collaborator edits and idempotent backfill replay. Compilation
+and final browser/consumer results are recorded below when completed.
+
+The previous full browser run exposed outdated fixture assumptions and restore
+expectations; those failures must pass before publication. A previous unit run
+also caught stale generated bindings, now regenerated from the published schema
+lineage. Do not use an intermediate green run as final release qualification.
+
+### Historical qualification of the earlier copy model
+
+The counts and flows below qualify the earlier copy-on-sharing implementation,
+not the current shared-definition data model. They retain provenance for
+unchanged sharing and resource ownership contracts.
 
 Current beta.9 implementation qualification (local, December 12): Finance passes
 1,982 unit/native cases, Local First passes 1,462, and Clipper passes 1,011. The

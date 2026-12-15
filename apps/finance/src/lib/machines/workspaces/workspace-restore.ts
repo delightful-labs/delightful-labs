@@ -1,3 +1,4 @@
+import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { backupFeedbackText } from './workspace-backup.js'
 import { financeBackupFileBytes } from '../../backup/limits.js'
@@ -656,18 +657,9 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		transactions = graph.transactions.map((row) => row.id)
 	return {
 		operation: app.restoreOperations.where({ id: operationId }),
-		accounts: app.accounts
-			.where({ organizationId: workspaceId })
-			.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt')
-			.orderBy('id'),
-		categories: app.categories
-			.where({ organizationId: workspaceId })
-			.select('id', 'organizationId', 'name', 'kind', 'isSystem', 'deleted', 'archivedAt')
-			.orderBy('id'),
-		tags: app.tags
-			.where({ organizationId: workspaceId })
-			.select('id', 'organizationId', 'name', 'kind', 'categoryId', 'archivedAt')
-			.orderBy('id'),
+		accounts: accountQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		categories: categoryQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		tags: tagQuery.where({ organizationId: workspaceId }).orderBy('id'),
 		accountCategories: app.accountCategories.where({ organizationId: workspaceId }).orderBy('id'),
 		accountTags: app.accountTags.where({ organizationId: workspaceId }).orderBy('id'),
 		checks: app.checks.where({ organizationId: workspaceId }).orderBy('id'),

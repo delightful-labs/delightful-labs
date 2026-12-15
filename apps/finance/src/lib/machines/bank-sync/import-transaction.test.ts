@@ -42,7 +42,6 @@ const input: Input = {
 			name: 'Expense',
 			kind: 'expense',
 			isSystem: true,
-			initialAvailabilityId: null,
 
 			archivedAt: null,
 			deleted: false
@@ -53,7 +52,6 @@ const input: Input = {
 			name: 'Income',
 			kind: 'income',
 			isSystem: true,
-			initialAvailabilityId: null,
 
 			archivedAt: null,
 			deleted: false

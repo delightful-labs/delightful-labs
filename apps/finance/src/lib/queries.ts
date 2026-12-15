@@ -23,6 +23,33 @@ export type Check = RowOf<typeof app.checks>
 export type SyncAttempt = RowOf<typeof app.simplefinSyncAttempts>
 export type SyncAccountResult = RowOf<typeof app.simplefinSyncAccountResults>
 
+// Current domain projections omit bootstrap and migration provenance.
+export const accountQuery = app.accounts.select(
+	'id',
+	'organizationId',
+	'name',
+	'kind',
+	'currency',
+	'archivedAt'
+)
+export const categoryQuery = app.categories.select(
+	'id',
+	'organizationId',
+	'name',
+	'kind',
+	'isSystem',
+	'deleted',
+	'archivedAt'
+)
+export const tagQuery = app.tags.select(
+	'id',
+	'organizationId',
+	'name',
+	'kind',
+	'categoryId',
+	'archivedAt'
+)
+
 export const transactionSummaryQuery = app.transactions.select(
 	'id',
 	'accountId',

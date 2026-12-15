@@ -214,4 +214,16 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 			(category) => category.id === categoryId || category.id === unusedCategoryId
 		)
 	).toHaveLength(2)
+	// A retained source is refused when its association inputs change.
+	await server.jazz.db.update(app.tags, tagId, { categoryId }).wait({ tier: 'global' })
+	expect(await toPromise(createActor(migration, { input }).start())).toMatchObject({
+		outcome: 'completed',
+		result: { outcome: 'blocked', reason: 'sourceChanged' }
+	})
+	expect(await server.jazz.db.all(app.accountCategories.where({ organizationId }))).toHaveLength(
+		prepared.accountCategories.length
+	)
+	expect(await server.jazz.db.all(app.accountTags.where({ organizationId }))).toHaveLength(
+		prepared.accountTags.length
+	)
 }, 30_000)

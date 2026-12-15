@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "00fc801254c0ffdfa18e58f0134e9c9af10b8a451f41491ec52ac819658e92f9"
+    "sha256": "593cf1adb8c41ba9d551009d5697dad2a392a79aea1206fdda65adb46e7ae02f"
   },
   "tables": {
     "accountCategories": {
@@ -94,6 +94,7 @@
     "accounts": {
       "columns": {
         "organizationId": "uuid",
+        "catalogScope": { "enum": ["account"], "optional": true },
         "name": { "type": "string", "transform": "accountName" },
         "kind": { "enum": ["cash", "bank", "card"] },
         "currency": { "type": "string", "transform": "accountCurrency" },
@@ -178,6 +179,7 @@
     "categories": {
       "columns": {
         "organizationId": "uuid",
+        "catalogAccountId": "uuid?",
         "initialAvailabilityId": "uuid?",
         "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["expense", "income"] },
@@ -187,6 +189,7 @@
       },
       "relations": {
         "availability": { "reverse": "accountCategories", "relation": "category" },
+        "catalogAccount": { "rel": "accounts", "column": "catalogAccountId" },
         "initialAvailability": { "rel": "accountCategories", "column": "initialAvailabilityId" },
         "organization": { "rel": "organizations", "column": "organizationId" },
         "tags": { "reverse": "tags", "relation": "category" },
@@ -423,6 +426,7 @@
     "tags": {
       "columns": {
         "organizationId": "uuid",
+        "catalogAccountId": "uuid?",
         "initialAvailabilityId": "uuid?",
         "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["expense", "income"] },
@@ -431,6 +435,7 @@
       },
       "relations": {
         "availability": { "reverse": "accountTags", "relation": "tag" },
+        "catalogAccount": { "rel": "accounts", "column": "catalogAccountId" },
         "category": { "rel": "categories", "column": "categoryId" },
         "initialAvailability": { "rel": "accountTags", "column": "initialAvailabilityId" },
         "organization": { "rel": "organizations", "column": "organizationId" },
@@ -4974,17 +4979,8 @@
       "from": "1a6c118c2e9c",
       "createTables": ["accountCategories", "accountTags"],
       "migrate": {
-        "accounts": {
-          "catalogScope": { "drop": { "enum": ["account"] }, "backwardsDefault": null }
-        },
-        "categories": {
-          "initialAvailabilityId": { "add": "uuid", "default": null },
-          "catalogAccountId": { "drop": "uuid", "backwardsDefault": null }
-        },
-        "tags": {
-          "initialAvailabilityId": { "add": "uuid", "default": null },
-          "catalogAccountId": { "drop": "uuid", "backwardsDefault": null }
-        }
+        "categories": { "initialAvailabilityId": { "add": "uuid", "default": null } },
+        "tags": { "initialAvailabilityId": { "add": "uuid", "default": null } }
       }
     }
   ],

@@ -71,9 +71,13 @@ function unchangedRows<Row extends { id: string }>(
 	current: readonly Row[],
 	matches: (expected: Row, current: Row) => boolean
 ) {
+	const currentById = new Map(current.map((row) => [row.id, row]))
 	return (
 		expected.length === current.length &&
-		expected.every((row) => current.some((actual) => actual.id === row.id && matches(row, actual)))
+		expected.every((row) => {
+			const actual = currentById.get(row.id)
+			return actual !== undefined && matches(row, actual)
+		})
 	)
 }
 function sourceMatches(source: LegacyAvailabilitySource, records: Records, workspaceId: string) {
@@ -142,7 +146,7 @@ function receipt(plan: Plan): Receipt {
 	}
 }
 
-/** Explicit maintenance only. The caller captures and retains the validated source before schema cutover.
+/** Explicit maintenance only. The caller captures and retains a coherent source before backfill.
  * Normal startup, pickers and invitation acceptance never invoke this operation. */
 export function createAccountAvailabilityMigrationMachine(db: Database) {
 	const transaction = createTransactionOperation<

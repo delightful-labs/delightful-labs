@@ -135,8 +135,12 @@ accountTags
 
 Each foreign UUID has an explicit `s.rel`; accounts expose reverse relations to
 the two link tables. Definitions also expose their reverse availability and
-history relations. There is no `catalogAccountId`, account `catalogScope`, name
-identity, per-account name override, copied definition or stored workspace union.
+history relations. Current domain models have no `catalogAccountId`, account
+`catalogScope`, name identity, per-account name override, copied definition or
+stored workspace union. Native storage temporarily retains the old nullable scope
+columns as immutable migration provenance so an additive deployment cannot lose
+unused account associations. New inserts leave them null; app views and v3
+exports omit them. Remove them only after an authorized backfill is confirmed.
 Do not add an availability flag, unlink workflow or availability-management UI for
 the MVP. A future withdrawal of availability must not erase historical references.
 

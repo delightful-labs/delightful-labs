@@ -1,3 +1,4 @@
+import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
 import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
 import { requestFinanceSharing } from './sharing.js'
 import { requestSharingClipboard } from './sharing-clipboard.js'
@@ -276,10 +277,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeAccounts: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.accounts
-					.where({ organizationId: workspaceId })
-					.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt')
-					.orderBy('name'),
+				accountQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						if (!isCurrent()) {
@@ -360,7 +358,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeCategories: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.categories.where({ organizationId: workspaceId }).orderBy('name'),
+				categoryQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTransactionCategory.array().safeParse(
@@ -421,7 +419,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeTags: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.tags.where({ organizationId: workspaceId }).orderBy('name'),
+				tagQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTagRecord.array().safeParse(
