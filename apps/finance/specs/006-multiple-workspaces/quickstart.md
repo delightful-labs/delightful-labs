@@ -38,7 +38,8 @@ The additive schema retains immutable legacy scope metadata for the explicit
 backfill. No user store has been opened or migrated. Production backfill is not
 an app startup effect and remains separately authorized.
 
-After integrating main's Toshl import and PDF receipt support, local verification
+On Jazz `2.0.0-beta.10`, after integrating main's Toshl import, PDF receipt support
+and shared transaction fields, local verification
 passes 2,001 Finance unit/native cases, source/service-worker and browser-test
 types, and native generation checks. Ten of those native cases exercise the
 actual schema and policies, including prior-schema redeploy, unused scoped
@@ -52,7 +53,14 @@ and public/packed consumers including native workers. DUI passes 134 unit/model
 cases, its source check and 29 affected tag/media browser cases. Shared builds,
 links and six-context guidance checks pass.
 
-Full Finance browser replay and hosted qualification are tracked on
+The beta.9 baseline additionally passed 275 full browser cases, the 61-case
+follow-up for main's transaction-field extraction, ten presentation cases, seven
+startup cases, the real-auth sharing flow and all 107 restore-recovery cases.
+The latter also passes in the thread pool used to retain native stderr safely.
+A separate raw-file-descriptor check confirms Playwright's blob artifact retains
+diagnostics omitted from the live CI stream.
+
+Final beta.10 browser replay and hosted qualification are tracked on
 [PR #65](https://github.com/delightful-labs/delightful-labs/pull/65). The regression
 run followed an earlier full run's 11 failures; its obsolete fixture assumptions
 and restore expectations have been corrected. Native upgrade coverage also

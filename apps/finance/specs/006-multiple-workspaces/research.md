@@ -453,3 +453,27 @@ the miniature research matrix alone is not full application qualification:
 Do not present the miniature native proof or the old copy-model CI as full-app
 qualification of this proposal. No production migration or SDK upgrade is authorized
 by this record.
+
+### Jazz beta.10 upgrade (December 15)
+
+The registry's latest release is `2.0.0-beta.10`, published December 14.
+[Upstream release notes](https://github.com/garden-co/jazz/releases/tag/v2.0.0-beta.10)
+identify one beta.9 fix: serverless suspension no longer consumes the backend
+connection's handshake/heartbeat time, and dead links recover promptly on the next
+request. This matters to Finance's sharing authority on Vercel. It introduces no
+new schema or permission API and does not alter the availability design.
+
+Finance, Clipper web/extension and Local First use one exact beta.10 pin. The
+already-qualified worker-host and extension-origin patch remains necessary; its
+module changes apply unchanged. Its generated broker is rebuilt from beta.10's
+patched modules using upstream's ESM/browser/ES2022 and minification settings,
+with matching full/plain beta.10 WASM assets. No new SDK behavior is patched.
+
+Linux CI also exposed native-core shutdown failures while large query-plan
+diagnostics were being forwarded through bounded stderr pipes. Dev/sharing servers retain stderr in
+artifact files. Startup uses Playwright's quiet output with JSON/blob artifacts
+so raw output, including output outside a test, is retained. Restore's single-file
+suite uses Vitest's thread pool and a regular stderr file. Query thresholds,
+financial/access assertions, worker counts, retries and timeouts are unchanged.
+The frozen alpha.59 archives remain separate compatibility evidence; the recovery
+fixture explicitly projects a v1 archive from the canonical payload builder.
