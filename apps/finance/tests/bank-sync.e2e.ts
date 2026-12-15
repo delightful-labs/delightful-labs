@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import { start as startWorkspace } from './helpers/workspace.js'
 import { financeFixture } from './helpers/worker-fixture.js'
 import { installWorkerFault } from './helpers/startup-failure.js'
 import {
@@ -47,9 +49,11 @@ async function installPasskey(page: Page) {
 	})
 }
 
-async function connectResilienceBank(page: Page) {
+async function connectResilienceBank(page: Page, workspaceId?: string) {
 	await installPasskey(page)
-	await page.goto('/settings/banks')
+	await page.goto(
+		workspaceId ? `/settings/banks?workspace=${encodeURIComponent(workspaceId)}` : '/settings/banks'
+	)
 	await page
 		.getByLabel('SimpleFIN Bridge setup token', { exact: true })
 		.fill(btoa('https://bridge.simplefin.org/simplefin/claim/synthetic-token'))
@@ -1354,5 +1358,59 @@ test(
 		expect(after.links).toEqual(expect.arrayContaining(before.retained))
 		expect(after.transactions).toHaveLength(0)
 		expect(operations).toEqual(['claim', 'discover', 'claim', 'discover'])
+	}
+)
+
+test(
+	'reconnects restored accounts by exact name without duplicating finance data',
+	{ tag: ['@bank-sync', '@backup'] },
+	async ({ page }) => {
+		const operations: string[] = []
+		const accounts = ['Bank', 'Cash'].map((name) => ({
+			id: `restored-${name}`,
+			name,
+			currency: 'USD',
+			org: { 'sfin-url': 'https://bank.example', domain: 'bank.example' }
+		}))
+		await page.context().route('**/api/simplefin', async (route) => {
+			const operation = resilienceOperation(route.request().postDataJSON())
+			operations.push(operation)
+			if (operation === 'claim')
+				await route.fulfill({ body: 'https://test:test@bridge.simplefin.org/simplefin' })
+			else await route.fulfill({ json: { errors: [], accounts } })
+		})
+		await startWorkspace(page)
+		const restore = page.getByRole('region', { name: 'Restore Workspace', exact: true })
+		await restore
+			.getByLabel('Backup', { exact: true })
+			.setInputFiles(
+				fileURLToPath(
+					new URL('./fixtures/backup-compatibility/finance-alpha59-v2.dlf', import.meta.url)
+				)
+			)
+		await restore.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+		await restore.getByRole('button', { name: 'Create Workspace', exact: true }).click()
+		await expect(restore.getByRole('status')).toHaveText('Done', { timeout: 90_000 })
+		const restored = await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')
+		await restore.getByRole('button', { name: 'Open Workspace', exact: true }).click()
+		await expect(page).toHaveURL(
+			(url) => url.searchParams.get('workspace') === restored.workspaceId
+		)
+		await connectResilienceBank(page, restored.workspaceId)
+		await page.getByRole('button', { name: 'Discover Accounts', exact: true }).click()
+		const before = await financeFixture(page, 'bank-sync.e2e:1843')
+		expect(before.links).toHaveLength(0)
+		expect(before.transactions.length).toBeGreaterThan(0)
+		await page.getByRole('button', { name: 'Reconnect existing accounts', exact: true }).click()
+		for (const account of accounts)
+			await expect(page.getByText(`Linked to ${account.name}`, { exact: true })).toBeVisible()
+		await expect(
+			page.getByRole('button', { name: 'Reconnect existing accounts', exact: true })
+		).toHaveCount(0)
+		const after = await financeFixture(page, 'bank-sync.e2e:1843')
+		expect(after.accountIds).toEqual(before.accountIds)
+		expect(after.transactions).toEqual(before.transactions)
+		expect(after.links).toHaveLength(2)
+		expect(operations).toEqual(['claim', 'discover'])
 	}
 )

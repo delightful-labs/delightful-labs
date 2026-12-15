@@ -4,19 +4,26 @@ import { app, type Account } from '#lib/queries.js'
 import { stableUuid } from '#lib/data.js'
 import { createAccountWriteMachine, type AccountWrite } from './account-write.js'
 import { required } from './identity.js'
+import { importedProviderIdentity } from './reconnect-provenance.js'
+import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import type { Dependencies, OperationWork, ProviderSummary, Result } from './types.js'
 
 type Input = { work: OperationWork; discovered: ProviderSummary[] }
-type Candidate = { organizationId: string; accountId: string }
+type Candidate = { organizationId: string }
 type Context = Input & {
 	index: number
 	accountId: string | undefined
 	snapshot:
-		{ account: Account | undefined; links: RowOf<typeof app.simplefinAccountLinks>[] } | undefined
+		| {
+				accounts: Account[]
+				links: RowOf<typeof app.simplefinAccountLinks>[]
+				transactions: RowOf<typeof app.transactions>[]
+		  }
+		| undefined
 	error: unknown
 }
 
-/** Restore only accounts created for the same provider identity in this workspace. */
+/** Reconnect by provider identity, then by a unique exact name within this workspace. */
 export function createAccountReconnectMachine(dependencies: Dependencies) {
 	const actors = {
 		identity: createAsyncLogic({
@@ -25,15 +32,19 @@ export function createAccountReconnectMachine(dependencies: Dependencies) {
 		}),
 		snapshot: createAsyncLogic({
 			run: async ({ input }: { input: Candidate }) => {
-				const [accounts, links] = await Promise.all([
-					dependencies.db.all(
-						app.accounts.where({ id: input.accountId, organizationId: input.organizationId })
-					),
+				const [accounts, links, transactions] = await Promise.all([
+					dependencies.db.all(app.accounts.where({ organizationId: input.organizationId })),
 					dependencies.db.all(
 						app.simplefinAccountLinks.where({ organizationId: input.organizationId })
+					),
+					dependencies.db.all(
+						app.transactions.where({
+							organizationId: input.organizationId,
+							source: TRANSACTION_SOURCE.SIMPLEFIN
+						})
 					)
 				])
-				return { account: accounts[0], links }
+				return { accounts, links, transactions }
 			}
 		}),
 		write: createAccountWriteMachine(dependencies)
@@ -88,8 +99,7 @@ export function createAccountReconnectMachine(dependencies: Dependencies) {
 				invoke: {
 					src: 'snapshot',
 					input: ({ context }) => ({
-						organizationId: context.work.scope.organizationId,
-						accountId: required(context.accountId)
+						organizationId: context.work.scope.organizationId
 					}),
 					onDone: ({ event }) => ({ target: 'checking', context: { snapshot: event.output } }),
 					onError: ({ event }) => ({ target: 'failed', context: { error: event.error } })
@@ -98,19 +108,69 @@ export function createAccountReconnectMachine(dependencies: Dependencies) {
 			checking: {
 				type: 'choice',
 				choice: ({ context }) => {
-					const { account, links } = required(context.snapshot)
+					const { accounts, links, transactions } = required(context.snapshot)
 					const provider = required(context.discovered[context.index])
+					const organizationId = context.work.scope.organizationId
+					const providerLinks = links.filter(
+						(link) =>
+							link.organizationId === organizationId && link.simplefinAccountId === provider.id
+					)
+					const identityCandidateIds = new Set([
+						...accounts
+							.filter(
+								(account) =>
+									account.id === context.accountId && account.organizationId === organizationId
+							)
+							.map((account) => account.id),
+						...providerLinks.map((link) => link.accountId),
+						...transactions
+							.filter(
+								(transaction) =>
+									transaction.organizationId === organizationId &&
+									transaction.source === TRANSACTION_SOURCE.SIMPLEFIN &&
+									importedProviderIdentity(transaction.externalId) === provider.id
+							)
+							.map((transaction) => transaction.accountId)
+					])
+					const uniqueProviderName =
+						context.discovered.filter(
+							(row) => row.name === provider.name && row.currency === provider.currency
+						).length === 1
+					const candidateIds =
+						identityCandidateIds.size > 0
+							? identityCandidateIds
+							: new Set(
+									accounts
+										.filter(
+											(account) =>
+												uniqueProviderName &&
+												account.organizationId === organizationId &&
+												!account.archivedAt &&
+												account.name === provider.name &&
+												account.currency === provider.currency
+										)
+										.map((account) => account.id)
+								)
+					const account = accounts.find(
+						(account) => account.organizationId === organizationId && candidateIds.has(account.id)
+					)
 					if (
+						candidateIds.size !== 1 ||
+						providerLinks.length > 1 ||
+						providerLinks.some((link) => link.connectionId === context.work.current.id) ||
 						!account ||
 						Boolean(account.archivedAt) ||
 						account.currency !== provider.currency ||
 						links.some(
-							(link) => link.simplefinAccountId === provider.id || link.accountId === account.id
+							(link) =>
+								link.organizationId === organizationId &&
+								link.accountId === account.id &&
+								link.simplefinAccountId !== provider.id
 						) ||
 						context.discovered.filter((row) => row.id === provider.id).length !== 1
 					)
 						return { target: 'advance' }
-					return { target: 'writing' }
+					return { target: 'writing', context: { accountId: account.id } }
 				}
 			},
 			writing: {
