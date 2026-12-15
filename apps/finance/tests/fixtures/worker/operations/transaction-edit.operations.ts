@@ -36,3 +36,18 @@ export const operation458 = async () => {
 		)
 		.map(({ id, name, kind }) => ({ id, name, kind }))
 }
+
+export const newEntry = async () => {
+	const { app } = await import('#lib/queries.js')
+	const { getCurrentJazzSession } = await import('../session.js')
+	const db = getCurrentJazzSession()?.getSnapshot().client?.db
+	if (!db) throw new Error('Missing database')
+	const transactions = await db.all(app.transactions)
+	const categories = await db.all(app.categories)
+	const row = transactions.find((row) => row.memo === 'New transaction category draft')
+	return {
+		transaction: row,
+		category: categories.find((category) => category.id === row?.categoryId),
+		cancelled: categories.some((category) => category.name === 'Cancelled new category')
+	}
+}

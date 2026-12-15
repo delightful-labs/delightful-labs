@@ -1,3 +1,4 @@
+import { newEntry } from './operations/transaction-edit.operations.js'
 import * as provider from './provider.js'
 import * as controls from './controls.js'
 import { releaseWorkspaceJournal } from './journal-control.js'
@@ -216,6 +217,7 @@ import { operation478 as fixture210 } from './operations/features-workspace-sett
 import { operation545 as fixture211 } from './operations/features-workspace-settings.operations.js'
 import { operation573 as fixture212 } from './operations/features-workspace-settings.operations.js'
 export const operations = {
+	'transaction-edit.new-entry': newEntry,
 	releaseWorkspaceJournal,
 	failPreferencesStorage,
 	...controls,
