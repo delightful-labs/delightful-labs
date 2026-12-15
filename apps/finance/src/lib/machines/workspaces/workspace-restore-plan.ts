@@ -77,8 +77,11 @@ export function canonicalRecovery(value: unknown): string {
 		return (
 			'{' +
 			Object.entries(value)
-				.sort(([a], [b]) => compare(a, b))
-				.map(([key, item]) => JSON.stringify(key) + ':' + canonicalRecovery(item))
+				.sort(([leftField], [rightField]) => compare(leftField, rightField))
+				.map(
+					([fieldName, fieldValue]) =>
+						JSON.stringify(fieldName) + ':' + canonicalRecovery(fieldValue)
+				)
 				.join(',') +
 			'}'
 		)
@@ -106,8 +109,13 @@ export const financeGraphRows = (graph: FinanceRestoreGraph) => [
 	graph.links,
 	...(graph.preservation ? migrationGraphRows(graph.preservation) : [])
 ]
-type Decoded = ReturnType<typeof decodeFinanceBackup>
+type DecodedFinanceBackup = ReturnType<typeof decodeFinanceBackup>
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
+type RestoreWriteDigests = {
+	preparationSha256: string
+	financialGraphSha256: string
+	activationSha256: string
+}
 type PrivateValue<Value> = { read(): Value; toJSON(): { kind: string }; release(): void }
 type PlanRequestData = {
 	archive: IntegrityCheckedArchive
@@ -165,7 +173,8 @@ export function prepareFinanceRestorePlan(
 	plans.set(request, { archive, binding: { ...binding }, previous, artifacts: new Set() })
 	return request
 }
-const key = (kind: string, type: string, id: string) => JSON.stringify([kind, type, id])
+const restoreIdentityKey = (kind: string, type: string, id: string) =>
+	JSON.stringify([kind, type, id])
 type Source = { payload: ArchivePayload; sourceSize: number; payloadSha256: string }
 type IdentitySource = { kind: 'record' | 'attachment'; type: string; sourceId: string }
 type IdentityIndex = { sources: IdentitySource[]; physicalNames: string[] }
@@ -194,8 +203,33 @@ function savedIntentMatches(
 			canonicalRecovery(previous.archive.source) === canonicalRecovery(payload.source))
 	)
 }
-function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
-	const attachments = financialAttachments(payload, decoded)
+function indexIdentities(source: Source, decoded: DecodedFinanceBackup): IdentityIndex {
+	const payload = source.payload
+	const attachments = restoredAttachments(payload, decoded)
+	const originTargets = [
+		...decoded.migrationAccountOrigins.map((origin) => ({
+			type: 'accounts',
+			id: origin.accountId
+		})),
+		...decoded.migrationCategoryOrigins.map((origin) => ({
+			type: 'categories',
+			id: origin.categoryId
+		})),
+		...decoded.migrationTagOrigins.map((origin) => ({ type: 'tags', id: origin.tagId })),
+		...decoded.migrationTransactionOrigins.map((origin) => ({
+			type: 'transactions',
+			id: origin.transactionId
+		})),
+		...decoded.migrationFileOrigins.map((origin) => ({ type: 'files', id: origin.fileId }))
+	]
+	// Deleted ledger records still need stable target IDs for their preserved origins.
+	const missingOriginTargets = originTargets.filter(
+		(target) =>
+			!payload.records.some((record) => record.type === target.type && record.id === target.id)
+	)
+	const missingTargetNames = missingOriginTargets.map((target) =>
+		restoreIdentityKey('record', target.type, target.id)
+	)
 	return {
 		sources: [
 			...payload.records.map((row): IdentitySource => ({
@@ -208,42 +242,20 @@ function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 				type: '',
 				sourceId: file.id
 			}))
-		].sort((a, b) => compare(key(a.kind, a.type, a.sourceId), key(b.kind, b.type, b.sourceId))),
-		physicalNames: [
-			'owner-membership',
-			'source-payload',
-			...new Set(
-				[
-					...decoded.migrationAccountOrigins.map((row) => ({
-						type: 'accounts',
-						id: row.accountId
-					})),
-					...decoded.migrationCategoryOrigins.map((row) => ({
-						type: 'categories',
-						id: row.categoryId
-					})),
-					...decoded.migrationTagOrigins.map((row) => ({ type: 'tags', id: row.tagId })),
-					...decoded.migrationTransactionOrigins.map((row) => ({
-						type: 'transactions',
-						id: row.transactionId
-					})),
-					...decoded.migrationFileOrigins.map((row) => ({ type: 'files', id: row.fileId }))
-				]
-					.filter(
-						(value) =>
-							!payload.records.some(
-								(record) => record.type === value.type && record.id === value.id
-							)
-					)
-					.map((value) => key('record', value.type, value.id))
+		].sort((a, b) =>
+			compare(
+				restoreIdentityKey(a.kind, a.type, a.sourceId),
+				restoreIdentityKey(b.kind, b.type, b.sourceId)
 			)
-		]
+		),
+		physicalNames: ['owner-membership', 'source-payload', ...new Set(missingTargetNames)]
 	}
 }
 function savedMappingsMatch(
 	previous: RestoreJournalIntent | undefined,
-	{ sources }: IdentityIndex
+	identityIndex: IdentityIndex
 ) {
+	const sources = identityIndex.sources
 	const saved = previous?.plan.mappings
 	return (
 		saved === undefined ||
@@ -261,69 +273,57 @@ function savedMappingsMatch(
 	)
 }
 const mappingKey = (mapping: RestoreJournalIntent['plan']['mappings'][number]) =>
-	key(mapping.kind, mapping.kind === 'attachment' ? '' : mapping.type, mapping.sourceId)
+	restoreIdentityKey(
+		mapping.kind,
+		mapping.kind === 'attachment' ? '' : mapping.type,
+		mapping.sourceId
+	)
 function newMappings(
 	index: IdentityIndex,
 	ids: Map<string, string>
 ): RestoreJournalIntent['plan']['mappings'] {
 	return index.sources.map((source) => {
-		const destinationId = required(ids.get(key(source.kind, source.type, source.sourceId)))
+		const destinationId = required(
+			ids.get(restoreIdentityKey(source.kind, source.type, source.sourceId))
+		)
 		return source.kind === 'attachment'
 			? { kind: 'attachment', sourceId: source.sourceId, destinationId }
 			: { kind: 'record', type: source.type, sourceId: source.sourceId, destinationId }
 	})
 }
-type SourceAudit = Pick<
-	Decoded['organizations'][number],
-	| 'sourceCreatedAt'
-	| 'sourceUpdatedAt'
-	| 'sourceCreatedBy'
-	| 'sourceUpdatedBy'
-	| 'sourceCreatedIssuer'
-	| 'sourceCreatedSubject'
-	| 'sourceUpdatedIssuer'
-	| 'sourceUpdatedSubject'
->
-function business<Row extends SourceAudit>(row: Row) {
-	const {
-		sourceCreatedAt: _ca,
-		sourceUpdatedAt: _ua,
-		sourceCreatedBy: _cb,
-		sourceUpdatedBy: _ub,
-		sourceCreatedIssuer: _ci,
-		sourceCreatedSubject: _cs,
-		sourceUpdatedIssuer: _ui,
-		sourceUpdatedSubject: _us,
-		...domain
-	} = row
-	return domain
-}
-const ordered = <Row extends { id: string }>(rows: Row[]) =>
-	rows.sort((a, b) => compare(a.id, b.id))
-function financialAttachments(payload: ArchivePayload, decoded: Decoded) {
+const sortById = <Row extends { id: string }>(rows: Row[]) =>
+	rows.sort((leftRow, rightRow) => compare(leftRow.id, rightRow.id))
+function restoredAttachments(payload: ArchivePayload, decoded: DecodedFinanceBackup) {
 	const ids = new Set([...decoded.files, ...decoded.migrationFiles].map((file) => file.id))
 	return payload.attachments.filter((file) => ids.has(file.id))
 }
-function project(
-	{ payload, sourceSize }: Source,
-	rows: Decoded,
-	ids: Map<string, string>,
+function projectRestoreGraph(
+	source: Source,
+	sourceRows: DecodedFinanceBackup,
+	destinationIds: Map<string, string>,
 	binding: BackupBinding
 ): FinanceRestoreGraph {
-	const mapped = (type: string, id: string) => {
-		const result = ids.get(key('record', type, id))
+	const destinationRecordId = (type: string, id: string) => {
+		const result = destinationIds.get(restoreIdentityKey('record', type, id))
 		if (!result) throw new Error('Unmapped restore reference')
 		return result
 	}
-	const optional = (type: string, id: string | null) => (id === null ? null : mapped(type, id))
-	const physical = (name: string) => {
-		const id = ids.get(name)
+	const optionalDestinationRecordId = (type: string, id: string | null) =>
+		id === null ? null : destinationRecordId(type, id)
+	const destinationArtifactId = (name: string) => {
+		const id = destinationIds.get(name)
 		if (!id) throw new Error('Missing physical restore ID')
 		return id
 	}
-	const root = required(rows.organizations[0])
-	const workspaceId = mapped('organizations', root.id)
-	const sourceFileId = physical('source-payload')
+	const sourceAttachmentBytes = (fileId: string) => {
+		const attachment = required(source.payload.attachments.find((file) => file.id === fileId))
+		return Array.from(atob(attachment.data), (character) => character.charCodeAt(0))
+	}
+	const sourceWorkspace = required(sourceRows.organizations[0])
+	const workspaceId = destinationRecordId('organizations', sourceWorkspace.id)
+	const sourceFileId = destinationArtifactId('source-payload')
+	// Restore only the fields listed here. Original audit fields stay in the retained archive;
+	// Jazz assigns destination audit metadata when these records are inserted.
 	const graph: FinanceRestoreGraph = {
 		source: {
 			file: {
@@ -331,115 +331,145 @@ function project(
 				transactionId: null,
 				accountId: null,
 				organizationId: workspaceId,
-				fileName: 'source-' + payload.archiveId + '.json',
+				fileName: 'source-' + source.payload.archiveId + '.json',
 				mimeType: 'application/json',
-				sizeBytes: sourceSize
+				sizeBytes: source.sourceSize
 			}
 		},
-		workspace: { ...business(root), id: workspaceId, ownerId: binding.identityId },
-		accounts: ordered(
-			rows.accounts.map((row) => ({
-				...business(row),
-				id: mapped('accounts', row.id),
+		workspace: {
+			id: workspaceId,
+			name: sourceWorkspace.name,
+			kind: sourceWorkspace.kind,
+			defaultCurrency: sourceWorkspace.defaultCurrency,
+			ownerId: binding.identityId
+		},
+		accounts: sortById(
+			sourceRows.accounts.map((account) => ({
+				id: destinationRecordId('accounts', account.id),
 				organizationId: workspaceId,
-				archivedAt: row.archivedAt?.toISOString() ?? null
+				name: account.name,
+				kind: account.kind,
+				currency: account.currency,
+				archivedAt: account.archivedAt?.toISOString() ?? null
 			}))
 		),
-		categories: ordered(
-			rows.categories.map((row) => ({
-				...business(row),
-				id: mapped('categories', row.id),
+		categories: sortById(
+			sourceRows.categories.map((category) => ({
+				id: destinationRecordId('categories', category.id),
 				organizationId: workspaceId,
-				archivedAt: row.archivedAt?.toISOString() ?? null
+				name: category.name,
+				kind: category.kind,
+				isSystem: category.isSystem,
+				archivedAt: category.archivedAt?.toISOString() ?? null
 			}))
 		),
-		tags: ordered(
-			rows.tags.map((row) => ({
-				...business(row),
-				id: mapped('tags', row.id),
+		tags: sortById(
+			sourceRows.tags.map((tag) => ({
+				id: destinationRecordId('tags', tag.id),
 				organizationId: workspaceId,
-				categoryId: optional('categories', row.categoryId),
-				archivedAt: row.archivedAt?.toISOString() ?? null
+				name: tag.name,
+				kind: tag.kind,
+				categoryId: optionalDestinationRecordId('categories', tag.categoryId),
+				archivedAt: tag.archivedAt?.toISOString() ?? null
 			}))
 		),
-		checks: ordered(
-			rows.checks.map((row) => ({
-				...business(row),
-				id: mapped('checks', row.id),
+		checks: sortById(
+			sourceRows.checks.map((check) => ({
+				id: destinationRecordId('checks', check.id),
 				organizationId: workspaceId,
-				accountId: mapped('accounts', row.accountId)
+				accountId: destinationRecordId('accounts', check.accountId),
+				checkNumber: check.checkNumber,
+				checkDate: check.checkDate,
+				payerName: check.payerName,
+				bankName: check.bankName,
+				memoOnCheck: check.memoOnCheck
 			}))
 		),
-		batches: ordered(
-			rows.transactionBatches.map((row) => ({
-				...business(row),
-				id: mapped('transactionBatches', row.id),
-				organizationId: workspaceId
-			}))
-		),
-		templates: ordered(
-			rows.batchTemplates.map((row) => ({
-				...business(row),
-				id: mapped('batchTemplates', row.id),
-				organizationId: workspaceId
-			}))
-		),
-		transactions: ordered(
-			rows.transactions.map((row) => ({
-				...business(row),
-				id: mapped('transactions', row.id),
+		batches: sortById(
+			sourceRows.transactionBatches.map((batch) => ({
+				id: destinationRecordId('transactionBatches', batch.id),
 				organizationId: workspaceId,
-				accountId: mapped('accounts', row.accountId),
-				categoryId: mapped('categories', row.categoryId),
-				checkId: optional('checks', row.checkId),
-				batchId: optional('transactionBatches', row.batchId),
-				internalTransferId: optional('internalTransfers', row.internalTransferId)
+				name: batch.name
 			}))
 		),
-		transactionTags: ordered(
-			rows.transactionTags.map((row) => ({
-				...business(row),
-				id: mapped('transactionTags', row.id),
+		templates: sortById(
+			sourceRows.batchTemplates.map((template) => ({
+				id: destinationRecordId('batchTemplates', template.id),
 				organizationId: workspaceId,
-				transactionId: mapped('transactions', row.transactionId),
-				tagId: mapped('tags', row.tagId),
-				assigned: row.assigned
+				name: template.name
 			}))
 		),
-		transfers: ordered(
-			rows.internalTransfers.map((row) => ({
-				...business(row),
-				id: mapped('internalTransfers', row.id),
+		transactions: sortById(
+			sourceRows.transactions.map((transaction) => ({
+				id: destinationRecordId('transactions', transaction.id),
 				organizationId: workspaceId,
-				expenseTransactionId: mapped('transactions', row.expenseTransactionId),
-				incomeTransactionId: mapped('transactions', row.incomeTransactionId),
-				expenseAccountId: optional('accounts', row.expenseAccountId),
-				incomeAccountId: optional('accounts', row.incomeAccountId)
+				accountId: destinationRecordId('accounts', transaction.accountId),
+				categoryId: destinationRecordId('categories', transaction.categoryId),
+				amountMinor: transaction.amountMinor,
+				kind: transaction.kind,
+				currency: transaction.currency,
+				bookedOn: transaction.bookedOn,
+				description: transaction.description,
+				memo: transaction.memo,
+				paymentMethod: transaction.paymentMethod,
+				checkId: optionalDestinationRecordId('checks', transaction.checkId),
+				checkDetailsId: transaction.checkDetailsId,
+				batchId: optionalDestinationRecordId('transactionBatches', transaction.batchId),
+				internalTransferId: optionalDestinationRecordId(
+					'internalTransfers',
+					transaction.internalTransferId
+				),
+				source: transaction.source,
+				externalId: transaction.externalId
 			}))
 		),
-		files: ordered(
-			rows.files.map((row) => ({
-				...business(row),
-				id: mapped('files', row.id),
-				transactionId: mapped('transactions', row.transactionId),
-				organizationId: optional('organizations', row.organizationId),
-				accountId: optional('accounts', row.accountId),
-				data: Array.from(
-					atob(required(payload.attachments.find((file) => file.id === row.id)).data),
-					(char) => char.charCodeAt(0)
-				)
+		transactionTags: sortById(
+			sourceRows.transactionTags.map((assignment) => ({
+				id: destinationRecordId('transactionTags', assignment.id),
+				organizationId: workspaceId,
+				transactionId: destinationRecordId('transactions', assignment.transactionId),
+				tagId: destinationRecordId('tags', assignment.tagId),
+				assigned: assignment.assigned
 			}))
 		),
-		links: ordered(
-			rows.transactionAttachments.map((row) => ({
-				...attachmentPositionFields(business(row)),
-				id: mapped('transactionAttachments', row.id),
-				transactionId: mapped('transactions', row.transactionId),
-				fileId: mapped('files', row.fileId)
+		transfers: sortById(
+			sourceRows.internalTransfers.map((transfer) => ({
+				id: destinationRecordId('internalTransfers', transfer.id),
+				organizationId: workspaceId,
+				expenseTransactionId: destinationRecordId('transactions', transfer.expenseTransactionId),
+				incomeTransactionId: destinationRecordId('transactions', transfer.incomeTransactionId),
+				expenseAccountId: optionalDestinationRecordId('accounts', transfer.expenseAccountId),
+				incomeAccountId: optionalDestinationRecordId('accounts', transfer.incomeAccountId),
+				expenseAmountMinor: transfer.expenseAmountMinor,
+				incomeAmountMinor: transfer.incomeAmountMinor,
+				expenseCurrency: transfer.expenseCurrency,
+				incomeCurrency: transfer.incomeCurrency,
+				amountMinor: transfer.amountMinor,
+				currency: transfer.currency
+			}))
+		),
+		files: sortById(
+			sourceRows.files.map((file) => ({
+				id: destinationRecordId('files', file.id),
+				transactionId: destinationRecordId('transactions', file.transactionId),
+				organizationId: optionalDestinationRecordId('organizations', file.organizationId),
+				accountId: optionalDestinationRecordId('accounts', file.accountId),
+				fileName: file.fileName,
+				mimeType: file.mimeType,
+				sizeBytes: file.sizeBytes,
+				data: sourceAttachmentBytes(file.id)
+			}))
+		),
+		links: sortById(
+			sourceRows.transactionAttachments.map((attachment) => ({
+				id: destinationRecordId('transactionAttachments', attachment.id),
+				transactionId: destinationRecordId('transactions', attachment.transactionId),
+				fileId: destinationRecordId('files', attachment.fileId),
+				...attachmentPositionFields({ position: attachment.position })
 			}))
 		),
 		member: {
-			id: physical('owner-membership'),
+			id: destinationArtifactId('owner-membership'),
 			organizationId: workspaceId,
 			userId: binding.identityId,
 			profileId: null,
@@ -447,66 +477,74 @@ function project(
 			accountAccessMode: 'all'
 		}
 	}
-	if (new Set(ids.values()).size !== ids.size) throw new Error('Derived restore identity collision')
-	if (rows.migrationImports.length) {
-		const origin = <
-			Value extends SourceAudit & { id: string; importId: string; sourceFileId: string }
-		>(
-			value: Value,
+	if (new Set(destinationIds.values()).size !== destinationIds.size)
+		throw new Error('Derived restore identity collision')
+	if (sourceRows.migrationImports.length) {
+		const restoreOriginMetadata = (
+			origin: Pick<
+				DecodedFinanceBackup['migrationAccountOrigins'][number],
+				'id' | 'importId' | 'sourceFileId' | 'sourceRecordId' | 'sourcePointer' | 'bundleKey'
+			>,
 			type: string
 		) => ({
-			...business(value),
-			id: mapped(type, value.id),
+			id: destinationRecordId(type, origin.id),
 			organizationId: workspaceId,
-			importId: mapped('migrationImports', value.importId),
-			sourceFileId: mapped('migrationFiles', value.sourceFileId)
+			importId: destinationRecordId('migrationImports', origin.importId),
+			sourceFileId: destinationRecordId('migrationFiles', origin.sourceFileId),
+			bundleKey: origin.bundleKey,
+			sourceRecordId: origin.sourceRecordId,
+			sourcePointer: origin.sourcePointer
 		})
 		graph.preservation = {
-			imports: ordered(
-				rows.migrationImports.map((value) => ({
-					...business(value),
-					id: mapped('migrationImports', value.id),
+			imports: sortById(
+				sourceRows.migrationImports.map((migrationImport) => ({
+					id: destinationRecordId('migrationImports', migrationImport.id),
 					organizationId: workspaceId,
 					ownerId: binding.identityId,
-					manifestFileId: mapped('migrationFiles', value.manifestFileId)
+					manifestFileId: destinationRecordId('migrationFiles', migrationImport.manifestFileId),
+					status: migrationImport.status
 				}))
 			),
-			files: ordered(
-				rows.migrationFiles.map((value) => ({
-					...business(value),
-					id: mapped('migrationFiles', value.id),
+			files: sortById(
+				sourceRows.migrationFiles.map((file) => ({
+					id: destinationRecordId('migrationFiles', file.id),
 					organizationId: workspaceId,
-					importId: mapped('migrationImports', value.importId)
+					importId: destinationRecordId('migrationImports', file.importId),
+					path: file.path,
+					role: file.role,
+					mimeType: file.mimeType,
+					sizeBytes: file.sizeBytes,
+					sha256: file.sha256
 				}))
 			),
-			accountOrigins: ordered(
-				rows.migrationAccountOrigins.map((value) => ({
-					...origin(value, 'migrationAccountOrigins'),
-					accountId: mapped('accounts', value.accountId)
+			accountOrigins: sortById(
+				sourceRows.migrationAccountOrigins.map((origin) => ({
+					...restoreOriginMetadata(origin, 'migrationAccountOrigins'),
+					accountId: destinationRecordId('accounts', origin.accountId)
 				}))
 			),
-			categoryOrigins: ordered(
-				rows.migrationCategoryOrigins.map((value) => ({
-					...origin(value, 'migrationCategoryOrigins'),
-					categoryId: mapped('categories', value.categoryId)
+			categoryOrigins: sortById(
+				sourceRows.migrationCategoryOrigins.map((origin) => ({
+					...restoreOriginMetadata(origin, 'migrationCategoryOrigins'),
+					categoryId: destinationRecordId('categories', origin.categoryId)
 				}))
 			),
-			tagOrigins: ordered(
-				rows.migrationTagOrigins.map((value) => ({
-					...origin(value, 'migrationTagOrigins'),
-					tagId: mapped('tags', value.tagId)
+			tagOrigins: sortById(
+				sourceRows.migrationTagOrigins.map((origin) => ({
+					...restoreOriginMetadata(origin, 'migrationTagOrigins'),
+					tagId: destinationRecordId('tags', origin.tagId)
 				}))
 			),
-			transactionOrigins: ordered(
-				rows.migrationTransactionOrigins.map((value) => ({
-					...origin(value, 'migrationTransactionOrigins'),
-					transactionId: mapped('transactions', value.transactionId)
+			transactionOrigins: sortById(
+				sourceRows.migrationTransactionOrigins.map((origin) => ({
+					...restoreOriginMetadata(origin, 'migrationTransactionOrigins'),
+					transactionId: destinationRecordId('transactions', origin.transactionId)
 				}))
 			),
-			fileOrigins: ordered(
-				rows.migrationFileOrigins.map((value) => ({
-					...origin(value, 'migrationFileOrigins'),
-					fileId: mapped('files', value.fileId)
+			fileOrigins: sortById(
+				sourceRows.migrationFileOrigins.map((origin) => ({
+					...restoreOriginMetadata(origin, 'migrationFileOrigins'),
+					fileId: destinationRecordId('files', origin.fileId)
 				}))
 			)
 		}
@@ -531,16 +569,16 @@ function identitiesAreUnique(
 		!destinations.some((id) => sources.has(id))
 	)
 }
-function draft(
+function buildPlanDraft(
 	binding: BackupBinding,
 	mappings: RestoreJournalIntent['plan']['mappings'],
 	graphHash: string,
-	[preparation, financial, activation]: [string, string, string]
+	writeDigests: RestoreWriteDigests
 ): PlanDraft {
-	const indexes = mappings.map((row, index) => ({ row, index }))
-	const financialIndexes = indexes
-		.filter(({ row }) => !(row.kind === 'record' && row.type === 'organizations'))
-		.map(({ index }) => index)
+	const indexedMappings = mappings.map((mapping, index) => ({ mapping, index }))
+	const financialIndexes = indexedMappings
+		.filter((entry) => !(entry.mapping.kind === 'record' && entry.mapping.type === 'organizations'))
+		.map((entry) => entry.index)
 	return {
 		id: binding.operationId,
 		version: 1,
@@ -548,21 +586,23 @@ function draft(
 		mappings,
 		preparation: {
 			writeId: 'preparation',
-			expectedContentSha256: preparation,
-			mappingIndexes: indexes
-				.filter(({ row }) => row.kind === 'record' && row.type === 'organizations')
-				.map(({ index }) => index)
+			expectedContentSha256: writeDigests.preparationSha256,
+			mappingIndexes: indexedMappings
+				.filter(
+					(entry) => entry.mapping.kind === 'record' && entry.mapping.type === 'organizations'
+				)
+				.map((entry) => entry.index)
 		},
 		batches: financialIndexes.length
 			? [
 					{
 						writeId: 'financial-graph',
-						expectedContentSha256: financial,
+						expectedContentSha256: writeDigests.financialGraphSha256,
 						mappingIndexes: financialIndexes
 					}
 				]
 			: [],
-		activation: { writeId: 'activation', expectedContentSha256: activation },
+		activation: { writeId: 'activation', expectedContentSha256: writeDigests.activationSha256 },
 		requirements: { local: 'notRequired', remote: 'required' }
 	}
 }
@@ -573,7 +613,7 @@ type PlanningContext = PlanningInput & {
 	binding: BackupBinding
 	previous: RestoreJournalIntent | undefined
 	source: PrivateValue<Source> | undefined
-	decoded: PrivateValue<Decoded> | undefined
+	decoded: PrivateValue<DecodedFinanceBackup> | undefined
 	index: IdentityIndex | undefined
 	ids: Map<string, string> | undefined
 	mappings: RestoreJournalIntent['plan']['mappings'] | undefined
@@ -611,7 +651,7 @@ function buildIntent(input: {
 	createRestoreJournalRecord(intent)
 	return intent
 }
-const events0 = {
+const planningEvents = {
 	CANCEL:
 		types<
 			EventPayload<
@@ -652,21 +692,22 @@ const actors = {
 				}
 			})
 	}),
-	decode: createAsyncLogic<PrivateValue<Decoded>, PlanningInput & { source: PrivateValue<Source> }>(
-		{
-			run: ({ input }) =>
-				Promise.resolve().then(() =>
-					privateValue(
-						input.request,
-						'financeRestoreRows',
-						decodeFinanceBackup(input.source.read().payload)
-					)
+	decode: createAsyncLogic<
+		PrivateValue<DecodedFinanceBackup>,
+		PlanningInput & { source: PrivateValue<Source> }
+	>({
+		run: ({ input }) =>
+			Promise.resolve().then(() =>
+				privateValue(
+					input.request,
+					'financeRestoreRows',
+					decodeFinanceBackup(input.source.read().payload)
 				)
-		}
-	),
+			)
+	}),
 	index: createAsyncLogic<
 		IdentityIndex,
-		{ source: PrivateValue<Source>; decoded: PrivateValue<Decoded> }
+		{ source: PrivateValue<Source>; decoded: PrivateValue<DecodedFinanceBackup> }
 	>({
 		run: ({ input }) =>
 			Promise.resolve().then(() => indexIdentities(input.source.read(), input.decoded.read()))
@@ -684,7 +725,7 @@ const actors = {
 		PrivateValue<FinanceRestoreGraph>,
 		PlanningInput & {
 			source: PrivateValue<Source>
-			decoded: PrivateValue<Decoded>
+			decoded: PrivateValue<DecodedFinanceBackup>
 			ids: Map<string, string>
 			binding: BackupBinding
 		}
@@ -694,7 +735,7 @@ const actors = {
 				privateValue(
 					input.request,
 					'financeRestoreGraph',
-					project(input.source.read(), input.decoded.read(), input.ids, input.binding),
+					projectRestoreGraph(input.source.read(), input.decoded.read(), input.ids, input.binding),
 					(graph) => {
 						for (const file of graph.files) file.data.fill(0)
 					}
@@ -705,16 +746,17 @@ const actors = {
 		run: ({ input }) => digestRecovery(input.read())
 	}),
 	hashWrites: createAsyncLogic<
-		[string, string, string],
+		RestoreWriteDigests,
 		{ graph: PrivateValue<FinanceRestoreGraph>; payloadSha256: string }
 	>({
-		run: ({ input }) => {
+		run: async ({ input }) => {
 			const graph = input.graph.read()
-			return Promise.all([
+			const [preparationSha256, financialGraphSha256, activationSha256] = await Promise.all([
 				digestRecovery([graph.workspace, graph.source, input.payloadSha256]),
 				digestRecovery([financeGraphRows(graph), graph.source, input.payloadSha256]),
 				digestRecovery(graph.member)
 			])
+			return { preparationSha256, financialGraphSha256, activationSha256 }
 		}
 	}),
 	hashPlan: createAsyncLogic<string, PlanDraft>({ run: ({ input }) => digestRecovery(input) }),
@@ -725,7 +767,7 @@ const actors = {
 export const financeRestorePlanningMachine = setup({
 	schemas: {
 		context: types<PlanningContext>(),
-		events: events0,
+		events: planningEvents,
 		input: types<PlanningInput>(),
 		output: types<PlanningResult>(),
 		children: {
@@ -842,7 +884,7 @@ export const financeRestorePlanningMachine = setup({
 							...index.physicalNames,
 							...(context.previous
 								? []
-								: index.sources.map((row) => key(row.kind, row.type, row.sourceId)))
+								: index.sources.map((row) => restoreIdentityKey(row.kind, row.type, row.sourceId)))
 						]
 					}
 				},
@@ -916,7 +958,7 @@ export const financeRestorePlanningMachine = setup({
 					return {
 						target: 'fingerprintingPlan',
 						context: {
-							draft: draft(
+							draft: buildPlanDraft(
 								context.binding,
 								required(context.mappings),
 								required(context.graphHash),

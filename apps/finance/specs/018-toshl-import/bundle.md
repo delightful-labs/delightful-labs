@@ -375,3 +375,15 @@ It was independently reopened before publication; no Finance import has run.
 The edit/cold-restart scenario observes accepted edits through the live transaction
 reader, rather than reusing the historical restore fixture's remote snapshot.
 Subsequent backup checks still verify edited values, provenance and exact originals.
+
+The restore planner now lists destination fields explicitly instead of removing
+audit columns with rest destructuring and spreading the remaining source row.
+Named record/artifact ID helpers show each reference rewrite. Origin metadata
+lists its retained fields, and deleted-ledger target names use named intermediate
+collections. Write digests have preparation/financial-graph/activation names
+instead of a positional tuple at the plan boundary. Native destination audit
+fields still come from Jazz; originals remain in the retained source.
+Before/after comparisons of the actual alpha.59 v1/v2 fixtures produce identical
+canonical plans and recovery fingerprints for both fresh planning and saved-intent
+reconstruction. Four existing native restore/planning checks and Finance/test
+types pass, including private sources/deleted origins through two full restores.
