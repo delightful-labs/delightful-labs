@@ -26,6 +26,7 @@
 		<WorkerTransactionEntry
 			view={state.current}
 			onsend={client.transactionEntryCommand}
+			onclassification={client.classificationCommand}
 			oncancel={() => client.navigateTransaction(null, state.current)}
 		/>
 		{#if state.current.transactionEntry?.form.readiness.kind === 'blocked' && state.current.transactionEntry.form.readiness.reason === 'noAccounts'}
