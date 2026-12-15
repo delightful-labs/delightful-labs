@@ -723,12 +723,16 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			{ input: {} }
 		).start()
 		actor.send({ type: 'SUBMIT', submission: prepareBackupSubmission('password', '') })
-		expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('password')
+		expect(selectWorkspaceBackup(actor.getSnapshot())).toMatchObject({
+			message: 'password',
+			busy: false
+		})
 		actor.send({
 			type: 'SUBMIT',
 			submission: prepareBackupSubmission('password', 'do-not-retain-this-password')
 		})
 		await started.promise
+		expect(selectWorkspaceBackup(actor.getSnapshot()).busy).toBe(true)
 		expect(JSON.stringify(actor.getSnapshot())).not.toContain('do-not-retain-this-password')
 		actor.send({ type: 'CANCEL' })
 		facts = { ...facts, workspaceId: crypto.randomUUID() }

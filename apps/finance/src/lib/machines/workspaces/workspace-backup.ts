@@ -594,6 +594,7 @@ export type BackupMessage =
 	| 'password'
 	| undefined
 export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
+	busy: boolean
 	editable: boolean
 	canDownload: boolean
 	canCancel: boolean
@@ -627,6 +628,7 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 								? 'permissionDenied'
 								: undefined
 	return {
+		busy: busy || snapshot.matches('releaseBlocked'),
 		editable: editing,
 		canDownload: editing,
 		canCancel:

@@ -128,6 +128,7 @@
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
 						kind="download"
+						notice
 						view={view.backup}
 						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
 						oncancel={() => client?.backupCommand('CANCEL', view)}
@@ -152,6 +153,7 @@
 	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
 		<WorkspaceBackup
 			kind="restore"
+			notice
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}
