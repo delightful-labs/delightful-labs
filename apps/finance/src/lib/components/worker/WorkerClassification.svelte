@@ -57,7 +57,7 @@
 		/>
 		<CategoryForm
 			{scope}
-			catalogs={data.catalogs}
+			creationAccounts={data.creationAccounts}
 			view={data.forms.createCategory}
 			onopen={() => send('createCategory', { type: 'OPEN' })}
 			onsubmit={(event) => submit('createCategory', event)}
@@ -73,7 +73,7 @@
 						.map((category) => [category.id, category.name])
 				)}
 				tags={data.tags}
-				deletableTagIds={data.deletableTagIds}
+				manageableTagIds={data.manageableTagIds}
 				archiveView={data.forms.archiveTag}
 				onManage={(change) =>
 					send('archiveTag', {
@@ -89,7 +89,7 @@
 		{/key}
 		<TagForm
 			{scope}
-			catalogs={data.catalogs}
+			creationAccounts={data.creationAccounts}
 			view={data.forms.createTag}
 			categories={data.categoryOptions}
 			onopen={() => send('createTag', { type: 'OPEN' })}

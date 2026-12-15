@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureMember, fixtureGrant } from '../authority.js'
 import type { OrganizationMember } from '#lib/queries.js'
 import type { AccountSharingBundle } from '#lib/validation/accounts.js'
@@ -20,6 +21,15 @@ export const operation68 = async () => {
 		role: 'owner',
 		accountAccessMode: 'all'
 	})
+	for (const kind of ['expense', 'income'])
+		await db
+			.insert(app.categories, {
+				organizationId: workspace.id,
+				name: 'Uncategorized',
+				kind,
+				isSystem: true
+			})
+			.wait({ tier: 'global' })
 	return workspace.id
 }
 
@@ -83,8 +93,9 @@ export const operation189 = async (organizationId: string) => {
 		{ tier: 'remote' }
 	)
 	if (!category) throw new Error('Expense category is missing.')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -94,8 +105,10 @@ export const operation189 = async (organizationId: string) => {
 			bookedOn: '2026-10-13',
 			source: 'manual',
 			description: 'Retained archived history'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	return { accountId: account.id, transactionId: transaction.id }
 }
 

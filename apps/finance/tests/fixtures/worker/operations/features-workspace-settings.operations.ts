@@ -1,3 +1,4 @@
+import { stageAccountAvailability } from '#lib/data/account-availability.js'
 import { fixtureMember } from '../authority.js'
 import { recordFixtureEffect } from '../effects.js'
 import { fixtureWindow as window } from '../state.js'
@@ -85,6 +86,7 @@ export const operation240 = async () => {
 		{ organizationId, name: 'Backup category', kind: 'expense', isSystem: false },
 		{ id: categoryId }
 	)
+	stageAccountAvailability(tx, { organizationId, accountId, categoryIds: [categoryId], tagIds: [] })
 	for (let index = 0; index < 521; index++)
 		tx.insert(
 			app.transactions,

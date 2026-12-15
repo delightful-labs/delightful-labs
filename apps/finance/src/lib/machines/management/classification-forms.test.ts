@@ -24,7 +24,7 @@ function fixture(held = false) {
 		kind: 'expense',
 		isSystem: false,
 		archivedAt: null,
-		catalogAccountId: null,
+
 		deleted: false
 	} satisfies ManagementObservation['categories'][number]
 	const tag = {
@@ -33,11 +33,12 @@ function fixture(held = false) {
 		name: 'Groceries',
 		kind: 'expense',
 		categoryId: category.id,
-		archivedAt: null,
-		catalogAccountId: null
+		archivedAt: null
 	} satisfies ManagementObservation['tags'][number]
 	let observation: ManagementObservation = {
 		accounts: [],
+		accountCategories: [],
+		accountTags: [],
 		grants: [],
 		binding,
 		identityId,
@@ -65,7 +66,7 @@ function fixture(held = false) {
 			return {
 				...category,
 				...values,
-				catalogAccountId: values.catalogAccountId ?? null,
+
 				organizationId,
 				id: crypto.randomUUID()
 			}
@@ -75,7 +76,7 @@ function fixture(held = false) {
 		async (organizationId, values) => ({
 			...tag,
 			...values,
-			catalogAccountId: values.catalogAccountId ?? null,
+
 			organizationId,
 			id: crypto.randomUUID()
 		})

@@ -1,3 +1,4 @@
+import { fixtureTransaction, fixtureTransactionTag } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation123 = async () => {
@@ -33,8 +34,9 @@ export const operation123 = async () => {
 	const historical = await db
 		.insert(app.tags, { organizationId, name: 'Archived history', kind: 'expense' })
 		.wait({ tier: 'local' })
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -44,15 +46,21 @@ export const operation123 = async () => {
 			bookedOn: '2026-10-19',
 			source: 'manual',
 			memo: 'Original history'
-		})
-		.wait({ tier: 'local' })
-	await db
-		.insert(app.transactionTags, {
+		},
+		undefined,
+		{ tier: 'local' }
+	)
+	await fixtureTransactionTag(
+		db,
+		{
 			organizationId,
+			accountId: account.id,
 			transactionId: transaction.id,
 			tagId: historical.id
-		})
-		.wait({ tier: 'local' })
+		},
+		undefined,
+		{ tier: 'local' }
+	)
 	await db.update(app.tags, historical.id, { archivedAt: new Date() }).wait({ tier: 'global' })
 	return {
 		organizationId,

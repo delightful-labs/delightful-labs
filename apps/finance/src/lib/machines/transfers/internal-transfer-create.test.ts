@@ -34,7 +34,6 @@ function fixture(
 		throw new Error('Fixture must not open a Jazz runtime')
 	})
 	const expenseAccount = {
-		catalogScope: null,
 		id: expenseAccountId,
 		organizationId,
 		name: 'Checking',
@@ -43,7 +42,6 @@ function fixture(
 		archivedAt: null
 	}
 	const incomeAccount = {
-		catalogScope: null,
 		id: incomeAccountId,
 		organizationId,
 		name: 'Card',
@@ -60,7 +58,6 @@ function fixture(
 		accountAccessMode: 'all'
 	}
 	const expenseCategory = {
-		catalogAccountId: null,
 		id: '99999999-9999-4999-8999-999999999999',
 		organizationId,
 		name: 'Expense',
@@ -70,7 +67,6 @@ function fixture(
 		deleted: false
 	}
 	const incomeCategory = {
-		catalogAccountId: null,
 		id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 		organizationId,
 		name: 'Income',
@@ -88,6 +84,20 @@ function fixture(
 		.spyOn(tx, 'all')
 		.mockResolvedValueOnce([])
 		.mockResolvedValueOnce([expenseCategory, incomeCategory])
+		.mockResolvedValueOnce([
+			{
+				id: 'expense-default',
+				organizationId,
+				accountId: expenseAccountId,
+				categoryId: expenseCategory.id
+			},
+			{
+				id: 'income-default',
+				organizationId,
+				accountId: incomeAccountId,
+				categoryId: incomeCategory.id
+			}
+		])
 	const inserted: { table: unknown; row: unknown; options: unknown }[] = []
 	const insert = vi.spyOn(tx, 'insert').mockImplementation((table, row, options) => {
 		inserted.push({ table, row, options })
@@ -176,7 +186,7 @@ describe('internal transfer create machine', () => {
 			.mockRejectedValueOnce(error)
 			.mockReturnValueOnce(pending.promise)
 			.mockResolvedValueOnce(null)
-		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(2))
+		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
 		expect(f.actor.getSnapshot().status).toBe('active')
 		expect(f.rollback).not.toHaveBeenCalled()
 		pending.resolve(null)
@@ -222,7 +232,7 @@ describe('internal transfer create machine', () => {
 		})
 		expect(f.beginTransaction).toHaveBeenCalledOnce()
 		expect(f.one).toHaveBeenCalledTimes(3)
-		expect(f.all).toHaveBeenCalledTimes(2)
+		expect(f.all).toHaveBeenCalledTimes(3)
 		expect(f.inserted).toHaveLength(3)
 		expect(f.inserted.map(({ table }) => table)).toEqual([
 			app.transactions,

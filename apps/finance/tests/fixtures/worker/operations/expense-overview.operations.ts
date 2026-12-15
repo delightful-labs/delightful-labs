@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation8 = async () => {
@@ -82,13 +83,16 @@ export const operation8 = async () => {
 			currency: 'TZS'
 		}
 	])
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				...row,
 				organizationId: org.id,
 				accountId: row.currency === 'TZS' ? tzsAccount.id : account.id,
 				kind: 'expense',
 				source: 'manual'
-			})
-			.wait({ tier: 'local' })
+			},
+			undefined,
+			{ tier: 'local' }
+		)
 }

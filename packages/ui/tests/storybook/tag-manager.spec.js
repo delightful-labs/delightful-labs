@@ -90,6 +90,7 @@ for (const change of [
 	'Protect row',
 	'Prevent deletion',
 	'Protect list',
+	'Hide deletion',
 	'Remove row'
 ]) {
 	test(`withdraws an open deletion when its source changes: ${change}`, async ({
@@ -136,3 +137,25 @@ for (const change of [
 		)
 	})
 }
+
+test('hides deletion while preserving rename and archive controls', async ({
+	page
+}) => {
+	await page.goto(
+		'/iframe.html?id=tests-tagmanagerupdates--default&viewMode=story'
+	)
+	await page.getByRole('button', { name: 'Hide deletion', exact: true }).click()
+	await expect(
+		page.getByRole('button', { name: 'Delete Work', exact: true })
+	).toHaveCount(0)
+	await expect(
+		page.getByRole('button', { name: 'Edit Work', exact: true })
+	).toBeEnabled()
+	await expect(
+		page.getByRole('button', { name: 'Archive Work', exact: true })
+	).toBeEnabled()
+	await page.getByRole('button', { name: 'Archive Work', exact: true }).click()
+	await expect(page.getByLabel('Mutation count', { exact: true })).toHaveText(
+		'1'
+	)
+})

@@ -24,7 +24,7 @@ function facts(): FinanceQueryFacts {
 				kind: 'expense',
 				isSystem: false,
 				archivedAt: new Date('2026-01-01'),
-				catalogAccountId: null,
+
 				deleted: false
 			}
 		],

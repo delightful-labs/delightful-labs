@@ -14,7 +14,7 @@
 		onreset,
 		onRetryReadiness,
 		categories,
-		catalogs = []
+		creationAccounts = []
 	}: {
 		scope: unknown
 		view: ManagementView<Tag>
@@ -23,18 +23,18 @@
 		onreset: (event: Event) => void
 		onRetryReadiness: () => void
 		categories: readonly Category[]
-		catalogs?: readonly {
-			catalogAccountId: string | null
+		creationAccounts?: readonly {
+			accountId: string | null
 			name: string
 			categories: readonly Category[]
 		}[]
 	} = $props()
 	let kind = $state<string>(EXPENSE)
 	let categoryId = $state('')
-	let catalogAccountId = $state('')
-	const defaultCatalogAccountId = $derived(catalogs[0]?.catalogAccountId ?? '')
+	let accountId = $state('')
+	const defaultAccountId = $derived(creationAccounts[0]?.accountId ?? '')
 	const categoryOptions = $derived(
-		catalogs.find((catalog) => (catalog.catalogAccountId ?? '') === catalogAccountId)?.categories ??
+		creationAccounts.find((target) => (target.accountId ?? '') === accountId)?.categories ??
 			categories
 	)
 	const draftRevision = $derived(view.draftRevision)
@@ -43,7 +43,7 @@
 		void draftRevision
 		kind = EXPENSE
 		categoryId = ''
-		catalogAccountId = defaultCatalogAccountId
+		accountId = defaultAccountId
 	})
 </script>
 
@@ -57,20 +57,20 @@
 	{onreset}
 >
 	{#snippet fields(form)}
-		{#if catalogs.length > 0}
+		{#if creationAccounts.length > 0}
 			<Select
 				label={m['nouns.account']({ count: 1 })}
-				id="tag-catalog"
-				name="catalogAccountId"
-				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
-				bind:value={catalogAccountId}
+				id="tag-target"
+				name="accountId"
+				defaultValue={creationAccounts[0]?.accountId ?? ''}
+				bind:value={accountId}
 				disabled={!form.fieldsEditable}
 				onchange={() => {
 					categoryId = ''
 				}}
 			>
-				{#each catalogs as catalog (catalog.catalogAccountId)}
-					<option value={catalog.catalogAccountId ?? ''}>{catalog.name}</option>
+				{#each creationAccounts as target (target.accountId)}
+					<option value={target.accountId ?? ''}>{target.name}</option>
 				{/each}
 			</Select>
 		{/if}

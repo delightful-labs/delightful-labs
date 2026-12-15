@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureChangeMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -24,8 +25,9 @@ export const operation9 = async () => {
 			isSystem: false
 		})
 		.wait({ tier: 'local' })
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId: org.id,
 			accountId: account.id,
 			categoryId: category.id,
@@ -34,8 +36,10 @@ export const operation9 = async () => {
 			kind: 'expense',
 			bookedOn: '2026-10-28',
 			source: 'manual'
-		})
-		.wait({ tier: 'local' })
+		},
+		undefined,
+		{ tier: 'local' }
+	)
 	return { transactionId: transaction.id, accountId: account.id, categoryId: category.id }
 }
 

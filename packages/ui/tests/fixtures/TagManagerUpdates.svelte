@@ -10,6 +10,7 @@
 		}
 	])
 	let readonly = $state(false)
+	let allowDelete = $state(true)
 	let mutations = $state(0)
 </script>
 
@@ -25,10 +26,14 @@
 >
 <button type="button" onclick={() => (rows = [])}>Remove row</button>
 <button type="button" onclick={() => (readonly = true)}>Protect list</button>
+<button type="button" onclick={() => (allowDelete = false)}
+	>Hide deletion</button
+>
 <output aria-label="Mutation count">{mutations}</output>
 <TagManager
 	{rows}
 	{readonly}
+	{allowDelete}
 	labels={{
 		name: 'Tags',
 		search: 'Search tags',

@@ -33,7 +33,7 @@ const cleanups: (() => void)[] = []
 const selectedCategory: Category = {
 	id: categoryId,
 	organizationId,
-	catalogAccountId: null,
+
 	name: 'Expense',
 	kind: 'expense',
 	isSystem: false,
@@ -79,8 +79,7 @@ const existingTag: Tag = {
 	kind: 'expense',
 	name: 'Garden',
 	categoryId: '77777777-7777-4777-8777-777777777777',
-	archivedAt: null,
-	catalogAccountId: null
+	archivedAt: null
 }
 
 describe('independent transaction persistence', () => {
@@ -128,8 +127,9 @@ describe('independent transaction persistence', () => {
 				organizationId,
 				kind: 'expense',
 				name: 'Garden',
+				initialAvailabilityId: expect.any(String),
 				categoryId,
-				catalogAccountId: null,
+
 				archivedAt: null
 			},
 			expect.objectContaining({ id: expect.any(String) })
@@ -173,13 +173,13 @@ describe('independent transaction persistence', () => {
 		expect(f.rollback).toHaveBeenCalledOnce()
 	})
 
-	it('does not query tags when no tags are selected', async () => {
+	it('reads category availability with no tags selected', async () => {
 		const f = fixture()
 		await expect(
 			toPromise(f.start({ ...input, values: { ...input.values, tags: [] } }))
 		).resolves.toMatchObject({ outcome: 'succeeded' })
-		expect(f.all).not.toHaveBeenCalled()
-		expect(f.insert).toHaveBeenCalledTimes(1)
+		expect(f.all).toHaveBeenCalledTimes(3)
+		expect(f.insert).toHaveBeenCalledTimes(2)
 	})
 
 	it('rejects malformed data before opening a transaction', async () => {

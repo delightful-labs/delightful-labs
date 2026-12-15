@@ -1,3 +1,4 @@
+import { stageFixtureTransaction } from '../classifications.js'
 import type { OrganizationMember } from '#lib/queries.js'
 import { fixtureMember, fixtureGrant } from '../authority.js'
 
@@ -55,7 +56,7 @@ export const operation76 = async ({
 		kind: 'cash',
 		currency: 'USD'
 	})
-	const transaction = tx.insert(app.transactions, {
+	const transaction = stageFixtureTransaction(tx, {
 		organizationId: owner.organizationId,
 		accountId: account.id,
 		categoryId: category.id,
@@ -66,7 +67,7 @@ export const operation76 = async ({
 		source: 'manual',
 		description: 'Offline access fixture'
 	})
-	const hidden = tx.insert(app.transactions, {
+	const hidden = stageFixtureTransaction(tx, {
 		organizationId: owner.organizationId,
 		accountId: hiddenAccount.id,
 		categoryId: category.id,

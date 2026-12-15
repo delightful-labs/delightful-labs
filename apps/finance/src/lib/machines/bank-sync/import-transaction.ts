@@ -237,9 +237,7 @@ export function createTransactionImportMachine(dependencies: Dependencies) {
 									row.kind === context.kind &&
 									row.isSystem &&
 									row.archivedAt === null &&
-									row.organizationId === context.account.organizationId &&
-									row.catalogAccountId ===
-										(context.account.catalogScope === 'account' ? context.account.id : null)
+									row.organizationId === context.account.organizationId
 							)
 						}
 					}

@@ -15,7 +15,8 @@
 		onreset,
 		onRetryReadiness,
 		fixedKind,
-		catalogs = [],
+		accountId,
+		creationAccounts = [],
 		trigger
 	}: {
 		scope: unknown
@@ -25,7 +26,8 @@
 		onreset: (event: Event) => void
 		onRetryReadiness: () => void
 		fixedKind?: Category['kind']
-		catalogs?: readonly { catalogAccountId: string | null; name: string }[]
+		accountId?: string | undefined
+		creationAccounts?: readonly { accountId: string | null; name: string }[]
 		trigger?: Snippet<[() => void, boolean]>
 	} = $props()
 	let modal: { openModal: () => void } | undefined = $state()
@@ -46,16 +48,18 @@
 	{onreset}
 >
 	{#snippet fields(form)}
-		{#if catalogs.length > 0}
+		{#if accountId}
+			<input type="hidden" name="accountId" value={accountId} />
+		{:else if creationAccounts.length > 0}
 			<Select
 				label={m['nouns.account']({ count: 1 })}
-				id="category-catalog"
-				name="catalogAccountId"
-				defaultValue={catalogs[0]?.catalogAccountId ?? ''}
+				id="category-target"
+				name="accountId"
+				defaultValue={creationAccounts[0]?.accountId ?? ''}
 				disabled={!form.fieldsEditable}
 			>
-				{#each catalogs as catalog (catalog.catalogAccountId)}
-					<option value={catalog.catalogAccountId ?? ''}>{catalog.name}</option>
+				{#each creationAccounts as target (target.accountId)}
+					<option value={target.accountId ?? ''}>{target.name}</option>
 				{/each}
 			</Select>
 		{/if}

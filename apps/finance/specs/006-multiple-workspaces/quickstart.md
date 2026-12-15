@@ -31,6 +31,17 @@ Local success means local durability; server-policy assertions require authorita
 
 ## Sharing qualification target
 
+The counts and flows below qualify the earlier copy-on-sharing implementation.
+They are historical evidence, not qualification of the [December 15 redesign](plan.md#shared-definition-redesign-design-review-before-implementation-2026-12-15).
+For its implementation, begin with native schema/permission and creation/reuse
+cases, then actual worker/financial and backup/restore integration, then the
+existing browser sharing/permission/startup flows. Replace assertions about copied
+IDs/catalog ownership and definition deletion with shared identity, availability,
+archive/history and denied deletion; retain the unrelated financial/access checks.
+Native research results and remaining full-app gates are in
+[research.md](research.md#implementation-qualification-still-required). No new
+production qualification is claimed by these documentation changes.
+
 Current beta.9 implementation qualification (local, December 12): Finance passes
 1,982 unit/native cases, Local First passes 1,462, and Clipper passes 1,011. The
 Finance application/service-worker/test types and Clipper web/extension checks

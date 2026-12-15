@@ -20,7 +20,7 @@ export const categories: Category[] = [
 		kind: 'expense',
 		isSystem: true,
 		archivedAt: null,
-		catalogAccountId: null,
+
 		deleted: false
 	},
 	{
@@ -30,7 +30,7 @@ export const categories: Category[] = [
 		kind: 'income',
 		isSystem: true,
 		archivedAt: null,
-		catalogAccountId: null,
+
 		deleted: false
 	}
 ]

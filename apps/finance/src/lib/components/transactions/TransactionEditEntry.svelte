@@ -30,6 +30,7 @@
 	const scope = $derived(
 		`${liveView.current.sessionRevision}:${liveView.current.selection.workspaceId}:${liveView.current.transactionId}`
 	)
+	let categoryAccountId = $state<string>()
 	let categoryModal: CategoryForm | undefined = $state()
 	let images = $state<AttachmentImage[]>([])
 	$effect(() => {
@@ -100,7 +101,7 @@
 					organizationId={liveView.current.selection.workspaceId}
 					accounts={entry.accounts}
 					categories={entry.categories}
-					catalogs={entry.catalogs}
+					accountOptions={entry.accountOptions}
 					tagSuggestions={entry.tagSuggestions}
 					defaultAccountId={entry.initialTransaction.accountId}
 					defaultCategoryId={entry.initialTransaction.categoryId}
@@ -112,7 +113,10 @@
 						event.preventDefault()
 						send({ type: 'RESET' })
 					}}
-					onaddcategory={() => categoryModal?.open()}
+					onaddcategory={(accountId) => {
+						categoryAccountId = accountId
+						categoryModal?.open()
+					}}
 					canAddCategory={category?.canOpen ?? false}
 					{createdCategory}
 					transferSuggestions={transfer?.suggestions ?? []}
@@ -182,7 +186,8 @@
 				bind:this={categoryModal}
 				{scope}
 				fixedKind={entry.kind}
-				catalogs={liveView.current.classification?.catalogs ?? []}
+				accountId={categoryAccountId}
+				creationAccounts={liveView.current.classification?.creationAccounts ?? []}
 				view={category}
 				onopen={() => categoryCommand({ type: 'OPEN' })}
 				onsubmit={(event) => {

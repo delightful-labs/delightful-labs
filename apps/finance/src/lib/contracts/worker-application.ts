@@ -369,18 +369,18 @@ export const financeWorkerOpen = z.strictObject({
 	legacyAccountScope: accountScope.optional(),
 	environment: z.string().min(1).max(8192)
 })
-export const workerTransactionCatalog = z.strictObject({
+export const workerTransactionAccountOptions = z.strictObject({
 	accountId: z.uuid(),
 	categories: z.array(workerTransactionCategory),
 	defaultCategoryId: z.uuid().nullable(),
 	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() }))
 })
-export type WorkerTransactionCatalog = z.output<typeof workerTransactionCatalog>
+export type WorkerTransactionAccountOptions = z.output<typeof workerTransactionAccountOptions>
 export const workerTransactionEntry = z.strictObject({
 	kind: workerTransactionKind,
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
-	catalogs: z.array(workerTransactionCatalog).default([]),
+	accountOptions: z.array(workerTransactionAccountOptions).default([]),
 	categories: z.array(workerTransactionCategory),
 	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
@@ -432,10 +432,10 @@ export const financeNavigationRequest = z.strictObject({
 export const financeNavigationReply = z.strictObject({ outcome: z.enum(['completed', 'failed']) })
 export const workerClassificationView = z.strictObject({
 	forms: workerClassificationForms,
-	catalogs: z
+	creationAccounts: z
 		.array(
 			z.strictObject({
-				catalogAccountId: z.uuid().nullable(),
+				accountId: z.uuid().nullable(),
 				name: z.string(),
 				categories: z.array(workerTransactionCategory)
 			})
@@ -457,7 +457,7 @@ export const workerClassificationView = z.strictObject({
 	),
 	archivableCategoryIds: z.array(z.uuid()),
 	manageableCategoryIds: z.array(z.uuid()).default([]),
-	deletableTagIds: z.array(z.uuid()).optional()
+	manageableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({
 	startupMessages: z
@@ -654,6 +654,16 @@ export type FinanceWorkerCapabilities = {
 	observeCategories(
 		workspaceId: string,
 		publish: (rows: z.output<typeof workerTransactionCategory>[]) => void,
+		failed: () => void
+	): () => void
+	observeAccountCategories(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountCategory[]) => void,
+		failed: () => void
+	): () => void
+	observeAccountTags(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountTag[]) => void,
 		failed: () => void
 	): () => void
 	observeTags(

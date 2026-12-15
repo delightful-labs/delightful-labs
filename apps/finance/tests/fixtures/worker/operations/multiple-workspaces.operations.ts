@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureMember, fixtureDeleteMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -62,8 +63,9 @@ export const operation316 = async () => {
 		)
 		const category = categories[0]
 		if (!category) throw new Error('Missing category')
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				organizationId: organization.id,
 				accountId: account.id,
 				categoryId: category.id,
@@ -73,8 +75,10 @@ export const operation316 = async () => {
 				bookedOn: '2026-10-21',
 				description: `Ledger ${organization.id}`,
 				source: 'manual'
-			})
-			.wait({ tier: 'global' })
+			},
+			undefined,
+			{ tier: 'global' }
+		)
 	}
 	return organizations.map((row) => row.id)
 }
@@ -159,8 +163,9 @@ export const operation490 = async () => {
 		)
 	)[0]
 	if (!category) throw new Error('Missing category')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId: workspace.id,
 			accountId: account.id,
 			categoryId: category.id,
@@ -170,8 +175,10 @@ export const operation490 = async () => {
 			bookedOn: '2026-10-21',
 			description: 'Legacy detail',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	return { workspaceId: workspace.id, transactionId: transaction.id }
 }
 
@@ -221,9 +228,7 @@ export const operation596 = async (id: string) => {
 	const { db, app } = window.workspaceSettingsTest
 	const optional = (await db.all(app.categories.where({ organizationId: id, isSystem: false })))[0]
 	if (!optional) throw new Error('Missing optional starter')
-	await db
-		.update(app.categories, optional.id, { deleted: true, archivedAt: new Date() })
-		.wait({ tier: 'global' })
+	await db.update(app.categories, optional.id, { archivedAt: new Date() }).wait({ tier: 'global' })
 	await db.update(app.organizations, id, { name: 'Edited after creation' }).wait({ tier: 'global' })
 }
 
@@ -231,8 +236,8 @@ export const operation615 = async (id: string) => {
 	const { db, app, userId } = window.workspaceSettingsTest
 	const categories = await db.all(app.categories.where({ organizationId: id }))
 	return {
-		count: categories.filter((category) => !category.deleted).length,
-		deletedCount: categories.filter((category) => category.deleted).length,
+		count: categories.length,
+		archivedCount: categories.filter((category) => category.archivedAt !== null).length,
 		profile: (await db.all(app.profiles.where({ userId })))[0]?.displayName
 	}
 }

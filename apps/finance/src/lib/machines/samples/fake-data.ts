@@ -1,3 +1,5 @@
+import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
 import { ReadTier, type Db } from 'jazz-tools'
 import { app } from '../../queries.js'
 import type { FakeDataPlan } from '../../domain/fake-data.js'
@@ -102,9 +104,23 @@ const transaction = createWorkspaceCreationTransaction<
 			return { outcome: 'blocked', reason: 'categoriesChanged' }
 		return { outcome: 'eligible' }
 	},
-	stage: async (tx, attempt) => {
+	stage: async (tx, attempt, records) => {
 		const { plan } = attempt.draft
 		for (const account of plan.accounts) tx.insert(app.accounts, account.values, { id: account.id })
+		for (const account of plan.accounts) {
+			const categoryIds = new Set([
+				...requiredAccountCategoryIds(records.categories, account.values.organizationId),
+				...plan.transactions
+					.filter((transaction) => transaction.values.accountId === account.id)
+					.map((transaction) => transaction.values.categoryId)
+			])
+			stageAccountAvailability(tx, {
+				organizationId: account.values.organizationId,
+				accountId: account.id,
+				categoryIds: [...categoryIds],
+				tagIds: []
+			})
+		}
 		for (const transaction of plan.transactions)
 			tx.insert(app.transactions, transaction.values, { id: transaction.id })
 		return { accountCount: plan.accounts.length, transactionCount: plan.transactions.length }

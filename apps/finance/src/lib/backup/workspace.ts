@@ -90,6 +90,8 @@ const rows = {
 		currency: currencyText,
 		archivedAt: z.date().nullable()
 	}),
+	accountCategories: row({ organizationId: id, accountId: id, categoryId: id }),
+	accountTags: row({ organizationId: id, accountId: id, tagId: id }),
 	accountMemberships: row({
 		organizationId: id,
 		userId: id,
@@ -306,13 +308,15 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 	try {
 		if (
 			payload.profile.id !== 'delightful.finance.workspace' ||
-			![1, 2].includes(payload.profile.version) ||
+			![1, 2, 3].includes(payload.profile.version) ||
 			payload.source.applicationId !== 'delightful-finances' ||
 			payload.coverage.consistency !== 'jazz-exclusive-transaction'
 		)
 			return false
 		const types = Object.keys(rows).filter(
-			(type) => payload.profile.version === 2 || type !== 'sourceDocuments'
+			(type) =>
+				(payload.profile.version >= 2 || type !== 'sourceDocuments') &&
+				(payload.profile.version >= 3 || (type !== 'accountCategories' && type !== 'accountTags'))
 		)
 		if (
 			payload.coverage.recordTypes.length !== types.length ||
@@ -536,9 +540,9 @@ export function validateFinanceBackup(payload: ArchivePayload): boolean {
 }
 export const financeBackupProfile = {
 	id: 'delightful.finance.workspace',
-	version: 2,
+	version: 3,
 	validate: (payload: ArchivePayload) =>
-		payload.profile.version === 2 && validateFinanceBackup(payload)
+		[2, 3].includes(payload.profile.version) && validateFinanceBackup(payload)
 }
 /** Decode only after the shared released-field and relationship validation succeeds. */
 export function decodeFinanceBackup(payload: ArchivePayload) {
@@ -568,6 +572,8 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 		),
 		categories: decode('categories', rows.categories.extend({ name: entityNameText })),
 		tags: decode('tags', rows.tags.extend({ name: entityNameText })),
+		accountCategories: decode('accountCategories', rows.accountCategories),
+		accountTags: decode('accountTags', rows.accountTags),
 		transactions: decode('transactions', rows.transactions),
 		transactionTags: decode(
 			'transactionTags',
@@ -582,7 +588,6 @@ export function decodeFinanceBackup(payload: ArchivePayload) {
 	}
 }
 type PrivateRead = {
-	version: 1 | 2
 	sources: { sourceFileId: string; payloadSha256: string }[]
 	rows: Map<RowType, PlainRow[]>
 	attachments: ArchiveAttachment[]
@@ -597,7 +602,6 @@ function data(input: JazzArchiveReaderInput) {
 }
 export function beginFinanceRead(input: JazzArchiveReaderInput) {
 	reads.set(input, {
-		version: 1,
 		sources: [],
 		rows: new Map(),
 		attachments: [],
@@ -627,8 +631,13 @@ function retain<Row extends { id: string }>(
 			values.map((value) => {
 				const created = author.parse('$createdBy' in value ? value.$createdBy : undefined),
 					updated = author.parse('$updatedBy' in value ? value.$updatedBy : undefined)
+				const projected = Object.fromEntries(
+					Object.entries(value).filter(
+						([key]) => key !== 'catalogScope' && key !== 'catalogAccountId'
+					)
+				)
 				return rows[type].parse({
-					...value,
+					...projected,
 					sourceCreatedAt: '$createdAt' in value ? value.$createdAt : null,
 					sourceUpdatedAt: '$updatedAt' in value ? value.$updatedAt : null,
 					sourceCreatedBy: created.account,
@@ -685,6 +694,16 @@ export async function readFinanceMetadata(input: JazzArchiveReaderInput) {
 		app.categories.where({ organizationId }).select('*', ...auditColumns)
 	)
 	await retain(input, 'tags', app.tags.where({ organizationId }).select('*', ...auditColumns))
+	await retain(
+		input,
+		'accountCategories',
+		app.accountCategories.where({ organizationId }).select('*', ...auditColumns)
+	)
+	await retain(
+		input,
+		'accountTags',
+		app.accountTags.where({ organizationId }).select('*', ...auditColumns)
+	)
 	await retain(
 		input,
 		'transactions',
@@ -844,7 +863,6 @@ function retainFinanceSourceBindings(
 	)
 		return invalid()
 	const current = data(input)
-	current.version = 2
 	current.sources = values.map((row) => ({
 		sourceFileId: id.parse(row.sourceFileId),
 		payloadSha256: rows.sourceDocuments.shape.payloadSha256.parse(row.payloadSha256)
@@ -958,14 +976,12 @@ export function depositFinanceBackup(input: JazzArchiveReaderInput) {
 		for (const value of values) (inert.has(type) ? references : records).push(project(type, value))
 	const payload: ArchivePayload = {
 		archiveId: crypto.randomUUID(),
-		profile: { id: financeBackupProfile.id, version: current.version },
+		profile: { id: financeBackupProfile.id, version: financeBackupProfile.version },
 		source: { applicationId: input.binding.applicationId, workspaceId: input.binding.workspaceId },
 		capturedAt: new Date().toISOString(),
 		coverage: {
 			mode: 'complete-supported-graph',
-			recordTypes: Object.keys(rows).filter(
-				(type) => current.version === 2 || type !== 'sourceDocuments'
-			),
+			recordTypes: Object.keys(rows).filter(() => true),
 			history: 'current-data',
 			deletedRecords: 'excluded',
 			consistency: 'jazz-exclusive-transaction'

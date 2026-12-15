@@ -2,7 +2,7 @@
 
 **Feature Branch**: `feature/multiple-workspaces`
 **Created**: 2026-10-20
-**Status**: Create-and-switch functionality complete and reviewed, including query-based selection and the follow-up code review fixes. Account-sharing design is active; sharing and ownership administration are not implemented. The first sharing release uses native Jazz authorization, fixed role bundles and owner-initiated account offers.
+**Status**: Create-and-switch is complete. The account-sharing MVP is implemented on PR #65; its last qualified implementation uses the earlier copy-on-sharing classification model. The December 15 shared-definition amendment below supersedes that target design and is not implemented. Sharing uses native Jazz authorization, fixed role bundles and owner-initiated account offers.
 **Input**: Start a spec for working with multiple workspaces, review existing specs and Jazz code, and identify the decisions needed.
 
 ## Review summary
@@ -444,11 +444,73 @@ elevation or data resets; no additional read-only product decision is pending.
 
 ### MVP catalog initialization and invitation controls (2026-12-12)
 
-The owner selected first-sharing initialization from categories/tags used by the
-account's history plus required system categories. Unused workspace entries stay
-private; later entries belong to the account's full isolated catalog.
+Historical classification design: the owner selected first-sharing initialization
+from entries used by the account's history plus required system categories. The
+December 15 amendment replaces copying/isolated ownership with availability
+relationships to shared definitions. Its initial-availability rule retains the
+used-entries/system-categories boundary without copying or changing definition IDs.
 
 Explicit invitation revocation is outside the MVP. Seven-day expiry, single use
 and permanent invalidation on required issuer-authority loss remain mandatory.
 This scope reduction does not remove owner revocation of accepted account access
 or voluntary departure.
+
+## Shared category/tag definitions amendment (2026-12-15)
+
+This amendment records the owner's reviewed behavior and replaces the ownership
+and copying assumptions in D38–39 and the December 12 classification design. The
+approved invitation, account access, settings opt-in, revocation and transaction
+permissions remain in force. It does not authorize implementation or a production
+data migration; the current task is schema/permission research and specification.
+
+- Categories and tags remain shared definitions within their existing workspace.
+  Accounts reference available definitions; a definition does not belong to one
+  financial account. Names are display values, not identity or a reason to merge.
+- Editing a shared definition affects every account referencing it, including
+  private accounts. That intentional edit effect does not confer access to those
+  accounts, their identities, balances, transactions, membership or usage counts.
+- New definitions created while working in an account initially become available
+  to that account only. Collaborators retain creation/management within writable
+  granted accounts, independently of account-settings access.
+- Workspace admins can see, manage and choose definitions throughout their
+  workspace. Using an existing definition in another account adds its availability
+  there in the same transaction as its use. This is explicit ID-based selection,
+  not automatic matching or merging by name. It needs no availability-management
+  screen. The current entry scope supplies the account; this amendment does not
+  introduce an account picker or a new workspace-wide creation workflow.
+- Collaborators read the definitions available to their readable accounts, plus
+  definitions needed by their readable transaction history and supporting tag
+  relationships. A history/supporting-data read is not by itself permission to
+  publish an entry to another account or manage an unavailable entry.
+- Availability and history are independent relationships. Future withdrawal of
+  availability must retain historical references, but per-account hide/unlink
+  controls, their workflows and explanatory copy are deferred. The schema must not
+  require all historical references to be present in the current availability set.
+- Archiving is a shared-definition change. It excludes new selection everywhere
+  while preserving existing transactions and tag assignments. Required system
+  categories retain their existing protections.
+- The owner approved deletion only when no transactions reference the definition.
+  Native beta.9 and published beta.10 cannot express the required negative-existence
+  client-policy guard. **The owner selected deferring permanent category/tag
+  deletion for the MVP and retaining archive.** Do not expose a permanent-deletion
+  action, permit direct client deletion, or introduce an online deletion endpoint,
+  reference counter or deletion workflow for this release. Revisit deletion only
+  in a later reviewed scope, retaining the unused-only requirement. Transaction
+  deletion remains approved and is unaffected. No purge of native history or
+  previously downloaded copies is promised.
+- Existing accounts gain availability for definitions used by their transactions,
+  supporting categories for selected tags, and required system categories. Preserve
+  definition, transaction and assignment IDs. An inactive retained tag assignment
+  must not publish a private tag. Archived/retired references remain readable for
+  history without becoming eligible for new selection.
+- New accounts start with links to the workspace's required system categories.
+  Workspace starter definitions remain visible to admins and can be reused through
+  ordinary entry. Unused definitions do not become visible to collaborators merely
+  because they exist in the workspace.
+
+The recommended physical representation, its creation-security field, alternatives,
+native qualification and migration constraints are in
+[data-model.md](data-model.md#shared-definitions-and-account-availability-proposal-2026-12-15)
+and [research.md](research.md#shared-definition-permission-validation-2026-12-15).
+Array versus link storage is an engineering recommendation to review, not a new
+product decision delegated to the owner. There is no new generic catalog subsystem.

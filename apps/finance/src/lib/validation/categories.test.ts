@@ -9,7 +9,6 @@ describe('category validation', () => {
 		'normalizes %s categories and defaults to non-system and active',
 		(kind) => {
 			expect(appCategorySchema.parse({ organizationId, name: '  Food  ', kind })).toEqual({
-				catalogAccountId: null,
 				organizationId,
 				name: 'Food',
 				kind,

@@ -8,7 +8,6 @@ import { checkValuesSchema } from './checks.js'
 import { dateOnlyText } from './values.js'
 import { parseAmountMinor } from '../domain/money.js'
 import type { Account, Category, TransactionRow } from '../queries.js'
-import { accountCatalogId } from '../domain/account-catalog.js'
 
 export { checkNumberText } from './checks.js'
 export { dateOnlyText } from './values.js'
@@ -104,18 +103,17 @@ type TransactionFormOptions = {
 	kind: TransactionRow['kind']
 	accounts: readonly Account[]
 	categories: readonly Category[]
+	accountOptions: readonly { accountId: string; categories: readonly Category[] }[]
 	transaction?: Pick<TransactionRow, 'source' | 'externalId'> | null
 }
 
 export function defaultTransactionCategory(
-	options: Pick<TransactionFormOptions, 'organizationId' | 'kind' | 'categories'>,
-	catalogAccountId: string | null = null
+	options: Pick<TransactionFormOptions, 'organizationId' | 'kind' | 'categories'>
 ) {
 	return options.categories.find(
 		(category) =>
 			category.isSystem &&
 			category.organizationId === options.organizationId &&
-			category.catalogAccountId === catalogAccountId &&
 			category.kind === options.kind &&
 			category.archivedAt === null
 	)
@@ -176,11 +174,19 @@ export function independentTransactionFormSchema(
 		.transform<unknown>((fields, context) => {
 			const options = getOptions()
 			const account = options.accounts.find((row) => row.id === fields.accountId)
-			const category = options.categories.find(
+			const availableIds = new Set(
+				options.accountOptions
+					.find((option) => option.accountId === fields.accountId)
+					?.categories.map((category) => category.id) ?? []
+			)
+			const accountCategories = options.categories.filter((category) =>
+				availableIds.has(category.id)
+			)
+			const category = accountCategories.find(
 				(row) =>
 					row.id ===
 					(fields.categoryId ||
-						defaultTransactionCategory(options, account ? accountCatalogId(account) : null)?.id)
+						defaultTransactionCategory({ ...options, categories: accountCategories })?.id)
 			)
 			if (
 				!account ||
@@ -189,7 +195,6 @@ export function independentTransactionFormSchema(
 				category.organizationId !== options.organizationId ||
 				account.archivedAt !== null ||
 				category.archivedAt !== null ||
-				category.catalogAccountId !== accountCatalogId(account) ||
 				category.kind !== options.kind
 			) {
 				context.addIssue({ code: 'custom', message: 'Select an available account and category.' })

@@ -1,3 +1,5 @@
+import { fixtureClassificationAccount } from '../classifications.js'
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureMember, fixtureGrant } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -38,8 +40,9 @@ export const operation93 = async (organizationId: string) => {
 			currency: 'USD'
 		})
 		.wait({ tier: 'global' })
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -49,8 +52,10 @@ export const operation93 = async (organizationId: string) => {
 			bookedOn: '2026-10-13',
 			description: 'Category retained history',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	await db
 		.insert(app.tags, {
 			organizationId,
@@ -130,16 +135,16 @@ export const operation227 = async ({
 		role,
 		accountAccessMode: 'all'
 	})
-	return (
-		await db
-			.insert(app.categories, {
-				organizationId,
-				name: 'Permission category',
-				kind: 'expense',
-				isSystem: false
-			})
-			.wait({ tier: 'global' })
-	).id
+	const definition = await db
+		.insert(app.categories, {
+			organizationId,
+			name: 'Permission category',
+			kind: 'expense',
+			isSystem: false
+		})
+		.wait({ tier: 'global' })
+	await fixtureClassificationAccount(db, organizationId, [definition.id], [])
+	return definition.id
 }
 
 export const operation275 = async ({
@@ -206,8 +211,9 @@ export const operation348 = async ({
 		const account = await db
 			.insert(app.accounts, { organizationId, name, kind: 'cash', currency: 'USD' })
 			.wait({ tier: 'global' })
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				organizationId,
 				accountId: account.id,
 				categoryId: category.id,
@@ -216,8 +222,10 @@ export const operation348 = async ({
 				currency: 'USD',
 				bookedOn: '2026-10-13',
 				source: 'manual'
-			})
-			.wait({ tier: 'global' })
+			},
+			undefined,
+			{ tier: 'global' }
+		)
 		if (name === 'Readable count account') {
 			await fixtureGrant({
 				organizationId,

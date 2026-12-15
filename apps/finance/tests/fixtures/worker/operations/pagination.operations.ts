@@ -1,3 +1,4 @@
+import { stageFixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation12 = async ({
@@ -31,7 +32,7 @@ export const operation12 = async ({
 			currency: 'USD'
 		})
 		for (let index = 0; index < count; index += 1) {
-			tx.insert(app.transactions, {
+			stageFixtureTransaction(tx, {
 				organizationId: organization.id,
 				accountId: account.id,
 				categoryId: category.id,

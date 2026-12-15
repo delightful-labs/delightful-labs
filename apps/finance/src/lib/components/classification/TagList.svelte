@@ -13,15 +13,15 @@
 		categoryNames,
 		archiveView,
 		onManage,
-		deletableTagIds = []
+		manageableTagIds = []
 	}: {
 		tags: readonly Tag[]
 		categoryNames: ReadonlyMap<string, string>
-		deletableTagIds?: readonly string[] | undefined
+		manageableTagIds?: readonly string[] | undefined
 		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
 			id: string
-			action: 'rename' | 'archive' | 'restore' | 'delete'
+			action: 'rename' | 'archive' | 'restore'
 			name?: string
 		}) => void
 	} = $props()
@@ -32,12 +32,13 @@
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.tag']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	allowDelete={false}
 	normalizeTag={tagComparisonKey}
 	rows={tags.map((row) => ({
 		id: row.id,
 		name: row.name,
 		archived: !!row.archivedAt,
-		deletable: deletableTagIds.includes(row.id)
+		readonly: !manageableTagIds.includes(row.id)
 	}))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
@@ -56,7 +57,9 @@
 		save: m['actions.save'](),
 		cancel: m['actions.cancel']()
 	}}
-	onchange={onManage}
+	onchange={(change) => {
+		if (change.action !== 'delete') onManage({ ...change, action: change.action })
+	}}
 >
 	{#snippet headers()}
 		<th scope="col"

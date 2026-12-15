@@ -46,7 +46,7 @@ function overview(transactions: TransactionRow[], transfers: WorkerTransferRecor
 				kind: 'expense',
 				isSystem: false,
 				archivedAt: null,
-				catalogAccountId: null,
+
 				deleted: false
 			}))
 		}),

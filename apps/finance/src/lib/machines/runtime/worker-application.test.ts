@@ -171,13 +171,13 @@ function fixture(
 		organizationId,
 		isSystem: false,
 		archivedAt: null,
-		catalogAccountId: null,
+
 		deleted: false
 	}))
 	const createTagWrite = vi.fn<Parameters<typeof createTagManagementFormOptions>[0]['create']>(
 		async (organizationId, values) => ({
 			...values,
-			catalogAccountId: null,
+
 			id: crypto.randomUUID(),
 			organizationId,
 			archivedAt: null
@@ -195,7 +195,7 @@ function fixture(
 			...values,
 			organizationId,
 			id: crypto.randomUUID(),
-			catalogScope: null,
+
 			archivedAt: null
 		})
 	)
@@ -266,8 +266,7 @@ function fixture(
 						rows.map((row) => ({
 							...row,
 							organizationId: workspaceId,
-							archivedAt: null,
-							catalogScope: null
+							archivedAt: null
 						}))
 					),
 				failed,
@@ -305,7 +304,7 @@ function fixture(
 					kind: 'expense',
 					archivedAt: null,
 					isSystem: true,
-					catalogAccountId: null,
+
 					deleted: false
 				},
 				{
@@ -315,10 +314,18 @@ function fixture(
 					kind: 'income',
 					archivedAt: null,
 					isSystem: true,
-					catalogAccountId: null,
+
 					deleted: false
 				}
 			])
+			return () => {}
+		},
+		observeAccountCategories: (_id, publish) => {
+			publish([])
+			return () => {}
+		},
+		observeAccountTags: (_id, publish) => {
+			publish([])
 			return () => {}
 		},
 		observeTags: (_id, publish) => {
@@ -363,8 +370,12 @@ function fixture(
 				_routeObserved,
 				contentObserved,
 				reportDisposalFailure
-			) =>
-				buildForms({
+			) => {
+				transactionDb.category.mockImplementation(async () => {
+					const facts = observe().transaction
+					return facts.categories.find((category) => category.kind === facts.kind) ?? null
+				})
+				return buildForms({
 					content: capabilities,
 					contentObserved,
 					reportDisposalFailure,
@@ -433,6 +444,7 @@ function fixture(
 						userId
 					}
 				})
+			}
 		}
 	})
 	const nativeClose = vi.fn(async () => {
@@ -1984,7 +1996,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				id: crypto.randomUUID(),
 				isSystem: false,
 				archivedAt: null,
-				catalogAccountId: null,
+
 				deleted: false
 			}
 		})
@@ -2238,7 +2250,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.actor.getSnapshot().context.forms?.owner).toBe(owner)
 			expect(f.view().accountCreation).toBeNull()
 			expect(f.queries).toHaveLength(1)
-			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null, catalogScope: null })
+			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null })
 			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
 			last(f.directory).publish([{ id: a, name: 'A' }])
 			last(f.queries).publish([])
@@ -2247,7 +2259,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.view().accountCreation?.feedback.kind).toBe('none')
 			expect(f.createWrite).toHaveBeenCalledOnce()
 		} finally {
-			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null, catalogScope: null })
+			held.resolve({ ...row('Old save'), organizationId: a, archivedAt: null })
 			f.stop()
 		}
 	})
@@ -2288,8 +2300,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			created.resolve({
 				...row('New save'),
 				organizationId: a,
-				archivedAt: null,
-				catalogScope: null
+				archivedAt: null
 			})
 			await waitFor(f.actor, (s) => s.status === 'done')
 			expect(f.nativeClose).toHaveBeenCalledOnce()
@@ -2299,8 +2310,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			created.resolve({
 				...row('New save'),
 				organizationId: a,
-				archivedAt: null,
-				catalogScope: null
+				archivedAt: null
 			})
 			f.stop()
 		}
@@ -2339,9 +2349,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				.children.queries?.send({
 					type: 'ACCOUNTS',
 					binding: firstBinding,
-					rows: [
-						{ ...row('stale report'), organizationId: a, archivedAt: null, catalogScope: null }
-					]
+					rows: [{ ...row('stale report'), organizationId: a, archivedAt: null }]
 				})
 			expect(f.view().accounts).toMatchObject([row('B')])
 			f.select(a, 3)

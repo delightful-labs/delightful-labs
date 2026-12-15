@@ -143,6 +143,11 @@ async function createPermissionFixture() {
 			)
 		)
 	}
+	for (const target of [accountId, otherAccountId])
+		for (const categoryId of [expenseCategoryId, incomeCategoryId])
+			await fixture.seed((seed) =>
+				seed.insert(app.accountCategories, { organizationId, accountId: target, categoryId })
+			)
 	await fixture.seed((seed) =>
 		seed.insert(app.transactions, transaction('expense'), { id: expenseId })
 	)
@@ -293,7 +298,7 @@ describe('independent Check permissions', () => {
 })
 
 describe('tag permission integrity', () => {
-	it('keeps classification fields on rename and globally deletes only the tag and its assignments', async () => {
+	it('keeps classification and assignment history on rename and archive, and denies permanent deletion', async () => {
 		const tag = await db
 			.insert(app.tags, {
 				organizationId,
@@ -302,8 +307,16 @@ describe('tag permission integrity', () => {
 				categoryId: expenseCategoryId
 			})
 			.wait({ tier: 'global' })
+		await db
+			.insert(app.accountTags, { organizationId, accountId, tagId: tag.id })
+			.wait({ tier: 'global' })
 		const link = await db
-			.insert(app.transactionTags, { organizationId, transactionId: expenseId, tagId: tag.id })
+			.insert(app.transactionTags, {
+				organizationId,
+				accountId,
+				transactionId: expenseId,
+				tagId: tag.id
+			})
 			.wait({ tier: 'global' })
 		const before = await db.one(app.transactions.where({ id: expenseId }), { tier: 'remote' })
 		await db.update(app.tags, tag.id, { name: 'Renamed tag' }).wait({ tier: 'global' })
@@ -315,12 +328,17 @@ describe('tag permission integrity', () => {
 		await expect(
 			selectedMemberDb.expectDenied((writer) => writer.delete(app.tags, tag.id))
 		).resolves.toBeUndefined()
-		const tx = db.beginTransaction()
-		tx.delete(app.transactionTags, link.id)
-		tx.delete(app.tags, tag.id)
-		await tx.commit().wait({ tier: 'global' })
-		expect(await db.one(app.tags.where({ id: tag.id }), { tier: 'remote' })).toBeNull()
-		expect(await db.one(app.transactionTags.where({ id: link.id }), { tier: 'remote' })).toBeNull()
+		await db.update(app.tags, tag.id, { archivedAt: new Date() }).wait({ tier: 'global' })
+		await expect(
+			db.expectDenied((writer) => writer.delete(app.tags, tag.id))
+		).resolves.toBeUndefined()
+		expect(await db.one(app.tags.where({ id: tag.id }))).toMatchObject({
+			name: 'Renamed tag',
+			archivedAt: expect.any(Date)
+		})
+		expect(await db.one(app.transactionTags.where({ id: link.id }))).toMatchObject({
+			assigned: true
+		})
 		expect(await db.one(app.transactions.where({ id: expenseId }), { tier: 'remote' })).toEqual(
 			before
 		)
@@ -385,8 +403,16 @@ describe('tag permission integrity', () => {
 					)
 				).resolves.toBeUndefined()
 			} else {
+				await db
+					.insert(app.accountTags, { organizationId, accountId, tagId: tag.id })
+					.wait({ tier: 'global' })
 				const link = await db
-					.insert(app.transactionTags, { organizationId, transactionId: expenseId, tagId: tag.id })
+					.insert(app.transactionTags, {
+						organizationId,
+						accountId,
+						transactionId: expenseId,
+						tagId: tag.id
+					})
 					.wait({ tier: 'global' })
 				expect(link.tagId).toBe(tag.id)
 			}
@@ -1915,6 +1941,13 @@ describe('new paired transfer insertion', () => {
 	it('globally accepts a cross-currency pair without converting its amounts', async () => {
 		const account = await db
 			.insert(app.accounts, { organizationId, name: 'Paired TZS', kind: 'cash', currency: 'TZS' })
+			.wait({ tier: 'global' })
+		await db
+			.insert(app.accountCategories, {
+				organizationId,
+				accountId: account.id,
+				categoryId: incomeCategoryId
+			})
 			.wait({ tier: 'global' })
 		const pair = pairRecords({ accountId: account.id, amountMinor: 65000, currency: 'TZS' })
 		const write = await db.transaction((tx) => {

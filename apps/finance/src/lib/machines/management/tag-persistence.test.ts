@@ -10,7 +10,6 @@ function fixture() {
 		throw new Error('No native runtime in this unit fixture')
 	})
 	const tag = {
-		catalogAccountId: null,
 		id: crypto.randomUUID(),
 		organizationId: crypto.randomUUID(),
 		name: 'Garden',
@@ -28,7 +27,7 @@ function fixture() {
 	const machine = createTagManagementPersistence({ beginTransaction: () => tx }, () => true)
 	const scope = { identityId: crypto.randomUUID(), organizationId: tag.organizationId, binding: {} }
 	function input(
-		action: 'rename' | 'archive' | 'restore' | 'delete',
+		action: 'rename' | 'archive' | 'restore',
 		name?: string
 	): InputFrom<typeof machine> {
 		return {
@@ -47,6 +46,8 @@ function fixture() {
 				revision: 1,
 				facts: {
 					accounts: [],
+					accountCategories: [],
+					accountTags: [],
 					grants: [],
 					...scope,
 					sessionReady: true,

@@ -13,6 +13,7 @@ export const accountsSchema = {
 	accounts: s.table(
 		{
 			organizationId: s.uuid(),
+			// Immutable upgrade provenance; availability links own current behavior.
 			catalogScope: s.enum('account').optional(),
 			name: s.string().transform('accountName', s.string()),
 			kind: s.enum(accountTypes.cash, accountTypes.bank, accountTypes.card),
@@ -22,7 +23,9 @@ export const accountsSchema = {
 		{
 			organization: s.rel('organizations', 'organizationId'),
 			transactions: s.reverse('transactions', 'account'),
-			memberships: s.reverse('accountMemberships', 'account')
+			memberships: s.reverse('accountMemberships', 'account'),
+			categoryLinks: s.reverse('accountCategories', 'account'),
+			tagLinks: s.reverse('accountTags', 'account')
 		}
 	),
 	accountMemberships: s.table(

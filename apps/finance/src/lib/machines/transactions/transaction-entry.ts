@@ -21,7 +21,11 @@ import type {
 	TransactionEntryScope
 } from '#lib/contracts/transaction-entry-contract.js'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
-import { accountCatalogId, entriesForAccount } from '../../domain/account-catalog.js'
+import {
+	categoryAvailableForAccount,
+	tagAvailableForAccount,
+	tagsForAccount
+} from '../../domain/account-availability.js'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
 import {
 	independentTransactionFormSchema,
@@ -83,7 +87,7 @@ export function applicableTransactionCategories(
 			c.organizationId === f.organizationId &&
 			c.kind === f.kind &&
 			c.archivedAt === null &&
-			accounts.some((account) => c.catalogAccountId === accountCatalogId(account))
+			accounts.some((account) => categoryAvailableForAccount(f, c.id, account.id))
 	)
 }
 export function applicableTransactionTags(f: TransactionEntryObservation, accountId?: string) {
@@ -95,11 +99,11 @@ export function applicableTransactionTags(f: TransactionEntryObservation, accoun
 			tag.organizationId === f.organizationId &&
 			tag.kind === f.kind &&
 			tag.archivedAt === null &&
-			accounts.some((account) => tag.catalogAccountId === accountCatalogId(account))
+			accounts.some((account) => tagAvailableForAccount(f, tag.id, account.id))
 	)
 }
 
-export function transactionCatalogs(facts: TransactionEntryObservation) {
+export function transactionAccountOptions(facts: TransactionEntryObservation) {
 	return writableTransactionAccounts(facts).map((account) => {
 		const categories = applicableTransactionCategories(facts, account.id)
 		return {
@@ -263,7 +267,7 @@ export function createTransactionEntryAvailability(binding: object) {
 						assigned: link.assigned
 					}))
 					const plan = prepareTagSelection(
-						(account ? entriesForAccount(f.tags, account) : f.tags).filter(
+						(account ? tagsForAccount(f, account.id) : f.tags).filter(
 							(tag) => tag.kind === f.kind && tag.organizationId === f.organizationId
 						),
 						links,
@@ -316,7 +320,14 @@ function transactionFormPolicy(deps: TransactionFormPolicyDependencies) {
 		classifyBlocked: (reason: TransactionEntryReason): 'denied' | 'unavailable' =>
 			reason === 'readOnly' ? 'denied' : 'unavailable'
 	}
-	const schema = independentTransactionFormSchema(() => deps.observe())
+	const schema = independentTransactionFormSchema(() => {
+		const facts = deps.observe()
+		return {
+			...facts,
+			categories: applicableTransactionCategories(facts),
+			accountOptions: transactionAccountOptions(facts)
+		}
+	})
 	return { common, schema }
 }
 

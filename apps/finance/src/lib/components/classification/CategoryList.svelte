@@ -23,7 +23,7 @@
 		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
 			id: string
-			action: 'rename' | 'archive' | 'restore' | 'delete'
+			action: 'rename' | 'archive' | 'restore'
 			name?: string
 		}) => void
 	} = $props()
@@ -35,6 +35,7 @@
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.category']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	allowDelete={false}
 	normalizeTag={normalizedName}
 	rows={categories
 		.filter((row) => !row.deleted)
@@ -60,7 +61,9 @@
 		save: m['actions.save'](),
 		cancel: m['actions.cancel']()
 	}}
-	onchange={onManage}
+	onchange={(change) => {
+		if (change.action !== 'delete') onManage({ ...change, action: change.action })
+	}}
 >
 	{#snippet headers()}
 		<th scope="col"

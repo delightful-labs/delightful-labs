@@ -21,7 +21,7 @@
 		TransferStatusLabel
 	} from '#lib/contracts/worker-transfers.js'
 	import type { TransactionEntryView } from '#lib/contracts/transaction-entry-contract.js'
-	import type { WorkerTransactionCatalog } from '#lib/contracts/worker-application.js'
+	import type { WorkerTransactionAccountOptions } from '#lib/contracts/worker-application.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	import FormContent from '../forms/FormContent.svelte'
 	import TransactionCheckFields from './TransactionCheckFields.svelte'
@@ -38,7 +38,7 @@
 		accounts,
 		defaultAccountId,
 		categories,
-		catalogs = [],
+		accountOptions = [],
 		defaultCategoryId,
 		tagSuggestions,
 		view,
@@ -92,14 +92,14 @@
 		accounts: readonly Account[]
 		defaultAccountId: Account['id'] | undefined
 		categories: readonly Category[]
-		catalogs?: readonly WorkerTransactionCatalog[]
+		accountOptions?: readonly WorkerTransactionAccountOptions[]
 		defaultCategoryId: Category['id'] | undefined
 		tagSuggestions: readonly Pick<Tag, 'id' | 'name'>[]
 		view: TransactionEntryView
 		onsubmit: (event: SubmitEvent) => void
 		onreset: (event: Event) => void
 		oncancel?: (() => void) | undefined
-		onaddcategory?: () => void
+		onaddcategory?: (accountId: string) => void
 		canAddCategory?: boolean
 		createdCategory?: Category | undefined
 		oninput?: (event: Event) => void
@@ -132,11 +132,11 @@
 	const resetRevision = $derived(view.draftRevision)
 	let activeCheckFieldsKey = $state('')
 	let selectedAccountId = $state('')
-	const selectedCatalog = $derived(
-		catalogs.find((catalog) => catalog.accountId === selectedAccountId)
+	const selectedAccountOptions = $derived(
+		accountOptions.find((catalog) => catalog.accountId === selectedAccountId)
 	)
-	const categoryOptions = $derived(selectedCatalog?.categories ?? categories)
-	const suggestions = $derived(selectedCatalog?.tagSuggestions ?? tagSuggestions)
+	const categoryOptions = $derived(selectedAccountOptions?.categories ?? categories)
+	const suggestions = $derived(selectedAccountOptions?.tagSuggestions ?? tagSuggestions)
 	const selectedAccountCurrency = $derived(
 		accounts.find((account) => account.id === selectedAccountId)?.currency ??
 			initialTransaction?.currency ??
@@ -241,7 +241,7 @@
 					name="categoryId"
 					required
 					defaultValue={initialTransaction?.categoryId ??
-						selectedCatalog?.defaultCategoryId ??
+						selectedAccountOptions?.defaultCategoryId ??
 						defaultCategoryId ??
 						''}
 				>
@@ -263,7 +263,11 @@
 					{/each}
 				</Select>
 				{#if onaddcategory}
-					<Button type="button" disabled={!canAddCategory} onclick={onaddcategory}>
+					<Button
+						type="button"
+						disabled={!canAddCategory || !selectedAccountId}
+						onclick={() => onaddcategory?.(selectedAccountId)}
+					>
 						{m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 					</Button>
 				{/if}

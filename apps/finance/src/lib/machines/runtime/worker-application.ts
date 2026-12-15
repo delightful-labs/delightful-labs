@@ -35,7 +35,7 @@ import type {
 } from '../workspaces/workspace-restore.js'
 import type { WorkerWorkspaceCreationCommand } from '../../contracts/worker-forms.js'
 import { classificationCounts } from '../../domain/classification-counts.js'
-import { managementCatalogs, selectManagementArchiveIds } from '../management/management.js'
+import { managementAccounts, selectManagementArchiveIds } from '../management/management.js'
 import type { ClassificationForm } from '../../contracts/worker-forms.js'
 import { orderAccounts } from '../accounts/account-order.js'
 import type { AccountOrderStorage } from '../../contracts/worker-forms.js'
@@ -104,7 +104,7 @@ import {
 	writableTransactionAccounts,
 	applicableTransactionCategories,
 	applicableTransactionTags,
-	transactionCatalogs
+	transactionAccountOptions
 } from '../transactions/transaction-entry.js'
 import { calculateAccountBalances } from '../../domain/account-balances.js'
 import { emptyLedgerFilters, selectWorkerLedger } from './worker-ledger.js'
@@ -284,10 +284,14 @@ function formsObservation(context: Context): FinanceFormsObservation {
 			archive.loading ||
 			!context.facts ||
 			context.facts.categories === null ||
-			context.facts.tags === null,
+			context.facts.tags === null ||
+			context.facts.accountCategories === null ||
+			context.facts.accountTags === null,
 		failed: context.facts?.status === 'failed',
 		categories: context.facts?.categories ?? [],
-		tags: context.facts?.tags ?? []
+		tags: context.facts?.tags ?? [],
+		accountCategories: context.facts?.accountCategories ?? [],
+		accountTags: context.facts?.accountTags ?? []
 	}
 	return {
 		workspaceLease: context.forms
@@ -365,10 +369,14 @@ function formsObservation(context: Context): FinanceFormsObservation {
 				!context.facts ||
 				context.facts.membership === undefined ||
 				context.facts.categories === null ||
-				context.facts.tags === null,
+				context.facts.tags === null ||
+				context.facts.accountCategories === null ||
+				context.facts.accountTags === null,
 			failed: context.facts?.status === 'failed',
 			categories: context.facts?.categories ?? [],
-			tags: context.facts?.tags ?? []
+			tags: context.facts?.tags ?? [],
+			accountCategories: context.facts?.accountCategories ?? [],
+			accountTags: context.facts?.accountTags ?? []
 		},
 		order: {
 			key:
@@ -1105,6 +1113,8 @@ export function createFinanceWorkerMachine({
 											grants: null,
 											categories: null,
 											tags: null,
+											accountCategories: null,
+											accountTags: null,
 											transaction: undefined,
 											transactions: null
 										} satisfies FinanceQueryFacts)
@@ -2334,10 +2344,7 @@ export function selectFinanceWorkerView(
 			group?.classification && observations.classification.binding
 				? {
 						forms: group.classification,
-						catalogs: managementCatalogs(
-							observations.classification,
-							context.facts?.workspace?.name ?? ''
-						),
+						creationAccounts: managementAccounts(observations.classification),
 						countsLoading: context.facts?.transactions == null,
 						countsMessage:
 							context.facts?.transactions == null
@@ -2362,13 +2369,13 @@ export function selectFinanceWorkerView(
 							observations.classification,
 							observations.classification.binding,
 							'archiveCategory',
-							'delete'
+							'rename'
 						),
-						deletableTagIds: selectManagementArchiveIds(
+						manageableTagIds: selectManagementArchiveIds(
 							observations.classification,
 							observations.classification.binding,
 							'archiveTag',
-							'delete'
+							'rename'
 						)
 					}
 				: null,
@@ -2425,7 +2432,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.edit,
 						accounts: transactionAccounts,
-						catalogs: transactionCatalogs(observations.edit),
+						accountOptions: transactionAccountOptions(observations.edit),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2472,7 +2479,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.transaction,
 						accounts: transactionAccounts,
-						catalogs: transactionCatalogs(transactionFacts),
+						accountOptions: transactionAccountOptions(transactionFacts),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2560,7 +2567,14 @@ export function selectFinanceFormObservations(
 			membership: undefined
 		},
 		order: { key: null, ids: [] },
-		classification: { ...archive, categories: [], tags: [], accounts: [] },
+		classification: {
+			...archive,
+			categories: [],
+			tags: [],
+			accounts: [],
+			accountCategories: [],
+			accountTags: []
+		},
 		navigation: {
 			pathname: '/',
 			search: '',
@@ -2575,12 +2589,21 @@ export function selectFinanceFormObservations(
 		},
 		archive,
 		creation: { ...archive, error: null },
-		transaction: { ...archive, kind: EXPENSE, categories: [], tags: [] },
+		transaction: {
+			...archive,
+			kind: EXPENSE,
+			categories: [],
+			tags: [],
+			accountCategories: [],
+			accountTags: []
+		},
 		edit: {
 			...archive,
 			kind: EXPENSE,
 			categories: [],
 			tags: [],
+			accountCategories: [],
+			accountTags: [],
 			transactionId: null,
 			transaction: null
 		}

@@ -23,6 +23,15 @@ outside this change.
 
 ## Common behavior
 
+Finance's [shared-definition/account-availability amendment](../../apps/finance/specs/006-multiple-workspaces/spec.md#shared-categorytag-definitions-amendment-2026-12-15)
+replaces its account-owned catalog/copying target. Availability and native access
+remain Finance relationships; the shared tag package continues receiving authorized
+records and consumer write bindings. It gains no account schema or generic catalog
+framework. Finance's referenced-history deletion constraint is domain eligibility;
+permanent category/tag deletion is deferred for its MVP, with archive retained. Common tag staging is not
+permission to bypass that constraint. Clipper's approved library/Document feature
+scope and existing shared name/ID/assignment rules are unchanged by this design.
+
 - New tags have opaque UUIDs independent of names. Rename changes the name only.
 - Display names use trimmed NFC. Matching uses the existing pinned
   `unicode-case-folding@1.1.2` table. New/renamed names allow 1–64 code points,

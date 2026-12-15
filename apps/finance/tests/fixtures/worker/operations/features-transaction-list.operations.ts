@@ -1,3 +1,4 @@
+import { fixtureTransaction, fixtureTransactionTag } from '../classifications.js'
 import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -93,15 +94,18 @@ export const operation40 = async (organizationId: string) => {
 		'organizationId' | 'accountId' | 'categoryId' | 'kind' | 'bookedOn' | 'description'
 	>[]
 	for (const row of rows)
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				...row,
 				amountMinor: 1234,
 				currency: 'USD',
 				source: 'manual',
 				...(row.kind === 'income' ? { paymentMethod: 'cash' } : {})
-			})
-			.wait({ tier: 'global' })
+			},
+			undefined,
+			{ tier: 'global' }
+		)
 	return { secondWorkspaceId: second.id, accountId: checking.id, categoryId: expense.id }
 }
 
@@ -116,8 +120,9 @@ export const operation174 = async ({
 	organizationId: string
 }) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db
-		.insert(app.transactions, {
+	await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId,
 			categoryId,
@@ -127,8 +132,10 @@ export const operation174 = async ({
 			amountMinor: 100,
 			currency: 'USD',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 }
 
 export const operation205 = async (organizationId: string) => {
@@ -165,8 +172,9 @@ export const operation205 = async (organizationId: string) => {
 			categoryId: category.id
 		})
 		.wait({ tier: 'global' })
-	const first = await db
-		.insert(app.transactions, {
+	const first = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -176,13 +184,19 @@ export const operation205 = async (organizationId: string) => {
 			bookedOn: '2026-03-10',
 			description: 'First daily entry',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
-	await db
-		.insert(app.transactionTags, { organizationId, transactionId: first.id, tagId: tag.id })
-		.wait({ tier: 'global' })
-	await db
-		.insert(app.transactions, {
+		},
+		undefined,
+		{ tier: 'global' }
+	)
+	await fixtureTransactionTag(
+		db,
+		{ organizationId, accountId: account.id, transactionId: first.id, tagId: tag.id },
+		undefined,
+		{ tier: 'global' }
+	)
+	await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -191,10 +205,13 @@ export const operation205 = async (organizationId: string) => {
 			currency: 'USD',
 			bookedOn: '2026-03-10',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
-	await db
-		.insert(app.transactions, {
+		},
+		undefined,
+		{ tier: 'global' }
+	)
+	await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: tzs.id,
 			categoryId: category.id,
@@ -204,10 +221,13 @@ export const operation205 = async (organizationId: string) => {
 			bookedOn: '2026-03-10',
 			description: 'TZS daily entry',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
-	await db
-		.insert(app.transactions, {
+		},
+		undefined,
+		{ tier: 'global' }
+	)
+	await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -217,8 +237,10 @@ export const operation205 = async (organizationId: string) => {
 			bookedOn: '2026-03-09',
 			description: 'Previous day',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	await db.update(app.tags, tag.id, { archivedAt: new Date() }).wait({ tier: 'global' })
 	await db.update(app.categories, category.id, { archivedAt: new Date() }).wait({ tier: 'global' })
 	return { accountId: account.id, categoryId: category.id, tagId: tag.id }

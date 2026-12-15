@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureMember, fixtureDeleteMember, fixtureChangeMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -29,8 +30,9 @@ export const operation11 = async (organizationId: string) => {
 		app.categories.where({ organizationId, kind: 'expense', isSystem: true })
 	)
 	if (!category) throw new Error('No Category')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -39,8 +41,10 @@ export const operation11 = async (organizationId: string) => {
 			currency: 'USD',
 			bookedOn: '2026-10-14',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	return { secondId: second.id, transactionId: transaction.id, userId }
 }
 

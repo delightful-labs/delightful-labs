@@ -1,3 +1,8 @@
+import { stageAccountAvailability } from '../../data/account-availability.js'
+import {
+	systemCategoriesForAccount,
+	requiredAccountCategoryIds
+} from '../../domain/account-availability.js'
 import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { app } from '#lib/queries.js'
@@ -37,7 +42,7 @@ const providerLinks = createAsyncLogic({
 const destination = createAsyncLogic({
 	run: async ({ input }: { input: Resource }) =>
 		input.call(async () => {
-			const [links, accounts] = await settledReads([
+			const [links, accounts, categories] = await settledReads([
 				relatedRead(() =>
 					input.tx.all(
 						app.simplefinAccountLinks.where({
@@ -46,20 +51,35 @@ const destination = createAsyncLogic({
 						})
 					)
 				),
-				relatedRead(() => input.tx.all(app.accounts.where({ id: input.request.accountId })))
+				relatedRead(() => input.tx.all(app.accounts.where({ id: input.request.accountId }))),
+				relatedRead(() =>
+					input.tx.all(
+						app.categories.where({
+							organizationId: input.request.work.scope.organizationId,
+							isSystem: true
+						})
+					)
+				)
 			])
-			return { links, account: accounts[0] }
+			return { links, account: accounts[0], categories }
 		})
 })
 type Creation = {
 	call: NativeTransactionCall
 	tx: Transaction
 	request: Extract<AccountWrite, { kind: 'create' }>
+	categoryIds: readonly string[]
 }
 const createAccount = createAsyncLogic({
 	run: async ({ input }: { input: Creation }) =>
 		input.call(async () => {
 			input.tx.insert(app.accounts, input.request.values, { id: input.request.accountId })
+			stageAccountAvailability(input.tx, {
+				organizationId: input.request.values.organizationId,
+				accountId: input.request.accountId,
+				categoryIds: input.categoryIds,
+				tagIds: []
+			})
 		})
 })
 type LinkValues = {
@@ -121,7 +141,13 @@ function invalidAccount(context: Context) {
 			(account.organizationId !== request.work.scope.organizationId ||
 				Boolean(account.archivedAt) ||
 				(request.kind === 'create' && account.currency !== request.provider.currency))) ||
-		(request.kind === 'map' && account === undefined)
+		(request.kind === 'map' && account === undefined) ||
+		(request.kind === 'create' &&
+			account === undefined &&
+			systemCategoriesForAccount(
+				required(context.destination).categories,
+				request.work.scope.organizationId
+			).length !== 2)
 	)
 }
 const actors = { providerLinks, destination, createAccount, insertLink, updateLink }
@@ -245,7 +271,15 @@ const domain = setup({
 								input: ({ context }) => {
 									const request = context.input.request
 									if (request.kind !== 'create') throw new Error('invalid-machine-context')
-									return { tx: context.tx, call: context.call, request }
+									return {
+										tx: context.tx,
+										call: context.call,
+										request,
+										categoryIds: requiredAccountCategoryIds(
+											required(context.destination).categories,
+											request.values.organizationId
+										)
+									}
 								},
 								onDone: { target: 'choosingLinkWrite' }
 							}

@@ -1,3 +1,8 @@
+import {
+	missingAccountAvailability,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
 import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { financeTagWriter } from '../../data/tag-writes.js'
@@ -6,7 +11,14 @@ import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transact
 import type { TransactionKind } from '#lib/domain/transaction-kind.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
-import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
+import {
+	app,
+	type AccountCategory,
+	type AccountTag,
+	type Tag,
+	type TransactionRow,
+	type Check
+} from '#lib/queries.js'
 import { prepareTagSelection, stageTagSelection, type SelectionPlan } from 'delightful-tags'
 import { independentTransactionSchema } from '#lib/validation/transactions.js'
 import type { IndependentTransaction } from '#lib/domain/transaction.js'
@@ -38,7 +50,7 @@ export type IndependentTransactionResult =
 			reason?: 'linkedTransferRequiresUnlink'
 	  }
 type Plan = {
-	catalogAccountId: string | null
+	availability: AccountAvailabilityPlan
 	moveCheck?: { id: string; accountId: string } | undefined
 	row: {
 		organizationId: string
@@ -86,7 +98,16 @@ function planTransaction(
 		paymentMethod: values.paymentMethod,
 		checkId: values.checkId
 	}
-	return { row, selection, catalogAccountId: null }
+	return {
+		row,
+		selection,
+		availability: {
+			organizationId: row.organizationId,
+			accountId: row.accountId,
+			categoryIds: [],
+			tagIds: []
+		}
+	}
 }
 const read = createAsyncLogic({
 	run: async ({
@@ -95,7 +116,7 @@ const read = createAsyncLogic({
 		input: { call: NativeTransactionCall; tx: Transaction; values: IndependentTransaction }
 	}) =>
 		input.call(async () => {
-			const [tags, category] = await settledReads([
+			const [tags, category, accountCategories, accountTags] = await settledReads([
 				relatedRead(() =>
 					input.tx.all(
 						app.tags.where({
@@ -109,9 +130,27 @@ const read = createAsyncLogic({
 					input.tx.one(app.categories.where({ id: input.values.categoryId }), {
 						tier: 'local-first'
 					})
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountCategories.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountTags.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
 				)
 			])
-			return { tags, category }
+			return { tags, category, accountCategories, accountTags }
 		})
 })
 
@@ -167,13 +206,25 @@ const prepare = createAsyncLogic({
 		input: {
 			values: IndependentTransaction
 			tags: readonly Tag[]
-			catalogAccountId: string | null
+			accountCategories: readonly AccountCategory[]
+			accountTags: readonly AccountTag[]
 			edit: EditSnapshot | undefined
 			moveCheck: Check | undefined
 		}
 	}) => {
 		const plan = planTransaction(input.values, input.tags, input.edit?.links)
-		plan.catalogAccountId = input.catalogAccountId
+		plan.availability = missingAccountAvailability(input, {
+			organizationId: input.values.organizationId,
+			accountId: input.values.accountId,
+			categoryIds: [input.values.categoryId],
+			tagIds: plan.selection.assignments
+				.filter(
+					(assignment) =>
+						assignment.assigned &&
+						!plan.selection.creations.some((tag) => tag.id === assignment.tagId)
+				)
+				.map((assignment) => assignment.tagId)
+		})
 		plan.moveCheck = input.moveCheck
 			? { id: input.moveCheck.id, accountId: input.values.accountId }
 			: undefined
@@ -188,6 +239,7 @@ type StageInput = {
 	edit?: EditSnapshot | undefined
 }
 function stageTags({ tx, plan, transactionId }: StageInput) {
+	stageAccountAvailability(tx, plan.availability)
 	stageTagSelection(
 		plan.selection,
 		financeTagWriter(
@@ -196,7 +248,6 @@ function stageTags({ tx, plan, transactionId }: StageInput) {
 				organizationId: plan.row.organizationId,
 				kind: plan.row.kind,
 				categoryId: plan.row.categoryId,
-				catalogAccountId: plan.catalogAccountId,
 				accountId: plan.row.accountId
 			},
 			[],
@@ -234,7 +285,8 @@ type Context = {
 	transactionId: string
 	values: IndependentTransaction
 	tags: readonly Tag[]
-	catalogAccountId: string | null
+	accountCategories: readonly AccountCategory[]
+	accountTags: readonly AccountTag[]
 	edit: EditSnapshot | undefined
 	moveCheck: Check | undefined
 	plan: Plan | undefined
@@ -270,7 +322,8 @@ const domain = setup({
 		transactionId: input.attempt.draft.transactionId,
 		values: input.attempt.draft.values,
 		tags: [],
-		catalogAccountId: null,
+		accountCategories: [],
+		accountTags: [],
 		edit: undefined,
 		moveCheck: undefined,
 		plan: undefined,
@@ -297,11 +350,7 @@ const domain = setup({
 						selecting: {
 							type: 'choice',
 							choice: ({ context }) =>
-								context.input.mode === 'edit'
-									? { target: 'readingEdit' }
-									: context.values.tags?.length
-										? { target: 'reading' }
-										: { target: 'assessingTags' }
+								context.input.mode === 'edit' ? { target: 'readingEdit' } : { target: 'reading' }
 						},
 						assessingTags: {
 							type: 'choice',
@@ -445,14 +494,13 @@ const domain = setup({
 										category.archivedAt !== null
 									)
 										return { target: 'blocked' }
-									const scope = category.catalogAccountId
-									if (scope !== null && scope !== args.context.values.accountId)
-										return { target: 'blocked' }
+
 									return {
 										target: 'assessingTags',
 										context: {
-											catalogAccountId: scope,
-											tags: args.event.output.tags.filter((tag) => tag.catalogAccountId === scope)
+											tags: args.event.output.tags,
+											accountCategories: args.event.output.accountCategories,
+											accountTags: args.event.output.accountTags
 										}
 									}
 								},
@@ -465,7 +513,8 @@ const domain = setup({
 								input: ({ context }) => ({
 									values: required(context.values),
 									tags: context.tags,
-									catalogAccountId: context.catalogAccountId,
+									accountCategories: context.accountCategories,
+									accountTags: context.accountTags,
 									edit: context.edit,
 									moveCheck: context.moveCheck
 								}),

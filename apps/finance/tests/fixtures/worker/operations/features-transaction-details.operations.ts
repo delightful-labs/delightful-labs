@@ -1,3 +1,9 @@
+import {
+	fixtureTransaction,
+	fixtureTransactionTag,
+	stageFixtureTransaction,
+	stageFixtureTransactionTag
+} from '../classifications.js'
 import { fixtureMember, fixtureGrant } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -53,8 +59,8 @@ export const operation14 = async ({
 				},
 				{ id: checkId }
 			)
-		const transaction = tx.insert(
-			app.transactions,
+		const transaction = stageFixtureTransaction(
+			tx,
 			{
 				organizationId,
 				accountId: account.id,
@@ -70,7 +76,12 @@ export const operation14 = async ({
 			},
 			{ id }
 		)
-		tx.insert(app.transactionTags, { organizationId, transactionId: id, tagId: tag.id })
+		stageFixtureTransactionTag(tx, {
+			organizationId,
+			accountId: account.id,
+			transactionId: id,
+			tagId: tag.id
+		})
 
 		return transaction
 	})
@@ -106,8 +117,9 @@ export const operation157 = async (organizationId: string) => {
 		app.categories.where({ organizationId, kind: 'expense', isSystem: true })
 	)
 	if (!category) throw new Error('Missing category')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -117,8 +129,10 @@ export const operation157 = async (organizationId: string) => {
 			bookedOn: '2026-10-14',
 			memo: 'Scoped detail',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	const org = await db
 		.insert(app.organizations, {
 			name: 'Other detail workspace',
@@ -197,8 +211,9 @@ export const operation271 = async ({
 	const tag = await db
 		.insert(app.tags, { organizationId, name: 'Shared detail tag', kind: 'expense' })
 		.wait({ tier: 'global' })
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -208,15 +223,21 @@ export const operation271 = async ({
 			bookedOn: '2026-10-14',
 			memo: 'Shared detail memo',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
-	await db
-		.insert(app.transactionTags, {
+		},
+		undefined,
+		{ tier: 'global' }
+	)
+	await fixtureTransactionTag(
+		db,
+		{
 			organizationId,
+			accountId: account.id,
 			transactionId: transaction.id,
 			tagId: tag.id
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	const metadata = await db.one(
 		app.transactions.where({ id: transaction.id }).select('$createdAt'),
 		{ tier: 'remote' }

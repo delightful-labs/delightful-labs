@@ -2,9 +2,96 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "7bdcaf411fc8405fd4f2abc02afc1b22826bbcd0205ed6f8cc40ad9eab77b5b8"
+    "sha256": "d65043d8e4202db02677646df148587a956721bb99e1dd524d38c76f78577e95"
   },
   "tables": {
+    "accountCategories": {
+      "read": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                      {
+                        "anyOf": [
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
+                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists accounts(id = this.accountId, organizationId = this.organizationId)",
+          "exists categories(id = this.categoryId, organizationId = this.organizationId)"
+        ]
+      },
+      "insert": {
+        "anyOf": [
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
+                      {
+                        "anyOf": [
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, access = 'write', membershipId = null)",
+                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exists accounts(id = this.accountId, organizationId = this.organizationId, archivedAt = null)",
+              "exists categories(id = this.categoryId, organizationId = this.organizationId)",
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  "exists categories(id = this.categoryId, initialAvailabilityId = this.id)"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "update": "false",
+      "delete": "false"
+    },
     "accountMemberships": {
       "read": {
         "anyOf": [
@@ -36,6 +123,93 @@
     "accountShareRedemptions": {
       "read": "false",
       "insert": "false",
+      "update": "false",
+      "delete": "false"
+    },
+    "accountTags": {
+      "read": {
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                      {
+                        "anyOf": [
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
+                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+            ]
+          },
+          "exists accounts(id = this.accountId, organizationId = this.organizationId)",
+          "exists tags(id = this.tagId, organizationId = this.organizationId)"
+        ]
+      },
+      "insert": {
+        "anyOf": [
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+          {
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
+                      {
+                        "anyOf": [
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, access = 'write', membershipId = null)",
+                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              "exists accounts(id = this.accountId, organizationId = this.organizationId, archivedAt = null)",
+              "exists tags(id = this.tagId, organizationId = this.organizationId)",
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  "exists tags(id = this.tagId, initialAvailabilityId = this.id)"
+                ]
+              }
+            ]
+          }
+        ]
+      },
       "update": "false",
       "delete": "false"
     },
@@ -133,7 +307,7 @@
                 }
               ]
             },
-            "exists accounts(id = this.id, organizationId = this.organizationId, catalogScope = this.catalogScope)"
+            "exists accounts(id = this.id, organizationId = this.organizationId)"
           ]
         }
       },
@@ -216,63 +390,29 @@
           {
             "anyOf": [
               {
-                "allOf": [
-                  "catalogAccountId = null",
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                        ]
-                      },
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
-                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                    ]
-                  }
+                "anyOf": [
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                 ]
               },
-              {
-                "allOf": [
-                  "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
-                              {
-                                "anyOf": [
-                                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, membershipId = null)",
-                                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user)"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                    ]
-                  }
-                ]
-              }
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
             ]
           },
-          { "allOf": ["catalogAccountId = null", "allowedTo.read(transactions)"] }
+          {
+            "anyOf": [
+              "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join organizationMembers as entryMember on accountCategories.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+              "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+              "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+            ]
+          },
+          {
+            "anyOf": [
+              "exists (from transactions where transactions.organizationId = outer.organizationId and transactions.categoryId = outer.id join organizationMembers as entryMember on transactions.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+              "exists (from transactions where transactions.organizationId = outer.organizationId and transactions.categoryId = outer.id join accountMemberships as entryGrant on transactions.accountId = entryGrant.accountId and transactions.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+              "exists (from transactions where transactions.organizationId = outer.organizationId and transactions.categoryId = outer.id join accountMemberships as entryGrant on transactions.accountId = entryGrant.accountId and transactions.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+            ]
+          },
+          "allowedTo.read(tags)"
         ]
       },
       "insert": {
@@ -281,60 +421,39 @@
             "allOf": [
               {
                 "anyOf": [
-                  {
-                    "allOf": [
-                      "catalogAccountId = null",
-                      {
-                        "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                              {
-                                "anyOf": [
-                                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                 ]
               },
-              { "allOf": ["isSystem = false", "deleted = false"] }
+              "deleted = false"
             ]
           },
           {
             "allOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      },
+                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      "exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                      "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                      "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
+                    ]
+                  }
                 ]
               },
-              { "allOf": ["catalogAccountId = null", "deleted = false"] }
+              { "allOf": ["isSystem = false", "deleted = false"] },
+              "initialAvailabilityId != null"
             ]
           },
           "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -346,43 +465,21 @@
             {
               "anyOf": [
                 {
-                  "allOf": [
-                    "catalogAccountId = null",
+                  "anyOf": [
                     {
                       "anyOf": [
                         "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                       ]
-                    }
+                    },
+                    "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
                   ]
                 },
                 {
-                  "allOf": [
-                    "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                    {
-                      "anyOf": [
-                        {
-                          "anyOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                            {
-                              "anyOf": [
-                                "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                                "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
+                  "anyOf": [
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join organizationMembers as entryMember on accountCategories.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
                   ]
                 }
               ]
@@ -395,49 +492,26 @@
             {
               "anyOf": [
                 {
-                  "allOf": [
-                    "catalogAccountId = null",
+                  "anyOf": [
                     {
                       "anyOf": [
                         "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                       ]
-                    }
+                    },
+                    "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
                   ]
                 },
                 {
-                  "allOf": [
-                    "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                    {
-                      "anyOf": [
-                        {
-                          "anyOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                            {
-                              "anyOf": [
-                                "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                                "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
+                  "anyOf": [
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join organizationMembers as entryMember on accountCategories.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                    "exists (from accountCategories where accountCategories.organizationId = outer.organizationId and accountCategories.categoryId = outer.id join accountMemberships as entryGrant on accountCategories.accountId = entryGrant.accountId and accountCategories.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
                   ]
                 }
               ]
             },
-            { "anyOf": ["deleted = false", "archivedAt != null"] },
-            "exists categories(id = this.id, organizationId = this.organizationId, catalogAccountId = this.catalogAccountId, kind = this.kind, isSystem = this.isSystem)"
+            "exists categories(id = this.id, organizationId = this.organizationId, initialAvailabilityId = this.initialAvailabilityId, kind = this.kind, isSystem = this.isSystem, deleted = this.deleted)"
           ]
         }
       },
@@ -1251,63 +1325,28 @@
           {
             "anyOf": [
               {
-                "allOf": [
-                  "catalogAccountId = null",
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                        ]
-                      },
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
-                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                    ]
-                  }
+                "anyOf": [
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                 ]
               },
-              {
-                "allOf": [
-                  "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
-                              {
-                                "anyOf": [
-                                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, membershipId = null)",
-                                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user)"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                    ]
-                  }
-                ]
-              }
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
             ]
           },
-          { "allOf": ["catalogAccountId = null", "allowedTo.read(transactionTags)"] }
+          {
+            "anyOf": [
+              "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+              "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+              "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+            ]
+          },
+          {
+            "anyOf": [
+              "exists (from transactionTags join transactions on transactionTags.transactionId = transactions.id and transactionTags.organizationId = transactions.organizationId where transactionTags.organizationId = outer.organizationId and transactionTags.tagId = outer.id and transactionTags.assigned = true join organizationMembers as entryMember on transactions.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+              "exists (from transactionTags join transactions on transactionTags.transactionId = transactions.id and transactionTags.organizationId = transactions.organizationId where transactionTags.organizationId = outer.organizationId and transactionTags.tagId = outer.id and transactionTags.assigned = true join accountMemberships as entryGrant on transactions.accountId = entryGrant.accountId and transactions.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+              "exists (from transactionTags join transactions on transactionTags.transactionId = transactions.id and transactionTags.organizationId = transactions.organizationId where transactionTags.organizationId = outer.organizationId and transactionTags.tagId = outer.id and transactionTags.assigned = true join accountMemberships as entryGrant on transactions.accountId = entryGrant.accountId and transactions.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+            ]
+          }
         ]
       },
       "insert": {
@@ -1317,99 +1356,67 @@
               {
                 "anyOf": [
                   {
-                    "allOf": [
-                      "catalogAccountId = null",
-                      {
-                        "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                        ]
-                      }
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                     ]
                   },
-                  {
-                    "allOf": [
-                      "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                            ]
-                          },
-                          {
-                            "allOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                              {
-                                "anyOf": [
-                                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      }
-                    ]
-                  }
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
                 ]
               },
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+              {
+                "anyOf": [
+                  "exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                  "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                  "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
+                ]
+              }
+            ]
+          },
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                ]
+              },
+              "initialAvailabilityId != null"
             ]
           },
           {
             "anyOf": [
               "categoryId = null",
-              "exists categories(id = this.categoryId, organizationId = this.organizationId, catalogAccountId = this.catalogAccountId, kind = this.kind)"
+              "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)"
             ]
-          }
+          },
+          { "anyOf": ["categoryId = null", "allowedTo.read(category)"] }
         ]
       },
       "update": {
         "old": {
           "anyOf": [
             {
-              "allOf": [
-                "catalogAccountId = null",
+              "anyOf": [
                 {
                   "anyOf": [
                     "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                   ]
-                }
+                },
+                "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
               ]
             },
             {
-              "allOf": [
-                "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                        {
-                          "anyOf": [
-                            "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                            "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
+              "anyOf": [
+                "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
               ]
             }
           ]
@@ -1419,43 +1426,21 @@
             {
               "anyOf": [
                 {
-                  "allOf": [
-                    "catalogAccountId = null",
+                  "anyOf": [
                     {
                       "anyOf": [
                         "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
                       ]
-                    }
+                    },
+                    "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
                   ]
                 },
                 {
-                  "allOf": [
-                    "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-                    {
-                      "anyOf": [
-                        {
-                          "anyOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                          ]
-                        },
-                        {
-                          "allOf": [
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                            {
-                              "anyOf": [
-                                "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                                "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    }
+                  "anyOf": [
+                    "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
+                    "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
+                    "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.id join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
                   ]
                 }
               ]
@@ -1463,57 +1448,15 @@
             {
               "anyOf": [
                 "categoryId = null",
-                "exists categories(id = this.categoryId, organizationId = this.organizationId, catalogAccountId = this.catalogAccountId, kind = this.kind)"
+                "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)"
               ]
             },
-            "exists tags(id = this.id, organizationId = this.organizationId, kind = this.kind, catalogAccountId = this.catalogAccountId)"
+            { "anyOf": ["categoryId = null", "allowedTo.read(category)"] },
+            "exists tags(id = this.id, organizationId = this.organizationId, kind = this.kind, initialAvailabilityId = this.initialAvailabilityId)"
           ]
         }
       },
-      "delete": {
-        "anyOf": [
-          {
-            "allOf": [
-              "catalogAccountId = null",
-              {
-                "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                ]
-              }
-            ]
-          },
-          {
-            "allOf": [
-              "exists accounts(id = this.catalogAccountId, organizationId = this.organizationId)",
-              {
-                "anyOf": [
-                  {
-                    "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
-                      {
-                        "anyOf": [
-                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.catalogAccountId, userId = session.user, access = 'write', membershipId = null)",
-                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.catalogAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
+      "delete": "false"
     },
     "transactionAttachments": {
       "read": "allowedTo.read(transaction)",
@@ -1590,61 +1533,9 @@
               "assigned = true",
               {
                 "anyOf": [
-                  {
-                    "allOf": [
-                      "accountId = null",
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                            ]
-                          },
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
-                          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "allOf": [
-                      "exists accounts(id = this.accountId, organizationId = this.organizationId)",
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "anyOf": [
-                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                                ]
-                              },
-                              {
-                                "anyOf": [
-                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
-                                ]
-                              },
-                              {
-                                "allOf": [
-                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
-                                  {
-                                    "anyOf": [
-                                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
-                                      "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
-                                    ]
-                                  }
-                                ]
-                              }
-                            ]
-                          },
-                          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                        ]
-                      }
-                    ]
-                  }
+                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
                 ]
               }
             ]
@@ -1697,57 +1588,17 @@
               {
                 "anyOf": [
                   {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          "exists transactions(id = this.transactionId, organizationId = this.organizationId, accountId = this.accountId, kind = 'expense')",
-                          {
-                            "anyOf": [
-                              "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = this.accountId)",
-                              {
-                                "allOf": [
-                                  "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                  "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = null)"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          "accountId = null",
-                          "exists (from transactions join accounts on transactions.accountId = accounts.id and transactions.organizationId = accounts.organizationId where transactions.id = outer.transactionId and transactions.organizationId = outer.organizationId and transactions.kind = text('expense') and accounts.catalogScope = null)",
-                          "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = null)"
-                        ]
-                      }
+                    "allOf": [
+                      "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'expense', accountId = this.accountId)",
+                      "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null)",
+                      "exists accountTags(organizationId = this.organizationId, accountId = this.accountId, tagId = this.tagId)"
                     ]
                   },
                   {
-                    "anyOf": [
-                      {
-                        "allOf": [
-                          "exists transactions(id = this.transactionId, organizationId = this.organizationId, accountId = this.accountId, kind = 'income')",
-                          {
-                            "anyOf": [
-                              "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = this.accountId)",
-                              {
-                                "allOf": [
-                                  "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                  "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = null)"
-                                ]
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          "accountId = null",
-                          "exists (from transactions join accounts on transactions.accountId = accounts.id and transactions.organizationId = accounts.organizationId where transactions.id = outer.transactionId and transactions.organizationId = outer.organizationId and transactions.kind = text('income') and accounts.catalogScope = null)",
-                          "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = null)"
-                        ]
-                      }
+                    "allOf": [
+                      "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'income', accountId = this.accountId)",
+                      "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null)",
+                      "exists accountTags(organizationId = this.organizationId, accountId = this.accountId, tagId = this.tagId)"
                     ]
                   }
                 ]
@@ -1775,57 +1626,17 @@
               "anyOf": [
                 "assigned = false",
                 {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        "exists transactions(id = this.transactionId, organizationId = this.organizationId, accountId = this.accountId, kind = 'expense')",
-                        {
-                          "anyOf": [
-                            "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = this.accountId)",
-                            {
-                              "allOf": [
-                                "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = null)"
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        "accountId = null",
-                        "exists (from transactions join accounts on transactions.accountId = accounts.id and transactions.organizationId = accounts.organizationId where transactions.id = outer.transactionId and transactions.organizationId = outer.organizationId and transactions.kind = text('expense') and accounts.catalogScope = null)",
-                        "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null, catalogAccountId = null)"
-                      ]
-                    }
+                  "allOf": [
+                    "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'expense', accountId = this.accountId)",
+                    "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'expense', archivedAt = null)",
+                    "exists accountTags(organizationId = this.organizationId, accountId = this.accountId, tagId = this.tagId)"
                   ]
                 },
                 {
-                  "anyOf": [
-                    {
-                      "allOf": [
-                        "exists transactions(id = this.transactionId, organizationId = this.organizationId, accountId = this.accountId, kind = 'income')",
-                        {
-                          "anyOf": [
-                            "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = this.accountId)",
-                            {
-                              "allOf": [
-                                "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = null)"
-                              ]
-                            }
-                          ]
-                        }
-                      ]
-                    },
-                    {
-                      "allOf": [
-                        "accountId = null",
-                        "exists (from transactions join accounts on transactions.accountId = accounts.id and transactions.organizationId = accounts.organizationId where transactions.id = outer.transactionId and transactions.organizationId = outer.organizationId and transactions.kind = text('income') and accounts.catalogScope = null)",
-                        "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null, catalogAccountId = null)"
-                      ]
-                    }
+                  "allOf": [
+                    "exists transactions(id = this.transactionId, organizationId = this.organizationId, kind = 'income', accountId = this.accountId)",
+                    "exists tags(id = this.tagId, organizationId = this.organizationId, kind = 'income', archivedAt = null)",
+                    "exists accountTags(organizationId = this.organizationId, accountId = this.accountId, tagId = this.tagId)"
                   ]
                 }
               ]
@@ -1911,14 +1722,9 @@
                           {
                             "allOf": [
                               {
-                                "anyOf": [
-                                  "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, catalogAccountId = this.accountId)",
-                                  {
-                                    "allOf": [
-                                      "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                      "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, catalogAccountId = null)"
-                                    ]
-                                  }
+                                "allOf": [
+                                  "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)",
+                                  "exists accountCategories(categoryId = this.categoryId, organizationId = this.organizationId, accountId = this.accountId)"
                                 ]
                               },
                               "exists categories(id = this.categoryId, archivedAt = null)"
@@ -2059,14 +1865,9 @@
                     {
                       "allOf": [
                         {
-                          "anyOf": [
-                            "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, catalogAccountId = this.accountId)",
-                            {
-                              "allOf": [
-                                "exists accounts(id = this.accountId, organizationId = this.organizationId, catalogScope = null)",
-                                "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind, catalogAccountId = null)"
-                              ]
-                            }
+                          "allOf": [
+                            "exists categories(id = this.categoryId, organizationId = this.organizationId, kind = this.kind)",
+                            "exists accountCategories(categoryId = this.categoryId, organizationId = this.organizationId, accountId = this.accountId)"
                           ]
                         },
                         "exists categories(id = this.categoryId, archivedAt = null)"

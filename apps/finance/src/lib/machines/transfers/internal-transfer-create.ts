@@ -1,3 +1,10 @@
+import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
+import {
+	missingAccountAvailability,
+	systemCategoriesForAccount,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
 import { readAccountAccess } from '../../data/accounts.js'
 import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { canWriteAccounts } from '#lib/domain/organization-permissions.js'
@@ -8,13 +15,10 @@ import {
 	type Account,
 	type AccountMembership,
 	type Category,
+	type AccountCategory,
 	type OrganizationMember
 } from '#lib/queries.js'
-import {
-	amountMinorValue,
-	dateOnlyText,
-	defaultTransactionCategory
-} from '#lib/validation/transactions.js'
+import { amountMinorValue, dateOnlyText } from '#lib/validation/transactions.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
@@ -37,7 +41,7 @@ type Transaction = Pick<JazzTransaction, 'one' | 'all' | 'insert' | 'rollback'> 
 	commit(): LocalWrite
 }
 type Db = { beginTransaction(): Transaction }
-type Grant = Pick<AccountMembership, 'accountId' | 'access'>
+type Grant = Pick<AccountMembership, 'accountId' | 'access' | 'membershipId'>
 export type InternalTransferCreateInput = {
 	db: Db
 	identityId: string
@@ -61,6 +65,7 @@ type Records = {
 	membership: OrganizationMember | null
 	grants: Grant[]
 	categories: Category[]
+	accountCategories: AccountCategory[]
 }
 type Assessment =
 	| {
@@ -69,6 +74,7 @@ type Assessment =
 			incomeCategoryId: string
 			expenseCurrency: string
 			incomeCurrency: string
+			availability: readonly AccountAvailabilityPlan[]
 	  }
 	| { outcome: 'denied' | 'incompatible' | 'unavailable' }
 type Result =
@@ -142,13 +148,16 @@ const read = createAsyncLogic({
 	}) =>
 		input.call(async () => {
 			const { tx, request } = input
-			const [expenseAccount, incomeAccount, { membership, grants }, categories] =
+			const [expenseAccount, incomeAccount, { membership, grants }, categories, accountCategories] =
 				await settledReads([
 					relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
 					relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
 					readAccountAccess(tx, request),
 					relatedRead(() =>
 						tx.all(app.categories.where({ organizationId: request.organizationId }))
+					),
+					relatedRead(() =>
+						tx.all(app.accountCategories.where({ organizationId: request.organizationId }))
 					)
 				])
 
@@ -156,14 +165,20 @@ const read = createAsyncLogic({
 				expenseAccount,
 				incomeAccount,
 				membership,
-				grants: grants.map(({ accountId, access }) => ({ accountId, access })),
-				categories
+				grants: grants.map(({ accountId, access, membershipId }) => ({
+					accountId,
+					access,
+					membershipId
+				})),
+				categories,
+				accountCategories
 			}
 		})
 })
 
 function assess(records: Records, request: InternalTransferCreateInput): Assessment {
-	const { expenseAccount, incomeAccount, membership, grants, categories } = records
+	const { expenseAccount, incomeAccount, membership, grants, categories, accountCategories } =
+		records
 	if (
 		!expenseAccount ||
 		!incomeAccount ||
@@ -199,29 +214,46 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 		)
 	)
 		return { outcome: 'denied' }
-	const expenseCategory = defaultTransactionCategory(
-		{
-			organizationId: request.organizationId,
-			kind: EXPENSE,
-			categories
-		},
-		expenseAccount.catalogScope === 'account' ? expenseAccount.id : null
-	)
-	const incomeCategory = defaultTransactionCategory(
-		{
-			organizationId: request.organizationId,
-			kind: INCOME,
-			categories
-		},
-		incomeAccount.catalogScope === 'account' ? incomeAccount.id : null
-	)
+	function categoryForAccount(accountId: string, kind: 'expense' | 'income') {
+		const linkedIds = accountCategories
+			.filter((link) => link.accountId === accountId)
+			.map((link) => link.categoryId)
+		const choices = isWorkspaceAdmin(membership, request.organizationId)
+			? categories
+			: categories.filter((category) => linkedIds.includes(category.id))
+		return systemCategoriesForAccount(choices, request.organizationId, linkedIds).find(
+			(category) => category.kind === kind
+		)
+	}
+	const expenseCategory = categoryForAccount(expenseAccount.id, EXPENSE)
+	const incomeCategory = categoryForAccount(incomeAccount.id, INCOME)
 	if (!expenseCategory || !incomeCategory) return { outcome: 'unavailable' }
 	return {
 		outcome: 'eligible',
 		expenseCategoryId: expenseCategory.id,
 		incomeCategoryId: incomeCategory.id,
 		expenseCurrency: expenseAccount.currency,
-		incomeCurrency: incomeAccount.currency
+		incomeCurrency: incomeAccount.currency,
+		availability: [
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: expenseAccount.id,
+					categoryIds: [expenseCategory.id],
+					tagIds: []
+				}
+			),
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: incomeAccount.id,
+					categoryIds: [incomeCategory.id],
+					tagIds: []
+				}
+			)
+		]
 	}
 }
 
@@ -245,6 +277,7 @@ const stage = createAsyncLogic({
 		input.call(() => {
 			const { tx, request, identifiers } = input
 			const assessment = eligibleAssessment(input.assessment)
+			for (const availability of assessment.availability) stageAccountAvailability(tx, availability)
 			const common = {
 				organizationId: request.organizationId,
 				bookedOn: request.bookedOn,

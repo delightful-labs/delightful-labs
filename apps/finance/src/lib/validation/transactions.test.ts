@@ -16,8 +16,7 @@ const account: Account = {
 	name: 'Checking',
 	kind: 'bank',
 	currency: 'USD',
-	archivedAt: null,
-	catalogScope: null
+	archivedAt: null
 }
 const category: Category = {
 	id: '33333333-3333-4333-8333-333333333333',
@@ -26,7 +25,7 @@ const category: Category = {
 	kind: 'expense',
 	isSystem: false,
 	archivedAt: null,
-	catalogAccountId: null,
+
 	deleted: false
 }
 const fields = {
@@ -43,7 +42,8 @@ function options(kind: Options['kind'] = 'expense'): Options {
 		organizationId: account.organizationId,
 		kind,
 		accounts: [account],
-		categories: [{ ...category, kind }]
+		categories: [{ ...category, kind }],
+		accountOptions: [{ accountId: account.id, categories: [{ ...category, kind }] }]
 	}
 }
 
@@ -215,6 +215,15 @@ describe('default category', () => {
 		(kind) => {
 			const current = {
 				...options(kind),
+				accountOptions: [
+					{
+						accountId: account.id,
+						categories: [
+							{ ...category, kind },
+							{ ...system, kind }
+						]
+					}
+				],
 				categories: [
 					{ ...category, kind },
 					{ ...system, kind }

@@ -336,7 +336,8 @@ Inside a form, each committed tag submits a separate field under `name`; read ta
 `rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
 Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable` and `readonly`),
 localized `labels` (including `edit/archive/restore/delete(name)` functions),
-operation `disabled` state and an optional `details(id)` snippet for
+operation `disabled` state, `allowDelete` (defaults to `true`; `false` hides
+permanent-deletion controls and prevents deletion intents), and an optional `details(id)` snippet for
 domain-specific information. Applications own creation forms, validation,
 authorization, persistence and outcome feedback. Renaming retains the draft until
 the caller updates the row or the user cancels; failed writes do not discard it.

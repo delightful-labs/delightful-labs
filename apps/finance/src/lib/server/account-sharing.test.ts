@@ -1,3 +1,4 @@
+import { createCategory, createTag } from '../data/classification.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
 import {
@@ -113,15 +114,18 @@ async function client() {
 async function nativeEditFacts(
 	recipient: Awaited<ReturnType<typeof client>>
 ): Promise<TransactionEntryObservation> {
-	const [membership, transaction, accounts, categories, grants] = await Promise.all([
-		recipient.one(
-			app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId })
-		),
-		recipient.one(transactionDetailQuery.where({ id: transactionId })),
-		recipient.all(app.accounts),
-		recipient.all(app.categories),
-		recipient.all(app.accountMemberships.where({ userId: recipientId }))
-	])
+	const [membership, transaction, accounts, categories, grants, accountCategories, accountTags] =
+		await Promise.all([
+			recipient.one(
+				app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId })
+			),
+			recipient.one(transactionDetailQuery.where({ id: transactionId })),
+			recipient.all(app.accounts),
+			recipient.all(app.categories),
+			recipient.all(app.accountMemberships.where({ userId: recipientId })),
+			recipient.all(app.accountCategories),
+			recipient.all(app.accountTags)
+		])
 	if (!membership || !transaction) throw new Error('Missing native edit fixture')
 	return {
 		binding: recipient,
@@ -137,6 +141,8 @@ async function nativeEditFacts(
 		accounts,
 		categories,
 		grants,
+		accountCategories,
+		accountTags,
 		tags: []
 	}
 }
@@ -199,6 +205,8 @@ beforeEach(async () => {
 		{ organizationId: workspaceId, name: 'Expense', kind: 'expense', isSystem: false },
 		{ id: categoryId }
 	)
+	for (const target of [accountId, secondAccountId])
+		tx.insert(app.accountCategories, { organizationId: workspaceId, accountId: target, categoryId })
 	tx.insert(
 		app.transactions,
 		{
@@ -412,6 +420,8 @@ describe('Finance binding of the shared invitation authority', () => {
 			grants: grants.map((grant) => ({ ...grant, canDelete: false })),
 			accounts: await recipient.all(app.accounts, { tier: 'remote' }),
 			categories: await recipient.all(app.categories, { tier: 'remote' }),
+			accountCategories: await recipient.all(app.accountCategories),
+			accountTags: await recipient.all(app.accountTags),
 			tags: [],
 			transaction
 		}
@@ -865,7 +875,7 @@ describe('Finance binding of shared online administration', () => {
 		)
 		expect(unsupported.status).toBe(400)
 	})
-	it('issues a seven-day offer, isolates only the used account catalog, and grants access only after explicit acceptance', async () => {
+	it('issues a seven-day offer, makes used definitions available without copying, and requires explicit acceptance', async () => {
 		const seed = server.jazz.db.beginTransaction()
 		seed.update(app.categories, categoryId, { deleted: true, archivedAt: new Date(2) })
 		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])
@@ -900,12 +910,14 @@ describe('Finance binding of shared online administration', () => {
 		})
 		const removedLink = seed.insert(app.transactionTags, {
 			organizationId: workspaceId,
+			accountId,
 			transactionId,
 			tagId: removedTag.id,
 			assigned: false
 		})
 		seed.insert(app.transactionTags, {
 			organizationId: workspaceId,
+			accountId,
 			transactionId,
 			tagId: usedTag.id
 		})
@@ -971,10 +983,14 @@ describe('Finance binding of shared online administration', () => {
 		expect(categories.map((row) => row.name).sort()).toEqual(
 			['Expense', 'expense system', 'income system'].sort()
 		)
-		expect(categories.every((row) => row.catalogAccountId === accountId)).toBe(true)
+		expect(categories.some((row) => row.id === categoryId)).toBe(true)
+		expect(
+			(await recipient.all(app.accountCategories)).every((link) => link.accountId === accountId)
+		).toBe(true)
 		const tags = await recipient.all(app.tags, { tier: 'remote' })
 		expect(tags.map((row) => row.name)).toEqual(['Used tag'])
-		expect(tags.every((row) => row.catalogAccountId === accountId)).toBe(true)
+		expect(tags.map((row) => row.id)).toEqual([usedTag.id])
+		expect((await recipient.all(app.accountTags)).map((link) => link.tagId)).toEqual([usedTag.id])
 		expect(
 			await recipient.one(app.transactionTags.where({ id: removedLink.id }), { tier: 'remote' })
 		).toBeNull()
@@ -1003,7 +1019,7 @@ describe('Finance binding of shared online administration', () => {
 			currency: 'USD',
 			source: 'manual'
 		})
-		expect(history?.categoryId).not.toBe(categoryId)
+		expect(history?.categoryId).toBe(categoryId)
 		if (!history) throw new Error('Missing shared history')
 		expect(categories.find((row) => row.id === history.categoryId)).toMatchObject({
 			deleted: true,
@@ -1013,19 +1029,16 @@ describe('Finance binding of shared online administration', () => {
 		await expect(
 			recipient.delete(app.categories, history.categoryId).wait({ tier: 'global' })
 		).rejects.toThrow()
-		expect(
-			(await server.jazz.db.one(app.categories.where({ id: categoryId }), { tier: 'remote' }))
-				?.catalogAccountId
-		).toBeNull()
-		const created = await recipient
-			.insert(app.categories, {
-				organizationId: workspaceId,
-				catalogAccountId: accountId,
-				name: 'Collaborator category',
-				kind: 'expense',
-				isSystem: false
-			})
-			.wait({ tier: 'global' })
+		expect(await server.jazz.db.one(app.categories.where({ id: categoryId }))).toMatchObject({
+			id: categoryId
+		})
+		const created = await createCategory(
+			recipient,
+			workspaceId,
+			'Collaborator category',
+			'expense',
+			accountId
+		)
 		await recipient
 			.update(app.categories, created.id, { name: 'Renamed collaborator category' })
 			.wait({ tier: 'global' })
@@ -1033,35 +1046,29 @@ describe('Finance binding of shared online administration', () => {
 			recipient.delete(app.categories, created.id).wait({ tier: 'global' })
 		).rejects.toThrow()
 		await recipient
-			.update(app.categories, created.id, { deleted: true, archivedAt: new Date() })
+			.update(app.categories, created.id, { archivedAt: new Date() })
 			.wait({ tier: 'global' })
 		expect(await recipient.one(app.categories.where({ id: created.id }))).toMatchObject({
-			deleted: true
+			archivedAt: expect.any(Date),
+			deleted: false
 		})
+		await recipient
+			.update(app.categories, created.id, { archivedAt: null })
+			.wait({ tier: 'global' })
 		await expect(
-			recipient
-				.update(app.categories, created.id, { deleted: false, archivedAt: null })
-				.wait({ tier: 'global' })
+			recipient.update(app.categories, created.id, { deleted: true }).wait({ tier: 'global' })
 		).rejects.toThrow()
 		await expect(
 			recipient
 				.insert(app.categories, {
 					organizationId: workspaceId,
-					catalogAccountId: accountId,
 					name: 'Forged system',
 					kind: 'expense',
 					isSystem: true
 				})
 				.wait({ tier: 'global' })
 		).rejects.toThrow()
-		await recipient
-			.insert(app.tags, {
-				organizationId: workspaceId,
-				catalogAccountId: accountId,
-				name: 'Collaborator tag',
-				kind: 'expense'
-			})
-			.wait({ tier: 'global' })
+		await createTag(recipient, workspaceId, 'Collaborator tag', 'expense', null, accountId)
 		await expect(
 			recipient
 				.insert(app.categories, {
@@ -1105,7 +1112,7 @@ describe('Finance binding of shared online administration', () => {
 		expect(again).toMatchObject({ receipt: { outcome: 'issued' } })
 		expect(
 			(
-				await server.jazz.db.all(app.categories.where({ catalogAccountId: accountId }), {
+				await recipient.all(app.categories, {
 					tier: 'remote'
 				})
 			)

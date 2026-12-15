@@ -8,8 +8,8 @@ afterEach(() => vi.restoreAllMocks())
 it.each([
 	{ seed: 'false', debug: 'false', writes: 0 },
 	{ seed: 'false', debug: 'true', writes: 0 },
-	{ seed: 'true', debug: 'false', writes: 123 },
-	{ seed: 'true', debug: 'true', writes: 123 }
+	{ seed: 'true', debug: 'false', writes: 129 },
+	{ seed: 'true', debug: 'true', writes: 129 }
 ])('seeding=$seed is independent of debugging=$debug', async ({ seed, debug, writes }) => {
 	vi.stubEnv('PUBLIC_FAKE_DATA', seed)
 	vi.stubEnv('PUBLIC_DEBUG', debug)
@@ -83,7 +83,7 @@ it('maps the workspace into Finance seeding and retains its commit receipt until
 	try {
 		actor.send({ type: 'INITIALIZED', workspaceId: f.input.organizationId })
 		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
-		expect(f.insert).toHaveBeenCalledTimes(123)
+		expect(f.insert).toHaveBeenCalledTimes(129)
 		actor.send({ type: 'SHUTDOWN' })
 		expect(actor.getSnapshot().status).toBe('active')
 		confirmation.resolve()

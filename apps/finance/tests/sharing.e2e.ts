@@ -42,7 +42,7 @@ async function addExpense(page: Page, workspaceId: string, category: string, des
 	await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 	await expect(page).toHaveURL((url) => url.pathname === '/expenses')
 }
-async function renameAndDelete(
+async function renameAndArchive(
 	page: Page,
 	workspaceId: string,
 	kind: 'categories' | 'tags',
@@ -62,15 +62,14 @@ async function renameAndDelete(
 		.getByRole('row')
 		.filter({ has: page.getByRole('rowheader', { name: renamed, exact: true }) })
 	await expect(renamedRow).toBeVisible()
-	await renamedRow.getByRole('button', { name: `Delete ${renamed}`, exact: true }).click()
-	await page
-		.getByRole('dialog', { name: `Delete ${renamed}`, exact: true })
-		.getByRole('button', { name: `Delete ${renamed}`, exact: true })
-		.click()
+	await expect(
+		renamedRow.getByRole('button', { name: `Delete ${renamed}`, exact: true })
+	).toHaveCount(0)
+	await renamedRow.getByRole('button', { name: `Archive ${renamed}`, exact: true }).click()
 	await expect(renamedRow).toHaveCount(0)
 }
 
-test('shares history and catalogs, supports collaborator edits, removes access, and permits leaving', async ({
+test('shares history and definitions, supports collaborator edits, removes access, and permits leaving', async ({
 	browser,
 	baseURL
 }) => {
@@ -94,7 +93,7 @@ test('shares history and catalogs, supports collaborator edits, removes access, 
 		await form.getByRole('button', { name: 'Add Account', exact: true }).click()
 		await expect(form.getByRole('status')).toHaveText('Account Shared checking saved.')
 		await form.getByRole('button', { name: 'Close', exact: true }).click()
-		console.log('Sharing browser: creating source catalogs')
+		console.log('Sharing browser: creating source definitions')
 		await createCategory(ownerPage, ownerIdentity.workspaceId, 'Used category')
 		await createCategory(ownerPage, ownerIdentity.workspaceId, 'Private unused category')
 		console.log('Sharing browser: creating source history')
@@ -150,7 +149,7 @@ test('shares history and catalogs, supports collaborator edits, removes access, 
 		await expect(
 			recipientPage.getByRole('rowheader', { name: 'Private unused category', exact: true })
 		).toHaveCount(0)
-		console.log('Sharing browser: editing shared catalogs')
+		console.log('Sharing browser: editing shared definitions')
 		await createCategory(recipientPage, ownerIdentity.workspaceId, 'Collaborator category')
 		await recipientPage.goto(`/settings/tags?workspace=${ownerIdentity.workspaceId}`)
 		const tag = await openCreationModal(recipientPage, 'Add Tag')
@@ -190,14 +189,14 @@ test('shares history and catalogs, supports collaborator edits, removes access, 
 			'Collaborator category',
 			'Collaborator entry'
 		)
-		await renameAndDelete(
+		await renameAndArchive(
 			recipientPage,
 			ownerIdentity.workspaceId,
 			'categories',
 			'Collaborator category',
 			'Renamed shared category'
 		)
-		await renameAndDelete(
+		await renameAndArchive(
 			recipientPage,
 			ownerIdentity.workspaceId,
 			'tags',

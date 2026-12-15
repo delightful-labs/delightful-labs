@@ -195,22 +195,131 @@ const activeAccountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 const accountMatches = (accountId: s.Uuid, organizationId: s.Uuid) =>
 	exists.accounts({ id: accountId, organizationId })
 
-const canReadCatalog = (organizationId: s.Uuid, catalogAccountId: s.ValueHandle<unknown, 'uuid'>) =>
+/** Native account access over an availability/history relation. One source per
+ * join keeps the policy compiler's correlation explicit. */
+function accountEntryAccess(
+	source: ReturnType<typeof from.accountCategories>,
+	accountColumn: string,
+	organizationColumn: string,
+	write: boolean
+) {
+	const roles = write ? [typed.text('member')] : [typed.text('member'), typed.text('viewer')]
+	const allAccounts = source
+		.join(from.organizationMembers('entryMember'), {
+			on: [[organizationColumn, 'entryMember.organizationId']]
+		})
+		.where({
+			'entryMember.userId': session.user,
+			'entryMember.role': roles,
+			'entryMember.accountAccessMode': typed.text('all')
+		})
+	const grants = source
+		.join(from.accountMemberships('entryGrant'), {
+			on: [
+				[accountColumn, 'entryGrant.accountId'],
+				[organizationColumn, 'entryGrant.organizationId']
+			]
+		})
+		.where({ 'entryGrant.userId': session.user })
+	const selectedGrants = write ? grants.where({ 'entryGrant.access': typed.text('write') }) : grants
+	const selectedMember = {
+		'entryMember.userId': session.user,
+		'entryMember.role': roles,
+		'entryMember.accountAccessMode': typed.text('selected')
+	}
+	const bound = selectedGrants
+		.join(from.organizationMembers('entryMember'), {
+			on: [
+				['entryGrant.membershipId', 'entryMember.id'],
+				['entryGrant.organizationId', 'entryMember.organizationId'],
+				['entryGrant.userId', 'entryMember.userId']
+			]
+		})
+		.where(selectedMember)
+	const legacy = selectedGrants
+		.where({ 'entryGrant.membershipId': null })
+		.join(from.organizationMembers('entryMember'), {
+			on: [
+				['entryGrant.organizationId', 'entryMember.organizationId'],
+				['entryGrant.userId', 'entryMember.userId']
+			]
+		})
+		.where(selectedMember)
+	return anyOf(exists(allAccounts), exists(bound), exists(legacy))
+}
+
+function definitionAvailability(
+	table: 'accountCategories' | 'accountTags',
+	column: 'categoryId' | 'tagId',
+	organizationId: s.Uuid,
+	definitionId: s.Uuid,
+	write = false
+) {
+	return accountEntryAccess(
+		from[table]().where({
+			[`${table}.organizationId`]: organizationId,
+			[`${table}.${column}`]: definitionId
+		}),
+		`${table}.accountId`,
+		`${table}.organizationId`,
+		write
+	)
+}
+
+const categoryHistoryAccess = (organizationId: s.Uuid, categoryId: s.Uuid) =>
+	accountEntryAccess(
+		from.transactions().where({
+			'transactions.organizationId': organizationId,
+			'transactions.categoryId': categoryId
+		}),
+		'transactions.accountId',
+		'transactions.organizationId',
+		false
+	)
+
+const tagHistoryAccess = (organizationId: s.Uuid, tagId: s.Uuid) =>
+	accountEntryAccess(
+		from
+			.transactionTags()
+			.join(from.transactions(), {
+				on: [
+					['transactionTags.transactionId', 'transactions.id'],
+					['transactionTags.organizationId', 'transactions.organizationId']
+				]
+			})
+			.where({
+				'transactionTags.organizationId': organizationId,
+				'transactionTags.tagId': tagId,
+				'transactionTags.assigned': true
+			}),
+		'transactions.accountId',
+		'transactions.organizationId',
+		false
+	)
+
+const definitionAdmin = (organizationId: s.Uuid) =>
+	anyOf(isAdmin(organizationId), ownsIncompleteRestore(organizationId))
+
+const canCreateDefinition = (organizationId: s.Uuid) =>
 	anyOf(
-		allOf(eq(catalogAccountId, null), canReadWholeWorkspaceOrRestore(organizationId)),
-		allOf(
-			accountMatches(catalogAccountId, organizationId),
-			canReadAccountOrRestore(organizationId, catalogAccountId)
+		definitionAdmin(organizationId),
+		accountEntryAccess(
+			from.accounts().where({ 'accounts.organizationId': organizationId }),
+			'accounts.id',
+			'accounts.organizationId',
+			true
 		)
 	)
 
-const canEditCatalog = (organizationId: s.Uuid, catalogAccountId: s.Uuid) =>
+const canManageCategory = (organizationId: s.Uuid, categoryId: s.Uuid) =>
 	anyOf(
-		allOf({ catalogAccountId: null }, canWriteAllAccounts(organizationId)),
-		allOf(
-			accountMatches(catalogAccountId, organizationId),
-			canWriteAccount(organizationId, catalogAccountId)
-		)
+		definitionAdmin(organizationId),
+		definitionAvailability('accountCategories', 'categoryId', organizationId, categoryId, true)
+	)
+const canManageTag = (organizationId: s.Uuid, tagId: s.Uuid) =>
+	anyOf(
+		definitionAdmin(organizationId),
+		definitionAvailability('accountTags', 'tagId', organizationId, tagId, true)
 	)
 
 const ownedRestoreSource = (sourceFileId: s.Uuid, workspaceId: s.Uuid) =>
@@ -442,24 +551,15 @@ const accountCategoryMatches = (
 	accountId: s.Uuid,
 	kind: s.Operand<'expense' | 'income', 'enum'>
 ) =>
-	anyOf(
-		exists.categories({ id: categoryId, organizationId, kind, catalogAccountId: accountId }),
-		allOf(
-			exists.accounts({ id: accountId, organizationId, catalogScope: null }),
-			exists.categories({ id: categoryId, organizationId, kind, catalogAccountId: null })
-		)
+	allOf(
+		exists.categories({ id: categoryId, organizationId, kind }),
+		exists.accountCategories({ categoryId, organizationId, accountId })
 	)
-
-const optionalCatalogCategoryMatches = (
-	categoryId: s.Uuid,
+const optionalCategoryMatches = (
+	categoryId: s.ValueHandle<string, 'uuid'>,
 	organizationId: s.Uuid,
-	catalogAccountId: s.Uuid,
 	kind: s.Operand<'expense' | 'income', 'enum'>
-) =>
-	anyOf(
-		{ categoryId: null },
-		exists.categories({ id: categoryId, organizationId, catalogAccountId, kind })
-	)
+) => anyOf(eq(categoryId, null), exists.categories({ id: categoryId, organizationId, kind }))
 
 const fileMatches = (fileId: s.Uuid, transactionId: s.Uuid) =>
 	exists.files({ id: fileId, transactionId })
@@ -472,58 +572,13 @@ const transactionTagTargetsMatch = (
 	organizationId: s.Uuid,
 	kind: 'expense' | 'income',
 	tagId: s.Uuid,
-	kind2: 'expense' | 'income',
+	tagKind: 'expense' | 'income',
 	accountId: s.Uuid
 ) =>
-	anyOf(
-		allOf(
-			exists.transactions({ id: transactionId, organizationId, accountId, kind }),
-			anyOf(
-				exists.tags({
-					id: tagId,
-					organizationId,
-					kind: kind2,
-					archivedAt: null,
-					catalogAccountId: accountId
-				}),
-				allOf(
-					exists.accounts({ id: accountId, organizationId, catalogScope: null }),
-					exists.tags({
-						id: tagId,
-						organizationId,
-						kind: kind2,
-						archivedAt: null,
-						catalogAccountId: null
-					})
-				)
-			)
-		),
-		allOf(
-			{ accountId: null },
-			exists(
-				from
-					.transactions()
-					.join(from.accounts(), {
-						on: [
-							['transactions.accountId', 'accounts.id'],
-							['transactions.organizationId', 'accounts.organizationId']
-						]
-					})
-					.where({
-						'transactions.id': transactionId,
-						'transactions.organizationId': organizationId,
-						'transactions.kind': typed.text(kind),
-						'accounts.catalogScope': null
-					})
-			),
-			exists.tags({
-				id: tagId,
-				organizationId,
-				kind: kind2,
-				archivedAt: null,
-				catalogAccountId: null
-			})
-		)
+	allOf(
+		exists.transactions({ id: transactionId, organizationId, kind, accountId }),
+		exists.tags({ id: tagId, organizationId, kind: tagKind, archivedAt: null }),
+		exists.accountTags({ organizationId, accountId, tagId })
 	)
 
 const validCheckReference = (checkId: s.Uuid, organizationId: s.Uuid, accountId: s.Uuid) =>
@@ -602,8 +657,8 @@ export const permissions = definePermissions({
 		read: (account) => canReadAccountOrRestore(account.organizationId, account.id),
 		insert: (account) =>
 			anyOf(
-				allOf(isAdmin(account.organizationId), { archivedAt: null }),
-				ownsIncompleteRestore(account.organizationId)
+				allOf(isAdmin(account.organizationId), { archivedAt: null, catalogScope: null }),
+				allOf(ownsIncompleteRestore(account.organizationId), { catalogScope: null })
 			),
 		updateIf: (account) => canEditAccountSettings(account.organizationId, account.id),
 		updateTo: (account, old) =>
@@ -622,34 +677,86 @@ export const permissions = definePermissions({
 	categories: {
 		read: (category) =>
 			anyOf(
-				canReadCatalog(category.organizationId, category.catalogAccountId),
-				allOf({ catalogAccountId: null }, allowedTo.read(category.transactions))
+				definitionAdmin(category.organizationId),
+				definitionAvailability(
+					'accountCategories',
+					'categoryId',
+					category.organizationId,
+					category.id
+				),
+				categoryHistoryAccess(category.organizationId, category.id),
+				allowedTo.read(category.tags)
 			),
 		insert: (category) =>
-			anyOf(
-				allOf(canEditCatalog(category.organizationId, category.catalogAccountId), {
-					isSystem: false,
-					deleted: false
-				}),
-				allOf(isAdmin(category.organizationId), { catalogAccountId: null, deleted: false }),
-				ownsIncompleteRestore(category.organizationId)
+			allOf(
+				{ catalogAccountId: null },
+				anyOf(
+					allOf(isAdmin(category.organizationId), { deleted: false }),
+					allOf(
+						canCreateDefinition(category.organizationId),
+						{ isSystem: false, deleted: false },
+						ne(category.initialAvailabilityId, null)
+					),
+					ownsIncompleteRestore(category.organizationId)
+				)
 			),
 		updateIf: (category) =>
-			allOf(canEditCatalog(category.organizationId, category.catalogAccountId), {
+			allOf(canManageCategory(category.organizationId, category.id), {
 				isSystem: false,
 				deleted: false
 			}),
 		updateTo: (category, old) =>
+			allOf(canManageCategory(category.organizationId, category.id), {
+				organizationId: old.organizationId,
+				initialAvailabilityId: old.initialAvailabilityId,
+				catalogAccountId: old.catalogAccountId,
+				kind: old.kind,
+				isSystem: old.isSystem,
+				deleted: old.deleted
+			}),
+		delete: false
+	},
+	accountCategories: {
+		read: (link) =>
 			allOf(
-				canEditCatalog(category.organizationId, category.catalogAccountId),
-				anyOf({ deleted: false }, ne(category.archivedAt, null)),
-				{
-					organizationId: old.organizationId,
-					catalogAccountId: old.catalogAccountId,
-					kind: old.kind,
-					isSystem: old.isSystem
-				}
+				canReadAccountOrRestore(link.organizationId, link.accountId),
+				accountMatches(link.accountId, link.organizationId),
+				exists.categories({ id: link.categoryId, organizationId: link.organizationId })
 			),
+		insert: (link) =>
+			anyOf(
+				ownsIncompleteRestore(link.organizationId),
+				allOf(
+					canWriteAccount(link.organizationId, link.accountId),
+					activeAccountMatches(link.accountId, link.organizationId),
+					exists.categories({ id: link.categoryId, organizationId: link.organizationId }),
+					anyOf(
+						isAdmin(link.organizationId),
+						link.category.where({ initialAvailabilityId: link.id })
+					)
+				)
+			),
+		update: false,
+		delete: false
+	},
+	accountTags: {
+		read: (link) =>
+			allOf(
+				canReadAccountOrRestore(link.organizationId, link.accountId),
+				accountMatches(link.accountId, link.organizationId),
+				exists.tags({ id: link.tagId, organizationId: link.organizationId })
+			),
+		insert: (link) =>
+			anyOf(
+				ownsIncompleteRestore(link.organizationId),
+				allOf(
+					canWriteAccount(link.organizationId, link.accountId),
+					activeAccountMatches(link.accountId, link.organizationId),
+					exists.tags({ id: link.tagId, organizationId: link.organizationId }),
+					anyOf(isAdmin(link.organizationId), link.tag.where({ initialAvailabilityId: link.id }))
+				)
+			),
+		update: false,
 		delete: false
 	},
 	checkDetails: {
@@ -1163,39 +1270,32 @@ export const permissions = definePermissions({
 	tags: {
 		read: (tag) =>
 			anyOf(
-				canReadCatalog(tag.organizationId, tag.catalogAccountId),
-				allOf({ catalogAccountId: null }, allowedTo.read(tag.transactionTags))
+				definitionAdmin(tag.organizationId),
+				definitionAvailability('accountTags', 'tagId', tag.organizationId, tag.id),
+				tagHistoryAccess(tag.organizationId, tag.id)
 			),
 		insert: (tag) =>
 			allOf(
-				anyOf(
-					canEditCatalog(tag.organizationId, tag.catalogAccountId),
-					ownsIncompleteRestore(tag.organizationId)
-				),
-				optionalCatalogCategoryMatches(
-					tag.categoryId,
-					tag.organizationId,
-					tag.catalogAccountId,
-					tag.kind
-				)
+				{ catalogAccountId: null },
+				canCreateDefinition(tag.organizationId),
+				anyOf(definitionAdmin(tag.organizationId), ne(tag.initialAvailabilityId, null)),
+				optionalCategoryMatches(tag.categoryId, tag.organizationId, tag.kind),
+				anyOf(eq(tag.categoryId, null), allowedTo.read(tag.category))
 			),
-		updateIf: (tag) => canEditCatalog(tag.organizationId, tag.catalogAccountId),
+		updateIf: (tag) => canManageTag(tag.organizationId, tag.id),
 		updateTo: (tag, old) =>
 			allOf(
-				canEditCatalog(tag.organizationId, tag.catalogAccountId),
-				optionalCatalogCategoryMatches(
-					tag.categoryId,
-					tag.organizationId,
-					tag.catalogAccountId,
-					tag.kind
-				),
+				canManageTag(tag.organizationId, tag.id),
+				optionalCategoryMatches(tag.categoryId, tag.organizationId, tag.kind),
+				anyOf(eq(tag.categoryId, null), allowedTo.read(tag.category)),
 				{
 					organizationId: old.organizationId,
 					kind: old.kind,
+					initialAvailabilityId: old.initialAvailabilityId,
 					catalogAccountId: old.catalogAccountId
 				}
 			),
-		delete: (tag) => canEditCatalog(tag.organizationId, tag.catalogAccountId)
+		delete: false
 	},
 	transactionAttachments: {
 		read: (transactionAttachment) => allowedTo.read(transactionAttachment.transaction),
@@ -1232,7 +1332,12 @@ export const permissions = definePermissions({
 				// to their catalog editors for native reassignment.
 				anyOf(
 					{ assigned: true },
-					canReadCatalog(transactionTag.organizationId, transactionTag.accountId)
+					definitionAvailability(
+						'accountTags',
+						'tagId',
+						transactionTag.organizationId,
+						transactionTag.tagId
+					)
 				),
 				anyOf(
 					{ accountId: null },

@@ -1,4 +1,6 @@
 import { vi } from 'vitest'
+import type { RowOf } from 'jazz-tools'
+import type { app } from '#lib/queries.js'
 import type { Account } from '#lib/queries.js'
 import type { BankSource, Connection, Dependencies, Observation } from './types.js'
 
@@ -29,8 +31,7 @@ export const account = {
 	name: 'Checking',
 	kind: 'bank',
 	currency: 'USD',
-	archivedAt: null,
-	catalogScope: null
+	archivedAt: null
 } satisfies Account
 export const source: BankSource = {
 	userId: id(1),
@@ -61,3 +62,28 @@ export const dependencies = (observe = () => observation): Dependencies => ({
 	observe,
 	passkeyName: () => 'Test'
 })
+
+export const categories: RowOf<typeof app.categories>[] = [
+	{
+		id: id(6),
+		organizationId: id(2),
+		name: 'Expense',
+		kind: 'expense',
+		isSystem: true,
+		initialAvailabilityId: null,
+
+		archivedAt: null,
+		deleted: false
+	},
+	{
+		id: id(7),
+		organizationId: id(2),
+		name: 'Income',
+		kind: 'income',
+		isSystem: true,
+		initialAvailabilityId: null,
+
+		archivedAt: null,
+		deleted: false
+	}
+]

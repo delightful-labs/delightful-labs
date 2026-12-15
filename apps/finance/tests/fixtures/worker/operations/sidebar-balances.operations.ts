@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation14 = async () => {
@@ -23,8 +24,9 @@ export const operation14 = async () => {
 			.insert(app.accounts, { organizationId, name, currency, kind: 'bank' })
 			.wait({ tier: 'local' })
 		for (const amount of amounts) {
-			const row = await db
-				.insert(app.transactions, {
+			const row = await fixtureTransaction(
+				db,
+				{
 					organizationId,
 					accountId: account.id,
 					currency,
@@ -33,8 +35,10 @@ export const operation14 = async () => {
 					amountMinor: Math.abs(amount),
 					source: 'manual',
 					bookedOn: '2026-10-18'
-				})
-				.wait({ tier: 'local' })
+				},
+				undefined,
+				{ tier: 'local' }
+			)
 			if (name === 'Positive' && amount > 0) transactionId = row.id
 		}
 	}

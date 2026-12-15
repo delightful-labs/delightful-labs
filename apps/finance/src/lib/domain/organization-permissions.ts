@@ -22,14 +22,21 @@ export function canManageSharing<Member extends Pick<OrganizationMember, 'role'>
 	return membership?.role === ORGANIZATION_ROLE.OWNER
 }
 
-export function canManageBankCredentials(
-	membership: OrganizationMember | null | undefined,
-	organizationId: string
-): boolean {
+export function isWorkspaceAdmin(
+	membership: Pick<OrganizationMember, 'organizationId' | 'role'> | null | undefined,
+	organizationId: string | null
+) {
 	return (
 		membership?.organizationId === organizationId &&
 		(membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
 	)
+}
+
+export function canManageBankCredentials(
+	membership: OrganizationMember | null | undefined,
+	organizationId: string
+): boolean {
+	return isWorkspaceAdmin(membership, organizationId)
 }
 
 export function canWriteAccount(
@@ -43,8 +50,7 @@ export function canWriteAccount(
 	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
-	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
-		return true
+	if (isWorkspaceAdmin(membership, organizationId)) return true
 	return (
 		membership.role === ORGANIZATION_ROLE.MEMBER &&
 		(membership.accountAccessMode === ACCOUNT_ACCESS.ALL ||
@@ -69,8 +75,7 @@ export function canDeleteAccount(
 	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
-	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
-		return true
+	if (isWorkspaceAdmin(membership, organizationId)) return true
 	return (
 		membership.role === ORGANIZATION_ROLE.MEMBER &&
 		grants.some(
@@ -79,19 +84,6 @@ export function canDeleteAccount(
 				grant.canDelete === true &&
 				matchesGrantMembership(grant, membership.id)
 		)
-	)
-}
-
-export function canEditCategoriesAndTags(
-	membership: OrganizationMember | null | undefined,
-	organizationId: string | null
-): boolean {
-	return (
-		membership?.organizationId === organizationId &&
-		(membership.role === ORGANIZATION_ROLE.OWNER ||
-			membership.role === ORGANIZATION_ROLE.ADMIN ||
-			(membership.role === ORGANIZATION_ROLE.MEMBER &&
-				membership.accountAccessMode === ACCOUNT_ACCESS.ALL))
 	)
 }
 
@@ -104,17 +96,6 @@ export function canWriteAccounts(
 	return accountIds.every((accountId) =>
 		canWriteAccount(membership, organizationId, accountId, grants)
 	)
-}
-
-export function canEditCatalog(
-	membership: OrganizationMember | null | undefined,
-	organizationId: string | null,
-	catalogAccountId: string | null,
-	grants: Parameters<typeof canWriteAccount>[3]
-) {
-	return catalogAccountId === null
-		? canEditCategoriesAndTags(membership, organizationId)
-		: canWriteAccount(membership, organizationId, catalogAccountId, grants)
 }
 
 /** Local eligibility only; native Jazz policies enforce the corresponding write. */
@@ -130,8 +111,7 @@ export function canEditAccountSettings(
 	}[]
 ): boolean {
 	if (membership?.organizationId !== organizationId) return false
-	if (membership.role === ORGANIZATION_ROLE.OWNER || membership.role === ORGANIZATION_ROLE.ADMIN)
-		return true
+	if (isWorkspaceAdmin(membership, organizationId)) return true
 	return (
 		membership.role === ORGANIZATION_ROLE.MEMBER &&
 		grants.some(

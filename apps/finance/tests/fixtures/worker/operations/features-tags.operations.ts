@@ -1,3 +1,4 @@
+import { fixtureClassificationAccount } from '../classifications.js'
 import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -107,15 +108,15 @@ export const operation221 = async ({
 		role,
 		accountAccessMode: 'all'
 	})
-	return (
-		await db
-			.insert(app.tags, {
-				organizationId,
-				name: 'Permission tag',
-				kind: 'expense'
-			})
-			.wait({ tier: 'global' })
-	).id
+	const definition = await db
+		.insert(app.tags, {
+			organizationId,
+			name: 'Permission tag',
+			kind: 'expense'
+		})
+		.wait({ tier: 'global' })
+	await fixtureClassificationAccount(db, organizationId, [], [definition.id])
+	return definition.id
 }
 
 export const operation266 = async ({

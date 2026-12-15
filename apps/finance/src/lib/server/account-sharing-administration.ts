@@ -11,7 +11,7 @@ import type {
 	DetachedTransaction,
 	WorkspaceAdministrationCapability
 } from 'delightful-local-first/workspace/invitations/authority-contracts'
-import { readAccountCatalog, stageAccountCatalog } from './account-catalog.js'
+import { readAccountAvailability, stageAccountAvailability } from './account-availability.js'
 import type {
 	FinanceSharingAdministrationReceipt,
 	FinanceSharingAdministrationRequest
@@ -79,39 +79,41 @@ export function createFinanceSharingAdministration(
 				bundle
 			}))
 
-			const [workspace, members, grants, offers, account, offer, catalog] = await settledReads([
-				relatedRead(() => tx.one(app.organizations.where({ id: request.workspaceId }))),
-				relatedRead(() =>
-					tx.all(app.organizationMembers.where({ organizationId: request.workspaceId }))
-				),
-				relatedRead(() =>
-					tx.all(app.accountMemberships.where({ organizationId: request.workspaceId }))
-				),
-				relatedRead(() =>
-					tx.all(
-						app.accountShareOffers.where({
-							organizationId: request.workspaceId,
-							consumedUserId: null,
-							revoked: false
-						})
+			const [workspace, members, grants, offers, account, offer, availability] = await settledReads(
+				[
+					relatedRead(() => tx.one(app.organizations.where({ id: request.workspaceId }))),
+					relatedRead(() =>
+						tx.all(app.organizationMembers.where({ organizationId: request.workspaceId }))
+					),
+					relatedRead(() =>
+						tx.all(app.accountMemberships.where({ organizationId: request.workspaceId }))
+					),
+					relatedRead(() =>
+						tx.all(
+							app.accountShareOffers.where({
+								organizationId: request.workspaceId,
+								consumedUserId: null,
+								revoked: false
+							})
+						)
+					),
+					relatedRead(() =>
+						request.kind === 'revokeAccount' || request.kind === 'issueOffer'
+							? tx.one(app.accounts.where({ id: request.accountId }))
+							: null
+					),
+					relatedRead(() =>
+						request.kind === 'revokeOffer'
+							? tx.one(app.accountShareOffers.where({ id: request.invitationId }))
+							: null
+					),
+					relatedRead(() =>
+						request.kind === 'issueOffer'
+							? readAccountAvailability(tx, request.workspaceId, request.accountId)
+							: null
 					)
-				),
-				relatedRead(() =>
-					request.kind === 'revokeAccount' || request.kind === 'issueOffer'
-						? tx.one(app.accounts.where({ id: request.accountId }))
-						: null
-				),
-				relatedRead(() =>
-					request.kind === 'revokeOffer'
-						? tx.one(app.accountShareOffers.where({ id: request.invitationId }))
-						: null
-				),
-				relatedRead(() =>
-					request.kind === 'issueOffer'
-						? readAccountCatalog(tx, request.workspaceId, request.accountId)
-						: null
-				)
-			])
+				]
+			)
 			const restore = workspace?.restoreOperationId
 				? await tx.one(app.restoreOperations.where({ id: workspace.restoreOperationId }))
 				: null
@@ -127,14 +129,14 @@ export function createFinanceSharingAdministration(
 				pendingOffers: offers.map(({ id, inviterMembershipId }) => ({ id, inviterMembershipId })),
 				accountMatches: account?.organizationId === request.workspaceId,
 				accountActive: account?.archivedAt === null,
-				catalog,
+				availability,
 				offerMatches: offer?.organizationId === request.workspaceId,
 				proofs
 			}
 		},
 		assess: assessFinanceSharingAdministration,
 		stage: (tx, plan) => {
-			for (const catalog of plan.catalogs) stageAccountCatalog(tx, catalog)
+			for (const availability of plan.availabilityPlans) stageAccountAvailability(tx, availability)
 			for (const offer of plan.offers)
 				tx.insert(app.accountShareOffers, offer.values, { id: offer.id })
 			for (const id of plan.grantIds) tx.delete(app.accountMemberships, id)

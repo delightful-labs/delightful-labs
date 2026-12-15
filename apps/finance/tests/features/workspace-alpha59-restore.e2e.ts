@@ -29,12 +29,11 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 	)
 }
 
-// Legacy private workspaces keep their catalog private and have no deleted categories.
+// Restored definitions have no creation-only availability nonce.
 const sharingDefaults: Record<string, Record<string, unknown>> = {
 	accounts: { catalogScope: null },
-	categories: { catalogAccountId: null, deleted: false },
-	tags: { catalogAccountId: null },
-	transactionTags: { accountId: null }
+	categories: { catalogAccountId: null, initialAvailabilityId: null, deleted: false },
+	tags: { catalogAccountId: null, initialAvailabilityId: null }
 }
 
 for (const version of [1, 2]) {
@@ -140,7 +139,15 @@ for (const version of [1, 2]) {
 						type === 'tags'
 							? expected.map((row) => ({ ...row, name: 'exact tag' }))
 							: type === 'transactionTags'
-								? expected.map((row) => ({ ...row, assigned: true }))
+								? expected.map((row) => {
+										const transaction = source.records.find(
+											(transaction) =>
+												transaction.type === 'transactions' && transaction.id === row.transactionId
+										)
+										const account = transaction?.fields.accountId
+										if (account?.kind !== 'reference') throw new Error('Missing historical account')
+										return { ...row, assigned: true, accountId: account.id }
+									})
 								: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
 						sorted(targetExpected.map((row) => ({ ...sharingDefaults[type], ...row })))

@@ -1,5 +1,10 @@
 # Workspace data model
 
+The [December 15 shared-definition proposal](#shared-definitions-and-account-availability-proposal-2026-12-15)
+replaces the earlier account-owned classification target. It is design work, not
+the schema currently implemented on PR #65. Product behavior is owned by
+[the specification amendment](spec.md#shared-categorytag-definitions-amendment-2026-12-15).
+
 ## Jazz entities
 
 - **Organization**: UUID, name, kind, defaultCurrency and ownerId. Names are trimmed/nonblank and may
@@ -103,7 +108,177 @@ negative membership predicate with a correlated `id != checkedRow.id`; the
 immutable reference uses supported native equality instead. No SDK patch or
 second ownership service is introduced.
 
-### Account catalog boundary
+## Shared definitions and account availability proposal (2026-12-15)
+
+### Recommended representation
+
+Keep the workspace as the tenancy boundary. Keep categories/tags as ordinary
+shared definitions and transactions/assignments as their existing ID references.
+Add two concrete native relationship tables rather than a generic catalog entity:
+
+```text
+categories
+  id, organizationId, name, kind, isSystem, archivedAt
+  deleted                           existing retirement compatibility
+  initialAvailabilityId?            immutable first-link reservation; see below
+
+tags
+  id, organizationId, name, kind, categoryId?, archivedAt
+  initialAvailabilityId?            immutable first-link reservation; see below
+
+accountCategories
+  id, organizationId, accountId, categoryId
+
+accountTags
+  id, organizationId, accountId, tagId
+```
+
+Each foreign UUID has an explicit `s.rel`; accounts expose reverse relations to
+the two link tables. Definitions also expose their reverse availability and
+history relations. There is no `catalogAccountId`, account `catalogScope`, name
+identity, per-account name override, copied definition or stored workspace union.
+Do not add an availability flag, unlink workflow or availability-management UI for
+the MVP. A future withdrawal of availability must not erase historical references.
+
+Link rows keep account IDs out of the shared definition. Read rules filter the
+links themselves by account access, so sharing a definition does not disclose
+other accounts that reference it. Workspace views deduplicate definitions by ID;
+counts/aggregates are over the caller's readable transactions only.
+
+Independent UUID links can be inserted concurrently without replacing a complete
+account list. Duplicate observed links for the same account/definition are one
+logical availability in projection; do not promise global uniqueness from local
+name checks or introduce a lock/registry to enforce it. Reuse observed links when
+locally known; never equate an incomplete local result with authoritative absence.
+
+### Why an immutable first-link reference is proposed
+
+This is an additional schema cost, not a user-facing ownership concept. A rule
+that permits a link merely because its target category becomes readable through
+that same link must not grant access to a guessed private definition. The tested
+rule requiring existing target readability correctly refuses that attack, but
+also refuses atomic creation of a new definition with its first link.
+
+For a new definition, generate its ID and one availability-link UUID together.
+Store the link UUID in `initialAvailabilityId`; insert that exact link with the
+current writable account in the same transaction. Native link insertion requires:
+
+1. A writable, matching-workspace account and a matching-workspace definition.
+2. Either workspace-admin authority to reuse a definition, or a definition whose
+   immutable `initialAvailabilityId` equals the new link's ID. Using an entry
+   already available to the account reuses its observed link; it does not require
+   another insertion. A collaborator's history-only read is not admin reuse.
+
+Definition insertion still requires authorized workspace/account-write scope;
+ordinary collaborator creation requires a non-null first-link reservation. Update
+policies keep organization, kind/system identity and the reservation immutable.
+Link endpoints are immutable. An existing first-link ID cannot be used to retarget
+the definition to another account. The field contains no account ID and does not
+confer enduring creator privileges. Legacy/admin-seeded definitions may have a
+null reservation and be linked through existing admin authority.
+
+This follows the immutable relationship-provenance pattern already used by
+`organizations.initialMembershipId`; it introduces no extra actor, creation
+service or second access system. The native prototype qualifies this candidate,
+not an approved production schema. Do not add it without reviewing this design.
+An arbitrary authorized client can still insert an unlinked definition; application
+creation always writes definition and link atomically. Such an unlinked row grants
+no collaborator read access and cannot confer account access. The policy is not
+claimed to enforce an orphan-free database against arbitrary clients.
+
+### Native permission design
+
+Reuse the existing active-membership, membership-bound grant, account-write,
+settings and restore predicates. Availability editing is classification work,
+not permission to change account settings. The following are intended grants:
+
+| Resource/operation            | Native rule                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Definition read               | Workspace admin, or availability in a readable account, or support for readable history/a readable tag.                                                                         |
+| Definition create             | Authorized writer in the same workspace; normal creation atomically includes the first link. Preserve system-category/bootstrap restrictions.                                   |
+| Definition rename/archive     | Workspace admin or availability through a writable account, with immutable identity/scope fields. The shared edit is intentionally visible wherever the definition is used.     |
+| Availability read             | Read access to that matching account; no reverse exposure of unrelated account IDs.                                                                                             |
+| Availability insert           | Account transaction-write scope, matching workspace/entry kind, and workspace-admin reuse or the immutable first-link rule.                                                     |
+| Availability update/delete    | Denied in the MVP; no per-account withdrawal workflow is introduced.                                                                                                            |
+| Transaction/assignment writes | Existing financial access plus valid same-workspace/kind references and new-selection eligibility; issue missing selected availability with use in the same native transaction. |
+| Permanent definition delete   | Deferred for the MVP. Deny direct deletion; provide archive without a permanent-deletion UI or server operation.                                                                |
+
+History-only/supporting read access does not itself grant management or arbitrary
+republication. An admin can select any readable workspace definition and add the
+selected link with its financial write. Collaborators continue to use their
+authorized available entries; this amendment adds no workspace-wide discovery
+for collaborators and no new cross-account availability-management control.
+
+An archived definition remains readable through history. Existing archived
+selections may be retained when editing an existing transaction according to the
+current entry policy; they must not become new selections. A tag's category must
+match workspace and kind. A readable tag can confer supporting-category read
+without making that category selectable or granting financial access elsewhere.
+Guard tag-parent changes too; availability must not authorize a guessed parent.
+
+Implement these with named pure native policy helpers. The prototype used
+explicit relation joins for correlated membership/grant checks; nested `exists`
+closures and certain inherited compositions failed compiler validation. Joined
+equalities must use one left-side source in each join. Preserve the real Finance
+grant/member binding in integration; the prototype's smaller member/grant model
+is not a replacement access policy.
+
+### Alternatives and decision rationale
+
+| Storage option                        | Assessment                                                                                                                                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ordinary UUID arrays on accounts      | Supported native relations, but a column is replaced as a whole and offers no per-link visibility boundary. Do not add custom merge handling.                                                                                                                  |
+| UUID arrays with native `g-set` merge | Concurrent additions union correctly, verified on beta.9. They cannot remove existing membership; not a full implementation of the future availability distinction. This corrects the earlier blanket statement that arrays cannot merge concurrent additions. |
+| Account-ID arrays on definitions      | Exposes the referencing-account IDs on a shared readable row and has the same merge/removal concerns.                                                                                                                                                          |
+| Separate relationship rows            | Recommended: native relations, per-association write/read scope, independent additions and a representation that can later support reviewed withdrawal. Requires the explicit creation bootstrap described above.                                              |
+| Shared collection entity              | Adds a second sharing/permission unit and coupled list changes without a current product requirement.                                                                                                                                                          |
+
+### Migration and implementation boundary
+
+Preserve any already-explicit availability, including unused entries created in
+an older isolated account. Initial used-entry seeding applies where no explicit
+account association exists; it must not withdraw known user-created availability.
+The [concrete handoff](plan.md#existing-data-transition-before-cutover) separates
+row initialization from native schema lenses and records the cutover gates.
+
+The ordinary pre-sharing workspace data requires no definition copies. Preserve
+IDs and references; establish links from each account's used categories, active
+tag assignments, supporting parent categories and required system categories.
+Retain archived/retired history, but do not publish unused workspace entries or
+inactive unassignment records. New accounts link the workspace's required system
+definitions; they do not clone them. Admin reuse supplies optional starters later.
+
+Do not silently merge IDs by name. If any isolated copies from the earlier PR
+have actually been written, their later edits may differ. Inventory those records
+before choosing a compatibility migration; never collapse them on matching names,
+rewrite financial history speculatively, or reset user data. Old/new-client lens
+and write compatibility must be qualified before removing old fields or enabling
+the new policy. Financial backup export/restore must retain/remap definitions,
+availability and historical references without restoring sharing authority.
+
+Reuse existing financial/creation transaction owners for read, assess, selected
+staging, local persistence and settlement. Creating a new definition/link or
+reusing one with a transaction is one native atomic write. Local-first reads and
+optimistic offline writes remain usable; full browser restart/reconciliation and
+authority rejection need full-app qualification, not a new background repair actor.
+Bootstrap/migration must never treat an empty partial replica as missing data.
+
+The redesign retires `account-catalog-policy.ts`'s copy plan, the first-sharing
+read/copy/remap staging in `server/account-catalog.ts`, and scope-mode branching in
+classification/persistence/access. First sharing grants access to already-linked
+data. Shared invitation, HTTP, transaction and uncertain-settlement owners remain
+shared; this Finance data model does not justify a generic collection framework
+in Local First. Continue using `delightful-tags` name/ID/lifecycle rules and DUI
+controls in Finance and Clipper; Finance supplies its account/category relations.
+
+Native findings and implementation acceptance gates are in
+[research.md](research.md#shared-definition-permission-validation-2026-12-15).
+
+### Existing PR implementation: account catalog boundary (superseded target)
+
+The following describes the current PR implementation and compatibility fields,
+not the recommended shared-definition target. Its behavior must be replaced only
+through the reviewed migration/implementation above.
 
 Categories and tags carry a nullable `catalogAccountId`; null retains the private
 workspace catalog, and an account UUID identifies that account's complete catalog.

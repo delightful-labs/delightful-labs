@@ -21,7 +21,7 @@ const category = {
 	kind: 'expense',
 	isSystem: false,
 	archivedAt: null,
-	catalogAccountId: null,
+
 	deleted: false
 } satisfies ManagementObservation['categories'][number]
 const tag = {
@@ -30,12 +30,13 @@ const tag = {
 	name: 'Groceries',
 	kind: 'expense',
 	categoryId: 'category',
-	archivedAt: null,
-	catalogAccountId: null
+	archivedAt: null
 } satisfies ManagementObservation['tags'][number]
 function facts(): ManagementObservation {
 	return {
 		accounts: [],
+		accountCategories: [],
+		accountTags: [],
 		grants: [],
 		binding,
 		identityId: 'user',
@@ -61,7 +62,7 @@ function policy(f: ManagementObservation) {
 	).readiness
 }
 describe('category/tag policy', () => {
-	it('lets a collaborator manage their full account catalog and rejects private or stale membership scope', () => {
+	it('lets a collaborator manage available definitions and rejects stale membership scope', () => {
 		const f = facts()
 		if (!f.membership) throw new Error('Missing membership')
 		const account = {
@@ -70,17 +71,27 @@ describe('category/tag policy', () => {
 			name: 'Shared',
 			kind: 'cash',
 			currency: 'USD',
-			archivedAt: null,
-			catalogScope: 'account'
+			archivedAt: null
 		} satisfies ManagementObservation['accounts'][number]
 		const observation: ManagementObservation = {
 			...f,
 			membership: { ...f.membership, role: 'member', accountAccessMode: 'selected' },
 			accounts: [account],
 			grants: [{ accountId: account.id, access: 'write', membershipId: f.membership.id }],
-			categories: [{ ...category, catalogAccountId: account.id }],
-			tags: [{ ...tag, catalogAccountId: account.id }],
-			intent: { kind: 'archiveTag', id: tag.id, organizationId: 'org', action: 'delete' }
+			categories: [category],
+			accountCategories: [
+				{
+					id: 'category-link',
+					organizationId: 'org',
+					accountId: account.id,
+					categoryId: category.id
+				}
+			],
+			tags: [tag],
+			accountTags: [
+				{ id: 'tag-link', organizationId: 'org', accountId: account.id, tagId: tag.id }
+			],
+			intent: { kind: 'archiveTag', id: tag.id, organizationId: 'org', action: 'archive' }
 		}
 		expect(policy(observation)).toEqual({ kind: 'ready' })
 		expect(
@@ -103,20 +114,20 @@ describe('category/tag policy', () => {
 					tagKind: 'expense',
 					name: 'New',
 					categoryId: category.id,
-					catalogAccountId: account.id
+					accountId: account.id
 				}
 			})
 		).toEqual({ kind: 'ready' })
 		expect(
 			policy({
 				...observation,
-				categories: [category],
+				categories: [],
 				intent: {
 					kind: 'createTag',
 					tagKind: 'expense',
 					name: 'New',
 					categoryId: category.id,
-					catalogAccountId: account.id
+					accountId: account.id
 				}
 			})
 		).toEqual({ kind: 'blocked', reason: 'unavailableReference' })
@@ -158,7 +169,7 @@ describe('category/tag policy', () => {
 		const f = facts()
 		if (!f.membership) throw new Error('fixture')
 		f.membership = { ...f.membership, role }
-		expect(policy(f).kind).toBe(role === 'viewer' ? 'blocked' : 'ready')
+		expect(policy(f).kind).toBe(role === 'owner' || role === 'admin' ? 'ready' : 'blocked')
 	})
 	it('rejects mismatched membership identities and archived references', () => {
 		const f = facts()
@@ -384,14 +395,14 @@ describe('global tag management policy', () => {
 			kind: 'ready'
 		})
 	})
-	it('preserves administrator-only global deletion', () => {
+	it('requires writable availability for ordinary member management', () => {
 		const f = facts()
 		if (!f.membership) throw new Error('fixture')
 		const intent = {
 			kind: 'archiveTag',
 			id: tag.id,
 			organizationId: 'org',
-			action: 'delete'
+			action: 'archive'
 		} satisfies NonNullable<ManagementObservation['intent']>
 		expect(policy({ ...f, intent })).toEqual({ kind: 'ready' })
 		expect(policy({ ...f, intent, membership: { ...f.membership, role: 'member' } })).toEqual({

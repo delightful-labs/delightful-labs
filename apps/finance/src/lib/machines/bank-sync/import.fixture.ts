@@ -11,7 +11,7 @@ import { providerFetchMachine } from './provider-fetch.js'
 import { createBankOperationMachine } from './operation.js'
 import { createBankSyncMachine } from './index.js'
 import { bankObservation } from './availability.js'
-import { account, connection, dependencies, id, source } from './test-fixtures.js'
+import { account, categories, connection, dependencies, id, source } from './test-fixtures.js'
 import type {
 	BankCommand,
 	BankSource,
@@ -31,28 +31,7 @@ export const accounts: RowOf<typeof app.accounts>[] = [
 	account,
 	{ ...account, id: id(14), name: 'Savings' }
 ]
-export const categories: RowOf<typeof app.categories>[] = [
-	{
-		id: id(6),
-		organizationId: id(2),
-		name: 'Expense',
-		kind: 'expense',
-		isSystem: true,
-		catalogAccountId: null,
-		archivedAt: null,
-		deleted: false
-	},
-	{
-		id: id(7),
-		organizationId: id(2),
-		name: 'Income',
-		kind: 'income',
-		isSystem: true,
-		catalogAccountId: null,
-		archivedAt: null,
-		deleted: false
-	}
-]
+export { categories } from './test-fixtures.js'
 export const raw = (identity: string) => ({
 	id: identity,
 	amount: '-12.34',

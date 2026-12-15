@@ -46,7 +46,7 @@ export function createCategoryManagementFormOptions(
 				kind: 'createCategory',
 				name: request.values.name,
 				categoryKind: request.values.kind,
-				catalogAccountId: request.values.catalogAccountId ?? null
+				accountId: request.values.accountId ?? null
 			}
 		}),
 		write: async ({ request }) => {
@@ -104,7 +104,7 @@ export function createTagManagementFormOptions(
 				name: request.values.name,
 				tagKind: request.values.kind,
 				categoryId: request.values.categoryId,
-				catalogAccountId: request.values.catalogAccountId ?? null
+				accountId: request.values.accountId ?? null
 			}
 		}),
 		write: async ({ request }) => {

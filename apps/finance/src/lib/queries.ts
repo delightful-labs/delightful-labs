@@ -9,9 +9,14 @@ export type Organization = Omit<
 >
 export type OrganizationMember = RowOf<typeof app.organizationMembers>
 export type AccountMembership = RowOf<typeof app.accountMemberships>
-export type Account = RowOf<typeof app.accounts>
-export type Category = RowOf<typeof app.categories>
-export type Tag = RowOf<typeof app.tags>
+export type Account = Omit<RowOf<typeof app.accounts>, 'catalogScope'>
+export type Category = Omit<
+	RowOf<typeof app.categories>,
+	'initialAvailabilityId' | 'catalogAccountId'
+>
+export type AccountCategory = RowOf<typeof app.accountCategories>
+export type AccountTag = RowOf<typeof app.accountTags>
+export type Tag = Omit<RowOf<typeof app.tags>, 'initialAvailabilityId' | 'catalogAccountId'>
 export type TransactionRow = RowOf<typeof app.transactions>
 export type InternalTransfer = RowOf<typeof app.internalTransfers>
 export type Check = RowOf<typeof app.checks>

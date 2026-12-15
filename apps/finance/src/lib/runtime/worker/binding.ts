@@ -1,3 +1,4 @@
+import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
 import { requestFinanceSharing } from './sharing.js'
 import { requestSharingClipboard } from './sharing-clipboard.js'
 import { workerTransferRecord } from '../../contracts/worker-transfers.js'
@@ -277,7 +278,7 @@ export function createFinanceWorkerBinding({
 			db.subscribe(
 				app.accounts
 					.where({ organizationId: workspaceId })
-					.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt', 'catalogScope')
+					.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt')
 					.orderBy('name'),
 				{
 					onUpdate: (rows) => {
@@ -286,17 +287,14 @@ export function createFinanceWorkerBinding({
 							return
 						}
 						const decoded = persistedAccountSchema.array().safeParse(
-							rows.map(
-								({ id, organizationId, name, kind, currency, archivedAt, catalogScope }) => ({
-									id,
-									organizationId,
-									name,
-									kind,
-									currency,
-									archivedAt,
-									catalogScope
-								})
-							)
+							rows.map(({ id, organizationId, name, kind, currency, archivedAt }) => ({
+								id,
+								organizationId,
+								name,
+								kind,
+								currency,
+								archivedAt
+							}))
 						)
 						if (decoded.success) publish(decoded.data)
 						else failed()
@@ -366,30 +364,56 @@ export function createFinanceWorkerBinding({
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTransactionCategory.array().safeParse(
-							rows.map(
-								({
-									id,
-									organizationId,
-									name,
-									kind,
-									isSystem,
-									deleted,
-									archivedAt,
-									catalogAccountId
-								}) => ({
-									id,
-									organizationId,
-									name,
-									kind,
-									isSystem,
-									deleted,
-									archivedAt,
-									catalogAccountId
-								})
-							)
+							rows.map(({ id, organizationId, name, kind, isSystem, deleted, archivedAt }) => ({
+								id,
+								organizationId,
+								name,
+								kind,
+								isSystem,
+								deleted,
+								archivedAt
+							}))
 						)
 						if (isCurrent() && decoded.success) publish(decoded.data)
 						else failed()
+					},
+					onError: failed
+				},
+				{ tier: ReadTier.LocalFirst }
+			),
+		observeAccountCategories: (workspaceId, publish, failed) =>
+			db.subscribe(
+				app.accountCategories.where({ organizationId: workspaceId }),
+				{
+					onUpdate: (rows) => {
+						if (isCurrent())
+							publish(
+								rows.map(({ id, organizationId, accountId, categoryId }) => ({
+									id,
+									organizationId,
+									accountId,
+									categoryId
+								}))
+							)
+					},
+					onError: failed
+				},
+				{ tier: ReadTier.LocalFirst }
+			),
+		observeAccountTags: (workspaceId, publish, failed) =>
+			db.subscribe(
+				app.accountTags.where({ organizationId: workspaceId }),
+				{
+					onUpdate: (rows) => {
+						if (isCurrent())
+							publish(
+								rows.map(({ id, organizationId, accountId, tagId }) => ({
+									id,
+									organizationId,
+									accountId,
+									tagId
+								}))
+							)
 					},
 					onError: failed
 				},
@@ -401,17 +425,14 @@ export function createFinanceWorkerBinding({
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTagRecord.array().safeParse(
-							rows.map(
-								({ id, organizationId, name, kind, categoryId, archivedAt, catalogAccountId }) => ({
-									id,
-									organizationId,
-									name,
-									kind,
-									categoryId,
-									archivedAt,
-									catalogAccountId
-								})
-							)
+							rows.map(({ id, organizationId, name, kind, categoryId, archivedAt }) => ({
+								id,
+								organizationId,
+								name,
+								kind,
+								categoryId,
+								archivedAt
+							}))
 						)
 						if (isCurrent() && decoded.success) publish(decoded.data)
 						else failed()
@@ -625,7 +646,7 @@ export function createFinanceWorkerBinding({
 								organizationId,
 								values.name,
 								values.kind,
-								values.catalogAccountId ?? null
+								values.accountId ?? null
 							)
 							return workerTransactionCategory.parse({
 								id: row.id,
@@ -634,7 +655,6 @@ export function createFinanceWorkerBinding({
 								kind: row.kind,
 								isSystem: row.isSystem,
 								deleted: row.deleted,
-								catalogAccountId: row.catalogAccountId,
 								archivedAt: row.archivedAt ?? null
 							})
 						},
@@ -655,7 +675,7 @@ export function createFinanceWorkerBinding({
 								values.name,
 								values.kind,
 								values.categoryId,
-								values.catalogAccountId ?? null
+								values.accountId ?? null
 							)
 							return workerTagRecord.parse({
 								id: row.id,
@@ -663,7 +683,6 @@ export function createFinanceWorkerBinding({
 								name: row.name,
 								kind: row.kind,
 								categoryId: row.categoryId ?? null,
-								catalogAccountId: row.catalogAccountId,
 								archivedAt: row.archivedAt ?? null
 							})
 						}
@@ -682,7 +701,8 @@ export function createFinanceWorkerBinding({
 						workspaceId,
 						values.name,
 						values.kind,
-						values.currency
+						values.currency,
+						requiredAccountCategoryIds(observe().transaction.categories, workspaceId)
 					)
 					return persistedAccountSchema.parse({
 						id: row.id,

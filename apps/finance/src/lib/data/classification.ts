@@ -6,14 +6,26 @@ import type { z } from 'zod'
 import { appTagSchema } from '../validation/tags.js'
 
 export function createCategory(
-	db: Pick<Db, 'insert'>,
+	db: Pick<Db, 'transaction'>,
 	organizationId: string,
 	name: string,
 	kind: Category['kind'],
-	catalogAccountId: string | null = null
+	accountId: string | null = null
 ) {
-	const category = appCategorySchema.parse({ organizationId, catalogAccountId, name, kind })
-	return db.insert(app.categories, category).wait({ tier: 'local' })
+	const category = appCategorySchema.parse({ organizationId, name, kind })
+	const initialAvailabilityId = accountId === null ? null : crypto.randomUUID()
+	return db
+		.transaction((tx) => {
+			const row = tx.insert(app.categories, { ...category, initialAvailabilityId })
+			if (accountId !== null && initialAvailabilityId !== null)
+				tx.insert(
+					app.accountCategories,
+					{ organizationId, accountId, categoryId: row.id },
+					{ id: initialAvailabilityId }
+				)
+			return row
+		})
+		.then((write) => write.wait({ tier: 'local' }))
 }
 
 export function archiveCategory(db: Pick<Db, 'update'>, categoryId: Category['id']) {
@@ -22,7 +34,6 @@ export function archiveCategory(db: Pick<Db, 'update'>, categoryId: Category['id
 
 function categoryChanges(values: z.output<typeof categoryArchiveSchema>) {
 	if (values.action === 'rename') return { name: appCategorySchema.shape.name.parse(values.name) }
-	if (values.action === 'delete') return { deleted: true, archivedAt: new Date() }
 	if (values.action === 'restore') return { archivedAt: null }
 	return { archivedAt: new Date() }
 }
@@ -37,21 +48,32 @@ export function manageCategory(
 }
 
 export function createTag(
-	db: Pick<Db, 'insert'>,
+	db: Pick<Db, 'transaction'>,
 	organizationId: string,
 	name: string,
 	kind: Category['kind'],
 	categoryId: string | null,
-	catalogAccountId: string | null = null
+	accountId: string | null = null
 ) {
 	const created = newTag(name)
 	if (!created) throw new Error('Invalid tag name')
 	const tag = appTagSchema.parse({
 		organizationId,
-		catalogAccountId,
 		name: created.name,
 		kind,
 		categoryId
 	})
-	return db.insert(app.tags, tag, { id: created.id }).wait({ tier: 'local' })
+	const initialAvailabilityId = accountId === null ? null : crypto.randomUUID()
+	return db
+		.transaction((tx) => {
+			const row = tx.insert(app.tags, { ...tag, initialAvailabilityId }, { id: created.id })
+			if (accountId !== null && initialAvailabilityId !== null)
+				tx.insert(
+					app.accountTags,
+					{ organizationId, accountId, tagId: row.id },
+					{ id: initialAvailabilityId }
+				)
+			return row
+		})
+		.then((write) => write.wait({ tier: 'local' }))
 }

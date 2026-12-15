@@ -45,8 +45,7 @@ export function creationFacts(binding: object): TransactionEntryObservation {
 				name: 'Ledger',
 				kind: 'cash',
 				currency: 'USD',
-				archivedAt: null,
-				catalogScope: null
+				archivedAt: null
 			}
 		],
 		categories: [
@@ -57,10 +56,12 @@ export function creationFacts(binding: object): TransactionEntryObservation {
 				kind: 'expense',
 				isSystem: false,
 				archivedAt: null,
-				catalogAccountId: null,
+
 				deleted: false
 			}
 		],
+		accountCategories: [],
+		accountTags: [],
 		tags: []
 	}
 }
@@ -78,6 +79,9 @@ export function creationFixture() {
 	const rollback = vi.fn(async () => true)
 	const wait = vi.fn(async (_options: { tier: 'local' }) => {})
 	const commit = vi.fn().mockReturnValue({ wait })
+	const category = vi.fn(
+		async () => facts.categories.find((row) => row.kind === facts.kind) ?? null
+	)
 	const transactions: Transaction[] = []
 	const beginTransaction = vi.fn(() => {
 		const transaction = new Transaction('mergeable', () => {
@@ -87,9 +91,7 @@ export function creationFixture() {
 		vi.spyOn(transaction, 'update').mockImplementation(update)
 		vi.spyOn(transaction, 'delete').mockImplementation(remove)
 		vi.spyOn(transaction, 'all').mockImplementation(all)
-		vi.spyOn(transaction, 'one').mockImplementation(
-			async () => creationFacts({}).categories[0] ?? null
-		)
+		vi.spyOn(transaction, 'one').mockImplementation(category)
 		vi.spyOn(transaction, 'rollback').mockImplementation(rollback)
 		vi.spyOn(transaction, 'commit').mockImplementation(commit)
 		transactions.push(transaction)
@@ -123,6 +125,7 @@ export function creationFixture() {
 	return {
 		db,
 		transactions,
+		category,
 		all,
 		insert,
 		update,

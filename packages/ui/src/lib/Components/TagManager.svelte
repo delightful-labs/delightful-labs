@@ -14,6 +14,7 @@
 		archived: boolean
 		deletable?: boolean
 		readonly?: boolean
+		allowDelete?: boolean
 	}
 	let {
 		rows,
@@ -21,6 +22,7 @@
 		labels,
 		disabled = false,
 		readonly = false,
+		allowDelete = true,
 		onchange,
 		details,
 		headers
@@ -44,6 +46,7 @@
 		}
 		disabled?: boolean
 		readonly?: boolean
+		allowDelete?: boolean
 		onchange: (change: {
 			id: string
 			action: 'rename' | 'archive' | 'restore' | 'delete'
@@ -60,7 +63,13 @@
 	const deleting = $derived(rows.find((row) => row.id === deletingId))
 	let confirmationOpen = $state(false)
 	function canDelete(row: Row) {
-		return !disabled && !readonly && !row.readonly && row.deletable !== false
+		return (
+			allowDelete &&
+			!disabled &&
+			!readonly &&
+			!row.readonly &&
+			row.deletable !== false
+		)
 	}
 	const visible = $derived(
 		rows.filter(
@@ -166,14 +175,16 @@
 									? labels.restore(row.name)
 									: labels.archive(row.name)}
 							</Button>
-							<Button
-								type="button"
-								disabled={!canDelete(row)}
-								onclick={() => {
-									deletingId = row.id
-									confirmationOpen = true
-								}}>{labels.delete(row.name)}</Button
-							>
+							{#if allowDelete}
+								<Button
+									type="button"
+									disabled={!canDelete(row)}
+									onclick={() => {
+										deletingId = row.id
+										confirmationOpen = true
+									}}>{labels.delete(row.name)}</Button
+								>
+							{/if}
 						{/if}
 					</td>
 				</tr>

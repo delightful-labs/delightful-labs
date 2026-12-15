@@ -54,6 +54,7 @@ export async function createFinancePolicyFixture(subject: string) {
 				},
 				{ id: categoryId }
 			)
+			tx.insert(app.accountCategories, { organizationId, accountId, categoryId })
 			return tx.commit()
 		})
 		return { authority, db: authority.as(session), userId, organizationId, accountId, categoryId }

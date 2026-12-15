@@ -2,7 +2,7 @@ import { financeTagWriter } from '../../data/tag-writes.js'
 import { tagChangeRefusal, stageTagChange, type TagChange } from 'delightful-tags'
 import { app } from '../../queries.js'
 import { sameManagementScope, managementScope } from './management.js'
-import { canEditCatalog } from '../../domain/organization-permissions.js'
+import { canManageTag } from '../../domain/account-availability.js'
 import { tagArchiveSchema } from '../../validation/tags.js'
 import type { z } from 'zod'
 import type {
@@ -26,12 +26,7 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 		isCurrentObservation: (input, { facts }: FormObservation<ManagementObservation>) =>
 			sameManagementScope(input.request.scope, managementScope(facts)) &&
 			!!facts.organizationId &&
-			canEditCatalog(
-				facts.membership,
-				facts.organizationId,
-				facts.tags.find((tag) => tag.id === input.request.values.tagId)?.catalogAccountId ?? null,
-				facts.grants
-			),
+			canManageTag(facts, input.request.values.tagId),
 		parse: (input: Input) => ({
 			...input,
 			request: { ...input.request, values: tagArchiveSchema.parse(input.request.values) }
@@ -54,9 +49,7 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 					!isCurrent() || !row
 						? 'unavailableReference'
 						: tagChangeRefusal(
-								tags.filter(
-									(tag) => tag.kind === row.kind && tag.catalogAccountId === row.catalogAccountId
-								),
+								tags.filter((tag) => tag.kind === row.kind),
 								change(values)
 							)
 				return reason ? { outcome: 'blocked', reason } : { outcome: 'eligible' }

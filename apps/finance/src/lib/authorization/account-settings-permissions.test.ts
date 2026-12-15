@@ -53,6 +53,9 @@ beforeEach(async () => {
 		)
 	)
 	await fixture.seed((seed) =>
+		seed.insert(app.accountCategories, { organizationId, accountId, categoryId })
+	)
+	await fixture.seed((seed) =>
 		seed.insert(
 			app.organizationMembers,
 			{ organizationId, userId, role: 'member', accountAccessMode: 'selected' },

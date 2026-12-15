@@ -5,10 +5,10 @@ import type { InsertOf, RowOf } from 'jazz-tools'
 import type { WorkspaceAdministrationAssessment } from 'delightful-local-first/workspace/invitations/authority-contracts'
 import type { app, OrganizationMember } from '../../queries.js'
 import {
-	assessAccountCatalog,
-	type AccountCatalogFacts,
-	type AccountCatalogCopy
-} from './account-catalog-policy.js'
+	assessAccountAvailability,
+	type AccountAvailabilityFacts,
+	type AccountAvailabilityPlan
+} from './account-availability-policy.js'
 import type {
 	FinanceSharingAdministrationReceipt,
 	FinanceSharingAdministrationRequest
@@ -26,12 +26,12 @@ export type FinanceAdministrationFacts = {
 	pendingOffers: Pick<RowOf<typeof app.accountShareOffers>, 'id' | 'inviterMembershipId'>[]
 	accountMatches: boolean
 	accountActive: boolean
-	catalog: AccountCatalogFacts | null
+	availability: AccountAvailabilityFacts | null
 	offerMatches: boolean
 	proofs: Proof[]
 }
 export type FinanceAdministrationPlan = Readonly<{
-	catalogs: readonly AccountCatalogCopy[]
+	availabilityPlans: readonly AccountAvailabilityPlan[]
 	offers: readonly { id: string; values: InsertOf<typeof app.accountShareOffers> }[]
 	grantIds: readonly string[]
 	membershipIds: readonly string[]
@@ -62,7 +62,7 @@ type Context = Input & {
 
 function emptyPlan(outcome: 'applied' | 'unresolved'): FinanceAdministrationPlan {
 	return {
-		catalogs: [],
+		availabilityPlans: [],
 		offers: [],
 		grantIds: [],
 		membershipIds: [],
@@ -189,7 +189,7 @@ export const financeSharingAdministrationPolicy = setup({
 			choice: ({ context }) =>
 				context.facts.accountMatches &&
 				context.facts.accountActive &&
-				context.facts.catalog !== null &&
+				context.facts.availability !== null &&
 				context.preparation !== undefined
 					? { target: 'planningIssuance' }
 					: { target: 'denied' }
@@ -198,8 +198,10 @@ export const financeSharingAdministrationPolicy = setup({
 			always: ({ context }) => {
 				const request = context.request
 				if (request.kind !== 'issueOffer') throw new Error('Expected offer issuance')
-				const catalog = assessAccountCatalog(required(context.facts.catalog ?? undefined))
-				if (catalog.outcome !== 'ready') return { target: 'denied' }
+				const availability = assessAccountAvailability(
+					required(context.facts.availability ?? undefined)
+				)
+				if (availability.outcome !== 'ready') return { target: 'denied' }
 				const preparation = required(context.preparation)
 				const inviter = required(member(context, context.userId))
 				return {
@@ -209,7 +211,7 @@ export const financeSharingAdministrationPolicy = setup({
 							outcome: 'eligible',
 							plan: {
 								...emptyPlan('applied'),
-								catalogs: catalog.copies,
+								availabilityPlans: availability.additions,
 								offers: [
 									{
 										id: preparation.invitationId,

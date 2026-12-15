@@ -8,6 +8,7 @@ import {
 	createRestoreJournalRecord,
 	type RestoreJournalIntent
 } from 'delightful-local-first/backup/restore/journal'
+import { prepareLegacyAccountAvailability } from '../../domain/account-availability-migration.js'
 import { decodeFinanceBackup } from '../../backup/workspace.js'
 import {
 	app,
@@ -26,6 +27,8 @@ import type { EventPayload } from '../../contracts/event-payload.js'
 export type FinanceRestoreGraph = {
 	workspace: Organization
 	accounts: (Omit<Account, 'archivedAt'> & { archivedAt: string | null })[]
+	accountCategories: RowOf<typeof app.accountCategories>[]
+	accountTags: RowOf<typeof app.accountTags>[]
 	categories: (Omit<Category, 'archivedAt'> & { archivedAt: string | null })[]
 	tags: (Omit<Tag, 'archivedAt'> & { archivedAt: string | null })[]
 	transactions: TransactionRow[]
@@ -71,20 +74,28 @@ export const digestRecovery = (value: unknown) =>
 		.then((digest) =>
 			[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 		)
-export const financeGraphRows = (graph: FinanceRestoreGraph) => [
-	graph.accounts,
-	graph.categories,
-	graph.tags,
-	graph.checks,
-	graph.batches,
-	graph.templates,
-	graph.transactions,
-	graph.transactionTags,
-	graph.transfers,
-	graph.files,
-	graph.links
+type FinancialTable = Exclude<keyof FinanceRestoreGraph, 'workspace' | 'source' | 'member'>
+const financialTables: readonly FinancialTable[] = [
+	'accounts',
+	'categories',
+	'tags',
+	'accountCategories',
+	'accountTags',
+	'checks',
+	'batches',
+	'templates',
+	'transactions',
+	'transactionTags',
+	'transfers',
+	'files',
+	'links'
 ]
+export function financeGraphRows(graph: Record<FinancialTable, readonly unknown[]>) {
+	return financialTables.map((table) => graph[table])
+}
+
 type Decoded = ReturnType<typeof decodeFinanceBackup>
+
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
 type PrivateValue<Value> = { read(): Value; toJSON(): { kind: string }; release(): void }
 type PlanRequestData = {
@@ -172,6 +183,17 @@ function savedIntentMatches(
 			canonicalRecovery(previous.archive.source) === canonicalRecovery(payload.source))
 	)
 }
+function availabilityIdentitySources(payload: ArchivePayload, decoded: Decoded): IdentitySource[] {
+	const rows = [
+		...decoded.accountCategories.map((row) => ({ type: 'accountCategories', id: row.id })),
+		...decoded.accountTags.map((row) => ({ type: 'accountTags', id: row.id }))
+	]
+	return rows
+		.filter(
+			(row) => !payload.records.some((record) => record.type === row.type && record.id === row.id)
+		)
+		.map((row) => ({ kind: 'record', type: row.type, sourceId: row.id }))
+}
 function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 	const attachments = financialAttachments(payload, decoded)
 	return {
@@ -181,6 +203,7 @@ function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 				type: row.type,
 				sourceId: row.id
 			})),
+			...availabilityIdentitySources(payload, decoded),
 			...attachments.map((file): IdentitySource => ({
 				kind: 'attachment',
 				type: '',
@@ -190,6 +213,7 @@ function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
 		physicalNames: ['owner-membership', 'source-payload']
 	}
 }
+
 function savedMappingsMatch(
 	previous: RestoreJournalIntent | undefined,
 	{ sources }: IdentityIndex
@@ -234,8 +258,12 @@ type SourceAudit = Pick<
 	| 'sourceUpdatedIssuer'
 	| 'sourceUpdatedSubject'
 >
-function business<Row extends SourceAudit>(row: Row) {
+function business<Row extends SourceAudit & { catalogScope?: unknown; catalogAccountId?: unknown }>(
+	row: Row
+) {
 	const {
+		catalogScope: _scope,
+		catalogAccountId: _catalog,
 		sourceCreatedAt: _ca,
 		sourceUpdatedAt: _ua,
 		sourceCreatedBy: _cb,
@@ -247,6 +275,20 @@ function business<Row extends SourceAudit>(row: Row) {
 		...domain
 	} = row
 	return domain
+}
+async function decodeRestoreSource(payload: ArchivePayload): Promise<Decoded> {
+	const decoded = decodeFinanceBackup(payload)
+	if (payload.profile.version >= 3) return decoded
+	const prepared = await prepareLegacyAccountAvailability(decoded)
+	const accountCategories = prepared.accountCategories.map((link) => ({
+		...required(decoded.accounts.find((account) => account.id === link.accountId)),
+		...link
+	}))
+	const accountTags = prepared.accountTags.map((link) => ({
+		...required(decoded.accounts.find((account) => account.id === link.accountId)),
+		...link
+	}))
+	return { ...decoded, accountCategories, accountTags }
 }
 const ordered = <Row extends { id: string }>(rows: Row[]) =>
 	rows.sort((a, b) => compare(a.id, b.id))
@@ -291,7 +333,6 @@ function project(
 			rows.accounts.map((row) => ({
 				...business(row),
 				id: mapped('accounts', row.id),
-				catalogScope: row.catalogScope ?? null,
 				organizationId: workspaceId,
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
@@ -301,7 +342,6 @@ function project(
 				...business(row),
 				id: mapped('categories', row.id),
 				organizationId: workspaceId,
-				catalogAccountId: optional('accounts', row.catalogAccountId ?? null),
 				deleted: row.deleted ?? false,
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
@@ -311,9 +351,24 @@ function project(
 				...business(row),
 				id: mapped('tags', row.id),
 				organizationId: workspaceId,
-				catalogAccountId: optional('accounts', row.catalogAccountId ?? null),
 				categoryId: optional('categories', row.categoryId),
 				archivedAt: row.archivedAt?.toISOString() ?? null
+			}))
+		),
+		accountCategories: ordered(
+			rows.accountCategories.map((row) => ({
+				id: mapped('accountCategories', row.id),
+				organizationId: workspaceId,
+				accountId: mapped('accounts', row.accountId),
+				categoryId: mapped('categories', row.categoryId)
+			}))
+		),
+		accountTags: ordered(
+			rows.accountTags.map((row) => ({
+				id: mapped('accountTags', row.id),
+				organizationId: workspaceId,
+				accountId: mapped('accounts', row.accountId),
+				tagId: mapped('tags', row.tagId)
 			}))
 		),
 		checks: ordered(
@@ -354,7 +409,11 @@ function project(
 			rows.transactionTags.map((row) => ({
 				...business(row),
 				id: mapped('transactionTags', row.id),
-				accountId: optional('accounts', row.accountId ?? null),
+				accountId: mapped(
+					'accounts',
+					required(rows.transactions.find((transaction) => transaction.id === row.transactionId))
+						.accountId
+				),
 				organizationId: workspaceId,
 				transactionId: mapped('transactions', row.transactionId),
 				tagId: mapped('tags', row.tagId),
@@ -545,13 +604,11 @@ const actors = {
 	}),
 	decode: createAsyncLogic<PrivateValue<Decoded>, PlanningInput & { source: PrivateValue<Source> }>(
 		{
-			run: ({ input }) =>
-				Promise.resolve().then(() =>
-					privateValue(
-						input.request,
-						'financeRestoreRows',
-						decodeFinanceBackup(input.source.read().payload)
-					)
+			run: async ({ input }) =>
+				privateValue(
+					input.request,
+					'financeRestoreRows',
+					await decodeRestoreSource(input.source.read().payload)
 				)
 		}
 	),

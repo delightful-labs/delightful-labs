@@ -10,8 +10,7 @@ const account = {
 	name: 'Cash',
 	kind: 'cash',
 	currency: 'USD',
-	archivedAt: null,
-	catalogScope: null
+	archivedAt: null
 } satisfies NonNullable<ComponentProps<typeof AccountActionsDialog>['account']>
 const props = {
 	account,
