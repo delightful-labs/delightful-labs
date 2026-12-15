@@ -38,17 +38,27 @@ The additive schema retains immutable legacy scope metadata for the explicit
 backfill. No user store has been opened or migrated. Production backfill is not
 an app startup effect and remains separately authorized.
 
-Current local qualification is being rerun after integrating main's Toshl import
-and PDF receipt support. Nine native cases pass against the regenerated actual
-schema and policies, including prior-schema redeploy, unused scoped definitions,
-separate same-name identities, financial identity/money preservation, private
-account isolation, collaborator edits and idempotent backfill replay. Compilation
-and final browser/consumer results are recorded below when completed.
+After integrating main's Toshl import and PDF receipt support, local verification
+passes 2,000 Finance unit/native cases, source/service-worker and browser-test
+types, and native generation checks. Nine of those native cases exercise the
+actual schema and policies, including prior-schema redeploy, unused scoped
+entries, distinct same-name IDs, unchanged financial identities/money, private
+account isolation, collaborator editing, replay and stale-source refusal.
 
-The previous full browser run exposed outdated fixture assumptions and restore
-expectations; those failures must pass before publication. A previous unit run
-also caught stale generated bindings, now regenerated from the published schema
-lineage. Do not use an intermediate green run as final release qualification.
+All 18 targeted browser regressions pass, including offline inline creation,
+permission checks, account creation, actual alpha.59 v1/v2 restore, 521-transaction
+backups and Toshl import. Local First passes 1,506 unit/model cases, its full check
+and public/packed consumers including native workers. DUI passes 134 unit/model
+cases, its source check and 29 affected tag/media browser cases. Shared builds,
+links and six-context guidance checks pass.
+
+Full Finance browser replay and hosted qualification are tracked on
+[PR #65](https://github.com/delightful-labs/delightful-labs/pull/65). The regression
+run followed an earlier full run's 11 failures; its obsolete fixture assumptions
+and restore expectations have been corrected. Native upgrade coverage also
+caught stale generated bindings, now regenerated from the published schema
+lineage. Check the current PR head's results before merge; historical green runs
+below do not qualify a later revision.
 
 ### Historical qualification of the earlier copy model
 
