@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 import base from './base.js'
 
 // Run in an isolated checkout: this suite generates a production build.
@@ -8,7 +9,12 @@ export default defineConfig({
 	quiet: true,
 	reporter: [
 		...(Array.isArray(base.reporter) ? base.reporter : []),
-		['blob', { outputFile: 'test-results/startup-native.zip' }]
+		[
+			'blob',
+			{
+				outputFile: fileURLToPath(new URL('../../test-results/startup-native.zip', import.meta.url))
+			}
+		]
 	],
 	fullyParallel: false,
 	testIgnore: [],

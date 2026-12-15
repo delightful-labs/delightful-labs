@@ -27,7 +27,13 @@ export default defineConfig({
 	workers: process.env.CI ? 2 : 1,
 	timeout: 120_000,
 	expect: { timeout: 15_000 },
-	reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],
+	reporter: [
+		['list'],
+		[
+			'json',
+			{ outputFile: fileURLToPath(new URL('../../test-results/results.json', import.meta.url)) }
+		]
+	],
 	use: {
 		baseURL,
 		trace: process.env.CI ? 'retain-on-failure' : 'off',
