@@ -19,7 +19,6 @@ import {
 	type InternalTransfer
 } from '../../queries.js'
 import { stableUuid } from '../../domain/stable-uuid.js'
-import { attachmentPositionFields } from '../../domain/transaction-attachments.js'
 import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
@@ -36,7 +35,7 @@ export type FinanceRestoreGraph = {
 	batches: RowOf<typeof app.transactionBatches>[]
 	templates: RowOf<typeof app.batchTemplates>[]
 	files: (Omit<RowOf<typeof app.files>, 'data'> & { data: number[] })[]
-	links: (Omit<RowOf<typeof app.transactionAttachments>, 'position'> & { position?: number })[]
+	links: RowOf<typeof app.transactionAttachments>[]
 	member: RowOf<typeof app.organizationMembers>
 	source: {
 		file: Omit<RowOf<typeof app.files>, 'data'>
@@ -57,11 +56,8 @@ export function canonicalRecovery(value: unknown): string {
 		return (
 			'{' +
 			Object.entries(value)
-				.sort(([leftField], [rightField]) => compare(leftField, rightField))
-				.map(
-					([fieldName, fieldValue]) =>
-						JSON.stringify(fieldName) + ':' + canonicalRecovery(fieldValue)
-				)
+				.sort(([a], [b]) => compare(a, b))
+				.map(([key, item]) => JSON.stringify(key) + ':' + canonicalRecovery(item))
 				.join(',') +
 			'}'
 		)
@@ -88,13 +84,8 @@ export const financeGraphRows = (graph: FinanceRestoreGraph) => [
 	graph.files,
 	graph.links
 ]
-type DecodedFinanceBackup = ReturnType<typeof decodeFinanceBackup>
+type Decoded = ReturnType<typeof decodeFinanceBackup>
 type PlanDraft = Omit<RestoreJournalIntent['plan'], 'sha256'>
-type RestoreWriteDigests = {
-	preparationSha256: string
-	financialGraphSha256: string
-	activationSha256: string
-}
 type PrivateValue<Value> = { read(): Value; toJSON(): { kind: string }; release(): void }
 type PlanRequestData = {
 	archive: IntegrityCheckedArchive
@@ -152,8 +143,7 @@ export function prepareFinanceRestorePlan(
 	plans.set(request, { archive, binding: { ...binding }, previous, artifacts: new Set() })
 	return request
 }
-const restoreIdentityKey = (kind: string, type: string, id: string) =>
-	JSON.stringify([kind, type, id])
+const key = (kind: string, type: string, id: string) => JSON.stringify([kind, type, id])
 type Source = { payload: ArchivePayload; sourceSize: number; payloadSha256: string }
 type IdentitySource = { kind: 'record' | 'attachment'; type: string; sourceId: string }
 type IdentityIndex = { sources: IdentitySource[]; physicalNames: string[] }
@@ -182,9 +172,8 @@ function savedIntentMatches(
 			canonicalRecovery(previous.archive.source) === canonicalRecovery(payload.source))
 	)
 }
-function indexIdentities(source: Source, decoded: DecodedFinanceBackup): IdentityIndex {
-	const payload = source.payload
-	const attachments = restoredAttachments(payload, decoded)
+function indexIdentities({ payload }: Source, decoded: Decoded): IdentityIndex {
+	const attachments = financialAttachments(payload, decoded)
 	return {
 		sources: [
 			...payload.records.map((row): IdentitySource => ({
@@ -197,20 +186,14 @@ function indexIdentities(source: Source, decoded: DecodedFinanceBackup): Identit
 				type: '',
 				sourceId: file.id
 			}))
-		].sort((a, b) =>
-			compare(
-				restoreIdentityKey(a.kind, a.type, a.sourceId),
-				restoreIdentityKey(b.kind, b.type, b.sourceId)
-			)
-		),
+		].sort((a, b) => compare(key(a.kind, a.type, a.sourceId), key(b.kind, b.type, b.sourceId))),
 		physicalNames: ['owner-membership', 'source-payload']
 	}
 }
 function savedMappingsMatch(
 	previous: RestoreJournalIntent | undefined,
-	identityIndex: IdentityIndex
+	{ sources }: IdentityIndex
 ) {
-	const sources = identityIndex.sources
 	const saved = previous?.plan.mappings
 	return (
 		saved === undefined ||
@@ -228,57 +211,69 @@ function savedMappingsMatch(
 	)
 }
 const mappingKey = (mapping: RestoreJournalIntent['plan']['mappings'][number]) =>
-	restoreIdentityKey(
-		mapping.kind,
-		mapping.kind === 'attachment' ? '' : mapping.type,
-		mapping.sourceId
-	)
+	key(mapping.kind, mapping.kind === 'attachment' ? '' : mapping.type, mapping.sourceId)
 function newMappings(
 	index: IdentityIndex,
 	ids: Map<string, string>
 ): RestoreJournalIntent['plan']['mappings'] {
 	return index.sources.map((source) => {
-		const destinationId = required(
-			ids.get(restoreIdentityKey(source.kind, source.type, source.sourceId))
-		)
+		const destinationId = required(ids.get(key(source.kind, source.type, source.sourceId)))
 		return source.kind === 'attachment'
 			? { kind: 'attachment', sourceId: source.sourceId, destinationId }
 			: { kind: 'record', type: source.type, sourceId: source.sourceId, destinationId }
 	})
 }
-const sortById = <Row extends { id: string }>(rows: Row[]) =>
-	rows.sort((leftRow, rightRow) => compare(leftRow.id, rightRow.id))
-function restoredAttachments(payload: ArchivePayload, decoded: DecodedFinanceBackup) {
+type SourceAudit = Pick<
+	Decoded['organizations'][number],
+	| 'sourceCreatedAt'
+	| 'sourceUpdatedAt'
+	| 'sourceCreatedBy'
+	| 'sourceUpdatedBy'
+	| 'sourceCreatedIssuer'
+	| 'sourceCreatedSubject'
+	| 'sourceUpdatedIssuer'
+	| 'sourceUpdatedSubject'
+>
+function business<Row extends SourceAudit>(row: Row) {
+	const {
+		sourceCreatedAt: _ca,
+		sourceUpdatedAt: _ua,
+		sourceCreatedBy: _cb,
+		sourceUpdatedBy: _ub,
+		sourceCreatedIssuer: _ci,
+		sourceCreatedSubject: _cs,
+		sourceUpdatedIssuer: _ui,
+		sourceUpdatedSubject: _us,
+		...domain
+	} = row
+	return domain
+}
+const ordered = <Row extends { id: string }>(rows: Row[]) =>
+	rows.sort((a, b) => compare(a.id, b.id))
+function financialAttachments(payload: ArchivePayload, decoded: Decoded) {
 	const ids = new Set(decoded.files.map((file) => file.id))
 	return payload.attachments.filter((file) => ids.has(file.id))
 }
-function projectRestoreGraph(
-	source: Source,
-	sourceRows: DecodedFinanceBackup,
-	destinationIds: Map<string, string>,
+function project(
+	{ payload, sourceSize }: Source,
+	rows: Decoded,
+	ids: Map<string, string>,
 	binding: BackupBinding
 ): FinanceRestoreGraph {
-	const destinationRecordId = (type: string, id: string) => {
-		const result = destinationIds.get(restoreIdentityKey('record', type, id))
+	const mapped = (type: string, id: string) => {
+		const result = ids.get(key('record', type, id))
 		if (!result) throw new Error('Unmapped restore reference')
 		return result
 	}
-	const optionalDestinationRecordId = (type: string, id: string | null) =>
-		id === null ? null : destinationRecordId(type, id)
-	const destinationArtifactId = (name: string) => {
-		const id = destinationIds.get(name)
+	const optional = (type: string, id: string | null) => (id === null ? null : mapped(type, id))
+	const physical = (name: string) => {
+		const id = ids.get(name)
 		if (!id) throw new Error('Missing physical restore ID')
 		return id
 	}
-	const sourceAttachmentBytes = (fileId: string) => {
-		const attachment = required(source.payload.attachments.find((file) => file.id === fileId))
-		return Array.from(atob(attachment.data), (character) => character.charCodeAt(0))
-	}
-	const sourceWorkspace = required(sourceRows.organizations[0])
-	const workspaceId = destinationRecordId('organizations', sourceWorkspace.id)
-	const sourceFileId = destinationArtifactId('source-payload')
-	// Restore only the fields listed here. Original audit fields stay in the retained archive;
-	// Jazz assigns destination audit metadata when these records are inserted.
+	const root = required(rows.organizations[0])
+	const workspaceId = mapped('organizations', root.id)
+	const sourceFileId = physical('source-payload')
 	const graph: FinanceRestoreGraph = {
 		source: {
 			file: {
@@ -286,145 +281,115 @@ function projectRestoreGraph(
 				transactionId: null,
 				accountId: null,
 				organizationId: workspaceId,
-				fileName: 'source-' + source.payload.archiveId + '.json',
+				fileName: 'source-' + payload.archiveId + '.json',
 				mimeType: 'application/json',
-				sizeBytes: source.sourceSize
+				sizeBytes: sourceSize
 			}
 		},
-		workspace: {
-			id: workspaceId,
-			name: sourceWorkspace.name,
-			kind: sourceWorkspace.kind,
-			defaultCurrency: sourceWorkspace.defaultCurrency,
-			ownerId: binding.identityId
-		},
-		accounts: sortById(
-			sourceRows.accounts.map((account) => ({
-				id: destinationRecordId('accounts', account.id),
+		workspace: { ...business(root), id: workspaceId, ownerId: binding.identityId },
+		accounts: ordered(
+			rows.accounts.map((row) => ({
+				...business(row),
+				id: mapped('accounts', row.id),
 				organizationId: workspaceId,
-				name: account.name,
-				kind: account.kind,
-				currency: account.currency,
-				archivedAt: account.archivedAt?.toISOString() ?? null
+				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
 		),
-		categories: sortById(
-			sourceRows.categories.map((category) => ({
-				id: destinationRecordId('categories', category.id),
+		categories: ordered(
+			rows.categories.map((row) => ({
+				...business(row),
+				id: mapped('categories', row.id),
 				organizationId: workspaceId,
-				name: category.name,
-				kind: category.kind,
-				isSystem: category.isSystem,
-				archivedAt: category.archivedAt?.toISOString() ?? null
+				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
 		),
-		tags: sortById(
-			sourceRows.tags.map((tag) => ({
-				id: destinationRecordId('tags', tag.id),
+		tags: ordered(
+			rows.tags.map((row) => ({
+				...business(row),
+				id: mapped('tags', row.id),
 				organizationId: workspaceId,
-				name: tag.name,
-				kind: tag.kind,
-				categoryId: optionalDestinationRecordId('categories', tag.categoryId),
-				archivedAt: tag.archivedAt?.toISOString() ?? null
+				categoryId: optional('categories', row.categoryId),
+				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
 		),
-		checks: sortById(
-			sourceRows.checks.map((check) => ({
-				id: destinationRecordId('checks', check.id),
+		checks: ordered(
+			rows.checks.map((row) => ({
+				...business(row),
+				id: mapped('checks', row.id),
 				organizationId: workspaceId,
-				accountId: destinationRecordId('accounts', check.accountId),
-				checkNumber: check.checkNumber,
-				checkDate: check.checkDate,
-				payerName: check.payerName,
-				bankName: check.bankName,
-				memoOnCheck: check.memoOnCheck
+				accountId: mapped('accounts', row.accountId)
 			}))
 		),
-		batches: sortById(
-			sourceRows.transactionBatches.map((batch) => ({
-				id: destinationRecordId('transactionBatches', batch.id),
+		batches: ordered(
+			rows.transactionBatches.map((row) => ({
+				...business(row),
+				id: mapped('transactionBatches', row.id),
+				organizationId: workspaceId
+			}))
+		),
+		templates: ordered(
+			rows.batchTemplates.map((row) => ({
+				...business(row),
+				id: mapped('batchTemplates', row.id),
+				organizationId: workspaceId
+			}))
+		),
+		transactions: ordered(
+			rows.transactions.map((row) => ({
+				...business(row),
+				id: mapped('transactions', row.id),
 				organizationId: workspaceId,
-				name: batch.name
+				accountId: mapped('accounts', row.accountId),
+				categoryId: mapped('categories', row.categoryId),
+				checkId: optional('checks', row.checkId),
+				batchId: optional('transactionBatches', row.batchId),
+				internalTransferId: optional('internalTransfers', row.internalTransferId)
 			}))
 		),
-		templates: sortById(
-			sourceRows.batchTemplates.map((template) => ({
-				id: destinationRecordId('batchTemplates', template.id),
+		transactionTags: ordered(
+			rows.transactionTags.map((row) => ({
+				...business(row),
+				id: mapped('transactionTags', row.id),
 				organizationId: workspaceId,
-				name: template.name
+				transactionId: mapped('transactions', row.transactionId),
+				tagId: mapped('tags', row.tagId),
+				assigned: row.assigned
 			}))
 		),
-		transactions: sortById(
-			sourceRows.transactions.map((transaction) => ({
-				id: destinationRecordId('transactions', transaction.id),
+		transfers: ordered(
+			rows.internalTransfers.map((row) => ({
+				...business(row),
+				id: mapped('internalTransfers', row.id),
 				organizationId: workspaceId,
-				accountId: destinationRecordId('accounts', transaction.accountId),
-				categoryId: destinationRecordId('categories', transaction.categoryId),
-				amountMinor: transaction.amountMinor,
-				kind: transaction.kind,
-				currency: transaction.currency,
-				bookedOn: transaction.bookedOn,
-				description: transaction.description,
-				memo: transaction.memo,
-				paymentMethod: transaction.paymentMethod,
-				checkId: optionalDestinationRecordId('checks', transaction.checkId),
-				checkDetailsId: transaction.checkDetailsId,
-				batchId: optionalDestinationRecordId('transactionBatches', transaction.batchId),
-				internalTransferId: optionalDestinationRecordId(
-					'internalTransfers',
-					transaction.internalTransferId
-				),
-				source: transaction.source,
-				externalId: transaction.externalId
+				expenseTransactionId: mapped('transactions', row.expenseTransactionId),
+				incomeTransactionId: mapped('transactions', row.incomeTransactionId),
+				expenseAccountId: optional('accounts', row.expenseAccountId),
+				incomeAccountId: optional('accounts', row.incomeAccountId)
 			}))
 		),
-		transactionTags: sortById(
-			sourceRows.transactionTags.map((assignment) => ({
-				id: destinationRecordId('transactionTags', assignment.id),
-				organizationId: workspaceId,
-				transactionId: destinationRecordId('transactions', assignment.transactionId),
-				tagId: destinationRecordId('tags', assignment.tagId),
-				assigned: assignment.assigned
+		files: ordered(
+			rows.files.map((row) => ({
+				...business(row),
+				id: mapped('files', row.id),
+				transactionId: mapped('transactions', row.transactionId),
+				organizationId: optional('organizations', row.organizationId),
+				accountId: optional('accounts', row.accountId),
+				data: Array.from(
+					atob(required(payload.attachments.find((file) => file.id === row.id)).data),
+					(char) => char.charCodeAt(0)
+				)
 			}))
 		),
-		transfers: sortById(
-			sourceRows.internalTransfers.map((transfer) => ({
-				id: destinationRecordId('internalTransfers', transfer.id),
-				organizationId: workspaceId,
-				expenseTransactionId: destinationRecordId('transactions', transfer.expenseTransactionId),
-				incomeTransactionId: destinationRecordId('transactions', transfer.incomeTransactionId),
-				expenseAccountId: optionalDestinationRecordId('accounts', transfer.expenseAccountId),
-				incomeAccountId: optionalDestinationRecordId('accounts', transfer.incomeAccountId),
-				expenseAmountMinor: transfer.expenseAmountMinor,
-				incomeAmountMinor: transfer.incomeAmountMinor,
-				expenseCurrency: transfer.expenseCurrency,
-				incomeCurrency: transfer.incomeCurrency,
-				amountMinor: transfer.amountMinor,
-				currency: transfer.currency
-			}))
-		),
-		files: sortById(
-			sourceRows.files.map((file) => ({
-				id: destinationRecordId('files', file.id),
-				transactionId: destinationRecordId('transactions', file.transactionId),
-				organizationId: optionalDestinationRecordId('organizations', file.organizationId),
-				accountId: optionalDestinationRecordId('accounts', file.accountId),
-				fileName: file.fileName,
-				mimeType: file.mimeType,
-				sizeBytes: file.sizeBytes,
-				data: sourceAttachmentBytes(file.id)
-			}))
-		),
-		links: sortById(
-			sourceRows.transactionAttachments.map((attachment) => ({
-				id: destinationRecordId('transactionAttachments', attachment.id),
-				transactionId: destinationRecordId('transactions', attachment.transactionId),
-				fileId: destinationRecordId('files', attachment.fileId),
-				...attachmentPositionFields({ position: attachment.position })
+		links: ordered(
+			rows.transactionAttachments.map((row) => ({
+				...business(row),
+				id: mapped('transactionAttachments', row.id),
+				transactionId: mapped('transactions', row.transactionId),
+				fileId: mapped('files', row.fileId)
 			}))
 		),
 		member: {
-			id: destinationArtifactId('owner-membership'),
+			id: physical('owner-membership'),
 			organizationId: workspaceId,
 			userId: binding.identityId,
 			profileId: null,
@@ -432,9 +397,6 @@ function projectRestoreGraph(
 			accountAccessMode: 'all'
 		}
 	}
-	if (new Set(destinationIds.values()).size !== destinationIds.size)
-		throw new Error('Derived restore identity collision')
-
 	return graph
 }
 function identitiesAreUnique(
@@ -455,16 +417,16 @@ function identitiesAreUnique(
 		!destinations.some((id) => sources.has(id))
 	)
 }
-function buildPlanDraft(
+function draft(
 	binding: BackupBinding,
 	mappings: RestoreJournalIntent['plan']['mappings'],
 	graphHash: string,
-	writeDigests: RestoreWriteDigests
+	[preparation, financial, activation]: [string, string, string]
 ): PlanDraft {
-	const indexedMappings = mappings.map((mapping, index) => ({ mapping, index }))
-	const financialIndexes = indexedMappings
-		.filter((entry) => !(entry.mapping.kind === 'record' && entry.mapping.type === 'organizations'))
-		.map((entry) => entry.index)
+	const indexes = mappings.map((row, index) => ({ row, index }))
+	const financialIndexes = indexes
+		.filter(({ row }) => !(row.kind === 'record' && row.type === 'organizations'))
+		.map(({ index }) => index)
 	return {
 		id: binding.operationId,
 		version: 1,
@@ -472,23 +434,21 @@ function buildPlanDraft(
 		mappings,
 		preparation: {
 			writeId: 'preparation',
-			expectedContentSha256: writeDigests.preparationSha256,
-			mappingIndexes: indexedMappings
-				.filter(
-					(entry) => entry.mapping.kind === 'record' && entry.mapping.type === 'organizations'
-				)
-				.map((entry) => entry.index)
+			expectedContentSha256: preparation,
+			mappingIndexes: indexes
+				.filter(({ row }) => row.kind === 'record' && row.type === 'organizations')
+				.map(({ index }) => index)
 		},
 		batches: financialIndexes.length
 			? [
 					{
 						writeId: 'financial-graph',
-						expectedContentSha256: writeDigests.financialGraphSha256,
+						expectedContentSha256: financial,
 						mappingIndexes: financialIndexes
 					}
 				]
 			: [],
-		activation: { writeId: 'activation', expectedContentSha256: writeDigests.activationSha256 },
+		activation: { writeId: 'activation', expectedContentSha256: activation },
 		requirements: { local: 'notRequired', remote: 'required' }
 	}
 }
@@ -499,7 +459,7 @@ type PlanningContext = PlanningInput & {
 	binding: BackupBinding
 	previous: RestoreJournalIntent | undefined
 	source: PrivateValue<Source> | undefined
-	decoded: PrivateValue<DecodedFinanceBackup> | undefined
+	decoded: PrivateValue<Decoded> | undefined
 	index: IdentityIndex | undefined
 	ids: Map<string, string> | undefined
 	mappings: RestoreJournalIntent['plan']['mappings'] | undefined
@@ -537,7 +497,7 @@ function buildIntent(input: {
 	createRestoreJournalRecord(intent)
 	return intent
 }
-const planningEvents = {
+const events0 = {
 	CANCEL:
 		types<
 			EventPayload<
@@ -578,22 +538,21 @@ const actors = {
 				}
 			})
 	}),
-	decode: createAsyncLogic<
-		PrivateValue<DecodedFinanceBackup>,
-		PlanningInput & { source: PrivateValue<Source> }
-	>({
-		run: ({ input }) =>
-			Promise.resolve().then(() =>
-				privateValue(
-					input.request,
-					'financeRestoreRows',
-					decodeFinanceBackup(input.source.read().payload)
+	decode: createAsyncLogic<PrivateValue<Decoded>, PlanningInput & { source: PrivateValue<Source> }>(
+		{
+			run: ({ input }) =>
+				Promise.resolve().then(() =>
+					privateValue(
+						input.request,
+						'financeRestoreRows',
+						decodeFinanceBackup(input.source.read().payload)
+					)
 				)
-			)
-	}),
+		}
+	),
 	index: createAsyncLogic<
 		IdentityIndex,
-		{ source: PrivateValue<Source>; decoded: PrivateValue<DecodedFinanceBackup> }
+		{ source: PrivateValue<Source>; decoded: PrivateValue<Decoded> }
 	>({
 		run: ({ input }) =>
 			Promise.resolve().then(() => indexIdentities(input.source.read(), input.decoded.read()))
@@ -611,7 +570,7 @@ const actors = {
 		PrivateValue<FinanceRestoreGraph>,
 		PlanningInput & {
 			source: PrivateValue<Source>
-			decoded: PrivateValue<DecodedFinanceBackup>
+			decoded: PrivateValue<Decoded>
 			ids: Map<string, string>
 			binding: BackupBinding
 		}
@@ -621,7 +580,7 @@ const actors = {
 				privateValue(
 					input.request,
 					'financeRestoreGraph',
-					projectRestoreGraph(input.source.read(), input.decoded.read(), input.ids, input.binding),
+					project(input.source.read(), input.decoded.read(), input.ids, input.binding),
 					(graph) => {
 						for (const file of graph.files) file.data.fill(0)
 					}
@@ -632,17 +591,16 @@ const actors = {
 		run: ({ input }) => digestRecovery(input.read())
 	}),
 	hashWrites: createAsyncLogic<
-		RestoreWriteDigests,
+		[string, string, string],
 		{ graph: PrivateValue<FinanceRestoreGraph>; payloadSha256: string }
 	>({
-		run: async ({ input }) => {
+		run: ({ input }) => {
 			const graph = input.graph.read()
-			const [preparationSha256, financialGraphSha256, activationSha256] = await Promise.all([
+			return Promise.all([
 				digestRecovery([graph.workspace, graph.source, input.payloadSha256]),
 				digestRecovery([financeGraphRows(graph), graph.source, input.payloadSha256]),
 				digestRecovery(graph.member)
 			])
-			return { preparationSha256, financialGraphSha256, activationSha256 }
 		}
 	}),
 	hashPlan: createAsyncLogic<string, PlanDraft>({ run: ({ input }) => digestRecovery(input) }),
@@ -653,7 +611,7 @@ const actors = {
 export const financeRestorePlanningMachine = setup({
 	schemas: {
 		context: types<PlanningContext>(),
-		events: planningEvents,
+		events: events0,
 		input: types<PlanningInput>(),
 		output: types<PlanningResult>(),
 		children: {
@@ -770,7 +728,7 @@ export const financeRestorePlanningMachine = setup({
 							...index.physicalNames,
 							...(context.previous
 								? []
-								: index.sources.map((row) => restoreIdentityKey(row.kind, row.type, row.sourceId)))
+								: index.sources.map((row) => key(row.kind, row.type, row.sourceId)))
 						]
 					}
 				},
@@ -844,7 +802,7 @@ export const financeRestorePlanningMachine = setup({
 					return {
 						target: 'fingerprintingPlan',
 						context: {
-							draft: buildPlanDraft(
+							draft: draft(
 								context.binding,
 								required(context.mappings),
 								required(context.graphHash),

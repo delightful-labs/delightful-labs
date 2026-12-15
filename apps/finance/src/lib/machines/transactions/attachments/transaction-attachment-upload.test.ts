@@ -24,7 +24,7 @@ describe('transaction attachment upload actor', () => {
 		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')
 		const file = { name: 'original.pdf', type: 'application/pdf', size: bytes.length }
 		const actor = createActor(transactionAttachmentUploadMachine, {
-			input: { db: authority.db, transaction, file, bytes, position: 1 }
+			input: { db: authority.db, transaction, file, bytes }
 		}).start()
 		try {
 			expect(await toPromise(actor)).toMatchObject({ outcome: 'attached' })
@@ -36,27 +36,12 @@ describe('transaction attachment upload actor', () => {
 				data: bytes
 			})
 			expect(await authority.db.all(app.transactionAttachments)).toMatchObject([
-				{ transactionId: transaction.id, fileId: saved?.id, position: 1 }
+				{ transactionId: transaction.id, fileId: saved?.id }
 			])
 		} finally {
 			actor.stop()
 		}
 	})
-
-	it.each([-1, 0.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN])(
-		'rejects invalid attachment position %s before issuing a file write',
-		async (position) => {
-			const actor = createActor(transactionAttachmentUploadMachine, {
-				input: { db: authority.db, transaction, file, bytes, position }
-			}).start()
-			try {
-				expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
-				expect(await authority.db.all(app.files)).toEqual([])
-			} finally {
-				actor.stop()
-			}
-		}
-	)
 
 	it('rejects mismatched PDF size before a native write', async () => {
 		const actor = createActor(transactionAttachmentUploadMachine, {

@@ -460,12 +460,7 @@ function transactionAsInput(
 						source: TRANSACTION_SOURCE.SIMPLEFIN,
 						externalId: transaction.externalId ?? ''
 					} satisfies TransactionSaveValues['source'])
-				: ({
-						source:
-							transaction.source === TRANSACTION_SOURCE.MIGRATION
-								? TRANSACTION_SOURCE.MIGRATION
-								: TRANSACTION_SOURCE.MANUAL
-					} satisfies TransactionSaveValues['source']),
+				: ({ source: TRANSACTION_SOURCE.MANUAL } satisfies TransactionSaveValues['source']),
 		tags:
 			transaction.tags?.flatMap((link) => (link.tag && link.assigned ? [link.tag.id] : [])) ?? []
 	}

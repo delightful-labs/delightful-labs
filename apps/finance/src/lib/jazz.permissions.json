@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "47d791590b543cede54e61470f15ed5f72a0c8c959c42afe365469f5d4889576"
+    "sha256": "2ce1851fe6964431dcc465ba72d748f4d9289f71ee130b4d690e62b08586fcec"
   },
   "tables": {
     "accountMemberships": {
@@ -1250,17 +1250,6 @@
       "insert": {
         "allOf": [
           { "allOf": ["amountMinor >= 0", "amountMinor <= 9007199254740991"] },
-          {
-            "anyOf": [
-              "source in ['manual', 'simplefin']",
-              {
-                "allOf": [
-                  "source = 'migration'",
-                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                ]
-              }
-            ]
-          },
           {
             "anyOf": [
               {

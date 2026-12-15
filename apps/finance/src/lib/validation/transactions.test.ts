@@ -435,15 +435,6 @@ describe('transaction tag IDs', () => {
 })
 
 describe('imported edit form provenance', () => {
-	it('preserves generic migration provenance instead of accepting a submitted manual label', () => {
-		const schema = transactionFormSchema(() => ({
-			...options(),
-			transaction: { source: 'migration', externalId: null }
-		}))
-		expect(schema.parse({ ...fields, source: 'manual' })).toMatchObject({
-			source: { source: 'migration' }
-		})
-	})
 	it.each(['expense', 'income'] satisfies Options['kind'][])(
 		'uses the observed %s provenance and preserves missing payment method',
 		(kind) => {

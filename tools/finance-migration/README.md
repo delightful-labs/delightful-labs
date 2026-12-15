@@ -1,18 +1,16 @@
-# Local Toshl importer
+# Standalone Toshl importer
 
-A one-time API importer for selected financial accounts. Python 3.10+ uses its standard
-library; image preparation uses installed `cwebp`/`dwebp`. The offline Finance packager uses
-the repository's existing Node/pnpm dependencies. No Finance credentials leave the app.
+Import selected Toshl financial accounts into a new Finance workspace using its regular
+backup format. Python 3.10+ uses only its standard library; receipt preparation uses the
+installed `cwebp`/`dwebp` tools. The importer has no Finance, Jazz, Node or pnpm dependencies.
+Removing this directory leaves the imported data usable in Finance.
 
-Finance receives accounts, referenced categories/tags, transactions and receipt files.
-Toshl API JSON, capture archives, preparation reports, deleted history and unused original
-media stay outside Finance. There are no source-preservation tables or extraction commands.
+## Workflow
 
-## Complete workflow
+Run these scripts from the repository root, or copy this directory to another computer.
+Use new output paths outside Git.
 
-Run from the repository root. Every output must be new and outside Git.
-
-1. Capture through the API, then explicitly select the accounts to import:
+1. Capture through the API and explicitly select financial accounts:
 
    ```sh
    python3 -B tools/finance-migration/capture.py \
@@ -31,58 +29,47 @@ Run from the repository root. Every output must be new and outside Git.
 
    JPEG uses WebP quality 85 with sharp YUV; PNG uses lossless exact WebP. Dimensions
    and supported ICC/EXIF/XMP remain intact. PDFs and images that would grow stay unchanged.
-   Unsupported metadata/geometry or encoder errors stop preparation. Compare receipt text
-   before importing; full originals stay in your separate capture archive.
+   Compare receipt text before importing. Full originals remain in the separate capture.
 
-3. Convert. In a terminal, the script asks Cash/Bank/Card for each selected account,
-   showing its name and currency. There is no default. Cancellation creates no bundle.
+3. Create the regular Finance backup directly:
 
    ```sh
    python3 -B tools/finance-migration/convert.py \
      --capture "$HOME/Downloads/finance-toshl-capture" \
      --prepared "$HOME/Downloads/finance-toshl-prepared" \
-     --output "$HOME/Downloads/finance-toshl-bundle"
-   ```
-
-   For unattended use, supply `--account-kind cash` (or `bank` / `card`) for one account,
-   or `--account-kinds-file` with a private mode-600 JSON object mapping exactly the selected
-   source account IDs. These options skip prompts. Without terminal input or a mapping,
-   the bundle is unresolved and cannot be packaged. Unsupported FX, transfers, splits,
-   recurrence, reminders, pending states and nonzero openings stop before delivery.
-
-4. With Node 24.22.2, pnpm 10.28.0 and existing workspace dependencies installed:
-
-   ```sh
-   pnpm --dir apps/finance migration pack \
-     --input "$HOME/Downloads/finance-toshl-bundle" \
      --output "$HOME/Downloads/finance-toshl-import.dlfbackup" \
      --name "My imported finances"
    ```
 
-   The local bundle contains source pointers/evidence for validation. The delivery file
-   contains only normal Finance ledger records and their receipt attachments, not that
-   bundle, its JSON responses or extra original media. Deleted entries stay excluded from
-   the live ledger. Existing transaction source/external-ID fields retain the import marker
-   and original entry ID; there is no importer database/provenance graph.
+   In a terminal, the script asks Cash/Bank/Card for each selected account, with no default.
+   For unattended use, supply `--account-kind cash` (or `bank` / `card`) for one account,
+   or `--account-kinds-file` with an owner-only JSON object mapping exactly the selected
+   source account IDs. Noninteractive conversion without a complete mapping stops.
 
-   The command verifies digests, pointers, mappings and capacity, independently reopens the
-   sealed file, then publishes it atomically with owner-only permissions. It never overwrites
-   existing output. Add `--password-stdin` for encryption and supply exact password bytes via
-   stdin. Never put passwords in arguments; a trailing newline is part of the password.
-   Without encryption the local file is plaintext and owner-only, like the capture.
+   Conversion verifies captured/prepared file hashes, exact amounts, relationships, counts,
+   balance checkpoints and backup capacity before writing. Unsupported FX, transfers,
+   splits, recurrence, reminders, pending states and nonzero openings stop conversion.
+   Output is a plaintext DLF v1 envelope using the regular Finance profile v2, with
+   owner-only permissions and atomic publication. Existing files are never overwritten.
+   There is no intermediate bundle or separate Finance pack command.
 
-5. Use Finance built from this change. Open **Workspaces → Restore Workspace**, select
-   the delivery, enter its password if needed, press **Restore Workspace**, review the
-   name and confirm **Create Workspace**. Wait for **Done**, then **Open Workspace**.
-   Check balances, categories, tags and receipts. The app confirmation owns actual writes.
+4. Use Finance with PDF/size support and compatible backup validation. Open
+   **Workspaces → Restore Workspace**, select the file, press **Restore Workspace**,
+   review the name and confirm **Create Workspace**. Wait for **Done**, then open it.
+   Check balances, categories, tags and receipts. Finance's normal backup controls can
+   subsequently create an encrypted backup.
 
-6. Export a normal Finance backup to verify the imported data/receipts. Keep the untouched
-   Toshl capture separately if you want the original archive. Finance does not store it.
+Finance receives only accounts, referenced categories/tags, transactions and their chosen
+receipt files. Transactions use the existing `manual` source and retain Toshl entry IDs as
+`toshl:<id>` in the existing external-ID field. PDF bytes stay exact; image editors remain
+image-only. Finance has no explicit attachment-order field, so this importer adds none.
+All transaction/receipt associations are retained; the external capture retains Toshl's
+original ordering and other source metadata.
 
-The standalone tool is removable after migration. Imported rows and receipts remain ordinary
-Finance data. PDF receipts retain their exact bytes and native open/download; image editors
-stay image-only. Prepared receipts are not re-encoded during import. A failed run uses a new
-output; no new import-resume or cross-run deduplication protocol is added.
+Toshl API JSON, manifests, preparation reports, deleted history and unused original media
+stay outside Finance. There are no new schema tables, source types, schema migrations,
+importer-specific permissions, restore machinery or source extraction commands. Each run
+creates a new backup for a new workspace; there is no resumability or cross-run deduplication.
 
 ## Verification
 
@@ -90,11 +77,10 @@ output; no new import-resume or cross-run deduplication protocol is added.
 python3 -B -m unittest discover -s tools/finance-migration -p 'test_*.py' -v
 ```
 
-All 49 Python checks pass locally, including native WebP encoding/decoding. Finance's tests
-consume actual Python-produced directories, require receipt-only delivery, and verify imports,
-PDF bytes, source identity and ordinary backup after cold offline browser restarts. Standalone
-encrypted packaging is checked with network APIs disabled. No real token or financial data
-is used by tests. Source-preservation schema/extraction tests were removed with that feature.
+Tests use synthetic data and local network substitutes. Native WebP preparation is checked
+when the installed encoders are available. Finance integration tests consume the actual
+Python-created backup through its ordinary validator and Restore UI, then verify PDF bytes,
+cold offline edits and a later regular backup. The importer never needs Finance credentials.
 
 ## Capture
 

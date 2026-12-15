@@ -80,7 +80,6 @@ const transactionBaseShape = {
 
 const transactionSourceSchema = z.discriminatedUnion('source', [
 	z.strictObject({ source: z.literal(TRANSACTION_SOURCE.MANUAL) }),
-	z.strictObject({ source: z.literal(TRANSACTION_SOURCE.MIGRATION) }),
 	z.strictObject({ source: z.literal(TRANSACTION_SOURCE.SIMPLEFIN), externalId: externalIdText })
 ])
 
@@ -208,12 +207,7 @@ export function independentTransactionFormSchema(
 				source:
 					options.transaction?.source === TRANSACTION_SOURCE.SIMPLEFIN
 						? { source: TRANSACTION_SOURCE.SIMPLEFIN, externalId: options.transaction.externalId }
-						: {
-								source:
-									options.transaction?.source === TRANSACTION_SOURCE.MIGRATION
-										? TRANSACTION_SOURCE.MIGRATION
-										: TRANSACTION_SOURCE.MANUAL
-							}
+						: { source: TRANSACTION_SOURCE.MANUAL }
 			}
 			if (fields.paymentMethod !== PAYMENT_METHOD.CHECK)
 				return { ...base, paymentMethod: fields.paymentMethod || null, checkId: null }

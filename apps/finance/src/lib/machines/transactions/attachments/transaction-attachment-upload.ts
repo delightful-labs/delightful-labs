@@ -12,7 +12,6 @@ export type TransactionAttachmentInput = {
 	transaction: { id: string; accountId: string; organizationId: string }
 	file: Pick<File, 'name' | 'type' | 'size'>
 	bytes: Uint8Array
-	position?: number
 }
 export type TransactionAttachmentUploadResult = { outcome: 'attached' | 'failed'; fileId?: string }
 type Output = TransactionAttachmentUploadResult
@@ -44,8 +43,7 @@ const ownedActors3 = {
 		run: async ({ input }: { input: TransactionAttachmentInput & { fileId: string } }) => {
 			const result = input.db.insert(app.transactionAttachments, {
 				transactionId: input.transaction.id,
-				fileId: input.fileId,
-				position: input.position ?? null
+				fileId: input.fileId
 			})
 			await result.wait({ tier: 'local' })
 		}
@@ -80,13 +78,12 @@ export const transactionAttachmentUploadMachine = setup({
 	states: {
 		validating: {
 			always: (args) => {
-				const { file, bytes, position } = args.context
+				const { file, bytes } = args.context
 				if (
 					isTransactionAttachmentType(file.type) &&
 					file.size > 0 &&
 					file.size <= MAX_TRANSACTION_ATTACHMENT_BYTES &&
-					bytes.byteLength === file.size &&
-					(position === undefined || (Number.isSafeInteger(position) && position >= 0))
+					bytes.byteLength === file.size
 				) {
 					return { target: 'registeringFile' }
 				}

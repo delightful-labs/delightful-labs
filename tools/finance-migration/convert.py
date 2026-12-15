@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a private offline Finance review bundle; never write to Finance or Toshl."""
+"""Create a regular Finance backup from a private Toshl capture and prepared receipts."""
 
 import argparse
 import hashlib
@@ -9,22 +9,15 @@ from pathlib import Path
 import re
 import sys
 
-from capture import read_json
+from capture import read_json, inside_repository
+from backup import create_backup, write_backup
 from mapping import map_records, mapped_key
 from media import identity
 
 
 MAX_FILE = 32 * 1024 * 1024
-MAX_BUNDLE = 2 * 1024 * 1024 * 1024
 PAGE = re.compile(r"[a-z0-9][a-z0-9-]*-[0-9]{4}\.json")
 MEDIA = re.compile(r"media/[a-f0-9]{64}\.(jpg|png|pdf|webp)")
-MAPPED_FIELDS = {
-    "me": {"id"}, "accounts": {"id", "name", "currency", "status", "initial_balance", "balance", "count"},
-    "categories": {"id", "name", "type"}, "tags": {"id", "name", "type"},
-    "entries": {"id", "amount", "currency", "date", "desc", "account", "category", "tags", "images", "deleted"},
-    "images": {"id", "filename", "type"}, "currencies": {"precision"},
-}
-
 
 def data_file(root: Path, name: str, pattern: re.Pattern) -> Path:
     root = root.resolve()
@@ -84,7 +77,7 @@ def read_capture(root: Path) -> dict:
     if not isinstance(selected, list) or not selected or not all(isinstance(value, str) for value in selected) or not isinstance(pages, list) or len(pages) > 1000 or not isinstance(media, list) or len(media) > 5000:
         raise ValueError("The capture selection or member inventory is invalid.")
     members = [member(root / "manifest.json", "source/manifest.json", "source", "application/json", {"sizeBytes": len(body), "sha256": hashlib.sha256(body).hexdigest()})]
-    resources, coverage, currencies = {}, set(), None
+    resources, currencies = {}, None
     image_sources = {}
     seen_paths = {"manifest.json"}
     for page in pages:
@@ -110,8 +103,6 @@ def read_capture(root: Path) -> dict:
         for position, row in enumerate(rows):
             if not isinstance(row, dict):
                 raise ValueError("A captured resource is not an object.")
-            field_resource = "images" if resource.startswith("image-details-") else resource
-            coverage.update((field_resource, field) for field in row)
             source = {"file": target, "pointer": "/" + str(position) if isinstance(value, list) else ""}
             if resource != "currencies":
                 resources.setdefault(resource, []).append((row, source))
@@ -137,8 +128,7 @@ def read_capture(root: Path) -> dict:
         seen_paths.add(receipt["file"])
         members.append(member(path, "source/" + receipt["file"], "source", receipt.get("mimeType"), receipt))
     return {"manifest": manifest, "manifestDigest": hashlib.sha256(body).hexdigest(), "resources": resources,
-            "currencies": currencies, "members": members, "media": media_index, "imageSources": image_sources,
-            "coverage": [{"resource": resource, "field": field, "disposition": "mapped" if field in MAPPED_FIELDS.get(resource, set()) else "preserved"} for resource, field in sorted(coverage)]}
+            "currencies": currencies, "members": members, "media": media_index, "imageSources": image_sources}
 
 
 def prepare_attachments(capture: dict, prepared: Path, transactions: list[dict]) -> tuple[list[dict], list[tuple[Path, dict]]]:
@@ -184,46 +174,25 @@ def prepare_attachments(capture: dict, prepared: Path, transactions: list[dict])
     return result, members
 
 
-def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | None = None) -> dict:
+def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | None = None,
+            name: str = "Toshl import") -> dict:
     source, prepared, output = source.expanduser().resolve(), prepared.expanduser().resolve(), output.expanduser().resolve()
-    repository = Path(__file__).resolve().parents[2]
-    if output.exists() or output.is_relative_to(repository) or any(output.is_relative_to(root) or root.is_relative_to(output) for root in (source, prepared)) or not output.parent.is_dir():
-        raise ValueError("Use a new output directory outside Git and the input directories, with an existing parent.")
+    if output.exists() or inside_repository(output) or any(output.is_relative_to(root) or root.is_relative_to(output) for root in (source, prepared)) or not output.parent.is_dir():
+        raise ValueError("Use a new output file outside Git and the input directories, with an existing parent.")
+    parent = output.parent.stat()
+    if parent.st_uid != os.getuid() or parent.st_mode & 0o022:
+        raise ValueError("Use an output directory owned by you and not writable by others.")
     capture = read_capture(source)
     records = map_records(capture["resources"], capture["currencies"], capture["manifest"]["accountIds"], kinds or {})
     attachments, prepared_members = prepare_attachments(capture, prepared, records["transactions"])
-    members = capture["members"] + prepared_members
-    paths = [row["path"] for _, row in members]
-    if len(set(paths)) != len(paths) or len(paths) > 12000 or sum(row["sizeBytes"] for _, row in members) > MAX_BUNDLE:
-        raise ValueError("The bundle repeats a member path or exceeds its preparation budget.")
-    if sum(len(records[key]) for key in ("accounts", "categories", "tags", "transactions", "deletedEntries")) + len(attachments) > 50000:
-        raise ValueError("The review bundle exceeds its 50,000-record preparation budget.")
-    bundle = {"format": "delightful-finance-migration", "version": 1,
-              "source": {"system": "toshl", "subjectId": identity(capture["resources"]["me"][0][0]), "captureManifest": "source/manifest.json"},
-              **records, "attachments": attachments,
-              "files": [row for _, row in members], "coverage": capture["coverage"]}
-    document = json.dumps(bundle, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
-    if len(document) > MAX_FILE:
-        raise ValueError("The review manifest exceeds its 32 MiB preparation budget.")
-    output.mkdir(mode=0o700)
-    for path, row in members:
-        target = output / row["path"]
-        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with path.open("rb") as incoming, target.open("xb") as outgoing:
-            target.chmod(0o600)
-            copied = 0
-            while chunk := incoming.read(min(256 * 1024, row["sizeBytes"] - copied + 1)):
-                copied += len(chunk)
-                if copied > row["sizeBytes"]:
-                    raise ValueError("An input member changed size during copying.")
-                outgoing.write(chunk)
-        member(target, row["path"], row["role"], row["mediaType"], row)
-    temporary = output / "bundle.json.part"
-    with temporary.open("xb") as file:
-        temporary.chmod(0o600)
-        file.write(document)
-    temporary.rename(output / "bundle.json")
-    return bundle
+    payload = create_backup(records, attachments, capture["members"] + prepared_members, name)
+    size = write_backup(output, payload)
+    return {"status": "backup-written", "accounts": len(records["accounts"]),
+            "transactions": len(records["transactions"]), "categories": len(records["categories"]),
+            "tags": len(records["tags"]), "attachments": len(payload["attachments"]),
+            "deletedEntriesExcluded": len(records["deletedEntries"]),
+            "tagCategoryNormalizations": records["tagCategoryNormalizations"],
+            "outputBytes": size, "destinationWrites": False}
 
 
 def choose_account_kinds(capture: dict) -> dict[str, str]:
@@ -236,7 +205,7 @@ def choose_account_kinds(capture: dict) -> dict[str, str]:
             try:
                 choice = input(f'Account type for {label} ({account["currency"]}) [cash/bank/card; no default]: ').strip().lower()
             except (EOFError, KeyboardInterrupt):
-                raise ValueError("Account type selection was cancelled; no bundle was written.") from None
+                raise ValueError("Account type selection was cancelled; no backup was written.") from None
             if choice in ("cash", "bank", "card"):
                 kinds[account["source"]["id"]] = choice
                 break
@@ -249,7 +218,8 @@ def main() -> None:
     parser.add_argument("--capture", required=True, type=Path)
     parser.add_argument("--prepared", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--account-kind", choices=("cash", "bank", "card"), help="Explicit kind for one selected account; otherwise ask in a terminal or leave unresolved for non-interactive review.")
+    parser.add_argument("--name", default="Toshl import", help="Name of the new Finance workspace.")
+    parser.add_argument("--account-kind", choices=("cash", "bank", "card"), help="Explicit kind for one selected account; otherwise ask in a terminal. Noninteractive conversion requires an explicit mapping.")
     parser.add_argument("--account-kinds-file", type=Path)
     args = parser.parse_args()
     try:
@@ -273,8 +243,7 @@ def main() -> None:
             mapping[selected[0]] = args.account_kind
         if not args.account_kind and not args.account_kinds_file and sys.stdin.isatty():
             mapping = choose_account_kinds(read_capture(args.capture.expanduser().resolve()))
-        bundle = convert(args.capture, args.prepared, args.output, mapping)
-        print(json.dumps({"status": "review-bundle-written", "accounts": len(bundle["accounts"]), "transactions": len(bundle["transactions"]), "deletedEntriesPreserved": len(bundle["deletedEntries"]), "attachments": len(bundle["attachments"]), "pendingAccountKinds": sum(row["kind"] is None for row in bundle["accounts"]), "destinationWrites": False}))
+        print(json.dumps(convert(args.capture, args.prepared, args.output, mapping, args.name)))
     except (ValueError, OSError) as error:
         print(str(error) if isinstance(error, ValueError) else "A local file operation failed.", file=sys.stderr)
         raise SystemExit(1) from None

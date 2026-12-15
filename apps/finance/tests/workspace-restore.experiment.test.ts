@@ -1,4 +1,3 @@
-import { financeBackupLimits } from '../src/lib/backup/limits.js'
 import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest'
 import { dirname, resolve } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -78,7 +77,7 @@ function jazzRuntimeAssets(): Plugin {
 		})
 	}
 }
-// Exercise the released writer against the actual preceding schema; new application exports use v3.
+// Exercise the released writer against the actual preceding schema; new application exports use v2.
 const legacyFinanceBackupProfile = {
 	id: financeBackupProfile.id,
 	version: 1,
@@ -1071,7 +1070,6 @@ describe('private restore-operation isolation candidate', () => {
 
 describe('browser replica separation', () => {
 	let web: ViteDevServer, serving: LocalJazzServerHandle, url: string
-	const binaryFixtures = new Map<string, Uint8Array>()
 	beforeAll(async () => {
 		const require = createRequire(import.meta.url)
 		web = await createServer({
@@ -1083,16 +1081,6 @@ describe('browser replica separation', () => {
 				{
 					name: 'finance-restore-harness',
 					configureServer(server) {
-						server.middlewares.use('/restore-capacity-fixture', (request, response) => {
-							const bytes = binaryFixtures.get(request.url ?? '')
-							if (!bytes) {
-								response.statusCode = 404
-								response.end()
-								return
-							}
-							response.setHeader('Content-Type', 'application/octet-stream')
-							response.end(bytes)
-						})
 						server.middlewares.use(
 							'/specs/016-workspace-restore/browser.html',
 							(_request, response) => {
@@ -1423,17 +1411,16 @@ describe('browser replica separation', () => {
 					{
 						transactionId: extra.transaction,
 						accountId,
-						fileName: 'second.pdf',
-						mimeType: 'application/pdf',
-						sizeBytes: new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n').length,
-						data: new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')
+						fileName: 'second.bin',
+						mimeType: 'application/octet-stream',
+						sizeBytes: 4,
+						data: new Uint8Array([4, 0, 10, 255])
 					},
 					{ id: extra.file }
 				)
 				tx.insert(app.transactionAttachments, {
 					transactionId: extra.transaction,
-					fileId: extra.file,
-					position: 3
+					fileId: extra.file
 				})
 				tx.insert(
 					app.profiles,
@@ -1615,7 +1602,6 @@ describe('browser replica separation', () => {
 					recordTypes: [...payload.coverage.recordTypes, 'sourceDocuments']
 				}
 			}
-			expect(validateFinanceBackup(base)).toBe(true)
 			expect(financeBackupProfile.validate(base)).toBe(true)
 			expect(legacyFinanceBackupProfile.validate(base)).toBe(false)
 			const sourceId = crypto.randomUUID()
@@ -1668,7 +1654,7 @@ describe('browser replica separation', () => {
 						}
 					]
 				}
-				expect(validateFinanceBackup(value)).toBe(embedded === payload)
+				expect(financeBackupProfile.validate(value)).toBe(embedded === payload)
 				if (embedded !== payload)
 					await expect(
 						recoverySample(await sealPlanPayload(value), crypto.randomUUID(), crypto.randomUUID())
@@ -1701,19 +1687,6 @@ describe('browser replica separation', () => {
 			const empty = await recoverySample(await sealPlanPayload(rootOnly), applicationId, identity)
 			expect(empty.intent.plan.batches).toEqual([])
 			expect(empty.intent.plan.mappings).toHaveLength(1)
-		})
-		it('retains attachment positions and omits absent legacy positions from restore fingerprints', async () => {
-			const sample = await recoverySample(retainedFile, crypto.randomUUID(), crypto.randomUUID())
-			expect(
-				sample.graph.links.filter((row) => row.position !== undefined).map((row) => row.position)
-			).toEqual([3])
-			const legacy = sample.graph.links.find((row) => row.position === undefined)
-			expect(legacy).toBeDefined()
-			expect(legacy && Object.hasOwn(legacy, 'position')).toBe(false)
-			expect(sample.graph.files.find((row) => row.mimeType === 'application/pdf')).toMatchObject({
-				fileName: 'second.pdf',
-				data: [...new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')]
-			})
 		})
 		it('retains complete native bytes and rebuilds identical file IDs', async () => {
 			const file = payload.attachments[0]
@@ -1943,7 +1916,6 @@ describe('browser replica separation', () => {
 		)
 
 		async function openOwner(page: Page, appId: string, serverUrl: string, fresh: boolean) {
-			page.on('pageerror', (error) => console.error('Restore harness module error', error.message))
 			await page.goto(url)
 			await page.waitForFunction(() => Boolean(window.financeRestoreRecovery))
 			return page.evaluate(
@@ -2205,11 +2177,7 @@ describe('browser replica separation', () => {
 						const now = window.financeRecoveryOwner.getSnapshot()
 						return now.status === 'ready' && now.user === account && now.client?.db === db
 					}
-					const opened = api.prepareArchiveOpen(
-						new Uint8Array(sample.file),
-						undefined,
-						api.financeBackupLimits
-					)
+					const opened = api.prepareArchiveOpen(new Uint8Array(sample.file))
 					const checked = await api.toPromise(
 						api
 							.createActor(api.createArchiveEnvelopeMachine(), { input: { request: opened } })
@@ -2806,7 +2774,7 @@ describe('browser replica separation', () => {
 							operationId: crypto.randomUUID(),
 							generation: 0
 						},
-						limits: { ...api.financeBackupLimits, ...limits },
+						...(limits ? { limits } : {}),
 						protection: { kind: 'none' },
 						isCurrent: () => true,
 						handoff: {
@@ -2833,7 +2801,7 @@ describe('browser replica separation', () => {
 			)
 		}
 		async function openExport(file: number[]) {
-			const request = prepareArchiveOpen(new Uint8Array(file), undefined, financeBackupLimits)
+			const request = prepareArchiveOpen(new Uint8Array(file))
 			const result = await toPromise(
 				createActor(createArchiveEnvelopeMachine(), { input: { request } }).start()
 			)
@@ -2974,20 +2942,6 @@ describe('browser replica separation', () => {
 						})
 					).toBe(false)
 					const second = await recoverySample(file, core.appId, identity)
-					expect(
-						first.graph.links.filter((row) => row.position !== undefined).map((row) => row.position)
-					).toEqual([3])
-					expect(
-						second.graph.links
-							.filter((row) => row.position !== undefined)
-							.map((row) => row.position)
-					).toEqual([3])
-					expect(
-						second.graph.files.find((row) => row.mimeType === 'application/pdf')
-					).toMatchObject({
-						fileName: 'second.pdf',
-						data: [...new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')]
-					})
 					expect(second.graph.files).toHaveLength(first.graph.files.length)
 					expect(second.graph.files.map((file) => canonicalRecovery(file.data)).sort()).toEqual(
 						first.graph.files.map((file) => canonicalRecovery(file.data)).sort()
@@ -4418,7 +4372,7 @@ async function recoverySample(
 	previous?: RestoreJournalIntent,
 	observe?: (state: string) => void
 ): Promise<RecoverySample> {
-	const opened = prepareArchiveOpen(new Uint8Array(file), undefined, financeBackupLimits)
+	const opened = prepareArchiveOpen(new Uint8Array(file))
 	const result = await toPromise(
 		createActor(createArchiveEnvelopeMachine(), { input: { request: opened } }).start()
 	)

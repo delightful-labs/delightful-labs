@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from convert import read_capture, member
+from capture import inside_repository
 from image_metadata import inspect
 
 
@@ -30,8 +31,7 @@ def run_encoder(arguments):
 
 def prepare(source: Path, output: Path) -> dict:
     source, output = source.expanduser().resolve(), output.expanduser().resolve()
-    repository = Path(__file__).resolve().parents[2]
-    if output.exists() or output.is_relative_to(repository) or output.is_relative_to(source) or source.is_relative_to(output) or not output.parent.is_dir():
+    if output.exists() or inside_repository(output) or output.is_relative_to(source) or source.is_relative_to(output) or not output.parent.is_dir():
         raise ValueError("invalidPreparationOutput")
     capture = read_capture(source)
     encoder, decoder = shutil.which("cwebp"), shutil.which("dwebp")

@@ -1,4 +1,4 @@
-"""Pure, exact Toshl mapping into Finance's vendor-neutral review bundle records."""
+"""Pure, exact Toshl ledger mapping for the standalone backup writer."""
 
 from datetime import date
 from decimal import Decimal

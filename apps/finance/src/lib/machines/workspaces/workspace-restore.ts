@@ -1,5 +1,4 @@
 import { financeBackupFileBytes } from '../../backup/limits.js'
-import { attachmentPositionFields } from '../../domain/transaction-attachments.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
 import { sameBackupBinding, type BackupBinding } from 'delightful-local-first/backup/binding'
@@ -688,7 +687,7 @@ export function readRecovery(
 		db.all(queries.transactionTags, { tier }),
 		db.all(queries.transfers, { tier }),
 		db.all(queries.files, { tier }),
-		db.all(queries.links, { tier }).then((rows) => rows.map(attachmentPositionFields)),
+		db.all(queries.links, { tier }),
 		db.all(queries.members, { tier }),
 		db.all(queries.source, { tier })
 	])

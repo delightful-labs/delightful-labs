@@ -1,16 +1,17 @@
 """Native encoder qualification and bounded metadata regressions; no personal data."""
 
 import json
-from pathlib import Path
+import base64
 import shutil
 import struct
 import subprocess
-import tempfile
 import unittest
 import zlib
 
 from image_metadata import inspect, inflate, MAX_METADATA
-from test_convert import write_synthetic_bundle
+from test_convert import native_fixture, open_backup
+import convert
+import prepare
 
 
 def png():
@@ -34,21 +35,23 @@ class MetadataTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cwebp") and shutil.which("dwebp"), "native WebP tools not installed")
     def test_actual_preparation_conversion_and_lossless_pixels(self):
-        with tempfile.TemporaryDirectory(prefix="finance-prepare-test-") as directory:
-            root = Path(directory)
-            bundle = write_synthetic_bundle(root / "bundle", native_prepare=True)
-            evidence = json.loads((root / "bundle/evidence/preparation.json").read_bytes())
+        with native_fixture() as (source, _, output, _):
+            prepared = source.parent / "native-prepared"
+            prepare.prepare(source, prepared)
+            evidence = json.loads((prepared / "manifest.json").read_bytes())
             self.assertEqual(len(evidence["files"]), 2)
             self.assertFalse(evidence["readabilityReviewed"])
-            pdf = next(row for row in bundle["attachments"] if row["id"] == "attachment:pdf")
-            self.assertEqual(pdf["file"], pdf["originalFile"])
-            image = next(row for row in bundle["attachments"] if row["id"] == "attachment:receipt")
-            if image["file"] != image["originalFile"]:
-                decoded = subprocess.run([shutil.which("dwebp"), "-quiet", str(root / "bundle" / image["file"]), "-ppm", "-o", "-"], capture_output=True, check=True)
-                self.assertEqual(decoded.stdout[-12:], bytes([30, 80, 120]) * 4)
-            for file in bundle["files"]:
-                self.assertEqual((root / "bundle" / file["path"]).stat().st_mode & 0o077, 0)
-            self.assertEqual((root / "bundle").stat().st_mode & 0o077, 0)
+            convert.convert(source, prepared, output, {"selected": "cash"})
+            payload = open_backup(output)
+            self.assertEqual(len(payload["attachments"]), 2)
+            for row in evidence["files"]:
+                receipt = next(file for file in payload["attachments"] if file["sha256"] == row["sha256"])
+                self.assertEqual(base64.b64decode(receipt["data"]), (prepared / row["file"]).read_bytes())
+                if row["mimeType"] == "image/webp":
+                    decoded = subprocess.run([shutil.which("dwebp"), "-quiet", str(prepared / row["file"]), "-ppm", "-o", "-"], capture_output=True, check=True)
+                    self.assertEqual(decoded.stdout[-12:], bytes([30, 80, 120]) * 4)
+            self.assertEqual(output.stat().st_mode & 0o077, 0)
+
 
 
 if __name__ == "__main__":

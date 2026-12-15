@@ -8,10 +8,7 @@ import {
 	type WorkerTransactionDetailsView
 } from '../../contracts/worker-images.js'
 import type { TransactionEntryObservation } from '../../contracts/transaction-entry-contract.js'
-import {
-	attachmentFile,
-	orderedTransactionAttachments
-} from '../../domain/transaction-attachments.js'
+import { attachmentFile } from '../../domain/transaction-attachments.js'
 import type { z } from 'zod'
 type Input = { observation: TransactionEntryObservation }
 type Context = Input & {
@@ -81,12 +78,10 @@ export function createWorkerTransactionDetails(db: Pick<JazzDb, 'subscribe'>) {
 										$updatedAt: record.$updatedAt
 									})
 								: null
-							const images = orderedTransactionAttachments(record?.attachments ?? []).flatMap(
-								(link) => {
-									const file = link.file ? attachmentFile(link.file) : undefined
-									return file ? [{ id: link.id, fileId: link.fileId, file }] : []
-								}
-							)
+							const images = (record?.attachments ?? []).flatMap((link) => {
+								const file = link.file ? attachmentFile(link.file) : undefined
+								return file ? [{ id: link.id, fileId: link.fileId, file }] : []
+							})
 							sendBack({ type: 'DETAIL', token: input.token, transaction: metadata, images })
 						} catch {
 							failed()

@@ -1,39 +1,41 @@
 import { chromium, expect, test } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
-import { resolve } from 'node:path'
 import { createActor, toPromise } from 'xstate'
-import { migrationBundleFixture } from '../helpers/migration-bundle.js'
-import { createMigrationCommand } from '../../src/lib/migration/cli.js'
+import { toshlBackupFixture } from '../helpers/toshl-backup.js'
 import { installWorkspaceSettingsTest, start as startWorkspace } from '../helpers/workspace.js'
 import { financeFixture } from '../helpers/worker-fixture.js'
 import { persisted } from '../helpers/transactions.js'
-import { migrationBundleSchema } from '../../src/lib/validation/migration-bundle.js'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
 import { financeBackupLimits } from '../../src/lib/backup/limits.js'
 import { decodeFinanceBackup, financeBackupProfile } from '../../src/lib/backup/workspace.js'
 
 test(
-	'imports ledger data and receipts, retains cold offline edits, and backs up without Toshl source archives',
+	'restores a standalone Toshl backup, retains cold offline edits, and backs up without source archives',
 	{ tag: ['@workspaces', '@backup', '@transactions', '@transaction-edit', '@attachments'] },
 	async ({ baseURL }, info) => {
 		test.setTimeout(180_000)
 		if (!baseURL) throw new Error('Missing isolated Finance URL')
-		const fixture = await migrationBundleFixture(),
+		const fixture = await toshlBackupFixture(),
 			profile = info.outputPath('migration-profile')
-		const bundle = migrationBundleSchema.parse(
-			JSON.parse(await readFile(resolve(fixture.bundle, 'bundle.json'), 'utf8'))
+		const sourceRequest = prepareArchiveOpen(new Uint8Array(await readFile(fixture.file)))
+		const sourceResult = await toPromise(
+			createActor(createArchiveEnvelopeMachine(), { input: { request: sourceRequest } }).start()
 		)
-		const pack = createMigrationCommand({
-			command: 'pack',
-			input: fixture.bundle,
-			output: fixture.file,
-			name: 'Exact household',
-			passwordStdin: false
-		})
-		expect(await toPromise(createActor(pack.machine, { input: {} }).start())).toMatchObject({
-			outcome: 'written'
-		})
+		if (sourceResult.outcome !== 'integrityChecked') throw new Error('Invalid standalone backup')
+		let pdfBytes: number[]
+		try {
+			const source = sourceResult.archive.readPayload()
+			expect(financeBackupProfile.validate(source)).toBe(true)
+			expect(source.references).toEqual([])
+			expect(source.attachments).toHaveLength(2)
+			const pdf = source.attachments.find((file) => file.mediaType === 'application/pdf')
+			if (!pdf) throw new Error('Missing source PDF')
+			pdfBytes = [...Buffer.from(pdf.data, 'base64')]
+		} finally {
+			sourceResult.archive.release()
+			sourceRequest.release()
+		}
 		let context = await chromium.launchPersistentContext(profile, { baseURL })
 		try {
 			let page = await context.newPage()
@@ -49,13 +51,13 @@ test(
 			expect(actual.status).toBe('active')
 			expect(actual.rows.transactions).toHaveLength(1)
 			expect(transaction).toMatchObject({
-				source: 'migration',
+				source: 'manual',
 				externalId: 'toshl:entry',
 				amountMinor: 1234,
 				bookedOn: '2026-01-02'
 			})
 			expect(actual.rows.transactionTags).toHaveLength(1)
-			expect(actual.rows.transactionAttachments.map((row) => row.position).sort()).toEqual([0, 1])
+			expect(actual.rows.transactionAttachments).toHaveLength(2)
 			await restore.getByRole('button', { name: 'Open Workspace', exact: true }).click()
 			const route = `/expenses/${transaction.id}?workspace=${actual.workspaceId}`
 			await page.goto(route)
@@ -94,14 +96,12 @@ test(
 					.getByRole('link', { name: 'Open Attachment', exact: true })
 					.getAttribute('href')
 			if (!url) throw new Error('Missing cold offline receipt')
-			const pdf = bundle.attachments.find((value) => value.originalFileName === 'document.pdf')
-			if (!pdf) throw new Error('Missing source PDF')
 			expect(
 				await page.evaluate(
 					async (url) => [...new Uint8Array(await (await fetch(url)).arrayBuffer())],
 					url
 				)
-			).toEqual([...(await readFile(resolve(fixture.bundle, pdf.file)))])
+			).toEqual(pdfBytes)
 			await page.keyboard.press('Escape')
 			await page.getByLabel('Description', { exact: true }).fill('Edited offline receipt')
 			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
@@ -121,7 +121,7 @@ test(
 			await expect
 				.poll(() => persisted(page, transaction.id))
 				.toMatchObject({
-					source: 'migration',
+					source: 'manual',
 					externalId: 'toshl:entry',
 					description: 'Edited offline receipt',
 					amountMinor: 1234
@@ -160,7 +160,7 @@ test(
 					expect(retained.profile?.id).toBe('delightful.finance.workspace')
 				}
 				expect(rows.transactions[0]).toMatchObject({
-					source: 'migration',
+					source: 'manual',
 					externalId: 'toshl:entry',
 					description: 'Edited offline receipt'
 				})

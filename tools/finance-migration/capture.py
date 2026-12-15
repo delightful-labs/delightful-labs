@@ -25,9 +25,14 @@ API = "https://api.toshl.com"
 MAX_RESPONSE = 32 * 1024 * 1024
 
 
+def inside_repository(path: Path) -> bool:
+    root = next((parent for parent in Path(__file__).resolve().parents if (parent / ".git").exists()), None)
+    return root is not None and path.is_relative_to(root)
+
+
 def read_token_file(path: Path) -> str:
     target = path.expanduser().resolve()
-    if target.is_relative_to(Path(__file__).resolve().parents[2]):
+    if inside_repository(target):
         raise ValueError("Keep the token env file outside the repository.")
     try:
         with target.open("r", encoding="utf-8") as file:
@@ -310,7 +315,7 @@ def main() -> None:
         parser.error("The start date must be on or before the end date.")
     if output.exists():
         parser.error("Choose a new output directory; existing captures are never overwritten.")
-    if output.is_relative_to(Path(__file__).resolve().parents[2]):
+    if inside_repository(output):
         parser.error("Save private capture data outside the repository.")
     if not output.parent.is_dir():
         parser.error("The output directory's parent must already exist.")

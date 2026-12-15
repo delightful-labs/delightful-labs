@@ -3,10 +3,13 @@
 from contextlib import contextmanager, redirect_stdout, redirect_stderr
 from decimal import Decimal, localcontext
 import hashlib
+import base64
 import io
 import json
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -59,16 +62,29 @@ def fixture(*, multiple=False):
                             "decision": "unchanged-pdf" if row["mimeType"] == "application/pdf" else "original-smaller"})
         (prepared / "manifest.json").write_text(json.dumps({"format": "toshl-image-preparation-review", "version": 1,
             "status": "prepared", "sourceManifestSha256": hashlib.sha256(manifest_bytes).hexdigest(), "files": records}))
-        yield source, prepared, source.parent / "bundle", calls
+        yield source, prepared, source.parent / "import.dlfbackup", calls
 
 
-def synthetic_bundle():
-    with fixture() as (source, prepared, output, _):
-        return convert.convert(source, prepared, output)
+def open_backup(path):
+    envelope = json.loads(Path(path).read_bytes())
+    assert envelope["magic"] == "DLF-BACKUP" and envelope["version"] == 1 and envelope["protection"] == "none"
+    body = base64.b64decode(envelope["payload"], validate=True)
+    assert hashlib.sha256(body).hexdigest() == envelope["sha256"]
+    payload = json.loads(body)
+    for attachment in payload["attachments"]:
+        data = base64.b64decode(attachment["data"], validate=True)
+        assert len(data) == attachment["sizeBytes"] and hashlib.sha256(data).hexdigest() == attachment["sha256"]
+    return payload
 
 
-def write_synthetic_bundle(target, native_prepare=False):
-    """Emit real directory members for Finance's offline/native integration tests."""
+def rows(payload, table):
+    return [{"id": record["id"], **{key: value.get("value", value.get("id")) for key, value in record["fields"].items()}}
+            for record in payload["records"] if record["type"] == table]
+
+
+@contextmanager
+def native_fixture():
+    """A complete decodable image for native preparation and browser fixtures."""
     import struct
     import zlib
     global PNG
@@ -77,16 +93,18 @@ def write_synthetic_bundle(target, native_prepare=False):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     PNG = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress((b"\0" + bytes([30, 80, 120, 255]) * 2) * 2)) + chunk(b"IEND", b"")
     try:
-        with fixture(multiple=True) as (source, prepared, output, _):
-            if native_prepare:
-                import prepare
-                prepared = source.parent / "native-prepared"
-                prepare.prepare(source, prepared)
-            result = convert.convert(source, prepared, output, {"selected": "cash"})
-            shutil.copytree(output, target)
-            return result
+        with fixture(multiple=True) as value:
+            yield value
     finally:
         PNG = original_png
+
+
+def write_synthetic_backup(target):
+    """Create the actual standalone Python output consumed by Finance tests."""
+    with native_fixture() as (source, prepared, output, _):
+        result = convert.convert(source, prepared, output, {"selected": "cash"}, "Exact household")
+        shutil.copy2(output, target)
+        return result
 
 
 def test_exact_minor_units_do_not_use_decimal_context_rounding():
@@ -102,29 +120,30 @@ def test_exact_minor_units_do_not_use_decimal_context_rounding():
     reject(lambda: mapping.minor(True, 2), "exact finite")
 
 
-def test_converter_preserves_indexed_bytes_and_only_maps_selected_supporting_catalogs():
+def test_converter_writes_regular_backup_with_only_selected_ledger_and_receipts():
     with fixture() as (source, prepared, output, calls):
+        original = (source / "entries-0000.json").read_bytes()
         before_calls = len(calls)
-        bundle = convert.convert(source, prepared, output)
+        result = convert.convert(source, prepared, output, {"selected": "cash"})
+        payload = open_backup(output)
         assert len(calls) == before_calls
-        assert len(bundle["transactions"]) == 1 and len(bundle["deletedEntries"]) == 1
-        assert bundle["accounts"][0]["kind"] is None
-        assert bundle["accounts"][0]["checkpointBalanceMinor"] == "-1234"
-        assert bundle["transactions"][0]["description"] == " Original receipt "
-        assert bundle["transactions"][0]["amountMinor"] == "1234"
-        assert bundle["tags"][0]["name"] == "Café"
-        assert {row["name"] for row in bundle["categories"]} == {"Food", "Unsorted"}
-        assert bundle["attachments"][0]["file"] == bundle["attachments"][0]["originalFile"]
-        assert any(row == {"resource": "entries", "field": "unknown", "disposition": "preserved"} for row in bundle["coverage"])
-        assert json.loads((output / "bundle.json").read_bytes()) == bundle
-        for row in bundle["files"]:
-            data = (output / row["path"]).read_bytes()
-            assert len(data) == row["sizeBytes"] and hashlib.sha256(data).hexdigest() == row["sha256"]
-            assert (output / row["path"]).stat().st_mode & 0o077 == 0
-        assert (output / "source/accounts-0000.json").read_bytes() == (source / "accounts-0000.json").read_bytes()
-        assert "Private other account" not in json.dumps(bundle["accounts"])
-        assert "Private unused tag" not in json.dumps(bundle["tags"])
+        assert result["transactions"] == 1 and result["deletedEntriesExcluded"] == 1
+        assert payload["profile"] == {"id": "delightful.finance.workspace", "version": 2}
+        assert payload["coverage"]["consistency"] == "quiescent-single-user"
+        assert rows(payload, "accounts")[0]["kind"] == "cash"
+        transaction = rows(payload, "transactions")[0]
+        assert transaction["description"] == " Original receipt " and transaction["amountMinor"] == "1234"
+        assert transaction["externalId"] == "toshl:entry" and transaction["source"] == "manual"
+        assert rows(payload, "tags")[0]["name"] == "Café"
+        assert {row["name"] for row in rows(payload, "categories")} == {"Food", "Unsorted"}
+        assert len(payload["attachments"]) == 1 and payload["references"] == []
+        assert base64.b64decode(payload["attachments"][0]["data"]) == PNG
+        assert all(file["mediaType"] != "application/json" for file in payload["attachments"])
+        assert not any(row["type"].startswith("migration") for row in payload["records"])
+        assert "Private other account" not in output.read_text() and "Private unused tag" not in json.dumps(payload)
         assert output.stat().st_mode & 0o077 == 0
+        assert (source / "entries-0000.json").read_bytes() == original
+        assert not output.with_name(output.name + ".part").exists()
 
 
 def test_source_digest_failure_happens_before_output_creation():
@@ -134,28 +153,23 @@ def test_source_digest_failure_happens_before_output_creation():
         assert not output.exists()
 
 
-def test_smaller_derivative_and_unchanged_pdf_preserve_originals_and_entry_order():
+def test_smaller_derivative_and_unchanged_pdf_are_the_only_delivered_media():
     with fixture(multiple=True) as (source, prepared, output, _):
         path = prepared / "manifest.json"
         evidence = json.loads(path.read_bytes())
-        row = next(row for row in evidence["files"] if row["attachmentId"] == "receipt")
-        original = (source / row["sourceFile"]).read_bytes()
-        # Signature-level fixture only; decoder/readability review is a separate stage.
+        receipt = next(row for row in evidence["files"] if row["attachmentId"] == "receipt")
+        original = (source / receipt["sourceFile"]).read_bytes()
         webp = b"RIFF\x08\x00\x00\x00WEBPtest"
-        row.update(file=row["file"].removesuffix(".png") + ".webp", mimeType="image/webp",
-                   sizeBytes=len(webp), sha256=hashlib.sha256(webp).hexdigest(), decision="optimized")
-        (prepared / row["file"]).write_bytes(webp)
+        receipt.update(file=receipt["file"].removesuffix(".png") + ".webp", mimeType="image/webp",
+                       sizeBytes=len(webp), sha256=hashlib.sha256(webp).hexdigest(), decision="optimized")
+        (prepared / receipt["file"]).write_bytes(webp)
         path.write_text(json.dumps(evidence))
-        bundle = convert.convert(source, prepared, output)
-        assert bundle["transactions"][0]["attachmentIds"] == ["attachment:pdf", "attachment:receipt"]
-        attachments = {value["id"]: value for value in bundle["attachments"]}
-        receipt, pdf = attachments["attachment:receipt"], attachments["attachment:pdf"]
-        assert (output / receipt["originalFile"]).read_bytes() == original
-        assert (output / receipt["file"]).read_bytes() == webp
-        assert pdf["file"] == pdf["originalFile"]
-        assert (output / pdf["file"]).read_bytes() == PDF
-        assert len([file for file in bundle["files"] if file["role"] == "prepared"]) == 1
-        assert (source / row["sourceFile"]).read_bytes() == original
+        convert.convert(source, prepared, output, {"selected": "cash"})
+        payload = open_backup(output)
+        bodies = {value["mediaType"]: base64.b64decode(value["data"]) for value in payload["attachments"]}
+        assert bodies == {"application/pdf": PDF, "image/webp": webp}
+        assert len(rows(payload, "transactionAttachments")) == 2
+        assert (source / receipt["sourceFile"]).read_bytes() == original
 
 
 def test_corrupt_prepared_receipt_blocks_output():
@@ -192,7 +206,7 @@ def test_converter_refuses_path_traversal_and_existing_output():
         reject(lambda: convert.convert(source, prepared, output), "member path")
     with fixture() as (source, prepared, output, _):
         output.mkdir()
-        reject(lambda: convert.convert(source, prepared, output), "new output directory")
+        reject(lambda: convert.convert(source, prepared, output), "new output file")
 
 
 def test_mapping_rejects_unqualified_financial_features_or_unreconciled_counts():
@@ -209,7 +223,8 @@ def test_mapping_rejects_unqualified_financial_features_or_unreconciled_counts()
 
 def test_explicit_account_kind_and_wrong_currency_precision_are_checked():
     with fixture() as (source, prepared, output, _):
-        assert convert.convert(source, prepared, output, {"selected": "cash"})["accounts"][0]["kind"] == "cash"
+        convert.convert(source, prepared, output, {"selected": "cash"})
+        assert rows(open_backup(output), "accounts")[0]["kind"] == "cash"
     with fixture() as (source, _, _, _):
         capture_data = convert.read_capture(source)
         capture_data["currencies"]["USD"]["precision"] = 3
@@ -228,9 +243,8 @@ def test_interactive_conversion_asks_for_selected_account_and_rejects_empty_or_i
     with fixture() as (source, prepared, output, _):
         with cli(source, prepared, output, answers=["", "custom", "0", " CaSh "]) as (ask, stdout, stderr):
             convert.main()
-        bundle = json.loads((output / "bundle.json").read_bytes())
-        assert bundle["accounts"][0]["kind"] == "cash"
-        assert json.loads(stdout.getvalue())["pendingAccountKinds"] == 0
+        assert rows(open_backup(output), "accounts")[0]["kind"] == "cash"
+        assert json.loads(stdout.getvalue())["status"] == "backup-written"
         assert ask.call_count == 4
         prompt = ask.call_args.args[0]
         assert '"Cash"' in prompt and "USD" in prompt and "no default" in prompt
@@ -254,11 +268,16 @@ def test_interactive_types_follow_selected_source_identities_even_when_names_mat
 
 def test_noninteractive_conversion_never_asks_or_guesses_account_types():
     with fixture() as (source, prepared, output, _):
-        with cli(source, prepared, output, terminal=False) as (ask, stdout, _):
-            convert.main()
+        with cli(source, prepared, output, terminal=False) as (ask, stdout, stderr):
+            try:
+                convert.main()
+            except SystemExit as result:
+                assert result.code == 1
+            else:
+                raise AssertionError("An unresolved account type must stop backup creation")
         ask.assert_not_called()
-        assert json.loads(stdout.getvalue())["pendingAccountKinds"] == 1
-        assert json.loads((output / "bundle.json").read_bytes())["accounts"][0]["kind"] is None
+        assert not output.exists() and stdout.getvalue() == ""
+        assert "Choose Cash, Bank or Card" in stderr.getvalue()
 
 
 def test_explicit_cli_type_options_skip_interactive_questions():
@@ -271,7 +290,7 @@ def test_explicit_cli_type_options_skip_interactive_questions():
             with cli(source, prepared, output, options=options) as (ask, _, _):
                 convert.main()
             ask.assert_not_called()
-            assert json.loads((output / "bundle.json").read_bytes())["accounts"][0]["kind"] == "bank"
+            assert rows(open_backup(output), "accounts")[0]["kind"] == "bank"
 
 
 def test_cancelled_interactive_selection_creates_no_output():
@@ -286,7 +305,7 @@ def test_cancelled_interactive_selection_creates_no_output():
                     raise AssertionError("Cancelled selection should stop conversion")
             assert not output.exists()
             assert stdout.getvalue() == ""
-            assert "cancelled; no bundle was written" in stderr.getvalue()
+            assert "cancelled; no backup was written" in stderr.getvalue()
 
 
 def test_tag_context_preserves_actual_classification_and_does_not_merge_source_ids():
@@ -303,6 +322,34 @@ def test_tag_context_preserves_actual_classification_and_does_not_merge_source_i
         assert matching["tagCategoryNormalizations"] == 0
         assert matching["tags"][0]["id"] != tag["id"]
         assert matching["tags"][0]["source"] == tag["source"]
+
+
+def test_copied_standalone_directory_converts_without_the_finance_checkout():
+    with native_fixture() as (source, prepared, output, _):
+        tool = source.parent / "standalone-tool"
+        tool.mkdir()
+        for path in Path(__file__).parent.glob("*.py"):
+            if not path.name.startswith("test_"):
+                shutil.copy2(path, tool / path.name)
+        result = subprocess.run([sys.executable, "-B", str(tool / "convert.py"),
+                                 "--capture", str(source), "--prepared", str(prepared),
+                                 "--output", str(output), "--account-kind", "cash"],
+                                cwd=source.parent, capture_output=True, check=True)
+        assert json.loads(result.stdout)["status"] == "backup-written"
+        assert len(rows(open_backup(output), "transactions")) == 1
+        assert not (source.parent / "apps").exists()
+
+
+def test_nonzero_opening_balance_stops_before_backup_creation():
+    with fixture() as (source, prepared, output, _):
+        original = convert.map_records
+        def nonzero(*args):
+            mapped = original(*args)
+            mapped["accounts"][0]["openingBalanceMinor"] = "100"
+            return mapped
+        with patch.object(convert, "map_records", side_effect=nonzero):
+            reject(lambda: convert.convert(source, prepared, output, {"selected": "cash"}), "Nonzero opening balances")
+        assert not output.exists()
 
 
 def load_tests(loader, standard_tests, pattern):

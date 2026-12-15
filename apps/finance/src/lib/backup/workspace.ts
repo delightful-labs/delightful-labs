@@ -146,11 +146,7 @@ const rows = {
 	}),
 	transactionBatches: row({ organizationId: id, name: text.nullable() }),
 	batchTemplates: row({ organizationId: id, name: text }),
-	transactionAttachments: row({
-		transactionId: id,
-		fileId: id,
-		position: integer.nullable().optional()
-	}),
+	transactionAttachments: row({ transactionId: id, fileId: id }),
 	files: row({
 		transactionId: id,
 		accountId: id.nullable(),
@@ -292,11 +288,6 @@ function project(type: RowType, parsed: PlainRow): ArchiveRecord {
 		fields.originalBytes = { kind: 'attachment', id: parsed.id }
 	return { type, id: parsed.id, fields }
 }
-/** Construct an archive record through the same released-field allowlist as native exports. */
-export function financeArchiveRecord(type: RowType, value: Record<string, unknown>): ArchiveRecord {
-	return project(type, rows[type].strict().parse(value))
-}
-export const financeBackupRecordTypes = () => Object.keys(rows)
 /** Pure profile validation, also used after independently opening a retained file. */
 function validateFinanceGraph(payload: ArchivePayload): boolean {
 	try {
@@ -350,14 +341,6 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 		const roots = groups.get('organizations'),
 			root = roots?.get(payload.source.workspaceId)
 		if (roots?.size !== 1 || !root) return false
-		if (
-			payload.coverage.consistency === 'quiescent-single-user' &&
-			(payload.profile.version !== 2 ||
-				[...(groups.get('transactions')?.values() ?? [])].some(
-					(transaction) => transaction.source !== 'migration'
-				))
-		)
-			return false
 		const get = (type: string, value: unknown) =>
 			typeof value === 'string' ? groups.get(type)?.get(value) : undefined
 		for (const [type, group] of groups)

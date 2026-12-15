@@ -1,6 +1,6 @@
 # Toshl migration research
 
-Current scope clarification (2026-12-15): source archives stay outside Finance. The
+Current scope clarification (2026-12-15): the standalone Python importer writes a regular Finance backup directly. Source archives stay outside Finance. The
 user explicitly rejected storing Toshl backups/captures in Finance. Preservation-layer
 proposals below are historical research, superseded by the [current spec](spec.md) and
 [receipt-only delivery contract](bundle.md).
@@ -242,8 +242,7 @@ ZIP as a Finance backup, or assume existing restore supports this proposal.
 ```text
 Toshl read-only API: structured resources + full receipt downloads
   -> standalone capture / inspect / map tool
-  -> local review bundle + external capture + report
-  -> offline Finance packager
+  -> standalone Python backup writer
   -> ordinary ledger records + receipts in the existing backup profile
   -> existing Restore Workspace flow into a new workspace
 ```
@@ -253,11 +252,11 @@ offline against a sealed capture. It must not depend on Finance private modules,
 Jazz sessions or application actors. Shared contracts should use supported exports
 and plain serializable data, with exact decimals/large integers encoded as text.
 
-Finance owns a narrow local bundle validator and offline packager. It projects
-accounts, categories, tags, supported transactions and receipts through the existing
-backup profile. Original transaction IDs use the existing external-ID field and a
-generic migration source. Raw vendor JSON, original media archives and preparation
-evidence stay external; no provenance tables or foreign source documents are added.
+The standalone Python tool owns conversion, reconciliation, validation and backup writing.
+Finance uses its existing backup validator and Restore workflow. Original transaction IDs
+use the existing external-ID field with ordinary manual-source transactions. There is no
+new Finance migration schema, source type, app packager or persistence adapter. Raw vendor
+JSON, original media archives and preparation evidence stay external.
 
 Use API IDs to map relationships and trace records. Missing identities are
 unresolved, not a reason to guess from filenames, dates or amounts. Each run

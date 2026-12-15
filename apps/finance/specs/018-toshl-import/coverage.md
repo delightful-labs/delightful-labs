@@ -148,24 +148,33 @@ The ledger has 421 live transactions, four excluded deleted entries, 12 categori
 retain actual transaction categories. The prepared receipt bodies total 11,959,892 bytes and
 are unchanged from the comparison artifact approved by the user.
 
-The local bundle still verifies source pointers and member hashes. The Finance delivery
-omits those source/evidence members entirely and uses existing backup profile v2. Native
-records carry only ordinary ledger fields, source `migration` and the original transaction
-ID in the existing external-ID field. Normal Finance backups retain the imported ledger
-and receipts; they do not archive Toshl captures.
+The standalone Python converter verifies capture/preparation hashes, maps the supported
+ledger and writes one regular backup directly. There is no intermediate bundle or Finance
+packager. Native records use existing source `manual` and retain `toshl:<entry-id>` in the
+existing external-ID field. No Finance enum, column, permission or schema migration is added.
+The app receives only ordinary ledger records and actual receipt files. The external capture
+retains Toshl ordering/metadata beyond the existing Finance schema.
 
-The replacement receipt-only delivery independently verifies as envelope v1 / Finance
-profile v2, with 1,020 native records, 127 receipt attachments and 22,527,095 bytes.
-Every receipt body matches the approved preparation inventory; the preparation manifest
-still matches its approval digest. There are no source-archive records, references or JSON
-attachments. The older archive-bearing delivery was moved into a private obsolete directory.
+The standalone replacement verifies as envelope v1 / Finance profile v2, with 1,020
+records and 127 receipts in 22,518,299 bytes. Finance's actual validator accepts it.
+Every receipt matches the approved preparation. Exact transaction amounts, dates,
+descriptions, account/category/tag mappings and receipt associations match the previous
+receipt-only delivery after translating native IDs. The older archive-bearing and
+migration-source deliveries are superseded; no real Finance import has run.
 
-All 1,971 Finance unit/native tests, 108 restore experiments and 49 Python tests pass.
-The 10 receipt/import browser scenarios pass, including actual conversion, Restore UI,
-two cold offline restarts and ordinary backup. Both historical alpha.59 v1/v2 restore
-UI scenarios pass. Finance/test types, generated schema, E2E scopes, formatting,
-guidance and dependency links pass. These are local results; hosted CI is reported
-separately. No real Finance import has run.
+All 1,932 Finance unit/native tests, 107 existing restore experiments and 51 Python tests
+pass locally. A copied standalone tool directory converts successfully without the Finance
+checkout. The 10 receipt/import browser scenarios pass, including the actual Python-created
+file through ordinary Restore, edits across two cold offline browser-process restarts,
+exact PDF bytes and a regular subsequent backup. Both historical alpha.59 v1/v2 restore UI
+scenarios pass. Types, unchanged generated schema, E2E scopes, formatting, guidance and
+workspace dependency links pass. Hosted CI is reported separately.
+
+At the user's explicit approval, the domain validator accepts the generic format's existing
+`quiescent-single-user` consistency value alongside native Jazz exports. Finance's only
+runtime differences are this small compatibility predicate, shared backup byte limits and
+PDF attachment support. The schema, permissions, transaction sources, ordinary transaction
+validation, restore planner and backup controller are unchanged from the PR base.
 
 ## Prior attachment export inspection
 

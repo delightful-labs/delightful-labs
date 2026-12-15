@@ -1,106 +1,69 @@
-# Local migration bundle and receipt-only delivery
+# Standalone Finance backup contract
 
-The source tool lives in `tools/finance-migration`, without Finance/Jazz imports. Finance
-owns a small offline packager and its existing authenticated Restore flow. Removing the
-Toshl tool leaves ordinary ledger records, receipts and Finance backups usable.
+The Toshl importer produces Finance's existing backup format directly. Its capture,
+preparation, mapping and writer modules all live in `tools/finance-migration`. There is no
+migration-bundle DTO, intermediate copied bundle directory, Finance pack command or app-side
+importer. Removing the directory leaves normal Finance records and receipts.
 
-## Data boundary
+## File contents
 
-There are three distinct artifacts:
+`backup.py` writes an ordinary plaintext `DLF-BACKUP` envelope v1: base64 UTF-8 payload
+plus SHA-256. The payload uses `delightful.finance.workspace` profile v2 with the existing
+complete record-type inventory and typed field representation. No new wire format is added.
 
-| Artifact            | Contents                                                          | Destination                        |
-| ------------------- | ----------------------------------------------------------------- | ---------------------------------- |
-| API capture         | Unchanged responses and full original media                       | Separate private directory/archive |
-| Local review bundle | Normalized ledger DTOs, file digests and source pointers/evidence | Offline packager input only        |
-| Finance delivery    | Normal Finance records and the selected receipt files             | Existing Finance Restore           |
+Only organizations, accounts, referenced categories/tags, transactions, transaction-tag
+links, files and transaction-attachment links are populated. Membership/provenance reference
+records remain empty; normal Restore creates the destination owner. Fresh UUIDs identify
+native rows, and typed references connect them. Original source audit fields are null;
+Jazz assigns destination audit metadata during normal Restore.
 
-Finance never receives the capture, neutral `bundle.json`, preparation manifest, raw API
-responses, deleted-entry tombstones or unused original media. The importer adds no archive
-storage tables or typed provenance relations. There is no source-extraction command.
-The original capture is retained outside Finance if the user wants a separate archive.
+Transactions use existing source `manual` and the external-ID field `toshl:<entry-id>`.
+No enum, column, permission or schema migration is needed. Tag context mappings retain
+actual transaction classification. The tool does not pretend to create SimpleFIN imports.
 
-An optimized receipt is ordinary financial attachment data. Its original remains external.
-An unchanged PDF or image selected because it is smaller is copied only as the actual receipt,
-not also as hidden preservation. Shared receipts get per-transaction file rows because normal
-Finance attachment grants are transaction-scoped.
+Only the chosen receipt bodies appear as attachments. File names use detected MIME
+extensions; PDF bytes stay exact. No Toshl response JSON, capture/preparation manifests,
+tombstones, evidence files or unused original media enter the payload. The regular schema
+has no explicit receipt-position field, so no position extension is emitted. Associations
+are retained, and source order stays in the external capture.
 
-## Local input contract
+## Conversion and output
 
-`bundle.json` has format `delightful-finance-migration`, version one. It contains a source
-namespace, selected accounts, supporting categories/tags, transactions, attachments, excluded
-deleted entries, local member inventory, field dispositions and normalization counts. Its
-schema is [migration-bundle.ts](../../src/lib/validation/migration-bundle.ts).
+`convert.py` reads and verifies the existing capture/preparation inventories, invokes exact
+Toshl mapping, builds the ordinary records and writes one `.dlfbackup`. Interactive account
+kind choices occur before output; flags support unattended use. Missing mappings, nonzero
+openings and unsupported financial semantics stop conversion. Unknown source attributes
+remain in the external capture; they are not invented as executable Finance behavior.
 
-Amounts cross the boundary as exact integer text. Stable source references use a local
-JSON file, JSON pointer and source ID. Indexed members carry relative paths, MIME, byte
-counts and SHA-256 digests. The offline packager verifies these inputs; their presence in
-the local bundle does not authorize uploading them to Finance.
+The writer independently hashes each delivered receipt, applies standard typed values,
+canonical JSON ordering and the exact envelope digest, then publishes a closed mode-600
+file atomically without overwrite. File data and credentials are never logged. The importer
+uses no network after capture and needs no Finance credentials or app session.
 
-Account kinds are explicit. Interactive conversion asks Cash/Bank/Card for each selected
-account, showing its name and currency, with no default. Invalid/empty input asks again;
-EOF/cancellation stops before bundle creation. Explicit CLI mappings skip prompts. A
-non-terminal review without mappings remains unresolved and cannot be packaged.
+The shared limits are 256 MiB payload, 192 MiB per-file/aggregate attachments, 50,000 records,
+5,000 attachments and 500,000 JSON values. Ordinary transaction receipts stay at 10 MiB each
+and five per transaction. Delivery preflight also reserves capacity for Finance's existing
+retained recovery payload and a subsequent normal backup. The codec remains whole-buffer
+JSON/base64; absolute-limit/mobile memory qualification is outside this dataset evidence.
 
-## Mapping
+## Consistency compatibility
 
-- Capture only selected accounts' entries and referenced media. Shared catalogs remain
-  external except the categories/tags needed by those entries.
-- Reconcile captured live counts and opening plus signed ledger amounts to the checkpoint.
-  Unsupported financial semantics stop conversion; never fabricate opening transactions.
-- The first qualified subset has zero openings, no transfers/splits/FX/repeats/pending states,
-  and USD/TZS precision two. Do not silently flatten unsupported entries.
-- Category/tag kinds follow the entry direction. A system category is mapped per direction.
-  A tag used under another category gets a deterministic category-context tag while retaining
-  its name; the transaction keeps its actual category. Distinct IDs are not merged by label.
-- Each transaction uses source `migration` and external ID `namespace:source-entry-id` in the
-  existing transaction fields. The importer adds no source-specific database tables.
-- Imported receipts use their verified prepared bytes without another image encoding pass.
-  File extensions reflect MIME; PDF bytes stay exact. Attachment positions preserve order.
-- Native destination IDs are new UUIDs. Source audit fields are empty in the delivery; Jazz
-  supplies destination audit facts. Booked-on dates retain the actual source calendar date.
-- Archived accounts are archived at delivery snapshot time; that is not a claimed historical
-  Toshl archive timestamp.
+The existing generic format supports `quiescent-single-user`, which truthfully describes
+offline conversion of verified captured data. At the user's explicit approval, Finance accepts
+that existing value alongside `jazz-exclusive-transaction`, which native exports continue to
+use. This is a small regular-backup compatibility change; the standalone writer does not
+falsely claim a Jazz transaction. Access checks, integrity checks and destination confirmation
+remain the existing ones.
 
-## Packaging and writes
+## Qualification
 
-The packager's single finite operation reads private local input, verifies member hashes and
-source pointers, projects ledger records/receipt bodies, checks the existing Finance profile
-and capacity, seals the delivery, independently reopens it, then atomically publishes a new
-owner-only file. It needs no Finance credentials or network. Optional encryption reads exact
-password bytes from stdin; trailing whitespace/newlines are meaningful.
+Python tests exercise selected accounts, exact amounts, reconciled counts/balances, refusal
+of unsupported semantics, corrupted media, account type prompts, source immutability and
+owner-only regular backup output. Native WebP qualification checks actual decoder output.
+Finance integration consumes the real Python-produced file through the ordinary profile
+validator and Restore UI, edits through two cold offline restarts, checks PDF bytes and
+exports a regular backup. No custom importer workflow is present in Finance.
 
-New delivery uses Finance backup profile v2 with the offline single-user consistency marker.
-That marker is admitted only for migration-labelled transactions. The native Restore flow
-still enforces destination ownership, references, staged writes and publication. Ordinary
-transaction creation cannot forge migration-labelled rows.
-
-Existing Finance Restore retains its own Finance recovery payload as it already did. That
-payload now contains only normal Finance ledger data and receipts, with no Toshl capture or
-review-bundle content. Existing source-document/history handling is unchanged. No new
-importer-specific recovery behavior, private-source marker or backup profile is introduced.
-
-Shared defaults are 256 MiB decoded payload and 192 MiB per-file/aggregate attachment data.
-The outer bound includes base64 and crypto/header overhead. The same bounds apply to every
-supported envelope version. New envelopes use version one; earlier capacity-only version-two
-files remain generically readable. Normal receipt upload limits stay unchanged. Delivery
-preflight reserves capacity for Finance's existing retained recovery input and later backup.
-
-## Restore planning readability
-
-Destination fields are explicit, rather than copied by removing audit fields through rest
-objects. Record/artifact ID helpers identify reference rewrites. Preparation, financial-graph
-and activation digests have named fields. Before/after plans for actual historical alpha.59
-v1/v2 fixtures have identical canonical bytes, including saved-intent reconstruction.
-
-## Qualification and user review
-
-Checks cover actual Python-to-Finance conversion, exact decimal mapping, PDF/image bytes,
-ordered attachments, selected accounts, malformed/mismatched input, atomic non-overwriting
-output, password handling, source immutability and schema upgrade. Delivery checks explicitly
-require receipt-only attachments and reject source-preservation record types. Browser checks
-import through Restore, edit through cold offline restarts, and export a normal Finance backup;
-any retained JSON document must be a Finance payload, never a Toshl capture or neutral bundle.
-
-The user approved Cash and receipt readability for the selected account. The old preservation
-schema, source extraction and archive-bearing delivery are removed from this unreleased PR.
-No real Finance import or production schema change has been performed.
+The user approved Cash and receipt readability for the selected account. Historical private
+capture-bearing deliveries and the former intermediate-bundle delivery are obsolete. No real
+financial import, production schema change, merge or deployment has run.
