@@ -8,7 +8,8 @@
 	import WorkspaceNameForm from '#lib/components/workspaces/WorkspaceNameForm.svelte'
 	import WorkspaceCreation from '#lib/components/workspaces/WorkspaceCreation.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
-	import { Heading } from 'delightful-ui'
+	import { Heading, Button } from 'delightful-ui'
+	import { WorkspaceDeletionDialog } from 'delightful-local-first/workspace'
 	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
@@ -68,6 +69,41 @@
 			onrestore={(file, password) => client.startWorkspaceRestore(file, password, state.current)}
 			oncommand={(command) => client.workspaceRestoreCommand(command, state.current)}
 		/>
+	{/if}
+	{#if state.current.workspaceDeletion}
+		{@const deletion = state.current.workspaceDeletion}
+		<WorkspaceDeletionDialog
+			scope={`${state.current.sessionRevision}:${state.current.selection.revision}`}
+			name={deletion.name}
+			canDelete={deletion.canDelete}
+			messages={{
+				heading: m['actions.delete_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
+				confirmation: (name) => m['status.confirm_delete_name']({ name }),
+				cancel: m['actions.cancel']()
+			}}
+			onDelete={() => client.deleteWorkspace(state.current)}
+		/>
+		<div role="status">
+			{deletion.priority === 'status' && deletion.messageKey
+				? m[deletion.messageKey]({
+						subject: m['nouns.workspace']({ count: 1 }),
+						name: deletion.messageName
+					})
+				: ''}
+		</div>
+		<div role="alert">
+			{deletion.priority === 'alert' && deletion.messageKey
+				? m[deletion.messageKey]({
+						subject: m['nouns.workspace']({ count: 1 }),
+						name: deletion.messageName
+					})
+				: ''}
+		</div>
+		{#if deletion.canRetryNavigation}
+			<Button onclick={() => client.retryDeleteNavigation(state.current)}
+				>{m['actions.retry']()}</Button
+			>
+		{/if}
 	{/if}
 	<WorkspaceCreation />
 </PageLayout>

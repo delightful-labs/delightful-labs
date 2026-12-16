@@ -1,3 +1,4 @@
+import { createFinanceWorkspaceDeletion } from '../../machines/workspaces/workspace-deletion.js'
 import { workerTransferRecord } from '../../contracts/worker-transfers.js'
 import { createAccountDeleteGrantMachine } from '../../machines/accounts/account-delete-grants.js'
 import { workerWorkspaceMember, workerAccountGrant } from '../../contracts/worker-accounts.js'
@@ -57,7 +58,9 @@ export function createFinanceWorkerBinding({
 	binding: object
 	recovery: { source: RecoveryScopeSource; capability: RecoveryPhraseCapability }
 }): FinanceWorkerCapabilities {
+	const deletion = createFinanceWorkspaceDeletion(db, isCurrent)
 	return {
+		workspaceDeletion: (spawn, request) => spawn(deletion, { input: { request } }),
 		prepareWorkspaceRestore: (file, password) => {
 			if (!isCurrent()) throw new Error('Finance restoration binding retired')
 			const config = db.getConfig()
@@ -238,7 +241,8 @@ export function createFinanceWorkerBinding({
 										name: row.name,
 										kind: row.kind,
 										defaultCurrency: row.defaultCurrency,
-										ownerId: row.ownerId
+										ownerId: row.ownerId,
+										deletionRequestedBy: row.deletionRequestedBy
 									})
 								: null
 						)

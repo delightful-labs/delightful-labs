@@ -1,3 +1,10 @@
+import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
+import type {
+	WorkspaceDeletionResult,
+	WorkspaceDeletionRequest,
+	WorkspaceDeletionSpawner
+} from 'delightful-local-first/workspace/deletion/workflow'
+import type { WorkspaceDeletionScope } from '../workspaces/workspace-deletion.js'
 import { createOrderedSignOutMachine } from 'delightful-local-first/session/sign-out/workflow'
 import {
 	financeAtprotoMachine,
@@ -122,7 +129,25 @@ type SignOutRequest = {
 	continuation: 'resume' | 'close'
 }
 const financeSignOutMachine = createOrderedSignOutMachine()
+type Deletion = {
+	operationId: string
+	workspaceId: string
+	name: string
+	scope: WorkspaceDeletionScope
+	operation: WorkspaceDeletionSpawner<WorkspaceDeletionScope>
+	continuation: 'resume' | 'close' | 'invalidate'
+}
+const deletionOwner = createOwnedOperation<
+	WorkspaceDeletionRequest<WorkspaceDeletionScope>,
+	WorkspaceDeletionResult<WorkspaceDeletionScope>,
+	{ type: 'CANCEL' | 'SHUTDOWN' }
+>()
 type Context = Input & {
+	deletion: Deletion | undefined
+	deletionAttempt: number
+	deletionResult: WorkspaceDeletionResult<WorkspaceDeletionScope> | undefined
+	deletionNavigationFailed: boolean
+
 	signedOutBinding: object | undefined
 	signOutRequest: SignOutRequest | undefined
 	signOutFeedback: FinanceAuthMessage | undefined
@@ -161,6 +186,14 @@ type Context = Input & {
 	readBinding: object | undefined
 	sessionStatus: SessionRuntimeView['status']
 }
+function deletionSessionPatch(
+	context: Context,
+	observation: SessionRuntimeObservation<FinanceWorkerCapabilities> | undefined
+) {
+	return observation?.status === 'ready' && observation.binding === context.deletion?.scope.binding
+		? {}
+		: { deletion: undefined, deletionResult: undefined, deletionNavigationFailed: false }
+}
 const observeSession = createCallbackLogic<{ type: 'REFRESH' }, FinanceWorkerSession>(
 	({ input, receive, sendBack }) => {
 		let active = true
@@ -188,6 +221,10 @@ const observeSession = createCallbackLogic<{ type: 'REFRESH' }, FinanceWorkerSes
 	}
 )
 
+/** A committed deletion intent withdraws active workspace access, independently of session readiness. */
+function activeWorkspaceMembership(context: Context) {
+	return context.facts?.workspace?.deletionRequestedBy ? null : context.facts?.membership
+}
 function archiveObservation(context: Context): ArchiveObservation {
 	return {
 		identityId: context.ready?.identityId ?? null,
@@ -201,7 +238,7 @@ function archiveObservation(context: Context): ArchiveObservation {
 			context.facts.grants === null,
 		failed: context.facts?.status === 'failed',
 		accounts: context.facts?.accounts?.filter((account) => !account.archivedAt) ?? [],
-		membership: context.facts?.membership,
+		membership: activeWorkspaceMembership(context),
 		grants: context.facts?.grants ?? []
 	}
 }
@@ -293,11 +330,11 @@ function formsObservation(context: Context): FinanceFormsObservation {
 		backup: {
 			identityId: creation.identityId,
 			workspaceId: creation.organizationId,
-			membershipId: context.facts?.membership?.id ?? null,
-			memberUserId: context.facts?.membership?.userId ?? null,
+			membershipId: creation.membership?.id ?? null,
+			memberUserId: creation.membership?.userId ?? null,
 			ownerId: context.facts?.workspace?.ownerId ?? null,
-			role: context.facts?.membership?.role ?? null,
-			access: context.facts?.membership?.accountAccessMode ?? null,
+			role: creation.membership?.role ?? null,
+			access: creation.membership?.accountAccessMode ?? null,
 			sessionReady: creation.sessionReady,
 			attached: creation.binding !== null,
 			loading: context.facts?.workspace === undefined || context.facts?.membership === undefined,
@@ -321,7 +358,7 @@ function formsObservation(context: Context): FinanceFormsObservation {
 			workspaceError: context.facts?.status === 'failed',
 			membershipError: context.facts?.status === 'failed',
 			workspace: context.facts?.workspace,
-			membership: context.facts?.membership
+			membership: creation.membership
 		},
 		classification: {
 			binding: creation.binding,
@@ -480,6 +517,8 @@ export function createFinanceWorkerMachine({
 					WorkerCommandScope & { form: 'name' | 'avatar'; command: WorkerFormCommand }
 				>(),
 				WORKSPACE_SETTINGS: types<WorkerCommandScope & { command: WorkerFormCommand }>(),
+				DELETE_WORKSPACE: types<WorkerCommandScope>(),
+				RETRY_DELETE_NAVIGATION: types<WorkerCommandScope>(),
 				CLASSIFICATION: types<
 					WorkerCommandScope & { form: ClassificationForm; command: WorkerFormCommand }
 				>(),
@@ -505,7 +544,8 @@ export function createFinanceWorkerMachine({
 				oauth: types<ActorRefFrom<typeof financeAtprotoMachine>>(),
 				sessionObservation: types<ActorRefFrom<typeof observeSession>>(),
 				queries: types<ActorRefFrom<typeof financeQueriesMachine>>(),
-				forms: types<ActorRefFrom<ReturnType<typeof createFinanceFormsMachine>>>()
+				forms: types<ActorRefFrom<ReturnType<typeof createFinanceFormsMachine>>>(),
+				deletion: types<ActorRefFrom<typeof deletionOwner>>()
 			}
 		},
 		actors: {
@@ -517,13 +557,27 @@ export function createFinanceWorkerMachine({
 			closeSession: sessionCloseMachine,
 			retrySession: createSessionChangeMachine<SessionRuntimeChangeInput>((input) => input),
 			closeStore,
-			closeBroker
+			closeBroker,
+			deletion: deletionOwner,
+			deletionNavigation: createAsyncLogic({
+				run: ({
+					input,
+					signal
+				}: {
+					input: { navigate: WorkspaceNavigate; href: string }
+					signal: AbortSignal
+				}) => input.navigate('/settings/workspace', signal, input.href, true)
+			})
 		}
 	}).createMachine({
 		id: 'finance-worker',
 		initial: 'running',
 		context: ({ input }) => ({
 			...input,
+			deletion: undefined,
+			deletionAttempt: 0,
+			deletionResult: undefined,
+			deletionNavigationFailed: false,
 			authAdmission: undefined,
 			signedOutBinding: undefined,
 			signOutRequest: undefined,
@@ -865,6 +919,7 @@ export function createFinanceWorkerMachine({
 						) {
 							const next = {
 								...context,
+								...deletionSessionPatch(context, ready),
 								signedOutBinding: ready?.status === 'signed-out' ? ready.binding : undefined,
 								authAdmission: undefined,
 								ready: undefined,
@@ -886,6 +941,7 @@ export function createFinanceWorkerMachine({
 						if (ready?.status !== 'ready') {
 							const next = {
 								...context,
+								...deletionSessionPatch(context, ready),
 								sessionRevision:
 									ready?.status === 'signed-out' && context.signedOutBinding !== ready.binding
 										? context.sessionRevision + 1
@@ -906,6 +962,7 @@ export function createFinanceWorkerMachine({
 							return { context: { ready, sessionStatus: view.status } }
 						const next = {
 							...context,
+							...deletionSessionPatch(context, ready),
 							signedOutBinding: undefined,
 							authAdmission: undefined,
 							ready,
@@ -1220,6 +1277,59 @@ export function createFinanceWorkerMachine({
 							command: event.command
 						})
 					},
+					DELETE_WORKSPACE: ({ context, event }, enq) => {
+						const ready = context.ready,
+							workspace = context.facts?.workspace,
+							member = context.facts?.membership
+						if (
+							!sameCommandScope(context, event) ||
+							context.facts?.status !== 'ready' ||
+							context.offline ||
+							!ready?.capabilities.workspaceDeletion ||
+							!workspace ||
+							workspace.id !== context.selection.workspaceId ||
+							workspace.ownerId !== ready.identityId ||
+							member?.role !== 'owner' ||
+							member.userId !== ready.identityId ||
+							member.organizationId !== workspace.id ||
+							context.restoration ||
+							!context.forms ||
+							context.forms.binding !== ready.binding ||
+							context.deletionResult?.result.settlement.kind === 'unresolved' ||
+							context.deletionResult?.intent === 'unresolved'
+						)
+							return
+						enq.sendTo(context.forms.owner, { type: 'SHUTDOWN' })
+						return {
+							target: '#finance-worker.deleting.draining',
+							context: {
+								deletion: {
+									operationId: `${ready.identityId}:${workspace.id}:${context.sessionRevision}:${context.deletionAttempt + 1}`,
+									workspaceId: workspace.id,
+									name: workspace.name,
+									scope: { identityId: ready.identityId, binding: ready.binding },
+									operation: ready.capabilities.workspaceDeletion,
+									continuation: 'resume'
+								},
+								deletionAttempt: context.deletionAttempt + 1,
+								deletionResult: undefined,
+								deletionNavigationFailed: false,
+								facts: undefined,
+								readBinding: undefined,
+								formsView: undefined
+							}
+						}
+					},
+					RETRY_DELETE_NAVIGATION: ({ context, event }) =>
+						sameCommandScope(context, event) &&
+						context.deletionNavigationFailed &&
+						context.deletionResult?.result.settlement.kind === 'confirmed'
+							? {
+									target: '#finance-worker.deleting.navigating',
+									context: { deletionNavigationFailed: false }
+								}
+							: undefined,
+
 					WORKSPACE_SETTINGS: ({ context, event }, enq) => {
 						if (
 							!sameCommandScope(context, event) ||
@@ -1540,6 +1650,209 @@ export function createFinanceWorkerMachine({
 					}
 				}
 			},
+			deleting: {
+				initial: 'draining',
+				on: {
+					NATIVE_FAILED: ({ context }, enq) => {
+						enq.sendTo('deletion', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+						return {
+							context: {
+								deletion: {
+									...required(context.deletion),
+									continuation: context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+								}
+							}
+						}
+					},
+					READ_DISPOSAL_FAILED: ({ context }, enq) => {
+						enq.sendTo('deletion', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+						return {
+							context: {
+								deletion: {
+									...required(context.deletion),
+									continuation: context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+								}
+							}
+						}
+					},
+					FORMS_VIEW: {},
+					FORMS_FAILED: ({ context, event }) =>
+						context.forms?.binding === event.binding
+							? { target: '#finance-worker.drainFailed' }
+							: undefined,
+					SESSION: ({ context, event }, enq) => {
+						const observation = event.view.observation
+						if (
+							event.view.stage === 'active' &&
+							observation?.status === 'ready' &&
+							observation.binding === context.deletion?.scope.binding
+						)
+							return
+						if (context.deletion) {
+							enq.sendTo('deletion', { type: 'INTERRUPT', command: { type: 'CANCEL' } })
+							return {
+								context: {
+									deletion: {
+										...context.deletion,
+										continuation: context.deletion.continuation === 'close' ? 'close' : 'invalidate'
+									}
+								}
+							}
+						}
+					},
+					CLOSE: ({ context }, enq) => {
+						if (context.deletion) {
+							enq.sendTo('deletion', { type: 'INTERRUPT', command: { type: 'SHUTDOWN' } })
+							return { context: { deletion: { ...context.deletion, continuation: 'close' } } }
+						}
+					},
+					SELECT_CONTEXT: ({ context, event }, enq) => {
+						if (event.selection.revision <= context.selection.revision) return
+						if (context.deletion) {
+							enq.sendTo('deletion', { type: 'INTERRUPT', command: { type: 'CANCEL' } })
+							return {
+								context: {
+									deletion: {
+										...context.deletion,
+										continuation: context.deletion.continuation === 'close' ? 'close' : 'invalidate'
+									}
+								}
+							}
+						}
+					}
+				},
+				states: {
+					draining: {
+						on: {
+							NATIVE_FAILED: ({ context }) => ({
+								context: {
+									deletion: {
+										...required(context.deletion),
+										continuation:
+											context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+									}
+								}
+							}),
+							READ_DISPOSAL_FAILED: ({ context }) => ({
+								context: {
+									deletion: {
+										...required(context.deletion),
+										continuation:
+											context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+									}
+								}
+							}),
+							// No deletion child exists yet. Preserve interruption until actual financial cleanup finishes.
+							CLOSE: ({ context }) => ({
+								context: { deletion: { ...required(context.deletion), continuation: 'close' } }
+							}),
+							SESSION: ({ context, event }) =>
+								event.view.observation?.status === 'ready' &&
+								event.view.observation.binding === context.deletion?.scope.binding
+									? undefined
+									: {
+											context: {
+												deletion: {
+													...required(context.deletion),
+													continuation:
+														context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+												}
+											}
+										},
+							SELECT_CONTEXT: ({ context, event }) =>
+								event.selection.revision <= context.selection.revision
+									? undefined
+									: {
+											context: {
+												deletion: {
+													...required(context.deletion),
+													continuation:
+														context.deletion?.continuation === 'close' ? 'close' : 'invalidate'
+												}
+											}
+										},
+							FORMS_CLOSED: ({ context, event }, enq) => {
+								if (!context.forms || event.binding !== context.forms.binding) return
+								enq.stop(context.forms.observer)
+								return { target: 'admitting', context: { forms: undefined, formsView: undefined } }
+							}
+						}
+					},
+					admitting: {
+						type: 'choice',
+						choice: ({ context }) => ({
+							target: context.deletion?.continuation === 'resume' ? 'working' : 'resuming'
+						})
+					},
+					working: {
+						invoke: {
+							id: 'deletion',
+							src: 'deletion',
+							input: ({ context }) => ({
+								operationId: required(context.deletion).operationId,
+								input: {
+									operationId: required(context.deletion).operationId,
+									workspaceId: required(context.deletion).workspaceId,
+									scope: required(context.deletion).scope
+								},
+								spawn: required(context.deletion).operation
+							}),
+							onDone: ({ event, context }) => {
+								if (event.output.kind === 'failed') return { target: '#finance-worker.drainFailed' }
+								return {
+									target:
+										context.deletion?.continuation === 'resume' &&
+										event.output.output.result.settlement.kind === 'confirmed'
+											? 'navigating'
+											: 'resuming',
+									context: { deletionResult: event.output.output }
+								}
+							},
+							onError: { target: '#finance-worker.drainFailed' }
+						}
+					},
+					navigating: {
+						on: {
+							SESSION: {},
+							NATIVE_FAILED: {},
+							READ_DISPOSAL_FAILED: {},
+							SELECT_CONTEXT: {},
+							CLOSE: ({ context }) => ({
+								context: { deletion: { ...required(context.deletion), continuation: 'close' } }
+							})
+						},
+						invoke: {
+							src: 'deletionNavigation',
+							input: ({ context }) => ({
+								navigate: context.navigate,
+								href: context.href ?? '/settings/workspace'
+							}),
+							onDone: { target: 'resuming' },
+							onError: { target: 'resuming', context: { deletionNavigationFailed: true } }
+						}
+					},
+					resuming: {
+						entry: (_args, enq) => enq.sendTo('sessionObservation', { type: 'REFRESH' }),
+						always: ({ context }) => {
+							return {
+								target:
+									context.deletion?.continuation === 'close'
+										? '#finance-worker.draining'
+										: '#finance-worker.running.waiting',
+								context: {
+									ready: undefined,
+									facts: undefined,
+									readBinding: {},
+									formsView: undefined,
+									selection: { workspaceId: null, revision: context.selection.revision + 1 },
+									sessionRevision: context.sessionRevision + 1
+								}
+							}
+						}
+					}
+				}
+			},
+
 			retiringForms: {
 				on: {
 					FORMS_VIEW: {},
@@ -2033,6 +2346,45 @@ export function selectFinanceWorkerView(
 			context.ledgerPage,
 			context.selectedAccountIds
 		),
+		workspaceDeletion: {
+			canDelete:
+				!context.offline &&
+				snapshot.matches({ running: 'ready' }) &&
+				context.facts?.status === 'ready' &&
+				!!context.ready?.capabilities.workspaceDeletion &&
+				!!context.facts?.workspace &&
+				context.facts.workspace.ownerId === context.ready.identityId &&
+				context.facts.membership?.role === 'owner' &&
+				context.facts.membership.userId === context.ready.identityId &&
+				context.facts.membership.organizationId === context.selection.workspaceId &&
+				!context.restoration &&
+				context.deletionResult?.result.settlement.kind !== 'unresolved' &&
+				context.deletionResult?.intent !== 'unresolved',
+			busy: snapshot.matches('deleting'),
+			canRetryNavigation: context.deletionNavigationFailed,
+			name: context.facts?.workspace?.name ?? context.deletion?.name ?? '',
+			messageName: context.deletion?.name ?? '',
+			messageKey: snapshot.matches('deleting')
+				? 'forms.settling'
+				: context.deletionNavigationFailed
+					? 'forms.completion_failed'
+					: context.deletionResult?.result.settlement.kind === 'confirmed'
+						? 'status.removed_subject_name'
+						: context.deletionResult?.result.settlement.kind === 'unresolved' ||
+							  context.deletionResult?.intent === 'unresolved'
+							? 'forms.unknown'
+							: context.deletionResult?.result.outcome === 'cancelled'
+								? 'forms.scope_changed'
+								: context.deletionResult
+									? 'errors.operation_failed'
+									: null,
+			priority:
+				(context.deletionResult && context.deletionResult.result.settlement.kind !== 'confirmed') ||
+				context.deletionNavigationFailed
+					? 'alert'
+					: 'status'
+		},
+
 		workspaceCreation: group?.workspaceCreation ?? null,
 		backup: group?.backup ?? null,
 		workspaceRestore: group?.workspaceRestore ?? null,

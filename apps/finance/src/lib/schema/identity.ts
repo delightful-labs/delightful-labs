@@ -24,7 +24,8 @@ export const identitySchema = {
 			name: s.string(),
 			kind: s.enum('personal', 'business'),
 			defaultCurrency: s.string(),
-			ownerId: s.uuid()
+			ownerId: s.uuid(),
+			deletionRequestedBy: s.uuid().optional()
 		},
 		{
 			members: s.reverse('organizationMembers', 'organization'),

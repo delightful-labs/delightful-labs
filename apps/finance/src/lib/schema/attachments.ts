@@ -22,6 +22,8 @@ export const attachmentsSchema = {
 		},
 		{
 			transaction: s.rel('transactions', 'transactionId'),
+			organization: s.rel('organizations', 'organizationId'),
+			account: s.rel('accounts', 'accountId'),
 			parts: s.reverse('fileParts', 'file')
 		}
 	),
@@ -34,5 +36,8 @@ export const attachmentsSchema = {
 		},
 		{ file: s.rel('files', 'fileId') }
 	),
-	uploads: s.table({ fileId: s.uuid(), status: s.enum('pending', 'complete', 'failed') }, {})
+	uploads: s.table(
+		{ fileId: s.uuid(), status: s.enum('pending', 'complete', 'failed') },
+		{ file: s.rel('files', 'fileId') }
+	)
 }

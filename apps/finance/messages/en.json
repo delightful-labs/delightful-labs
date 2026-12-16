@@ -505,6 +505,7 @@
 		"later": "Later"
 	},
 	"status": {
+		"confirm_delete_name": "Delete {name}? This cannot be undone.",
 		"preparing_subject": "Preparing {subject}…",
 		"download_started": "Download started.",
 		"archived_subject_name": "{subject} {name} archived.",

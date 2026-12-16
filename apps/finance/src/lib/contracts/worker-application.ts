@@ -1,3 +1,5 @@
+import type { WorkspaceDeletionSpawner } from 'delightful-local-first/workspace/deletion/workflow'
+import type { WorkspaceDeletionScope } from '../machines/workspaces/workspace-deletion.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
 import { workerSamplesView } from './worker-forms.js'
@@ -330,6 +332,16 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 		selection: workerSelection,
 		filters: workerLedgerFilters
 	}),
+	z.strictObject({
+		type: z.literal('DELETE_WORKSPACE'),
+		sessionRevision,
+		selection: workerSelection
+	}),
+	z.strictObject({
+		type: z.literal('RETRY_DELETE_NAVIGATION'),
+		sessionRevision,
+		selection: workerSelection
+	}),
 	z.strictObject({ type: z.literal('CLOSE') })
 ])
 export const financeRecoveryRead = z.strictObject({
@@ -469,6 +481,26 @@ export const financeWorkerView = z.strictObject({
 	accountOrder: workerAccountOrderView.nullable(),
 	classification: workerClassificationView.nullable(),
 	profile: z.strictObject({ row: workerProfile.nullable(), forms: workerProfileForms }).nullable(),
+	workspaceDeletion: z
+		.strictObject({
+			canDelete: z.boolean(),
+			busy: z.boolean(),
+			canRetryNavigation: z.boolean(),
+			name: z.string(),
+			messageName: z.string(),
+			messageKey: z
+				.enum([
+					'forms.settling',
+					'status.removed_subject_name',
+					'errors.operation_failed',
+					'forms.unknown',
+					'forms.scope_changed',
+					'forms.completion_failed'
+				])
+				.nullable(),
+			priority: z.enum(['status', 'alert'])
+		})
+		.optional(),
 	workspaceCreation: workerWorkspaceCreationView.nullable(),
 	backup: workerBackupView.nullable(),
 	workspaceRestore: workerWorkspaceRestoreView.nullable(),
@@ -529,6 +561,7 @@ export type FinanceWorkerCommand = z.infer<typeof financeWorkerCommand>
 export type FinanceWorkerOpen = z.infer<typeof financeWorkerOpen>
 export type FinanceWorkerConfiguration = Omit<FinanceWorkerOpen, 'type' | 'hostId'>
 export type FinanceWorkerCapabilities = {
+	workspaceDeletion?: WorkspaceDeletionSpawner<WorkspaceDeletionScope>
 	observeBankConnections(
 		workspaceId: string,
 		publish: (rows: BankSource['connections']) => void,

@@ -463,6 +463,10 @@
 		"./worker/browser-job": {
 			"types": "./dist/machines/lifecycle/browser-worker-job.d.ts",
 			"default": "./dist/machines/lifecycle/browser-worker-job.js"
+		},
+		"./workspace/deletion/workflow": {
+			"types": "./dist/machines/workspaces/deletion.d.ts",
+			"default": "./dist/machines/workspaces/deletion.js"
 		}
 	},
 	"svelte": "./dist/index.js",
