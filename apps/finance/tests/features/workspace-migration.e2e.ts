@@ -5,6 +5,7 @@ import { toshlBackupFixture } from '../helpers/toshl-backup.js'
 import { installWorkspaceSettingsTest, start as startWorkspace } from '../helpers/workspace.js'
 import { financeFixture } from '../helpers/worker-fixture.js'
 import { persisted } from '../helpers/transactions.js'
+import { openCreationModal } from '../helpers/ui.js'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
 import { financeBackupLimits } from '../../src/lib/backup/limits.js'
@@ -40,7 +41,8 @@ test(
 		try {
 			let page = await context.newPage()
 			await startWorkspace(page)
-			const restore = page.getByRole('region', { name: 'Restore Workspace', exact: true })
+			const restore = await openCreationModal(page, 'Restore Workspace')
+			await expect(restore.getByLabel('Password', { exact: true })).toHaveCount(0)
 			await restore.getByLabel('Backup', { exact: true }).setInputFiles(fixture.file)
 			await restore.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
 			await restore.getByRole('button', { name: 'Create Workspace', exact: true }).click()
@@ -127,13 +129,13 @@ test(
 					amountMinor: 1234
 				})
 			await startWorkspace(page)
-			await page.getByLabel('Current Workspace', { exact: true }).selectOption(actual.workspaceId)
-			await expect(page.getByLabel('Current Workspace', { exact: true })).toHaveValue(
-				actual.workspaceId
-			)
-			await page.locator('#workspace-backup-protection').selectOption('none')
+			const origin = page.url()
+			const backup = await openCreationModal(page, 'Backup Workspace')
+			await backup.getByLabel('Select Workspace', { exact: true }).selectOption(actual.workspaceId)
+			await expect(page).toHaveURL(origin)
+			await backup.getByLabel('Backup', { exact: true }).selectOption('none')
 			const downloaded = page.waitForEvent('download')
-			await page.getByRole('button', { name: 'Download Backup', exact: true }).click()
+			await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
 			const download = await downloaded,
 				path = await download.path()
 			if (!path) throw new Error('Missing subsequent migration backup')
@@ -152,6 +154,8 @@ test(
 				const payload = checked.archive.readPayload(),
 					rows = decodeFinanceBackup(payload)
 				expect(financeBackupProfile.validate(payload)).toBe(true)
+				expect(payload.source.workspaceId).toBe(actual.workspaceId)
+				await expect(page).toHaveURL(origin)
 				expect(payload.records.some((record) => record.type.startsWith('migration'))).toBe(false)
 				for (const attachment of payload.attachments.filter(
 					(file) => file.mediaType === 'application/json'

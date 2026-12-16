@@ -39,19 +39,23 @@
 			: m['actions.restore_subject']({ subject: m['nouns.workspace']({ count: 1 }) })
 	)
 	const busy = $derived(props.view.busy)
+	const scope = $derived(props.scope)
+	const defaultWorkspaceId = $derived(
+		props.kind === 'download' ? (props.workspaceId ?? null) : null
+	)
 	$effect(() => {
 		if (props.notice || props.resume) open = true
 	})
 	$effect(() => {
-		props.scope
+		scope
 		password = ''
 		file = undefined
-		targetWorkspaceId = props.kind === 'download' ? (props.workspaceId ?? null) : null
+		targetWorkspaceId = defaultWorkspaceId
 	})
 	function close() {
 		password = ''
 		file = undefined
-		targetWorkspaceId = props.kind === 'download' ? (props.workspaceId ?? null) : null
+		targetWorkspaceId = defaultWorkspaceId
 		open = false
 		if (props.kind === 'restore') props.oncommand('DISMISS')
 	}

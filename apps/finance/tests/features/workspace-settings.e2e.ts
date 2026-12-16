@@ -118,6 +118,9 @@ for (const role of ['admin', 'member', 'viewer']) {
 				subject.off('download', recordDeniedDownload)
 				await expect(backup.getByLabel('Select Workspace', { exact: true })).toBeEnabled()
 				await backup.getByLabel('Select Workspace', { exact: true }).selectOption(ownWorkspaceId)
+				await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(
+					ownWorkspaceId
+				)
 				const ownDownload = subject.waitForEvent('download')
 				await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
 				expect(await (await ownDownload).failure()).toBeNull()
@@ -509,6 +512,27 @@ test(
 		await expect(backup).toBeVisible()
 		await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(workspaceId)
 		await expect(backup.getByLabel('Password', { exact: true })).toHaveValue('')
+		await backup.getByLabel('Password', { exact: true }).fill('selected-workspace-password')
+		const editor = await page.context().newPage()
+		try {
+			await editor.goto(origin)
+			await editor
+				.getByRole('textbox', { name: 'Workspace name', exact: true })
+				.fill('Renamed while backup is open')
+			await editor.getByRole('button', { name: 'Save', exact: true }).click()
+			await expect(
+				editor.getByRole('status').filter({ hasText: 'Workspace settings saved.' })
+			).toHaveText('Workspace settings saved.')
+			await expect(
+				page.getByLabel('Current Workspace', { exact: true }).locator('option:checked')
+			).toHaveText('Renamed while backup is open')
+			await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(workspaceId)
+			await expect(backup.getByLabel('Password', { exact: true })).toHaveValue(
+				'selected-workspace-password'
+			)
+		} finally {
+			await editor.close()
+		}
 		await backup.getByLabel('Backup', { exact: true }).selectOption('none')
 		const downloading = page.waitForEvent('download')
 		await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
