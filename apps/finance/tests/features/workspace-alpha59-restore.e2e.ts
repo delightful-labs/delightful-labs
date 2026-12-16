@@ -122,14 +122,16 @@ for (const version of [1, 2]) {
 								(value) => value
 							)
 						)
-					// Restore normalizes the legacy tag label and defaults old assignments to selected.
+					// Legacy workspaces start without deletion intent; tags normalize and default to selected.
 					if (type === 'tags') expect(expected.map((row) => row.name)).toEqual(['  exact tag  '])
 					const targetExpected =
-						type === 'tags'
-							? expected.map((row) => ({ ...row, name: 'exact tag' }))
-							: type === 'transactionTags'
-								? expected.map((row) => ({ ...row, assigned: true }))
-								: expected
+						type === 'organizations'
+							? expected.map((row) => ({ ...row, deletionRequestedBy: null }))
+							: type === 'tags'
+								? expected.map((row) => ({ ...row, name: 'exact tag' }))
+								: type === 'transactionTags'
+									? expected.map((row) => ({ ...row, assigned: true }))
+									: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
 						sorted(targetExpected)
 					)
