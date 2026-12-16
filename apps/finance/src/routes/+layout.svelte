@@ -19,6 +19,7 @@
 	import DeveloperMenu from '#lib/components/diagnostics/DeveloperMenu.svelte'
 	import AppDrawerStatus from '#lib/components/navigation/AppDrawerStatus.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
+	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import WorkerAccounts from '#lib/components/worker/WorkerAccounts.svelte'
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
 	import { setFinanceWorker, type FinanceWorkerClient } from '#lib/runtime/worker/context.js'
@@ -127,9 +128,10 @@
 				{#if view.canRetrySession}<JazzStartup error onRetry={() => client?.retrySession()} />{/if}
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
-						kind="download"
+						notice
 						view={view.backup}
-						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
+						ondownload={(workspaceId, protection, password) =>
+							client?.startBackup(protection, password, view, workspaceId)}
 						oncancel={() => client?.backupCommand('CANCEL', view)}
 						onreload={() => client?.backupCommand('RELOAD', view)}
 					/>
@@ -150,8 +152,8 @@
 		<JazzStartup />
 	{/if}
 	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
-		<WorkspaceBackup
-			kind="restore"
+		<WorkspaceRestore
+			notice
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}

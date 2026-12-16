@@ -244,16 +244,10 @@ function eligible(f: BackupObservation) {
 		f.attached &&
 		!f.loading &&
 		!f.failed &&
-		Boolean(
-			f.identityId &&
-			f.workspaceId &&
-			f.membershipId &&
-			f.identityId === f.ownerId &&
-			f.identityId === f.memberUserId &&
-			f.role === 'owner'
-		)
+		Boolean(f.identityId && f.workspaceId)
 	)
 }
+
 type Options = Omit<
 	Parameters<typeof prepareJazzArchiveExport>[0],
 	'binding' | 'profile' | 'protection' | 'isCurrent'
@@ -274,13 +268,14 @@ type Context = {
 	request: JazzArchiveExportRequest | undefined
 	result: JazzArchiveExportResult | undefined
 }
-/** Settings owns eligibility and the invoked export lifetime; DLF owns the native resources. */
+/** The origin scope admits work; the native reader checks ownership of the selected target. */
 export function createWorkspaceBackupMachine(options: Options) {
 	const actors = {
 		prepare: createAsyncLogic<JazzArchiveExportRequest, BackupPreparation>({
 			run: async ({ input }) => {
 				const protection = takeBackupProtection(input.submission)
-				const { identityId, workspaceId } = input.facts
+				const { identityId } = input.facts
+				const workspaceId = input.submission.targetWorkspaceId ?? input.facts.workspaceId
 				if (!identityId || !workspaceId) throw new Error('Backup scope unavailable')
 				return prepareJazzArchiveExport({
 					db: options.db,
@@ -594,6 +589,7 @@ export type BackupMessage =
 	| 'password'
 	| undefined
 export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
+	busy: boolean
 	editable: boolean
 	canDownload: boolean
 	canCancel: boolean
@@ -627,6 +623,7 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 								? 'permissionDenied'
 								: undefined
 	return {
+		busy: busy || snapshot.matches('releaseBlocked'),
 		editable: editing,
 		canDownload: editing,
 		canCancel:
