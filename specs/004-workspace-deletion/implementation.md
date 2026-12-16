@@ -71,7 +71,7 @@ Node 24.22.2 / pnpm 10.28.0, Jazz `2.0.0-beta.9`:
   stale/duplicate refusal, shutdown custody, owner/non-owner authorization,
   native attachment bytes, hidden legacy check details and unassigned tag links.
 - Clipper unit suite: 996 tests passed after building its required parser-worker fixture.
-- Local First library type/Svelte check, shared library builds and strict publint
+- Full Local First type/Svelte check (including test fixtures), shared library builds and strict publint
   passed. Finance, Clipper coordinator/web/extension type/Svelte checks passed.
 - Shared packed consumer verification and native ES-module worker smoke checks passed.
 - Finance production build and browser-fixture TypeScript checks passed.

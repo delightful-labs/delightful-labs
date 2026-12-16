@@ -1,32 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
 import { createWorkspaceDeletionTransaction } from './deletion.js'
-import type { WorkspaceTransactionCapability } from '../../contracts/workspace-transaction.js'
 
-type Capability = WorkspaceTransactionCapability<
-	string,
-	object,
-	{ allowed: boolean },
-	string,
-	object,
-	'confirmed'
->
+type Capability = Parameters<
+	typeof createWorkspaceDeletionTransaction<string, object, { allowed: boolean }, object>
+>[0]
 function fixture(readTimeoutMs?: number, prepare?: Capability['prepare']) {
 	const capability = {
-		readTimeoutMs,
+		...(readTimeoutMs === undefined ? {} : { readTimeoutMs }),
 		...(prepare ? { prepare } : {}),
 		open: vi.fn<Capability['open']>(() => Object.freeze({})),
 		read: vi.fn<Capability['read']>(() => ({ allowed: true })),
 		assess: vi.fn<Capability['assess']>((records) =>
 			records.allowed ? { outcome: 'eligible' } : { outcome: 'blocked', reason: 'permissionDenied' }
 		),
-		mark: vi.fn<Capability['stage']>(() => 'workspace'),
+		mark: vi.fn<Capability['mark']>(() => 'workspace'),
 		stage: vi.fn<Capability['stage']>(() => 'workspace'),
 		commit: vi.fn<Capability['commit']>(() => Object.freeze({})),
 		persist: vi.fn<Capability['persist']>(() => undefined),
 		rollback: vi.fn<Capability['rollback']>(() => true),
 		retainDetached: vi.fn<Capability['retainDetached']>()
-	}
+	} satisfies Capability
 	const actor = createActor(createWorkspaceDeletionTransaction(capability), {
 		input: {
 			request: { operationId: 'delete-1', workspaceId: 'workspace', scope: 'identity-and-binding' }
