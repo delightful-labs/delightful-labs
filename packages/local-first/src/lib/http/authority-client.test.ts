@@ -6,7 +6,11 @@ import type { InvitationEvent } from '../contracts/workspace-invitation.js'
 
 type Reply = { operationId: string; outcome: 'applied' }
 const reply = { operationId: 'original-operation', outcome: 'applied' } satisfies Reply
-const received: { accountId: string | undefined; authorization?: string; body: string }[] = []
+const received: {
+	accountId: string | undefined
+	authorization: string | undefined
+	body: string
+}[] = []
 let origin: string
 let held: ReturnType<typeof Promise.withResolvers<ServerResponse>>
 const server = createServer(async (request, response) => {
