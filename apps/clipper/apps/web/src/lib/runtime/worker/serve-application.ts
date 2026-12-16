@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../contracts/account.js'
 import type { AccountCapabilities } from '../../contracts/account.js'
 import { imageUrlSchema } from '../../images/schema.js'
 import { bindWorkerConnectivity } from '../../offline/connectivity.js'
@@ -14,17 +15,14 @@ import { projectRuntime } from './views.js'
 import { commandSchema } from './protocol.js'
 import { recoveryView } from './recovery-owner.js'
 import { machineDiagnostics } from '../../diagnostics/inspect.js'
-import { workerHostMachine } from './host-machine.js'
+import { workerHostMachine, selectIdentityCommandScope } from './host-machine.js'
 import type { WorkerHost } from './host-machine.js'
-import { createScopedWorkerAccountStore } from './scoped-account-store.js'
-import { accountStorageKey } from './storage-channel.js'
-import { createScopedAccountStorage } from './scoped-storage-channel.js'
+import { createClipperAccountStore } from './account-store.js'
 import { hostScopeSchema } from './host-close-channel.js'
 import { brokerHostClient } from './broker-channel.js'
 
 export function serveApplicationWorker(options: {
 	account: typeof accountInput
-	storageKey?: typeof accountStorageKey
 	attach?: (host: WorkerHost) => { publish: () => void; close: () => void }
 }) {
 	let updateConnectivity: ((online: boolean) => void) | undefined
@@ -34,9 +32,6 @@ export function serveApplicationWorker(options: {
 		type: z.literal('INITIALIZE'),
 		appId: z.string().uuid(),
 		serverUrl: z.string().url(),
-		storage: z.instanceof(MessagePort),
-		storageControl: z.instanceof(MessagePort),
-		storageScope: hostScopeSchema,
 		broker: z.instanceof(MessagePort),
 		brokerControl: z.instanceof(MessagePort),
 		brokerScope: hostScopeSchema
@@ -65,6 +60,7 @@ export function serveApplicationWorker(options: {
 						port: message.port,
 						fullscreen: message.fullscreen,
 						documentId: message.documentId,
+						...(message.book ? { book: message.book } : {}),
 						sources: [
 							...new Set(
 								message.images.flatMap((value) => {
@@ -93,17 +89,8 @@ export function serveApplicationWorker(options: {
 		}
 		const decoded = initialize.safeParse(data)
 		if (!decoded.success) return
-		const { serverUrl, storage: storagePort, broker: brokerPort } = decoded.data
+		const { serverUrl, broker: brokerPort } = decoded.data
 		updateConnectivity = bindWorkerConnectivity(decoded.data.online ?? navigator.onLine)
-		const storage = createScopedAccountStorage(
-			storagePort,
-			decoded.data.storageControl,
-			decoded.data.storageScope,
-			{
-				onOverdue: () => self.postMessage({ type: 'FAILED' }),
-				onBlocked: () => self.postMessage({ type: 'FAILED' })
-			}
-		)
 		const broker = brokerHostClient(
 			brokerPort,
 			decoded.data.brokerControl,
@@ -113,14 +100,11 @@ export function serveApplicationWorker(options: {
 				onBlocked: () => self.postMessage({ type: 'FAILED' })
 			}
 		)
-		const key = (options.storageKey ?? accountStorageKey)(serverUrl)
-		self.postMessage({ type: 'STORAGE_NAMESPACE', key })
-		const accountStore = createScopedWorkerAccountStore(key, storage, {
-			onOverdue: () => self.postMessage({ type: 'FAILED' })
-		})
+		const accountStore = createClipperAccountStore({ serverUrl })
 		const input = options.account({
 			serverUrl,
-			env: 'clipper',
+			env: CLIPPER_ENVIRONMENT,
+			onNewerBuild: () => host?.send({ type: 'NEWER_BUILD', build: self.location.href }),
 			store: accountStore,
 			runtimeSources: { browserWorkerHost: broker }
 		})
@@ -152,7 +136,7 @@ export function serveApplicationWorker(options: {
 			const recovery = actor.getSnapshot().context.recovery
 			self.postMessage({
 				type: 'RECOVERY',
-				scope: actor.getSnapshot().context.scope,
+				scope: selectIdentityCommandScope(actor.getSnapshot()),
 				available: !!recovery,
 				view: recoveryView(recovery)
 			})
@@ -174,7 +158,13 @@ export function serveApplicationWorker(options: {
 					return
 				}
 				const url = result.redirect
-				self.postMessage(url ? { type: 'NAVIGATE', url } : { type: 'CLOSED' })
+				self.postMessage(
+					result.reloadFrom
+						? { type: 'RELOAD', build: result.reloadFrom }
+						: url
+							? { type: 'NAVIGATE', url }
+							: { type: 'CLOSED' }
+				)
 			},
 			error: () => self.postMessage({ type: 'FAILED' })
 		})

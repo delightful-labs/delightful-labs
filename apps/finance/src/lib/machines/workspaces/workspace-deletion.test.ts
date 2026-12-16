@@ -7,11 +7,11 @@ import permissions from '../../jazz.permissions.json' with { type: 'json' }
 import { createFinanceWorkspaceDeletion } from './workspace-deletion.js'
 
 describe('authority-confirmed workspace deletion', () => {
-	it('deletes the workspace graph, including system categories and legacy attachments, while retaining another workspace', async () => {
+	it('deletes the workspace graph, including system categories and native attachment bytes, while retaining another workspace', async () => {
 		const fixture = await createPolicyTestApp(app, permissions, expect)
 		const session = {
 			user_id: 'workspace-delete-owner',
-			authMode: 'local-first',
+			authMode: 'device-account',
 			claims: {}
 		} satisfies import('jazz-tools/testing').PolicyTestSession
 		const db = fixture.as(session),
@@ -22,6 +22,8 @@ describe('authority-confirmed workspace deletion', () => {
 		const accountId = crypto.randomUUID(),
 			categoryId = crypto.randomUUID(),
 			transactionId = crypto.randomUUID(),
+			checkDetailsId = crypto.randomUUID(),
+			tagId = crypto.randomUUID(),
 			fileId = crypto.randomUUID()
 		try {
 			for (const id of [workspaceId, otherId]) {
@@ -74,21 +76,51 @@ describe('authority-confirmed workspace deletion', () => {
 			)
 			await fixture.seed((seed) =>
 				seed.insert(
+					app.checkDetails,
+					{
+						transactionId,
+						organizationId: workspaceId,
+						accountId,
+						checkNumber: '123',
+						checkDate: '2026-12-15'
+					},
+					{ id: checkDetailsId }
+				)
+			)
+			await fixture.seed((seed) =>
+				seed.insert(
+					app.tags,
+					{
+						organizationId: workspaceId,
+						name: 'Tag',
+						kind: 'expense'
+					},
+					{ id: tagId }
+				)
+			)
+			await fixture.seed((seed) =>
+				seed.insert(app.transactionTags, {
+					organizationId: workspaceId,
+					transactionId,
+					tagId,
+					assigned: false
+				})
+			)
+			await fixture.seed((seed) =>
+				seed.insert(
 					app.files,
-					{ transactionId, fileName: 'Legacy', mimeType: 'image/png', sizeBytes: 1 },
+					{
+						transactionId,
+						fileName: 'Attachment',
+						mimeType: 'image/png',
+						sizeBytes: 1,
+						data: new Uint8Array([1])
+					},
 					{ id: fileId }
 				)
 			)
 			await fixture.seed((seed) =>
 				seed.insert(app.transactionAttachments, { transactionId, fileId })
-			)
-			await fixture.seed((seed) =>
-				seed.insert(app.fileParts, {
-					fileId,
-					partIndex: 0,
-					sizeBytes: 1,
-					data: new Uint8Array([1])
-				})
 			)
 			await fixture.seed((seed) => seed.insert(app.uploads, { fileId, status: 'complete' }))
 			// The new deletion path must preserve ordinary protection of system categories.
@@ -125,8 +157,12 @@ describe('authority-confirmed workspace deletion', () => {
 			expect(
 				await stored.all(app.transactions.where({ organizationId: workspaceId }), options)
 			).toEqual([])
+			expect(await stored.all(app.checkDetails.where({ id: checkDetailsId }), options)).toEqual([])
+			expect(await stored.all(app.tags.where({ id: tagId }), options)).toEqual([])
+			expect(
+				await stored.all(app.transactionTags.where({ organizationId: workspaceId }), options)
+			).toEqual([])
 			expect(await stored.all(app.files.where({ id: fileId }), options)).toEqual([])
-			expect(await stored.all(app.fileParts.where({ fileId }), options)).toEqual([])
 			expect(await stored.all(app.uploads.where({ fileId }), options)).toEqual([])
 			expect(
 				await stored.all(app.transactionAttachments.where({ transactionId }), options)
@@ -148,7 +184,7 @@ describe('authority-confirmed workspace deletion', () => {
 			const fixture = await createPolicyTestApp(app, permissions, expect)
 			const session = {
 				user_id: 'workspace-delete-admin',
-				authMode: 'local-first',
+				authMode: 'device-account',
 				claims: {}
 			} satisfies import('jazz-tools/testing').PolicyTestSession
 			const db = fixture.as(session),

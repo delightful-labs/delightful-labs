@@ -16,12 +16,7 @@ import {
 	createCategoryManagementFormOptions,
 	createTagManagementFormOptions
 } from '../../machines/management/classification-forms.js'
-import {
-	createCategory,
-	archiveCategory,
-	createTag,
-	archiveTag
-} from '../../data/classification.js'
+import { createCategory, archiveCategory, createTag } from '../../data/classification.js'
 import { createWorkspaceNavigationMachine } from '../../machines/workspaces/workspace-navigation.js'
 import type {
 	RecoveryScope,
@@ -38,6 +33,7 @@ import {
 } from '../../contracts/worker-application.js'
 import { observeRow, observeRows } from '../observations.js'
 import { archiveAccount, createAccount } from '../../data/accounts.js'
+import { createTagManagementPersistence } from '../../machines/management/tag-persistence.js'
 import { transactionTagNames } from '../../domain/transaction-tags.js'
 import { transactionLedgerRecordSchema } from '../../validation/transactions.js'
 import { persistedAccountSchema } from '../../validation/accounts.js'
@@ -59,7 +55,7 @@ export function createFinanceWorkerBinding({
 	recovery: { source: RecoveryScopeSource; capability: RecoveryPhraseCapability }
 }): FinanceWorkerCapabilities {
 	const deletion = createFinanceWorkspaceDeletion(db, isCurrent)
-	return {
+	const capabilities: FinanceWorkerCapabilities = {
 		workspaceDeletion: (spawn, request) => spawn(deletion, { input: { request } }),
 		prepareWorkspaceRestore: (file, password) => {
 			if (!isCurrent()) throw new Error('Finance restoration binding retired')
@@ -490,9 +486,14 @@ export function createFinanceWorkerBinding({
 			navigate,
 			accountOrderStorage,
 			transferDispatch,
-			routeObserved
+			routeObserved,
+			contentObserved,
+			reportDisposalFailure
 		) =>
 			createFinanceFormsMachine({
+				content: capabilities,
+				contentObserved,
+				reportDisposalFailure,
 				transferDispatch,
 				binding,
 				db,
@@ -579,6 +580,7 @@ export function createFinanceWorkerBinding({
 								: Promise.reject(new Error('Finance classification binding retired'))
 					}),
 					tags: createTagManagementFormOptions({
+						persistence: createTagManagementPersistence(db, isCurrent),
 						binding,
 						observe: () => observe().classification,
 						create: async (organizationId, values) => {
@@ -598,11 +600,7 @@ export function createFinanceWorkerBinding({
 								categoryId: row.categoryId ?? null,
 								archivedAt: row.archivedAt ?? null
 							})
-						},
-						archive: (id) =>
-							isCurrent()
-								? archiveTag(db, id)
-								: Promise.reject(new Error('Finance classification binding retired'))
+						}
 					})
 				},
 				navigation: createWorkspaceNavigationMachine(db, (destination, signal, origin, replace) => {
@@ -631,4 +629,5 @@ export function createFinanceWorkerBinding({
 				}
 			})
 	}
+	return capabilities
 }

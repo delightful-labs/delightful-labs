@@ -5,12 +5,10 @@ import { sveltekit } from '@sveltejs/kit/vite'
 import { defineConfig } from 'vite'
 import {
 	jazzWorkerOptions,
-	resolveJazzWorkerAssets
+	jazzWorkerAliases
 } from 'delightful-local-first/backend/jazz/worker-build'
 import { jazzDev } from './tooling/jazz-dev.js'
 import svg from '@poppanator/sveltekit-svg'
-
-const assets = resolveJazzWorkerAssets(import.meta.url)
 
 export default defineConfig(({ command, mode }) => {
 	const development =
@@ -32,6 +30,9 @@ export default defineConfig(({ command, mode }) => {
 		optimizeDeps: {
 			exclude: ['delightful-ui', 'jazz-wasm', 'microlighter'],
 			include: [
+				'delightful-epub',
+				'delightful-epub/contracts',
+				'delightful-epub/prepared',
 				'@atcute/lexicons/syntax',
 				'minisearch',
 				'@mozilla/readability',
@@ -44,17 +45,23 @@ export default defineConfig(({ command, mode }) => {
 				'delightful-local-first/forms/lifecycle',
 				'delightful-local-first/diagnostics/logger',
 				'delightful-local-first/backend/jazz/restoration',
+				'delightful-local-first/data/observation-workflow',
 				'delightful-local-first/backend/jazz/session-runtime',
+				'delightful-local-first/backend/jazz/account-store/indexeddb',
 				'delightful-local-first/session/runtime',
 				'delightful-local-first/session/sign-out/workflow',
 				'delightful-local-first/restoration/workflow',
 				'delightful-local-first/recovery/workflow',
 				'delightful-local-first/workspace/creation/workflow',
+				'delightful-local-first/workspace/initialization',
+				'delightful-local-first/workspace/startup',
+				'delightful-local-first/workspace/resource',
 				'delightful-local-first/transactions/workflow',
 				'delightful-local-first/lifecycle/operation/workflow',
 				'delightful-local-first/worker/request/workflow',
 				'delightful-local-first/worker/browser-job',
 				'delightful-local-first/worker/channel/workflow',
+				'delightful-local-first/worker/host-close',
 				'delightful-local-first/worker/effect-drain/workflow'
 			]
 		},
@@ -63,13 +70,7 @@ export default defineConfig(({ command, mode }) => {
 			// Bundle MicroLighter's lazy grammar imports into offline shell assets.
 			dynamicImportVarsOptions: { exclude: [/node_modules\/(?!.*microlighter)/] }
 		},
-		resolve: {
-			alias: [
-				{ find: /^#jazz-broker-worker/, replacement: assets.brokerEntry },
-				{ find: /^jazz-wasm$/, replacement: assets.wasmEntry },
-				{ find: /^#jazz-wasm-binary/, replacement: assets.wasmBinary }
-			]
-		},
+		resolve: { alias: jazzWorkerAliases(import.meta.url) },
 		plugins: [
 			offlineAssets(),
 			jazzDev(command === 'serve' && (development || process.env.CLIPPER_TEST === 'true')),

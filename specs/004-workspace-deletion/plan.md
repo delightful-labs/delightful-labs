@@ -64,9 +64,9 @@ Do not generalize naming into deletion or introduce archive flags without an
 archive requirement. Shared code has no Finance table names, roles or currencies.
 Presentation receives a bounded view and callbacks, with worker-owned decisions.
 
-## Storage design at the initial qualification baseline
+## Storage design
 
-The initial qualification baseline pins Jazz `2.0.0-alpha.67`; current-main compatibility remains pending as recorded in `implementation.md`. Its installed declarations expose row-ID deletion,
+Current integration uses Jazz `2.0.0-beta.9`; see `implementation.md` for baseline-qualified evidence. Its installed declarations expose row-ID deletion,
 explicit transactions, remote reads and authority-confirmed serializable receipts;
 the inspected delete options expose no cascade option. Local enumeration alone
 cannot establish a complete graph when the replica is partial. The adapter first loads
@@ -76,12 +76,11 @@ intent blocks ordinary writes and enables owner-only removal of system records;
 it does not weaken their ordinary editing protections. Graph removal rereads
 after intent confirmation. Files referencing another workspace are refused.
 Native deletion/permission suites and the browser confirmation/reload test pass
-after the permissions update. Ordered transaction reads resolve the alpha.67
-browser-worker wait observed with concurrent reads. No SDK patch was added.
+with disposable authorities. Transaction snapshot reads remain ordered. No SDK patch was added.
 
 Graph inventory includes organization members, accounts and account memberships,
 categories, tags, transactions and transfer links, checks, attachments and file
-parts/uploads, batches/templates, provider connections/account links, sync
+bytes/uploads, batches/templates, provider connections/account links, sync
 attempts/results and restore-operation/source-file records. Inspect every schema
 and permission rule before implementing the delete batch. Preserve profiles and
 identity/authentication data and all other workspaces.
@@ -103,7 +102,7 @@ caller-localized text, including Clipper's i18next output.
 
 The shared package and Finance/Clipper consumer checks pass. Shared lifecycle and
 Finance host tests cover the implementation; see `implementation.md` for commands
-and the explicit native/browser verification limit.
+and baseline-qualified verification.
 
 Affected coverage: shared operation admission, refusal, cancellation before and
 after commit, shutdown and uncertain settlement; native atomic deletion and

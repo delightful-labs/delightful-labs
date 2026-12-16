@@ -121,7 +121,7 @@ shows completed identity restoration followed by a missing extension message
 receiver. No assertions/skips/deadlines or product behavior were changed to
 conceal these failures. This is a documented source-baseline limitation, not
 full extension sign-in acceptance. Review the source's existing platform notes
-in `apps/clipper/docs/reviews/image-browser-ci-2026-11-10.md` before release.
+in `apps/clipper/specs/001-jazz-clipper/reviews/image-browser-ci-2026-11-10.md` before release.
 
 
 The 2026-11-11 [extension completion repair](extension-signin-repair.md) supersedes

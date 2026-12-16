@@ -49,6 +49,7 @@ export const workerAccountOrderView = z.strictObject({
 	moves: z.array(z.strictObject({ id: z.uuid(), up: z.boolean(), down: z.boolean() }))
 })
 export type FinanceFormsObservation = {
+	workspaceLease?: import('delightful-local-first/workspace/contracts').WorkspaceLease | undefined
 	sampleSelectedAccounts: readonly string[] | null
 	bank: BankSource
 	transferCreate: InternalTransferEntryObservation
@@ -98,7 +99,13 @@ export const workerClassificationForms = z.strictObject({
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,
-	archiveTag: workerClassificationArchiveView
+	archiveTag: createWorkerFormViewSchema(
+		z.strictObject({
+			name: z.string(),
+			message: z.enum(['status.archived_subject_name', 'status.saved_subject_name'])
+		}),
+		z.enum(MANAGEMENT_REASON)
+	)
 })
 export type WorkerClassificationForms = z.output<typeof workerClassificationForms>
 

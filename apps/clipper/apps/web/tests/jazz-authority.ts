@@ -5,6 +5,7 @@ import {
 	acceptDeviceAccounts,
 	createJazz,
 	memory,
+	files,
 	sqlite
 } from 'jazz-tools/backend'
 import { app } from '../src/lib/backend/jazz/jazz.generated.js'
@@ -20,7 +21,7 @@ export async function startJazzAuthority(input: {
 	const backend = createJazz({
 		app,
 		permissions,
-		store: input.dataDir ? sqlite({ path: join(input.dataDir, 'core') }) : memory(),
+		store: input.dataDir ? sqlite({ path: join(input.dataDir, 'core'), blobs: files() }) : memory(),
 		authenticate: input.authenticate ?? acceptDeviceAccounts,
 		publicUrl: [`http://127.0.0.1:${input.port}/jazz`, `${input.origin}/jazz`],
 		allowedOrigins: [input.origin]

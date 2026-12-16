@@ -15,7 +15,7 @@ activation remain incomplete.
 
 F4c1 subsequently extracts the existing native callback/response keeper into
 Local First, following the user's 2026-11-14 choice and concrete implementation/
-test approval. Its [qualified ownership/API record](../../../../packages/local-first/docs/worker-callback-custody.md)
+test approval. Its [qualified ownership/API record](../../../../packages/local-first/specs/001-local-first-foundation/contracts/worker-callback-custody.md)
 passes 1,192 library tests, four packed consumers, 2,082 Finance units, 21 native
 cases, all 19 production PWA cases and Clipper's full applicable regressions.
 The channel now observes an explicit local release result before final output;
@@ -55,7 +55,7 @@ on 2026-11-14 at main `434a06ee`. The follow-up branch
 `ea460e9d` source baseline; the close correction records its own refreshed evidence.
 
 PR review identified hidden native disposal/acknowledgement failures in the
-shared close adapter. The [close correction](../../../../packages/local-first/docs/worker-host-close.md#pr-35-review-correction-explicit-native-failure-facts)
+shared close adapter. The [close correction](../../../../packages/local-first/specs/001-local-first-foundation/contracts/worker-host-close.md#pr-35-review-correction-explicit-native-failure-facts)
 was addressed in merged PR #35 before grant-owner work continued.
 The user approved the concrete implementation and its tests on 2026-11-14.
 Its own qualification passes 1,170 library tests (87 focused), all public package

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import '#lib/theme.css'
+	import { onMount } from 'svelte'
+	import DialogEvents from '../../tests/fixtures/DialogEvents.svelte'
 	import {
 		Button,
 		Icon,
@@ -12,6 +14,12 @@
 	} from '#lib'
 
 	let loadingPreview = $state(false)
+	let showDialogEvents = $state(false)
+	onMount(() => {
+		showDialogEvents = new URL(window.location.href).searchParams.has(
+			'dialog-events'
+		)
+	})
 	let dialogOpen = $state(false)
 	let dialogMounted = $state(true)
 	let lightDismissOpen = $state(false)
@@ -301,6 +309,7 @@
 		<h2 id="theme-heading">Theme</h2>
 		<a href="#input-heading">Input examples</a>
 	</section>
+	{#if showDialogEvents}<DialogEvents />{/if}
 </main>
 
 <style>

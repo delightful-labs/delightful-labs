@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../../src/lib/contracts/account.js'
 /// <reference lib="webworker" />
 import { createActor, toPromise } from 'xstate'
 import { createLibraryRecords } from '../../src/lib/backend/jazz/records.js'
@@ -6,17 +7,9 @@ import { diagnosticText } from '../../src/lib/diagnostics/machines.js'
 import { createJazzClient } from 'jazz-tools/client'
 import { jazzRuntimeSources } from '../../src/lib/backend/jazz/runtime-sources.js'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
-import { createScopedWorkerAccountStore } from '../../src/lib/runtime/worker/scoped-account-store.js'
-import { createScopedAccountStorage } from '../../src/lib/runtime/worker/scoped-storage-channel.js'
-import { accountStorageKey } from '../../src/lib/runtime/worker/storage-channel.js'
+import { createClipperAccountStore } from '../../src/lib/runtime/worker/account-store.js'
 self.onmessage = async ({ data }) => {
-	const storage = createScopedAccountStorage(data.port, data.storageControl, data.storageScope, {
-		onOverdue: () => self.postMessage({ type: 'FAILED' }),
-		onBlocked: () => self.postMessage({ type: 'FAILED' })
-	})
-	const store = createScopedWorkerAccountStore(accountStorageKey(data.serverUrl), storage, {
-		onOverdue: () => self.postMessage({ type: 'FAILED' })
-	})
+	const store = createClipperAccountStore({ serverUrl: data.serverUrl })
 	const brokerHost = brokerHostClient(data.broker, data.brokerControl, data.brokerScope, {
 		onOverdue: () => self.postMessage({ type: 'FAILED' }),
 		onBlocked: () => self.postMessage({ type: 'FAILED' })
@@ -26,7 +19,7 @@ self.onmessage = async ({ data }) => {
 		const session = await createJazzClient({
 			client: () => import('jazz-tools/local-first'),
 			serverUrl: data.serverUrl,
-			env: 'clipper',
+			env: CLIPPER_ENVIRONMENT,
 			initial: 'device',
 			store,
 			runtimeSources: { ...jazzRuntimeSources, browserWorkerHost: brokerHost }
@@ -100,7 +93,6 @@ self.onmessage = async ({ data }) => {
 	} finally {
 		try {
 			await store.close()
-			await storage.close()
 			await brokerHost.close()
 			self.postMessage(
 				sdkClosed ? { type: 'CLOSED' } : { type: 'FAILED', message: 'SDK close failed' }

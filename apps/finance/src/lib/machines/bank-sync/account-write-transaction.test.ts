@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as persistence from '../persistence/domain-transaction.js'
+import { createAccountWriteTransaction } from './account-write-transaction.js'
 import { app } from '#lib/queries.js'
-import { accountWriteTransaction } from './account-write-transaction.js'
 import { mappingFixture, link, request, provider } from './mapping.fixture.js'
 import { account, id } from './test-fixtures.js'
 import type { AccountWrite } from './account-write.js'
-import { toPromise, waitFor, createAsyncLogic } from 'xstate'
+import { toPromise } from 'xstate'
 
 const map: AccountWrite = { kind: 'map', work: request.work, provider, accountId: account.id }
 
@@ -15,7 +16,7 @@ describe('mapping transaction policy and atomic writes', () => {
 		const pending = Promise.withResolvers<void>()
 		f.wait.mockReturnValue(pending.promise)
 		const actor = f.transaction()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'settling' } }))
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		expect(f.beginTransaction).toHaveBeenCalledOnce()
 		expect(f.insert).toHaveBeenCalledTimes(2)
 		expect(f.insert).toHaveBeenNthCalledWith(
@@ -185,7 +186,7 @@ describe('mapping transaction policy and atomic writes', () => {
 		})
 		expect(f.commit).not.toHaveBeenCalled()
 	})
-	it('cleans up after commit request failure', async () => {
+	it('keeps a failed commit request unresolved even after confirmed cleanup', async () => {
 		const f = mappingFixture()
 		const error = new Error('commit failed')
 		f.commit.mockImplementationOnce(() => {
@@ -193,7 +194,7 @@ describe('mapping transaction policy and atomic writes', () => {
 		})
 		expect(await toPromise(f.transaction())).toEqual({
 			outcome: 'failed',
-			settlement: 'rolledBack',
+			settlement: 'unresolved',
 			error
 		})
 		expect(f.rollback).toHaveBeenCalledOnce()
@@ -250,11 +251,7 @@ describe('mapping transaction interruption', () => {
 					.mockReturnValueOnce(pending.promise)
 					.mockResolvedValue([account])
 			const actor = f.transaction()
-			await waitFor(actor, (s) =>
-				s.matches({
-					running: { work: stage === 'provider' ? 'loadingProviderLinks' : 'loadingDestination' }
-				})
-			)
+			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(stage === 'provider' ? 1 : 3))
 			actor.send({ type: 'CANCEL' })
 			expect(actor.getSnapshot().status).toBe('active')
 			expect(f.rollback).not.toHaveBeenCalled()
@@ -277,27 +274,29 @@ describe('mapping transaction interruption', () => {
 		expect(f.commit).not.toHaveBeenCalled()
 	})
 	it('retains an in-flight commit and waits for settlement after cancellation', async () => {
-		const f = mappingFixture()
-		const gate = Promise.withResolvers<void>()
-		const pending = Promise.withResolvers<void>()
+		const f = mappingFixture(),
+			gate = Promise.withResolvers<void>(),
+			pending = Promise.withResolvers<void>()
 		f.wait.mockReturnValue(pending.promise)
-		const machine = accountWriteTransaction.provide({
-			actors: {
-				commit: createAsyncLogic({
-					run: async () => {
-						await gate.promise
-						return f.tx.commit()
-					}
-				})
-			}
+		const lifecycle = persistence.financeTransactionLifecycle({
+			beginTransaction: f.beginTransaction
 		})
-		const actor = f.transaction(request, machine)
-		await waitFor(actor, (s) => s.matches({ running: { work: 'committing' } }))
+		const commit = vi.fn(async () => {
+			await gate.promise
+			return lifecycle.commit(f.tx)
+		})
+		vi.spyOn(persistence, 'financeTransactionLifecycle').mockReturnValue({ ...lifecycle, commit })
+		const actor = f.transaction(
+			request,
+			createAccountWriteTransaction({ beginTransaction: f.beginTransaction })
+		)
+		await vi.waitFor(() => expect(commit).toHaveBeenCalledOnce())
 		actor.send({ type: 'CANCEL' })
 		expect(actor.getSnapshot().status).toBe('active')
+		expect(f.commit).not.toHaveBeenCalled()
 		expect(f.rollback).not.toHaveBeenCalled()
 		gate.resolve()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'settling' } }))
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		expect(actor.getSnapshot().status).toBe('active')
 		pending.resolve()
 		expect(await toPromise(actor)).toEqual({ outcome: 'cancelled', settlement: 'locallyPersisted' })
@@ -312,7 +311,7 @@ describe('mapping transaction interruption', () => {
 			f.wait.mockReturnValue(pending.promise)
 			f.rollback.mockResolvedValue(false)
 			const actor = f.transaction()
-			await waitFor(actor, (s) => s.matches({ running: { work: 'settling' } }))
+			await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 			actor.send({ type: 'CANCEL' })
 			actor.send({ type: 'SHUTDOWN' })
 			actor.send({ type: 'CANCEL' })
@@ -331,11 +330,109 @@ describe('mapping transaction interruption', () => {
 		f.all.mockReset().mockRejectedValue(new Error('read failed'))
 		f.rollback.mockReturnValue(pending.promise)
 		const actor = f.transaction()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'rollingBack' } }))
+		await vi.waitFor(() => expect(f.rollback).toHaveBeenCalledOnce())
 		actor.send({ type: 'CANCEL' })
 		expect(actor.getSnapshot().status).toBe('active')
 		pending.resolve(false)
 		expect(await toPromise(actor)).toEqual({ outcome: 'cancelled', settlement: 'unresolved' })
 		expect(f.commit).not.toHaveBeenCalled()
+	})
+})
+
+describe('mapping receipt and cleanup evidence', () => {
+	it.each([true, false])(
+		'retains native rejection when rollback confirmation is %s',
+		async (confirmed) => {
+			const f = mappingFixture()
+			const error = new Error('explicit native rejection')
+			const lifecycle = persistence.financeTransactionLifecycle({
+				beginTransaction: f.beginTransaction
+			})
+			vi.spyOn(persistence, 'financeTransactionLifecycle').mockReturnValue({
+				...lifecycle,
+				isRejected: (value) => value === error
+			})
+			f.wait.mockRejectedValue(error)
+			f.rollback.mockResolvedValue(confirmed)
+			expect(
+				await toPromise(
+					f.transaction(
+						request,
+						createAccountWriteTransaction({ beginTransaction: f.beginTransaction })
+					)
+				)
+			).toEqual({
+				outcome: 'failed',
+				settlement: confirmed ? 'rolledBack' : 'unresolved',
+				error
+			})
+			expect(f.commit).toHaveBeenCalledOnce()
+			expect(f.rollback).toHaveBeenCalledOnce()
+		}
+	)
+	it('keeps lost local acknowledgement unresolved after confirmed rollback', async () => {
+		const f = mappingFixture(),
+			error = new Error('lost local acknowledgement')
+		f.wait.mockRejectedValue(error)
+		expect(await toPromise(f.transaction())).toEqual({
+			outcome: 'failed',
+			settlement: 'unresolved',
+			error
+		})
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(f.rollback).toHaveBeenCalledOnce()
+	})
+	it.each(['reject', 'throw'])(
+		'drains the other destination read when the link read fails by %s',
+		async (failure) => {
+			const f = mappingFixture(),
+				pending = Promise.withResolvers<unknown[]>()
+			const error = new Error('destination links failed')
+			f.all.mockReset().mockResolvedValueOnce([])
+			if (failure === 'reject') f.all.mockRejectedValueOnce(error)
+			else
+				f.all.mockImplementationOnce(() => {
+					throw error
+				})
+			f.all.mockReturnValueOnce(pending.promise)
+			const actor = f.transaction()
+			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
+			actor.send({ type: 'SHUTDOWN' })
+			expect(actor.getSnapshot().status).toBe('active')
+			expect(f.rollback).not.toHaveBeenCalled()
+			pending.resolve([account])
+			expect(await toPromise(actor)).toEqual({ outcome: 'closed', settlement: 'rolledBack' })
+			expect(f.insert).not.toHaveBeenCalled()
+			expect(f.commit).not.toHaveBeenCalled()
+		}
+	)
+	it('hands off the exact acquired transaction and issued receipt after a forced stop without replay', async () => {
+		const f = mappingFixture(),
+			pending = Promise.withResolvers<void>()
+		f.wait.mockReturnValue(pending.promise)
+		const lifecycle = persistence.financeTransactionLifecycle({
+			beginTransaction: f.beginTransaction
+		})
+		const retained = vi.fn(lifecycle.retainDetached)
+		vi.spyOn(persistence, 'financeTransactionLifecycle').mockReturnValue({
+			...lifecycle,
+			retainDetached: retained
+		})
+		const actor = f.transaction(
+			request,
+			createAccountWriteTransaction({ beginTransaction: f.beginTransaction })
+		)
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+		actor.stop()
+		expect(retained).toHaveBeenCalledOnce()
+		const receipt = retained.mock.calls[0]?.[0]
+		if (!receipt) throw new Error('Missing retained transaction receipt')
+		await expect(receipt.acquisition).resolves.toBe(f.tx)
+		await expect(receipt.commit).resolves.toBe(f.commit.mock.results[0]?.value)
+		expect(f.rollback).not.toHaveBeenCalled()
+		pending.resolve()
+		await expect(receipt.pending).resolves.toBeUndefined()
+		expect(f.beginTransaction).toHaveBeenCalledOnce()
+		expect(f.commit).toHaveBeenCalledOnce()
 	})
 })

@@ -230,4 +230,4 @@ they do not prevent preparing the source build and existing-user preservation wo
 
 These tasks apply when the corresponding backend slices are implemented. They do not expand the
 current archive implementation or require Zod-specific public consumer contracts. See the
-[completed shared-library follow-ups](../003-verified-backup/tasks.md#completed-shared-and-test app-work).
+[completed shared-library follow-ups](../003-verified-backup/tasks.md#completed-shared-test-app-and-inventory-work).

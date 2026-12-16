@@ -6,6 +6,11 @@ combined authorization does not authorize Finance deployment or identity/storage
 
 ## Current handoff
 
+Current workspace adoption and implementation status are reconciled in [spec.md](spec.md).
+The original delivery/publication checkpoints below retain their recorded scope.
+
+### Original delivery handoff — November 7
+
 **Finance adoption merged (2026-11-07):** [Finance PR #54](https://github.com/delightful-labs/delightful-finances/pull/54)
 and [Finance PR #57](https://github.com/delightful-labs/delightful-finances/pull/57) implement
 T008 capture/profile/UI and T009 isolated restore, comparison, recovery and UI on Jazz alpha.59,
@@ -167,7 +172,7 @@ Final implementation qualification: **1,097 functional cases** — 927 units, 17
 18 test app-export, 60 native Jazz/Chromium restore, 65 Storybook browser and 10 native private-creation
 cases — plus strict static/package/consumer checks. GitHub CI passed on `d69fe4c`. Three separate
 1/4/8 MiB desktop experiments establish a bounded baseline, not mobile or deployed-Finance support.
-See [restore evidence](restore-completion-design.md), [routing audit](native-event-routing-review.md)
+See [restore evidence](restore-completion-design.md), [routing audit](../001-local-first-foundation/migrations/native-event-routing-review.md)
 and [performance report](test-app-performance.md). Earlier slice notes live in
 [handoff history](handoff-history.md).
 

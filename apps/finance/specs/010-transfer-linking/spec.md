@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-25
 
-**Status**: Draft
+**Status**: Core matching, linking, paired creation, unlinking and delete-grant administration implemented. Conflict detection is present; complete conflict repair remains open in [tasks.md](tasks.md).
 
 **Input**: User description: "I want to work on the transfers feature. We already have some in the specs for basic decisions about this. Something that I noticed now that I am working with synced transactions, I have credit card payments that come from one account and then apply to another. It would be nice to do a search for the same amount from the other direction and show it as a suggested transaction (i.e. I want to convert an expense transaction to a transfer, it will show me income transactions within a reasonable time frame that I can connect to)."
 

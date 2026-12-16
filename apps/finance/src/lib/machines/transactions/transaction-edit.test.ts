@@ -80,7 +80,7 @@ function fixture() {
 			if (event.type === 'TRANSFER_MUTATION_REQUEST') requests.push(event.request)
 		}
 	}
-	const workflow = createTransactionEditMachine(options, db, vi.fn(), gateway)
+	const workflow = createTransactionEditMachine(options, db, gateway)
 	const actor = createActor(workflow.logic, { input: facts }).start()
 	actors.push(actor)
 	return { actor, facts, requests, workflow, capturedScope, captureScope }
@@ -145,6 +145,24 @@ async function conflictedFixture() {
 }
 
 describe('transaction edit transfer deletion', () => {
+	it('rejects an old A deletion result after the editor scope changes A → B → A', async () => {
+		const f = await linkedFixture()
+		f.actor.send({ type: 'DELETE_LINKED_TRANSFER', choice: { kind: 'both' } })
+		await waitFor(f.actor, () => f.requests.length === 1)
+		const request = f.requests[0]
+		if (!request) throw new Error('Expected deletion request')
+		const generation = f.actor.getSnapshot().context.scopeGeneration
+		f.actor.send({ type: 'OBSERVE', observation: { ...f.facts, organizationId: 'other' } })
+		f.actor.send({ type: 'OBSERVE', observation: f.facts })
+		request.recipient.send({
+			type: 'TRANSFER_MUTATION_RESULT',
+			requestId: request.requestId,
+			result: { operation: 'delete', result: { outcome: 'denied', settlement: 'notStarted' } }
+		})
+		await waitFor(f.actor, (snapshot) => snapshot.context.deleteInput === undefined)
+		expect(f.actor.getSnapshot().context.scopeGeneration).toBe(generation + 2)
+		expect(f.actor.getSnapshot().context.deleteResult).toBeNull()
+	})
 	it.each([
 		{ label: 'both transactions', choice: { kind: 'both' as const } },
 		{

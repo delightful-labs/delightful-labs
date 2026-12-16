@@ -5,6 +5,7 @@
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import { action, noun, t } from '../localization/index.js'
 	import { measureReaderText, measureSelection, renderHighlights } from './surface.js'
+	import type { BookAttachmentIdentity } from '../epub/reader-contracts.js'
 	import type { AnnotationCommand } from './schema.js'
 	import NoteEditor from './NoteEditor.svelte'
 	import SharingPreview from './SharingPreview.svelte'
@@ -13,12 +14,18 @@
 	let {
 		client,
 		documentId,
-		root
-	}: { client: LibraryClient; documentId: string; root: HTMLElement | undefined } = $props()
+		root,
+		book
+	}: {
+		client: LibraryClient
+		documentId: string
+		root: HTMLElement | undefined
+		book?: BookAttachmentIdentity | undefined
+	} = $props()
 	const annotations = $derived($client.view.annotations)
 	const preview = $derived(annotations.preview)
 	function send(command: AnnotationCommand) {
-		client?.send({ type: 'ANNOTATION', command })
+		client?.send({ type: 'ANNOTATION', command, ...(book ? { book } : {}) })
 	}
 	$effect(() => {
 		const node = root
@@ -26,23 +33,30 @@
 		return untrack(() => {
 			const owner = client
 			const scope = documentId
+			const target = book
 			if (!owner) return
 			owner.send({
 				type: 'ANNOTATION',
-				command: { type: 'OPEN', documentId: scope, text: measureReaderText(node) }
+				...(target ? { book: target } : {}),
+				command: { type: 'OPEN', documentId: scope, text: measureReaderText(node, !!target) }
 			})
-			return () => owner.send({ type: 'ANNOTATION', command: { type: 'CLOSE' } })
+			return () =>
+				owner.send({
+					type: 'ANNOTATION',
+					command: { type: 'CLOSE' },
+					...(target ? { book: target } : {})
+				})
 		})
 	})
 	$effect(() => {
 		const node = root
 		if (!node) return
 		const spans = annotations.highlights.flatMap((item) => (item.range ? [item.range] : []))
-		return renderHighlights(node, spans, 'clipper-annotations')
+		return renderHighlights(node, spans, 'clipper-annotations', !!book)
 	})
 	function addHighlight() {
 		if (!root) return
-		const measured = measureSelection(root)
+		const measured = measureSelection(root, !!book)
 		if (measured) send({ type: 'HIGHLIGHT', documentId, ...measured })
 	}
 	function leave(event: BeforeUnloadEvent) {
@@ -90,25 +104,25 @@
 	{#if annotations.message}<StatusMessage {...annotations.message} />{/if}
 	{#each annotations.notes as note (note.id)}
 		<NoteEditor {note} {documentId} enabled={annotations.enabled} {send} />
-		<Button
-			disabled={!annotations.enabled || annotations.pending || !!note.drafts.length}
-			aria-haspopup="dialog"
-			aria-controls={previewDialogId}
-			onclick={() => send({ type: 'PREVIEW_NOTE', documentId, id: note.id })}
-			>{t('publication.preview_action')}</Button
-		>
+		{#if annotations.canShare}<Button
+				disabled={!annotations.enabled || annotations.pending || !!note.drafts.length}
+				aria-haspopup="dialog"
+				aria-controls={previewDialogId}
+				onclick={() => send({ type: 'PREVIEW_NOTE', documentId, id: note.id })}
+				>{t('publication.preview_action')}</Button
+			>{/if}
 	{/each}
-	{#key client}
-		{#key preview.requestId}
-			<SharingPreview
-				{client}
-				{documentId}
-				id={previewDialogId}
-				view={preview}
-				enabled={annotations.enabled && !annotations.pending}
-			/>
-		{/key}
-	{/key}
+	{#if annotations.canShare}{#key client}
+			{#key preview.requestId}
+				<SharingPreview
+					{client}
+					{documentId}
+					id={previewDialogId}
+					view={preview}
+					enabled={annotations.enabled && !annotations.pending}
+				/>
+			{/key}
+		{/key}{/if}
 	{#if annotations.highlights.length}<Heading level="h2">{noun('highlight', 2)}</Heading>{/if}
 	{#each annotations.highlights as highlight (highlight.id)}
 		<div class="annotation" role="group" aria-label={noun('highlight')}>
@@ -124,15 +138,15 @@
 					{send}
 				/>{/each}
 			<div class="annotation-actions">
-				<Button
-					disabled={!annotations.enabled ||
-						annotations.pending ||
-						highlight.notes.some((note) => note.drafts.length > 0)}
-					aria-haspopup="dialog"
-					aria-controls={previewDialogId}
-					onclick={() => send({ type: 'PREVIEW_HIGHLIGHT', documentId, id: highlight.id })}
-					>{t('publication.preview_action')}</Button
-				>
+				{#if annotations.canShare}<Button
+						disabled={!annotations.enabled ||
+							annotations.pending ||
+							highlight.notes.some((note) => note.drafts.length > 0)}
+						aria-haspopup="dialog"
+						aria-controls={previewDialogId}
+						onclick={() => send({ type: 'PREVIEW_HIGHLIGHT', documentId, id: highlight.id })}
+						>{t('publication.preview_action')}</Button
+					>{/if}
 				{#if !highlight.notes.length}<Button
 						disabled={!annotations.enabled}
 						onclick={() => send({ type: 'ADD_NOTE', documentId, highlightId: highlight.id })}

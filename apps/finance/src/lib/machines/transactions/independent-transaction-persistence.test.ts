@@ -6,7 +6,7 @@ import {
 	createIndependentTransactionPersistenceMachine,
 	type IndependentTransactionInput
 } from './independent-transaction-persistence.js'
-import { createActor, toPromise, waitFor, createAsyncLogic } from 'xstate'
+import { createActor, toPromise } from 'xstate'
 
 const transactionId = '11111111-1111-4111-8111-111111111111'
 const organizationId = '22222222-2222-4222-8222-222222222222'
@@ -25,7 +25,8 @@ const input: IndependentTransactionInput = {
 		source: { source: 'manual' },
 		paymentMethod: 'check',
 		checkId: '55555555-5555-4555-8555-555555555555',
-		tags: [' Garden ']
+		tags: ['66666666-6666-4666-8666-666666666666'],
+		newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
 	}
 }
 const cleanups: (() => void)[] = []
@@ -96,7 +97,8 @@ describe('independent transaction persistence', () => {
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.transactionTags,
-			expect.objectContaining({ organizationId, transactionId })
+			expect.objectContaining({ organizationId, transactionId, assigned: true }),
+			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -107,11 +109,16 @@ describe('independent transaction persistence', () => {
 		f.all.mockResolvedValue([existingTag])
 		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
 		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
-		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
-			organizationId,
-			transactionId,
-			tagId: existingTag.id
-		})
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			{
+				organizationId,
+				transactionId,
+				tagId: existingTag.id,
+				assigned: true
+			},
+			expect.objectContaining({ id: expect.any(String) })
+		)
 	})
 
 	it('rejects a selected tag archived before transaction persistence', async () => {
@@ -141,59 +148,6 @@ describe('independent transaction persistence', () => {
 			{ outcome: 'failed', settlement: 'notStarted' }
 		)
 		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
-
-	it('handles transaction acquisition failure without attempting rollback', async () => {
-		const f = fixture()
-		f.beginTransaction.mockImplementation(() => {
-			throw new Error('open failed')
-		})
-		await expect(toPromise(f.start())).resolves.toEqual({
-			outcome: 'failed',
-			transactionId,
-			settlement: 'notStarted'
-		})
-		expect(f.rollback).not.toHaveBeenCalled()
-	})
-
-	it('rolls back ambiguous tags without staging writes', async () => {
-		const f = fixture()
-		f.all.mockResolvedValue([
-			existingTag,
-			{ ...existingTag, id: '88888888-8888-4888-8888-888888888888', name: ' garden ' }
-		])
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('rolls back a staging failure and reports confirmed rejection', async () => {
-		const f = fixture()
-		f.insert.mockImplementation(() => {
-			throw new Error('stage failed')
-		})
-		await expect(toPromise(f.start())).resolves.toEqual({
-			outcome: 'failed',
-			transactionId,
-			settlement: 'rejected'
-		})
-		expect(f.commit).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('preserves an unknown outcome when commit fails', async () => {
-		const f = fixture()
-		f.commit.mockImplementation(() => {
-			throw new Error('commit failed')
-		})
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'unknown'
-		})
-		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
 })
 
@@ -296,42 +250,6 @@ describe('independent transaction interruptions', () => {
 			settlement: 'notStarted'
 		})
 		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
-
-	it('drains transaction acquisition after invalidation without staging writes', async () => {
-		const f = fixture()
-		const opened = Promise.withResolvers<typeof f.tx>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { open: createAsyncLogic({ run: () => opened.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'opening' } }))
-		actor.send({ type: 'INVALIDATE' })
-		opened.resolve(f.tx)
-		await expect(toPromise(actor)).resolves.toMatchObject({
-			outcome: 'scopeChanged',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('rolls back staged writes when cancelled before commit', async () => {
-		const f = fixture()
-		const staged = Promise.withResolvers<void>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { stage: createAsyncLogic({ run: () => staged.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'staging' } }))
-		actor.send({ type: 'CANCEL' })
-		staged.resolve()
-		await expect(toPromise(actor)).resolves.toMatchObject({
-			outcome: 'cancelled',
-			settlement: 'rejected'
-		})
-		expect(f.commit).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
 })
 

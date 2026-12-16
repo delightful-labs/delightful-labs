@@ -11,8 +11,7 @@ const detached = new WeakMap<object, Set<DetachedTransaction<Transaction, Write>
 /** Related ID-only graph reads. Authority hydration precedes the transaction; the transaction
  * rereads the hydrated scopes and validates its read set at authority commit. No financial values or
  * attachment bytes are loaded into the deletion graph. Partial local replicas are not used.
- * Keep reads ordered: alpha.67's browser worker stalled concurrent reads in one open
- * transaction, while this supported ordered sequence completes in both native environments. */
+ * Keep reads ordered so the browser worker completes each snapshot read before the next. */
 async function read(
 	transaction: Pick<Db, 'one' | 'all'>,
 	workspaceId: string,
@@ -101,7 +100,6 @@ async function read(
 		app.files.select('id', 'organizationId', 'transactionId', 'accountId'),
 		options
 	)
-	const parts = await transaction.all(app.fileParts.select('id', 'fileId'), options)
 	const uploads = await transaction.all(app.uploads.select('id', 'fileId'), options)
 	const restores = await transaction.all(
 		app.restoreOperations.where({ workspaceId }).select('id', 'sourceFileId'),
@@ -137,7 +135,6 @@ async function read(
 			transactionId: row.transactionId,
 			accountId: row.accountId
 		})),
-		parts: parts.map((row) => ({ id: row.id, fileId: row.fileId })),
 		uploads: uploads.map((row) => ({ id: row.id, fileId: row.fileId })),
 		restores: restores.map((row) => ({ id: row.id, sourceFileId: row.sourceFileId }))
 	}
@@ -164,7 +161,6 @@ function related(records: Records, workspaceId: string) {
 	return {
 		attachments,
 		files,
-		parts: records.parts.filter((row) => fileIds.has(row.fileId)),
 		uploads: records.uploads.filter((row) => fileIds.has(row.fileId))
 	}
 }
@@ -213,7 +209,6 @@ export function createFinanceWorkspaceDeletion(
 		stage: (transaction, attempt, records) => {
 			if (!isCurrent()) throw new Error('Workspace deletion scope changed')
 			const graph = related(records, attempt.workspaceId)
-			for (const row of graph.parts) transaction.delete(app.fileParts, row.id)
 			for (const row of graph.uploads) transaction.delete(app.uploads, row.id)
 			for (const row of graph.attachments) transaction.delete(app.transactionAttachments, row.id)
 			for (const row of graph.files) transaction.delete(app.files, row.id)

@@ -3,6 +3,8 @@ import { annotationCommandSchema } from '../../annotations/schema.js'
 import { organizationRequestSchema, libraryViews } from '../../capture/organization.js'
 import { uuidSchema } from '../../validation/values.js'
 import { readerPreferenceChangeSchema } from '../../reader/schema.js'
+import { epubImportRequestSchema } from '../../epub/contracts.js'
+import { bookRequestSchema, bookAttachmentSchema } from '../../epub/reader-contracts.js'
 function identified<T extends string>(type: T) {
 	return z.object({ type: z.literal(type), id: uuidSchema })
 }
@@ -10,7 +12,18 @@ function simple<T extends string>(type: T) {
 	return z.object({ type: z.literal(type) })
 }
 export const libraryIntentSchema = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('ANNOTATION'), command: annotationCommandSchema }),
+	bookRequestSchema.extend({ type: z.literal('OPEN_BOOK') }),
+	z.object({ type: z.literal('CLOSE_BOOK'), requestId: bookRequestSchema.shape.requestId }),
+	epubImportRequestSchema.extend({ type: z.literal('IMPORT_EPUB') }),
+	z.object({
+		type: z.literal('CANCEL_IMPORT'),
+		operationId: epubImportRequestSchema.shape.operationId
+	}),
+	z.object({
+		type: z.literal('ANNOTATION'),
+		command: annotationCommandSchema,
+		book: bookAttachmentSchema.optional()
+	}),
 	z.object({ type: z.literal('ADD'), url: z.string().max(8192) }),
 	identified('OPEN'),
 	identified('RETRY'),
@@ -33,10 +46,12 @@ export const libraryIntentSchema = z.discriminatedUnion('type', [
 	})
 ])
 export type LibraryIntent = z.infer<typeof libraryIntentSchema>
+// Native actor-session identity, independent of a selected library's UI scope.
+const identityCommandScope = z.string().min(1).max(256)
 export const commandSchema = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('ATPROTO'),
-		scope: z.uuid(),
+		scope: identityCommandScope,
 		handle: z.string().min(1).max(1024),
 		authorizationScope: z.enum(['atproto', 'atproto repo:at.margin.note']).optional()
 	}),
@@ -44,12 +59,12 @@ export const commandSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('CONNECTIVITY'), online: z.boolean() }),
 	z.object({
 		type: z.literal('RECOVERY'),
-		scope: z.string().uuid(),
+		scope: identityCommandScope,
 		event: z.discriminatedUnion('type', [simple('REVEAL'), simple('RETRY'), simple('HIDE')])
 	}),
 	z.object({
 		type: z.literal('ACCOUNT'),
-		scope: z.string().uuid(),
+		scope: identityCommandScope,
 		event: z.discriminatedUnion('type', [
 			z.object({ type: z.enum(['CREATE', 'LOGOUT', 'RETRY']) }),
 			z.object({ type: z.literal('RESTORE'), phrase: z.string().max(4096) })
@@ -65,6 +80,7 @@ export const commandSchema = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('TAG_EDIT'), scope: z.string().uuid(), id: uuidSchema.optional() }),
 	z.object({
 		type: z.literal('ATTACH'),
+		book: bookAttachmentSchema.optional(),
 		scope: z.string().uuid(),
 		documentId: z.string().uuid(),
 		images: z.array(z.string().max(24 * 1024)).max(250),
@@ -80,7 +96,8 @@ export const commandSchema = z.discriminatedUnion('type', [
 			z.object({
 				type: z.literal('SELECT'),
 				id: z.string().uuid(),
-				names: z.array(z.string().max(256)).max(65)
+				ids: z.array(z.string().uuid()).max(4096),
+				newTag: z.object({ id: z.string().uuid(), name: z.string().max(256) }).optional()
 			})
 		])
 	})

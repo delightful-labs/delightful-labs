@@ -10,6 +10,7 @@ import {
 } from './transaction-custody.js'
 import type {
 	WorkspaceTransactionAssessment,
+	TransactionRollbackEvidence,
 	WorkspaceTransactionAttempt,
 	WorkspaceTransactionEvent,
 	WorkspaceTransactionOutcome,
@@ -45,6 +46,7 @@ export function createWorkspaceTransaction<
 		custody: Custody
 		attempt: Attempt
 		result: Outcome | undefined
+		rollback: TransactionRollbackEvidence | undefined
 		resources: {
 			transaction: Transaction | undefined
 			workspace: Workspace | undefined
@@ -65,9 +67,10 @@ export function createWorkspaceTransaction<
 			}: {
 				input: {
 					custody: Custody
+					attempt: Attempt
 				}
 			}) => {
-				const call = transactionCall(input.custody, () => capability.open())
+				const call = transactionCall(input.custody, () => capability.open(input.attempt))
 				input.custody.recordAcquisition(call)
 				return call
 			}
@@ -130,7 +133,11 @@ export function createWorkspaceTransaction<
 					write: Write
 					custody: Custody
 				}
-			}) => transactionCall(input.custody, () => capability.persist(input.write))
+			}) => transactionCall(input.custody, () => required(capability.persist)(input.write))
+		}),
+		confirmAuthority: createAsyncLogic({
+			run: ({ input }: { input: { write: Write; custody: Custody } }) =>
+				transactionCall(input.custody, () => required(capability.authority).confirm(input.write))
 		}),
 		rollback: createAsyncLogic({
 			run: async ({
@@ -169,6 +176,18 @@ export function createWorkspaceTransaction<
 		error,
 		settlement: unresolved ? { kind: 'unresolved', error } : { kind: 'notStarted' }
 	})
+	const failedWrite = (error: unknown): Outcome =>
+		capability.isRejected?.(error)
+			? { outcome: 'failed', error, settlement: { kind: 'rejected', error } }
+			: fail(error, true)
+	const failedRollback = (result: Outcome | undefined, error: unknown): Outcome => {
+		if (result?.settlement.kind === 'rejected' || result?.settlement.kind === 'unresolved')
+			return result
+		return {
+			...fail(error, true),
+			...(result?.outcome === 'blocked' ? { reason: result.reason } : {})
+		}
+	}
 	const transactionInput = ({ context }: { context: FullContext }) => ({
 		custody: context.custody,
 		transaction: required(context.resources.transaction),
@@ -212,11 +231,14 @@ export function createWorkspaceTransaction<
 	>
 
 	return model.createMachine({
-		id: 'workspace-transaction',
+		id: 'workspace-transaction-transaction',
 		context: ({ input }) => ({
-			custody: createTransactionCustody(capability.retainDetached),
+			custody: createTransactionCustody((receipt) =>
+				capability.retainDetached(receipt, input.attempt)
+			),
 			attempt: input.attempt,
 			result: undefined,
+			rollback: undefined,
 			resources: {
 				transaction: undefined,
 				records: undefined,
@@ -225,7 +247,11 @@ export function createWorkspaceTransaction<
 			}
 		}),
 		initial: 'running',
-		output: ({ context }) => ({ ...required(context.result), attempt: context.attempt }),
+		output: ({ context }) => ({
+			...required(context.result),
+			attempt: context.attempt,
+			...(context.rollback ? { rollback: context.rollback } : {})
+		}),
 		states: {
 			running: {
 				type: 'parallel',
@@ -284,7 +310,7 @@ export function createWorkspaceTransaction<
 							opening: {
 								invoke: {
 									src: actors.open,
-									input: ({ context }) => ({ custody: context.custody }),
+									input: ({ context }) => ({ custody: context.custody, attempt: context.attempt }),
 									onDone: (args) => {
 										return {
 											target: 'checkingAfterOpen',
@@ -386,7 +412,7 @@ export function createWorkspaceTransaction<
 												result: (({ event }): Outcome => {
 													const assessment: WorkspaceTransactionAssessment = event.output
 													if (assessment.outcome !== 'blocked')
-														throw new Error('Expected blocked transaction')
+														throw new Error('Expected blocked creation')
 													return {
 														outcome: 'blocked',
 														reason: assessment.reason,
@@ -407,9 +433,9 @@ export function createWorkspaceTransaction<
 							staging: {
 								invoke: {
 									src: actors.stage,
-									input: (args) => ({
-										...transactionInput(args),
-										records: required(args.context.resources.records)
+									input: ({ context }) => ({
+										...transactionInput({ context }),
+										records: required(context.resources.records)
 									}),
 									onDone: (args) => {
 										return {
@@ -451,7 +477,7 @@ export function createWorkspaceTransaction<
 									}),
 									onDone: (args) => {
 										return {
-											target: 'persistingLocal',
+											target: capability.authority ? 'confirmingAuthority' : 'persistingLocal',
 											context: {
 												resources: {
 													...args.context.resources,
@@ -462,9 +488,10 @@ export function createWorkspaceTransaction<
 									},
 									onError: (args) => {
 										return {
-											target: capability.durability === 'confirmed' ? 'finishing' : 'rollingBack',
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
 											context: {
-												result: fail(args.event.error, true)
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
 									}
@@ -495,11 +522,52 @@ export function createWorkspaceTransaction<
 									},
 									onError: (args) => {
 										return {
-											target: capability.durability === 'confirmed' ? 'finishing' : 'rollingBack',
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
 											context: {
-												result: fail(args.event.error, true)
+												result: failedWrite(args.event.error)
 											} satisfies Partial<FullContext>
 										}
+									}
+								}
+							},
+							confirmingAuthority: {
+								invoke: {
+									src: actors.confirmAuthority,
+									input: ({ context }) => ({
+										write: required(context.resources.write),
+										custody: context.custody
+									}),
+									onDone: ({ context }, enq) => {
+										enq(() => clearTransactionCustody(context.custody))
+										return {
+											target: 'finishing',
+											context: {
+												result: {
+													outcome: 'succeeded',
+													settlement: {
+														kind: capability.durability,
+														workspace: required(context.resources.workspace)
+													}
+												}
+											}
+										}
+									},
+									onError: ({ context, event }, enq) => {
+										if (required(capability.authority).isRejected(event.error)) {
+											enq(() => clearTransactionCustody(context.custody))
+											return {
+												target: 'finishing',
+												context: {
+													result: {
+														outcome: 'failed',
+														error: event.error,
+														settlement: { kind: 'rejected', error: event.error }
+													}
+												}
+											}
+										}
+										return { target: 'rollingBack', context: { result: fail(event.error, true) } }
 									}
 								}
 							},
@@ -510,30 +578,28 @@ export function createWorkspaceTransaction<
 										transaction: required(context.resources.transaction),
 										custody: context.custody
 									}),
-									onDone: (args, enq) => {
-										const { context, event } = args
-										if (event.output && context.result?.settlement.kind !== 'unresolved') {
-											enq(() => clearTransactionCustody(context.custody))
-											return { target: 'finishing' }
-										}
+									onDone: ({ context, event }, enq) => {
 										if (event.output) {
-											return { target: 'finishing' }
+											if (context.result?.settlement.kind !== 'unresolved')
+												enq(() => clearTransactionCustody(context.custody))
+											return { target: 'finishing', context: { rollback: { kind: 'confirmed' } } }
 										}
+										const error = new Error('Workspace rollback not confirmed')
 										return {
 											target: 'finishing',
 											context: {
-												result: fail(new Error('Workspace rollback not confirmed'), true)
-											} satisfies Partial<FullContext>
+												rollback: { kind: 'unconfirmed', error },
+												result: failedRollback(context.result, error)
+											}
 										}
 									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: fail(args.event.error, true)
-											} satisfies Partial<FullContext>
+									onError: ({ context, event }) => ({
+										target: 'finishing',
+										context: {
+											rollback: { kind: 'unconfirmed', error: event.error },
+											result: failedRollback(context.result, event.error)
 										}
-									}
+									})
 								}
 							},
 							finishing: {
@@ -541,15 +607,15 @@ export function createWorkspaceTransaction<
 								choice: (args) => {
 									if (matchesState({ running: { control: 'closing' } }, args.value)) {
 										return {
-											target: '#workspace-transaction.closed'
+											target: '#workspace-transaction-transaction.closed'
 										}
 									}
 									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
 										return {
-											target: '#workspace-transaction.cancelled'
+											target: '#workspace-transaction-transaction.cancelled'
 										}
 									}
-									return { target: '#workspace-transaction.completed' }
+									return { target: '#workspace-transaction-transaction.completed' }
 								}
 							}
 						}

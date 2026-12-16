@@ -44,7 +44,7 @@ Archive is a separate future operation; no archive behavior is introduced here.
 
 Finance loads the selected authority scopes through `Db` before each transaction,
 then reads them locally inside the serializable transaction. Authority commit
-validates that read set. Its native adapter deliberately orders reads: concurrent
-reads of one open transaction stalled in the alpha.67 browser worker, while the
-ordered sequence passes both authority and real-browser coverage. No SDK patch is
-required, and this version-specific ordering stays in the native adapter.
+validates that read set. Snapshot reads remain ordered in the native adapter.
+Current integration uses Jazz `2.0.0-beta.9` and deletes native attachment bytes
+through their owning file rows. The shared creation adapter preserves the existing
+authority/local durability, rejection and rollback-evidence contracts.

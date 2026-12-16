@@ -43,11 +43,30 @@ Sort records by exact case-sensitive type then ID, fields by name, and attachmen
 
 ## Bounds and validation order
 
-Proposed v1 limits: outer file 64 MiB; decoded payload 32 MiB; aggregate raw attachment bytes 16 MiB; single attachment 8 MiB; total records including inert reference records 50,000; attachment count 5,000; nesting depth 32; individual text value 1 MiB UTF-8; type/field names 128 bytes; IDs 256 bytes; 256 fields per record; 500,000 JSON values per payload. All arrays and strings are also bounded by file/payload limits. Inspect base64 encoded lengths before allocation and require decoded sizes to match. Reject unknown required record types under the selected profile.
+Shared resource limits: decoded payload 256 MiB; aggregate raw attachment bytes 192 MiB; single attachment 192 MiB; total records including inert reference records 50,000; attachment count 5,000; nesting depth 32; individual text value 1 MiB UTF-8; type/field names 128 bytes; IDs 256 bytes; 256 fields per record; 500,000 JSON values per payload. The outer file bound is the configured payload's base64 length, including the 16-byte GCM tag, plus 1024 header bytes (under 342 MiB at the shared limit). All arrays and strings are also bounded by file/payload limits. Inspect base64 encoded lengths before allocation and require decoded sizes to match. Reject unknown required record types under the selected profile.
 
 Check input file size → bounded envelope tokenization/schema → supported parameters and encoded lengths → base64 decode → authenticated decrypt or plaintext hash → bounded UTF-8/payload parsing → generic graph and byte integrity → consumer profile/version and domain validation. There are zero destination writes through this entire sequence. JSON parsing, base64 conversion, and encryption can require multiple simultaneous copies; these bounds still require actual browser memory qualification.
 
-A consumer-supplied lower bound is allowed; it cannot raise v1 limits silently. If real data exceeds these limits, redesign/version the format or implement a reviewed bounded streaming format before adoption. Never omit data or split into untracked files and report a complete archive.
+A consumer-supplied lower bound is allowed. Resource limits apply equally to every supported envelope version; they are reader policy, not part of the file format. A structurally valid older archive above the former limits opens when it meets the current limits and integrity/domain checks. Never omit data or split into untracked files and report a complete archive.
+
+### Format compatibility and capacity
+
+New archives use envelope version one. No new envelope version is needed to raise
+size limits: the payload schema, JSON/base64 representation and cryptography are
+unchanged. The reader also accepts version two, emitted by the earlier
+capacity-only implementation, so already-created private delivery files remain
+readable. Encrypted reads authenticate the actual stored version in the header;
+changing a header version without re-encryption still fails authentication.
+
+The same shared limits apply to ordinary callers, Finance and the independent
+inspector. Callers can lower bounds before reading; input headers cannot change
+them. Older application builds retain their own old size checks until updated,
+but a newer reader does not reject an older file merely because it exceeds those
+historic bounds. Raw payload codecs use the same limits.
+
+This remains a whole-buffer format. Larger capacity requires application memory
+qualification and complete export/open/restore/re-export checks on representative
+data. It does not enable unbounded files or unlimited nested restore history.
 
 ## Independent reading
 

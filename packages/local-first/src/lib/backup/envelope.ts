@@ -1,11 +1,14 @@
 import { z } from 'zod'
 import { base64Size, decodeBase64, encodeBase64 } from './binary.js'
 import { parsePayloadJson } from './json.js'
-import { createArchivePayloadError, type PayloadLimits } from './types.js'
+import { createArchivePayloadError, resolvePayloadLimits, type PayloadLimits } from './types.js'
 
 const utf8 = new TextEncoder()
-export const envelopeBytesLimit = 64 * 1024 * 1024
-const common = { magic: z.literal('DLF-BACKUP'), version: z.literal(1) }
+export function envelopeByteLimit(limits: PayloadLimits) {
+	return Math.ceil((limits.payloadBytes + 16) / 3) * 4 + 1024
+}
+// Read version two files from the earlier capacity-only variant; new writes use version one.
+const common = { magic: z.literal('DLF-BACKUP'), version: z.union([z.literal(1), z.literal(2)]) }
 const passwordHeader = z
 	.strictObject({
 		...common,
@@ -50,7 +53,7 @@ export function isArchiveEnvelopeError(
 }
 
 export function parseEnvelope(bytes: Uint8Array, limits: PayloadLimits) {
-	if (bytes.byteLength > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.byteLength > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	let source: string
 	try {
 		source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
@@ -125,10 +128,13 @@ export function gcmOptions(header: PasswordHeader): AesGcmParams {
 	}
 }
 
-export function formatEnvelope(value: object): Uint8Array<ArrayBuffer> {
+export function formatEnvelope(
+	value: object,
+	limits: PayloadLimits = resolvePayloadLimits()
+): Uint8Array<ArrayBuffer> {
 	const text = JSON.stringify(value)
-	if (text.length > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (text.length > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	const bytes = utf8.encode(text)
-	if (bytes.length > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.length > envelopeByteLimit(limits)) throw createArchivePayloadError('limitExceeded')
 	return bytes
 }

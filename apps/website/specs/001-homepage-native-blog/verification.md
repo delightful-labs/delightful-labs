@@ -1,5 +1,9 @@
 # Foundation Verification
 
+The November 9 snapshot below predates the completed [monorepo hosting handoff](../../../../specs/002-monorepo-agent-guidance/closeout.md).
+[Current tasks](tasks.md) distinguish that completed move from remaining final-origin
+article/feed acceptance and separately deferred canonical alignment.
+
 **Date**: 2026-11-09
 **Scope**: Basic site and read-only native reader. Publication migration and
 hosting cutover are not complete.
@@ -127,7 +131,6 @@ Lifecycle tests mock the actual SDK rather than injecting operational callbacks
 into machine input. An additional check verifies the explicit download → validate
 → complete path; all 104 tests and emitted-server checks pass.
 
-
 ## Merged workflow composition and migration preparation
 
 PR #4 merged with all 123 tests, type checks, production/emitted-server checks,
@@ -152,7 +155,6 @@ The owner's publication still has URL `https://open-thoughts.leaflet.pub` and ze
 matching documents after complete enumeration. External-subpath persistence is
 not yet proved. See [canonical-proof.md](canonical-proof.md) for source evidence,
 the authenticated workflow still required, and an unsent support request.
-
 
 ## First owner-approved quiet publication
 

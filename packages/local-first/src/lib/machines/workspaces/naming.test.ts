@@ -16,15 +16,6 @@ afterEach(() => {
 	for (const actor of actors) actor.stop()
 	actors.clear()
 })
-function deferred<Value>() {
-	let resolve!: (value: Value) => void
-	let reject!: (error: unknown) => void
-	const promise = new Promise<Value>((accept, fail) => {
-		resolve = accept
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 function fixture(name = '  Shared workspace  ') {
 	const request: WorkspaceNamingRequest<Scope, Settings> = {
 		scope: { binding: {}, generation: 3 },
@@ -63,7 +54,7 @@ const interruptions = [
 describe('workspace naming operation', () => {
 	it('normalizes the name, preserves scope and companion settings, and waits for local persistence', async () => {
 		const f = fixture()
-		const local = deferred<void>()
+		const local = Promise.withResolvers<void>()
 		f.capability.persistLocal.mockReturnValue(local.promise)
 		f.actor.start()
 		await f.at('persisting')
@@ -138,8 +129,8 @@ describe('workspace naming operation', () => {
 			`drains ${work} after $type and retains successful settlement`,
 			async ({ type, outcome }) => {
 				const f = fixture()
-				const issued = deferred<{ write: Receipt }>()
-				const local = deferred<void>()
+				const issued = Promise.withResolvers<{ write: Receipt }>()
+				const local = Promise.withResolvers<void>()
 				f.capability.issue.mockReturnValue(issued.promise)
 				f.capability.persistLocal.mockReturnValue(local.promise)
 				f.actor.start()
@@ -181,7 +172,7 @@ describe('workspace naming operation', () => {
 	}
 	it('preserves shutdown precedence and unknown settlement when a late issue fails', async () => {
 		const f = fixture()
-		const issued = deferred<{ write: Receipt }>()
+		const issued = Promise.withResolvers<{ write: Receipt }>()
 		const error = new Error('Issue outcome unknown')
 		f.capability.issue.mockReturnValue(issued.promise)
 		f.actor.start()
@@ -201,7 +192,7 @@ describe('workspace naming operation', () => {
 	})
 	it('preserves invalidation precedence over cancellation while persistence finishes', async () => {
 		const f = fixture()
-		const local = deferred<void>()
+		const local = Promise.withResolvers<void>()
 		f.capability.persistLocal.mockReturnValue(local.promise)
 		f.actor.start()
 		await f.at('persisting')

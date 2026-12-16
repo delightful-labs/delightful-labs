@@ -1,9 +1,10 @@
+import { createEpubRecords } from './epubs.js'
+import { createBookReaderCapability } from './epub-reader.js'
 import { createPublicationCleanupRecords } from './publication-cleanup.js'
 import { createAnnotationRecords } from './annotations.js'
 import { newDocumentValues } from './document-values.js'
 import { captureDocumentRecord, documentRecord } from './document-record.js'
 import { createImageRecords } from './images.js'
-import { createNoteRecords } from './notes.js'
 import {
 	createContentIntentDomain,
 	createContentPublicationDomain
@@ -147,10 +148,11 @@ export function createLibraryRecords(
 	}
 	return {
 		...records,
+		epubs: createEpubRecords(db, libraryId, isCurrent),
+		bookReader: createBookReaderCapability(db, libraryId, isCurrent, observeConnection),
 		reader: createReaderRecords(db, libraryId, isCurrent),
 		annotations: createAnnotationRecords(db, libraryId, isCurrent),
 		publicationCleanup: createPublicationCleanupRecords(db, libraryId, isCurrent),
-		notes: createNoteRecords(db, libraryId, isCurrent),
 		images: createImageRecords(db, libraryId, isCurrent),
 		fakeData: createFakeDataRecords(db, libraryId, isCurrent),
 		searchDocuments: async (

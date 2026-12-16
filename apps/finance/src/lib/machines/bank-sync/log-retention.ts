@@ -1,11 +1,10 @@
-import { ReadTier } from 'jazz-tools'
+import { ReadTier, WriteWaitTimeoutError } from 'jazz-tools'
 import { app, type SyncAttempt, type SyncAccountResult } from '#lib/queries.js'
 import { canManageBankCredentials } from '#lib/domain/organization-permissions.js'
-import { createJazzTransactionActors } from '../persistence/jazz-transaction-actors.js'
+import { retainFinanceTransaction } from '../persistence/domain-transaction.js'
 import { required } from './identity.js'
 import type { Dependencies } from './types.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
-import type { OutputFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type RetentionScope = { organizationId: string; connectionId: string; userId: string }
@@ -23,16 +22,12 @@ function sameIds(left: readonly { id: string }[], right: readonly { id: string }
 	const ids = new Set(left.map((row) => row.id))
 	return left.length === right.length && right.every((row) => ids.has(row.id))
 }
-const transactions = createJazzTransactionActors(
-	(db: Db) => db.beginSerializableTransaction(),
-	(write: ReturnType<Transaction['commit']>) => write.wait()
-)
 type Context = Input & {
 	authorityAttempts: readonly SyncAttempt[]
 	authorityAccounts: readonly SyncAccountResult[]
 	observedAttempts: readonly SyncAttempt[]
 	tx: Transaction | undefined
-	write: OutputFrom<typeof transactions.commit> | undefined
+	write: ReturnType<Transaction['commit']> | undefined
 	attempts: readonly SyncAttempt[]
 	accounts: readonly SyncAccountResult[]
 	result: RetentionResult
@@ -52,7 +47,15 @@ export function createSyncLogRetentionMachine(
 		)
 	}
 	const actors = {
-		...transactions,
+		open: createAsyncLogic({
+			run: async ({ input }: { input: Db }) => input.beginSerializableTransaction()
+		}),
+		commit: createAsyncLogic({ run: async ({ input }: { input: Transaction }) => input.commit() }),
+		settle: createAsyncLogic({
+			run: ({ input }: { input: ReturnType<Transaction['commit']> }) =>
+				input.wait({ timeoutMs: deadlineMs })
+		}),
+		rollback: createAsyncLogic({ run: ({ input }: { input: Transaction }) => input.rollback() }),
 		authorization: createAsyncLogic({
 			run: async ({ input }: { input: ReadInput }) => {
 				const [members, connections] = await Promise.all([
@@ -400,16 +403,6 @@ export function createSyncLogRetentionMachine(
 								}
 							},
 							settling: {
-								after: {
-									deadline: () => {
-										return {
-											target: 'finishing',
-											context: {
-												result: { kind: 'deferred', deletedCount: 0, settlement: 'unresolved' }
-											}
-										}
-									}
-								},
 								invoke: {
 									src: 'settle',
 									input: ({ context }) => required(context.write),
@@ -425,11 +418,23 @@ export function createSyncLogRetentionMachine(
 											}
 										}
 									},
-									onError: () => {
+									onError: ({ context, event }, enq) => {
+										enq(() =>
+											retainFinanceTransaction(dependencies.db, {
+												acquisition: Promise.resolve(required(context.tx)),
+												commit: Promise.resolve(required(context.write)),
+												pending: undefined
+											})
+										)
 										return {
 											target: 'finishing',
 											context: {
-												result: { kind: 'failed', deletedCount: 0, settlement: 'unresolved' }
+												result: {
+													kind:
+														event.error instanceof WriteWaitTimeoutError ? 'deferred' : 'failed',
+													deletedCount: 0,
+													settlement: 'unresolved'
+												}
 											}
 										}
 									}

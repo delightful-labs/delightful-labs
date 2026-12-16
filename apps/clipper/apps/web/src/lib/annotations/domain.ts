@@ -1,4 +1,5 @@
 import { types } from 'xstate'
+import { epubChapterSchema } from '../epub/schema.js'
 import { noteInputTextSchema } from './schema.js'
 import type { PreparedAnnotation } from './schema.js'
 import { transactionDomainModel, domainContext } from '../machines/storage/domain-model.js'
@@ -14,18 +15,42 @@ export type AnnotationFacts = {
 	noteAvailable: boolean
 	noteDocumentId: string | undefined
 	existingNote: boolean
+	epubId?: string | null | undefined
+	chapter?: unknown
 	source: string | undefined
 	highlight: { libraryId: string; documentId: string; source: string } | undefined
 }
 type Mutation = (resource: TransactionResource, facts: AnnotationFacts) => void
+function matchingBookChapter(facts: AnnotationFacts) {
+	const command = facts.draft.command
+	if (command.type !== 'HIGHLIGHT' || !command.chapter || !facts.epubId) return false
+	const chapter = epubChapterSchema.omit({ html: true, fragments: true }).safeParse(facts.chapter)
+	return (
+		chapter.success &&
+		chapter.data.id === command.chapter.id &&
+		chapter.data.epubId === facts.epubId &&
+		command.chapter.epubId === facts.epubId &&
+		chapter.data.textHash === command.chapter.textHash &&
+		chapter.data.textHash === facts.draft.textHash &&
+		chapter.data.preparationVersion === command.chapter.preparationVersion &&
+		chapter.data.text === command.text
+	)
+}
 function canMutateAnnotation(facts: AnnotationFacts) {
 	if (!facts.documentAvailable) return false
 	const command = facts.draft.command
 	if (command.type === 'HIGHLIGHT')
-		return facts.documentReadable && !!facts.source && !!facts.draft.range && !!facts.draft.textHash
+		return (
+			facts.documentReadable &&
+			!!facts.draft.range &&
+			!!facts.draft.textHash &&
+			(facts.epubId ? matchingBookChapter(facts) : !command.chapter && !!facts.source)
+		)
 	if (command.type === 'ADD_NOTE')
 		return (
-			!facts.existingNote && !!facts.source && (!command.highlightId || facts.highlightAvailable)
+			!facts.existingNote &&
+			(!!facts.epubId || !!facts.source) &&
+			(!command.highlightId || facts.highlightAvailable)
 		)
 	if (command.type === 'EDIT_NOTE' || command.type === 'DELETE_NOTE')
 		return (

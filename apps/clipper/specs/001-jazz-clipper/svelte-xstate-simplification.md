@@ -31,9 +31,9 @@ Preserve local-first readiness, account scoping, dedicated reader URLs, existing
 copy and DUI presentation. This is not an XState version migration, persistence
 rewrite or redesign of authentication/extension capture.
 
-Shared [state-machine guidance](../../../../docs/engineering/state-machines.md),
-[Clipper XState memory](../../docs/memory/xstate.md) and
-[worker boundaries](../../docs/memory/worker-runtime.md) remain binding for
+Shared [state-machine guidance](../../../../.agents/guidance/state-machines.md),
+[Clipper XState memory](../../.specify/memory/xstate.md) and
+[worker boundaries](../../.specify/memory/worker-runtime.md) remain binding for
 implementation. Their architecture claims may be audited. If evidence supports
 changing a required policy, propose the exact policy amendment with its rationale
 before the dependent implementation. Preserve historical qualification records.

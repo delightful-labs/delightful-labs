@@ -6,21 +6,11 @@ import { createSaveRecordMachine } from './save.js'
 import { storageSyncMachine } from './sync.js'
 import { prepareSave } from '../../storage/prepare.js'
 import type { PreparedSave, SyncReceipt } from '../../contracts/storage.js'
-
-function deferred() {
-	let resolve!: () => void
-	let reject!: (error: Error) => void
-	const promise = new Promise<void>((yes, no) => {
-		resolve = yes
-		reject = no
-	})
-	return { promise, resolve, reject }
-}
 it.each(['open', 'commit', 'local', 'uncertain', 'account'] as const)(
 	'owns and settles resources during %s',
 	async (mode) => {
-		const gate = deferred(),
-			entered = deferred()
+		const gate = Promise.withResolvers<void>(),
+			entered = Promise.withResolvers<void>()
 		let current = true
 		const commit = vi.fn(async () => {
 			if (mode === 'commit') {

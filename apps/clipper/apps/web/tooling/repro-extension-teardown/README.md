@@ -68,6 +68,6 @@ also uses the existing `esbuild` and Playwright installations, not downloaded
 replacements.
 
 Use the investigation's measured results and limits in
-[the review](../../../../docs/reviews/extension-startup-2026-11-09.md), rather than
+[the review](../../../../specs/001-jazz-clipper/reviews/extension-startup-2026-11-09.md), rather than
 interpreting a bounded green control as release qualification or adopting a
 cleanup mode as a product workaround.

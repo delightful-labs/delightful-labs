@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-03
 
-**Status**: Clipper native identity implementation merged; shared adoption, hosted qualification and publication remain open
+**Status**: Shared AT Protocol authentication is implemented and consumed by both Clipper and Finance on monorepo main. [Finance adoption](../../../../specs/004-finance-atproto-login/spec.md) records real-provider verification; publication, device/offline and deployment qualifications retain their stated limits.
 
 **Input**: One Delightful identity can sign into independently deployed apps, initially Finance and Clipper, while preserving each app's existing accounts, ownership, recovery and domain policies. Explore Jazz-native application storage with AT Protocol identity and independently optional, explicit social publication. This task authorizes specification and research only.
 

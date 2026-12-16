@@ -4,20 +4,6 @@ import { RecoveryPhrase } from 'jazz-tools/passphrase'
 import type { JazzSession, JazzSessionSnapshot } from 'jazz-tools/client'
 import { createJazzRestorationAdapter } from './restoration.js'
 
-function deferred<Value>() {
-	let resolve = (_value: Value): void => {
-		throw new Error('Deferred result not initialized')
-	}
-	let reject = (_error: Error): void => {
-		throw new Error('Deferred result not initialized')
-	}
-	const promise = new Promise<Value>((done, fail) => {
-		resolve = done
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
-
 function userFor(account: { id: string }) {
 	return {
 		accountId: account.id,
@@ -158,7 +144,7 @@ describe('Jazz restoration leaf adapter', () => {
 
 	it('retains one issued host promise across adapter invalidation', async () => {
 		const f = await fixture()
-		const pending = deferred<void>()
+		const pending = Promise.withResolvers<void>()
 		f.restore.mockImplementationOnce(() => pending.promise)
 		const operation = f.adapter.capability.restoreIdentity(f.scope, 'synthetic credential')
 		f.adapter.invalidate()

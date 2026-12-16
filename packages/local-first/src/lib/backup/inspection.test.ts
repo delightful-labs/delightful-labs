@@ -1,5 +1,6 @@
 import * as envelopeOperations from './envelope-operation.js'
 import type { IntegrityCheckedArchive } from './envelope-operation.js'
+import { archiveEnvelopeByteLimit } from './envelope-api.js'
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
@@ -50,15 +51,6 @@ function profile(
 	validate: ArchiveProfileValidator['validate'] = () => true
 ): ArchiveProfileValidator {
 	return { id: 'vector.notes', version: 1, validate }
-}
-function deferred<T>() {
-	let resolve: (value: T) => void = () => {
-		throw new Error('Not initialized')
-	}
-	const promise = new Promise<T>((done) => {
-		resolve = done
-	})
-	return { promise, resolve }
 }
 
 describe('inspection scope and profile validation', () => {
@@ -215,10 +207,15 @@ describe('password and input boundaries', () => {
 	it('forwards the strict file byte limit and rejects oversized input', async () => {
 		const input = source()
 		const result = await run(prepareArchiveInspection({ source: input }))
-		expect(input.read).toHaveBeenCalledWith(expect.any(AbortSignal), 64 * 1024 * 1024)
+		expect(input.read).toHaveBeenCalledWith(expect.any(AbortSignal), archiveEnvelopeByteLimit())
 		if ('report' in result) result.report.release()
 		expect(
-			await run(prepareArchiveInspection({ source: source(new Uint8Array(64 * 1024 * 1024 + 1)) }))
+			await run(
+				prepareArchiveInspection({
+					source: source(new Uint8Array(archiveEnvelopeByteLimit({ payloadBytes: 1 }) + 1)),
+					limits: { payloadBytes: 1 }
+				})
+			)
 		).toEqual({ outcome: 'failed', code: 'limitExceeded' })
 	})
 	it.each(['throw', 'reject'])('sanitizes %s from a file reader', async (mode) => {
@@ -300,7 +297,7 @@ describe('inspection lifecycle', () => {
 		if (acquired) expect(() => acquired.readSummary()).toThrow()
 	})
 	it('aborts a pending file read and drains/clears bytes from a late provider', async () => {
-		const gate = deferred<Uint8Array>(),
+		const gate = Promise.withResolvers<Uint8Array>(),
 			owned = plain()
 		let signal: AbortSignal | undefined
 		const request = prepareArchiveInspection({
@@ -322,7 +319,7 @@ describe('inspection lifecycle', () => {
 		expect(owned.every((byte) => byte === 0)).toBe(true)
 	})
 	it('reports repeated release once and drains the aborted source before failing', async () => {
-		const gate = deferred<Uint8Array>()
+		const gate = Promise.withResolvers<Uint8Array>()
 		const owned = plain()
 		let signal: AbortSignal | undefined
 		let revocations = 0
@@ -352,7 +349,7 @@ describe('inspection lifecycle', () => {
 		expect(owned.every((byte) => byte === 0)).toBe(true)
 	})
 	it('drains an issued envelope digest after inspection request release', async () => {
-		const gate = deferred<ArrayBuffer>()
+		const gate = Promise.withResolvers<ArrayBuffer>()
 		const request = prepareArchiveInspection({ source: source() })
 		const native = vi.spyOn(crypto.subtle, 'digest').mockReturnValueOnce(gate.promise)
 		const actor = createActor(createArchiveInspectionMachine(), { input: { request } })
@@ -373,7 +370,7 @@ describe('inspection lifecycle', () => {
 		}
 	})
 	it('cancels a pending password source without starting cryptography', async () => {
-		const gate = deferred<string>()
+		const gate = Promise.withResolvers<string>()
 		let signal: AbortSignal | undefined
 		const request = prepareArchiveInspection({
 			source: source(encrypted()),
@@ -424,7 +421,7 @@ describe('inspection lifecycle', () => {
 	it.each(['release-and-stop', 'stop'])(
 		'clears a late source after abrupt %s',
 		async (teardown) => {
-			const gate = deferred<Uint8Array>(),
+			const gate = Promise.withResolvers<Uint8Array>(),
 				owned = plain()
 			const read = vi.fn(() => gate.promise)
 			const request = prepareArchiveInspection({ source: { read } })

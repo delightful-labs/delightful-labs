@@ -15,9 +15,11 @@ import { app } from '../../src/lib/queries.js'
 import permissions from '../../src/lib/jazz.permissions.json' with { type: 'json' }
 import svg from '@poppanator/sveltekit-svg'
 import { createServer } from 'node:http'
-import { glob, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { cp, glob, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { extname, join, resolve } from 'node:path'
-import { build } from 'vite'
+import { build, type InlineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { expect as playwrightExpect, chromium, firefox, webkit, type Page } from '@playwright/test'
@@ -33,6 +35,7 @@ let server: ReturnType<typeof createServer> | undefined
 const fixtureSockets = new Set<Socket>()
 let fixtureJazz: ReturnType<typeof createJazz> | undefined
 let fixtureAuth: ((request: Request) => Promise<Response>) | undefined
+let handoverDocument: 'old' | 'new' | undefined
 async function relayAuth(
 	request: IncomingMessage,
 	response: ServerResponse,
@@ -71,7 +74,9 @@ beforeAll(async () => {
 	await mkdir('.svelte-kit', { recursive: true })
 	directory = await mkdtemp(resolve('.svelte-kit/finance-worker-read-'))
 	const output = join(directory, 'build')
-	await build({
+	let futureBindings: string | undefined
+	let futureBindingsUsed = false
+	const configuration = {
 		...workerRuntimeBuildConfig(),
 		configFile: false,
 		resolve: {
@@ -118,6 +123,12 @@ beforeAll(async () => {
 				{
 					name: 'finance-native-read-controls',
 					enforce: 'pre',
+					load(id) {
+						if (futureBindings && id === resolve('src/lib/jazz.generated.ts')) {
+							futureBindingsUsed = true
+							return futureBindings
+						}
+					},
 					resolveId(source, importer) {
 						if (
 							source === './binding.js' &&
@@ -128,6 +139,8 @@ beforeAll(async () => {
 					},
 					transform(code, id) {
 						if (!/\/runtime\/worker\/application\.worker\.ts$/.test(id)) return
+						const inspection = /application = createActor\(machine, \{\s*inspect,/
+						if (!inspection.test(code)) throw new Error('Native worker inspection hook missing')
 						return code
 							.replace(
 								'import { createFinanceWorkerBinding }',
@@ -135,8 +148,8 @@ beforeAll(async () => {
 							)
 							.replace('input: native', 'input: traceSessionInput(native)')
 							.replace(
-								'application = createActor(machine, {',
-								'application = createActor(machine, { inspect: inspectWorkerFailure,'
+								inspection,
+								'application = createActor(machine, { inspect: event => { inspect(event); inspectWorkerFailure(event) },'
 							)
 					},
 					generateBundle() {
@@ -161,13 +174,64 @@ beforeAll(async () => {
 			minify: false,
 			rolldownOptions: { input: resolve('tests/worker-application/index.html') }
 		}
-	})
+	} satisfies InlineConfig
+	await build(configuration)
 	const assets = new Map<string, { bytes: Buffer; type: string }>()
 	for await (const file of glob('**/*', { cwd: output })) {
 		const path = join(output, file)
 		if (!(await stat(path)).isFile()) continue
 		assets.set('/' + file, {
 			bytes: await readFile(path),
+			type:
+				extname(file) === '.html'
+					? 'text/html'
+					: extname(file) === '.js'
+						? 'application/javascript'
+						: extname(file) === '.css'
+							? 'text/css'
+							: 'application/octet-stream'
+		})
+	}
+	// Generate an actual descendant schema in an owned copy. No application
+	// schema/migration or SDK build-order decision is replaced by the fixture.
+	const futureSource = join(directory, 'future-source')
+	await cp('src', join(futureSource, 'src'), { recursive: true })
+	const schemaPath = join(futureSource, 'src/lib/schema.ts')
+	const schema = await readFile(schemaPath, 'utf8')
+	const anchor = 'export const schema = s.defineSchema(restoreDefinition)'
+	if (!schema.includes(anchor)) throw new Error('Handover schema fixture anchor missing')
+	await writeFile(
+		schemaPath,
+		schema.replace(
+			anchor,
+			'export const schema = s.defineSchema({ ...restoreDefinition, accounts: s.table({ ...restoreDefinition.accounts.columns, upgradeFixture: s.string().optional() }, restoreDefinition.accounts.relations) })'
+		)
+	)
+	const require = createRequire(import.meta.url)
+	const cli = join(require.resolve('jazz-tools/package.json'), '../bin/jazz-tools.js')
+	for (const args of [
+		['migrations', 'create', '--name', 'worker-handover-fixture'],
+		['generate'],
+		['generate', '--check']
+	])
+		execFileSync(process.execPath, [cli, ...args, '--schema-dir', join(futureSource, 'src/lib')], {
+			stdio: 'pipe'
+		})
+	futureBindings = await readFile(join(futureSource, 'src/lib/jazz.generated.ts'), 'utf8')
+	const futureOutput = join(directory, 'future-build')
+	await build({ ...configuration, build: { ...configuration.build, outDir: futureOutput } })
+	if (!futureBindingsUsed) throw new Error('Descendant schema was not included in the worker')
+	futureBindings = undefined
+	for await (const file of glob('**/*', { cwd: futureOutput })) {
+		const path = join(futureOutput, file)
+		if (!(await stat(path)).isFile()) continue
+		const key = file === 'tests/worker-application/index.html' ? '/future.html' : '/' + file
+		const bytes = await readFile(path)
+		const existing = assets.get(key)
+		if (existing && !existing.bytes.equals(bytes))
+			throw new Error('Fixture asset collision: ' + key)
+		assets.set(key, {
+			bytes,
 			type:
 				extname(file) === '.html'
 					? 'text/html'
@@ -226,7 +290,15 @@ beforeAll(async () => {
 			void relayAuth(request, response, fixtureAuth)
 			return
 		}
-		const asset = assets.get(path === '/' ? '/tests/worker-application/index.html' : path)
+		const document =
+			path === '/accounts' && handoverDocument
+				? handoverDocument === 'new'
+					? '/future.html'
+					: '/tests/worker-application/index.html'
+				: path === '/'
+					? '/tests/worker-application/index.html'
+					: path
+		const asset = assets.get(document)
 		response.writeHead(asset ? 200 : 404, {
 			'Content-Type': asset?.type ?? 'text/plain',
 			'Cache-Control': 'no-store'
@@ -275,18 +347,23 @@ async function openDrawerSection(page: Page, name: string) {
 	if ((await section.getAttribute('open')) === null) await section.locator('summary').click()
 	return section
 }
-async function open(page: Page, scope: string, serverUrl = origin + '/jazz') {
-	await page.goto(origin)
+async function configure(page: Page, scope: string, serverUrl = origin + '/jazz') {
 	await page.waitForFunction(() => !!window.financeWorkerReadFixture)
 	await page.evaluate(
-		({ scope, serverUrl }) =>
+		({ scope, serverUrl }) => {
 			window.financeWorkerReadFixture.open({
 				scope,
 				serverUrl,
 				environment: 'worker-read-proof'
-			}),
+			})
+		},
 		{ scope, serverUrl }
 	)
+}
+async function open(page: Page, scope: string, serverUrl = origin + '/jazz', document = '/') {
+	await page.goto(origin + document)
+	if (document !== '/') await page.evaluate(() => history.replaceState(null, '', '/'))
+	await configure(page, scope, serverUrl)
 	await browserExpect
 		.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
 		.toBe('ready')
@@ -317,6 +394,13 @@ async function archiveAccountUI(page: Page, name: string) {
 }
 async function createAccountUI(page: Page, name: string) {
 	await route(page, '/accounts')
+	// Wait for scoped navigation after the Window route has reached its worker.
+	// Startup can still be replacing the automatic workspace selection here.
+	await browserExpect
+		.poll(() =>
+			page.evaluate(() => window.financeWorkerReadFixture.state().workspaceNavigation?.status)
+		)
+		.toBe('scoped')
 	await openDrawerSection(page, 'Accounts')
 	await page
 		.locator('aside')
@@ -343,6 +427,102 @@ async function enterExpenseUI(page: Page, accountId: string, description: string
 }
 for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 	describe(name, () => {
+		it.each(['new', 'old'] satisfies ('new' | 'old')[])(
+			'hands a schema-ordered build to a %s document after pending work and bounds cached reloads',
+			async (document) => {
+				onTestFailed(() => {
+					retained = true
+				})
+				const browser = await engine.launch({ headless: true })
+				const context = await browser.newContext()
+				const old = await context.newPage()
+				let reloads = 0
+				try {
+					const scope = crypto.randomUUID(),
+						workspaceId = crypto.randomUUID(),
+						accountId = crypto.randomUUID()
+					await open(old, scope)
+					const identity = await old.evaluate(
+						() => window.financeWorkerReadFixture.state().identityId
+					)
+					expect(identity).not.toBeNull()
+					expect(
+						await old.evaluate(
+							({ workspaceId, accountId }) =>
+								window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Handover account'),
+							{ workspaceId, accountId }
+						)
+					).toEqual({ ok: true })
+					await selectWorkspaceUI(old, workspaceId)
+					expect(
+						await old.evaluate(
+							({ workspaceId, accountId }) =>
+								window.financeWorkerReadFixture.seedLedger(workspaceId, accountId),
+							{ workspaceId, accountId }
+						)
+					).toEqual({ ok: true })
+					const before = await old.evaluate(
+						(id) => window.financeWorkerReadFixture.transactions(id),
+						workspaceId
+					)
+					expect(before.transactions).toHaveLength(40)
+					expect(await old.evaluate(() => window.financeWorkerReadFixture.holdArchive())).toEqual({
+						ok: true
+					})
+					await archiveAccountUI(old, 'Handover account')
+					await browserExpect(
+						old.getByRole('cell', { name: 'Handover account', exact: true })
+					).toHaveCount(0)
+					old.on('framenavigated', (frame) => {
+						if (frame === old.mainFrame()) reloads++
+					})
+					handoverDocument = document
+					const future = await context.newPage()
+					await open(future, scope, origin + '/jazz', '/future.html')
+					await browserExpect
+						.poll(() => old.evaluate(() => window.financeWorkerReadFixture.state().status))
+						.toBe('closing')
+					expect(reloads).toBe(0)
+					expect(
+						await future.evaluate(() => window.financeWorkerReadFixture.state().identityId)
+					).toBe(identity)
+					const reloaded = old.waitForEvent('domcontentloaded')
+					expect(
+						await old.evaluate(() => window.financeWorkerReadFixture.releaseArchive())
+					).toEqual({ ok: true })
+					await reloaded
+					expect(reloads).toBe(1)
+					await configure(old, scope)
+					await browserExpect
+						.poll(() => old.evaluate(() => window.financeWorkerReadFixture.state().status))
+						.toBe(document === 'new' ? 'ready' : 'failed')
+					expect(reloads).toBe(1)
+					const after = await future.evaluate(
+						(id) => window.financeWorkerReadFixture.transactions(id),
+						workspaceId
+					)
+					expect(after.transactions?.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
+						before.transactions?.toSorted((a, b) => a.id.localeCompare(b.id))
+					)
+					if (document === 'new') {
+						expect(
+							await old.evaluate(() => window.financeWorkerReadFixture.state().identityId)
+						).toBe(identity)
+						await close(old)
+					} else {
+						await browserExpect
+							.poll(() =>
+								old.evaluate(() => window.financeWorkerReadFixture.state().canRetrySession)
+							)
+							.toBe(false)
+					}
+					await close(future)
+				} finally {
+					handoverDocument = undefined
+					await browser.close()
+				}
+			}
+		)
 		it('switches to an existing provider account, signs out, recovers local work and reopens offline', async () => {
 			onTestFailed(() => {
 				retained = true
@@ -816,6 +996,87 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await close(page)
 			} finally {
 				await context.close()
+			}
+		})
+		it('retains an open account draft while the same workspace lease receives a route revision', async () => {
+			const browser = await engine.launch({ headless: true }),
+				page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const workspaceId = crypto.randomUUID(),
+					accountId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Route wallet'),
+						{ workspaceId, accountId }
+					)
+				).toEqual({ ok: true })
+				await page.evaluate(
+					(id) => window.financeWorkerReadFixture.route('/accounts?workspace=' + id),
+					workspaceId
+				)
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => window.financeWorkerReadFixture.state().workspaceNavigation?.status)
+					)
+					.toBe('scoped')
+				await page
+					.locator('aside')
+					.getByRole('button', { name: /add account/i, exact: true })
+					.click()
+				const dialog = page.getByRole('dialog', { name: /add account/i })
+				await browserExpect(dialog).toBeVisible()
+				await dialog.getByLabel(/account name/i).fill('Retained route draft')
+				const original = await page.evaluate(
+					() => window.financeWorkerReadFixture.state().selection
+				)
+				await route(page, '/income')
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => window.financeWorkerReadFixture.state().selection.revision)
+					)
+					.toBeGreaterThan(original.revision)
+				expect(
+					(await page.evaluate(() => window.financeWorkerReadFixture.state().selection)).activation
+				).toEqual(original.activation)
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(dialog.getByLabel(/account name/i)).toHaveValue('Retained route draft')
+				const replacementId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Replacement wallet'),
+						{ workspaceId: replacementId, accountId: crypto.randomUUID() }
+					)
+				).toEqual({ ok: true })
+				await page.evaluate(
+					(id) => window.financeWorkerReadFixture.route('/accounts?workspace=' + id),
+					replacementId
+				)
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => {
+							const view = window.financeWorkerReadFixture.state()
+							return view.workspaceNavigation?.status === 'scoped'
+								? view.selection.workspaceId
+								: null
+						})
+					)
+					.toBe(replacementId)
+				await browserExpect(dialog).toBeHidden()
+				expect(
+					(await page.evaluate(() => window.financeWorkerReadFixture.state().selection)).activation
+				).not.toEqual(original.activation)
+				await page
+					.locator('aside')
+					.getByRole('button', { name: /add account/i, exact: true })
+					.click()
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(dialog.getByLabel(/account name/i)).toHaveValue('')
+				await close(page)
+			} finally {
+				await browser.close()
 			}
 		})
 		it('binds the shared drawer to worker navigation, scoped links and retained native history', async () => {
@@ -1557,6 +1818,102 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await browser.close()
 			}
 		})
+		it('refuses a retired activation through the real client even when packet route metadata matches the current workspace', async () => {
+			onTestFailed(() => {
+				retained = true
+			})
+			const browser = await engine.launch({ headless: true }),
+				page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const a = crypto.randomUUID(),
+					b = crypto.randomUUID(),
+					accountA = crypto.randomUUID(),
+					accountB = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ a, accountA }) =>
+							window.financeWorkerReadFixture.seed(a, accountA, 'Activation wallet'),
+						{ a, accountA }
+					)
+				).toEqual({ ok: true })
+				expect(
+					await page.evaluate(
+						({ b, accountB }) =>
+							window.financeWorkerReadFixture.seed(b, accountB, 'Other activation wallet'),
+						{ b, accountB }
+					)
+				).toEqual({ ok: true })
+				await selectWorkspaceUI(page, a)
+				const wallet = page.getByRole('cell', { name: 'Activation wallet', exact: true })
+				await browserExpect(wallet).toBeVisible()
+				const original = await page.evaluate(() => {
+					const view = window.financeWorkerReadFixture.state()
+					return { sessionRevision: view.sessionRevision, selection: view.selection }
+				})
+				await selectWorkspaceUI(page, b)
+				await browserExpect(
+					page.getByRole('cell', { name: 'Other activation wallet', exact: true })
+				).toBeVisible()
+				await selectWorkspaceUI(page, a)
+				await browserExpect(wallet).toBeVisible()
+				await browserExpect
+					.poll(() =>
+						page.evaluate(
+							(accountA) =>
+								window.financeWorkerReadFixture
+									.state()
+									.accounts.find((account) => account.id === accountA)?.archiveAction,
+							accountA
+						)
+					)
+					.toBe('available')
+				const fresh = await page.evaluate(() => {
+					const view = window.financeWorkerReadFixture.state()
+					return { sessionRevision: view.sessionRevision, selection: view.selection }
+				})
+				if (!original.selection.activation || !fresh.selection.activation)
+					throw new Error('Missing native activation envelope')
+				expect(fresh.selection.activation.epoch).toBeGreaterThan(
+					original.selection.activation.epoch
+				)
+				const delayed = {
+					sessionRevision: fresh.sessionRevision,
+					selection: { ...fresh.selection, activation: original.selection.activation }
+				}
+				const originalUrl = page.url()
+				await page.evaluate(
+					(delayed) => window.financeWorkerReadFixture.filtersWithScope(delayed),
+					delayed
+				)
+				expect(page.url()).toBe(originalUrl)
+
+				await page.evaluate(
+					({ accountA, delayed }) =>
+						window.financeWorkerReadFixture.archiveWithScope(accountA, delayed),
+					{ accountA, delayed }
+				)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.archiveCalls())).toEqual({
+					ok: true,
+					archiveCalls: 0
+				})
+				await browserExpect(wallet).toBeVisible()
+				await page.evaluate(
+					({ accountA, fresh }) =>
+						window.financeWorkerReadFixture.archiveWithScope(accountA, fresh),
+					{ accountA, fresh }
+				)
+				await browserExpect(wallet).toHaveCount(0)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.archiveCalls())).toEqual({
+					ok: true,
+					archiveCalls: 1
+				})
+				await close(page)
+			} finally {
+				await browser.close()
+			}
+		})
+
 		it('saves expense and income through the real transaction form in the application Worker', async () => {
 			onTestFailed(() => {
 				retained = true

@@ -5,9 +5,25 @@ import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { checkGuidance, checkMarkdownLinks, checkSharedOwnership, contexts, guidanceChain, validFeature } from './check-guidance.mjs'
+import { checkDocumentationPaths, checkGuidance, checkMarkdownLinks, checkSharedOwnership, contexts, guidanceChain, validFeature } from './check-guidance.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+
+test('records stay in specs or agent guidance and docs directories are forbidden for every file type', () => {
+	assert.deepEqual(checkDocumentationPaths([
+		'AGENTS.md', '.agents/guidance/testing.md', '.agents/skills/example/SKILL.md',
+		'.specify/templates/tasks-template.md', 'apps/clipper/.specify/memory/xstate.md',
+		'apps/finance/specs/001-finance-mvp/plan.md', 'README.md',
+		'packages/local-first/fixtures/test-app/README.md', 'packages/local-first/.github/pull_request_template.md',
+		'packages/ui/src/stories/Introduction.mdx', 'apps/finance/src/app.ts',
+	]), [])
+	for (const path of ['docs/guide.md', 'packages/ui/docs/input.json', 'apps/clipper/DOCS/README.md', 'specs/001-example/docs/evidence.txt']) {
+		assert.match(checkDocumentationPaths([path])[0], /^Disallowed docs directory:/u)
+	}
+	for (const path of ['notes.md', 'apps/finance/bootstrap.plan.md', 'apps/clipper/src/review.MD', 'packages/ui/src/Report.mdx', 'specs/notes.md']) {
+		assert.match(checkDocumentationPaths([path])[0], /^Misplaced Markdown:/u)
+	}
+})
 
 test('all six product contexts discover shared and scoped guidance without changing feature selectors', () => {
 	const selectors = ['.', 'apps/website', 'apps/finance', 'apps/clipper', 'packages/local-first'].map((project) => resolve(root, project, '.specify/feature.json'))
@@ -27,8 +43,8 @@ test('guidance links detect missing files and anchors while respecting external 
 	writeFileSync(resolve(cwd, 'AGENTS.md'), '[valid](guide.md#working-rules) [external](https://example.invalid/a)\n```md\n[example](missing.md)\n```\n`m["noun"]({ count: 2 })`\n')
 	writeFileSync(resolve(cwd, 'guide.md'), '# Working rules\n')
 	assert.deepEqual(checkMarkdownLinks(cwd, ['AGENTS.md']), [])
-	writeFileSync(resolve(cwd, 'AGENTS.md'), '[broken](absent.md) [anchor](guide.md#absent)')
-	assert.deepEqual(checkMarkdownLinks(cwd, ['AGENTS.md']), ['AGENTS.md: missing link absent.md', 'AGENTS.md: missing anchor guide.md#absent'])
+	writeFileSync(resolve(cwd, 'AGENTS.md'), '[broken](absent.md) [anchor](guide.md#absent) [wrapped\nlabel](missing.md)')
+	assert.deepEqual(checkMarkdownLinks(cwd, ['AGENTS.md']), ['AGENTS.md: missing link absent.md', 'AGENTS.md: missing anchor guide.md#absent', 'AGENTS.md: missing link missing.md'])
 })
 
 test('instruction discovery includes nested overrides and rejects paths outside the workspace', (t) => {

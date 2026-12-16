@@ -1,5 +1,17 @@
 # Reader experience
 
+**Reading-position correction (owner decision, 2026-11-30):** The
+[single saved position plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30)
+supersedes furthest-progress accumulation and causal/observation-set position
+selection described in historical delivery evidence below. Progress and resume
+anchor come from one current measurement, can move backward, and replace their
+previous values using native Jazz conflict resolution. Keep immediate live
+feedback, debounce, final flush and no remote scrolling of an open reader.
+The working branch removes that runtime logic and qualifies the replacement
+with fresh actor/native, web and production offline tests in the
+[cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md). Old counts below
+remain historical evidence only.
+
 This authorized batch follows merged Clipper PR #16 (`b21691f`). It adds positions/progress, shared theme/typography, contents, footnote popovers, distraction-free reading and explicit end-of-article Archive. Images and annotations remain excluded. The user approved the first 17 proposed reader labels/errors; those entries are now in the catalog. The user then explicitly approved the revised generic failure template, Sync action label and actionable unconfirmed-save message with “add them”; those shared entries are also in the catalog.
 
 ## Code syntax highlighting
@@ -100,7 +112,7 @@ stateDiagram-v2
     active --> failed: native resource or DOM operation failure
 ```
 
-Departure releases event resources and cancels pending frames before sampling the DOM once more. If that final sample is unavailable or fails, the last reliable position remains available. The parent retains native persistence, receipts, furthest progress and scope admission; it joins viewport closure before finishing shutdown and never replays an uncertain write. Direct DOM unit fixtures cover restoration, mismatched anchors, excluded controls, frame coalescing, actual size changes, disposal, final sampling and native failures; parent tests also use DOM elements instead of mocked viewport methods.
+Departure releases event resources and cancels pending frames before sampling the DOM once more. If that final sample is unavailable or fails, the last reliable position remains available. The parent retains native persistence, receipts, the current reading position and scope admission; it joins viewport closure before finishing shutdown and never replays an uncertain write. Direct DOM unit fixtures cover restoration, mismatched anchors, excluded controls, frame coalescing, actual size changes, disposal, final sampling and native failures; parent tests also use DOM elements instead of mocked viewport methods.
 
 ContentsNavigation uses DUI Details' default caret. The explicitly approved @poppanator/sveltekit-svg 7.0.1 development dependency and DUI prebundle exclusion follow Finance's Vite configuration, including the network frontend. The alternative was precompiling SVG imports in DUI, a broader package change. No additional package, copy or schema change is needed for direct DOM ownership.
 
@@ -114,7 +126,7 @@ An additive readerOperations table stores libraryId, nullable documentId, field,
 
 The user reported that the percentage indicator still did not work on the network frontend. The reader selector used only persisted history while scroll writes debounce for one second; continuous scrolling therefore left the visible percentage unchanged until scrolling stopped. Coalescing also discarded a higher unsaved percentage if the user scrolled back before that save.
 
-The reader machine now accumulates furthest observed progress per document immediately on admitted viewport measurements and merges it monotonically with native observations. The UI projects that live progress, while native writes keep their existing debounce and receipt ownership. Each queued/final position carries the furthest observed percentage independently of its current text anchor, so quick backwards navigation cannot lose progress. Closed or expired scopes hide/clear the accumulated projection; it does not assert storage durability and does not replay uncertain writes. No schema, catalog or dependency change is involved.
+**Historical implementation, superseded by the November 30 decision:** The reader machine accumulated furthest observed progress per document immediately on admitted viewport measurements and merges it monotonically with native observations. The UI projects that live progress, while native writes keep their existing debounce and receipt ownership. Each queued/final position carries the furthest observed percentage independently of its current text anchor, so quick backwards navigation cannot lose progress. Closed or expired scopes hide/clear the accumulated projection; it does not assert storage durability and does not replay uncertain writes. No schema, catalog or dependency change is involved.
 
 The production restart proof now leaves and reopens the reader to flush the debounce before checking reload/cold restart. The live percentage itself is not a persistence receipt. Abrupt process termination before an unissued debounced observation is flushed can still lose that observation; normal reader departure flushes it. The native database assertion in the new live-progress browser test independently proves persistence after the timer is released.
 
@@ -132,7 +144,7 @@ Five reader browser cases pass for actual native fullscreen entry/exit with the 
 
 ## Qualification
 
-Unit/native coverage must include input bounds, quote/context restoration, causal/concurrent preference and position resolution, furthest progress, parent permissions, scope change, subscription disposal, debounce/coalescing, issued-write drain, unknown outcomes, stale callbacks and remote positions not moving an open reader. Browser coverage exercises actual DUI controls, keyboard/focus/contents/popovers, resize/typography reanchoring, route return, cross-client sync and full offline restart. Existing capture, reader, recovery, migration, extension and production shell checks remain required. Use isolated authorities; preserve shared development servers.
+Unit/native coverage must include input bounds, quote/context restoration, independent preference resolution, native Jazz position convergence, backward position/progress replacement, parent permissions, scope change, subscription disposal, debounce/coalescing, issued-write drain, unknown outcomes, stale callbacks and remote positions not moving an open reader. Browser coverage exercises actual DUI controls, keyboard/focus/contents/popovers, resize/typography reanchoring, route return, cross-client sync and full offline restart. Existing capture, reader, recovery, migration, extension and production shell checks remain required. Use isolated authorities; preserve shared development servers.
 
 ### Validation and copy approval
 

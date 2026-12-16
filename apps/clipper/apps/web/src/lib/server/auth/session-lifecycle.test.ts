@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeSignature } from 'better-auth/crypto'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { z } from 'zod'
 import { app } from '../../backend/jazz/jazz.generated.js'
 import permissions from '../../backend/jazz/jazz.permissions.json' with { type: 'json' }
@@ -19,7 +19,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function fixture() {
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-auth-lifecycle-'))
-	const open = () => createJazz({ app, permissions, store: sqlite({ path: directory }) })
+	const open = () =>
+		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let jazz = open()
 	const configure = () => createAuthServer({ db: () => jazz.db, schema: app }, { origin, secret })
 	let auth = configure()

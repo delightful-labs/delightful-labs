@@ -1,22 +1,22 @@
 import { createWorkspaceTransaction } from './transaction.js'
 import type { WorkspaceCreationTransactionCapability } from '../../contracts/workspace-creation.js'
 
-/** Creation retains its public contract while sharing transaction custody and interruption. */
+/** Creation preserves its public contract while sharing transaction custody and interruption. */
 export function createWorkspaceCreationTransaction<Draft, Transaction, Records, Workspace, Write>(
 	capability: WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Workspace, Write>
 ) {
+	const { persistLocal, authority, ...common } = capability
 	return createWorkspaceTransaction<
 		Draft,
 		Transaction,
 		Records,
 		Workspace,
 		Write,
-		'locallyPersisted'
+		'locallyPersisted' | 'authorityAccepted'
 	>({
-		...capability,
-		durability: 'locallyPersisted',
+		...common,
+		durability: authority ? 'authorityAccepted' : 'locallyPersisted',
 		read: capability.readLocal,
-		stage: (transaction, attempt) => capability.stage(transaction, attempt),
-		persist: capability.persistLocal
+		...(authority ? { authority } : { persist: persistLocal })
 	})
 }

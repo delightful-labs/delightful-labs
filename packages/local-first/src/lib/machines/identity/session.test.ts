@@ -18,19 +18,6 @@ function tracked<Actor extends { stop: () => void }>(actor: Actor): Actor {
 	actors.add(actor)
 	return actor
 }
-function deferred<Value>() {
-	let resolve = (_value: Value): void => {
-		throw new Error('Deferred not initialized')
-	}
-	let reject = (_error: Error): void => {
-		throw new Error('Deferred not initialized')
-	}
-	const promise = new Promise<Value>((done, fail) => {
-		resolve = done
-		reject = fail
-	})
-	return { promise, resolve, reject }
-}
 function recipient<Event extends EventObject>() {
 	const events: Event[] = []
 	const actor = tracked(
@@ -67,8 +54,8 @@ function owner(
 }
 function unavailableOwner() {
 	const busy = new Error('Synthetic storage contention')
-	const opening = deferred<Session>()
-	const availability = deferred<void>()
+	const opening = Promise.withResolvers<Session>()
+	const availability = Promise.withResolvers<void>()
 	const wait = vi.fn((_key: string, _signal: AbortSignal) => availability.promise)
 	const acquire = vi
 		.fn<() => Promise<Session>>()
@@ -155,7 +142,7 @@ describe('session acquisition owner', () => {
 	})
 
 	it('shares one pending invocation across attachments and duplicate starts/retries', async () => {
-		const pending = deferred<Session>()
+		const pending = Promise.withResolvers<Session>()
 		const f = owner(() => pending.promise)
 		const first = attachment(),
 			second = attachment()
@@ -180,7 +167,7 @@ describe('session acquisition owner', () => {
 	it.each([false, true])(
 		'retains late SDK settlement after the last release (reject: %s)',
 		async (reject) => {
-			const pending = deferred<Session>()
+			const pending = Promise.withResolvers<Session>()
 			const f = owner(() => pending.promise)
 			const app = attachment()
 			start(app, f)
@@ -201,7 +188,7 @@ describe('session acquisition owner', () => {
 	)
 
 	it('lets a remount join the original open before it settles', async () => {
-		const pending = deferred<Session>()
+		const pending = Promise.withResolvers<Session>()
 		const f = owner(() => pending.promise)
 		const first = attachment()
 		start(first, f)
@@ -277,7 +264,7 @@ describe('session acquisition owner', () => {
 	)
 
 	it('rejects foreign bindings and another recipient reusing a live token', async () => {
-		const pending = deferred<Session>(),
+		const pending = Promise.withResolvers<Session>(),
 			f = owner(() => pending.promise)
 		const first = recipient<SessionOwnerReply<Session>>(),
 			other = recipient<SessionOwnerReply<Session>>()
@@ -296,7 +283,7 @@ describe('session acquisition owner', () => {
 	})
 
 	it('ignores old release/requests after a newer generation and permanently retires a released token', async () => {
-		const pending = deferred<Session>(),
+		const pending = Promise.withResolvers<Session>(),
 			f = owner(() => pending.promise)
 		const replies = recipient<SessionOwnerReply<Session>>()
 		const old = scope(f.binding),
@@ -321,7 +308,7 @@ describe('session acquisition owner', () => {
 	})
 
 	it('deduplicates retry while opening and rejects its replay after failure', async () => {
-		const retry = deferred<Session>(),
+		const retry = Promise.withResolvers<Session>(),
 			f = owner()
 		f.acquire.mockRejectedValueOnce(new Error('first')).mockImplementationOnce(() => retry.promise)
 		const replies = recipient<SessionOwnerReply<Session>>(),

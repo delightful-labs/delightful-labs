@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { JAZZ_RUNTIME_VERSION } from './runtime-version.js'
 import {
 	publicAssetResponse,
 	obsoleteShellCaches,
@@ -13,6 +14,7 @@ const policy = shellPolicy(
 	[
 		'/_app/immutable/app.hash.js',
 		'/_app/immutable/assets/jazz_wasm_bg.hash.wasm',
+		'/_app/immutable/assets/jazz_wasm_plain_bg.hash.wasm',
 		'/_app/immutable/assets/jazz-broker-worker.hash.js'
 	],
 	['/icon.svg']
@@ -43,12 +45,21 @@ it('caches only the public shell and listed build assets', () => {
 	).toBeUndefined()
 })
 it('normalizes only exact Jazz runtime version queries into the one immutable cache entry', () => {
-	for (const path of ['jazz_wasm_bg.hash.wasm', 'jazz-broker-worker.hash.js']) {
+	for (const path of [
+		'jazz_wasm_bg.hash.wasm',
+		'jazz_wasm_plain_bg.hash.wasm',
+		'jazz-broker-worker.hash.js'
+	]) {
 		const key = 'https://clipper.example/_app/immutable/assets/' + path
-		expect(shellKey(policy, new Request(key + '?jazz-runtime-version=2.0.0-alpha.60'))).toBe(key)
+		expect(
+			shellKey(policy, new Request(key + '?jazz-runtime-version=' + JAZZ_RUNTIME_VERSION))
+		).toBe(key)
 		expect(shellKey(policy, new Request(key + '?jazz-runtime-version=wrong'))).toBeUndefined()
 		expect(
-			shellKey(policy, new Request(key + '?jazz-runtime-version=2.0.0-alpha.60&other=x'))
+			shellKey(
+				policy,
+				new Request(key + '?jazz-runtime-version=' + JAZZ_RUNTIME_VERSION + '&other=x')
+			)
 		).toBeUndefined()
 	}
 })
@@ -83,7 +94,7 @@ it('rejects HTML fallbacks masquerading as generated runtime assets', () => {
 	).toBe(true)
 })
 
-it('serves only the public shell for exact article and account navigations', () => {
+it('serves only the public shell for exact saved-reader and account navigations', () => {
 	const id = '4f3165d1-76c7-4cf4-980b-1ced7af05686'
 	const navigate = (path: string, headers?: HeadersInit) => {
 		const request = new Request('https://clipper.example' + path, { headers: headers ?? {} })
@@ -92,6 +103,11 @@ it('serves only the public shell for exact article and account navigations', () 
 	}
 	expect(shellKey(policy, navigate('/articles/' + id))).toBe(policy.root)
 	expect(shellKey(policy, navigate('/account'))).toBe(policy.root)
+	expect(shellKey(policy, navigate('/books/' + id))).toBe(policy.root)
+	expect(shellKey(policy, navigate('/books/' + id + '?chapter=OPS%2Fchapter.xhtml#passage'))).toBe(
+		policy.root
+	)
+	expect(shellKey(policy, new Request('https://clipper.example/books/' + id))).toBeUndefined()
 	expect(shellKey(policy, navigate('/account#recovery'))).toBe(policy.root)
 	expect(shellKey(policy, navigate('/articles/' + id + '#footnote'))).toBe(policy.root)
 	expect(shellKey(policy, new Request('https://clipper.example/articles/' + id))).toBeUndefined()
@@ -101,6 +117,11 @@ it('serves only the public shell for exact article and account navigations', () 
 		'/api/account',
 		'/articles/' + id + '?private=x',
 		'/articles/not-an-id',
+		'/books/not-an-id',
+		'/books/' + id + '/extra',
+		'/books/' + id + '?private=x',
+		'/books/' + id + '?chapter=a&chapter=b',
+		'/books/' + id + '?chapter=a&other=b',
 		'/articles/' + id + '/extra',
 		'/api/articles/' + id,
 		'/unknown'
@@ -110,5 +131,8 @@ it('serves only the public shell for exact article and account navigations', () 
 		shellKey(policy, navigate('/articles/' + id, { Authorization: 'Bearer fixture' }))
 	).toBeUndefined()
 	expect(shellKey(policy, navigate('/articles/' + id, { Range: 'bytes=0-10' }))).toBeUndefined()
-	expect(Array.from(policy.paths).some((path) => path.includes('/articles/'))).toBe(false)
+	expect(
+		shellKey(policy, navigate('/books/' + id, { Authorization: 'Bearer fixture' }))
+	).toBeUndefined()
+	expect(Array.from(policy.paths).some((path) => /\/(articles|books)\//u.test(path))).toBe(false)
 })

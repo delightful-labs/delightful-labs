@@ -178,7 +178,7 @@ export function createPublicationStore(
 					parentAvailable:
 						!!document &&
 						document.libraryId === scope.libraryId &&
-						document.status !== 'trashed' &&
+						!document.trashed &&
 						(values.highlightId ? !!highlight : !!note && note.highlightId === null),
 					occupied:
 						sourceRows.length > 1 ||

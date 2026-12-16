@@ -6,7 +6,7 @@ import { workerHostMachine } from './host-machine.js'
 
 export function createWorkerHostFixture(
 	acquisition?: Promise<void>,
-	closeAccountStore?: () => Promise<WorkerHostClosed>,
+	closeAccountStore?: () => Promise<void>,
 	closeBroker?: () => Promise<WorkerHostClosed>,
 	options?: {
 		account?: ReturnType<typeof nativeSessionFixture>

@@ -1,4 +1,4 @@
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import {
 	types,
 	createCallbackLogic,
@@ -10,10 +10,10 @@ import {
 } from 'xstate'
 
 import { createClipMachine } from './clip-machine.js'
-import type { ApplicationStatus } from '../../web/src/lib/machines/runtime/application-readiness.js'
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
+import type { ApplicationStatus } from '@delightful-clipper/web/workflow/application'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
 import type { ClipCapability } from './clip-machine.js'
-import type { libraryMachine } from '../../web/src/lib/machines/capture/library.js'
+import type { libraryMachine } from '@delightful-clipper/web/workflow/library'
 type Library = ActorRefFrom<typeof libraryMachine>
 export type ClipSnapshot = SnapshotFrom<ReturnType<typeof createClipMachine>>
 type Event =

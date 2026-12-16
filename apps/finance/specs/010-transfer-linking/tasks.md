@@ -12,6 +12,25 @@ description: 'Dependency-ordered implementation tasks for internal transfer link
 
 **Organization**: Tasks follow the three user stories; shared schema and authorization are foundational.
 
+## Current implementation reconciliation — 2026-12-02
+
+Core implementation tasks are complete on monorepo main. Current source locations
+are `src/lib/schema/transactions.ts`, `src/lib/domain/internal-transfer.ts`,
+`src/lib/domain/organization-permissions.ts`, `src/lib/machines/transfers/`,
+`src/lib/machines/transactions/transaction-edit.ts`, `src/lib/components/transfers/`,
+and `/transfers/new`. Delete-grant administration is in
+`src/lib/machines/accounts/account-delete-grants.ts` and the account components.
+The transfer/create/authorization unit suites and `tests/transaction-transfers.e2e.ts`
+and `tests/transfer-create.e2e.ts` cover the implemented boundaries.
+
+The older task text below names its original source layout and alpha.59 policy
+API. T002's additive legacy migration and T004's exact `.whereNew` instruction
+are historical implementation prescriptions, not work to reintroduce on beta.7.
+Current policies and native authority tests own the supported security boundary.
+Those two version-specific prescriptions are retired rather than treated as
+current implementation work; their literal old acceptance is not being claimed. T014b/T014b3 remain open: displaying a conflict notice and excluding
+conflicted totals do not implement a complete permission-preserving repair flow.
+
 ## Phase 1: Setup
 
 **Purpose**: Existing project and tooling are already established.
@@ -24,16 +43,16 @@ No setup tasks.
 
 **Purpose**: Establish the persisted pair, enforce Jazz security and every safety invariant currently supported by its policy engine, and identify app-owned validation/recovery for capability gaps.
 
-- [ ] T001 Add the workspace-scoped `internalTransfers` table and policy-checkable per-endpoint account, amount, and currency facts in `src/lib/schema/transactions.ts`, the optional `canDelete` capability in `src/lib/schema/accounts.ts`, expose the transfer row type in `src/lib/schema.ts`, and add the workspace reverse relation in `src/lib/schema/identity.ts`.
-- [ ] T002 Add additive Jazz migrations and matching schema snapshots under `src/lib/migrations/` from the current schema heads, defaulting existing account grants to no delete authority and policy facts to null; do not reset local or remote data.
+- [x] T001 Add the workspace-scoped `internalTransfers` table and policy-checkable per-endpoint account, amount, and currency facts in `src/lib/schema/transactions.ts`, the optional `canDelete` capability in `src/lib/schema/accounts.ts`, expose the transfer row type in `src/lib/schema.ts`, and add the workspace reverse relation in `src/lib/schema/identity.ts`.
+- T002 **Superseded implementation prescription:** Add additive Jazz migrations and matching schema snapshots under `src/lib/migrations/` from the current schema heads, defaulting existing account grants to no delete authority and policy facts to null; do not reset local or remote data.
 
 **Review checkpoint**: Review the pair data model and additive migration before changing authorization or UI.
 
 ### Authorization slice
 
-- [ ] T003 Add account permission calculations in `src/lib/domain/organization-permissions.ts` so delete authority is checked independently and existing write grants do not imply delete.
-- [ ] T004 Keep read/insert/update/delete authorization and positive Jazz safety checks for endpoint facts/markers, both-account write access, both-account read access for relationship details, and per-endpoint delete authorization in `src/lib/permissions.ts`. Add a positive `.whereNew` marker-transition guard so a linked transaction marker may be preserved or cleared, and a new marker may be set only when the old marker was null. Verify the guard using the deployed policy fixture. Do not add a null-marker relationship delete rule to the current atomic unlink: alpha.59 rejects it because its endpoint lookups observe pre-update values. Retain app validation/recovery for gaps; do not publish negative correlated existence checks in alpha.59 because the authority rejects them.
-- [ ] T005 Add administrator-facing management for workspace members' account delete grants, independent of read/write access, in `src/routes/accounts/+page.svelte` and `src/lib/components/AccountList.svelte`, with localized labels in `messages/en.json` and current account archive behavior preserved.
+- [x] T003 Add account permission calculations in `src/lib/domain/organization-permissions.ts` so delete authority is checked independently and existing write grants do not imply delete.
+- T004 **Superseded alpha.59 policy API prescription:** Keep read/insert/update/delete authorization and positive Jazz safety checks for endpoint facts/markers, both-account write access, both-account read access for relationship details, and per-endpoint delete authorization in `src/lib/permissions.ts`. Add a positive `.whereNew` marker-transition guard so a linked transaction marker may be preserved or cleared, and a new marker may be set only when the old marker was null. Verify the guard using the deployed policy fixture. Do not add a null-marker relationship delete rule to the current atomic unlink: alpha.59 rejects it because its endpoint lookups observe pre-update values. Retain app validation/recovery for gaps; do not publish negative correlated existence checks in alpha.59 because the authority rejects them.
+- [x] T005 Add administrator-facing management for workspace members' account delete grants, independent of read/write access, in `src/routes/accounts/+page.svelte` and `src/lib/components/AccountList.svelte`, with localized labels in `messages/en.json` and current account archive behavior preserved.
 
 **Review checkpoint**: Jazz policies enforce who may read or mutate transfer data and the proven endpoint/marker-transition safety rules; app safety logic covers preflight and any malformed/conflicting cases the current policy engine cannot prevent. Administrators can assign delete authority independently of write authority.
 
@@ -47,11 +66,11 @@ No setup tasks.
 
 ### Implementation
 
-- [ ] T006 [P] [US1] Implement pure counterpart eligibility and deterministic ordering in `src/lib/domain/internal-transfer.ts`: opposite kind, different account, same workspace, exact amount and currency, seven-day inclusive date range, and unlinked endpoints.
-- [ ] T007 [US1] Implement a machine-first link workflow in `src/lib/machines/internal-transfer.ts` using a mergeable Jazz transaction to read both current local endpoints, recheck permissions and compatibility, stage the relationship atomically, await local durability only, and report local success, cancellation, denial, or failure. Do not claim cross-device offline uniqueness.
-- [ ] T008 [US1] Add the transaction-edit parent machine in `src/lib/machines/transaction-edit.ts` to own the whole form workflow, invoke the scoped form and transfer operation children, publish a discriminated UI view, and accept typed intent events; keep Jazz subscriptions, dependency binding, observation adaptation, and parent actor lifecycle wiring in `src/lib/components/TransactionEditEntry.svelte`. Do not duplicate child lifecycle as parent context flags or have presentation inspect child-private state.
-- [ ] T009 [US1] Add the props-only suggestion list in `src/lib/components/InternalTransferSuggestions.svelte` and connect its selection and confirmation callbacks through `src/lib/components/TransactionForm.svelte`.
-- [ ] T010 [P] [US1] Add localized transfer suggestion, empty state, confirmation, and result messages in `messages/en.json` and compile Paraglide after implementation review.
+- [x] T006 [P] [US1] Implement pure counterpart eligibility and deterministic ordering in `src/lib/domain/internal-transfer.ts`: opposite kind, different account, same workspace, exact amount and currency, seven-day inclusive date range, and unlinked endpoints.
+- [x] T007 [US1] Implement a machine-first link workflow in `src/lib/machines/internal-transfer.ts` using a mergeable Jazz transaction to read both current local endpoints, recheck permissions and compatibility, stage the relationship atomically, await local durability only, and report local success, cancellation, denial, or failure. Do not claim cross-device offline uniqueness.
+- [x] T008 [US1] Add the transaction-edit parent machine in `src/lib/machines/transaction-edit.ts` to own the whole form workflow, invoke the scoped form and transfer operation children, publish a discriminated UI view, and accept typed intent events; keep Jazz subscriptions, dependency binding, observation adaptation, and parent actor lifecycle wiring in `src/lib/components/TransactionEditEntry.svelte`. Do not duplicate child lifecycle as parent context flags or have presentation inspect child-private state.
+- [x] T009 [US1] Add the props-only suggestion list in `src/lib/components/InternalTransferSuggestions.svelte` and connect its selection and confirmation callbacks through `src/lib/components/TransactionForm.svelte`.
+- [x] T010 [P] [US1] Add localized transfer suggestion, empty state, confirmation, and result messages in `messages/en.json` and compile Paraglide after implementation review.
 
 **Checkpoint**: A user can link an eligible imported or manual transaction without creating or mutating either movement.
 
@@ -65,10 +84,10 @@ No setup tasks.
 
 ### Implementation
 
-- [ ] T011 [US2] Implement an `internal-transfer-create` statechart that owns account reads, workspace/currency/permission/safety decisions, transaction and relationship staging in one mergeable transaction, local durability, rollback, cancellation, and typed outcomes. Promise actors perform leaf reads/writes only.
-- [ ] T012 [US2] Add a focused paired-transfer integration component and `/transfers/new` route that own Jazz observations and actor lifecycle, and collect source/destination accounts, one shared amount for same-currency accounts or two explicit amounts for different-currency accounts, and the shared date for one submission.
-- [ ] T013 [US2] Add a props-only paired-transfer form using existing transaction form conventions, with clear source/destination account and ISO currency inputs, the appropriate shared or per-side amount fields, and one completion/error result.
-- [ ] T014 [US2] Add localized paired-creation labels, validation, pending, success, and failure messages in `messages/en.json` and compile Paraglide after implementation review.
+- [x] T011 [US2] Implement an `internal-transfer-create` statechart that owns account reads, workspace/currency/permission/safety decisions, transaction and relationship staging in one mergeable transaction, local durability, rollback, cancellation, and typed outcomes. Promise actors perform leaf reads/writes only.
+- [x] T012 [US2] Add a focused paired-transfer integration component and `/transfers/new` route that own Jazz observations and actor lifecycle, and collect source/destination accounts, one shared amount for same-currency accounts or two explicit amounts for different-currency accounts, and the shared date for one submission.
+- [x] T013 [US2] Add a props-only paired-transfer form using existing transaction form conventions, with clear source/destination account and ISO currency inputs, the appropriate shared or per-side amount fields, and one completion/error result.
+- [x] T014 [US2] Add localized paired-creation labels, validation, pending, success, and failure messages in `messages/en.json` and compile Paraglide after implementation review.
 
 **Checkpoint**: A user can record a transfer between manually maintained accounts with one submission, and both sides are locally durable together. Later permission rejection remains a separately reported sync outcome.
 
@@ -161,6 +180,11 @@ No setup tasks.
 - Verification: focused unit tests passed (69 tests); transaction-edit Playwright tests passed (16 tests); `pnpm check`, `pnpm check:tests`, and `git diff --check` passed. Global-tier delete acknowledgment remains unresolved as documented above.
 
 ## Dependencies and Execution Order
+
+Historical alpha.59 planning order, retained for provenance. The reconciliation
+above owns current completion; retired T002/T004 prescriptions are not blockers
+for the merged native beta implementation. The strategy below describes the
+original implementation sequence rather than authorizing a new rebuild.
 
 ### Phase Dependencies
 

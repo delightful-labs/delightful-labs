@@ -4,6 +4,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"predev": "pnpm --filter delightful-epub build",
+		"prebuild": "pnpm --filter delightful-epub build",
 		"dev": "pnpm jazz:generate && pnpm build:parser-worker:dev && vite dev",
 		"build": "pnpm jazz:generate && pnpm build:parser-worker && vite build",
 		"preview": "vite preview",
@@ -15,6 +17,7 @@
 		"build:parser-worker": "esbuild src/lib/server/capture/extract-worker.ts --bundle --platform=node --format=esm --target=node24 --external:jsdom --external:@mozilla/readability --external:dompurify --outfile=.netlify/v1/parser/extract-worker.mjs"
 	},
 	"dependencies": {
+		"delightful-epub": "workspace:*",
 		"@atcute/lexicons": "2.1.1",
 		"@atcute/tid": "1.1.4",
 		"@faker-js/faker": "10.6.0",
@@ -26,19 +29,20 @@
 		"dompurify": "3.4.17",
 		"i18next": "26.7.1",
 		"ipaddr.js": "2.3.0",
-		"jazz-napi": "2.0.0-alpha.67",
-		"jazz-tools": "2.0.0-alpha.67",
+		"jazz-napi": "2.0.0-beta.9",
+		"jazz-tools": "2.0.0-beta.9",
 		"jsdom": "29.1.1",
 		"microlighter": "2.2.0",
 		"minisearch": "7.2.0",
 		"svelte": "5.57.2",
 		"tdesign-icons-svg": "0.4.8",
-		"unicode-case-folding": "1.1.2",
 		"ws": "8.22.1",
 		"xstate": "6.0.0-beta.1",
 		"zod": "4.6.7",
 		"better-auth": "1.7.22",
-		"@kingironman2011/better-auth-bsky": "0.3.2"
+		"@kingironman2011/better-auth-bsky": "0.3.2",
+		"unicode-case-folding": "1.1.2",
+		"delightful-tags": "workspace:*"
 	},
 	"devDependencies": {
 		"@opentelemetry/api": "1.9.1",
@@ -60,5 +64,34 @@
 		"delightful-local-first": {
 			"injected": true
 		}
-	}
+	},
+	"exports": {
+		"./localization": "./src/lib/localization/index.ts",
+		"./capture/source": "./src/lib/capture/source.ts",
+		"./capture/metadata": "./src/lib/capture/metadata.ts",
+		"./reader/text": "./src/lib/reader/text.ts",
+		"./contracts/articles": "./src/lib/contracts/articles.ts",
+		"./workflow/events": "./src/lib/machines/events.ts",
+		"./contracts/feedback": "./src/lib/contracts/feedback.ts",
+		"./workflow/application": "./src/lib/machines/runtime/application-readiness.ts",
+		"./diagnostics": "./src/lib/diagnostics/inspect.ts",
+		"./jazz/account": "./src/lib/backend/jazz/account.ts",
+		"./worker/serve": "./src/lib/runtime/worker/serve-application.ts",
+		"./worker/identity-scope": "./src/lib/runtime/worker/identity-scope.ts",
+		"./contracts/values": "./src/lib/validation/values.ts",
+		"./contracts/account": "./src/lib/contracts/account.ts",
+		"./workflow/workspace-library": "./src/lib/machines/runtime/workspace-library.ts",
+		"./jazz/account-store": "./src/lib/runtime/worker/account-store.ts",
+		"./contracts/resource-waits": "./src/lib/contracts/resource-waits.ts",
+		"./contracts/library": "./src/lib/contracts/library.ts",
+		"./workflow/library": "./src/lib/machines/capture/library.ts",
+		"./worker/client": "./src/lib/runtime/worker/client.ts",
+		"./application": {
+			"svelte": "./src/lib/integrations/Application.svelte",
+			"default": "./src/lib/integrations/Application.svelte"
+		}
+	},
+	"files": [
+		"src/lib"
+	]
 }

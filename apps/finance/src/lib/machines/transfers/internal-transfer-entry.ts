@@ -24,7 +24,6 @@ import {
 	dateOnlyText
 } from '#lib/validation/transactions.js'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
-import type { TransferWriteTracking } from './internal-transfer.js'
 import {
 	createTransferMutationRequestMachine,
 	type TransferMutationGateway,
@@ -44,7 +43,6 @@ type CreatedTransfer = {
 type Dependencies = {
 	binding: object
 	db: Pick<JazzDb, 'beginTransaction'>
-	trackWrite?: (write: TransferWriteTracking) => void
 	observe: () => InternalTransferEntryObservation
 	mutationGateway: TransferMutationGateway
 }
@@ -119,8 +117,7 @@ function createPersistence(dependencies: Dependencies) {
 								incomeAmountMinor: values.incomeAmountMinor,
 								expenseCurrency: values.expenseCurrency,
 								incomeCurrency: values.incomeCurrency,
-								bookedOn: values.bookedOn,
-								trackWrite: dependencies.trackWrite
+								bookedOn: values.bookedOn
 							}
 						}
 					},

@@ -33,7 +33,7 @@ verification passes all 61 schema/reading cases, including reopening the histori
 alpha.60 production-schema store with its app identity retained. This resolves the
 earlier handoff-document conflict and schema-overlay blocker. Full Clipper
 session/backend adoption and coordinated SDK activation remain open; see the
-[reconciliation evidence](worker-session-resource-decision.md#reconcile-merged-pr51-before-further-coordinated-sdk-work).
+[reconciliation evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#reconcile-merged-pr51-before-further-coordinated-sdk-work).
 
 See the [current commands and source boundaries](../../tests/worker-upgrade/README.md).
 
@@ -464,7 +464,7 @@ caller port and persistent backend upgrade remain unqualified on alpha.65.
 ## U2b: Clipper startup caller and resource-custody blocker
 
 The original blocker below is resolved by the
-[qualified Clipper host adoption](worker-session-resource-decision.md#clipper-host-adoption-qualified-in-the-candidate):
+[qualified Clipper host adoption](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#clipper-host-adoption-qualified-in-the-candidate):
 the actual host now retains the shared actor connection and all 69 candidate
 tests pass. Finance adoption and the coordinated upgrade gates remain open.
 The following records the initial diagnostic, not a current failing test.
@@ -492,7 +492,7 @@ new native session's throwing `db` getter. The actual SDK/browser diagnostic
 confirms the same acquisition-owner failure. This candidate is **not qualified**.
 
 The user selected the actor boundary in the
-[decision record](worker-session-resource-decision.md#accepted-direction).
+[decision record](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#accepted-direction).
 Its first shared acquisition/observation/close slice is implemented and qualified
 there: 234 affected tests and 30 native browser cases pass, including actual
 signed-out SDK sessions under development XState. The Jazz facade stays private

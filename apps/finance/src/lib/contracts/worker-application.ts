@@ -199,8 +199,20 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 		selection: workerSelection
 	}),
 	z.strictObject({
-		type: z.literal('SET_OVERVIEW_FILTERS'),
+		type: z.literal('INITIALIZE_OVERVIEW_FILTERS'),
 		filters: workerLedgerFilters,
+		sessionRevision,
+		selection: workerSelection
+	}),
+	z.strictObject({
+		type: z.literal('SET_OVERVIEW_FILTERS'),
+		filters: workerLedgerFilters.partial().transform((change) => ({
+			...(change.start !== undefined ? { start: change.start } : {}),
+			...(change.end !== undefined ? { end: change.end } : {}),
+			...(change.categoryId !== undefined ? { categoryId: change.categoryId } : {}),
+			...(change.currency !== undefined ? { currency: change.currency } : {}),
+			...(change.query !== undefined ? { query: change.query } : {})
+		})),
 		sessionRevision,
 		selection: workerSelection
 	}),
@@ -365,7 +377,7 @@ export const workerTransactionEntry = z.strictObject({
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
 	categories: z.array(workerTransactionCategory),
-	tagSuggestions: z.array(z.string()),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
 	defaultCategoryId: z.uuid().nullable()
 })
@@ -385,7 +397,8 @@ export const workerTransactionInitial = transactionLedgerRecordSchema
 		paymentMethod: z.enum(PAYMENT_METHOD).nullable(),
 		checkId: z.uuid().nullable(),
 		check: z.object({ checkNumber: z.string(), checkDate: z.string() }).optional(),
-		tags: z.array(z.string())
+		tags: z.array(z.uuid()),
+		tagOptions: z.array(z.object({ id: z.uuid(), name: z.string() })).optional()
 	})
 export const workerTransactionEdit = workerTransactionEntry.extend({
 	transactionId: z.uuid(),
@@ -428,7 +441,7 @@ export const workerClassificationView = z.strictObject({
 		])
 	),
 	archivableCategoryIds: z.array(z.uuid()),
-	archivableTagIds: z.array(z.uuid())
+	deletableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({
 	auth: workerAuthView.optional(),
@@ -533,6 +546,7 @@ export const financeWorkerView = z.strictObject({
 		.strictObject({ form: workerTransferCreationView, accounts: z.array(workerAccount) })
 		.nullable(),
 	ledger: workerLedgerView.nullable(),
+	overviewFilters: workerLedgerFilters.nullable(),
 	overview: workerOverviewView.nullable()
 })
 export const financeWorkerReply = z.discriminatedUnion('type', [
@@ -542,7 +556,7 @@ export const financeWorkerReply = z.discriminatedUnion('type', [
 	financeImageEditorRequest,
 	financeWebAuthnRequest,
 	financeDownloadRequest,
-	z.strictObject({ type: z.literal('RELOAD_PAGE') }),
+	z.strictObject({ type: z.literal('RELOAD_PAGE'), build: z.string().max(8192).optional() }),
 	z.strictObject({ type: z.literal('AUTH_RETURNED') }),
 	z.strictObject({
 		type: z.literal('PROVIDER_NAVIGATE'),
@@ -642,7 +656,9 @@ export type FinanceWorkerCapabilities = {
 		navigate: WorkspaceNavigate,
 		accountOrderStorage: AccountOrderStorage,
 		transferDispatch: TransferMutationGateway['send'],
-		routeObserved: boolean
+		routeObserved: boolean,
+		contentObserved: import('../machines/runtime/worker-form-dependencies.js').FinanceFormsDependencies['contentObserved'],
+		reportDisposalFailure: () => void
 	): ReturnType<typeof createFinanceFormsMachine>
 }
 export type FinanceWorkerSession = SessionRuntimeConnection<FinanceWorkerCapabilities>

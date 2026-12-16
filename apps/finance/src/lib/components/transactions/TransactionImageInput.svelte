@@ -9,6 +9,7 @@
 	} from '#lib/machines/transactions/attachments/transaction-image-selection.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import ImageEditor from '../image-editor/ImageEditor.svelte'
+	import { isTransactionImageType } from '#lib/domain/transaction-attachments.js'
 
 	let {
 		id = 'transaction-attachments',
@@ -58,14 +59,16 @@
 </script>
 
 <InputImages
-	label={m['actions.add_subject']({ subject: m['nouns.image']({ count: 2 }) })}
-	uploadLabel={m['actions.select_subject']({ subject: m['nouns.image']({ count: 2 }) })}
-	infoLabel={m['labels.subject_details']({ subject: m['nouns.image']({ count: 1 }) })}
+	label={m['actions.add_subject']({ subject: m['nouns.attachment']({ count: 2 }) })}
+	uploadLabel={m['actions.select_subject']({ subject: m['nouns.attachment']({ count: 2 }) })}
+	infoLabel={m['labels.subject_details']({ subject: m['nouns.attachment']({ count: 1 }) })}
+	openLabel={m['actions.open_subject']({ subject: m['nouns.attachment']({ count: 1 }) })}
+	downloadLabel={m['actions.download_subject']({ subject: m['nouns.attachment']({ count: 1 }) })}
 	closeLabel={m['actions.close']()}
-	removeLabel={m['actions.remove_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+	removeLabel={m['actions.remove_subject']({ subject: m['nouns.attachment']({ count: 1 }) })}
 	{id}
 	name="attachments"
-	accept="image/jpeg,image/png,image/webp"
+	accept="image/jpeg,image/png,image/webp,application/pdf"
 	bind:value={() => selection.files, (files) => send({ type: 'SELECT', files })}
 	disabled={!selection.canSelect}
 	aria-invalid={invalid || undefined}
@@ -75,14 +78,16 @@
 		{#if savedImages}{@render savedImages()}{/if}
 	{/snippet}
 	{#snippet imageActions(file, closePreview)}
-		<Button
-			type="button"
-			disabled={!selection.editableFiles.includes(file)}
-			onclick={() => {
-				closePreview()
-				send({ type: 'EDIT', file })
-			}}>{m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}</Button
-		>
+		{#if isTransactionImageType(file.type)}
+			<Button
+				type="button"
+				disabled={!selection.editableFiles.includes(file)}
+				onclick={() => {
+					closePreview()
+					send({ type: 'EDIT', file })
+				}}>{m['actions.edit_subject']({ subject: m['nouns.image']({ count: 1 }) })}</Button
+			>
+		{/if}
 	{/snippet}
 </InputImages>
 {#if selection.error}

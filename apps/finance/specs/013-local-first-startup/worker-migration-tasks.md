@@ -180,7 +180,7 @@ Classification now reuses the shared category/tag forms, policy and native leave
 children of that same Worker group. Shared one-pass history counts ignore sidebar selection;
 create/archive, protected-system refusal, held-write shutdown and cold offline history are covered.
 Removing duplicate command-time observations prevents a proven same-scope form withdrawal, without
-adding a queue/cache. See the [merge handoff](worker-session-resource-decision.md#pr46-scope-freeze-and-merge-handoff)
+adding a queue/cache. See the [merge handoff](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#pr46-scope-freeze-and-merge-handoff)
 for exact qualification and remaining work. The earlier inactive merge checkpoint was superseded by the full-integration requirement above.
 The candidate's generic Accounts heading was superseded by the integrated SvelteKit
 pages and their own headings/titles. The November 19 source review found no confirmed
@@ -330,17 +330,17 @@ and the generic session actor publishes only its returned capability record.
 Clipper's active account adapter and candidate constructor reuse one extracted
 root/library/capture builder. Shared types/tests, active Clipper tests/full types,
 alpha.67 candidate constructor/native tests and focused three-engine Worker
-checks pass. [Exact boundary and next batch](worker-session-resource-decision.md#app-binding-function-approved-and-implemented).
+checks pass. [Exact boundary and next batch](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#app-binding-function-approved-and-implemented).
 The shared create/restore/sign-out path and reused recovery capability now also
 pass 132 shared tests and 21 focused native cases, including an actual Worker
 create → recover/hide → sign-out → same-identity restore and close during a held
-restore receipt. [Current command contract and exact evidence](worker-session-resource-decision.md#create-restore-and-recovery-implemented-host-wiring-pending).
+restore receipt. [Current command contract and exact evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#create-restore-and-recovery-implemented-host-wiring-pending).
 Clipper's actual candidate worker host now uses the shared actor connection,
 identity-change source and close invocation. Strict candidate types, all 69
 Clipper candidate tests, 72 active-SDK Clipper tests, 272 shared identity/backend
 tests and 21 focused three-engine native cases pass. This clears the prior 15
 raw-SDK getter failures without weakening development freezing or adding an SDK
-facade. [Current ownership and exact evidence](worker-session-resource-decision.md#clipper-host-adoption-qualified-in-the-candidate).
+facade. [Current ownership and exact evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#clipper-host-adoption-qualified-in-the-candidate).
 Next port Finance's actual worker/UI callers to that same boundary, retaining
 its independent workspace/restore Db and application domain drains. U2 remains
 open; pins stay alpha.60 and the coordinated U3–U5 gates still apply.
@@ -350,12 +350,12 @@ borrowed-Db restore bindings through one native session module. Its restore
 controller consumes domain capabilities instead of a native session. The
 alpha.67 port changes that module, preserving the chart; all 24 candidate native
 restore cases and nine directly affected alpha.60 native cases pass.
-[Exact binding boundary and remaining worker adoption](worker-session-resource-decision.md#finance-session-binding-isolated-from-the-restore-chart).
+[Exact binding boundary and remaining worker adoption](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#finance-session-binding-isolated-from-the-restore-chart).
 The first actual Finance Worker/Svelte read slice is now qualified on the
 alpha.67 candidate: workspace selection and accounts render through bounded
 views, with 13 host tests and nine three-engine native cases covering stale
 bindings, failed disposal, UI detachment, malformed replies and offline process
-restarts with retained edits. [Implementation and next write boundary](worker-session-resource-decision.md#first-finance-worker-and-svelte-read-slice).
+restarts with retained edits. [Implementation and next write boundary](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#first-finance-worker-and-svelte-read-slice).
 C3–C5 are implemented for that isolated slice; production activation/full caller
 parity and U2/U5 remain open. The existing UI still owns its alpha.60 session.
 
@@ -364,11 +364,13 @@ has been qualified.
 
 ## Seven-item simplification checklist
 
-This is the complete cleanup list proposed to the user on 2026-11-16. C1/C2 are
-implemented; C3–C7 retain their remaining scope. Recording or completing cleanup
-does not authorize a dependency upgrade or production cutover. This checklist is the
-current cleanup handoff alongside the selected simpler design. W01–W21 below
-retain their product/parity requirements, not the abandoned implementation plan.
+This historical checklist records the November 16 proposal and intermediate
+candidate state. The [November 19 completion record](#current-source-and-verification-status--november-19)
+supersedes its pending integration/activation labels. C3–C7 and the W-series
+implementation handoff were delivered through PR46 and subsequent cleanup; their
+original checkboxes below are retained as a dated snapshot, not current TODOs.
+Performance comparisons and recovery/release limits require their own evidence;
+completion of migration alone does not satisfy them.
 
 - [x] **C1 — Delete the abandoned grant/call architecture.** Audit non-test
       imports, then remove confirmed-unused `worker-grant-owner` and
@@ -423,39 +425,39 @@ retain their product/parity requirements, not the abandoned implementation plan.
       wire results. One SDK-bound forms owner drains before replacement, and
       session plus workspace revisions reject stale commands. All 1,954 units
       (25 host), 54 shared form cases, public consumers and 15 three-engine native
-      cases pass. See the [form transport and resource model](worker-session-resource-decision.md#worker-owned-account-creation-and-form-transport).
+      cases pass. See the [form transport and resource model](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#worker-owned-account-creation-and-form-transport).
       **Manual entry also implemented in the candidate:** existing transaction
       policy/staged persistence and real TransactionForm now save income/expense
       without attachments. One query owner replaces duplicated observer/forwarding
       blocks. Both fixed forms drain before SDK replacement/close. All 1,961 units
       (32 host) and 18 native cases pass, including retained UI-created expenses
       through two offline process restarts; the fresh 200-schema/42-session proof
-      also passes. [Current transaction/query ownership](worker-session-resource-decision.md#worker-owned-manual-transaction-entry-without-attachments).
+      also passes. [Current transaction/query ownership](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#worker-owned-manual-transaction-entry-without-attachments).
       **Balances and ledger also implemented in the candidate:** reuse existing
       filters, exact bigint grouping and shared list rendering. Native Worker
       queries project at most 25 rows; Window sends scoped page/filter intents.
       All 1,965 Finance units (33 host), 21 three-engine native cases and the
       fresh 200-schema/42-session proof pass. Two existing full-app pagination
-      cases preserve legacy behavior. [Ledger ownership and qualification](worker-session-resource-decision.md#worker-owned-balances-and-bounded-ledger-projection).
+      cases preserve legacy behavior. [Ledger ownership and qualification](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#worker-owned-balances-and-bounded-ledger-projection).
       **Selected editing implemented in the candidate:** existing edit policy,
       draft comparison and staged save run under a third fixed drained form.
       Native detail reads include check/tag and attachment metadata without bytes.
       All 1,966 units (34 host) and 27 native cases pass, including cold retained
       edits. The check/account-move failure reproduced once and remains an open
-      activation blocker; later passing runs do not resolve it. [Editing evidence](worker-session-resource-decision.md#worker-owned-selected-transaction-editing).
+      activation blocker; later passing runs do not resolve it. [Editing evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#worker-owned-selected-transaction-editing).
       **Workspace initialization implemented in the candidate:** reuse the finite
       initialization chart independently of local finance usability, and drain
       its issued writes with the three forms. Broker host UUID and native Jazz
       app scope are now separate. All 1,968 units (36 host), 30 native cases and
       a fresh 200-schema/42-session proof pass. Actual authority cases create the
       first workspace without fixture writes and retain it/account after an offline
-      process restart. [Startup evidence](worker-session-resource-decision.md#worker-owned-native-workspace-initialization).
+      process restart. [Startup evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#worker-owned-native-workspace-initialization).
       **Recovery display implemented in the candidate:** reuse Local First's
       existing private UI actor/dialog and translations; actual key export and
       scope rechecks run in the Worker, returning only on a private reply port.
       All 1,969 units (37 host) and 33 native cases pass, including no automatic
       export and clearing on hide/detach/close. The native application matrix
-      also passes through the readable-source candidate assembler. [Recovery boundary](worker-session-resource-decision.md#existing-recovery-dialog-with-worker-owned-key-export).
+      also passes through the readable-source candidate assembler. [Recovery boundary](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#existing-recovery-dialog-with-worker-owned-key-export).
       Continue to
       reuse the existing account archive chart/operation and its issued-write
       drain first; supply membership/grant facts. Native create/archive leaves
@@ -487,7 +489,7 @@ must not turn into a runtime cutover or a new account-data migration.
 
 The user reiterated on 2026-11-17 that identifying cleanup is part of every SDK
 upgrade and worker slice. Apply this during U1–U5 and C3–C7, using the shared
-[native-library and integration guidance](../../../../docs/engineering/dependencies.md#prefer-native-library-behavior-and-small-integration-surfaces).
+[native-library and integration guidance](../../../../.agents/guidance/dependencies.md#prefer-native-library-behavior-and-small-integration-surfaces).
 Keep the seven tasks above; this is how we execute them, rather than a separate
 cleanup phase after migration.
 
@@ -692,7 +694,7 @@ from Clipper into Local First before Finance adopts them. Add the missing
 IndexedDB AccountStore there; retire the permanent Window account-storage bridge. Update Clipper to the
 same shared implementation, preserving app-specific policy and namespaces.
 
-## Instructions for the next agent
+## Historical instructions for the next agent
 
 1. Read workspace/Finance and affected Local First/Clipper guidance, then the
    spec handoff, source research and reuse specification. Work in the maintained
@@ -804,12 +806,12 @@ No XState reconversion, library reimport or new Jazz patch is assumed necessary.
       outcomes, actual native drain and SDK transform semantics without replay.
       First slice: R1's native close transport now has a public Local First
       `worker/host-close` export; Clipper's former implementation re-exports it.
-      See the [ownership and review boundary](../../../../packages/local-first/docs/worker-host-close.md).
+      See the [ownership and review boundary](../../../../packages/local-first/specs/001-local-first-foundation/contracts/worker-host-close.md).
       R1's approved qualification passed 1,120 library tests, 88 Clipper runtime
       tests, 32 real worker/browser cases and packed-consumer types/native/build
       checks. R2 moves the broker transport to `backend/jazz/worker-broker`, with
       mandatory app-supplied capability admission and a small Clipper policy adapter.
-      See its [contract and review boundary](../../../../packages/local-first/docs/jazz-worker-broker.md).
+      See its [contract and review boundary](../../../../packages/local-first/specs/001-local-first-foundation/contracts/jazz-worker-broker.md).
       R2's approved qualification passed 1,144 library tests, 869 Clipper unit/native
       tests plus 14 component cases, all 32 actual worker cases and all 12 packaged
       extension cases, packed public-consumer types/native/module-worker builds and

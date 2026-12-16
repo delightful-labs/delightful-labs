@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -168,7 +168,7 @@ it('refuses foreign roots, attached Notes, wrong publishers, wrong owners and Tr
 		).outcome
 	).toBe('blocked')
 	await a.backend
-		.update(app.libraryDocuments, a.documentId, { status: 'trashed', previousStatus: 'inbox' })
+		.update(app.libraryDocuments, a.documentId, { status: 'inbox', trashed: true })
 		.wait({ tier: 'global' })
 	expect((await stage(a.store, requested(a))).outcome).toBe('blocked')
 	expect(await a.backend.all(app.publications.where({ libraryId: a.libraryId }))).toEqual([])
@@ -317,7 +317,8 @@ it('retains a valid timestamp spelling and keeps separate publisher choices on t
 
 it('retains requested/issued state, exact payload, native identity and history through backend restarts', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-publications-'))
-	const open = () => createJazz({ app, permissions, store: sqlite({ path: directory }) })
+	const open = () =>
+		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let backend = open()
 	const libraryId = crypto.randomUUID(),
 		documentId = crypto.randomUUID(),

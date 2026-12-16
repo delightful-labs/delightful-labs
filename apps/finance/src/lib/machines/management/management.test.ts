@@ -298,3 +298,40 @@ describe('category/tag policy', () => {
 		active.stop()
 	})
 })
+
+describe('global tag management policy', () => {
+	it('blocks full-fold rename collisions only within the matching transaction kind', () => {
+		const source = { ...tag, name: 'Straße' },
+			other = { ...tag, id: 'other', name: 'Other' }
+		const observation = {
+			...facts(),
+			tags: [source, other],
+			intent: {
+				kind: 'archiveTag',
+				id: 'other',
+				organizationId: 'org',
+				action: 'rename',
+				name: 'STRASSE'
+			}
+		} satisfies ManagementObservation
+		expect(policy(observation)).toEqual({ kind: 'blocked', reason: 'duplicateName' })
+		expect(policy({ ...observation, tags: [{ ...source, kind: 'income' }, other] })).toEqual({
+			kind: 'ready'
+		})
+	})
+	it('preserves administrator-only global deletion', () => {
+		const f = facts()
+		if (!f.membership) throw new Error('fixture')
+		const intent = {
+			kind: 'archiveTag',
+			id: tag.id,
+			organizationId: 'org',
+			action: 'delete'
+		} satisfies NonNullable<ManagementObservation['intent']>
+		expect(policy({ ...f, intent })).toEqual({ kind: 'ready' })
+		expect(policy({ ...f, intent, membership: { ...f.membership, role: 'member' } })).toEqual({
+			kind: 'blocked',
+			reason: 'readOnly'
+		})
+	})
+})

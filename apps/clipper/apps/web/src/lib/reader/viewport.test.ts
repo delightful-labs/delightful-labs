@@ -3,7 +3,7 @@ import { types, createActor, setup } from 'xstate'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { viewportMachine, type ViewportElements, type ViewportResult } from './viewport.js'
-import type { ReadingPosition } from './schema.js'
+import type { ArticleReadingPosition } from './schema.js'
 import type { ReaderExperienceEvent } from '../machines/reader/experience.js'
 import {
 	viewportDOM,
@@ -30,7 +30,10 @@ afterEach(() => {
 	vi.unstubAllGlobals()
 })
 
-function owner(elements: ViewportElements, position: ReadingPosition | undefined = undefined) {
+function owner(
+	elements: ViewportElements,
+	position: ArticleReadingPosition | undefined = undefined
+) {
 	const reports: ReaderExperienceEvent[] = [],
 		outputs: ViewportResult[] = [],
 		errors: unknown[] = []

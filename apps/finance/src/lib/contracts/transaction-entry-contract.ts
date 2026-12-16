@@ -25,7 +25,6 @@ export const TRANSACTION_ENTRY_REASON = Object.freeze({
 	noAccounts: 'noAccounts',
 	noCategories: 'noCategories',
 	unavailableReference: 'unavailableReference',
-	ambiguousTagName: 'ambiguousTagName',
 	checkRetained: 'checkRetained',
 	saveUnresolved: 'saveUnresolved',
 	attachmentsFailed: 'attachmentsFailed',

@@ -4,14 +4,19 @@
 
 **Created**: 2026-10-29
 
-**Status**: Draft ready for specification review — current product questions resolved;
-technical planning and implementation review remain outstanding
+**Status**: Application-worker integration is implemented and merged. The [migration completion record](worker-migration-tasks.md#current-source-and-verification-status--november-19) owns its qualification; unresolved preparation, recovery and performance requirements remain in [tasks.md](tasks.md).
 
 **Input**: Improve time to usable state and offline operation; cover Jazz, application workers,
 service workers, known safe changes, remaining investigations, and conflicting project guidance.
 Ask product questions one at a time. Implement lower-risk local usability improvements first.
 
 ## Application-worker migration handoff
+
+The dated milestones below describe the route to the merged implementation, not
+a live unimplemented backlog. The [November 19 completion record](worker-migration-tasks.md#current-source-and-verification-status--november-19)
+supersedes their candidate-only and production-activation status. [Current runtime boundaries](README.md)
+and the [cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md)
+own later implementation decisions; performance and recovery limits remain explicit.
 
 2026-11-16 direction: the user approved starting the simpler architecture leaning
 on native Jazz, Svelte, XState and Web Workers. The

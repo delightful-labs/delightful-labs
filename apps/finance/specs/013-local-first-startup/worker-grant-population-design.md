@@ -216,7 +216,7 @@ or copy the broker's wire decoder, FIFO or close policy.
 
 ## Required detail after choosing
 
-F4c1's [public keeper API and ownership boundary](../../../../packages/local-first/docs/worker-callback-custody.md)
+F4c1's [public keeper API and ownership boundary](../../../../packages/local-first/specs/001-local-first-foundation/contracts/worker-callback-custody.md)
 now specify `register`, `recordStopResult`, `capture`, `deliver`, `discard` and
 `stop`, plus the existing immediate-delivery leaf. The channel delegates native
 bookkeeping to this implementation and selects its stop result in the chart.

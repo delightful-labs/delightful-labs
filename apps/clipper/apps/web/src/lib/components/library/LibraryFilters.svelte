@@ -34,15 +34,15 @@
 </div>
 {#if tags.length}
 	<div role="group" aria-label={noun('tag', 2)} class="tag-filters">
-		{#each tags as tag (tag.key)}
+		{#each tags as tag (tag.id)}
 			<Checkbox
 				label={tag.name}
-				checked={selectedTags.includes(tag.key)}
+				checked={selectedTags.includes(tag.id)}
 				onchange={(event) =>
 					ontagfilter(
 						event.currentTarget.checked
-							? [...selectedTags, tag.key]
-							: selectedTags.filter((key) => key !== tag.key)
+							? [...selectedTags, tag.id]
+							: selectedTags.filter((key) => key !== tag.id)
 					)}
 			/>
 		{/each}

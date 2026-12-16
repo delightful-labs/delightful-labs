@@ -7,11 +7,12 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const consumers = {
 	'apps/website': ['delightful-ui'],
 	'packages/local-first': ['delightful-ui'],
-	'apps/finance': ['delightful-ui', 'delightful-local-first'],
-	'apps/clipper/apps/web': ['delightful-ui', 'delightful-local-first'],
+	'apps/finance': ['delightful-ui', 'delightful-local-first', 'delightful-tags'],
+	'apps/clipper/apps/web': ['delightful-ui', 'delightful-local-first', 'delightful-tags'],
 	'apps/clipper/apps/extension': ['delightful-ui', 'delightful-local-first']
 }
 const peers = {
+	'delightful-tags': [],
 	'delightful-ui': ['svelte'],
 	'delightful-local-first': ['svelte', 'jazz-tools/client', 'xstate', 'delightful-ui']
 }

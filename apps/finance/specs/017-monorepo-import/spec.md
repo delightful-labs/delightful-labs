@@ -7,7 +7,7 @@ and its [W01–W21 backlog](../013-local-first-startup/worker-migration-tasks.md
 This completed import feature remains selected for historical continuity; it
 does not own the new worker backlog. The deferral recorded below describes the
 import closeout, not an instruction to discard the renewed planning request.
-Application-worker implementation and production cutover remain unperformed.
+The later application-worker integration is implemented and merged; its completion and recorded deployment evidence are in [the November 19 handoff](../013-local-first-startup/worker-migration-tasks.md#current-source-and-verification-status--november-19). The original import deferral below is historical.
 
 Follow the root migration spec at `../../../../specs/002-monorepo-agent-guidance/spec.md`.
 Import Finance main `230bc7cc38db3745d75b3c6fd40c861855fa0cf1` with history,

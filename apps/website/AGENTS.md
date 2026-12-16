@@ -1,7 +1,6 @@
 # Website project guidance
 
-Read the [workspace entry](../../AGENTS.md) and shared guides first. The stricter
-common engineering, review, copy, dependency and testing requirements apply.
+Read the [workspace entry](../../AGENTS.md) and shared guides first.
 The owner-specific product/content/typography requirements below remain local.
 
 - Use Svelte and Delightful UI as the foundation for the new site.

@@ -48,7 +48,7 @@
 		"@xstate/test": "2.0.0-beta.0",
 		"delightful-ui": "workspace:*",
 		"fast-check": "4.10.2",
-		"jazz-tools": "2.0.0-alpha.67",
+		"jazz-tools": "2.0.0-beta.9",
 		"oxfmt": "0.76.0",
 		"oxlint": "1.91.0",
 		"publint": "0.3.25",
@@ -194,6 +194,14 @@
 			"types": "./dist/machines/workspaces/selection.d.ts",
 			"default": "./dist/machines/workspaces/selection.js"
 		},
+		"./workspace/resource": {
+			"types": "./dist/machines/workspaces/resource-owner.d.ts",
+			"default": "./dist/machines/workspaces/resource-owner.js"
+		},
+		"./workspace/resource-contracts": {
+			"types": "./dist/contracts/workspace-resource.d.ts",
+			"default": "./dist/contracts/workspace-resource.js"
+		},
 		"./workspace/creation/contracts": {
 			"types": "./dist/contracts/workspace-creation.d.ts",
 			"default": "./dist/contracts/workspace-creation.js"
@@ -306,6 +314,10 @@
 		"./data/observations": {
 			"types": "./dist/contracts/observation.d.ts",
 			"default": "./dist/contracts/observation.js"
+		},
+		"./data/observation-workflow": {
+			"types": "./dist/machines/data/observation.d.ts",
+			"default": "./dist/machines/data/observation.js"
 		},
 		"./backend/jazz/data": {
 			"types": "./dist/backend/jazz/data.svelte.d.ts",
@@ -480,7 +492,7 @@
 		"better-auth": "1.7.22",
 		"@kingironman2011/better-auth-bsky": "0.3.2",
 		"delightful-ui": "0.0.25",
-		"jazz-tools": "2.0.0-alpha.67",
+		"jazz-tools": "2.0.0-beta.9",
 		"svelte": "^5.57.2",
 		"xstate": "6.0.0-beta.1"
 	},

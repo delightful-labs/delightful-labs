@@ -204,11 +204,11 @@
 		"crop_avatar_title": "Crop your avatar",
 		"edit_failed": "The image could not be edited. Check it before trying again.",
 		"formats": "JPEG, PNG, or WebP images.",
-		"max_count": "Up to five images per transaction.",
+		"max_count": "Up to five attachments per transaction.",
 		"max_file_size": "Up to 10 MiB per image.",
 		"preview_name": "Preview of {name}",
-		"remove_failed": "This image could not be removed. Try again.",
-		"transaction_upload_failed": "The transaction was saved, but some images could not be attached."
+		"remove_failed": "This attachment could not be removed. Try again.",
+		"transaction_upload_failed": "The transaction was saved, but some attachments could not be attached."
 	},
 	"labels": {
 		"password": "Password",
@@ -280,7 +280,10 @@
 			{
 				"declarations": ["input count", "local countPlural = count: plural"],
 				"selectors": ["countPlural"],
-				"match": { "countPlural=one": "Backup", "countPlural=*": "Backups" }
+				"match": {
+					"countPlural=one": "Backup",
+					"countPlural=*": "Backups"
+				}
 			}
 		],
 		"account": [
@@ -482,6 +485,16 @@
 					"countPlural=*": "Workspaces"
 				}
 			}
+		],
+		"attachment": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Attachment",
+					"countPlural=*": "Attachments"
+				}
+			}
 		]
 	},
 	"overview_expenses": {
@@ -526,7 +539,6 @@
 		"mutation_rejected": "A change was rejected while syncing. Your data reflects the latest accepted changes."
 	},
 	"tags": {
-		"ambiguous_name": "More than one active tag has this name for this transaction type. Resolve the duplicate tags before saving.",
 		"kind_unassigned": "Type unassigned; unavailable for new transactions until migration."
 	},
 	"transactions": {
@@ -587,5 +599,9 @@
 		"settings_saved": "Workspace settings saved.",
 		"setup_error": "Your workspaces could not be prepared.",
 		"unavailable": "This workspace or transaction is unavailable. Select a workspace you can access."
+	},
+	"attachments": {
+		"formats": "JPEG, PNG, WebP, or PDF files.",
+		"max_file_size": "Up to 10 MiB per file."
 	}
 }

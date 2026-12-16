@@ -7,9 +7,10 @@
 	import ExpenseOverview from '#lib/components/reports/ExpenseOverview.svelte'
 	import {
 		loadOverviewFilters,
-		saveOverviewFilters,
-		type OverviewFilters
+		saveOverviewFilterChange,
+		initialOverviewFilters
 	} from '#lib/filters/overview-filters.js'
+	import type { WorkerCommandScope } from '#lib/contracts/worker-application.js'
 	import type { TransactionListFilters } from '#lib/filters/transaction-list-filters.js'
 	import { withQueryParams } from '#lib/domain/query-params.js'
 	import { m } from '#lib/paraglide/messages.js'
@@ -17,34 +18,44 @@
 	const liveView = fromStore(client.view)
 	const url = $derived(page.shallow?.url ?? page.url)
 	const navigation = getPageNavigation()
-	const preferenceKey = $derived(
-		`finance-overview-filters:${liveView.current.selection.workspaceId ?? 'none'}`
-	)
-	let preference = $state<{ key: string; filters: OverviewFilters | null }>()
-	$effect(() => {
-		const key = preferenceKey
-		untrack(() => (preference = { key, filters: loadOverviewFilters(key) }))
+	const scopeKey = $derived.by(() => {
+		const view = liveView.current
+		return view.status === 'ready' && view.selection.workspaceId && view.selection.activation
+			? JSON.stringify([view.sessionRevision, view.selection])
+			: null
 	})
-	function change(filters: TransactionListFilters) {
-		saveOverviewFilters(preferenceKey, {
-			start: filters.start,
-			end: filters.end,
-			categoryId: filters.categoryId || null,
-			currency: filters.currency
+	const preferenceKey = (scope: WorkerCommandScope) =>
+		`finance-overview-filters:${scope.selection.workspaceId}`
+	$effect(() => {
+		if (!scopeKey) return
+		untrack(() => {
+			const view = liveView.current
+			if (view.overviewFilters !== null) return
+			client.initializeOverviewFilters(
+				initialOverviewFilters(loadOverviewFilters(preferenceKey(view))),
+				view
+			)
 		})
-		client.setOverviewFilters(filters, liveView.current)
+	})
+	function change(filters: Partial<TransactionListFilters>, scope: WorkerCommandScope) {
+		const accepted = liveView.current.overviewFilters
+		if (accepted && client.setOverviewFilters(filters, scope))
+			saveOverviewFilterChange(preferenceKey(scope), filters, accepted)
 	}
 </script>
 
 <svelte:head><title>{m['navigation.overview']()} · {m['app.name']()}</title></svelte:head>
-{#if preference?.key === preferenceKey}
-	{#key preferenceKey}
+{#if scopeKey && liveView.current.overviewFilters}
+	{#key scopeKey}
+		{@const scope = {
+			sessionRevision: liveView.current.sessionRevision,
+			selection: liveView.current.selection
+		}}
 		<ExpenseOverview
 			{navigation}
 			data={liveView.current.overview}
-			filters={preference.filters}
-			scope={`${liveView.current.sessionRevision}:${liveView.current.selection.revision}`}
-			onfilterschange={change}
+			filters={liveView.current.overviewFilters}
+			onfilterschange={(patch) => change(patch, scope)}
 			onPage={(number) => client.selectLedgerPage(number, liveView.current)}
 			pageHref={(number) =>
 				withQueryParams(`${url.pathname}${url.search}${url.hash}`, {

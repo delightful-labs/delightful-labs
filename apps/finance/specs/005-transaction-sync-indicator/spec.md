@@ -2,7 +2,7 @@
 
 **Feature Branch**: No branch created.
 **Created**: 2026-10-19
-**Status**: Draft
+**Status**: Deferred; no whole-device pending-write indicator is implemented. The supported-signal limitation is recorded in [MVP planning](../001-finance-mvp/plan.md#deferred-sync-status-observability-findings-2026-10-15).
 **Input**: Show only a waiting icon in the transaction list, tracking pending synchronization across navigation and reloads. Hover and screen reader text must match.
 
 ## User Scenarios & Testing

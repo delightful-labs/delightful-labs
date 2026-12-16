@@ -17,7 +17,7 @@ use Svelte, XState and Jazz for the behavior they provide. A missing SDK feature
 usually belongs in limitation notes first. Implement additional coordination
 only for a demonstrated application requirement that cannot wait for upstream.
 Do not turn this release audit into another compatibility framework. This is
-also recorded in the [shared engineering guidance](../../../../docs/engineering/dependencies.md#prefer-native-library-behavior-and-small-integration-surfaces).
+also recorded in the [shared engineering guidance](../../../../.agents/guidance/dependencies.md#prefer-native-library-behavior-and-small-integration-surfaces).
 
 ## Evidence and scope
 
@@ -183,7 +183,7 @@ approval does not extend to Finance.
 
 ## Finance native schema foundation
 
-The maintained [schema experiment](../../tests/worker-upgrade/README.md#alpha66-finance-schema-permissions-and-retained-data)
+The maintained [schema experiment](https://github.com/delightful-labs/delightful-labs/blob/fdcaadb5b02ce0f75c7ada877ed00f14cf663815/apps/finance/tests/worker-upgrade/README.md#alpha66-finance-schema-permissions-and-retained-data)
 now runs with `node tests/worker-upgrade/run.mjs --schema`. It uses the unpatched
 published alpha.66 package and matching native core. Workspace dependencies and
 the separate alpha.65 worker/session experiment remain unchanged.
@@ -359,7 +359,7 @@ memory-driver restore cases do not substitute for it.
 
 ## Alpha.66 persistent worker and private session adapter
 
-The maintained [worker mode](../../tests/worker-upgrade/README.md#alpha66-persistent-worker-and-session-boundary)
+The maintained [worker mode](https://github.com/delightful-labs/delightful-labs/blob/fdcaadb5b02ce0f75c7ada877ed00f14cf663815/apps/finance/tests/worker-upgrade/README.md#alpha66-persistent-worker-and-session-boundary)
 now runs with `node tests/worker-upgrade/run.mjs --worker`. It reuses the schema
 pipeline, existing six-file SDK bridge patch, session/recovery adapter patch,
 Svelte consumer patch and all 30 native fixture cases. The one worker import
@@ -404,7 +404,7 @@ SDK pin, user storage, deployment setting or additional SDK patch is changed.
 
 ## Clipper native schema foundation
 
-The same [maintained schema runner](../../tests/worker-upgrade/README.md#alpha66-clipper-schema-reading-and-retained-data)
+The same [maintained schema runner](https://github.com/delightful-labs/delightful-labs/blob/fdcaadb5b02ce0f75c7ada877ed00f14cf663815/apps/finance/tests/worker-upgrade/README.md#alpha66-clipper-schema-reading-and-retained-data)
 now accepts `--clipper-schema`. It reuses the Finance fixture pipeline with
 Clipper's own pinned dependencies and the unpatched published alpha.66 SDK/core.
 It preserves all 22 stored tables, native reading sets and compiled permissions.

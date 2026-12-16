@@ -1,8 +1,8 @@
 import { extractionJobMachine, EXTRACTION_TIMEOUT_MS } from './worker.js'
 import type { BrowserWorkerJobInput } from 'delightful-local-first/worker/browser-job'
 import type { ExtractionReply } from './protocol.js'
-import { withinResourceDeadline } from '../../web/src/lib/contracts/resource-waits.js'
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import { withinResourceDeadline } from '@delightful-clipper/web/contracts/resource-waits'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import {
 	types,
 	createCallbackLogic,
@@ -16,10 +16,11 @@ import {
 import { z } from 'zod'
 import { captureSchema, sourceSchema, matchingContent } from './protocol.js'
 import type { Capture, Source } from './protocol.js'
-import type { ArticleContent } from '../../web/src/lib/contracts/articles.js'
-import { libraryMachine, selectLibraryView } from '../../web/src/lib/machines/capture/library.js'
-import { t } from '../../web/src/lib/localization/index.js'
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
+import type { ArticleContent } from '@delightful-clipper/web/contracts/articles'
+import type { LibraryEvent } from '@delightful-clipper/web/contracts/library'
+import { libraryMachine, selectLibraryView } from '@delightful-clipper/web/workflow/library'
+import { t } from '@delightful-clipper/web/localization'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
 type Library = ActorRefFrom<typeof libraryMachine>
 type Event =
 	| { type: 'SHUTDOWN' }
@@ -37,6 +38,7 @@ type Context = {
 const replySchema = z.object({ capture: captureSchema, source: sourceSchema.optional() })
 export type ClipCapability = {
 	library: Library
+	commands: { send: (event: LibraryEvent) => void }
 	accountId: string
 	current: () => boolean
 	read: (id: string) => Promise<unknown>
@@ -68,7 +70,7 @@ export function createClipMachine() {
 				input.capability.remove(input.id)
 		}),
 		save: createCallbackLogic<{ type: 'CANCEL' }, Context>(({ input, sendBack, receive }) => {
-			input.capability.library.send({
+			input.capability.commands.send({
 				type: 'ADD',
 				url: input.capture!.url,
 				...(input.content ? { content: input.content } : {})
@@ -77,7 +79,7 @@ export function createClipMachine() {
 				sendBack({ type: 'LIBRARY', snapshot })
 			)
 			sendBack({ type: 'LIBRARY', snapshot: input.capability.library.getSnapshot() })
-			receive(() => input.capability.library.send({ type: 'CANCEL' }))
+			receive(() => input.capability.commands.send({ type: 'CANCEL' }))
 			return () => subscription.unsubscribe()
 		})
 	}

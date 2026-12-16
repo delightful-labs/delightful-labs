@@ -41,8 +41,18 @@ function transactionOutcome<Scope>(result: WorkspaceTransactionResult<Scope, str
 export function createWorkspaceDeletionTransaction<Scope, Transaction, Records, Write>(
 	capability: Omit<
 		WorkspaceTransactionCapability<Scope, Transaction, Records, string, Write, 'confirmed'>,
-		'durability'
+		'durability' | 'authority' | 'persist'
 	> & {
+		persist: NonNullable<
+			WorkspaceTransactionCapability<
+				Scope,
+				Transaction,
+				Records,
+				string,
+				Write,
+				'confirmed'
+			>['persist']
+		>
 		mark: WorkspaceTransactionCapability<
 			Scope,
 			Transaction,
@@ -60,7 +70,7 @@ export function createWorkspaceDeletionTransaction<Scope, Transaction, Records, 
 		string,
 		Write,
 		'confirmed'
-	>({ ...capability, stage: capability.mark, durability: 'confirmed' })
+	>({ ...capability, stage: capability.mark, durability: 'confirmed', cleanupAfterIssue: 'retain' })
 	const transaction = createWorkspaceTransaction<
 		Scope,
 		Transaction,
@@ -68,7 +78,7 @@ export function createWorkspaceDeletionTransaction<Scope, Transaction, Records, 
 		string,
 		Write,
 		'confirmed'
-	>({ ...capability, durability: 'confirmed' })
+	>({ ...capability, durability: 'confirmed', cleanupAfterIssue: 'retain' })
 	type Request = WorkspaceDeletionRequest<Scope>
 	type Result = WorkspaceDeletionResult<Scope>
 	return setup({
