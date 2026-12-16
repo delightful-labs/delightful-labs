@@ -1,3 +1,5 @@
+import type { TransactionRollbackEvidence } from './workspace-transaction.js'
+export type { TransactionRollbackEvidence } from './workspace-transaction.js'
 import type { RetainDetachedTransaction } from './transaction-custody.js'
 export type { DetachedTransaction } from './transaction-custody.js'
 /** Prepared explicit intent. Preserve this identity in the host's durable recovery journal. */
@@ -32,9 +34,6 @@ export type WorkspaceCreationOutcome<Workspace> =
 			outcome: 'cancelled' | 'closed'
 			settlement: WorkspaceCreationSettlement<Workspace>
 	  }>
-export type TransactionRollbackEvidence =
-	| Readonly<{ kind: 'confirmed' }>
-	| Readonly<{ kind: 'unconfirmed'; error: unknown }>
 export type WorkspaceCreationResult<Draft, Workspace> = WorkspaceCreationOutcome<Workspace> &
 	Readonly<{ attempt: WorkspaceCreationAttempt<Draft>; rollback?: TransactionRollbackEvidence }>
 export type WorkspaceCreationEvent = Readonly<{ type: 'CANCEL' | 'SHUTDOWN' }>

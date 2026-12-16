@@ -8,3 +8,5 @@ export type {
 	WorkspaceSelectorMessages,
 	WorkspaceSelectorView
 } from './contracts/workspace-selector.js'
+
+export { default as WorkspaceDeletionDialog } from './components/workspaces/WorkspaceDeletionDialog.svelte'

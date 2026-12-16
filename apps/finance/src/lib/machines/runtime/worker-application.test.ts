@@ -1,3 +1,5 @@
+import { createWorkspaceDeletionTransaction } from 'delightful-local-first/workspace/deletion/workflow'
+import type { WorkspaceDeletionScope } from '../workspaces/workspace-deletion.js'
 import { createTagManagementPersistence } from '../management/tag-persistence.js'
 import type { Db } from 'jazz-tools'
 import { createAccountDeleteGrantMachine } from '../accounts/account-delete-grants.js'
@@ -91,7 +93,8 @@ const row = (name: string): WorkerAccount => ({
 function fixture(
 	initialization?: InputFrom<typeof workspaceInitialization>['db'],
 	navigateProvider?: (url: string) => Promise<void>,
-	clearAppSession?: () => Promise<void>
+	clearAppSession?: () => Promise<void>,
+	workspaceDeletion?: FinanceWorkerCapabilities['workspaceDeletion']
 ) {
 	const order: string[] = []
 	let observed = (_: SessionRuntimeObservation<FinanceWorkerCapabilities>) => {}
@@ -100,6 +103,7 @@ function fixture(
 		failed: () => void
 		release: ReturnType<typeof vi.fn<() => void>>
 	}[] = []
+	const workspaceSettings: Parameters<FinanceWorkerCapabilities['observeWorkspace']>[1][] = []
 	const queries: {
 		workspaceId: string
 		publish: (rows: WorkerAccount[]) => void
@@ -185,6 +189,7 @@ function fixture(
 		})
 	)
 	const capabilities: Omit<FinanceWorkerCapabilities, 'createForms'> = {
+		...(workspaceDeletion ? { workspaceDeletion } : {}),
 		observeBankConnections: (_id, publish) => {
 			publish([])
 			return () => {}
@@ -216,6 +221,7 @@ function fixture(
 			return () => {}
 		},
 		observeWorkspace: (id, publish) => {
+			workspaceSettings.push(publish)
 			publish({
 				id,
 				name: 'Fixture workspace',
@@ -468,6 +474,7 @@ function fixture(
 		closeBroker,
 		order,
 		directory,
+		workspaceSettings,
 		queries,
 		memberships,
 		grants,
@@ -4057,6 +4064,151 @@ describe('newer Jazz build handover', () => {
 			f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
 			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
 			expect(f.actor.getSnapshot().output).toEqual({ outcome: 'closed' })
+		} finally {
+			f.stop()
+		}
+	})
+})
+
+describe('workspace deletion host ownership', () => {
+	function deletionFixture(holdDeletion?: Promise<void>) {
+		let writes = 0
+		const mark = vi.fn(() => a),
+			purge = vi.fn(() => a)
+		const model = createWorkspaceDeletionTransaction<
+			WorkspaceDeletionScope,
+			object,
+			boolean,
+			object
+		>({
+			open: () => Object.freeze({}),
+			read: () => true,
+			assess: () => ({ outcome: 'eligible' }),
+			mark,
+			stage: purge,
+			commit: () => Object.freeze({}),
+			persist: () => {
+				writes += 1
+				return writes === 2 ? holdDeletion : undefined
+			},
+			rollback: () => true,
+			retainDetached: () => {}
+		})
+		const spawn: NonNullable<FinanceWorkerCapabilities['workspaceDeletion']> = (spawn, request) =>
+			spawn(model, { input: { request } })
+		return { f: fixture(undefined, undefined, undefined, spawn), mark, purge }
+	}
+	async function selected(f: ReturnType<typeof fixture>) {
+		await f.start()
+		f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+		last(f.directory).publish([{ id: a, name: 'A' }])
+		f.select(a, 1)
+		last(f.queries).publish([row('Wallet')])
+		await vi.waitFor(() => expect(f.view().workspaceDeletion?.canDelete).toBe(true))
+	}
+	it('drains financial writes before deletion and rejects a duplicate intent', async () => {
+		const { f, mark, purge } = deletionFixture(),
+			held = Promise.withResolvers<void>()
+		f.archiveWrite.mockReturnValue(held.promise)
+		try {
+			await selected(f)
+			const scope = f.view(),
+				query = last(f.queries)
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection,
+				accountId: row('Wallet').id
+			})
+			await vi.waitFor(() => expect(f.archiveWrite).toHaveBeenCalledOnce())
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({ type: 'SELECT_CONTEXT', selection: scope.selection, kind: 'expense' })
+			expect(f.view().workspaceDeletion).toMatchObject({ busy: true, canDelete: false })
+			expect(mark).not.toHaveBeenCalled()
+			expect(query.release).toHaveBeenCalledOnce()
+			held.resolve()
+			await vi.waitFor(() =>
+				expect(f.view().workspaceDeletion?.messageKey).toBe('status.removed_subject_name')
+			)
+			expect(mark).toHaveBeenCalledOnce()
+			expect(purge).toHaveBeenCalledOnce()
+			expect(f.nativeClose).not.toHaveBeenCalled()
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+	it('retains the SDK until an issued deletion settles during shutdown', async () => {
+		const held = Promise.withResolvers<void>(),
+			{ f, purge } = deletionFixture(held.promise)
+		try {
+			await selected(f)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision,
+				selection: f.view().selection
+			})
+			await vi.waitFor(() => expect(purge).toHaveBeenCalledOnce())
+			f.actor.send({ type: 'CLOSE' })
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			held.resolve()
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(f.nativeClose).toHaveBeenCalledOnce()
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+	it('refuses stale scope headers and disables deletion offline', async () => {
+		const { f, mark } = deletionFixture()
+		try {
+			await selected(f)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision - 1,
+				selection: f.view().selection
+			})
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: true })
+			expect(f.view().workspaceDeletion?.canDelete).toBe(false)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision,
+				selection: f.view().selection
+			})
+			expect(mark).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
+	it('withdraws workspace editing after deletion intent without disabling the identity or removal recovery', async () => {
+		const { f } = deletionFixture()
+		try {
+			await selected(f)
+			last(f.workspaceSettings)({
+				id: a,
+				name: 'Deleting',
+				ownerId: userId,
+				kind: 'personal',
+				defaultCurrency: 'USD',
+				deletionRequestedBy: userId
+			})
+			await vi.waitFor(() =>
+				expect(f.view().workspace?.form.readiness).toMatchObject({
+					kind: 'blocked',
+					reason: 'readOnly'
+				})
+			)
+			expect(f.view().workspaceDeletion?.canDelete).toBe(true)
+			expect(f.view().profile?.forms.name.readiness).toMatchObject({ kind: 'ready' })
 		} finally {
 			f.stop()
 		}

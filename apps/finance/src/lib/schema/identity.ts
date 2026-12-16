@@ -25,7 +25,8 @@ export const identitySchema = {
 			name: s.string().transform('entityName', s.string()),
 			kind: s.enum(workspaceKinds.personal, workspaceKinds.business),
 			defaultCurrency: s.string().transform('accountCurrency', s.string()),
-			ownerId: s.uuid()
+			ownerId: s.uuid(),
+			deletionRequestedBy: s.uuid().optional()
 		},
 		{
 			members: s.reverse('organizationMembers', 'organization'),
