@@ -61,6 +61,12 @@ the final app type check. No provider secret or Vercel authentication setting wa
 changed. These are local results; the updated PR head needs its own CI and hosted
 preview results.
 
+Integration with main `5b2114ef` preserves its separate backup/restore dialogs
+and SimpleFIN reconnect changes, plus this branch's translated state feedback,
+related account projections and stale-page control guards. The merged source
+passes 2,038 Finance unit/native cases, app/test types, seven affected backup,
+restore and reconnect browser cases, and both complete sharing scenarios again.
+
 ### Shared definitions and availability: December 15 implementation
 
 PR #65 now uses shared definition IDs and native `accountCategories`/`accountTags`.

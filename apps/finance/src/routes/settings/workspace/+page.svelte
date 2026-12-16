@@ -10,6 +10,7 @@
 	import WorkspaceNameForm from '#lib/components/workspaces/WorkspaceNameForm.svelte'
 	import WorkspaceCreation from '#lib/components/workspaces/WorkspaceCreation.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
+	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import { Heading, Button } from 'delightful-ui'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
@@ -58,18 +59,24 @@
 		/>
 		{#if state.current.backup}
 			<WorkspaceBackup
-				kind="download"
+				disabled={!state.current.workspaceNavigation}
+				resume={state.current.backup.busy}
+				workspaces={state.current.workspaces ?? undefined}
+				workspaceId={state.current.selection.workspaceId}
+				scope={`${state.current.sessionRevision}:${state.current.identityId ?? ''}:${state.current.selection.workspaceId ?? ''}`}
 				view={state.current.backup}
-				ondownload={(protection, password) =>
-					client.startBackup(protection, password, state.current)}
+				ondownload={(workspaceId, protection, password) =>
+					client.startBackup(protection, password, state.current, workspaceId)}
 				oncancel={() => client.backupCommand('CANCEL', state.current)}
 				onreload={() => client.backupCommand('RELOAD', state.current)}
 			/>
 		{/if}
 	{/if}
 	{#if state.current.workspaceRestore}
-		<WorkspaceBackup
-			kind="restore"
+		<WorkspaceRestore
+			disabled={!state.current.workspaceNavigation}
+			resume={state.current.workspaceRestore.visibleOutsideSettings}
+			scope={`${state.current.sessionRevision}:${state.current.identityId ?? ''}`}
 			view={state.current.workspaceRestore}
 			onrestore={(file, password) => client.startWorkspaceRestore(file, password, state.current)}
 			oncommand={(command) => client.workspaceRestoreCommand(command, state.current)}

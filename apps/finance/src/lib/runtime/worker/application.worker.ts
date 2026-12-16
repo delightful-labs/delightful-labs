@@ -109,7 +109,11 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 					type: 'START_BACKUP',
 					sessionRevision: backup.data.sessionRevision,
 					selection: backup.data.selection,
-					submission: prepareBackupSubmission(backup.data.protection, backup.data.password)
+					submission: prepareBackupSubmission(
+						backup.data.protection,
+						backup.data.password,
+						backup.data.targetWorkspaceId
+					)
 				})
 			else if (importFile.success)
 				application.send({

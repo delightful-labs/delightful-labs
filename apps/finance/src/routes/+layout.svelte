@@ -20,6 +20,7 @@
 	import DeveloperMenu from '#lib/components/diagnostics/DeveloperMenu.svelte'
 	import AppDrawerStatus from '#lib/components/navigation/AppDrawerStatus.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
+	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import WorkerAccounts from '#lib/components/worker/WorkerAccounts.svelte'
 	import { publicFinanceHref } from '#lib/runtime/worker/sharing-window.js'
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
@@ -144,10 +145,11 @@
 				{/each}
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
-						kind="download"
+						notice
 						disabled={!view.workspaceNavigation}
 						view={view.backup}
-						ondownload={(protection, password) => client?.startBackup(protection, password, view)}
+						ondownload={(workspaceId, protection, password) =>
+							client?.startBackup(protection, password, view, workspaceId)}
 						oncancel={() => client?.backupCommand('CANCEL', view)}
 						onreload={() => client?.backupCommand('RELOAD', view)}
 					/>
@@ -165,8 +167,8 @@
 		/>
 	{/if}
 	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
-		<WorkspaceBackup
-			kind="restore"
+		<WorkspaceRestore
+			notice
 			disabled={!live.current.workspaceNavigation}
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}

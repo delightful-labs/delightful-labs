@@ -18,6 +18,7 @@
 		}
 	},
 	"actions": {
+		"backup_subject": "Backup {subject}",
 		"sign_out": "Sign out",
 		"download_subject": "Download {subject}",
 		"imported": "Imported",

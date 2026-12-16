@@ -1441,9 +1441,10 @@ export type WorkspaceRestoreCommand = {
 	type: 'CONFIRM' | 'CANCEL' | 'DRAIN' | 'RETRY_RELEASE' | 'DISMISS' | 'OPEN' | 'RELOAD'
 }
 export type WorkspaceRestoreMessage =
-	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | undefined
+	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | 'password' | undefined
 export type WorkspaceRestoreView = {
 	messageText: string | null
+	needsPassword: boolean
 	alert: boolean
 	busy: boolean
 	editable: boolean
@@ -1460,6 +1461,7 @@ export type WorkspaceRestoreView = {
 	identityId: string | undefined
 }
 export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
+	needsPassword: false,
 	alert: false,
 	busy: false,
 	editable: true,
@@ -1482,7 +1484,14 @@ type RestoreControllerContext = {
 	previous: RestoreJournalRecord | undefined
 	native: ActorFromLogic<ReturnType<typeof createFinanceWorkspaceRestore>> | undefined
 	interruption: 'cancelled' | 'invalidated' | undefined
-	result: 'done' | 'cancelled' | 'failed' | 'conflict' | undefined
+	result:
+		| 'done'
+		| 'cancelled'
+		| 'failed'
+		| 'conflict'
+		| 'passwordRequired'
+		| 'authenticationFailed'
+		| undefined
 	name: string | undefined
 }
 type RestoreControllerEvent =
@@ -1834,6 +1843,12 @@ export function createWorkspaceRestoreController(
 									if (event.output.outcome === 'integrityChecked')
 										restoreFile(context.request).archive = event.output.archive
 								}, args)
+								if (!context.interruption && event.output.outcome === 'failed') {
+									if (event.output.code === 'invalidPassword')
+										return { target: 'cleaning', context: { result: 'passwordRequired' } }
+									if (event.output.code === 'authenticationFailed')
+										return { target: 'cleaning', context: { result: 'authenticationFailed' } }
+								}
 								return { target: 'cleaning', context: { result: 'failed' } }
 							},
 							onError: { target: 'cleaning', context: { result: 'failed' } }
@@ -2283,6 +2298,7 @@ export function selectWorkspaceRestoreReport(
 					: context.result
 	const view: WorkspaceRestoreView = {
 		...emptyWorkspaceRestoreView,
+		needsPassword: !busy && (result === 'passwordRequired' || result === 'authenticationFailed'),
 		busy,
 		editable: !busy,
 		canConfirm: review,
@@ -2305,7 +2321,11 @@ export function selectWorkspaceRestoreReport(
 					: snapshot.matches({ operation: 'restoring' })
 						? 'restoring'
 						: 'preparing'
-			: result,
+			: result === 'passwordRequired'
+				? 'password'
+				: result === 'authenticationFailed'
+					? 'failed'
+					: result,
 		workspaceName: context.name,
 		workspaceId: context.binding?.workspaceId,
 		identityId: context.binding?.identityId

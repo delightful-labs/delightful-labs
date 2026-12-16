@@ -106,9 +106,29 @@ for (const role of ['admin', 'member', 'viewer']) {
 				const currency = subject.locator('#workspace-default-currency')
 				const save = subject.getByRole('button', { name: 'Save', exact: true })
 				await expect(name).toHaveValue('Shared workspace')
-				await expect(
-					subject.getByRole('button', { name: 'Download Backup', exact: true })
-				).toBeDisabled()
+				await subject.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
+				const backup = subject.getByRole('dialog', { name: 'Backup Workspace', exact: true })
+				await backup.getByLabel('Backup', { exact: true }).selectOption('none')
+				const deniedDownloads: string[] = []
+				const recordDeniedDownload = () => deniedDownloads.push('unexpected')
+				subject.on('download', recordDeniedDownload)
+				await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+				await expect(backup.getByRole('alert')).toHaveText('You don’t have permission to do this.')
+				expect(deniedDownloads).toEqual([])
+				subject.off('download', recordDeniedDownload)
+				await expect(backup.getByLabel('Select Workspace', { exact: true })).toBeEnabled()
+				await backup.getByLabel('Select Workspace', { exact: true }).selectOption(ownWorkspaceId)
+				await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(
+					ownWorkspaceId
+				)
+				const ownDownload = subject.waitForEvent('download')
+				await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+				expect(await (await ownDownload).failure()).toBeNull()
+				await expect(subject).toHaveURL(
+					(url) => url.searchParams.get('workspace') === organizationId
+				)
+				await expect(selector).toHaveValue(organizationId)
+				await backup.getByRole('button', { name: 'Close', exact: true }).click()
 				await expect(currency).toHaveValue('USD')
 				if (role === 'admin') {
 					await expect(name).toBeEditable()
@@ -165,6 +185,7 @@ test.describe('workspace backup downloads', () => {
 		async ({ page }) => {
 			await start(page)
 			const identity = await financeFixture(page, 'features/workspace-settings.e2e:187')
+			await page.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
 			await page.locator('#workspace-backup-protection').selectOption('none')
 			await page.getByRole('button', { name: 'Download Backup', exact: true }).click()
 			await expect(
@@ -178,7 +199,7 @@ test.describe('workspace backup downloads', () => {
 				'1'
 			)
 			await page.evaluate(() => window.financeFixture.holdViews())
-			await navigateSidebar(page, 'Overview')
+			await page.goBack()
 			const retry = page.getByRole('main').getByRole('button', { name: 'Try again', exact: true })
 			await expect(retry).toBeVisible()
 			await expect(retry).toBeDisabled()
@@ -205,6 +226,7 @@ test.describe('workspace backup downloads', () => {
 				test.setTimeout(180_000)
 				await start(page)
 				const source = await financeFixture(page, 'features/workspace-settings.e2e:240')
+				const backupDialog = await openCreationModal(page, 'Backup Workspace')
 				await page.locator('#workspace-backup-protection').selectOption(protection)
 				if (protection === 'password')
 					await page.locator('#workspace-backup-password').fill('independent-browser-password')
@@ -272,7 +294,10 @@ test.describe('workspace backup downloads', () => {
 				})
 
 				// Restore from the actual downloaded file through the root-owned UI.
-				const restoreRegion = page.getByRole('region', { name: 'Restore Workspace', exact: true })
+				await backupDialog.getByRole('button', { name: 'Close', exact: true }).click()
+				await page.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+				const restoreRegion = page.getByRole('dialog', { name: 'Restore Workspace', exact: true })
+				await expect(restoreRegion.getByLabel('Password', { exact: true })).toHaveCount(0)
 				const beforeIds = await financeFixture(page, 'features/workspace-settings.e2e:384')
 				if (protection === 'none') {
 					await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles({
@@ -289,6 +314,11 @@ test.describe('workspace backup downloads', () => {
 				}
 				if (protection === 'password') {
 					await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
+					await expect(restoreRegion.getByLabel('Password', { exact: true })).toHaveCount(0)
+					await restoreRegion
+						.getByRole('button', { name: 'Restore Workspace', exact: true })
+						.click()
+					await expect(restoreRegion.getByRole('status')).toHaveText('Enter Password')
 					await restoreRegion.getByLabel('Password', { exact: true }).fill('wrong-password')
 					await restoreRegion
 						.getByRole('button', { name: 'Restore Workspace', exact: true })
@@ -300,7 +330,8 @@ test.describe('workspace backup downloads', () => {
 						beforeIds
 					)
 				}
-				await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
+				if (protection === 'none')
+					await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
 				if (protection === 'password')
 					await restoreRegion
 						.getByLabel('Password', { exact: true })
@@ -312,7 +343,7 @@ test.describe('workspace backup downloads', () => {
 				expect(await financeFixture(page, 'features/workspace-settings.e2e:435')).toEqual(beforeIds)
 				if (protection === 'none') {
 					await page.evaluate(() => window.financeFixture.holdViews())
-					await navigateSidebar(page, 'Overview')
+					await page.goBack()
 					await expect(
 						restoreRegion.getByRole('button', { name: 'Create Workspace', exact: true })
 					).toBeVisible()
@@ -324,6 +355,7 @@ test.describe('workspace backup downloads', () => {
 					await expect(restoreRegion.getByRole('status')).toHaveText('The request was cancelled.')
 					await navigateSidebar(page, 'Workspaces')
 					await installWorkspaceSettingsTest(page)
+					await openCreationModal(page, 'Restore Workspace')
 					await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
 					await restoreRegion
 						.getByRole('button', { name: 'Restore Workspace', exact: true })
@@ -334,7 +366,7 @@ test.describe('workspace backup downloads', () => {
 				}
 				const restoreStarted = performance.now()
 				await restoreRegion.getByRole('button', { name: 'Create Workspace', exact: true }).click()
-				if (protection === 'none') await navigateSidebar(page, 'Overview')
+				if (protection === 'none') await page.goBack()
 				// Native acceptance of this graph can exceed 30s; the overall test deadline still applies.
 				await expect(restoreRegion.getByRole('status')).toHaveText('Done', {
 					timeout: info.timeout
@@ -381,12 +413,18 @@ test.describe('workspace backup downloads', () => {
 				await restoreRegion.getByRole('button', { name: 'Open Workspace', exact: true }).click()
 				await expect(page).toHaveURL((url) => url.searchParams.get('workspace') === restored.id)
 				await installWorkspaceSettingsTest(page)
+				await openCreationModal(page, 'Restore Workspace')
 				await restoreRegion.getByLabel('Backup', { exact: true }).setInputFiles(path)
-				if (protection === 'password')
+				await expect(restoreRegion.getByLabel('Password', { exact: true })).toHaveCount(0)
+				await restoreRegion.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+				if (protection === 'password') {
 					await restoreRegion
 						.getByLabel('Password', { exact: true })
 						.fill('independent-browser-password')
-				await restoreRegion.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+					await restoreRegion
+						.getByRole('button', { name: 'Restore Workspace', exact: true })
+						.click()
+				}
 				await expect(restoreRegion.getByRole('status')).toHaveText('Done', {
 					timeout: info.timeout
 				})
@@ -397,9 +435,140 @@ test.describe('workspace backup downloads', () => {
 				await responsiveness.dispose()
 				opened.archive.release()
 				request.release()
-				if (protection === 'password')
-					await expect(page.locator('#workspace-backup-password')).toHaveValue('')
+				await restoreRegion.getByRole('button', { name: 'Close', exact: true }).click()
+				if (protection === 'password') {
+					await page.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
+					await expect(
+						page
+							.getByRole('dialog', { name: 'Backup Workspace', exact: true })
+							.getByLabel('Password', { exact: true })
+					).toHaveValue('')
+				}
 			}
 		)
 	}
 })
+
+test(
+	'backup and restore dialogs hide their forms, restore focus, and clear drafts',
+	{ tag: ['@workspaces', '@backup'] },
+	async ({ page }) => {
+		await start(page)
+		const backupTrigger = page.getByRole('button', { name: 'Backup Workspace', exact: true })
+		const restoreTrigger = page.getByRole('button', { name: 'Restore Workspace', exact: true })
+		const backup = page.getByRole('dialog', { name: 'Backup Workspace', exact: true })
+		const restore = page.getByRole('dialog', { name: 'Restore Workspace', exact: true })
+		await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Download Backup', exact: true })).toHaveCount(0)
+		await backupTrigger.click()
+		await expect(backup).toBeVisible()
+		await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(
+			await page.getByLabel('Current Workspace', { exact: true }).inputValue()
+		)
+		await backup.getByLabel('Password', { exact: true }).fill('draft-to-clear')
+		await page.keyboard.press('Escape')
+		await expect(backup).not.toBeVisible()
+		await expect(backupTrigger).toBeFocused()
+		await backupTrigger.click()
+		await expect(backup.getByLabel('Password', { exact: true })).toHaveValue('')
+		await backup.getByRole('button', { name: 'Close', exact: true }).click()
+		await restoreTrigger.click()
+		await expect(restore.getByLabel('Password', { exact: true })).toHaveCount(0)
+		await restore.getByLabel('Backup', { exact: true }).setInputFiles({
+			name: 'draft.dlf',
+			mimeType: 'application/octet-stream',
+			buffer: Buffer.from('draft')
+		})
+		await page.keyboard.press('Escape')
+		await expect(restoreTrigger).toBeFocused()
+		await restoreTrigger.click()
+		await expect(restore.getByLabel('Backup', { exact: true })).toHaveValue('')
+		await expect(
+			restore.getByRole('button', { name: 'Restore Workspace', exact: true })
+		).toBeDisabled()
+	}
+)
+
+test(
+	'backs up the workspace selected inside the dialog',
+	{ tag: ['@workspaces', '@backup'] },
+	async ({ page }) => {
+		await start(page)
+		const creation = await openCreationModal(page, 'Create Workspace')
+		await creation.getByLabel('Workspace name', { exact: true }).fill('Chosen backup workspace')
+		await creation.getByRole('button', { name: 'Create Workspace', exact: true }).click()
+		await expect(
+			creation.getByRole('status').filter({ hasText: /^Workspace saved\.$/ })
+		).toBeVisible()
+		const href = await creation
+			.getByRole('link', { name: 'Open Workspace: Chosen backup workspace', exact: true })
+			.getAttribute('href')
+		if (!href) throw new Error('Missing created workspace link')
+		const workspaceId = new URL(href, page.url()).searchParams.get('workspace')
+		if (!workspaceId) throw new Error('Missing chosen workspace')
+		await creation.getByRole('button', { name: 'Close', exact: true }).click()
+		const origin = page.url()
+		const activeWorkspaceId = await page
+			.getByLabel('Current Workspace', { exact: true })
+			.inputValue()
+		const backup = await openCreationModal(page, 'Backup Workspace')
+		await backup.getByLabel('Password', { exact: true }).fill('old-workspace-draft')
+		await backup.getByLabel('Select Workspace', { exact: true }).selectOption(workspaceId)
+		await expect(page).toHaveURL(origin)
+		await expect(page.getByLabel('Current Workspace', { exact: true })).toHaveValue(
+			activeWorkspaceId
+		)
+		await expect(backup).toBeVisible()
+		await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(workspaceId)
+		await expect(backup.getByLabel('Password', { exact: true })).toHaveValue('')
+		await backup.getByLabel('Password', { exact: true }).fill('selected-workspace-password')
+		const editor = await page.context().newPage()
+		try {
+			await editor.goto(origin)
+			await editor
+				.getByRole('textbox', { name: 'Workspace name', exact: true })
+				.fill('Renamed while backup is open')
+			await editor.getByRole('button', { name: 'Save', exact: true }).click()
+			await expect(
+				editor.getByRole('status').filter({ hasText: 'Workspace settings saved.' })
+			).toHaveText('Workspace settings saved.')
+			await expect(
+				page.getByLabel('Current Workspace', { exact: true }).locator('option:checked')
+			).toHaveText('Renamed while backup is open')
+			await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(workspaceId)
+			await expect(backup.getByLabel('Password', { exact: true })).toHaveValue(
+				'selected-workspace-password'
+			)
+		} finally {
+			await editor.close()
+		}
+		await backup.getByLabel('Backup', { exact: true }).selectOption('none')
+		const downloading = page.waitForEvent('download')
+		await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+		const download = await downloading
+		const path = await download.path()
+		if (!path) throw new Error('Missing chosen workspace backup')
+		const request = prepareArchiveOpen(new Uint8Array(await readFile(path)))
+		const opened = await toPromise(
+			createActor(createArchiveEnvelopeMachine(), { input: { request } }).start()
+		)
+		try {
+			expect(opened.outcome).toBe('integrityChecked')
+			if (opened.outcome !== 'integrityChecked')
+				throw new Error('Chosen workspace backup did not open')
+			expect(opened.archive.readPayload().source.workspaceId).toBe(workspaceId)
+			await expect(page).toHaveURL(origin)
+			await expect(page.getByLabel('Current Workspace', { exact: true })).toHaveValue(
+				activeWorkspaceId
+			)
+			await backup.getByRole('button', { name: 'Close', exact: true }).click()
+			await page.getByRole('button', { name: 'Backup Workspace', exact: true }).click()
+			await expect(backup.getByLabel('Select Workspace', { exact: true })).toHaveValue(
+				activeWorkspaceId
+			)
+		} finally {
+			if (opened.outcome === 'integrityChecked') opened.archive.release()
+			request.release()
+		}
+	}
+)
