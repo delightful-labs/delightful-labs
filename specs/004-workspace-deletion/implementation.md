@@ -2,6 +2,16 @@
 
 Initial qualification baseline: `e7b8f5e7` with Jazz `2.0.0-alpha.67`.
 
+## Integration qualification
+
+This record describes the tested alpha.67 implementation. It does not establish
+compatibility with the newer `main` baseline `faf44bf9`, which uses Jazz
+`2.0.0-beta.9`, native attachment bytes, and revised shared transaction/worker
+contracts. Integration must preserve those upstream changes, regenerate the
+schema and migration against the current chain, and rerun the affected native,
+worker, shared-library, consumer and browser checks before merge. The branch
+remains on its tested baseline for draft review.
+
 ## Behavior
 
 Finance workspace settings now compose Local First's deletion confirmation

@@ -64,9 +64,9 @@ Do not generalize naming into deletion or introduce archive flags without an
 archive requirement. Shared code has no Finance table names, roles or currencies.
 Presentation receives a bounded view and callbacks, with worker-owned decisions.
 
-## Storage design and remaining qualification
+## Storage design at the initial qualification baseline
 
-Pinned Jazz is `2.0.0-alpha.67`. Its installed declarations expose row-ID deletion,
+The initial qualification baseline pins Jazz `2.0.0-alpha.67`; current-main compatibility remains pending as recorded in `implementation.md`. Its installed declarations expose row-ID deletion,
 explicit transactions, remote reads and authority-confirmed serializable receipts;
 the inspected delete options expose no cascade option. Local enumeration alone
 cannot establish a complete graph when the replica is partial. The adapter first loads
