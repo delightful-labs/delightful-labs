@@ -22,8 +22,7 @@
 			workspace: m['nouns.workspace']({ count: 1 }),
 			settings: m['labels.subject_settings']({ subject: m['nouns.account']({ count: 1 }) })
 		}),
-		removeAccess: m['actions.remove_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
-		signIn: m['login.atproto_sign_in']()
+		removeAccess: m['actions.remove_subject']({ subject: m['nouns.permission']({ count: 1 }) })
 	})
 	const feedback = $derived(view?.message && !view.message.action ? view.message : undefined)
 </script>
@@ -70,7 +69,7 @@
 		{/snippet}
 		{#snippet additionalActions()}
 			{#if view.message?.action === 'signIn'}
-				<a href="/login">{labels.signIn}</a>
+				<a href="/login">{view.message.text}</a>
 			{/if}
 		{/snippet}
 	</SharingView>

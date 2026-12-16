@@ -55,7 +55,7 @@ const test = base.extend<{
 	}
 })
 
-test('device accounts require sign-in for sharing and closing returns to ordinary account actions', async ({
+test('local-first accounts can open sharing and closing returns to ordinary account actions', async ({
 	playwright,
 	baseURL,
 	remote,
@@ -71,11 +71,15 @@ test('device accounts require sign-in for sharing and closing returns to ordinar
 		const actions = await openAccountActions(page, 'Silent remote ledger')
 		await actions.getByRole('button', { name: 'Share Silent remote ledger', exact: true }).click()
 		const sharing = page.getByRole('dialog', { name: 'Silent remote ledger', exact: true })
-		await expect(
-			sharing.getByRole('link', { name: 'Sign in with AT Protocol', exact: true })
-		).toBeVisible()
-		await expect(sharing.getByRole('checkbox')).toHaveCount(0)
+		await expect(sharing.getByRole('link', { name: 'Login', exact: true })).toHaveCount(0)
+		await expect(sharing.getByRole('checkbox')).not.toBeChecked()
+		const issue = sharing.getByRole('button', { name: 'Share Silent remote ledger', exact: true })
+		await expect(issue).toBeEnabled()
 		await expect(sharing.getByRole('button', { name: 'Copy Link', exact: true })).toHaveCount(0)
+		await context.setOffline(true)
+		await expect(issue).toHaveCount(0)
+		await expect(sharing.getByRole('checkbox')).toHaveCount(0)
+		await expect(sharing.getByRole('status')).toHaveText('Offline')
 		await page.keyboard.press('Escape')
 		await expect(sharing).not.toBeVisible()
 		const reopened = await openAccountActions(page, 'Silent remote ledger')
