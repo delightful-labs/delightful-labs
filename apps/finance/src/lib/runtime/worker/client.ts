@@ -490,10 +490,16 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		startBackup: (protection: 'none' | 'password', password: string, scope: WorkerCommandScope) =>
+		startBackup: (
+			protection: 'none' | 'password',
+			password: string,
+			scope: WorkerCommandScope,
+			targetWorkspaceId?: string
+		) =>
 			worker.postMessage(
 				financeBackupRequest.parse({
 					type: 'START_BACKUP',
+					targetWorkspaceId,
 					protection,
 					password,
 					sessionRevision: scope.sessionRevision,

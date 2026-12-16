@@ -1380,7 +1380,7 @@ test(
 			else await route.fulfill({ json: { errors: [], accounts } })
 		})
 		await startWorkspace(page)
-		const restore = page.getByRole('region', { name: 'Restore Workspace', exact: true })
+		const restore = await openCreationModal(page, 'Restore Workspace')
 		await restore
 			.getByLabel('Backup', { exact: true })
 			.setInputFiles(

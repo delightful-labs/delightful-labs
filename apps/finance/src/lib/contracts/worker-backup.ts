@@ -5,6 +5,7 @@ const scope = workerCommandScope.shape
 /** Passwords and selected files use the private host boundary, never ordinary actor commands/views. */
 export const financeBackupRequest = z.strictObject({
 	type: z.literal('START_BACKUP'),
+	targetWorkspaceId: z.uuid().optional(),
 	...scope,
 	protection: z.enum(['none', 'password']),
 	password: z.string()
@@ -24,6 +25,7 @@ export const financeDownloadReply = z.strictObject({
 })
 export const workerBackupView = z
 	.strictObject({
+		busy: z.boolean(),
 		editable: z.boolean(),
 		canDownload: z.boolean(),
 		canCancel: z.boolean(),
@@ -44,6 +46,7 @@ export const workerBackupView = z
 	.transform((view) => ({ ...view, message: view.message }))
 export const workerWorkspaceRestoreView = z
 	.strictObject({
+		needsPassword: z.boolean(),
 		alert: z.boolean(),
 		busy: z.boolean(),
 		editable: z.boolean(),
@@ -55,7 +58,7 @@ export const workerWorkspaceRestoreView = z
 		canOpen: z.boolean(),
 		visibleOutsideSettings: z.boolean(),
 		message: z
-			.enum(['preparing', 'restoring', 'done', 'cancelled', 'failed', 'conflict'])
+			.enum(['preparing', 'restoring', 'done', 'cancelled', 'failed', 'conflict', 'password'])
 			.optional(),
 		workspaceName: z.string().optional(),
 		workspaceId: z.uuid().optional(),
