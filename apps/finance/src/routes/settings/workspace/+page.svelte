@@ -8,6 +8,7 @@
 	import WorkspaceNameForm from '#lib/components/workspaces/WorkspaceNameForm.svelte'
 	import WorkspaceCreation from '#lib/components/workspaces/WorkspaceCreation.svelte'
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
+	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import { Heading } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
@@ -52,7 +53,6 @@
 		/>
 		{#if state.current.backup}
 			<WorkspaceBackup
-				kind="download"
 				resume={state.current.backup.busy}
 				workspaces={state.current.workspaces ?? undefined}
 				workspaceId={state.current.selection.workspaceId}
@@ -66,8 +66,7 @@
 		{/if}
 	{/if}
 	{#if state.current.workspaceRestore}
-		<WorkspaceBackup
-			kind="restore"
+		<WorkspaceRestore
 			resume={state.current.workspaceRestore.visibleOutsideSettings}
 			scope={`${state.current.sessionRevision}:${state.current.identityId ?? ''}`}
 			view={state.current.workspaceRestore}
