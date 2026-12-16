@@ -256,7 +256,7 @@ export function createFinanceAccountSharingAuthority(
 	jazz: Jazz,
 	retain: Parameters<typeof createJazzInvitationAuthority>[1]
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain)
+	const native = createJazzInvitationAuthority(jazz, retain, { deviceAccounts: true })
 	const capability: Capability = {
 		...native,
 		read: readFinanceSharingRecords,

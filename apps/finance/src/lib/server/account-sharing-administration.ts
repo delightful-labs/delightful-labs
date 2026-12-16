@@ -47,7 +47,7 @@ export function createFinanceSharingAdministration(
 		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
 	) => void
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain)
+	const native = createJazzInvitationAuthority(jazz, retain, { deviceAccounts: true })
 	const capability: Capability = {
 		...native,
 		preparation: {

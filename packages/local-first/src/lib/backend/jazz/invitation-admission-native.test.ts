@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Transaction } from 'jazz-tools'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
+import { createJazzClient } from 'jazz-tools/backend'
 import {
 	invitationApp as app,
 	invitationPermissions as permissions
@@ -65,6 +66,40 @@ afterAll(async () => {
 })
 
 describe('native authenticated invitation authority', () => {
+	it('admits a proven local-first account only when the host explicitly enables it', async () => {
+		const session = await createJazzClient({
+			appId: server.appId,
+			serverUrl: server.url,
+			app,
+			permissions,
+			initial: 'device',
+			driver: { type: 'memory' }
+		})
+		try {
+			const snapshot = session.getSnapshot()
+			if (snapshot.status !== 'ready' || !snapshot.client || !snapshot.user)
+				throw new Error('Missing local-first identity')
+			const caller = snapshot.client.db
+			await expect.poll(() => Boolean(caller.getDeviceAccountProof())).toBe(true)
+			const incoming = request(caller.getDeviceAccountProof() ?? undefined)
+			incoming.headers.set('x-delightful-account-id', snapshot.user.accountId)
+			expect(await authority().admit(incoming)).toEqual({ outcome: 'unauthenticated' })
+			const enabled = createJazzInvitationAuthority(server.jazz, () => {}, { deviceAccounts: true })
+			const admission = await enabled.admit(incoming)
+			expect(admission).toMatchObject({ outcome: 'admitted', accountId: snapshot.user.accountId })
+			if (admission.outcome !== 'admitted') throw new Error('Missing device admission')
+			const tx = await admission.transactions.open()
+			transactions.add(tx)
+			expect(await tx.one(app.notebookInvitations.where({ id: invitationId }))).not.toBeNull()
+			incoming.headers.set('x-delightful-account-id', otherId)
+			expect(await enabled.admit(incoming)).toEqual({ outcome: 'unauthenticated' })
+			expect(await enabled.admit(request('invalid-device-proof'))).toEqual({
+				outcome: 'unauthenticated'
+			})
+		} finally {
+			await session.close()
+		}
+	})
 	it('reads a private offer in the attributed transaction while the caller cannot read it', async () => {
 		const incoming = request(server.bearer('recipient'))
 		const caller = await server.jazz.forReqUser(incoming)

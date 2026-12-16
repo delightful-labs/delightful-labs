@@ -31,6 +31,36 @@ Local success means local durability; server-policy assertions require authorita
 
 ## Sharing qualification target
 
+### Local-first identity correction: December 16
+
+Sharing accepts native local-first/recovery-phrase accounts as well as optional
+provider identities. The shared HTTP exchange carries a fresh native device proof
+in its Authorization header; Finance explicitly enables Jazz's device-account
+request verification. Existing domain authorization remains in the authority owner.
+Native tests reject invalid proofs and account-ID mismatches, and preserve the
+shared adapter's default refusal when its host has not enabled device accounts.
+
+Local verification passes all 2,002 Finance unit/native cases, 1,508 Local First
+cases, 1,014 Clipper unit/native cases and 40 Clipper component cases. App, Worker,
+service-worker and test types, Local First package/publint/packed consumers,
+format/lint, shared links and six-context guidance checks pass.
+
+The complete `pnpm test:sharing` browser scenario now runs for both identity kinds.
+The local-first run creates two ordinary accounts and logs each back in through
+the recovery-phrase UI, without Better Auth session cookies. Both runs pass
+issuance/copy, explicit acceptance, private unused-category isolation, shared
+definition changes, collaborator transaction edits/deletion, access removal,
+settings opt-in and voluntary departure. The provider precondition still uses the
+existing disposable Better Auth fixture; it does not claim an external OAuth trip.
+
+This caught a cold provider-startup race: a provisional device identity could
+consume the fragment before Jazz selected the existing provider account. Window
+cleanup now waits for the current identity's completed review. Both browser runs
+pass after that correction, as do 133 affected Worker/Window lifecycle cases and
+the final app type check. No provider secret or Vercel authentication setting was
+changed. These are local results; the updated PR head needs its own CI and hosted
+preview results.
+
 ### Shared definitions and availability: December 15 implementation
 
 PR #65 now uses shared definition IDs and native `accountCategories`/`accountTags`.

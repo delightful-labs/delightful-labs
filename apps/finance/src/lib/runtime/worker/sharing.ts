@@ -109,11 +109,12 @@ function projectAdministrationReply(
 	return { kind: 'unavailable', reason: 'denied' }
 }
 /** One shared authenticated HTTP exchange. Normal local reads/writes never call it. */
-export function requestFinanceSharing(request: Request) {
+export function requestFinanceSharing(request: Request, deviceAccountProof: string | null = null) {
 	return requestAuthority(
 		{
 			endpoint: '/api/account-sharing',
 			accountId: request.scope.identityId,
+			deviceAccountProof,
 			body: financeSharingRequest(request)
 		},
 		(body) => parseFinanceSharingReply(request, body)

@@ -6,14 +6,18 @@ import type { InvitationEvent } from '../contracts/workspace-invitation.js'
 
 type Reply = { operationId: string; outcome: 'applied' }
 const reply = { operationId: 'original-operation', outcome: 'applied' } satisfies Reply
-const received: { accountId: string | undefined; body: string }[] = []
+const received: { accountId: string | undefined; authorization?: string; body: string }[] = []
 let origin: string
 let held: ReturnType<typeof Promise.withResolvers<ServerResponse>>
 const server = createServer(async (request, response) => {
 	let body = ''
 	for await (const chunk of request) body += chunk
 	const accountId = request.headers['x-delightful-account-id']
-	received.push({ accountId: typeof accountId === 'string' ? accountId : undefined, body })
+	received.push({
+		accountId: typeof accountId === 'string' ? accountId : undefined,
+		authorization: request.headers.authorization,
+		body
+	})
 	if (request.url === '/hold') {
 		held.resolve(response)
 		return
@@ -71,6 +75,26 @@ function send(path: string, timeoutMs = 30_000) {
 }
 
 describe('shared authority client exchange', () => {
+	it('carries a selected device proof only in the native authorization header', async () => {
+		expect(
+			await requestAuthority(
+				{
+					endpoint: origin + '/success',
+					accountId: 'expected-account',
+					deviceAccountProof: 'synthetic-native-proof',
+					body: { operationId: reply.operationId }
+				},
+				parse
+			)
+		).toEqual(reply)
+		expect(received.at(-1)).toEqual({
+			accountId: 'expected-account',
+			authorization: 'Bearer synthetic-native-proof',
+			body: JSON.stringify({ operationId: reply.operationId })
+		})
+		await send('/success')
+		expect(received.at(-1)?.authorization).toBeUndefined()
+	})
 	it('sends the current account correlation and exact intent using a native HTTP request', async () => {
 		expect(await send('/success')).toEqual(reply)
 		expect(received.at(-1)).toEqual({

@@ -17,6 +17,12 @@ export function publicFinanceHref(value: URL): string {
 	const result = publicFinanceLocation(value)
 	return `${result.pathname}${result.search}${result.hash}`
 }
+/** Keep the fragment while startup may replace a provisional device identity.
+ * Only the current worker's completed review acknowledges its private input. */
+export function clearReviewedInvitationFragment(reviewed: boolean) {
+	if (!reviewed || !location.pathname.startsWith('/invitations/') || !location.hash) return
+	history.replaceState(history.state, '', publicFinanceHref(new URL(location.href)))
+}
 /** Native clipboard handling and optional manual text delivery only; no account/permission policy. */
 export function replyWithSharingClipboard(
 	port: MessagePort,

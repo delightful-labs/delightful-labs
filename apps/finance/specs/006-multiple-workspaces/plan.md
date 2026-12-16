@@ -169,6 +169,12 @@ authority results or move transaction custody into a handler promise. Finance
 binds its schemas/policy; Clipper qualifies the same public owners in its fixture.
 Private invitation codes travel only in a URL fragment and an authenticated POST
 body; transport responses are non-cacheable and exclude raw native resources.
+Ordinary route observations omit the fragment. Keep it at the native Window
+boundary until the current identity completes a valid review, then remove it
+before publishing that review to Svelte. Posting a request alone is insufficient:
+Jazz may replace a provisional local identity with the existing provider session
+during cold startup. Review may be repeated under that settled identity; acceptance
+remains a separate explicit action and is never replayed by this handoff.
 
 The owner approved generic action templates with caller-populated localized
 subjects: Share/Copy/Accept/Check/Leave `{subject}`. Existing app generic removal
@@ -199,9 +205,14 @@ checks the response media type and drains its native body. The current local
 account ID travels as a correlation header: native Jazz request attribution must
 verify the same account, and a mismatch refuses admission before acquisition.
 The header never grants authority or replaces native authentication. Sharing
-continues to require the app's signed-in login identity. The ready local device
-identity is insufficient, and the backend does not opt transient device accounts
-into privileged attribution.
+supports both native local-first/recovery-phrase identities and optional provider
+identities. For local-first accounts, the worker reads `db.getDeviceAccountProof()`
+per exchange and sends it only as an Authorization bearer header. Finance opts
+into Jazz's native `withAttribution(request, { deviceAccounts: true })` verification;
+the shared adapter defaults to refusing device accounts unless its host enables
+them. Verification establishes identity, while the existing coherent domain
+assessment authorizes each requested action. No proof enters ordinary actor state,
+logs, navigation or replicated records.
 
 The app's existing identity owner owns the sharing interaction and this
 finite child; there is no new SDK session or component-owned write root. Review,

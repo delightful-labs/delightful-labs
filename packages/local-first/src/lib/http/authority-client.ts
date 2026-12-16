@@ -12,6 +12,8 @@ export type AuthorityClientRequest = Readonly<{
 	endpoint: string
 	accountId: string
 	body: unknown
+	/** Native short-lived proof, read afresh for this exchange; never retained in workflow state. */
+	deviceAccountProof?: string | null
 	/** A selected native I/O deadline; timeout leaves write settlement unknown. */
 	timeoutMs?: number
 }>
@@ -31,7 +33,13 @@ export async function requestAuthority<Reply>(
 		cache: 'no-store',
 		redirect: 'error',
 		referrerPolicy: 'no-referrer',
-		headers: { 'Content-Type': 'application/json', 'x-delightful-account-id': request.accountId },
+		headers: {
+			'Content-Type': 'application/json',
+			'x-delightful-account-id': request.accountId,
+			...(request.deviceAccountProof
+				? { Authorization: `Bearer ${request.deviceAccountProof}` }
+				: {})
+		},
 		body: JSON.stringify(request.body)
 	})
 	return readAuthorityReply(response, signal, parse).finally(() =>

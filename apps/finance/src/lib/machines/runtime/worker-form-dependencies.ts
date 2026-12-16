@@ -23,7 +23,7 @@ export type FinanceFormsDependencies = Omit<
 	'observe'
 > & {
 	sharing: SharingCapability<AccountSharingBundle>
-	sharingSignedIn: boolean
+	sharingAuthenticated: boolean
 	content: FinanceContentCapabilities
 	contentObserved: (lease: WorkspaceLease, facts: FinanceContentFacts) => void
 	reportDisposalFailure: () => void
@@ -66,7 +66,7 @@ export type FinanceIdentityDependencies = Pick<
 	| 'db'
 	| 'creationKey'
 	| 'sharing'
-	| 'sharingSignedIn'
+	| 'sharingAuthenticated'
 	| 'profile'
 	| 'navigation'
 	| 'initialization'
@@ -78,7 +78,7 @@ export type FinanceFinancialDependencies = Omit<
 	FinanceFormsDependencies,
 	| 'creationKey'
 	| 'sharing'
-	| 'sharingSignedIn'
+	| 'sharingAuthenticated'
 	| 'profile'
 	| 'navigation'
 	| 'initialization'

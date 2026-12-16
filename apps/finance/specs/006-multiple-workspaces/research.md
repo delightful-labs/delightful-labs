@@ -154,8 +154,12 @@ explicit acceptance UI or ownership invariants.
 
 [Device-account documentation](https://jazz.tools/docs/setup/auth/device-accounts)
 distinguishes permission-scoped `forReqUser` from privileged `withAttribution`.
-Sharing should follow the already-approved login-identity requirement; do not
-silently admit transient device identities to privileged sharing operations.
+The December 16 clarification includes native local-first/recovery-phrase accounts
+in the login-identity requirement; AT Protocol sign-in is optional. Beta.10 exposes
+`db.getDeviceAccountProof()` and the explicit `withAttribution` device-account
+option. Finance enables that supported path while retaining native verification,
+exact caller correlation and all domain authorization. An unproved account ID
+or arbitrary bearer remains insufficient for privileged sharing operations.
 [Declarative permissions](https://jazz.tools/docs/schemas/policies) enforce row
 access server-side and require separate tables for different column visibility.
 The exact beta.7 published APIs, existing repository patch and native permission

@@ -48,7 +48,6 @@ export function createFinanceWorkerBinding({
 	db,
 	isCurrent,
 	identityId,
-	identityKind,
 	binding,
 	recovery
 }: {
@@ -553,17 +552,15 @@ export function createFinanceWorkerBinding({
 			reportDisposalFailure
 		) =>
 			createFinanceFormsMachine({
-				sharingSignedIn: identityKind === 'backend',
+				// This binding already belongs to a ready native identity, including recovery-phrase accounts.
+				sharingAuthenticated: true,
 				sharing: {
 					assess: (scope) =>
-						identityKind === 'backend' &&
-						isCurrent() &&
-						scope.binding === binding &&
-						scope.identityId === identityId
+						isCurrent() && scope.binding === binding && scope.identityId === identityId
 							? { kind: 'ready' }
 							: { kind: 'blocked', reason: 'sessionUnavailable' },
 					newOperationId: () => crypto.randomUUID(),
-					execute: requestFinanceSharing,
+					execute: (request) => requestFinanceSharing(request, db.getDeviceAccountProof()),
 					copy: requestSharingClipboard
 				},
 				content: capabilities,

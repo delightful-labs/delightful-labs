@@ -2,6 +2,7 @@ import { m } from '../../paraglide/messages.js'
 import {
 	publicFinanceLocation,
 	publicFinanceHref,
+	clearReviewedInvitationFragment,
 	replyWithSharingClipboard
 } from './sharing-window.js'
 import {
@@ -241,7 +242,10 @@ export function createFinanceWorkerClient(
 					decoded.data.sharing.issued?.invitationId !== manual.invitationId)
 			)
 				manualSharingLink.set(null)
-			if (!transportFailed && decoded.data.selection.revision === revision) state.set(decoded.data)
+			if (!transportFailed && decoded.data.selection.revision === revision) {
+				clearReviewedInvitationFragment(Boolean(decoded.data.sharing?.review))
+				state.set(decoded.data)
+			}
 			return
 		}
 		if (decoded.data.type === 'INSPECTION') {
@@ -473,7 +477,6 @@ export function createFinanceWorkerClient(
 			})
 			if (!request.success) return false
 			worker.postMessage(request.data)
-			history.replaceState(history.state, '', publicFinanceHref(new URL(location.href)))
 			return true
 		},
 		imageEditor: { subscribe: imageEditor.subscribe },

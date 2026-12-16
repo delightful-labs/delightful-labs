@@ -2102,7 +2102,7 @@ function invitationEntryMessage(facts: {
 }): WorkerSharingMessage {
 	if (facts.online === false) return { text: m['database.offline'](), variant: 'info' }
 	if (facts.canBegin && !facts.canSignOut && !facts.canReview)
-		return { text: m['login.atproto_sign_in'](), variant: 'info', action: 'signIn' }
+		return { text: m['navigation.login'](), variant: 'info', action: 'signIn' }
 	return { text: m['status.loading'](), variant: 'loading' }
 }
 
@@ -2198,7 +2198,7 @@ export function selectFinanceWorkerView(
 	}
 	const canReviewInvitation =
 		snapshot.matches('running') &&
-		context.ready?.identityKind === 'backend' &&
+		context.ready !== undefined &&
 		Boolean(group?.sharing?.canReview) &&
 		!context.restoration &&
 		!authView.busy &&
@@ -2703,7 +2703,7 @@ export function selectFinanceSharingAdmission(
 ) {
 	if (
 		!snapshot?.matches('running') ||
-		snapshot.context.ready?.identityKind !== 'backend' ||
+		!snapshot.context.ready ||
 		!sameWorkerCommandScope(snapshot.context, scope) ||
 		!snapshot.context.forms ||
 		snapshot.context.forms.binding !== snapshot.context.ready.binding

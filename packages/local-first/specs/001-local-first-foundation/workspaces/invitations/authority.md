@@ -5,9 +5,14 @@
 Use the public `Jazz.withAttribution(request)` entry for the existing shared
 server adapter. `forReqUser` enforces the recipient's client policies and cannot
 read private offers. `withAttribution` verifies the request, retains backend
-authority and exposes the verified account through its scoped auth state. Do not
-opt device accounts into this boundary by default: Finance acceptance requires a
-login identity. The application owns authentication and the backend's lifetime;
+authority and exposes the verified account through its scoped auth state. Device
+accounts remain an explicit host opt-in via `{ deviceAccounts: true }`. Finance
+enables that option for its supported local-first/recovery-phrase identities; an
+external provider is optional. The worker reads `db.getDeviceAccountProof()` for
+each request and sends it only as an Authorization bearer header. Native proof
+verification establishes the caller; existing workspace/account policy still
+authorizes each action. Missing/invalid proofs and identity mismatches fail closed.
+The application owns authentication and the backend's lifetime;
 the adapter creates no session and closes no host-owned database.
 
 The existing resource owner retains the sequence: validate request → admit →

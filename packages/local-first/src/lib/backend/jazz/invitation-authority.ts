@@ -99,7 +99,8 @@ type Admission = InvitationAuthorityAdmission<Transaction<'serializable'>, Seria
 /** Server-only request attribution. The host retains its backend session.
  * Backend permissions bypass client policies: the authority owner must explicitly
  * authorize the offer and selected grant in its transaction before staging writes.
- * Device accounts are not opted in; admission requires the app's signed-in user.
+ * Hosts may explicitly admit native device-account proofs as well as signed-in
+ * users. Both still require the authority owner's domain authorization.
  */
 export function createJazzInvitationAuthority(
 	client: Client,
@@ -109,8 +110,10 @@ export function createJazzInvitationAuthority(
 			Transaction<'serializable'>,
 			Readonly<{ write: SerializableWriteHandle }>
 		>
-	) => void
+	) => void,
+	options?: Parameters<Jazz['withAttribution']>[1]
 ) {
+	const admissionOptions = { deviceAccounts: options?.deviceAccounts === true }
 	const transactions = {
 		commit: (transaction) => ({ write: transaction.commit() }),
 		confirm: (write) => write.wait(),
@@ -129,7 +132,7 @@ export function createJazzInvitationAuthority(
 					method: request.method,
 					headers: new Headers(request.headers)
 				})
-				const db = await client.withAttribution(captured)
+				const db = await client.withAttribution(captured, admissionOptions)
 				const accountId = db.getAuthState().session?.user
 				if (!accountId) return { outcome: 'unauthenticated' }
 				// A client scope claim can refuse a stale cookie binding; it never supplies authority.

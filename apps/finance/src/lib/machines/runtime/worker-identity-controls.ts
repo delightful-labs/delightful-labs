@@ -82,7 +82,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 		messages: {
 			loading: { text: m['status.loading'](), variant: 'loading' },
 			offline: { text: m['database.offline'](), variant: 'info' },
-			sessionUnavailable: { text: m['login.atproto_sign_in'](), variant: 'info', action: 'signIn' },
+			sessionUnavailable: { text: m['navigation.login'](), variant: 'info', action: 'signIn' },
 			unavailable: {
 				text: m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) }),
 				variant: 'error'
@@ -100,7 +100,7 @@ export function createFinanceIdentityControlsMachine(dependencies: FinanceIdenti
 					binding: dependencies.binding,
 					identityId: p.identityId,
 					generation,
-					authenticated: dependencies.sharingSignedIn
+					authenticated: dependencies.sharingAuthenticated
 				}
 			: null
 	}

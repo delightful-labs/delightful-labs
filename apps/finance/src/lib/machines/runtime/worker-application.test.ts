@@ -102,7 +102,8 @@ function fixture(
 	initialization?: InputFrom<typeof workspaceInitialization>['db'],
 	navigateProvider?: (url: string) => Promise<void>,
 	clearAppSession?: () => Promise<void>,
-	sharing?: SharingCapability<AccountSharingBundle>
+	sharing?: SharingCapability<AccountSharingBundle>,
+	identityKind: 'device' | 'backend' = sharing ? 'backend' : 'device'
 ) {
 	const order: string[] = []
 	let observed = (_: SessionRuntimeObservation<FinanceWorkerCapabilities>) => {}
@@ -357,7 +358,7 @@ function fixture(
 		status: 'ready',
 		binding,
 		identityId: userId,
-		identityKind: sharing ? 'backend' : 'device',
+		identityKind,
 		localFirst: true,
 		capabilities: {
 			...capabilities,
@@ -381,7 +382,7 @@ function fixture(
 					reportDisposalFailure,
 					transferDispatch,
 					creationKey: JSON.stringify(['unit', userId]),
-					sharingSignedIn: Boolean(sharing),
+					sharingAuthenticated: Boolean(sharing),
 					sharing: sharing ?? {
 						assess: () => ({ kind: 'blocked', reason: 'sessionUnavailable' }),
 						newOperationId: () => crypto.randomUUID(),
@@ -4153,7 +4154,7 @@ describe('Finance identity ownership of sharing', () => {
 			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
 			await vi.waitFor(() =>
 				expect(f.view().invitationEntryMessage).toEqual({
-					text: 'Sign in with AT Protocol',
+					text: 'Login',
 					variant: 'info',
 					action: 'signIn'
 				})
@@ -4182,53 +4183,67 @@ describe('Finance identity ownership of sharing', () => {
 			f.stop()
 		}
 	})
-	it('drains an issued invitation review before native session and store shutdown', async () => {
-		const pending = Promise.withResolvers<SharingReply<AccountSharingBundle>>()
-		const execute = vi.fn<SharingCapability<AccountSharingBundle>['execute']>(() => pending.promise)
-		const f = fixture(undefined, undefined, undefined, {
-			assess: () => ({ kind: 'ready' }),
-			newOperationId: () => crypto.randomUUID(),
-			execute,
-			copy: async () => {}
-		})
-		const secret = captureInvitationSecret('s'.repeat(43))
-		try {
-			await f.start()
-			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
-			await vi.waitFor(() => expect(f.view().canReviewInvitation).toBe(true))
-			expect(f.view().invitationEntryMessage).toEqual({ text: 'Loading…', variant: 'loading' })
-			const scope = f.view()
-			expect(
-				selectFinanceSharingAdmission(f.actor.getSnapshot(), {
-					...scope,
-					sessionRevision: scope.sessionRevision + 1
+	it.each(['device', 'backend'] satisfies ('device' | 'backend')[])(
+		'drains a %s account invitation review before native session and store shutdown',
+		async (identityKind) => {
+			const pending = Promise.withResolvers<SharingReply<AccountSharingBundle>>()
+			const execute = vi.fn<SharingCapability<AccountSharingBundle>['execute']>(
+				() => pending.promise
+			)
+			const f = fixture(
+				undefined,
+				undefined,
+				undefined,
+				{
+					assess: () => ({ kind: 'ready' }),
+					newOperationId: () => crypto.randomUUID(),
+					execute,
+					copy: async () => {}
+				},
+				identityKind
+			)
+			const secret = captureInvitationSecret('s'.repeat(43))
+			try {
+				await f.start()
+				f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+				await vi.waitFor(() => expect(f.view().canReviewInvitation).toBe(true))
+				expect(f.view().invitationEntryMessage).toEqual({ text: 'Loading…', variant: 'loading' })
+				const scope = f.view()
+				expect(
+					selectFinanceSharingAdmission(f.actor.getSnapshot(), {
+						...scope,
+						sessionRevision: scope.sessionRevision + 1
+					})
+				).toBeUndefined()
+				const owner = selectFinanceSharingAdmission(f.actor.getSnapshot(), scope)
+				if (!owner) throw new Error('Missing sharing admission')
+				owner.send({
+					type: 'REVIEW_INVITATION',
+					link: { invitationId: crypto.randomUUID(), secret }
 				})
-			).toBeUndefined()
-			const owner = selectFinanceSharingAdmission(f.actor.getSnapshot(), scope)
-			if (!owner) throw new Error('Missing sharing admission')
-			owner.send({ type: 'REVIEW_INVITATION', link: { invitationId: crypto.randomUUID(), secret } })
-			await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce())
-			f.actor.send({ type: 'CLOSE' })
-			expect(f.nativeClose).not.toHaveBeenCalled()
-			expect(f.closeAccountStore).not.toHaveBeenCalled()
-			expect(readInvitationSecret(secret)).toBe('s'.repeat(43))
-			pending.resolve({
-				kind: 'reviewed',
-				review: {
-					target: { workspaceId: a, scopeId: row('A').id, name: 'A' },
-					role: 'collaborator',
-					expiresAt: 100
-				}
-			})
-			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
-			expect(f.nativeClose).toHaveBeenCalledOnce()
-			expect(f.closeAccountStore).toHaveBeenCalledOnce()
-			expect(() => readInvitationSecret(secret)).toThrow()
-		} finally {
-			f.stop()
-			secret.release()
+				await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce())
+				f.actor.send({ type: 'CLOSE' })
+				expect(f.nativeClose).not.toHaveBeenCalled()
+				expect(f.closeAccountStore).not.toHaveBeenCalled()
+				expect(readInvitationSecret(secret)).toBe('s'.repeat(43))
+				pending.resolve({
+					kind: 'reviewed',
+					review: {
+						target: { workspaceId: a, scopeId: row('A').id, name: 'A' },
+						role: 'collaborator',
+						expiresAt: 100
+					}
+				})
+				await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+				expect(f.nativeClose).toHaveBeenCalledOnce()
+				expect(f.closeAccountStore).toHaveBeenCalledOnce()
+				expect(() => readInvitationSecret(secret)).toThrow()
+			} finally {
+				f.stop()
+				secret.release()
+			}
 		}
-	})
+	)
 	it('keeps sharing open during an unrelated data refresh and withdraws it on owner-authority loss', async () => {
 		const pending = Promise.withResolvers<SharingReply<AccountSharingBundle>>()
 		const execute = vi.fn<SharingCapability<AccountSharingBundle>['execute']>(() => pending.promise)
