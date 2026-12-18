@@ -50,8 +50,10 @@ does not authorize publication or changes to production data.
 
 Finance and Clipper must consume the same underlying foundation implementation.
 App differences must correspond to actual domain features or host capabilities.
+The [completed alignment and qualification](implementation-inventory.md#foundation-alignment-implementation-2026-12-18)
+records production adoption, removed duplication and native/browser evidence.
 The [foundation parity review](implementation-inventory.md#foundation-parity-review-2026-12-13)
-records the source baseline, remaining differences and convergence sequence.
+records the historical source baseline, findings and convergence sequence.
 Its findings include the in-flight sharing branch; they do not claim that branch
 has already merged into main or that the proposed convergence is implemented.
 

@@ -38,13 +38,66 @@ bundle. This is an integration setting, not a catalog or wording migration.
 
 The common production-composition suite covers invalid recovery without drain,
 held writes before recovery/close, A → B → A, duplicate close, retained native
-custody and failed store release. Colocated shared suites cover unknown/rejected
+custody, overdue closure retaining the original native owner through its late
+receipt, and failed store release. Colocated shared suites cover unknown/rejected
 settlement, late native acquisition, exact broker receipts, detach, failure and
 overdue owners. The common browser sequence closes the entire browser twice,
 writes/reads offline and then requires authoritative acceptance after the
 fixture's supported five-second Jazz session lifetime has expired. Native broker
 proof expiry/signature/audience/identity cases remain separate qualification.
 Independent-replica tests supplement the production Worker cases.
+
+### Alignment qualification (2026-12-18)
+
+Commits `fcc3b782` and `d20db67d` implement FP-01 through FP-10 from main
+`0603b350`. A final CI correction aligns Local First's pinned browser container
+with the same Playwright 1.64.0 image/digest already used by the other jobs.
+The common production-adapter suite is a selected, fail-closed CI job for either
+app or Local First; its 14 cases typecheck and pass against both actual host
+compositions. It controls native effects through existing colocated fixtures,
+and does not replace the separate real-browser/native evidence below.
+
+| Qualification | Result |
+| --- | --- |
+| Local First unit/model suites | 1,576 tests, 85 files pass; library types and lint pass. |
+| Local First native fixtures | 20 capture/export, 60 IndexedDB account-store, 10 private-creation and 72 browser restore cases pass; 7 existing optional restore measurements remain skipped. |
+| Local First presentation/browser bindings | Storybook builds and all 63 browser scenarios pass. |
+| Finance unit/native-backup suites | 1,998 unit tests and 34 native backup tests pass; application/test types pass. |
+| Clipper unit/component suites | 1,002 unit tests and 40 component tests pass; web/extension types and lint pass. |
+| Common production adapters | 14 tests pass, including held writes, invalid recovery, stale A → B → A commands, retained custody, overdue native close and failed store release. |
+| Finance native browser bindings | 69 cases pass. |
+| Finance startup and attachments | 7 startup and 10 attachment scenarios pass, including complete offline browser restarts, expired native sessions, unanswered connections, later authority rejection and authoritative attachment bytes. |
+| Clipper production Worker and handover | 31 Worker scenarios and 6 handover cases pass, including native proof expiry, signature/audience/identity refusal and retained resource cleanup. |
+| Clipper workspace startup | 5 scenarios pass, including actual production-Worker demand through an opened connection with sent work and withheld replies, plus independent partial replicas and later permission rejection. |
+| Clipper extension and offline shell | 12 extension and 13 production offline scenarios pass; retained annotations and EPUB edits survive two complete offline browser restarts and authoritative reconciliation. |
+| EPUB integration | 4 convergence and 42 native storage tests pass; 15 package scenarios pass in each of Chromium, Firefox and WebKit. |
+| Other catalog consumers | UI 134, website 152 and Tags 6 tests pass; types pass. UI build and both Storybook builds pass, with 34 UI browser and 213 Storybook browser cases passing; 13 existing device-inapplicable cases skip. EPUB package verification passes. |
+| Public package/build boundaries | Frozen installation, library packaging/publint, packed consumer execution/types, native Worker packed-close fixture and physical injected peer links pass. |
+| Production app builds | Finance and Clipper Vercel-adapter builds complete locally with build-only preview configuration. No hosted build/deployment or production cutover is claimed. |
+| Monorepo integration | 26 tooling tests, physical dependency links and guidance/link/discovery checks in all six contexts pass. |
+
+The cold browser contract uses supported five-second native sessions on disposable
+authorities, waits past expiry and requires a fresh authoritative read after
+reconnect. It does not move the real authority's clock or substitute a transport
+double for native identity/credential behavior. The unanswered fixtures separately
+assert both connection establishment and sent application work. Extension
+confirmation is followed by an actual authority row check before web assertions.
+
+Code economy is measured against `0603b350`: across the two implementation commits,
+the tracked diff removes 421 net lines. Production `src` changes add 256 net lines
+(excluding tests, colocated test-support and the native test-server helper).
+This is consolidation plus newly shared lifecycle/correlation behavior, not a
+claim that runtime source shrank. Shared tests replace redundant app custody,
+configuration and close suites; app fixtures are extracted rather than copied.
+No third-party dependency, product copy, stored namespace or data migration is
+introduced.
+
+Local First and Clipper full formatting checks pass. Finance's touched files
+pass; its full formatter also reports four tracked files byte-identical to main
+(`README.md`, the pre-auth generated schema/permissions and Toshl backup helper)
+and three ignored Inlang metadata/readme files generated by the compiler. The
+four tracked failures reproduce when formatting main's bytes. They are outside
+the alignment diff and are not rewritten as part of qualification.
 
 ## Foundation parity review (2026-12-13)
 
