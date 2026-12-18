@@ -447,6 +447,10 @@
 			"types": "./dist/contracts/domain-transaction.d.ts",
 			"default": "./dist/contracts/domain-transaction.js"
 		},
+		"./transactions/detached": {
+			"types": "./dist/transactions/detached.d.ts",
+			"default": "./dist/transactions/detached.js"
+		},
 		"./transactions/workflow": {
 			"types": "./dist/machines/workspaces/domain-transaction.d.ts",
 			"default": "./dist/machines/workspaces/domain-transaction.js"

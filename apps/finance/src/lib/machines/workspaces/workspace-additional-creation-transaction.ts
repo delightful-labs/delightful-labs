@@ -1,11 +1,11 @@
+import { retainFinanceTransaction } from '../persistence/domain-transaction.js'
 import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import type {
 	WorkspaceCreationAttempt as SharedAttempt,
-	WorkspaceCreationResult,
-	DetachedTransaction
+	WorkspaceCreationResult
 } from 'delightful-local-first/workspace/creation/contracts'
 import { ACCOUNT_ACCESS } from '../../domain/account-access.js'
 import { ORGANIZATION_ROLE } from '../../domain/organization-role.js'
@@ -22,13 +22,6 @@ import type { EventPayload } from '../../contracts/event-payload.js'
 type Db = Pick<JazzDb, 'beginTransaction'>
 type Transaction = ReturnType<Db['beginTransaction']>
 type Attempt = SharedAttempt<WorkspaceCreationAttempt>
-// Keep uncertain native receipts with their database lifetime; never roll back an issued commit
-// or replay a detached write. The existing creation journal remains the recovery evidence.
-const detached = new WeakMap<
-	object,
-	Set<DetachedTransaction<Transaction, ReturnType<Transaction['commit']>>>
->()
-
 /** One related snapshot from the same mergeable transaction, with no remote preflight. */
 async function readLocal(transaction: Transaction, { draft: attempt }: Attempt) {
 	const options = { tier: ReadTier.LocalFirst }
@@ -118,11 +111,7 @@ export function createAdditionalWorkspaceTransaction(db: Db) {
 		Awaited<ReturnType<Transaction['commit']>>
 	>({
 		open: () => db.beginTransaction(),
-		retainDetached: (receipt) => {
-			const retained = detached.get(db) ?? new Set()
-			retained.add(receipt)
-			detached.set(db, retained)
-		},
+		retainDetached: (receipt) => retainFinanceTransaction(db, receipt),
 		readLocal,
 		assess: (records) => {
 			if (!records.profile) return { outcome: 'blocked', reason: 'profileUnavailable' }

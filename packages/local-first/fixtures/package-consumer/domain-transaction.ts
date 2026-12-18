@@ -1,3 +1,4 @@
+import { retainDetachedTransaction } from 'delightful-local-first/transactions/detached'
 import { createActor, setup, toPromise, types, type ActorRefFrom } from 'xstate'
 import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
 import type { TransactionDomainInput } from 'delightful-local-first/transactions/contracts'
@@ -46,9 +47,7 @@ const actor = createActor(
 			commit: () => ({}),
 			persistLocal: () => {},
 			rollback: () => true,
-			retainDetached: () => {
-				throw new Error('Unexpected custody')
-			}
+			retainDetached: retainDetachedTransaction
 		}
 	),
 	{

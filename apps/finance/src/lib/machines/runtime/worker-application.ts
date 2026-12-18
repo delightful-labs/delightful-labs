@@ -1,3 +1,4 @@
+import { detachedTransactionCloseAdmission } from 'delightful-local-first/transactions/detached'
 import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
 import { m } from '../../paraglide/messages.js'
 import {
@@ -658,6 +659,7 @@ export function createFinanceWorkerMachine({
 			observeSession,
 			workspaceAccess: financeWorkspaceAccessMachine,
 			closeSession: sessionCloseMachine,
+			custody: detachedTransactionCloseAdmission,
 			retrySession: createSessionChangeMachine<SessionRuntimeChangeInput>((input) => input),
 			closeStore,
 			closeBroker,
@@ -2306,6 +2308,17 @@ export function createFinanceWorkerMachine({
 				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
+					src: 'custody',
+					onDone: ({ event }) => ({
+						target: event.output ? 'releasingSession' : 'closeFailed'
+					}),
+					onError: { target: 'closeFailed' }
+				}
+			},
+			releasingSession: {
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
+				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
+				invoke: {
 					src: 'closeSession',
 					input: ({ context }) => context.session,
 					onDone: ({ event }) => ({
@@ -2435,6 +2448,7 @@ export function selectFinanceWorkerView(
 			? 'failed'
 			: snapshot.matches('draining') ||
 				  snapshot.matches('closingSession') ||
+				  snapshot.matches('releasingSession') ||
 				  snapshot.matches('signingOut') ||
 				  snapshot.matches('closingAccountStore') ||
 				  snapshot.matches('closingBroker') ||

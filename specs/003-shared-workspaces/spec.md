@@ -107,6 +107,12 @@ Copying one app's orchestration into the other does not meet this requirement.
   the [integration follow-up](implementation-inventory.md#beta11-integration-follow-up-2026-12-18);
   this requirement does not authorize an immediate runtime refactor or data reset.
 
+- **FP-10 — Code and test economy.** Prefer extractions that remove duplicate
+  orchestration and minimize net added code. Eliminate structural drift without a
+  domain feature or native host constraint. Keep common behavior tests beside the
+  shared implementation; app tests qualify actual bindings and domain differences
+  rather than repeat the shared owner's full lifecycle suite.
+
 Acceptance requires one common behavioral qualification suite against both real
 app adapters, alongside existing affected native/browser suites. It must cover
 local first use and cold restart; invalid recovery without domain drain; valid

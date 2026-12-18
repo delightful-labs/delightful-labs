@@ -16,6 +16,30 @@ an SDK or a transaction factory does not establish identical lifecycle behavior.
 Neither app should become the copied template for the other: consolidate the
 best-qualified behavior into Local First and adopt it in both consumers together.
 
+### Detached-custody convergence (2026-12-18)
+
+Local First's `transactions/detached` now owns realm-lifetime retention and the
+close-admission actor. Finance domain writes, bootstrap and additional creation
+use that same retention; Clipper replaces its local Set and close check with the
+shared exports. Finance checks admission after domain drain and before session
+release, refusing session/store/broker closure when native custody remains.
+Settled promises alone do not clear custody or prove cleanup; no replay, rollback
+or automatic release is added. The Finance adapter keeps its existing database
+argument for callers, but retention no longer depends on database reachability.
+
+Tests live beside the shared owner. Clipper's existing host test and a Finance
+host regression qualify app wiring without duplicating the transaction lifecycle
+suite. Finance fixtures use fresh shared retention instances to model separate
+Worker realms; production exposes no reset API. This is a bounded F1 increment,
+not completion of host/client, recovery or common production-adapter qualification.
+
+Qualification: 289 affected shared, Finance and Clipper tests pass, including
+native persistence and both host close bindings. Library builds, packed consumer
+checks, Local First/Finance/Clipper web and extension types, workspace links,
+guidance and whitespace checks pass. The final runtime source delta is +2 lines
+(excluding manifests, tests, fixtures and records). No browser restart, deployment
+or complete cross-app parity qualification is claimed by this increment.
+
 ### Already aligned
 
 | Responsibility | Common implementation used by both apps |

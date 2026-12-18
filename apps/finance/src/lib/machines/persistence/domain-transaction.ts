@@ -1,3 +1,4 @@
+import { retainDetachedTransaction } from 'delightful-local-first/transactions/detached'
 import type { WorkspaceCreationTransactionCapability } from 'delightful-local-first/workspace/creation/contracts'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import { PersistedWriteRejectedError } from 'jazz-tools'
@@ -28,16 +29,14 @@ export type FinancePersistenceCompletion = {
 	reason?: string
 }
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
-const detached = new WeakMap<object, Set<DetachedTransaction<unknown, unknown>>>()
+/** The database argument preserves existing adapter callers; custody belongs to the realm. */
 export function retainFinanceTransaction(
-	db: object,
+	_db: object,
 	receipt: DetachedTransaction<unknown, unknown>
 ) {
-	const retained = detached.get(db) ?? new Set()
-	retained.add(receipt)
-	detached.set(db, retained)
+	retainDetachedTransaction(receipt)
 }
-/** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
+/** Retained native receipts share the worker/backend realm lifetime; never replay or infer rollback safety. */
 export function createFinanceTransactionLifecycle<
 	Resource extends { commit(): Receipt; rollback(): Promise<boolean> },
 	Receipt

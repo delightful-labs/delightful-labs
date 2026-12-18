@@ -1,3 +1,4 @@
+import { retainFinanceTransaction } from '../persistence/domain-transaction.js'
 import type {
 	SharingCapability,
 	SharingReply
@@ -84,6 +85,25 @@ import {
 	financeWorkspaceAccessMachine,
 	selectFinanceWorkspaceAccessFacts
 } from './worker-workspace-access.js'
+
+// Each fixture represents a new Worker realm; retain the real shared behavior
+// without carrying permanently detached custody into the next simulated realm.
+vi.mock('delightful-local-first/transactions/detached', async (importOriginal) => {
+	const original =
+		await importOriginal<typeof import('delightful-local-first/transactions/detached')>()
+	let realm = original.createDetachedTransactionRetention()
+	beforeEach(() => {
+		realm = original.createDetachedTransactionRetention()
+	})
+	return {
+		get retainDetachedTransaction() {
+			return realm.retainDetachedTransaction
+		},
+		get detachedTransactionCloseAdmission() {
+			return realm.detachedTransactionCloseAdmission
+		}
+	}
+})
 
 beforeEach(() => {
 	const events = new EventTarget()
@@ -4446,4 +4466,30 @@ describe('workspace deletion host ownership', () => {
 			f.stop()
 		}
 	})
+})
+
+// Detached custody deliberately survives every owner in this test realm.
+it('refuses session/store/broker close while Finance retains detached native work', async () => {
+	const f = fixture()
+	const pending = Promise.withResolvers<void>()
+	try {
+		await f.start()
+		retainFinanceTransaction(f.resource, {
+			acquisition: Promise.resolve({}),
+			pending: pending.promise,
+			commit: undefined
+		})
+		f.actor.send({ type: 'CLOSE' })
+		await waitFor(f.actor, (s) => s.matches('closeFailed'))
+		pending.resolve()
+		f.actor.send({ type: 'CLOSE' })
+		await waitFor(f.actor, (s) => s.matches('closeFailed'))
+		expect(f.nativeClose).not.toHaveBeenCalled()
+		expect(f.closeAccountStore).not.toHaveBeenCalled()
+		expect(f.closeBroker).not.toHaveBeenCalled()
+		expect(f.actor.getSnapshot().output).toBeUndefined()
+	} finally {
+		pending.resolve()
+		f.stop()
+	}
 })

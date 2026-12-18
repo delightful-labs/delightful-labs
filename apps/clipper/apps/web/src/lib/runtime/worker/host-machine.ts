@@ -12,7 +12,7 @@ import {
 	type ActorRefFrom,
 	matchesState
 } from 'xstate'
-import { hasDetachedTransactions } from '../../backend/jazz/transaction.js'
+import { detachedTransactionCloseAdmission } from 'delightful-local-first/transactions/detached'
 
 import type { WorkerHostClosed } from 'delightful-local-first/worker/channel/contracts'
 import {
@@ -138,7 +138,7 @@ const actors = {
 	application,
 	tagForm: tagFormMachine,
 	close: sessionCloseMachine,
-	custody: createAsyncLogic({ run: async () => !hasDetachedTransactions() }),
+	custody: detachedTransactionCloseAdmission,
 	closeAccountStore: createAsyncLogic<void, () => Promise<void>>({ run: ({ input }) => input() }),
 	closeTransport: createAsyncLogic<WorkerHostClosed, () => Promise<WorkerHostClosed>>({
 		run: ({ input }) => input()
