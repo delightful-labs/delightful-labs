@@ -62,8 +62,6 @@ for (const connection of ['offline', 'unanswered']) {
 				silent = createSilentJazzProxy('http://127.0.0.1:5181')
 				silent.silence()
 				await silent.listen(5181)
-				await expect.poll(() => silent?.observed.opened ?? 0).toBeGreaterThan(0)
-				await expect.poll(() => silent?.observed.clientBytes ?? 0).toBeGreaterThan(0)
 			}
 			expect(
 				await page.evaluate(async () => {
@@ -88,6 +86,12 @@ for (const connection of ['offline', 'unanswered']) {
 				},
 				save: 'saved'
 			})
+			// An idle native client need not send application traffic. Qualify
+			// the unanswered connection after startup and the local write ask for it.
+			if (silent) {
+				await expect.poll(() => silent?.observed.opened ?? 0).toBeGreaterThan(0)
+				await expect.poll(() => silent?.observed.clientBytes ?? 0).toBeGreaterThan(0)
+			}
 			await silent?.close()
 			silent = undefined
 			await startAuthority()
