@@ -4,18 +4,15 @@ export type LegacyAvailabilitySource = {
 	accounts: readonly {
 		id: string
 		organizationId: string
-		catalogScope?: 'account' | null | undefined
 	}[]
 	categories: readonly {
 		id: string
 		organizationId: string
-		catalogAccountId?: string | null | undefined
 		isSystem: boolean
 	}[]
 	tags: readonly {
 		id: string
 		organizationId: string
-		catalogAccountId?: string | null | undefined
 		categoryId: string | null
 	}[]
 	transactions: readonly { id: string; accountId: string; categoryId: string }[]
@@ -40,12 +37,8 @@ export function legacyAccountAvailability(source: LegacyAvailabilitySource) {
 				)
 				.map((assignment) => assignment.tagId)
 		)
-		const scopeId = account.catalogScope === 'account' ? account.id : null
 		const tags = source.tags.filter(
-			(tag) =>
-				tag.organizationId === account.organizationId &&
-				(tag.catalogAccountId ?? null) === scopeId &&
-				(scopeId !== null || tagIds.has(tag.id))
+			(tag) => tag.organizationId === account.organizationId && tagIds.has(tag.id)
 		)
 		const categoryIds = new Set([
 			...transactions.map((transaction) => transaction.categoryId),
@@ -58,8 +51,7 @@ export function legacyAccountAvailability(source: LegacyAvailabilitySource) {
 				.filter(
 					(category) =>
 						category.organizationId === account.organizationId &&
-						(category.catalogAccountId ?? null) === scopeId &&
-						(scopeId !== null || category.isSystem || categoryIds.has(category.id))
+						(category.isSystem || categoryIds.has(category.id))
 				)
 				.map((category) => category.id),
 			tagIds: tags.map((tag) => tag.id)
@@ -97,21 +89,18 @@ export function copyLegacyAvailabilitySource(
 	source: LegacyAvailabilitySource
 ): LegacyAvailabilitySource {
 	return {
-		accounts: source.accounts.map(({ id, organizationId, catalogScope }) => ({
+		accounts: source.accounts.map(({ id, organizationId }) => ({
 			id,
-			organizationId,
-			catalogScope: catalogScope ?? null
+			organizationId
 		})),
-		categories: source.categories.map(({ id, organizationId, catalogAccountId, isSystem }) => ({
+		categories: source.categories.map(({ id, organizationId, isSystem }) => ({
 			id,
 			organizationId,
-			catalogAccountId: catalogAccountId ?? null,
 			isSystem
 		})),
-		tags: source.tags.map(({ id, organizationId, catalogAccountId, categoryId }) => ({
+		tags: source.tags.map(({ id, organizationId, categoryId }) => ({
 			id,
 			organizationId,
-			catalogAccountId: catalogAccountId ?? null,
 			categoryId
 		})),
 		transactions: source.transactions.map(({ id, accountId, categoryId }) => ({

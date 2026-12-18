@@ -84,7 +84,6 @@ const rows = {
 	profiles: row({ userId: id, displayName: text.nullable() }),
 	accounts: row({
 		organizationId: id,
-		catalogScope: z.literal('account').nullable().optional(),
 		name: text.min(1),
 		kind: appAccountSchema.shape.kind,
 		currency: currencyText,
@@ -103,7 +102,6 @@ const rows = {
 	}),
 	categories: row({
 		organizationId: id,
-		catalogAccountId: id.nullable().optional(),
 		name: text.min(1),
 		kind,
 		isSystem: z.boolean(),
@@ -112,7 +110,6 @@ const rows = {
 	}),
 	tags: row({
 		organizationId: id,
-		catalogAccountId: id.nullable().optional(),
 		name: text.min(1),
 		kind,
 		categoryId: id.nullable(),
@@ -222,7 +219,6 @@ const inert = new Set<string>([
 const targets: Record<string, string> = {
 	organizationId: 'organizations',
 	accountId: 'accounts',
-	catalogAccountId: 'accounts',
 	categoryId: 'categories',
 	profileId: 'profiles',
 	membershipId: 'organizationMembers',
@@ -383,8 +379,6 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 					if (
 						account?.currency !== value.currency ||
 						category?.kind !== value.kind ||
-						(category?.catalogAccountId ?? null) !==
-							(account?.catalogScope === 'account' ? account.id : null) ||
 						(value.source === 'simplefin' && !value.externalId)
 					)
 						return false
@@ -410,31 +404,19 @@ function validateFinanceGraph(payload: ArchivePayload): boolean {
 				)
 					return false
 				if (
-					(type === 'categories' || type === 'tags') &&
-					value.catalogAccountId != null &&
-					get('accounts', value.catalogAccountId)?.catalogScope !== 'account'
-				)
-					return false
-				if (
 					type === 'tags' &&
 					value.categoryId &&
-					(get('categories', value.categoryId)?.kind !== value.kind ||
-						(get('categories', value.categoryId)?.catalogAccountId ?? null) !==
-							(value.catalogAccountId ?? null))
+					get('categories', value.categoryId)?.kind !== value.kind
 				)
 					return false
 				if (type === 'transactionTags') {
 					const tx = get('transactions', value.transactionId),
 						tag = get('tags', value.tagId)
-					const account = get('accounts', tx?.accountId)
 					if (
 						tx?.kind !== tag?.kind ||
 						(value.assigned !== false &&
 							((tag?.categoryId && tag.categoryId !== tx?.categoryId) ||
-								(value.accountId != null && value.accountId !== tx?.accountId) ||
-								(account?.catalogScope === 'account' && value.accountId !== account.id) ||
-								(tag?.catalogAccountId ?? null) !==
-									(account?.catalogScope === 'account' ? account.id : null)))
+								(value.accountId != null && value.accountId !== tx?.accountId)))
 					)
 						return false
 				}
@@ -633,13 +615,8 @@ function retain<Row extends { id: string }>(
 			values.map((value) => {
 				const created = author.parse('$createdBy' in value ? value.$createdBy : undefined),
 					updated = author.parse('$updatedBy' in value ? value.$updatedBy : undefined)
-				const projected = Object.fromEntries(
-					Object.entries(value).filter(
-						([key]) => key !== 'catalogScope' && key !== 'catalogAccountId'
-					)
-				)
 				return rows[type].parse({
-					...projected,
+					...value,
 					sourceCreatedAt: '$createdAt' in value ? value.$createdAt : null,
 					sourceUpdatedAt: '$updatedAt' in value ? value.$updatedAt : null,
 					sourceCreatedBy: created.account,

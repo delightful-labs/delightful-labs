@@ -1,7 +1,7 @@
 import { createPublicationInput, publicationInputTransition } from './input.js'
 import { publicationAdmission } from './http.js'
 import { z } from 'zod'
-import type { Jazz } from 'jazz-tools/backend'
+import type { PublicationBackend } from './backend.js'
 import { createActor, createAsyncLogic, setup, toPromise, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { publicationPreviewSchema } from '../../annotations/publication-preview.js'
@@ -27,7 +27,7 @@ type Context = Input & {
 
 export function createPreviewRequest(
 	auth: PreviewAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	sourceGateway = highlightSourceGateway
 ) {
 	const actors = {
@@ -216,7 +216,7 @@ export function createPreviewRequest(
 /** Actual HTTP boundary owns this root, abort listener and final response. */
 export async function handlePreviewRequest(
 	auth: PreviewAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	request: Request,
 	origin: string,
 	sourceGateway = highlightSourceGateway

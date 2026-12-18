@@ -5,8 +5,6 @@ export const categoriesSchema = {
 	categories: s.table(
 		{
 			organizationId: s.uuid(),
-			// Immutable upgrade provenance; never assigned by new writes.
-			catalogAccountId: s.uuid().optional(),
 			initialAvailabilityId: s.uuid().optional(),
 			name: s.string().transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
@@ -16,7 +14,6 @@ export const categoriesSchema = {
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
-			catalogAccount: s.rel('accounts', 'catalogAccountId'),
 			initialAvailability: s.rel('accountCategories', 'initialAvailabilityId'),
 			availability: s.reverse('accountCategories', 'category'),
 			transactions: s.reverse('transactions', 'category'),

@@ -1,13 +1,38 @@
 import { schema as s, migration as m } from 'jazz-tools'
 
 export default m.defineMigration({
+	createTables: {
+		accountCategories: true,
+		accountShareActions: true,
+		accountShareOffers: true,
+		accountShareRedemptions: true,
+		accountTags: true
+	},
 	migrate: {
+		accountMemberships: {
+			membershipId: m.add.ref('organizationMembers', { default: null }),
+			sharingBundle: m.add.enum('collaborator', 'collaboratorWithSettings', { default: null })
+		},
+
+		categories: {
+			initialAvailabilityId: m.add.ref('accountCategories', { default: null }),
+			deleted: m.add.boolean({ default: false })
+		},
+
 		organizations: {
 			initialMembershipId: m.add.uuid({ default: null })
+		},
+
+		tags: {
+			initialAvailabilityId: m.add.ref('accountTags', { default: null })
+		},
+
+		transactionTags: {
+			accountId: m.add.ref('accounts', { default: null })
 		}
 	},
-	fromHash: 'c7985376a60d',
-	toHash: '6fa615f703c0',
+	fromHash: 'fe2864dcf18d',
+	toHash: 'ca2855963c66',
 	from: {
 		accountMemberships: s.table(
 			{
@@ -15,14 +40,11 @@ export default m.defineMigration({
 				userId: s.uuid(),
 				accountId: s.uuid(),
 				access: s.enum('read', 'write'),
-				canDelete: s.boolean(),
-				membershipId: s.uuid().optional(),
-				sharingBundle: s.enum('collaborator', 'collaboratorWithSettings').optional()
+				canDelete: s.boolean()
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),
-				account: s.rel('accounts', 'accountId'),
-				membership: s.rel('organizationMembers', 'membershipId')
+				account: s.rel('accounts', 'accountId')
 			}
 		),
 		accounts: s.table(
@@ -106,7 +128,9 @@ export default m.defineMigration({
 				data: s.bytes().optional()
 			},
 			{
-				transaction: s.rel('transactions', 'transactionId')
+				transaction: s.rel('transactions', 'transactionId'),
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId')
 			}
 		),
 		internalTransfers: s.table(
@@ -150,6 +174,7 @@ export default m.defineMigration({
 				kind: s.enum('personal', 'business'),
 				defaultCurrency: s.string(),
 				ownerId: s.uuid(),
+				deletionRequestedBy: s.uuid().optional(),
 				restoreOperationId: s.uuid().optional()
 			},
 			{
@@ -296,6 +321,18 @@ export default m.defineMigration({
 		)
 	},
 	to: {
+		accountCategories: s.table(
+			{
+				organizationId: s.uuid(),
+				accountId: s.uuid(),
+				categoryId: s.uuid()
+			},
+			{
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId'),
+				category: s.rel('categories', 'categoryId')
+			}
+		),
 		accountMemberships: s.table(
 			{
 				organizationId: s.uuid(),
@@ -323,7 +360,81 @@ export default m.defineMigration({
 			{
 				organization: s.rel('organizations', 'organizationId'),
 				transactions: s.reverse('transactions', 'account'),
-				memberships: s.reverse('accountMemberships', 'account')
+				memberships: s.reverse('accountMemberships', 'account'),
+				categoryLinks: s.reverse('accountCategories', 'account'),
+				tagLinks: s.reverse('accountTags', 'account')
+			}
+		),
+		accountShareActions: s.table(
+			{
+				organizationId: s.uuid(),
+				userId: s.uuid(),
+				operationId: s.string(),
+				kind: s.enum(
+					'revokeAccount',
+					'leaveWorkspace',
+					'removeMember',
+					'revokeOffer',
+					'issueOffer'
+				),
+				bundle: s.enum('collaborator', 'collaboratorWithSettings').optional(),
+				accountId: s.uuid().optional(),
+				subjectId: s.uuid().optional(),
+				invitationId: s.uuid().optional()
+			},
+			{
+				organization: s.rel('organizations', 'organizationId')
+			}
+		),
+		accountShareOffers: s.table(
+			{
+				organizationId: s.uuid(),
+				accountId: s.uuid(),
+				inviterId: s.uuid(),
+				inviterMembershipId: s.uuid(),
+				bundle: s.enum('collaborator', 'collaboratorWithSettings'),
+				codeDigest: s.string(),
+				expiresAt: s.timestamp(),
+				revoked: s.boolean(),
+				consumedUserId: s.uuid().optional(),
+				consumedOperationId: s.string().optional(),
+				consumedMembershipId: s.uuid().optional()
+			},
+			{
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId'),
+				inviterMembership: s.rel('organizationMembers', 'inviterMembershipId')
+			}
+		),
+		accountShareRedemptions: s.table(
+			{
+				organizationId: s.uuid(),
+				accountId: s.uuid(),
+				invitationId: s.uuid(),
+				userId: s.uuid(),
+				operationId: s.string(),
+				membershipId: s.uuid(),
+				grantId: s.uuid(),
+				acceptedAt: s.timestamp()
+			},
+			{
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId'),
+				offer: s.rel('accountShareOffers', 'invitationId'),
+				membership: s.rel('organizationMembers', 'membershipId'),
+				grant: s.rel('accountMemberships', 'grantId')
+			}
+		),
+		accountTags: s.table(
+			{
+				organizationId: s.uuid(),
+				accountId: s.uuid(),
+				tagId: s.uuid()
+			},
+			{
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId'),
+				tag: s.rel('tags', 'tagId')
 			}
 		),
 		batchTemplates: s.table(
@@ -338,13 +449,17 @@ export default m.defineMigration({
 		categories: s.table(
 			{
 				organizationId: s.uuid(),
+				initialAvailabilityId: s.uuid().optional(),
 				name: s.string(),
 				kind: s.enum('expense', 'income'),
 				isSystem: s.boolean(),
+				deleted: s.boolean().default(false),
 				archivedAt: s.timestamp().optional()
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),
+				initialAvailability: s.rel('accountCategories', 'initialAvailabilityId'),
+				availability: s.reverse('accountCategories', 'category'),
 				transactions: s.reverse('transactions', 'category'),
 				tags: s.reverse('tags', 'category')
 			}
@@ -393,7 +508,9 @@ export default m.defineMigration({
 				data: s.bytes().optional()
 			},
 			{
-				transaction: s.rel('transactions', 'transactionId')
+				transaction: s.rel('transactions', 'transactionId'),
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId')
 			}
 		),
 		internalTransfers: s.table(
@@ -438,6 +555,7 @@ export default m.defineMigration({
 				defaultCurrency: s.string(),
 				ownerId: s.uuid(),
 				initialMembershipId: s.uuid().optional(),
+				deletionRequestedBy: s.uuid().optional(),
 				restoreOperationId: s.uuid().optional()
 			},
 			{
@@ -508,6 +626,7 @@ export default m.defineMigration({
 		tags: s.table(
 			{
 				organizationId: s.uuid(),
+				initialAvailabilityId: s.uuid().optional(),
 				name: s.string(),
 				kind: s.enum('expense', 'income'),
 				categoryId: s.uuid().optional(),
@@ -515,6 +634,8 @@ export default m.defineMigration({
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),
+				initialAvailability: s.rel('accountTags', 'initialAvailabilityId'),
+				availability: s.reverse('accountTags', 'tag'),
 				category: s.rel('categories', 'categoryId'),
 				transactionTags: s.reverse('transactionTags', 'tag')
 			}
@@ -572,6 +693,7 @@ export default m.defineMigration({
 		transactionTags: s.table(
 			{
 				organizationId: s.uuid(),
+				accountId: s.uuid().optional(),
 				transactionId: s.uuid(),
 				tagId: s.uuid(),
 				assigned: s.boolean().default(true)
@@ -579,6 +701,7 @@ export default m.defineMigration({
 			{
 				organization: s.rel('organizations', 'organizationId'),
 				transaction: s.rel('transactions', 'transactionId'),
+				account: s.rel('accounts', 'accountId'),
 				tag: s.rel('tags', 'tagId')
 			}
 		)

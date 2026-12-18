@@ -1,8 +1,9 @@
+import { vercel, perBranch } from 'jazz-tools/vercel'
 import { createJazzAuthHandlers } from 'delightful-local-first/backend/jazz/auth'
 import { configuredAuth } from './auth.js'
 import type { CreateJazzOptions, Jazz } from 'jazz-tools/backend'
 import { developmentJazz } from './jazz-development.js'
-import { createJazz, memory, files, sqlite, vercel, perBranch } from 'jazz-tools/backend'
+import { createJazz, memory, files, sqlite } from 'jazz-tools/backend'
 import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 

@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { handleConfiguredAuth } from './completion-handler.js'
 import { readCompletion } from './completion.js'
 import { createRequire } from 'node:module'
@@ -45,7 +46,7 @@ it('persists callback users and sessions in Jazz across backend restart', async 
 		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let jazz = store()
 	let auth = createAuthServer(
-		{ db: () => jazz.db, schema: app },
+		{ db: () => getJazzBackendDb(jazz), schema: app },
 		{
 			origin: 'https://example.invalid',
 			secret: 'local-callback-proof-secret-longer-than-32'
@@ -62,7 +63,7 @@ it('persists callback users and sessions in Jazz across backend restart', async 
 				await jazz.close()
 				jazz = store()
 				auth = createAuthServer(
-					{ db: () => jazz.db, schema: app },
+					{ db: () => getJazzBackendDb(jazz), schema: app },
 					{
 						origin: 'https://example.invalid',
 						secret: 'local-callback-proof-secret-longer-than-32'
@@ -88,10 +89,14 @@ it('persists callback users and sessions in Jazz across backend restart', async 
 					'local-callback-proof-secret-longer-than-32'
 				)
 			).toMatchObject({ attemptId })
-			expect(await jazz.db.all(app.better_auth_user)).toHaveLength(1)
-			expect(await jazz.db.all(app.better_auth_account)).toHaveLength(1)
-			expect((await jazz.db.all(app.better_auth_account))[0]?.scope).toBe(scope)
-			expect(await jazz.db.all(app.better_auth_session)).toHaveLength(attempt + 1)
+			expect(await (await getJazzBackendDb(jazz)).all(app.better_auth_user)).toHaveLength(1)
+			expect(await (await getJazzBackendDb(jazz)).all(app.better_auth_account)).toHaveLength(1)
+			expect((await (await getJazzBackendDb(jazz)).all(app.better_auth_account))[0]?.scope).toBe(
+				scope
+			)
+			expect(await (await getJazzBackendDb(jazz)).all(app.better_auth_session)).toHaveLength(
+				attempt + 1
+			)
 		}
 	} finally {
 		await jazz.close()

@@ -1,3 +1,5 @@
+import type { BackendClientSession } from 'jazz-tools/backend'
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { createCategory, createTag } from '../data/classification.js'
 import { createAccount } from '../data/accounts.js'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,6 +8,7 @@ import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 
 let server: TestJazz
+let backend: BackendClientSession
 let ownerId: string
 let collaboratorId: string
 let workspaceId: string
@@ -18,16 +21,13 @@ let historyCategoryId: string
 let tagId: string
 let transactionId: string
 
-function client(user: 'owner' | 'collaborator') {
-	return server.jazz.forReqUser(
-		new Request(server.url + '/availability', {
-			headers: { authorization: `Bearer ${server.bearer(user)}` }
-		})
-	)
+async function client(user: 'owner' | 'collaborator') {
+	return backend.forUser({ userId: user })
 }
 
 beforeEach(async () => {
 	server = await startTestJazz({ app, permissions })
+	backend = await getJazzBackendClient(server.jazz)
 	ownerId = await server.jazz.createAccountFor('owner')
 	collaboratorId = await server.jazz.createAccountFor('collaborator')
 	workspaceId = crypto.randomUUID()
@@ -39,7 +39,7 @@ beforeEach(async () => {
 	historyCategoryId = crypto.randomUUID()
 	tagId = crypto.randomUUID()
 	transactionId = crypto.randomUUID()
-	const tx = server.jazz.db.beginTransaction()
+	const tx = backend.db.beginTransaction()
 	tx.insert(
 		app.organizations,
 		{
@@ -286,7 +286,7 @@ describe('shared definitions with account availability', () => {
 
 	it('rejects a stale membership-bound grant after replacement', async () => {
 		const collaborator = await client('collaborator')
-		const tx = server.jazz.db.beginTransaction()
+		const tx = backend.db.beginTransaction()
 		tx.delete(app.organizationMembers, membershipId)
 		tx.insert(app.organizationMembers, {
 			organizationId: workspaceId,

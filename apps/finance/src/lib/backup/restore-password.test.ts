@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { createJazz, memory, acceptDeviceAccounts } from 'jazz-tools/backend'
@@ -20,7 +21,7 @@ const authority = createJazz({
 	store: memory(),
 	authenticate: acceptDeviceAccounts
 })
-const db = authority.db
+const db = await getJazzBackendDb(authority)
 const identityId = crypto.randomUUID()
 const payload = parseArchivePayload(
 	new Uint8Array(

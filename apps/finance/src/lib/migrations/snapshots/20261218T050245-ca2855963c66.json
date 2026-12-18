@@ -1,4 +1,49 @@
 {
+  "accountCategories": {
+    "columns": [
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "organizationId",
+        "nullable": false,
+        "references": "organizations"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "accountId",
+        "nullable": false,
+        "references": "accounts"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "categoryId",
+        "nullable": false,
+        "references": "categories"
+      }
+    ],
+    "relations": {
+      "organization": {
+        "kind": "forward",
+        "table": "organizations",
+        "column": "organizationId"
+      },
+      "account": {
+        "kind": "forward",
+        "table": "accounts",
+        "column": "accountId"
+      },
+      "category": {
+        "kind": "forward",
+        "table": "categories",
+        "column": "categoryId"
+      }
+    }
+  },
   "accountMemberships": {
     "columns": [
       {
@@ -111,11 +156,23 @@
             "revokeAccount",
             "leaveWorkspace",
             "removeMember",
-            "revokeOffer"
+            "revokeOffer",
+            "issueOffer"
           ]
         },
         "name": "kind",
         "nullable": false
+      },
+      {
+        "column_type": {
+          "type": "Enum",
+          "variants": [
+            "collaborator",
+            "collaboratorWithSettings"
+          ]
+        },
+        "name": "bundle",
+        "nullable": true
       },
       {
         "column_type": {
@@ -344,6 +401,51 @@
       }
     }
   },
+  "accountTags": {
+    "columns": [
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "organizationId",
+        "nullable": false,
+        "references": "organizations"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "accountId",
+        "nullable": false,
+        "references": "accounts"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "tagId",
+        "nullable": false,
+        "references": "tags"
+      }
+    ],
+    "relations": {
+      "organization": {
+        "kind": "forward",
+        "table": "organizations",
+        "column": "organizationId"
+      },
+      "account": {
+        "kind": "forward",
+        "table": "accounts",
+        "column": "accountId"
+      },
+      "tag": {
+        "kind": "forward",
+        "table": "tags",
+        "column": "tagId"
+      }
+    }
+  },
   "accounts": {
     "columns": [
       {
@@ -402,6 +504,16 @@
       "memberships": {
         "kind": "reverse",
         "table": "accountMemberships",
+        "relation": "account"
+      },
+      "categoryLinks": {
+        "kind": "reverse",
+        "table": "accountCategories",
+        "relation": "account"
+      },
+      "tagLinks": {
+        "kind": "reverse",
+        "table": "accountTags",
         "relation": "account"
       }
     }
@@ -779,6 +891,14 @@
       },
       {
         "column_type": {
+          "type": "Uuid"
+        },
+        "name": "initialAvailabilityId",
+        "nullable": true,
+        "references": "accountCategories"
+      },
+      {
+        "column_type": {
           "type": "Text"
         },
         "name": "name",
@@ -804,6 +924,17 @@
       },
       {
         "column_type": {
+          "type": "Boolean"
+        },
+        "default": {
+          "type": "Boolean",
+          "value": false
+        },
+        "name": "deleted",
+        "nullable": false
+      },
+      {
+        "column_type": {
           "type": "Timestamp"
         },
         "name": "archivedAt",
@@ -815,6 +946,16 @@
         "kind": "forward",
         "table": "organizations",
         "column": "organizationId"
+      },
+      "initialAvailability": {
+        "kind": "forward",
+        "table": "accountCategories",
+        "column": "initialAvailabilityId"
+      },
+      "availability": {
+        "kind": "reverse",
+        "table": "accountCategories",
+        "relation": "category"
       },
       "transactions": {
         "kind": "reverse",
@@ -995,14 +1136,16 @@
           "type": "Uuid"
         },
         "name": "accountId",
-        "nullable": true
+        "nullable": true,
+        "references": "accounts"
       },
       {
         "column_type": {
           "type": "Uuid"
         },
         "name": "organizationId",
-        "nullable": true
+        "nullable": true,
+        "references": "organizations"
       },
       {
         "column_type": {
@@ -1038,6 +1181,16 @@
         "kind": "forward",
         "table": "transactions",
         "column": "transactionId"
+      },
+      "organization": {
+        "kind": "forward",
+        "table": "organizations",
+        "column": "organizationId"
+      },
+      "account": {
+        "kind": "forward",
+        "table": "accounts",
+        "column": "accountId"
       }
     }
   },
@@ -1256,6 +1409,13 @@
           "type": "Uuid"
         },
         "name": "initialMembershipId",
+        "nullable": true
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
+        "name": "deletionRequestedBy",
         "nullable": true
       },
       {
@@ -1899,6 +2059,14 @@
       },
       {
         "column_type": {
+          "type": "Uuid"
+        },
+        "name": "initialAvailabilityId",
+        "nullable": true,
+        "references": "accountTags"
+      },
+      {
+        "column_type": {
           "type": "Text"
         },
         "name": "name",
@@ -1936,6 +2104,16 @@
         "kind": "forward",
         "table": "organizations",
         "column": "organizationId"
+      },
+      "initialAvailability": {
+        "kind": "forward",
+        "table": "accountTags",
+        "column": "initialAvailabilityId"
+      },
+      "availability": {
+        "kind": "reverse",
+        "table": "accountTags",
+        "relation": "tag"
       },
       "category": {
         "kind": "forward",
@@ -2021,6 +2199,14 @@
         "column_type": {
           "type": "Uuid"
         },
+        "name": "accountId",
+        "nullable": true,
+        "references": "accounts"
+      },
+      {
+        "column_type": {
+          "type": "Uuid"
+        },
         "name": "transactionId",
         "nullable": false,
         "references": "transactions"
@@ -2055,6 +2241,11 @@
         "kind": "forward",
         "table": "transactions",
         "column": "transactionId"
+      },
+      "account": {
+        "kind": "forward",
+        "table": "accounts",
+        "column": "accountId"
       },
       "tag": {
         "kind": "forward",
@@ -2254,7 +2445,8 @@
           "type": "Uuid"
         },
         "name": "fileId",
-        "nullable": false
+        "nullable": false,
+        "references": "files"
       },
       {
         "column_type": {
@@ -2268,6 +2460,13 @@
         "name": "status",
         "nullable": false
       }
-    ]
+    ],
+    "relations": {
+      "file": {
+        "kind": "forward",
+        "table": "files",
+        "column": "fileId"
+      }
+    }
   }
 }

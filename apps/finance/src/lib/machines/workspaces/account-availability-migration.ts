@@ -86,25 +86,20 @@ function sourceMatches(source: LegacyAvailabilitySource, records: Records, works
 		unchangedRows(
 			source.accounts,
 			records.accounts,
-			(expected, current) =>
-				expected.organizationId === current.organizationId &&
-				(expected.catalogScope ?? null) === current.catalogScope
+			(expected, current) => expected.organizationId === current.organizationId
 		) &&
 		unchangedRows(
 			source.categories,
 			records.categories,
 			(expected, current) =>
-				expected.organizationId === current.organizationId &&
-				expected.isSystem === current.isSystem &&
-				(expected.catalogAccountId ?? null) === current.catalogAccountId
+				expected.organizationId === current.organizationId && expected.isSystem === current.isSystem
 		) &&
 		unchangedRows(
 			source.tags,
 			records.tags,
 			(expected, current) =>
 				expected.organizationId === current.organizationId &&
-				expected.categoryId === current.categoryId &&
-				(expected.catalogAccountId ?? null) === current.catalogAccountId
+				expected.categoryId === current.categoryId
 		) &&
 		unchangedRows(
 			source.transactions,

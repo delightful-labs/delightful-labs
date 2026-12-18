@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import {
 	startLocalJazzServer as startCore,
 	startTestJazz,
@@ -101,5 +102,5 @@ export async function nativeTestEndpoint(url: string, definition: Definition, au
 export async function nativeTestAuthority(url: string, definition: Definition) {
 	const entry = endpoints.get(url)
 	if (!entry) throw new Error('Unregistered disposable authority')
-	return (await entry.open(definition)).jazz.db
+	return getJazzBackendDb((await entry.open(definition)).jazz)
 }

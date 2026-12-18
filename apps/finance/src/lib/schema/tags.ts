@@ -6,8 +6,6 @@ export const tagsSchema = {
 	tags: s.table(
 		{
 			organizationId: s.uuid(),
-			// Immutable upgrade provenance; never assigned by new writes.
-			catalogAccountId: s.uuid().optional(),
 			initialAvailabilityId: s.uuid().optional(),
 			name: tagFields(s).name.transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
@@ -16,7 +14,6 @@ export const tagsSchema = {
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
-			catalogAccount: s.rel('accounts', 'catalogAccountId'),
 			initialAvailability: s.rel('accountTags', 'initialAvailabilityId'),
 			availability: s.reverse('accountTags', 'tag'),
 			category: s.rel('categories', 'categoryId'),

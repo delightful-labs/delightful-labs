@@ -1,3 +1,5 @@
+import type { BackendClientSession } from 'jazz-tools/backend'
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterEach, expect, it } from 'vitest'
 import { startTestJazz, testApp, type TestJazz } from 'jazz-tools/testing'
 import { createActor, toPromise } from 'xstate'
@@ -16,15 +18,17 @@ import {
 } from './account-availability-migration.js'
 
 let server: TestJazz | undefined
+let backend: BackendClientSession
 
 afterEach(async () => {
 	await server?.stop()
 	server = undefined
 })
 
-it('upgrades from a pre-cutover snapshot without losing unused scoped entries or rewriting financial identities', async () => {
+it('upgrades production history without rewriting financial identities or exposing unused definitions', async () => {
 	const previous = testApp(previousSchema, { transforms })
 	server = await startTestJazz({ app: previous, permissions: previousPermissions })
+	backend = await getJazzBackendClient(server.jazz)
 	const ownerId = await server.jazz.createAccountFor('upgrade-owner')
 	const userId = await server.jazz.createAccountFor('upgrade-collaborator')
 	const organizationId = crypto.randomUUID(),
@@ -35,7 +39,7 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		privateCategoryId = crypto.randomUUID(),
 		tagId = crypto.randomUUID(),
 		membershipId = crypto.randomUUID()
-	const tx = server.jazz.db.beginTransaction()
+	const tx = backend.db.beginTransaction()
 	tx.insert(
 		previous.organizations,
 		{ name: 'Upgrade', ownerId, kind: 'personal', defaultCurrency: 'USD' },
@@ -54,7 +58,7 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 	)
 	tx.insert(
 		previous.accounts,
-		{ organizationId, name: 'Shared', kind: 'bank', currency: 'USD', catalogScope: 'account' },
+		{ organizationId, name: 'Shared', kind: 'bank', currency: 'USD' },
 		{ id: accountId }
 	)
 	tx.insert(
@@ -66,17 +70,14 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		organizationId,
 		userId,
 		accountId,
-		membershipId,
 		access: 'write',
-		canDelete: true,
-		sharingBundle: 'collaborator'
+		canDelete: true
 	})
 	for (const id of [categoryId, unusedCategoryId])
 		tx.insert(
 			previous.categories,
 			{
 				organizationId,
-				catalogAccountId: accountId,
 				name: 'Same name',
 				kind: 'expense',
 				isSystem: false
@@ -91,7 +92,6 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 	for (const kind of ['expense', 'income'])
 		tx.insert(previous.categories, {
 			organizationId,
-			catalogAccountId: accountId,
 			name: kind,
 			kind,
 			isSystem: true
@@ -100,10 +100,9 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		previous.tags,
 		{
 			organizationId,
-			catalogAccountId: accountId,
-			name: 'Unused shared tag',
+			name: 'Used shared tag',
 			kind: 'expense',
-			categoryId: unusedCategoryId
+			categoryId
 		},
 		{ id: tagId }
 	)
@@ -117,8 +116,14 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		bookedOn: '2026-12-15',
 		source: 'manual'
 	})
+	tx.insert(previous.transactionTags, {
+		organizationId,
+		transactionId: financial.id,
+		tagId,
+		assigned: true
+	})
 	await tx.commit().wait({ tier: 'global' })
-	const capture = await server.jazz.db.serializableTransaction(async (tx) => {
+	const capture = await backend.db.serializableTransaction(async (tx) => {
 		const [accounts, categories, tags, transactions, transactionTags] = await Promise.all([
 			tx.all(previous.accounts),
 			tx.all(previous.categories),
@@ -127,23 +132,13 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 			tx.all(previous.transactionTags)
 		])
 		const source: LegacyAvailabilitySource = {
-			accounts: accounts.map(({ id, organizationId, catalogScope }) => ({
+			accounts: accounts.map(({ id, organizationId }) => ({ id, organizationId })),
+			categories: categories.map(({ id, organizationId, isSystem }) => ({
 				id,
 				organizationId,
-				catalogScope: catalogScope === 'account' ? 'account' : null
-			})),
-			categories: categories.map(({ id, organizationId, catalogAccountId, isSystem }) => ({
-				id,
-				organizationId,
-				catalogAccountId,
 				isSystem
 			})),
-			tags: tags.map(({ id, organizationId, catalogAccountId, categoryId }) => ({
-				id,
-				organizationId,
-				catalogAccountId,
-				categoryId
-			})),
+			tags: tags.map(({ id, organizationId, categoryId }) => ({ id, organizationId, categoryId })),
 			transactions: transactions.map(({ id, accountId, categoryId }) => ({
 				id,
 				accountId,
@@ -158,21 +153,19 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		}
 		return source
 	})
-	expect(
-		capture.value.categories.find((row) => row.id === unusedCategoryId)?.catalogAccountId
-	).toBe(accountId)
 	const prepared = await prepareLegacyAccountAvailability(capture.value)
 	expect(
 		prepared.accountCategories.some(
 			(link) => link.categoryId === unusedCategoryId && link.accountId === accountId
 		)
-	).toBe(true)
+	).toBe(false)
 	expect(await prepareLegacyAccountAvailability(capture.value)).toEqual(prepared)
 	await server.redeploy({ app, permissions })
-	// The additive release retains old metadata until explicit migration is confirmed.
-	const retained = await captureAccountAvailabilitySource(server.jazz.db, organizationId)
+	backend = await getJazzBackendClient(server.jazz)
+	// The additive release preserves the production graph before explicit availability staging.
+	const retained = await captureAccountAvailabilitySource(backend.db, organizationId)
 	expect(retained).toEqual(capture.value)
-	const migration = createAccountAvailabilityMigrationMachine(server.jazz.db)
+	const migration = createAccountAvailabilityMigrationMachine(backend.db)
 	const input = {
 		source: capture.value,
 		operationId: crypto.randomUUID(),
@@ -188,14 +181,14 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		outcome: 'completed',
 		result: { outcome: 'observed', settlement: { kind: 'notStarted' } }
 	})
-	const recipient = await server.jazz.forReqUser(
-		new Request(server.url + '/upgrade', {
-			headers: { authorization: `Bearer ${server.bearer('upgrade-collaborator')}` }
-		})
-	)
+	const recipient = await backend.forUser({ userId: 'upgrade-collaborator' })
+
 	expect(
 		(await recipient.all(app.categories, { tier: 'remote' })).map((category) => category.id)
-	).toContain(unusedCategoryId)
+	).toContain(categoryId)
+	expect(
+		(await recipient.all(app.categories, { tier: 'remote' })).map((category) => category.id)
+	).not.toContain(unusedCategoryId)
 	expect(
 		(await recipient.all(app.categories, { tier: 'remote' })).map((category) => category.id)
 	).not.toContain(privateCategoryId)
@@ -207,23 +200,25 @@ it('upgrades from a pre-cutover snapshot without losing unused scoped entries or
 		await recipient.one(app.transactions.where({ id: financial.id }), { tier: 'remote' })
 	).toMatchObject({ id: financial.id, accountId, categoryId, amountMinor: 325, currency: 'USD' })
 	await recipient
-		.update(app.categories, unusedCategoryId, { name: 'Still editable' })
+		.update(app.categories, categoryId, { name: 'Still editable' })
 		.wait({ tier: 'global' })
 	expect(
-		(await server.jazz.db.all(app.categories.where({ organizationId }))).filter(
+		(await backend.db.all(app.categories.where({ organizationId }))).filter(
 			(category) => category.id === categoryId || category.id === unusedCategoryId
 		)
 	).toHaveLength(2)
 	// A retained source is refused when its association inputs change.
-	await server.jazz.db.update(app.tags, tagId, { categoryId }).wait({ tier: 'global' })
+	await backend.db
+		.update(app.tags, tagId, { categoryId: unusedCategoryId })
+		.wait({ tier: 'global' })
 	expect(await toPromise(createActor(migration, { input }).start())).toMatchObject({
 		outcome: 'completed',
 		result: { outcome: 'blocked', reason: 'sourceChanged' }
 	})
-	expect(await server.jazz.db.all(app.accountCategories.where({ organizationId }))).toHaveLength(
+	expect(await backend.db.all(app.accountCategories.where({ organizationId }))).toHaveLength(
 		prepared.accountCategories.length
 	)
-	expect(await server.jazz.db.all(app.accountTags.where({ organizationId }))).toHaveLength(
+	expect(await backend.db.all(app.accountTags.where({ organizationId }))).toHaveLength(
 		prepared.accountTags.length
 	)
 }, 30_000)

@@ -12,7 +12,7 @@ import {
 } from './workspace-publication.js'
 
 export type AccountSharingFacts = Readonly<{
-	workspace: WorkspacePublication | null
+	workspace: (WorkspacePublication & { deletionRequestedBy: string | null }) | null
 	restore: WorkspacePublicationRestore | null
 	account: Pick<Account, 'id' | 'organizationId' | 'name'> | null
 	financialAccountId: string | null
@@ -31,11 +31,17 @@ export type AccountSharingFacts = Readonly<{
 	evidenceGrantId: string | null
 }>
 type Records = InvitationAuthorityRecords<AccountSharingBundle, AccountSharingFacts>
+export function isWorkspaceAvailableForSharing(
+	workspace: AccountSharingFacts['workspace'],
+	restore: WorkspacePublicationRestore | null
+) {
+	return isWorkspacePublished(workspace, restore) && workspace?.deletionRequestedBy === null
+}
 function matchesScope(records: Records) {
 	const facts = records.policy
 	const workspaceId = records.invitation?.workspaceId ?? records.evidence?.workspaceId
 	return (
-		isWorkspacePublished(facts.workspace, facts.restore) &&
+		isWorkspaceAvailableForSharing(facts.workspace, facts.restore) &&
 		workspaceId !== undefined &&
 		facts.workspace?.id === workspaceId &&
 		facts.account?.id === facts.financialAccountId &&

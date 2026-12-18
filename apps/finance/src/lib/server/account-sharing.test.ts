@@ -1,3 +1,5 @@
+import type { BackendClientSession } from 'jazz-tools/backend'
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { createCategory, createTag } from '../data/classification.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
@@ -36,6 +38,7 @@ type Owner = ReturnType<typeof createActor<Binding['machine']>>
 type Administration = ReturnType<typeof createFinanceSharingAdministration>
 type Administrator = ReturnType<typeof createActor<Administration['machine']>>
 let server: TestJazz
+let backend: BackendClientSession
 let binding: Binding
 let administration: Administration
 let ownerId: string, recipientId: string, otherId: string
@@ -109,7 +112,7 @@ function administer(
 	return toPromise(actor)
 }
 async function client() {
-	return server.jazz.forReqUser(credentials())
+	return backend.forUser({ userId: 'recipient' })
 }
 async function nativeEditFacts(
 	recipient: Awaited<ReturnType<typeof client>>
@@ -149,6 +152,7 @@ async function nativeEditFacts(
 
 beforeEach(async () => {
 	server = await startTestJazz({ app, permissions })
+	backend = await getJazzBackendClient(server.jazz)
 	const identities = await Promise.all(
 		['owner', 'recipient', 'other'].map((user) => server.jazz.createAccountFor(user))
 	)
@@ -167,7 +171,7 @@ beforeEach(async () => {
 	transactionId = crypto.randomUUID()
 	offerId = crypto.randomUUID()
 	secondOfferId = crypto.randomUUID()
-	const tx = server.jazz.db.beginTransaction()
+	const tx = backend.db.beginTransaction()
 	tx.insert(
 		app.organizations,
 		{
@@ -277,11 +281,11 @@ describe('Finance binding of the shared invitation authority', () => {
 		async (bindingKind) => {
 			await redeem()
 			if (bindingKind === 'legacy') {
-				const grant = await server.jazz.db.one(
+				const grant = await backend.db.one(
 					app.accountMemberships.where({ accountId, userId: recipientId })
 				)
 				if (!grant) throw new Error('Missing legacy deletion grant')
-				await server.jazz.db
+				await backend.db
 					.update(app.accountMemberships, grant.id, { membershipId: null })
 					.wait({ tier: 'global' })
 			}
@@ -310,7 +314,7 @@ describe('Finance binding of the shared invitation authority', () => {
 				release.resolve()
 				await toPromise(actor)
 				expect(actor.getSnapshot().context.request).toBeUndefined()
-				expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).toBeNull()
+				expect(await backend.db.one(app.transactions.where({ id: transactionId }))).toBeNull()
 			} finally {
 				release.resolve()
 				if (actor.getSnapshot().status === 'active') actor.send({ type: 'SHUTDOWN' })
@@ -334,7 +338,7 @@ describe('Finance binding of the shared invitation authority', () => {
 			expect(owner.selectReport(actor.getSnapshot()).view.available).toBe(false)
 			actor.send({ type: 'DELETE' })
 			expect(remove).not.toHaveBeenCalled()
-			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
+			expect(await backend.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
 		} finally {
 			actor.send({ type: 'SHUTDOWN' })
 			await toPromise(actor)
@@ -343,7 +347,7 @@ describe('Finance binding of the shared invitation authority', () => {
 	})
 	it('accepts one account with transaction deletion, then adds settings-enabled scope without replacing membership', async () => {
 		expect(workspaceId).not.toBe(recipientId)
-		const profile = await server.jazz.db
+		const profile = await backend.db
 			.insert(app.profiles, { userId: recipientId, displayName: 'Accepted collaborator' })
 			.wait({ tier: 'global' })
 		const recipient = await client()
@@ -362,13 +366,13 @@ describe('Finance binding of the shared invitation authority', () => {
 		})
 		expect(await recipient.all(app.accounts, { tier: 'remote' })).toEqual([])
 		expect(
-			(await server.jazz.db.one(app.accountShareOffers.where({ id: offerId })))?.consumedUserId
+			(await backend.db.one(app.accountShareOffers.where({ id: offerId })))?.consumedUserId
 		).toBeNull()
 		expect(await redeem()).toMatchObject({
 			outcome: 'completed',
 			settlement: { decision: { outcome: 'joined' } }
 		})
-		const members = await server.jazz.db.all(
+		const members = await backend.db.all(
 			app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId }),
 			{ tier: 'remote' }
 		)
@@ -380,11 +384,11 @@ describe('Finance binding of the shared invitation authority', () => {
 			accountAccessMode: 'selected',
 			profileId: profile.id
 		})
-		const owner = await server.jazz.forReqUser(credentials('owner'))
+		const owner = await backend.forUser({ userId: 'owner' })
 		expect(
 			(await owner.one(app.profiles.where({ id: profile.id }), { tier: 'remote' }))?.displayName
 		).toBe('Accepted collaborator')
-		const grants = await server.jazz.db.all(app.accountMemberships.where({ userId: recipientId }), {
+		const grants = await backend.db.all(app.accountMemberships.where({ userId: recipientId }), {
 			tier: 'remote'
 		})
 		expect(grants).toHaveLength(1)
@@ -443,7 +447,7 @@ describe('Finance binding of the shared invitation authority', () => {
 				(snapshot) => edit.selectReport(snapshot).singleDelete?.available === false
 			)
 			editor.send({ type: 'DELETE_TRANSACTION' })
-			expect(await server.jazz.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
+			expect(await backend.db.one(app.transactions.where({ id: transactionId }))).not.toBeNull()
 			facts = { ...facts, grants }
 			editor.send({ type: 'OBSERVE', observation: facts })
 			await waitFor(editor, (snapshot) =>
@@ -460,21 +464,20 @@ describe('Finance binding of the shared invitation authority', () => {
 			editor.stop()
 		}
 		expect(
-			await server.jazz.db.one(app.transactions.where({ id: transactionId }), { tier: 'remote' })
+			await backend.db.one(app.transactions.where({ id: transactionId }), { tier: 'remote' })
 		).toBeFalsy()
 		expect(await redeem(secondOfferId)).toMatchObject({
 			settlement: { decision: { outcome: 'joined', membershipId: member.id } }
 		})
 		expect(
-			await server.jazz.db.all(
+			await backend.db.all(
 				app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId }),
 				{ tier: 'remote' }
 			)
 		).toEqual(members)
-		const combined = await server.jazz.db.all(
-			app.accountMemberships.where({ userId: recipientId }),
-			{ tier: 'remote' }
-		)
+		const combined = await backend.db.all(app.accountMemberships.where({ userId: recipientId }), {
+			tier: 'remote'
+		})
 		expect(combined).toHaveLength(2)
 		expect(combined).toEqual(expect.arrayContaining(grants))
 		await recipient
@@ -489,12 +492,12 @@ describe('Finance binding of the shared invitation authority', () => {
 	it('does not reactivate an accepted grant when the same user rejoins with a new membership', async () => {
 		await redeem(secondOfferId)
 		const recipient = await client()
-		const grant = await server.jazz.db.one(
+		const grant = await backend.db.one(
 			app.accountMemberships.where({ userId: recipientId, accountId: secondAccountId }),
 			{ tier: 'remote' }
 		)
 		if (!grant?.membershipId) throw new Error('Missing bound grant')
-		const staleTransaction = await server.jazz.db
+		const staleTransaction = await backend.db
 			.insert(app.transactions, {
 				organizationId: workspaceId,
 				accountId: secondAccountId,
@@ -509,10 +512,8 @@ describe('Finance binding of the shared invitation authority', () => {
 		await recipient
 			.update(app.accounts, secondAccountId, { name: 'Before leaving' })
 			.wait({ tier: 'global' })
-		await server.jazz.db
-			.delete(app.organizationMembers, grant.membershipId)
-			.wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db.delete(app.organizationMembers, grant.membershipId).wait({ tier: 'global' })
+		await backend.db
 			.insert(app.organizationMembers, {
 				organizationId: workspaceId,
 				userId: recipientId,
@@ -546,26 +547,26 @@ describe('Finance binding of the shared invitation authority', () => {
 	})
 	it('keeps unrelated member profiles and workspace-wide batch metadata private from a selected-account collaborator', async () => {
 		const ownerProfileId = crypto.randomUUID()
-		await server.jazz.db
+		await backend.db
 			.insert(
 				app.profiles,
 				{ userId: ownerId, displayName: 'Private workspace owner profile' },
 				{ id: ownerProfileId }
 			)
 			.wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db
 			.update(app.organizationMembers, ownerMembershipId, { profileId: ownerProfileId })
 			.wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db
 			.insert(app.profiles, { userId: recipientId, displayName: 'Own profile' })
 			.wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db
 			.insert(app.batchTemplates, {
 				organizationId: workspaceId,
 				name: 'Private workspace template'
 			})
 			.wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db
 			.insert(app.transactionBatches, {
 				organizationId: workspaceId,
 				name: 'Private workspace batch'
@@ -581,19 +582,19 @@ describe('Finance binding of the shared invitation authority', () => {
 		).toEqual([recipientId])
 		expect(await recipient.all(app.batchTemplates, { tier: 'remote' })).toEqual([])
 		expect(await recipient.all(app.transactionBatches, { tier: 'remote' })).toEqual([])
-		const owner = await server.jazz.forReqUser(credentials('owner'))
+		const owner = await backend.forUser({ userId: 'owner' })
 		expect(await owner.all(app.batchTemplates, { tier: 'remote' })).toHaveLength(1)
 		expect(await owner.all(app.transactionBatches, { tier: 'remote' })).toHaveLength(1)
 	})
 	it('recovers without a code after offer deletion and never restores a removed grant', async () => {
 		const operationId = crypto.randomUUID()
 		await redeem(offerId, operationId)
-		const proof = await server.jazz.db.one(
+		const proof = await backend.db.one(
 			app.accountShareRedemptions.where({ userId: recipientId, operationId }),
 			{ tier: 'remote' }
 		)
 		if (!proof) throw new Error('Missing accepted evidence')
-		await server.jazz.db.delete(app.accountShareOffers, offerId).wait({ tier: 'global' })
+		await backend.db.delete(app.accountShareOffers, offerId).wait({ tier: 'global' })
 		expect(await status(offerId, operationId)).toMatchObject({
 			outcome: 'reconciled',
 			status: { outcome: 'accepted', workspaceId, membershipId: proof.membershipId }
@@ -602,13 +603,13 @@ describe('Finance binding of the shared invitation authority', () => {
 			outcome: 'reconciled',
 			status: { outcome: 'unresolved' }
 		})
-		await server.jazz.db.delete(app.accountMemberships, proof.grantId).wait({ tier: 'global' })
+		await backend.db.delete(app.accountMemberships, proof.grantId).wait({ tier: 'global' })
 		expect(await status(offerId, operationId)).toMatchObject({
 			outcome: 'reconciled',
 			status: { outcome: 'accessEnded' }
 		})
 		expect(
-			await server.jazz.db.all(app.accountMemberships.where({ userId: recipientId }), {
+			await backend.db.all(app.accountMemberships.where({ userId: recipientId }), {
 				tier: 'remote'
 			})
 		).toEqual([])
@@ -621,7 +622,7 @@ describe('Finance binding of the shared invitation authority', () => {
 			outcome: 'unauthenticated'
 		})
 		expect(
-			await server.jazz.db.all(app.accountMemberships.where({ userId: recipientId }), {
+			await backend.db.all(app.accountMemberships.where({ userId: recipientId }), {
 				tier: 'remote'
 			})
 		).toEqual([])
@@ -630,22 +631,22 @@ describe('Finance binding of the shared invitation authority', () => {
 		'refuses %s before creating a membership or grant',
 		async (scenario) => {
 			if (scenario === 'foreignAccount')
-				await server.jazz.db
+				await backend.db
 					.update(app.accountShareOffers, offerId, { accountId: foreignAccountId })
 					.wait({ tier: 'global' })
 			if (scenario === 'lostOwner')
-				await server.jazz.db
+				await backend.db
 					.update(app.organizationMembers, ownerMembershipId, { role: 'member' })
 					.wait({ tier: 'global' })
 			expect(await redeem()).toMatchObject({ settlement: { decision: { outcome: 'denied' } } })
 			expect(
-				await server.jazz.db.all(
+				await backend.db.all(
 					app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId }),
 					{ tier: 'remote' }
 				)
 			).toEqual([])
 			expect(
-				await server.jazz.db.all(app.accountMemberships.where({ userId: recipientId }), {
+				await backend.db.all(app.accountMemberships.where({ userId: recipientId }), {
 					tier: 'remote'
 				})
 			).toEqual([])
@@ -655,7 +656,7 @@ describe('Finance binding of the shared invitation authority', () => {
 
 describe('Finance binding of shared online administration', () => {
 	it('binds the shared interaction to native Finance review, uncertain acceptance, status, removal and departure', async () => {
-		const seed = server.jazz.db.beginTransaction()
+		const seed = backend.db.beginTransaction()
 		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])
 			seed.insert(app.categories, {
 				organizationId: workspaceId,
@@ -764,7 +765,7 @@ describe('Finance binding of shared online administration', () => {
 			expect(
 				(await recipientDb.all(app.accounts, { tier: 'remote' })).map((row) => row.id)
 			).toEqual([accountId])
-			const grant = await server.jazz.db.one(
+			const grant = await backend.db.one(
 				app.accountMemberships.where({ accountId, userId: recipientId })
 			)
 			expect(grant).toMatchObject({
@@ -782,7 +783,7 @@ describe('Finance binding of shared online administration', () => {
 			await recipient.settled()
 			expect(recipient.view().message).toBe(messages.saved)
 			expect(
-				await server.jazz.db.all(
+				await backend.db.all(
 					app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId })
 				)
 			).toEqual([])
@@ -800,7 +801,7 @@ describe('Finance binding of shared online administration', () => {
 	})
 
 	it('runs the MVP issue, review, accept and remove-access flow through the shared HTTP owner', async () => {
-		const tx = server.jazz.db.beginTransaction()
+		const tx = backend.db.beginTransaction()
 		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])
 			tx.insert(app.categories, {
 				organizationId: workspaceId,
@@ -876,7 +877,7 @@ describe('Finance binding of shared online administration', () => {
 		expect(unsupported.status).toBe(400)
 	})
 	it('issues a seven-day offer, makes used definitions available without copying, and requires explicit acceptance', async () => {
-		const seed = server.jazz.db.beginTransaction()
+		const seed = backend.db.beginTransaction()
 		seed.update(app.categories, categoryId, { deleted: true, archivedAt: new Date(2) })
 		for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[])
 			seed.insert(app.categories, {
@@ -941,7 +942,7 @@ describe('Finance binding of shared online administration', () => {
 		const receipt = issued.receipt
 		expect(receipt.expiresAt).toBeGreaterThanOrEqual(before + 7 * 24 * 60 * 60 * 1000)
 		expect(receipt.expiresAt).toBeLessThanOrEqual(Date.now() + 7 * 24 * 60 * 60 * 1000)
-		const stored = await server.jazz.db.one(
+		const stored = await backend.db.one(
 			app.accountShareOffers.where({ id: receipt.invitationId }),
 			{ tier: 'remote' }
 		)
@@ -1029,7 +1030,7 @@ describe('Finance binding of shared online administration', () => {
 		await expect(
 			recipient.delete(app.categories, history.categoryId).wait({ tier: 'global' })
 		).rejects.toThrow()
-		expect(await server.jazz.db.one(app.categories.where({ id: categoryId }))).toMatchObject({
+		expect(await backend.db.one(app.categories.where({ id: categoryId }))).toMatchObject({
 			id: categoryId
 		})
 		const created = await createCategory(
@@ -1123,6 +1124,28 @@ describe('Finance binding of shared online administration', () => {
 			(await recipient.all(app.tags, { tier: 'remote' })).map((row) => row.name).sort()
 		).toEqual(['Used tag', 'Collaborator tag'].sort())
 	})
+	it('refuses issuance and pending acceptance once workspace deletion starts', async () => {
+		await backend.db
+			.update(app.organizations, workspaceId, { deletionRequestedBy: ownerId })
+			.wait({ tier: 'global' })
+		expect(
+			await administer({
+				kind: 'issueOffer',
+				operationId: crypto.randomUUID(),
+				workspaceId,
+				accountId,
+				bundle: 'collaborator'
+			})
+		).toMatchObject({ outcome: 'denied' })
+		expect(await redeem()).toMatchObject({ settlement: { decision: { outcome: 'denied' } } })
+		expect(
+			await backend.db.all(
+				app.organizationMembers.where({ organizationId: workspaceId, userId: recipientId }),
+				{ tier: 'remote' }
+			)
+		).toEqual([])
+	})
+
 	it('denies issuance for collaborators and for an account outside the requested workspace', async () => {
 		await redeem()
 		expect(
@@ -1173,7 +1196,7 @@ describe('Finance binding of shared online administration', () => {
 		})
 		expect(await administer(request)).toMatchObject({ receipt: { outcome: 'applied' } })
 		expect(
-			await server.jazz.db.all(app.accountShareActions.where({ userId: ownerId, operationId }), {
+			await backend.db.all(app.accountShareActions.where({ userId: ownerId, operationId }), {
 				tier: 'remote'
 			})
 		).toHaveLength(1)
@@ -1226,7 +1249,7 @@ describe('Finance binding of shared online administration', () => {
 	})
 	it('permanently invalidates pending offers when an owner is removed, independently of accepted access', async () => {
 		await redeem()
-		await server.jazz.db
+		await backend.db
 			.insert(app.organizationMembers, {
 				organizationId: workspaceId,
 				userId: otherId,
@@ -1245,13 +1268,13 @@ describe('Finance binding of shared online administration', () => {
 		).toEqual([accountId])
 		expect(
 			(
-				await server.jazz.db.one(app.accountShareOffers.where({ id: secondOfferId }), {
+				await backend.db.one(app.accountShareOffers.where({ id: secondOfferId }), {
 					tier: 'remote'
 				})
 			)?.revoked
 		).toBe(true)
 		// Native deleted IDs cannot be reused. Restoring this user as an owner must not reactivate the pending offer.
-		await server.jazz.db
+		await backend.db
 			.insert(app.organizationMembers, {
 				organizationId: workspaceId,
 				userId: ownerId,
@@ -1265,8 +1288,8 @@ describe('Finance binding of shared online administration', () => {
 	})
 	it('prevents clients from bypassing online administration or restoring creator access', async () => {
 		await redeem()
-		const owner = await server.jazz.forReqUser(credentials('owner'))
-		const grant = await server.jazz.db.one(app.accountMemberships.where({ userId: recipientId }), {
+		const owner = await backend.forUser({ userId: 'owner' })
+		const grant = await backend.db.one(app.accountMemberships.where({ userId: recipientId }), {
 			tier: 'remote'
 		})
 		if (!grant) throw new Error('Missing accepted grant')
@@ -1284,7 +1307,7 @@ describe('Finance binding of shared online administration', () => {
 		await expect(
 			owner.delete(app.organizationMembers, ownerMembershipId).wait({ tier: 'global' })
 		).rejects.toThrow()
-		await server.jazz.db
+		await backend.db
 			.insert(app.organizationMembers, {
 				organizationId: workspaceId,
 				userId: otherId,

@@ -1,3 +1,4 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { extensionOrigin } from '../../../../../tooling/extension-identity.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createServer } from 'node:http'
@@ -104,11 +105,13 @@ it('admits signed registered guests and enforces private data policies', async (
 	const token = owner.proof
 	const db = owner.db
 	expect(await admission(token)).toBe(200)
-	expect(await backend.accountFor(request(token))).toBeNull()
-	expect(await backend.accountFor(request(token), { deviceAccounts: true })).toBe(
+	expect((await backend.sessionFor(request(token)))?.user ?? null).toBeNull()
+	expect((await backend.sessionFor(request(token), { deviceAccounts: true }))?.user ?? null).toBe(
 		owner.user.accountId
 	)
-	const scoped = await backend.forReqUser(request(token))
+	const session = await backend.sessionFor(request(token), { deviceAccounts: true })
+	if (!session) throw new Error('Expected native device session')
+	const scoped = await (await getJazzBackendClient(backend)).forUser(session)
 	expect(scoped.getAuthState().session?.user).toBe(owner.user.accountId)
 	expect(await scoped.one(app.libraries.where({ id: stranger.user.accountId }))).toBeNull()
 	expect(

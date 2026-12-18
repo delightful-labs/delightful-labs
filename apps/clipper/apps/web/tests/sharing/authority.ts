@@ -1,3 +1,4 @@
+import { jazzRequestAuthority } from 'delightful-local-first/backend/jazz/hosted-client'
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { z } from 'zod'
 import type { OutputFrom } from 'xstate'
@@ -64,7 +65,7 @@ export function clipperSharingAuthority(
 		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
 	) => void
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain)
+	const native = createJazzInvitationAuthority(jazzRequestAuthority(jazz), retain)
 	const capability: Capability = {
 		...native,
 		read: async (tx, identity, accountId, purpose) => {
@@ -352,7 +353,7 @@ export function clipperSharingAdministration(
 		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
 	) => void
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain)
+	const native = createJazzInvitationAuthority(jazzRequestAuthority(jazz), retain)
 	const capability: AdministrationCapability = {
 		...native,
 		isRejected: (error) => error instanceof PersistedWriteRejectedError,

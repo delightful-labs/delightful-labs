@@ -1,3 +1,4 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { expect, it, vi } from 'vitest'
 import { createServer } from 'node:http'
 import { createJazz, createJazzClient, memory, acceptDeviceAccounts } from 'jazz-tools/backend'
@@ -41,6 +42,7 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 		try {
 			await authority.attach(server)
 			await authority.ready()
+			const backend = await getJazzBackendClient(authority)
 			await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 			const address = server.address()
 			if (!address || typeof address === 'string') throw new Error('Native listener unavailable')
@@ -60,7 +62,7 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 			await seed.close()
 			const canonicalWorkspace = await stableUuid(userId, 'personal-organization')
 			if (schedule === 'occupied-workspace') {
-				await authority.db
+				await backend.db
 					.insert(
 						app.organizations,
 						{
@@ -127,20 +129,20 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 				const first = (await waitFor(firstActor, (snapshot) => snapshot.status === 'done')).output
 				if (!first || first.outcome !== 'ready')
 					throw new Error('First initializer did not become ready')
-				await authority.db
+				await backend.db
 					.update(app.organizations, first.workspaceId, { name: 'Edited after discovery' })
 					.wait({ tier: 'global' })
-				await authority.db
+				await backend.db
 					.update(app.profiles, first.identityId, { displayName: 'Edited identity' })
 					.wait({ tier: 'global' })
 				const category = (
-					await authority.db.all(app.categories.where({ organizationId: first.workspaceId }), {
+					await backend.db.all(app.categories.where({ organizationId: first.workspaceId }), {
 						tier: ReadTier.Remote
 					})
 				)[0]
 				if (!category) throw new Error('Initial starter category unavailable')
 				editedCategoryId = category.id
-				await authority.db
+				await backend.db
 					.update(app.categories, category.id, { name: 'Edited starter category' })
 					.wait({ tier: 'global' })
 			}
@@ -162,20 +164,20 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 				for (const session of sessions.slice(1)) await session.close()
 				expect(errors).toEqual([])
 				expect(
-					await authority.db.all(app.profiles.where({ userId }), { tier: ReadTier.Remote })
+					await backend.db.all(app.profiles.where({ userId }), { tier: ReadTier.Remote })
 				).toEqual([])
 				expect(
-					await authority.db.all(app.organizationMembers.where({ userId }), {
+					await backend.db.all(app.organizationMembers.where({ userId }), {
 						tier: ReadTier.Remote
 					})
 				).toEqual([])
 				expect(
-					await authority.db.all(app.categories.where({ organizationId: canonicalWorkspace }), {
+					await backend.db.all(app.categories.where({ organizationId: canonicalWorkspace }), {
 						tier: ReadTier.Remote
 					})
 				).toEqual([])
 				expect(
-					await authority.db.one(app.organizations.where({ id: canonicalWorkspace }), {
+					await backend.db.one(app.organizations.where({ id: canonicalWorkspace }), {
 						tier: ReadTier.Remote
 					})
 				).toMatchObject({ ownerId: userId, name: 'Existing occupied workspace' })
@@ -192,19 +194,19 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 			// The native close API waits for these independent memory replicas' uploads.
 			for (const session of sessions.slice(1)) await session.close()
 			expect(errors).toEqual([])
-			const profiles = await authority.db.all(app.profiles.where({ userId }), {
+			const profiles = await backend.db.all(app.profiles.where({ userId }), {
 				tier: ReadTier.Remote
 			})
-			const workspaces = await authority.db.all(app.organizations.where({ ownerId: userId }), {
+			const workspaces = await backend.db.all(app.organizations.where({ ownerId: userId }), {
 				tier: ReadTier.Remote
 			})
-			const members = await authority.db.all(app.organizationMembers.where({ userId }), {
+			const members = await backend.db.all(app.organizationMembers.where({ userId }), {
 				tier: ReadTier.Remote
 			})
 			expect(profiles).toHaveLength(1)
 			expect(workspaces).toHaveLength(1)
 			expect(members).toHaveLength(1)
-			const categories = await authority.db.all(
+			const categories = await backend.db.all(
 				app.categories.where({ organizationId: first.workspaceId }),
 				{ tier: ReadTier.Remote }
 			)

@@ -3,7 +3,7 @@ import { publicationAdmission } from './http.js'
 import { z } from 'zod'
 import { ReadTier } from 'jazz-tools'
 import { app } from '../../backend/jazz/jazz.generated.js'
-import type { Jazz } from 'jazz-tools/backend'
+import type { PublicationBackend } from './backend.js'
 import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
@@ -76,7 +76,7 @@ function binding(input: Input & Selected) {
  * resumed issued work only reads back. No automatic replay, update or overwrite. */
 export function createPublicationPublish(
 	auth: PublicationAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	mode: Mode = 'publish',
 	sourceGateway = highlightSourceGateway
 ) {
@@ -791,7 +791,7 @@ export function createPublicationPublish(
 
 export async function handlePublicationPublish(
 	auth: PublicationAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	request: Request,
 	origin: string,
 	mode: Mode = 'publish',

@@ -1,7 +1,7 @@
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
 
 /** Backend admission binds the request proof to its canonical Jazz account. */
-export async function authenticateGateway(request: Request, backend: Pick<Jazz, 'accountFor'>) {
+export async function authenticateGateway(request: Request, backend: Pick<Jazz, 'sessionFor'>) {
 	const headers = { 'Cache-Control': 'private, no-store', 'Content-Type': 'application/json' }
 	const failure = (status: 401 | 503) =>
 		new Response(
@@ -12,7 +12,7 @@ export async function authenticateGateway(request: Request, backend: Pick<Jazz, 
 			{ status, headers }
 		)
 	try {
-		const accountId = await backend.accountFor(request, { deviceAccounts: true })
+		const accountId = (await backend.sessionFor(request, { deviceAccounts: true }))?.user
 		if (!accountId) return failure(401)
 		return { accountId }
 	} catch (error) {

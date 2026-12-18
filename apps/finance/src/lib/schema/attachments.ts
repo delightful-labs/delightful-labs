@@ -22,8 +22,13 @@ export const attachmentsSchema = {
 			data: s.bytes().optional()
 		},
 		{
-			transaction: s.rel('transactions', 'transactionId')
+			transaction: s.rel('transactions', 'transactionId'),
+			organization: s.rel('organizations', 'organizationId'),
+			account: s.rel('accounts', 'accountId')
 		}
 	),
-	uploads: s.table({ fileId: s.uuid(), status: s.enum('pending', 'complete', 'failed') }, {})
+	uploads: s.table(
+		{ fileId: s.uuid(), status: s.enum('pending', 'complete', 'failed') },
+		{ file: s.rel('files', 'fileId') }
+	)
 }

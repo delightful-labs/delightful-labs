@@ -31,9 +31,8 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 
 // Restored definitions have no creation-only availability nonce.
 const sharingDefaults: Record<string, Record<string, unknown>> = {
-	accounts: { catalogScope: null },
-	categories: { catalogAccountId: null, initialAvailabilityId: null, deleted: false },
-	tags: { catalogAccountId: null, initialAvailabilityId: null }
+	categories: { initialAvailabilityId: null, deleted: false },
+	tags: { initialAvailabilityId: null }
 }
 
 for (const version of [1, 2]) {
@@ -135,22 +134,26 @@ for (const version of [1, 2]) {
 								(value) => value
 							)
 						)
-					// Restore normalizes the legacy tag label and defaults old assignments to selected.
+					// Legacy workspaces start without deletion intent; tags normalize and default to selected.
 					if (type === 'tags') expect(expected.map((row) => row.name)).toEqual(['  exact tag  '])
 					const targetExpected =
-						type === 'tags'
-							? expected.map((row) => ({ ...row, name: 'exact tag' }))
-							: type === 'transactionTags'
-								? expected.map((row) => {
-										const transaction = source.records.find(
-											(transaction) =>
-												transaction.type === 'transactions' && transaction.id === row.transactionId
-										)
-										const account = transaction?.fields.accountId
-										if (account?.kind !== 'reference') throw new Error('Missing historical account')
-										return { ...row, assigned: true, accountId: account.id }
-									})
-								: expected
+						type === 'organizations'
+							? expected.map((row) => ({ ...row, deletionRequestedBy: null }))
+							: type === 'tags'
+								? expected.map((row) => ({ ...row, name: 'exact tag' }))
+								: type === 'transactionTags'
+									? expected.map((row) => {
+											const transaction = source.records.find(
+												(transaction) =>
+													transaction.type === 'transactions' &&
+													transaction.id === row.transactionId
+											)
+											const account = transaction?.fields.accountId
+											if (account?.kind !== 'reference')
+												throw new Error('Missing historical account')
+											return { ...row, assigned: true, accountId: account.id }
+										})
+									: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
 						sorted(targetExpected.map((row) => ({ ...sharingDefaults[type], ...row })))
 					)

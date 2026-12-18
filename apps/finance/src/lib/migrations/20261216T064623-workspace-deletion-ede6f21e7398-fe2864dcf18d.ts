@@ -2,12 +2,20 @@ import { schema as s, migration as m } from 'jazz-tools'
 
 export default m.defineMigration({
 	migrate: {
-		accountMemberships: {
-			sharingBundle: m.add.enum('collaborator', 'collaboratorWithSettings', { default: null })
+		files: {
+			// Rows pass unchanged: only references changed.
+		},
+
+		organizations: {
+			deletionRequestedBy: m.add.uuid({ default: null })
+		},
+
+		uploads: {
+			// Rows pass unchanged: only references changed.
 		}
 	},
 	fromHash: 'ede6f21e7398',
-	toHash: '8251b52aee48',
+	toHash: 'fe2864dcf18d',
 	from: {
 		accountMemberships: s.table(
 			{
@@ -290,6 +298,13 @@ export default m.defineMigration({
 				transaction: s.rel('transactions', 'transactionId'),
 				tag: s.rel('tags', 'tagId')
 			}
+		),
+		uploads: s.table(
+			{
+				fileId: s.uuid(),
+				status: s.enum('pending', 'complete', 'failed')
+			},
+			{}
 		)
 	},
 	to: {
@@ -299,8 +314,7 @@ export default m.defineMigration({
 				userId: s.uuid(),
 				accountId: s.uuid(),
 				access: s.enum('read', 'write'),
-				canDelete: s.boolean(),
-				sharingBundle: s.enum('collaborator', 'collaboratorWithSettings').optional()
+				canDelete: s.boolean()
 			},
 			{
 				organization: s.rel('organizations', 'organizationId'),
@@ -388,7 +402,9 @@ export default m.defineMigration({
 				data: s.bytes().optional()
 			},
 			{
-				transaction: s.rel('transactions', 'transactionId')
+				transaction: s.rel('transactions', 'transactionId'),
+				organization: s.rel('organizations', 'organizationId'),
+				account: s.rel('accounts', 'accountId')
 			}
 		),
 		internalTransfers: s.table(
@@ -432,6 +448,7 @@ export default m.defineMigration({
 				kind: s.enum('personal', 'business'),
 				defaultCurrency: s.string(),
 				ownerId: s.uuid(),
+				deletionRequestedBy: s.uuid().optional(),
 				restoreOperationId: s.uuid().optional()
 			},
 			{
@@ -574,6 +591,15 @@ export default m.defineMigration({
 				organization: s.rel('organizations', 'organizationId'),
 				transaction: s.rel('transactions', 'transactionId'),
 				tag: s.rel('tags', 'tagId')
+			}
+		),
+		uploads: s.table(
+			{
+				fileId: s.uuid(),
+				status: s.enum('pending', 'complete', 'failed')
+			},
+			{
+				file: s.rel('files', 'fileId')
 			}
 		)
 	}

@@ -1,3 +1,4 @@
+import { getJazzBackendDb, getJazzBackendClient, jazzRequestAuthority } from './hosted-client.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Transaction } from 'jazz-tools'
 import { startTestJazz, type TestJazz } from 'jazz-tools/testing'
@@ -24,7 +25,7 @@ function request(bearer?: string) {
 	})
 }
 function authority() {
-	return createJazzInvitationAuthority(server.jazz, (accountId, custody) => {
+	return createJazzInvitationAuthority(jazzRequestAuthority(server.jazz), (accountId, custody) => {
 		detached.push({ accountId, custody })
 	})
 }
@@ -38,7 +39,7 @@ beforeAll(async () => {
 	server = await startTestJazz({ app, permissions })
 	recipientId = await server.jazz.createAccountFor('recipient')
 	otherId = await server.jazz.createAccountFor('other')
-	const tx = server.jazz.db.beginTransaction()
+	const tx = (await getJazzBackendDb(server.jazz)).beginTransaction()
 	tx.insert(app.notebooks, { name: 'Private invitation fixture' }, { id: notebookId })
 	tx.insert(
 		app.notebookInvitations,
@@ -84,7 +85,9 @@ describe('native authenticated invitation authority', () => {
 			const incoming = request(caller.getDeviceAccountProof() ?? undefined)
 			incoming.headers.set('x-delightful-account-id', snapshot.user.accountId)
 			expect(await authority().admit(incoming)).toEqual({ outcome: 'unauthenticated' })
-			const enabled = createJazzInvitationAuthority(server.jazz, () => {}, { deviceAccounts: true })
+			const enabled = createJazzInvitationAuthority(jazzRequestAuthority(server.jazz), () => {}, {
+				deviceAccounts: true
+			})
 			const admission = await enabled.admit(incoming)
 			expect(admission).toMatchObject({ outcome: 'admitted', accountId: snapshot.user.accountId })
 			if (admission.outcome !== 'admitted') throw new Error('Missing device admission')
@@ -102,7 +105,9 @@ describe('native authenticated invitation authority', () => {
 	})
 	it('reads a private offer in the attributed transaction while the caller cannot read it', async () => {
 		const incoming = request(server.bearer('recipient'))
-		const caller = await server.jazz.forReqUser(incoming)
+		const session = await server.jazz.sessionFor(incoming)
+		if (!session) throw new Error('Expected admitted native session')
+		const caller = await (await getJazzBackendClient(server.jazz)).forUser(session)
 		expect(caller.getAuthState().session?.user).toBe(recipientId)
 		expect(
 			await caller.one(app.notebookInvitations.where({ id: invitationId }), { tier: 'remote' })
@@ -142,10 +147,11 @@ describe('native authenticated invitation authority', () => {
 			const receipt = await admission.transactions.commit(tx)
 			transactions.delete(tx)
 			await admission.transactions.confirm(receipt.write)
-			const row = await server.jazz.db.one(
-				app.notebookRedemptions.where({ id: evidenceId }).select('*', '$createdBy'),
-				{ tier: 'remote' }
-			)
+			const row = await (
+				await getJazzBackendDb(server.jazz)
+			).one(app.notebookRedemptions.where({ id: evidenceId }).select('*', '$createdBy'), {
+				tier: 'remote'
+			})
 			expect(row?.accountId).toBe(admission.accountId)
 			expect(row?.$createdBy.account).toBe(admission.accountId)
 		}
@@ -168,7 +174,9 @@ describe('native authenticated invitation authority', () => {
 		tx.update(app.notebookInvitations, invitationId, { revoked: true })
 		expect(await admission.transactions.rollback(tx)).toBe(true)
 		transactions.delete(tx)
-		const offer = await server.jazz.db.one(app.notebookInvitations.where({ id: invitationId }), {
+		const offer = await (
+			await getJazzBackendDb(server.jazz)
+		).one(app.notebookInvitations.where({ id: invitationId }), {
 			tier: 'remote'
 		})
 		expect(offer?.revoked).toBe(false)

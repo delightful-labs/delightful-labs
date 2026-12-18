@@ -41,25 +41,6 @@
         },
         "name": "canDelete",
         "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "membershipId",
-        "nullable": true,
-        "references": "organizationMembers"
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "collaborator",
-            "collaboratorWithSettings"
-          ]
-        },
-        "name": "sharingBundle",
-        "nullable": true
       }
     ],
     "relations": {
@@ -72,275 +53,6 @@
         "kind": "forward",
         "table": "accounts",
         "column": "accountId"
-      },
-      "membership": {
-        "kind": "forward",
-        "table": "organizationMembers",
-        "column": "membershipId"
-      }
-    }
-  },
-  "accountShareActions": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "organizationId",
-        "nullable": false,
-        "references": "organizations"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "userId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "operationId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "revokeAccount",
-            "leaveWorkspace",
-            "removeMember",
-            "revokeOffer"
-          ]
-        },
-        "name": "kind",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "subjectId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "invitationId",
-        "nullable": true
-      }
-    ],
-    "relations": {
-      "organization": {
-        "kind": "forward",
-        "table": "organizations",
-        "column": "organizationId"
-      }
-    }
-  },
-  "accountShareOffers": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "organizationId",
-        "nullable": false,
-        "references": "organizations"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": false,
-        "references": "accounts"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "inviterId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "inviterMembershipId",
-        "nullable": false,
-        "references": "organizationMembers"
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "collaborator",
-            "collaboratorWithSettings"
-          ]
-        },
-        "name": "bundle",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "codeDigest",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Timestamp"
-        },
-        "name": "expiresAt",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Boolean"
-        },
-        "name": "revoked",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "consumedUserId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "consumedOperationId",
-        "nullable": true
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "consumedMembershipId",
-        "nullable": true
-      }
-    ],
-    "relations": {
-      "organization": {
-        "kind": "forward",
-        "table": "organizations",
-        "column": "organizationId"
-      },
-      "account": {
-        "kind": "forward",
-        "table": "accounts",
-        "column": "accountId"
-      },
-      "inviterMembership": {
-        "kind": "forward",
-        "table": "organizationMembers",
-        "column": "inviterMembershipId"
-      }
-    }
-  },
-  "accountShareRedemptions": {
-    "columns": [
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "organizationId",
-        "nullable": false,
-        "references": "organizations"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "accountId",
-        "nullable": false,
-        "references": "accounts"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "invitationId",
-        "nullable": false,
-        "references": "accountShareOffers"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "userId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Text"
-        },
-        "name": "operationId",
-        "nullable": false
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "membershipId",
-        "nullable": false,
-        "references": "organizationMembers"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
-        "name": "grantId",
-        "nullable": false,
-        "references": "accountMemberships"
-      },
-      {
-        "column_type": {
-          "type": "Timestamp"
-        },
-        "name": "acceptedAt",
-        "nullable": false
-      }
-    ],
-    "relations": {
-      "organization": {
-        "kind": "forward",
-        "table": "organizations",
-        "column": "organizationId"
-      },
-      "account": {
-        "kind": "forward",
-        "table": "accounts",
-        "column": "accountId"
-      },
-      "offer": {
-        "kind": "forward",
-        "table": "accountShareOffers",
-        "column": "invitationId"
-      },
-      "membership": {
-        "kind": "forward",
-        "table": "organizationMembers",
-        "column": "membershipId"
-      },
-      "grant": {
-        "kind": "forward",
-        "table": "accountMemberships",
-        "column": "grantId"
       }
     }
   },
@@ -353,16 +65,6 @@
         "name": "organizationId",
         "nullable": false,
         "references": "organizations"
-      },
-      {
-        "column_type": {
-          "type": "Enum",
-          "variants": [
-            "account"
-          ]
-        },
-        "name": "catalogScope",
-        "nullable": true
       },
       {
         "column_type": {
@@ -789,14 +491,6 @@
       },
       {
         "column_type": {
-          "type": "Uuid"
-        },
-        "name": "catalogAccountId",
-        "nullable": true,
-        "references": "accounts"
-      },
-      {
-        "column_type": {
           "type": "Text"
         },
         "name": "name",
@@ -833,11 +527,6 @@
         "kind": "forward",
         "table": "organizations",
         "column": "organizationId"
-      },
-      "catalogAccount": {
-        "kind": "forward",
-        "table": "accounts",
-        "column": "catalogAccountId"
       },
       "transactions": {
         "kind": "reverse",
@@ -1018,14 +707,16 @@
           "type": "Uuid"
         },
         "name": "accountId",
-        "nullable": true
+        "nullable": true,
+        "references": "accounts"
       },
       {
         "column_type": {
           "type": "Uuid"
         },
         "name": "organizationId",
-        "nullable": true
+        "nullable": true,
+        "references": "organizations"
       },
       {
         "column_type": {
@@ -1061,6 +752,16 @@
         "kind": "forward",
         "table": "transactions",
         "column": "transactionId"
+      },
+      "organization": {
+        "kind": "forward",
+        "table": "organizations",
+        "column": "organizationId"
+      },
+      "account": {
+        "kind": "forward",
+        "table": "accounts",
+        "column": "accountId"
       }
     }
   },
@@ -1278,7 +979,7 @@
         "column_type": {
           "type": "Uuid"
         },
-        "name": "initialMembershipId",
+        "name": "deletionRequestedBy",
         "nullable": true
       },
       {
@@ -1922,14 +1623,6 @@
       },
       {
         "column_type": {
-          "type": "Uuid"
-        },
-        "name": "catalogAccountId",
-        "nullable": true,
-        "references": "accounts"
-      },
-      {
-        "column_type": {
           "type": "Text"
         },
         "name": "name",
@@ -1967,11 +1660,6 @@
         "kind": "forward",
         "table": "organizations",
         "column": "organizationId"
-      },
-      "catalogAccount": {
-        "kind": "forward",
-        "table": "accounts",
-        "column": "catalogAccountId"
       },
       "category": {
         "kind": "forward",
@@ -2057,14 +1745,6 @@
         "column_type": {
           "type": "Uuid"
         },
-        "name": "accountId",
-        "nullable": true,
-        "references": "accounts"
-      },
-      {
-        "column_type": {
-          "type": "Uuid"
-        },
         "name": "transactionId",
         "nullable": false,
         "references": "transactions"
@@ -2099,11 +1779,6 @@
         "kind": "forward",
         "table": "transactions",
         "column": "transactionId"
-      },
-      "account": {
-        "kind": "forward",
-        "table": "accounts",
-        "column": "accountId"
       },
       "tag": {
         "kind": "forward",
@@ -2303,7 +1978,8 @@
           "type": "Uuid"
         },
         "name": "fileId",
-        "nullable": false
+        "nullable": false,
+        "references": "files"
       },
       {
         "column_type": {
@@ -2317,6 +1993,13 @@
         "name": "status",
         "nullable": false
       }
-    ]
+    ],
+    "relations": {
+      "file": {
+        "kind": "forward",
+        "table": "files",
+        "column": "fileId"
+      }
+    }
   }
 }

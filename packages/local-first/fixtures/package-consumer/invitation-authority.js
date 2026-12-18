@@ -8,11 +8,14 @@ function callCount() {
 const detached = []
 const authority = createJazzInvitationAuthority(
 	{
-		withAttribution: async () => {
+		sessionFor: async () => {
 			calls++
 			const error = new Error('synthetic-private-credential')
 			error.name = 'RequestAuthenticationError'
 			throw error
+		},
+		withAttribution: async () => {
+			throw new Error('Unexpected attribution before authentication')
 		}
 	},
 	(accountId, custody) => {

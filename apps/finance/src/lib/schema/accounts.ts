@@ -13,8 +13,6 @@ export const accountsSchema = {
 	accounts: s.table(
 		{
 			organizationId: s.uuid(),
-			// Immutable upgrade provenance; availability links own current behavior.
-			catalogScope: s.enum('account').optional(),
 			name: s.string().transform('accountName', s.string()),
 			kind: s.enum(accountTypes.cash, accountTypes.bank, accountTypes.card),
 			currency: s.string().transform('accountCurrency', s.string()),

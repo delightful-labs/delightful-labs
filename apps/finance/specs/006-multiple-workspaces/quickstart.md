@@ -67,12 +67,47 @@ related account projections and stale-page control guards. The merged source
 passes 2,038 Finance unit/native cases, app/test types, seven affected backup,
 restore and reconnect browser cases, and both complete sharing scenarios again.
 
+Integration with main `3ed52e9f` preserves workspace deletion. Creation,
+sharing/administration and deletion use the same Local First transaction owner,
+including tracked native calls, observed read outcomes, authority settlement and
+interruption custody. Finance's deletion graph includes account availability
+links; ordinary grant/membership mutations and permanent definition deletion
+remain restricted. New sharing issuance and pending acceptance are refused after
+workspace deletion intent.
+
+The owner confirmed that agent-created preview data is disposable. The branch's
+unreleased migration history is retired; all eight migration/snapshot artifacts
+from production main remain intact. A single additive migration now extends its
+`fe2864dcf18d` schema. `catalogScope` and `catalogAccountId`, introduced solely for
+preview compatibility, are removed from schemas, policies, backup/restore and
+availability preparation. The production-upgrade fixture verifies the existing
+workspace-wide definitions and financial graph instead of unpublished previews.
+No user store is reset or backfilled as part of this change.
+
+The current candidate uses Jazz `2.0.0-beta.11` in Finance, Clipper and Local First.
+Its existing worker-host patch is rebased without new capability changes; the
+broker is rebuilt from the matching modules and verified against both WASM ABIs.
+Beta.11's explicit backend clients are bound through
+Local First's `backend/jazz/hosted-client` entry in both apps. Jazz owns and closes
+them; request verification uses native `sessionFor`, and attributed views retain
+the authority chart's explicit domain authorization.
+Local qualification passes 2,047 Finance unit/native cases, 1,519 Local First
+cases, 1,014 Clipper unit/native cases and 40 Clipper component cases. Finance
+app/service-worker/test types and Clipper web/extension types pass. Both full
+sharing browser scenarios pass on beta.11, and the merged workspace-deletion
+screen completes its native purge and survives reload without recreating it.
+Local First package/publint/consumers, strict lint/formatting, reproducible frozen
+installation, the paired broker/WASM check, shared links and six-context guidance
+checks pass. This source still requires its own hosted preview and CI results;
+earlier hosted results above qualify their recorded source.
+
 ### Shared definitions and availability: December 15 implementation
 
 PR #65 now uses shared definition IDs and native `accountCategories`/`accountTags`.
-The additive schema retains immutable legacy scope metadata for the explicit
-backfill. No user store has been opened or migrated. Production backfill is not
-an app startup effect and remains separately authorized.
+Production workspace-wide definitions retain their identities. Explicit availability
+backfill derives used definitions and system categories without rewriting financial
+rows. No user store has been opened or migrated. Production backfill is not an app
+startup effect and remains separately authorized.
 
 On Jazz `2.0.0-beta.10`, after integrating main's Toshl import, PDF receipt support
 and shared transaction fields, local verification

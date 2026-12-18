@@ -40,7 +40,7 @@ afterAll(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 function adapter() {
-	const verify = vi.fn<Jazz['withAttribution']>().mockResolvedValue(db)
+	const verify = vi.fn<Jazz['sessionFor']>().mockResolvedValue(db.getAuthState().session ?? null)
 	const retain =
 		vi.fn<
 			(
@@ -54,7 +54,10 @@ function adapter() {
 	return {
 		verify,
 		retain,
-		authority: createJazzInvitationAuthority({ withAttribution: verify }, retain)
+		authority: createJazzInvitationAuthority(
+			{ sessionFor: verify, withAttribution: async () => db },
+			retain
+		)
 	}
 }
 function request() {
@@ -171,8 +174,8 @@ describe('Jazz invitation authority boundary', () => {
 	})
 	it('captures immutable credentials before a later host header mutation', async () => {
 		const f = adapter()
-		const pending = new Promise<Db>((resolve) => {
-			queueMicrotask(() => resolve(db))
+		const pending = new Promise<Awaited<ReturnType<Jazz['sessionFor']>>>((resolve) => {
+			queueMicrotask(() => resolve(db.getAuthState().session ?? null))
 		})
 		f.verify.mockReturnValue(pending)
 		const incoming = request()

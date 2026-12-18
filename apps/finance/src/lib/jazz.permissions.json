@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "363c629442f97a4f2b39ff290c9462a221c66008292f3c77e4e11a87d20ee901"
+    "sha256": "828d241f4e4ec2fc42f977f885ecb0b7d22417c2a6e27f0f3d9cdbbc2173f631"
   },
   "tables": {
     "accountCategories": {
@@ -14,19 +14,44 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                        ]
+                      },
                       {
                         "anyOf": [
                           "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
@@ -37,7 +62,8 @@
                   }
                 ]
               },
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+              "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
             ]
           },
           "exists accounts(id = this.accountId, organizationId = this.organizationId)",
@@ -53,14 +79,34 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                        ]
+                      },
                       "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                       {
                         "anyOf": [
@@ -78,8 +124,18 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   "exists categories(id = this.categoryId, initialAvailabilityId = this.id)"
@@ -90,7 +146,7 @@
         ]
       },
       "update": "false",
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "accountMemberships": {
       "read": {
@@ -98,15 +154,26 @@
           "userId = session.user",
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
-          }
+          },
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
       "update": "false",
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "accountShareActions": {
       "read": "false",
@@ -135,19 +202,44 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                        ]
+                      },
                       {
                         "anyOf": [
                           "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
@@ -158,7 +250,8 @@
                   }
                 ]
               },
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+              "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
             ]
           },
           "exists accounts(id = this.accountId, organizationId = this.organizationId)",
@@ -174,14 +267,34 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                        ]
+                      },
                       "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                       {
                         "anyOf": [
@@ -199,8 +312,18 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   "exists tags(id = this.tagId, initialAvailabilityId = this.id)"
@@ -211,7 +334,7 @@
         ]
       },
       "update": "false",
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "accounts": {
       "read": {
@@ -220,19 +343,44 @@
             "anyOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                    ]
+                  }
                 ]
               },
               {
                 "allOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                    ]
+                  },
                   {
                     "anyOf": [
                       "exists accountMemberships(organizationId = this.organizationId, accountId = this.id, userId = session.user, membershipId = null)",
@@ -243,7 +391,8 @@
               }
             ]
           },
-          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -252,19 +401,24 @@
             "allOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
-              { "allOf": ["archivedAt = null", "catalogScope = null"] }
+              "archivedAt = null"
             ]
           },
-          {
-            "allOf": [
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
-              "catalogScope = null"
-            ]
-          }
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
         ]
       },
       "update": {
@@ -272,13 +426,28 @@
           "anyOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                }
               ]
             },
             {
               "allOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                  ]
+                },
                 {
                   "anyOf": [
                     "exists accountMemberships(organizationId = this.organizationId, accountId = this.id, userId = session.user, access = 'write', sharingBundle = 'collaboratorWithSettings', membershipId = null)",
@@ -295,13 +464,28 @@
               "anyOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 {
                   "allOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                      ]
+                    },
                     {
                       "anyOf": [
                         "exists accountMemberships(organizationId = this.organizationId, accountId = this.id, userId = session.user, access = 'write', sharingBundle = 'collaboratorWithSettings', membershipId = null)",
@@ -312,23 +496,44 @@
                 }
               ]
             },
-            "exists accounts(id = this.id, organizationId = this.organizationId, catalogScope = this.catalogScope)"
+            "exists accounts(id = this.id, organizationId = this.organizationId)"
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "batchTemplates": {
       "read": {
         "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
           },
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+            ]
+          },
           "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
         ]
       },
@@ -336,9 +541,24 @@
         "anyOf": [
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                ]
+              }
             ]
           },
           "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -346,15 +566,45 @@
       },
       "update": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+            ]
+          }
         ]
       },
       "delete": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
+            ]
+          }
         ]
       }
     },
@@ -392,12 +642,23 @@
     "categories": {
       "read": {
         "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -420,55 +681,7 @@
           "allowedTo.read(tags)"
         ]
       },
-      "insert": {
-        "allOf": [
-          "catalogAccountId = null",
-          {
-            "anyOf": [
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                    ]
-                  },
-                  "deleted = false"
-                ]
-              },
-              {
-                "allOf": [
-                  {
-                    "anyOf": [
-                      {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                            ]
-                          },
-                          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          "exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all'))",
-                          "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))",
-                          "exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected'))"
-                        ]
-                      }
-                    ]
-                  },
-                  { "allOf": ["isSystem = false", "deleted = false"] },
-                  "initialAvailabilityId != null"
-                ]
-              },
-              "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
-            ]
-          }
-        ]
-      },
+      "insert": "allOf((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) and deleted = false or (((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')) or (exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')))) and (isSystem = false and deleted = false) and initialAvailabilityId != null or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete'))",
       "update": {
         "old": {
           "allOf": [
@@ -478,8 +691,18 @@
                   "anyOf": [
                     {
                       "anyOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                          ]
+                        }
                       ]
                     },
                     "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -505,8 +728,18 @@
                   "anyOf": [
                     {
                       "anyOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                          ]
+                        }
                       ]
                     },
                     "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -521,13 +754,23 @@
                 }
               ]
             },
-            "exists categories(id = this.id, organizationId = this.organizationId, initialAvailabilityId = this.initialAvailabilityId, catalogAccountId = this.catalogAccountId, kind = this.kind, isSystem = this.isSystem, deleted = this.deleted)"
+            "exists categories(id = this.id, organizationId = this.organizationId, initialAvailabilityId = this.initialAvailabilityId, kind = this.kind, isSystem = this.isSystem, deleted = this.deleted)"
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
-    "checkDetails": { "read": "false", "insert": "false", "update": "false", "delete": "false" },
+    "checkDetails": {
+      "read": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+      "insert": "false",
+      "update": "false",
+      "delete": {
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          "false"
+        ]
+      }
+    },
     "checks": {
       "read": {
         "anyOf": [
@@ -535,19 +778,44 @@
             "anyOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                    ]
+                  }
                 ]
               },
               {
                 "allOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                    ]
+                  },
                   {
                     "anyOf": [
                       "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
@@ -558,7 +826,8 @@
               }
             ]
           },
-          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -569,14 +838,34 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        ]
+                      }
                     ]
                   },
                   {
                     "allOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                        ]
+                      },
                       "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                       {
                         "anyOf": [
@@ -604,14 +893,34 @@
           "anyOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                  ]
+                }
               ]
             },
             {
               "allOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                  ]
+                },
                 "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                 {
                   "anyOf": [
@@ -629,14 +938,34 @@
               "anyOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                      ]
+                    }
                   ]
                 },
                 {
                   "allOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                      ]
+                    },
                     "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                     {
                       "anyOf": [
@@ -653,11 +982,23 @@
           ]
         }
       },
-      "delete": "false"
+      "delete": {
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          "false"
+        ]
+      }
     },
     "files": {
       "read": {
         "anyOf": [
+          {
+            "anyOf": [
+              "exists files(id = this.id).organization(ownerId = session.user, deletionRequestedBy = session.user)",
+              "exists files(id = this.id).transaction().organization(ownerId = session.user, deletionRequestedBy = session.user)",
+              "exists files(id = this.id).account().organization(ownerId = session.user, deletionRequestedBy = session.user)"
+            ]
+          },
           {
             "allOf": [
               "allowedTo.read(transaction)",
@@ -714,10 +1055,21 @@
       },
       "update": "false",
       "delete": {
-        "allOf": [
-          "transactionId != null",
-          "allowedTo.update(transaction)",
-          "exists transactions(id = this.transactionId)"
+        "anyOf": [
+          {
+            "anyOf": [
+              "exists files(id = this.id).organization(ownerId = session.user, deletionRequestedBy = session.user)",
+              "exists files(id = this.id).transaction().organization(ownerId = session.user, deletionRequestedBy = session.user)",
+              "exists files(id = this.id).account().organization(ownerId = session.user, deletionRequestedBy = session.user)"
+            ]
+          },
+          {
+            "allOf": [
+              "transactionId != null",
+              "allowedTo.update(transaction)",
+              "exists transactions(id = this.transactionId)"
+            ]
+          }
         ]
       }
     },
@@ -834,14 +1186,34 @@
                     "anyOf": [
                       {
                         "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                          {
+                            "allOf": [
+                              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                            ]
+                          }
                         ]
                       },
                       {
                         "allOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')",
+                          {
+                            "allOf": [
+                              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')"
+                            ]
+                          },
                           {
                             "anyOf": [
                               "exists accountMemberships(organizationId = this.organizationId, accountId = this.expenseAccountId, userId = session.user, access = 'write', membershipId = null)",
@@ -936,26 +1308,51 @@
       "update": "false",
       "delete": {
         "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
-            ]
-          },
-          {
-            "allOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')",
               {
                 "anyOf": [
-                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.expenseAccountId, userId = session.user, access = 'write', membershipId = null)",
-                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.expenseAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  }
                 ]
               },
               {
-                "anyOf": [
-                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.incomeAccountId, userId = session.user, access = 'write', membershipId = null)",
-                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.incomeAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                "allOf": [
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'selected')"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.expenseAccountId, userId = session.user, access = 'write', membershipId = null)",
+                      "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.expenseAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.incomeAccountId, userId = session.user, access = 'write', membershipId = null)",
+                      "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.incomeAccountId and accountMemberships.userId = session.user where accountMemberships.access = text('write') and grantMember.role = text('member'))"
+                    ]
+                  }
                 ]
               }
             ]
@@ -969,10 +1366,21 @@
           "userId = session.user",
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
-          }
+          },
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -1002,47 +1410,112 @@
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "organizations": {
-      "read": "exists organizationMembers(organizationId = this.id, userId = session.user)",
-      "insert": "ownerId = session.user",
+      "read": {
+        "anyOf": [
+          {
+            "allOf": [
+              "exists organizations(id = this.id, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.id, userId = session.user)"
+            ]
+          },
+          "exists organizations(id = this.id, ownerId = session.user, deletionRequestedBy = session.user)"
+        ]
+      },
+      "insert": { "allOf": ["ownerId = session.user", "deletionRequestedBy = null"] },
       "update": {
         "old": {
           "anyOf": [
-            "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')",
-            "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'admin')"
-          ]
-        },
-        "new": {
-          "allOf": [
-            {
-              "anyOf": [
-                "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'admin')"
-              ]
-            },
-            "exists organizations(id = this.id, ownerId = this.ownerId, initialMembershipId = this.initialMembershipId)",
             {
               "anyOf": [
                 {
                   "allOf": [
-                    "restoreOperationId = null",
+                    "exists organizations(id = this.id, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.id, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'admin')"
+                  ]
+                }
+              ]
+            },
+            "exists organizations(id = this.id, ownerId = session.user, deletionRequestedBy = session.user)"
+          ]
+        },
+        "new": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "anyOf": [
                     {
-                      "anyOf": [
-                        "exists organizations(id = this.id, restoreOperationId = null)",
-                        "exists restoreOperations(workspaceId = this.id, status = 'active')"
+                      "allOf": [
+                        "exists organizations(id = this.id, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.id, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'admin')"
                       ]
                     }
                   ]
                 },
-                "exists organizations(id = this.id, restoreOperationId = this.restoreOperationId)"
+                "exists organizations(id = this.id, deletionRequestedBy = this.deletionRequestedBy, ownerId = this.ownerId, initialMembershipId = this.initialMembershipId)",
+                {
+                  "anyOf": [
+                    {
+                      "allOf": [
+                        "restoreOperationId = null",
+                        {
+                          "anyOf": [
+                            "exists organizations(id = this.id, restoreOperationId = null)",
+                            "exists restoreOperations(workspaceId = this.id, status = 'active')"
+                          ]
+                        }
+                      ]
+                    },
+                    "exists organizations(id = this.id, restoreOperationId = this.restoreOperationId)"
+                  ]
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "allOf": [
+                    "exists organizations(id = this.id, ownerId = session.user)",
+                    "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "deletionRequestedBy = session.user",
+                    "exists organizations(id = this.id, ownerId = this.ownerId, initialMembershipId = this.initialMembershipId, name = this.name, kind = this.kind, defaultCurrency = this.defaultCurrency, restoreOperationId = this.restoreOperationId)"
+                  ]
+                }
               ]
             }
           ]
         }
       },
-      "delete": "false"
+      "delete": {
+        "allOf": [
+          {
+            "allOf": [
+              "exists organizations(id = this.id, ownerId = session.user)",
+              "exists organizationMembers(organizationId = this.id, userId = session.user, role = 'owner')"
+            ]
+          },
+          "deletionRequestedBy = session.user"
+        ]
+      }
     },
     "profiles": {
       "read": {
@@ -1058,6 +1531,7 @@
     "restoreOperations": {
       "read": {
         "anyOf": [
+          "exists organizations(id = this.workspaceId, ownerId = session.user, deletionRequestedBy = session.user)",
           { "allOf": ["ownerId = session.user", "status = 'incomplete'"] },
           {
             "allOf": [
@@ -1082,21 +1556,41 @@
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists organizations(id = this.workspaceId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "simplefinAccountLinks": {
       "read": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            ]
+          }
         ]
       },
       "insert": {
         "allOf": [
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
           },
           "exists accounts(id = this.accountId, organizationId = this.organizationId, archivedAt = null)",
@@ -1106,16 +1600,36 @@
       "update": {
         "old": {
           "anyOf": [
-            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            {
+              "allOf": [
+                "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+              ]
+            },
+            {
+              "allOf": [
+                "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              ]
+            }
           ]
         },
         "new": {
           "allOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                }
               ]
             },
             "exists accounts(id = this.accountId, organizationId = this.organizationId, archivedAt = null)",
@@ -1125,16 +1639,41 @@
       },
       "delete": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            ]
+          }
         ]
       }
     },
     "simplefinConnections": {
       "read": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
+            ]
+          },
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -1143,8 +1682,18 @@
             "allOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               "ownerId = session.user"
@@ -1158,8 +1707,18 @@
           "allOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                }
               ]
             },
             "ownerId = session.user"
@@ -1171,8 +1730,18 @@
               "allOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 "ownerId = session.user"
@@ -1184,14 +1753,29 @@
         }
       },
       "delete": {
-        "allOf": [
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
-            "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
+                ]
+              },
+              "ownerId = session.user"
             ]
-          },
-          "ownerId = session.user"
+          }
         ]
       }
     },
@@ -1201,8 +1785,18 @@
         "allOf": [
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
           },
           "allowedTo.update(attempt)",
@@ -1215,8 +1809,18 @@
           "allOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                }
               ]
             },
             "allowedTo.update(attempt)",
@@ -1230,8 +1834,18 @@
               "allOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 "allowedTo.update(attempt)",
@@ -1243,13 +1857,33 @@
           ]
         }
       },
-      "delete": "allowedTo.delete(attempt)"
+      "delete": {
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          "allowedTo.delete(attempt)"
+        ]
+      }
     },
     "simplefinSyncAttempts": {
       "read": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
+            ]
+          },
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -1258,8 +1892,18 @@
             "allOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               "initiatedBy = session.user",
@@ -1282,8 +1926,18 @@
               "allOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 "initiatedBy = session.user",
@@ -1299,8 +1953,18 @@
               "allOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 "initiatedBy = session.user",
@@ -1312,32 +1976,58 @@
         }
       },
       "delete": {
-        "allOf": [
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "allOf": [
               {
-                "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
+                    ]
+                  },
+                  "initiatedBy = session.user",
+                  "exists simplefinConnections(id = this.connectionId, organizationId = this.organizationId, ownerId = this.initiatedBy)"
                 ]
               },
-              "initiatedBy = session.user",
-              "exists simplefinConnections(id = this.connectionId, organizationId = this.organizationId, ownerId = this.initiatedBy)"
+              { "allOf": ["outcome != 'unfinished'", "finishedAt != null"] }
             ]
-          },
-          { "allOf": ["outcome != 'unfinished'", "finishedAt != null"] }
+          }
         ]
       }
     },
     "tags": {
       "read": {
         "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1361,15 +2051,24 @@
       },
       "insert": {
         "allOf": [
-          "catalogAccountId = null",
           {
             "anyOf": [
               {
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1390,8 +2089,18 @@
                 "anyOf": [
                   {
                     "anyOf": [
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
                     ]
                   },
                   "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1416,8 +2125,18 @@
               "anyOf": [
                 {
                   "anyOf": [
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                      ]
+                    },
+                    {
+                      "allOf": [
+                        "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                      ]
+                    }
                   ]
                 },
                 "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1440,8 +2159,18 @@
                   "anyOf": [
                     {
                       "anyOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                          ]
+                        }
                       ]
                     },
                     "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1463,11 +2192,11 @@
               ]
             },
             { "anyOf": ["categoryId = null", "allowedTo.read(category)"] },
-            "exists tags(id = this.id, organizationId = this.organizationId, kind = this.kind, initialAvailabilityId = this.initialAvailabilityId, catalogAccountId = this.catalogAccountId)"
+            "exists tags(id = this.id, organizationId = this.organizationId, kind = this.kind, initialAvailabilityId = this.initialAvailabilityId)"
           ]
         }
       },
-      "delete": "false"
+      "delete": "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
     },
     "transactionAttachments": {
       "read": "allowedTo.read(transaction)",
@@ -1491,19 +2220,45 @@
           ]
         }
       },
-      "delete": "allowedTo.update(transaction)"
+      "delete": {
+        "anyOf": [
+          "allowedTo.update(transaction)",
+          "exists transactions(id = this.transactionId).organization(ownerId = session.user, deletionRequestedBy = session.user)"
+        ]
+      }
     },
     "transactionBatches": {
       "read": {
         "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
             ]
           },
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')",
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+            ]
+          },
           "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
         ]
       },
@@ -1511,9 +2266,24 @@
         "anyOf": [
           {
             "anyOf": [
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                ]
+              }
             ]
           },
           "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
@@ -1521,70 +2291,131 @@
       },
       "update": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+            ]
+          },
+          {
+            "allOf": [
+              "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+            ]
+          }
         ]
       },
       "delete": {
         "anyOf": [
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          {
+            "anyOf": [
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                ]
+              },
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                ]
+              }
+            ]
+          }
         ]
       }
     },
     "transactionTags": {
       "read": {
-        "allOf": [
-          "allowedTo.read(transaction)",
-          "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
-          "exists tags(id = this.tagId, organizationId = this.organizationId)",
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
-            "anyOf": [
-              "assigned = true",
+            "allOf": [
+              "allowedTo.read(transaction)",
+              "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
+              "exists tags(id = this.tagId, organizationId = this.organizationId)",
               {
                 "anyOf": [
-                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
-                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
-                  "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+                  "assigned = true",
+                  {
+                    "anyOf": [
+                      "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join organizationMembers as entryMember on accountTags.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('all'))",
+                      "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))",
+                      "exists (from accountTags where accountTags.organizationId = outer.organizationId and accountTags.tagId = outer.tagId join accountMemberships as entryGrant on accountTags.accountId = entryGrant.accountId and accountTags.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member'), text('viewer')] and entryMember.accountAccessMode = text('selected'))"
+                    ]
+                  }
                 ]
-              }
-            ]
-          },
-          {
-            "anyOf": [
-              "accountId = null",
-              "exists transactions(id = this.transactionId, accountId = this.accountId)",
+              },
               {
                 "anyOf": [
+                  "accountId = null",
+                  "exists transactions(id = this.transactionId, accountId = this.accountId)",
                   {
                     "anyOf": [
                       {
                         "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
-                        ]
-                      },
-                      {
-                        "allOf": [
-                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
                           {
                             "anyOf": [
-                              "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
-                              "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "anyOf": [
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "allOf": [
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                                ]
+                              },
+                              {
+                                "anyOf": [
+                                  "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
+                                  "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user)"
+                                ]
+                              }
                             ]
                           }
                         ]
-                      }
+                      },
+                      "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+                      "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
                     ]
-                  },
-                  "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+                  }
                 ]
               }
             ]
@@ -1656,10 +2487,15 @@
         }
       },
       "delete": {
-        "allOf": [
-          "allowedTo.update(transaction)",
-          "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
-          "exists tags(id = this.tagId, organizationId = this.organizationId)"
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
+          {
+            "allOf": [
+              "allowedTo.update(transaction)",
+              "exists transactions(id = this.transactionId, organizationId = this.organizationId)",
+              "exists tags(id = this.tagId, organizationId = this.organizationId)"
+            ]
+          }
         ]
       }
     },
@@ -1670,19 +2506,44 @@
             "anyOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                    ]
+                  }
                 ]
               },
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'viewer', accountAccessMode = 'all')"
+                    ]
+                  }
                 ]
               },
               {
                 "allOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)",
+                  {
+                    "allOf": [
+                      "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                    ]
+                  },
                   {
                     "anyOf": [
                       "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, membershipId = null)",
@@ -1693,7 +2554,8 @@
               }
             ]
           },
-          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')"
+          "exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')",
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)"
         ]
       },
       "insert": {
@@ -1709,14 +2571,34 @@
                         "anyOf": [
                           {
                             "anyOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                                ]
+                              },
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                                ]
+                              }
                             ]
                           },
                           {
                             "allOf": [
-                              "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                              {
+                                "allOf": [
+                                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                                ]
+                              },
                               "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                               {
                                 "anyOf": [
@@ -1824,14 +2706,34 @@
           "anyOf": [
             {
               "anyOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                  ]
+                },
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                  ]
+                }
               ]
             },
             {
               "allOf": [
-                "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                {
+                  "allOf": [
+                    "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                    "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                  ]
+                },
                 "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                 {
                   "anyOf": [
@@ -1852,14 +2754,34 @@
                   "anyOf": [
                     {
                       "anyOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')",
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                          ]
+                        },
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member', accountAccessMode = 'all')"
+                          ]
+                        }
                       ]
                     },
                     {
                       "allOf": [
-                        "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
+                        {
+                          "allOf": [
+                            "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                            "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                          ]
+                        },
                         "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                         {
                           "anyOf": [
@@ -1960,33 +2882,70 @@
         }
       },
       "delete": {
-        "allOf": [
+        "anyOf": [
+          "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
-            "anyOf": [
+            "allOf": [
               {
                 "anyOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
-                ]
-              },
-              {
-                "allOf": [
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')",
-                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
                   {
                     "anyOf": [
-                      "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, canDelete = true, membershipId = null)",
-                      "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user where accountMemberships.canDelete = true and grantMember.role = text('member'))"
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner')"
+                        ]
+                      },
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "allOf": [
+                      {
+                        "allOf": [
+                          "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                          "exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'member')"
+                        ]
+                      },
+                      "exists organizationMembers(organizationId = this.organizationId, userId = session.user, accountAccessMode = 'selected')",
+                      {
+                        "anyOf": [
+                          "exists accountMemberships(organizationId = this.organizationId, accountId = this.accountId, userId = session.user, canDelete = true, membershipId = null)",
+                          "exists (from accountMemberships join organizationMembers as grantMember on accountMemberships.membershipId = grantMember.id and accountMemberships.organizationId = grantMember.organizationId and accountMemberships.userId = grantMember.userId where accountMemberships.organizationId = outer.organizationId and accountMemberships.accountId = outer.accountId and accountMemberships.userId = session.user where accountMemberships.canDelete = true and grantMember.role = text('member'))"
+                        ]
+                      }
                     ]
                   }
                 ]
-              }
+              },
+              "internalTransferId = null"
             ]
-          },
-          "internalTransferId = null"
+          }
         ]
       }
     },
-    "uploads": { "read": "false", "insert": "false", "update": "false", "delete": "false" }
+    "uploads": {
+      "read": {
+        "anyOf": [
+          "exists files(id = this.fileId).organization(ownerId = session.user, deletionRequestedBy = session.user)",
+          "exists files(id = this.fileId).transaction().organization(ownerId = session.user, deletionRequestedBy = session.user)",
+          "exists files(id = this.fileId).account().organization(ownerId = session.user, deletionRequestedBy = session.user)"
+        ]
+      },
+      "insert": "false",
+      "update": "false",
+      "delete": {
+        "anyOf": [
+          "exists files(id = this.fileId).organization(ownerId = session.user, deletionRequestedBy = session.user)",
+          "exists files(id = this.fileId).transaction().organization(ownerId = session.user, deletionRequestedBy = session.user)",
+          "exists files(id = this.fileId).account().organization(ownerId = session.user, deletionRequestedBy = session.user)"
+        ]
+      }
+    }
   }
 }

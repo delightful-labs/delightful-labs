@@ -104,16 +104,16 @@ separate:
    supply required relationships may need an app update; do not add a permissive
    write fallback, reset data, or replay uncertain financial writes to hide that.
 
-The native redeploy qualification found that dropping the old scope columns does
-not preserve their original associations through old-schema reads. This release
-therefore retains those columns as immutable upgrade provenance, omitted from
-application/domain views and never assigned by new writes. Availability links own
-current behavior. `captureAccountAvailabilitySource` reads a coherent source even
-after this additive deployment; apply the explicit maintenance operation only
-during an authorized cutover. Removing provenance requires a confirmed backfill
-and a later reviewed migration. `createJazz` publishes migrations on startup.
+The owner confirmed that agent-created preview data does not require preservation.
+Retain every migration and snapshot on production main, retire the unpublished
+preview-only lineage, and add one direct migration from the production schema.
+Remove preview-only `catalogScope`/`catalogAccountId` provenance from the native
+schema and its adapters. Existing production workspace-wide definitions retain
+their identities; capture their coherent source before explicit availability
+staging. Do not reset or backfill a user store implicitly. `createJazz` publishes
+migrations on backend startup.
 
-`prepareLegacyAccountAvailability` derives stable link IDs from that retained
+`prepareLegacyAccountAvailability` derives stable link IDs from the production
 source. The explicit `createAccountAvailabilityMigrationMachine` owns preparation,
 a serializable snapshot, association-change refusal, selected additive staging,
 authority confirmation and cancellation/unknown-settlement custody through the

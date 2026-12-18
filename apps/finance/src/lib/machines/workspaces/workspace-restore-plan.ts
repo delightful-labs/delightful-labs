@@ -258,12 +258,8 @@ type SourceAudit = Pick<
 	| 'sourceUpdatedIssuer'
 	| 'sourceUpdatedSubject'
 >
-function business<Row extends SourceAudit & { catalogScope?: unknown; catalogAccountId?: unknown }>(
-	row: Row
-) {
+function business<Row extends SourceAudit>(row: Row) {
 	const {
-		catalogScope: _scope,
-		catalogAccountId: _catalog,
 		sourceCreatedAt: _ca,
 		sourceUpdatedAt: _ua,
 		sourceCreatedBy: _cb,

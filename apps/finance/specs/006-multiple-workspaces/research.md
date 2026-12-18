@@ -410,7 +410,12 @@ research, not selected MVP work. Any later deletion design must retain the appro
 unused-only restriction and qualify native concurrency/reference behavior. This
 research does not authorize that implementation or a native-history purge.
 
-### Actual schema-upgrade finding (December 15)
+### Historical preview schema-upgrade finding (December 15)
+
+The owner subsequently confirmed that agent-created preview builds require no
+data preservation. Those unpublished migrations and provenance fields are retired;
+production migrations remain intact. The finding below explains the earlier
+preview-only compatibility code and is not a requirement to retain it.
 
 A disposable redeploy of the complete prior Finance app confirmed that original
 `catalogScope`/`catalogAccountId` associations cannot be recovered through old
@@ -419,7 +424,7 @@ values, not retained association metadata. A native storage-only history snapsho
 also omits relations needed to compile the old permissions; the upgrade fixture
 therefore retains the full prior app/migration lineage and frozen permissions.
 
-The shipping migration therefore retains these columns as immutable provenance
+The earlier preview migration therefore retained these columns as immutable provenance
 until the explicit backfill is confirmed. New writes leave them null and current
 application views omit them. Capture a coherent source with
 `captureAccountAvailabilitySource`, derive stable availability IDs, and apply the

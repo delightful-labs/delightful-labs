@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { financeBackupLimits } from './limits.js'
 import { readFile, rm } from 'node:fs/promises'
 import { toshlBackupFixture } from '../../../tests/helpers/toshl-backup.js'
@@ -103,7 +104,7 @@ beforeAll(async () => {
 	const owner = session.getSnapshot()
 	if (!owner.client || !owner.user) throw new Error('Disposable backup client unavailable')
 	db = owner.client.db
-	writer = authority.db
+	writer = await getJazzBackendDb(authority)
 	identityId = owner.user.accountId
 	db.onMutationError(() => {})
 }, 30000)

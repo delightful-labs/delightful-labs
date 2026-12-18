@@ -139,7 +139,7 @@ test.afterAll(async () => {
 
 for (const [engine, browserType] of Object.entries({ chromium, firefox, webkit })) {
 	test(`production worker provisions a fresh local library without authority in ${engine}`, async () => {
-		const existing = new Set((await authority.backend.db.all(app.libraries)).map((row) => row.id))
+		const existing = new Set((await authority.client.db.all(app.libraries)).map((row) => row.id))
 		// Stop the actual SDK authority before this empty browser profile exists.
 		await stopAuthority()
 		const browser = await browserType.launch({ headless: true })
@@ -163,7 +163,7 @@ for (const [engine, browserType] of Object.entries({ chromium, firefox, webkit }
 			// Observe the serving authority's actual new root instead.
 			await expect
 				.poll(async () =>
-					(await authority.backend.db.all(app.libraries))
+					(await authority.client.db.all(app.libraries))
 						.filter((row) => !existing.has(row.id))
 						.map((row) => ({ canonical: row.id === row.ownerId, version: row.bootstrapVersion }))
 				)
@@ -516,7 +516,7 @@ test('production shell survives abrupt application worker termination and a full
 		const documentId = readerPath!.split('/').pop()!
 		await expect
 			.poll(async () => {
-				const document = await authority.backend.db.one(
+				const document = await authority.client.db.one(
 					app.libraryDocuments.where({ id: documentId }).include({ attachment: { site: true } })
 				)
 				return document
@@ -537,14 +537,14 @@ test('production shell survives abrupt application worker termination and a full
 					site: { name: savedMetadata.siteName }
 				}
 			})
-		const savedDocument = await authority.backend.db.one(
+		const savedDocument = await authority.client.db.one(
 			app.libraryDocuments.where({ id: documentId }).include({ attachment: true })
 		)
 		const attachmentId = savedDocument?.attachment?.id
 		if (!attachmentId) throw new Error('Missing Article attachment')
 		await expect
 			.poll(() =>
-				authority.backend.db.one(
+				authority.client.db.one(
 					app.articleImages.where({
 						articleId: attachmentId,
 						sourceUrl: savedMetadata.featuredImageUrl
@@ -552,15 +552,14 @@ test('production shell survives abrupt application worker termination and a full
 				)
 			)
 			.toMatchObject({ status: 'ready' })
-		const cover = await authority.backend.db.one(
+		const cover = await authority.client.db.one(
 			app.articleImages.where({
 				articleId: attachmentId,
 				sourceUrl: savedMetadata.featuredImageUrl
 			})
 		)
 		expect(
-			(await authority.backend.db.one(app.assets.where({ id: cover!.assetId! })))?.payload
-				.byteLength
+			(await authority.client.db.one(app.assets.where({ id: cover!.assetId! })))?.payload.byteLength
 		).toBeGreaterThan(0)
 		await restored.getByRole('article').locator('summary').click()
 		await expect(restored.getByRole('article').locator('svg')).toBeVisible()
@@ -916,7 +915,7 @@ test('EPUB positions, highlights and notes survive two cold offline browser rest
 		await expect(
 			page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
 		).toBeVisible()
-		const previous = (await authority.backend.db.one(app.libraryDocuments.where({ id })))
+		const previous = (await authority.client.db.one(app.libraryDocuments.where({ id })))
 			?.epubResumePosition?.interactedAt
 		await page.getByRole('main').hover({ position: { x: 2, y: 100 } })
 		await page.mouse.wheel(0, 2400)
@@ -925,7 +924,7 @@ test('EPUB positions, highlights and notes survive two cold offline browser rest
 			.toBeGreaterThan(1500)
 		await expect
 			.poll(async () => {
-				const position = (await authority.backend.db.one(app.libraryDocuments.where({ id })))
+				const position = (await authority.client.db.one(app.libraryDocuments.where({ id })))
 					?.epubResumePosition
 				return (
 					position?.interactedAt !== previous &&
@@ -1010,7 +1009,7 @@ test('EPUB positions, highlights and notes survive two cold offline browser rest
 				.first()
 		).toHaveValue('A private EPUB book note.')
 		expect(
-			(await authority.backend.db.all(app.notes.where({ documentId: id }))).map(
+			(await authority.client.db.all(app.notes.where({ documentId: id }))).map(
 				(note) => note.source
 			)
 		).toEqual(['', ''])

@@ -1,57 +1,36 @@
+import type {
+	WorkspaceTransactionIdentity,
+	WorkspaceTransactionAttempt,
+	WorkspaceTransactionAssessment,
+	WorkspaceTransactionSettlement,
+	WorkspaceTransactionOutcome,
+	WorkspaceTransactionResult,
+	WorkspaceTransactionEvent
+} from './workspace-transaction.js'
 import type { RetainDetachedTransaction } from './transaction-custody.js'
+export type { TransactionRollbackEvidence } from './workspace-transaction.js'
 export type { DetachedTransaction } from './transaction-custody.js'
-/** Prepared explicit intent. Preserve this identity in the host's durable recovery journal. */
-export type WorkspaceCreationIdentity = Readonly<{
-	operationId: string
-	workspaceId: string
-	membershipId: string
-}>
+
+export type WorkspaceCreationIdentity = WorkspaceTransactionIdentity
 export type WorkspaceCreationAttempt<
 	Draft,
 	Identity extends object = WorkspaceCreationIdentity
-> = Identity & Readonly<{ draft: Draft }>
-export type WorkspaceCreationAssessment<Receipt = never> =
-	| Readonly<{ outcome: 'eligible' }>
-	| Readonly<{ outcome: 'observed'; receipt: Receipt }>
-	| Readonly<{ outcome: 'blocked'; reason: string }>
-export type WorkspaceCreationSettlement<Workspace> =
-	| Readonly<{ kind: 'notStarted' }>
-	| Readonly<{ kind: 'locallyPersisted'; workspace: Workspace }>
-	| Readonly<{ kind: 'authorityAccepted'; workspace: Workspace }>
-	| Readonly<{ kind: 'rejected'; error: unknown }>
-	| Readonly<{ kind: 'unresolved'; error: unknown }>
-export type WorkspaceCreationOutcome<Workspace> =
-	| Readonly<{ outcome: 'observed'; receipt: Workspace; settlement: { kind: 'notStarted' } }>
-	| Readonly<{
-			outcome: 'succeeded'
-			settlement: { kind: 'locallyPersisted' | 'authorityAccepted'; workspace: Workspace }
-	  }>
-	| Readonly<{ outcome: 'blocked'; reason: string; settlement: { kind: 'notStarted' } }>
-	| Readonly<{
-			outcome: 'failed'
-			error: unknown
-			reason?: string
-			settlement: { kind: 'notStarted' } | { kind: 'unresolved' | 'rejected'; error: unknown }
-	  }>
-	| Readonly<{
-			outcome: 'cancelled' | 'closed'
-			settlement: WorkspaceCreationSettlement<Workspace>
-			/** Preserve an already-selected read result through interruption and successful release. */
-			observation?: Workspace
-	  }>
-export type TransactionRollbackEvidence =
-	| Readonly<{ kind: 'confirmed' }>
-	| Readonly<{ kind: 'unconfirmed'; error: unknown }>
+> = WorkspaceTransactionAttempt<Draft, Identity>
+export type WorkspaceCreationAssessment<Receipt = never> = WorkspaceTransactionAssessment<Receipt>
+export type WorkspaceCreationSettlement<Workspace> = WorkspaceTransactionSettlement<
+	Workspace,
+	'locallyPersisted' | 'authorityAccepted'
+>
+export type WorkspaceCreationOutcome<Workspace> = WorkspaceTransactionOutcome<
+	Workspace,
+	'locallyPersisted' | 'authorityAccepted'
+>
 export type WorkspaceCreationResult<
 	Draft,
 	Workspace,
 	Identity extends object = WorkspaceCreationIdentity
-> = WorkspaceCreationOutcome<Workspace> &
-	Readonly<{
-		attempt: WorkspaceCreationAttempt<Draft, Identity>
-		rollback?: TransactionRollbackEvidence
-	}>
-export type WorkspaceCreationEvent = Readonly<{ type: 'CANCEL' | 'SHUTDOWN' }>
+> = WorkspaceTransactionResult<Draft, Workspace, 'locallyPersisted' | 'authorityAccepted', Identity>
+export type WorkspaceCreationEvent = WorkspaceTransactionEvent
 type Leaf<Value> = Value | PromiseLike<Value>
 /** Each operation is one leaf; business decisions belong in the owning statechart. */
 export type WorkspaceCreationTransactionCapability<

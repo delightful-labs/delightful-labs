@@ -1,3 +1,5 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
+import type { BackendClientSession } from 'jazz-tools/backend'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -28,6 +30,7 @@ import permissions from '../../../../tests/sharing/jazz/jazz.permissions.json' w
 type Binding = ReturnType<typeof clipperSharingAuthority>
 type Owner = ReturnType<typeof createActor<Binding['machine']>>
 let server: TestJazz
+let backend: BackendClientSession
 let binding: Binding
 let ownerId: string, recipientId: string, otherId: string
 let libraryId: string,
@@ -88,10 +91,11 @@ function status(invitationId: string, operationId: string, user = 'recipient') {
 	return actor
 }
 async function client(user = 'recipient') {
-	return server.jazz.forReqUser(request(user))
+	return backend.forUser({ userId: user })
 }
 beforeEach(async () => {
 	server = await startTestJazz({ app, permissions })
+	backend = await getJazzBackendClient(server.jazz)
 	const [owner, recipient, other] = await Promise.all([
 		server.jazz.createAccountFor('owner'),
 		server.jazz.createAccountFor('recipient'),
@@ -107,7 +111,7 @@ beforeEach(async () => {
 	foreignDocumentId = crypto.randomUUID()
 	offerId = crypto.randomUUID()
 	secondOfferId = crypto.randomUUID()
-	const tx = server.jazz.db.beginTransaction()
+	const tx = backend.db.beginTransaction()
 	tx.insert(app.libraries, { ownerId, bootstrapVersion: '1' }, { id: libraryId })
 	tx.insert(app.libraries, { ownerId: otherId, bootstrapVersion: '1' }, { id: foreignLibraryId })
 	for (const id of [documentId, secondDocumentId])
@@ -301,7 +305,7 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		const recipient = await client()
 		expect(await recipient.all(app.libraryDocuments, { tier: 'remote' })).toEqual([])
 		expect(
-			(await server.jazz.db.one(app.sharingOffers.where({ id: offerId })))?.consumedAccountId
+			(await backend.db.one(app.sharingOffers.where({ id: offerId })))?.consumedAccountId
 		).toBeNull()
 		expect(await (await handle(call('accept'))).json()).toMatchObject({
 			outcome: 'completed',
@@ -320,7 +324,7 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			outcome: 'completed',
 			settlement: { kind: 'confirmed', decision: { outcome: 'joined' } }
 		})
-		const members = await server.jazz.db.all(
+		const members = await backend.db.all(
 			app.sharingMembers.where({ libraryId, accountId: recipientId }),
 			{ tier: 'remote' }
 		)
@@ -330,20 +334,19 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		expect(
 			(await recipient.all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
 		).toEqual([documentId])
-		const firstGrants = await server.jazz.db.all(
-			app.sharingGrants.where({ accountId: recipientId }),
-			{ tier: 'remote' }
-		)
+		const firstGrants = await backend.db.all(app.sharingGrants.where({ accountId: recipientId }), {
+			tier: 'remote'
+		})
 		const second = await toPromise(start(secondOfferId))
 		expect(second).toMatchObject({
 			settlement: { kind: 'confirmed', decision: { outcome: 'joined', membershipId: original.id } }
 		})
 		expect(
-			await server.jazz.db.all(app.sharingMembers.where({ accountId: recipientId }), {
+			await backend.db.all(app.sharingMembers.where({ accountId: recipientId }), {
 				tier: 'remote'
 			})
 		).toEqual(members)
-		const grants = await server.jazz.db.all(app.sharingGrants.where({ accountId: recipientId }), {
+		const grants = await backend.db.all(app.sharingGrants.where({ accountId: recipientId }), {
 			tier: 'remote'
 		})
 		expect(grants).toHaveLength(2)
@@ -364,11 +367,11 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			outcome: 'reconciled',
 			status: { outcome: 'accepted', workspaceId: libraryId }
 		})
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
-		const grants = await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
+		const grants = await backend.db.all(app.sharingGrants, { tier: 'remote' })
 		const grant = grants[0]
 		if (!grant) throw new Error('Missing native grant')
-		await server.jazz.db.delete(app.sharingGrants, grant.id).wait({ tier: 'global' })
+		await backend.db.delete(app.sharingGrants, grant.id).wait({ tier: 'global' })
 		expect(await toPromise(start(offerId, operationId))).toMatchObject({
 			settlement: { kind: 'confirmed', decision: { outcome: 'denied' } }
 		})
@@ -376,21 +379,21 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			outcome: 'reconciled',
 			status: { outcome: 'accessEnded' }
 		})
-		expect(await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })).toHaveLength(1)
-		expect(await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })).toEqual([])
+		expect(await backend.db.all(app.sharingMembers, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingGrants, { tier: 'remote' })).toEqual([])
 		expect(await (await client()).all(app.libraryDocuments, { tier: 'remote' })).toEqual([])
 	})
 	it('keeps accepted access independent while a lost-and-restored inviter cannot revive a revoked pending offer', async () => {
 		const operationId = crypto.randomUUID()
 		await toPromise(start(offerId, operationId))
-		const tx = server.jazz.db.beginSerializableTransaction()
+		const tx = backend.db.beginSerializableTransaction()
 		tx.update(app.libraries, libraryId, { ownerId: otherId })
 		tx.update(app.sharingOffers, secondOfferId, { revoked: true })
 		await tx.commit().wait()
 		expect(await toPromise(start(offerId, operationId))).toMatchObject({
 			settlement: { kind: 'confirmed', decision: { outcome: 'joined' } }
 		})
-		await server.jazz.db.update(app.libraries, libraryId, { ownerId }).wait({ tier: 'global' })
+		await backend.db.update(app.libraries, libraryId, { ownerId }).wait({ tier: 'global' })
 		expect(await toPromise(start(secondOfferId))).toMatchObject({
 			settlement: { kind: 'confirmed', decision: { outcome: 'revoked' } }
 		})
@@ -399,14 +402,14 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		).toEqual([documentId])
 	})
 	it('refuses a private offer naming a document from a different actual library', async () => {
-		await server.jazz.db
+		await backend.db
 			.update(app.sharingOffers, offerId, { documentId: foreignDocumentId })
 			.wait({ tier: 'global' })
 		expect(await toPromise(start())).toMatchObject({
 			settlement: { kind: 'confirmed', decision: { outcome: 'denied' } }
 		})
-		expect(await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })).toEqual([])
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual([])
+		expect(await backend.db.all(app.sharingMembers, { tier: 'remote' })).toEqual([])
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual([])
 	})
 	it('rejects a stale concurrent single-use acceptance without duplicating membership, scope or evidence', async () => {
 		const observed = Promise.withResolvers<void>(),
@@ -431,18 +434,18 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		release.resolve()
 		const rejected = await toPromise(loser)
 		expect(rejected).toMatchObject({ outcome: 'failed', settlement: { kind: 'unknown' } })
-		const members = await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })
+		const members = await backend.db.all(app.sharingMembers, { tier: 'remote' })
 		expect(members).toHaveLength(1)
 		expect(members[0]?.accountId).toBe(otherId)
-		expect(await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })).toHaveLength(1)
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingGrants, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
 	})
 	it('withdraws document access when its exact membership is removed and rejects forged direct self-grants', async () => {
 		await toPromise(start())
-		const members = await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })
+		const members = await backend.db.all(app.sharingMembers, { tier: 'remote' })
 		const member = members[0]
 		if (!member) throw new Error('Missing native membership')
-		await server.jazz.db.delete(app.sharingMembers, member.id).wait({ tier: 'global' })
+		await backend.db.delete(app.sharingMembers, member.id).wait({ tier: 'global' })
 		const recipient = await client()
 		expect(await recipient.all(app.libraryDocuments, { tier: 'remote' })).toEqual([])
 		await expect(async () => {
@@ -453,10 +456,10 @@ describe('shared invitation owner with native Clipper library/document scope', (
 	})
 	it('denies malformed cross-library native grants independently of the invitation owner', async () => {
 		await toPromise(start())
-		const members = await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })
+		const members = await backend.db.all(app.sharingMembers, { tier: 'remote' })
 		const member = members[0]
 		if (!member) throw new Error('Missing native membership')
-		const tx = server.jazz.db.beginTransaction()
+		const tx = backend.db.beginTransaction()
 		// Deliberately malformed private rows, written by test authority rather
 		// than by the workflow. Each of the two native parent checks must hold.
 		tx.insert(app.sharingGrants, {
@@ -479,8 +482,8 @@ describe('shared invitation owner with native Clipper library/document scope', (
 		expect(
 			(await recipient.all(app.sharingGrants, { tier: 'remote' })).map((row) => row.documentId)
 		).toEqual([documentId])
-		await server.jazz.db.delete(app.sharingMembers, member.id).wait({ tier: 'global' })
-		await server.jazz.db
+		await backend.db.delete(app.sharingMembers, member.id).wait({ tier: 'global' })
+		await backend.db
 			.insert(app.sharingMembers, { libraryId, accountId: recipientId })
 			.wait({ tier: 'global' })
 		// A replacement membership must not reactivate grants tied to the old ID.
@@ -510,20 +513,20 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			settlement: { kind: 'unknown' }
 		})
 		expect(
-			await server.jazz.db.all(app.sharingMembers.where({ accountId: recipientId }), {
+			await backend.db.all(app.sharingMembers.where({ accountId: recipientId }), {
 				tier: 'remote'
 			})
 		).toHaveLength(1)
 		expect(
 			(await (await client()).all(app.libraryDocuments, { tier: 'remote' })).map((row) => row.id)
 		).toEqual([secondDocumentId])
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
 	})
 	it('recovers accepted access without a code after the private offer and inviter authority are gone', async () => {
 		const operationId = crypto.randomUUID()
 		await toPromise(start(offerId, operationId))
-		const before = await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })
-		const tx = server.jazz.db.beginSerializableTransaction()
+		const before = await backend.db.all(app.sharingRedemptions, { tier: 'remote' })
+		const tx = backend.db.beginSerializableTransaction()
 		tx.delete(app.sharingOffers, offerId)
 		tx.update(app.libraries, libraryId, { ownerId: otherId })
 		await tx.commit().wait()
@@ -534,11 +537,11 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			settlement: { kind: 'notStarted' },
 			status: { outcome: 'accepted', workspaceId: libraryId, membershipId: before[0]?.membershipId }
 		})
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual(before)
-		const grants = await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual(before)
+		const grants = await backend.db.all(app.sharingGrants, { tier: 'remote' })
 		const grant = grants[0]
 		if (!grant) throw new Error('Missing accepted grant')
-		const replace = server.jazz.db.beginSerializableTransaction()
+		const replace = backend.db.beginSerializableTransaction()
 		replace.delete(app.sharingGrants, grant.id)
 		replace.insert(app.sharingGrants, {
 			libraryId,
@@ -551,7 +554,7 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			outcome: 'reconciled',
 			status: { outcome: 'accessEnded' }
 		})
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual(before)
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toEqual(before)
 	})
 	it("does not disclose private offers or another caller's evidence through status guesses", async () => {
 		const operationId = crypto.randomUUID()
@@ -578,16 +581,16 @@ describe('shared invitation owner with native Clipper library/document scope', (
 			outcome: 'reconciled',
 			status: { outcome: 'unresolved' }
 		})
-		await server.jazz.db
+		await backend.db
 			.update(app.sharingOffers, secondOfferId, { revoked: true })
 			.wait({ tier: 'global' })
 		expect(await toPromise(status(secondOfferId, operationId))).toMatchObject({
 			outcome: 'reconciled',
 			status: { outcome: 'unresolved' }
 		})
-		expect(await server.jazz.db.all(app.sharingMembers, { tier: 'remote' })).toHaveLength(1)
-		expect(await server.jazz.db.all(app.sharingGrants, { tier: 'remote' })).toHaveLength(1)
-		expect(await server.jazz.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingMembers, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingGrants, { tier: 'remote' })).toHaveLength(1)
+		expect(await backend.db.all(app.sharingRedemptions, { tier: 'remote' })).toHaveLength(1)
 	})
 })
 

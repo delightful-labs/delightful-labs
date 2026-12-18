@@ -1,3 +1,4 @@
+import type { JazzRequestAuthority } from './hosted-client.js'
 import { createHash, timingSafeEqual, randomBytes } from 'node:crypto'
 import { isRequestAuthenticationError, isNoJazzAccountError, type Jazz } from 'jazz-tools/backend'
 import {
@@ -93,7 +94,7 @@ export function verifyInvitationCode(code: string, digest: string): boolean {
 	return expected.length === actual.length && timingSafeEqual(expected, actual)
 }
 
-type Client = Pick<Jazz, 'withAttribution'>
+type Client = JazzRequestAuthority
 type Admission = InvitationAuthorityAdmission<Transaction<'serializable'>, SerializableWriteHandle>
 
 /** Server-only request attribution. The host retains its backend session.
@@ -111,7 +112,7 @@ export function createJazzInvitationAuthority(
 			Readonly<{ write: SerializableWriteHandle }>
 		>
 	) => void,
-	options?: Parameters<Jazz['withAttribution']>[1]
+	options?: Parameters<Jazz['sessionFor']>[1]
 ) {
 	const admissionOptions = { deviceAccounts: options?.deviceAccounts === true }
 	const transactions = {
@@ -132,13 +133,15 @@ export function createJazzInvitationAuthority(
 					method: request.method,
 					headers: new Headers(request.headers)
 				})
-				const db = await client.withAttribution(captured, admissionOptions)
-				const accountId = db.getAuthState().session?.user
-				if (!accountId) return { outcome: 'unauthenticated' }
+				const session = await client.sessionFor(captured, admissionOptions)
+				const accountId = session?.user
+				if (!session || !accountId) return { outcome: 'unauthenticated' }
 				// A client scope claim can refuse a stale cookie binding; it never supplies authority.
 				const expectedAccountId = captured.headers.get('x-delightful-account-id')
 				if (expectedAccountId !== null && expectedAccountId !== accountId)
 					return { outcome: 'unauthenticated' }
+				const db = await client.withAttribution(session)
+				if (db.getAuthState().session?.user !== accountId) return { outcome: 'unauthenticated' }
 				return {
 					outcome: 'admitted',
 					accountId,

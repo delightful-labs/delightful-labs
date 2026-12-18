@@ -667,6 +667,14 @@ export function createFinanceWorkerClient(
 					selection: scope.selection
 				})
 			),
+		deleteWorkspace: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'DELETE_WORKSPACE', ...commandScope(scope) })
+			),
+		retryDeleteNavigation: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'RETRY_DELETE_NAVIGATION', ...commandScope(scope) })
+			),
 		workspaceSettingsCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) =>
 			worker.postMessage(
 				financeWorkerCommand.parse({

@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { createServer } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -47,7 +48,7 @@ async function startAuthority(directory: string, port = 0) {
 		throw error
 	}
 	return {
-		db: backend.db,
+		db: await getJazzBackendDb(backend),
 		serverUrl,
 		port: address.port,
 		appId: backend.appId,

@@ -1,3 +1,5 @@
+import type { Db } from 'jazz-tools'
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { extensionId, extensionPublicKey } from '../../../tooling/extension-identity.js'
 /// <reference types="chrome" />
 import { test, expect, chromium } from '@playwright/test'
@@ -33,6 +35,7 @@ const machineEvidence = new WeakMap<BrowserContext, z.infer<typeof machineEviden
 const webUrl = process.env.CLIPPER_TEST_WEB_URL ?? 'http://127.0.0.1:5180'
 let authority: Awaited<ReturnType<typeof startLocalJazzServer>>
 let audit: ReturnType<typeof createJazz>
+let auditDb: Db
 const metadata = {
 	excerpt: 'Full browser description café 🦊. '.repeat(200).trim(),
 	author: 'Ada Example',
@@ -69,6 +72,7 @@ test.beforeAll(async () => {
 		authenticate: acceptDeviceAccounts
 	})
 	await audit.ready()
+	auditDb = await getJazzBackendDb(audit)
 	await new Promise<void>((resolve) =>
 		sourceServer.listen(Number(process.env.CLIPPER_TEST_SOURCE_PORT ?? 5230), '127.0.0.1', resolve)
 	)
@@ -335,7 +339,7 @@ test('toolbar saves directly, shows a top bar, and syncs rendered content withou
 				reader.getByText('Only present after JavaScript rendering.', { exact: false })
 			).toBeVisible()
 			const documentId = new URL(reader.url()).pathname.split('/').pop()!
-			const savedDocument = await audit.db.one(
+			const savedDocument = await auditDb.one(
 				app.libraryDocuments.where({ id: documentId }).include({ attachment: { site: true } })
 			)
 			expect(savedDocument).toMatchObject({
@@ -349,7 +353,7 @@ test('toolbar saves directly, shows a top bar, and syncs rendered content withou
 			const attachmentId = savedDocument?.attachment?.id
 			if (!attachmentId) throw new Error('Missing Article attachment')
 			expect(
-				await audit.db.one(
+				await auditDb.one(
 					app.articleImages.where({
 						articleId: attachmentId,
 						sourceUrl: metadata.featuredImageUrl

@@ -25,10 +25,31 @@ const validOptionalAmountMinor = (value: s.ValueHandle<unknown, 'bigint'>) =>
 
 const mine = { userId: session.user }
 
+const activeWorkspace = (organizationId: s.Uuid) =>
+	exists.organizations({ id: organizationId, deletionRequestedBy: null })
+const deletingOwner = { ownerId: session.user, deletionRequestedBy: session.user }
+const isDeletingWorkspaceOwner = (organizationId: s.Uuid) =>
+	exists.organizations({ id: organizationId, ...deletingOwner })
+const isWorkspaceOwner = (organizationId: s.Uuid) =>
+	allOf(
+		exists.organizations({ id: organizationId, ownerId: session.user }),
+		exists.organizationMembers({ organizationId, userId: session.user, role: 'owner' })
+	)
+const isDeletingFile = (fileId: s.Uuid) =>
+	anyOf(
+		exists.files({ id: fileId }).hop('organization', deletingOwner),
+		exists.files({ id: fileId }).hop('transaction').hop('organization', deletingOwner),
+		exists.files({ id: fileId }).hop('account').hop('organization', deletingOwner)
+	)
+
 const isOrganizationMemberWithRole = (
 	organizationId: s.Uuid,
 	role: 'owner' | 'admin' | 'member' | 'viewer'
-) => exists.organizationMembers({ organizationId, userId: session.user, role })
+) =>
+	allOf(
+		activeWorkspace(organizationId),
+		exists.organizationMembers({ organizationId, userId: session.user, role })
+	)
 
 const isAdmin = (organizationId: s.Uuid) =>
 	anyOf(
@@ -36,16 +57,24 @@ const isAdmin = (organizationId: s.Uuid) =>
 		isOrganizationMemberWithRole(organizationId, 'admin')
 	)
 
-const canReadMembership = (organizationId: s.Uuid) => anyOf(mine, isAdmin(organizationId))
+const canReadMembership = (organizationId: s.Uuid) =>
+	anyOf(mine, isAdmin(organizationId), isDeletingWorkspaceOwner(organizationId))
 
 const hasMembershipScope = (
 	organizationId: s.Uuid,
 	role: 'owner' | 'admin' | 'member' | 'viewer',
 	accountAccessMode: 'all' | 'selected'
-) => exists.organizationMembers({ organizationId, userId: session.user, role, accountAccessMode })
+) =>
+	allOf(
+		activeWorkspace(organizationId),
+		exists.organizationMembers({ organizationId, userId: session.user, role, accountAccessMode })
+	)
 
 const isOrganizationMember = (organizationId: s.Uuid) =>
-	exists.organizationMembers({ organizationId, userId: session.user })
+	allOf(
+		activeWorkspace(organizationId),
+		exists.organizationMembers({ organizationId, userId: session.user })
+	)
 
 const ownsIncompleteRestore = (workspaceId: s.Uuid) =>
 	exists.restoreOperations({ workspaceId, ownerId: session.user, status: 'incomplete' })
@@ -89,7 +118,8 @@ const canReadAccountOrRestore = (organizationId: s.Uuid, accountId: s.Uuid) =>
 			),
 			allOf(isOrganizationMember(organizationId), hasAccountReadGrant(organizationId, accountId))
 		),
-		ownsIncompleteRestore(organizationId)
+		ownsIncompleteRestore(organizationId),
+		isDeletingWorkspaceOwner(organizationId)
 	)
 
 const canWriteAllAccounts = (organizationId: s.Uuid) =>
@@ -180,6 +210,7 @@ const canEditAccountSettings = (organizationId: s.Uuid, accountId: s.Uuid) =>
 
 const canReadWholeWorkspaceOrRestore = (organizationId: s.Uuid) =>
 	anyOf(
+		isDeletingWorkspaceOwner(organizationId),
 		isAdmin(organizationId),
 		hasMembershipScope(organizationId, 'member', 'all'),
 		hasMembershipScope(organizationId, 'viewer', 'all'),
@@ -651,32 +682,36 @@ export const permissions = definePermissions({
 		// Live access changes are owned by authenticated, authority-confirmed administration.
 		insert: (accountMembership) => ownsIncompleteRestore(accountMembership.organizationId),
 		update: false,
-		delete: false
+		delete: (accountMembership) => isDeletingWorkspaceOwner(accountMembership.organizationId)
 	},
 	accounts: {
 		read: (account) => canReadAccountOrRestore(account.organizationId, account.id),
 		insert: (account) =>
 			anyOf(
-				allOf(isAdmin(account.organizationId), { archivedAt: null, catalogScope: null }),
-				allOf(ownsIncompleteRestore(account.organizationId), { catalogScope: null })
+				allOf(isAdmin(account.organizationId), { archivedAt: null }),
+				ownsIncompleteRestore(account.organizationId)
 			),
 		updateIf: (account) => canEditAccountSettings(account.organizationId, account.id),
 		updateTo: (account, old) =>
 			allOf(canEditAccountSettings(account.organizationId, account.id), {
-				organizationId: old.organizationId,
-				catalogScope: old.catalogScope
+				organizationId: old.organizationId
 			}),
-		delete: false
+		delete: (account) => isDeletingWorkspaceOwner(account.organizationId)
 	},
 	batchTemplates: {
 		read: (batchTemplate) => canReadWholeWorkspaceOrRestore(batchTemplate.organizationId),
 		insert: (batchTemplate) => canWriteAllAccountsOrRestore(batchTemplate.organizationId),
 		update: (batchTemplate) => canWriteAllAccounts(batchTemplate.organizationId),
-		delete: (batchTemplate) => isAdmin(batchTemplate.organizationId)
+		delete: (batchTemplate) =>
+			anyOf(
+				isDeletingWorkspaceOwner(batchTemplate.organizationId),
+				isAdmin(batchTemplate.organizationId)
+			)
 	},
 	categories: {
 		read: (category) =>
 			anyOf(
+				isDeletingWorkspaceOwner(category.organizationId),
 				definitionAdmin(category.organizationId),
 				definitionAvailability(
 					'accountCategories',
@@ -689,7 +724,6 @@ export const permissions = definePermissions({
 			),
 		insert: (category) =>
 			allOf(
-				{ catalogAccountId: null },
 				anyOf(
 					allOf(isAdmin(category.organizationId), { deleted: false }),
 					allOf(
@@ -709,12 +743,11 @@ export const permissions = definePermissions({
 			allOf(canManageCategory(category.organizationId, category.id), {
 				organizationId: old.organizationId,
 				initialAvailabilityId: old.initialAvailabilityId,
-				catalogAccountId: old.catalogAccountId,
 				kind: old.kind,
 				isSystem: old.isSystem,
 				deleted: old.deleted
 			}),
-		delete: false
+		delete: (category) => isDeletingWorkspaceOwner(category.organizationId)
 	},
 	accountCategories: {
 		read: (link) =>
@@ -737,7 +770,7 @@ export const permissions = definePermissions({
 				)
 			),
 		update: false,
-		delete: false
+		delete: (link) => isDeletingWorkspaceOwner(link.organizationId)
 	},
 	accountTags: {
 		read: (link) =>
@@ -757,13 +790,13 @@ export const permissions = definePermissions({
 				)
 			),
 		update: false,
-		delete: false
+		delete: (link) => isDeletingWorkspaceOwner(link.organizationId)
 	},
 	checkDetails: {
-		read: false,
+		read: (checkDetails) => isDeletingWorkspaceOwner(checkDetails.organizationId),
 		insert: false,
 		update: false,
-		delete: false
+		delete: (checkDetails) => anyOf(isDeletingWorkspaceOwner(checkDetails.organizationId), false)
 	},
 	checks: {
 		read: (check) => canReadAccountOrRestore(check.organizationId, check.accountId),
@@ -785,11 +818,12 @@ export const permissions = definePermissions({
 				activeAccountMatches(check.accountId, check.organizationId),
 				{ organizationId: old.organizationId }
 			),
-		delete: false
+		delete: (check) => anyOf(isDeletingWorkspaceOwner(check.organizationId), false)
 	},
 	files: {
 		read: (file) =>
 			anyOf(
+				isDeletingFile(file.id),
 				allOf(
 					allowedTo.read(file.transaction),
 					exists.transactionAttachments({ fileId: file.id, transactionId: file.transactionId })
@@ -838,7 +872,7 @@ export const permissions = definePermissions({
 				)
 			),
 		update: false,
-		delete: (file) => canUpdateTransactionFile(file)
+		delete: (file) => anyOf(isDeletingFile(file.id), canUpdateTransactionFile(file))
 	},
 	internalTransfers: {
 		read: (internalTransfer) =>
@@ -1064,10 +1098,13 @@ export const permissions = definePermissions({
 			),
 		update: false,
 		delete: (internalTransfer) =>
-			canWriteBothAccounts(
-				internalTransfer.organizationId,
-				internalTransfer.expenseAccountId,
-				internalTransfer.incomeAccountId
+			anyOf(
+				isDeletingWorkspaceOwner(internalTransfer.organizationId),
+				canWriteBothAccounts(
+					internalTransfer.organizationId,
+					internalTransfer.expenseAccountId,
+					internalTransfer.incomeAccountId
+				)
 			)
 	},
 	organizationMembers: {
@@ -1098,21 +1135,39 @@ export const permissions = definePermissions({
 					exists.profiles({ id: organizationMember.profileId, userId: session.user })
 				)
 			),
-		delete: false
+		delete: (organizationMember) => isDeletingWorkspaceOwner(organizationMember.organizationId)
 	},
 	organizations: {
-		read: (organization) => isOrganizationMember(organization.id),
-		insert: ownerIsMe,
-		updateIf: (organization) => isAdmin(organization.id),
+		read: (organization) =>
+			anyOf(isOrganizationMember(organization.id), isDeletingWorkspaceOwner(organization.id)),
+		insert: allOf(ownerIsMe, { deletionRequestedBy: null }),
+		updateIf: (organization) =>
+			anyOf(isAdmin(organization.id), isDeletingWorkspaceOwner(organization.id)),
 		updateTo: (organization, old) =>
-			allOf(
-				isAdmin(organization.id),
-				{ ownerId: old.ownerId, initialMembershipId: old.initialMembershipId },
-				anyOf(allOf({ restoreOperationId: null }, workspacePublished(organization.id)), {
+			anyOf(
+				allOf(
+					isAdmin(organization.id),
+					{
+						deletionRequestedBy: old.deletionRequestedBy,
+						ownerId: old.ownerId,
+						initialMembershipId: old.initialMembershipId
+					},
+					anyOf(allOf({ restoreOperationId: null }, workspacePublished(organization.id)), {
+						restoreOperationId: old.restoreOperationId
+					})
+				),
+				allOf(isWorkspaceOwner(organization.id), {
+					deletionRequestedBy: session.user,
+					ownerId: old.ownerId,
+					initialMembershipId: old.initialMembershipId,
+					name: old.name,
+					kind: old.kind,
+					defaultCurrency: old.defaultCurrency,
 					restoreOperationId: old.restoreOperationId
 				})
 			),
-		delete: false
+		delete: (organization) =>
+			allOf(isWorkspaceOwner(organization.id), { deletionRequestedBy: session.user })
 	},
 	profiles: {
 		read: anyOf(
@@ -1139,6 +1194,7 @@ export const permissions = definePermissions({
 	restoreOperations: {
 		read: (restoreOperation) =>
 			anyOf(
+				isDeletingWorkspaceOwner(restoreOperation.workspaceId),
 				{ ownerId: session.user, status: 'incomplete' },
 				allOf(
 					{ status: 'active' },
@@ -1177,7 +1233,7 @@ export const permissions = definePermissions({
 					status: 'incomplete'
 				})
 			),
-		delete: false
+		delete: (restoreOperation) => isDeletingWorkspaceOwner(restoreOperation.workspaceId)
 	},
 	simplefinAccountLinks: {
 		read: (simplefinAccountLink) => isAdmin(simplefinAccountLink.organizationId),
@@ -1197,7 +1253,11 @@ export const permissions = definePermissions({
 		delete: (simplefinAccountLink) => isAdmin(simplefinAccountLink.organizationId)
 	},
 	simplefinConnections: {
-		read: (simplefinConnection) => isAdmin(simplefinConnection.organizationId),
+		read: (simplefinConnection) =>
+			anyOf(
+				isAdmin(simplefinConnection.organizationId),
+				isDeletingWorkspaceOwner(simplefinConnection.organizationId)
+			),
 		insert: (simplefinConnection) =>
 			allOf(ownsAdminConnection(simplefinConnection.organizationId), { accessUrl: '' }),
 		updateIf: (simplefinConnection) => ownsAdminConnection(simplefinConnection.organizationId),
@@ -1207,7 +1267,11 @@ export const permissions = definePermissions({
 				{ accessUrl: '' },
 				{ organizationId: old.organizationId, ownerId: old.ownerId }
 			),
-		delete: (simplefinConnection) => ownsAdminConnection(simplefinConnection.organizationId)
+		delete: (simplefinConnection) =>
+			anyOf(
+				isDeletingWorkspaceOwner(simplefinConnection.organizationId),
+				ownsAdminConnection(simplefinConnection.organizationId)
+			)
 	},
 	simplefinSyncAccountResults: {
 		read: (simplefinSyncAccountResult) => allowedTo.read(simplefinSyncAccountResult.attempt),
@@ -1221,10 +1285,18 @@ export const permissions = definePermissions({
 				accountId: old.accountId,
 				accountName: old.accountName
 			}),
-		delete: (simplefinSyncAccountResult) => allowedTo.delete(simplefinSyncAccountResult.attempt)
+		delete: (simplefinSyncAccountResult) =>
+			anyOf(
+				isDeletingWorkspaceOwner(simplefinSyncAccountResult.organizationId),
+				allowedTo.delete(simplefinSyncAccountResult.attempt)
+			)
 	},
 	simplefinSyncAttempts: {
-		read: (simplefinSyncAttempt) => isAdmin(simplefinSyncAttempt.organizationId),
+		read: (simplefinSyncAttempt) =>
+			anyOf(
+				isAdmin(simplefinSyncAttempt.organizationId),
+				isDeletingWorkspaceOwner(simplefinSyncAttempt.organizationId)
+			),
 		insert: (simplefinSyncAttempt) =>
 			allOf(
 				canStartSyncAttempt(
@@ -1258,25 +1330,28 @@ export const permissions = definePermissions({
 				}
 			),
 		delete: (simplefinSyncAttempt) =>
-			allOf(
-				canStartSyncAttempt(
-					simplefinSyncAttempt.organizationId,
-					simplefinSyncAttempt.connectionId,
-					simplefinSyncAttempt.initiatedBy
-				),
-				{ outcome: ne('unfinished'), finishedAt: ne(null) }
+			anyOf(
+				isDeletingWorkspaceOwner(simplefinSyncAttempt.organizationId),
+				allOf(
+					canStartSyncAttempt(
+						simplefinSyncAttempt.organizationId,
+						simplefinSyncAttempt.connectionId,
+						simplefinSyncAttempt.initiatedBy
+					),
+					{ outcome: ne('unfinished'), finishedAt: ne(null) }
+				)
 			)
 	},
 	tags: {
 		read: (tag) =>
 			anyOf(
+				isDeletingWorkspaceOwner(tag.organizationId),
 				definitionAdmin(tag.organizationId),
 				definitionAvailability('accountTags', 'tagId', tag.organizationId, tag.id),
 				tagHistoryAccess(tag.organizationId, tag.id)
 			),
 		insert: (tag) =>
 			allOf(
-				{ catalogAccountId: null },
 				canCreateDefinition(tag.organizationId),
 				anyOf(definitionAdmin(tag.organizationId), ne(tag.initialAvailabilityId, null)),
 				optionalCategoryMatches(tag.categoryId, tag.organizationId, tag.kind),
@@ -1291,11 +1366,10 @@ export const permissions = definePermissions({
 				{
 					organizationId: old.organizationId,
 					kind: old.kind,
-					initialAvailabilityId: old.initialAvailabilityId,
-					catalogAccountId: old.catalogAccountId
+					initialAvailabilityId: old.initialAvailabilityId
 				}
 			),
-		delete: false
+		delete: (tag) => isDeletingWorkspaceOwner(tag.organizationId)
 	},
 	transactionAttachments: {
 		read: (transactionAttachment) => allowedTo.read(transactionAttachment.transaction),
@@ -1313,36 +1387,49 @@ export const permissions = definePermissions({
 				allowedTo.update(transactionAttachment.transaction),
 				fileMatches(transactionAttachment.fileId, transactionAttachment.transactionId)
 			),
-		delete: (transactionAttachment) => allowedTo.update(transactionAttachment.transaction)
+		delete: (transactionAttachment) =>
+			anyOf(
+				allowedTo.update(transactionAttachment.transaction),
+				exists
+					.transactions({ id: transactionAttachment.transactionId })
+					.hop('organization', deletingOwner)
+			)
 	},
 	transactionBatches: {
 		read: (transactionBatch) => canReadWholeWorkspaceOrRestore(transactionBatch.organizationId),
 		insert: (transactionBatch) => canWriteAllAccountsOrRestore(transactionBatch.organizationId),
 		update: (transactionBatch) => canWriteAllAccounts(transactionBatch.organizationId),
-		delete: (transactionBatch) => isAdmin(transactionBatch.organizationId)
+		delete: (transactionBatch) =>
+			anyOf(
+				isDeletingWorkspaceOwner(transactionBatch.organizationId),
+				isAdmin(transactionBatch.organizationId)
+			)
 	},
 	transactionTags: {
 		read: (transactionTag) =>
-			allOf(
-				allowedTo.read(transactionTag.transaction),
-				transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
-				tagMatches(transactionTag.tagId, transactionTag.organizationId),
-				// An inactive workspace link must not make its private tag readable
-				// through tags.read inheritance. Scoped inactive links remain available
-				// to their catalog editors for native reassignment.
-				anyOf(
-					{ assigned: true },
-					definitionAvailability(
-						'accountTags',
-						'tagId',
-						transactionTag.organizationId,
-						transactionTag.tagId
+			anyOf(
+				isDeletingWorkspaceOwner(transactionTag.organizationId),
+				allOf(
+					allowedTo.read(transactionTag.transaction),
+					transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
+					tagMatches(transactionTag.tagId, transactionTag.organizationId),
+					// An inactive workspace link must not make its private tag readable
+					// through tags.read inheritance. Scoped inactive links remain available
+					// to their catalog editors for native reassignment.
+					anyOf(
+						{ assigned: true },
+						definitionAvailability(
+							'accountTags',
+							'tagId',
+							transactionTag.organizationId,
+							transactionTag.tagId
+						)
+					),
+					anyOf(
+						{ accountId: null },
+						transactionTag.transaction.where({ accountId: transactionTag.accountId }),
+						canReadAccountOrRestore(transactionTag.organizationId, transactionTag.accountId)
 					)
-				),
-				anyOf(
-					{ accountId: null },
-					transactionTag.transaction.where({ accountId: transactionTag.accountId }),
-					canReadAccountOrRestore(transactionTag.organizationId, transactionTag.accountId)
 				)
 			),
 		insert: (transactionTag) =>
@@ -1407,10 +1494,13 @@ export const permissions = definePermissions({
 				)
 			),
 		delete: (transactionTag) =>
-			allOf(
-				allowedTo.update(transactionTag.transaction),
-				transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
-				tagMatches(transactionTag.tagId, transactionTag.organizationId)
+			anyOf(
+				isDeletingWorkspaceOwner(transactionTag.organizationId),
+				allOf(
+					allowedTo.update(transactionTag.transaction),
+					transactionMatches(transactionTag.transactionId, transactionTag.organizationId),
+					tagMatches(transactionTag.tagId, transactionTag.organizationId)
+				)
 			)
 	},
 	transactions: {
@@ -1508,22 +1598,25 @@ export const permissions = definePermissions({
 				)
 			),
 		delete: (transaction) =>
-			allOf(
-				anyOf(
-					isAdmin(transaction.organizationId),
-					allOf(
-						isOrganizationMemberWithRole(transaction.organizationId, 'member'),
-						hasSelectedAccountScope(transaction.organizationId),
-						hasAccountDeleteGrant(transaction.organizationId, transaction.accountId)
-					)
-				),
-				{ internalTransferId: null }
+			anyOf(
+				isDeletingWorkspaceOwner(transaction.organizationId),
+				allOf(
+					anyOf(
+						isAdmin(transaction.organizationId),
+						allOf(
+							isOrganizationMemberWithRole(transaction.organizationId, 'member'),
+							hasSelectedAccountScope(transaction.organizationId),
+							hasAccountDeleteGrant(transaction.organizationId, transaction.accountId)
+						)
+					),
+					{ internalTransferId: null }
+				)
 			)
 	},
 	uploads: {
-		read: false,
+		read: (upload) => isDeletingFile(upload.fileId),
 		insert: false,
 		update: false,
-		delete: false
+		delete: (upload) => isDeletingFile(upload.fileId)
 	}
 })

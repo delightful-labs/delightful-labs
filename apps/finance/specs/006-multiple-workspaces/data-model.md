@@ -278,11 +278,11 @@ controls in Finance and Clipper; Finance supplies its account/category relations
 Native findings and implementation acceptance gates are in
 [research.md](research.md#shared-definition-permission-validation-2026-12-15).
 
-### Existing PR implementation: account catalog boundary (superseded target)
+### Historical preview: account catalog boundary (retired)
 
-The following describes the current PR implementation and compatibility fields,
-not the recommended shared-definition target. Its behavior must be replaced only
-through the reviewed migration/implementation above.
+The following records an earlier agent-created preview. The owner authorized
+retiring its data compatibility; these scope fields and unpublished migrations
+are removed. The shared-definition model above is the active implementation.
 
 Categories and tags carry a nullable `catalogAccountId`; null retains the private
 workspace catalog, and an account UUID identifies that account's complete catalog.

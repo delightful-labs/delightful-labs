@@ -1,3 +1,4 @@
+import { jazzRequestAuthority } from 'delightful-local-first/backend/jazz/hosted-client'
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import type { Jazz } from 'jazz-tools/backend'
 import type { Transaction, RowOf } from 'jazz-tools'
@@ -79,7 +80,11 @@ async function readScope(
 			: null,
 		policy: {
 			workspace: workspace
-				? { id: workspace.id, restoreOperationId: workspace.restoreOperationId }
+				? {
+						id: workspace.id,
+						restoreOperationId: workspace.restoreOperationId,
+						deletionRequestedBy: workspace.deletionRequestedBy
+					}
 				: null,
 			restore: restore ? { workspaceId: restore.workspaceId, status: restore.status } : null,
 			account: account
@@ -256,7 +261,9 @@ export function createFinanceAccountSharingAuthority(
 	jazz: Jazz,
 	retain: Parameters<typeof createJazzInvitationAuthority>[1]
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain, { deviceAccounts: true })
+	const native = createJazzInvitationAuthority(jazzRequestAuthority(jazz), retain, {
+		deviceAccounts: true
+	})
 	const capability: Capability = {
 		...native,
 		read: readFinanceSharingRecords,

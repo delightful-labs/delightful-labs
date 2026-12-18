@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { makeSignature } from 'better-auth/crypto'
 import { authorityFixtureCommand } from './authority-contract.js'
 import { configuredAuth } from '../../../src/lib/server/auth.js'
@@ -26,20 +27,21 @@ export async function fixtureAuthority(request: Request): Promise<Response> {
 	const parsed = authorityFixtureCommand.safeParse(value)
 	if (!parsed.success) return new Response(null, { status: 400 })
 	await jazz.ready()
+	const db = await getJazzBackendDb(jazz)
 	const command = parsed.data
 	const headers = { 'Cache-Control': 'no-store' }
 	if (command.kind === 'member') {
-		const row = await jazz.db.insert(app.organizationMembers, command.data).wait({ tier: 'global' })
+		const row = await db.insert(app.organizationMembers, command.data).wait({ tier: 'global' })
 		return Response.json({ id: row.id }, { headers })
 	}
 	if (command.kind === 'grant') {
-		const member = await jazz.db.one(
+		const member = await db.one(
 			app.organizationMembers.where({
 				organizationId: command.data.organizationId,
 				userId: command.data.userId
 			})
 		)
-		const row = await jazz.db
+		const row = await db
 			.insert(app.accountMemberships, {
 				...command.data,
 				membershipId: command.data.membershipId ?? member?.id ?? null,
@@ -50,7 +52,7 @@ export async function fixtureAuthority(request: Request): Promise<Response> {
 	}
 	if (command.kind === 'changeMember') {
 		const data = command.data
-		await jazz.db
+		await db
 			.update(app.organizationMembers, command.id, {
 				...(data.role !== undefined ? { role: data.role } : {}),
 				...(data.accountAccessMode !== undefined
@@ -62,7 +64,7 @@ export async function fixtureAuthority(request: Request): Promise<Response> {
 		return Response.json({ id: command.id }, { headers })
 	}
 	if (command.kind === 'deleteMember') {
-		await jazz.db.delete(app.organizationMembers, command.id).wait({ tier: 'global' })
+		await db.delete(app.organizationMembers, command.id).wait({ tier: 'global' })
 		return Response.json({ id: command.id }, { headers })
 	}
 	const auth = configuredAuth()
@@ -79,7 +81,7 @@ export async function fixtureAuthority(request: Request): Promise<Response> {
 	const workspaceId = crypto.randomUUID()
 	const profileId = crypto.randomUUID()
 	const membershipId = crypto.randomUUID()
-	const tx = jazz.db.beginTransaction()
+	const tx = db.beginTransaction()
 	tx.insert(
 		app.profiles,
 		{ userId: accountId, displayName: command.name, initialWorkspaceId: workspaceId },

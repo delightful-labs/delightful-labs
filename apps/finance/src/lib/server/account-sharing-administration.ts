@@ -1,3 +1,4 @@
+import { jazzRequestAuthority } from 'delightful-local-first/backend/jazz/hosted-client'
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { SerializableWriteHandle, Transaction } from 'jazz-tools'
@@ -22,7 +23,7 @@ import {
 	type FinanceAdministrationPlan,
 	type FinanceOfferPreparation
 } from '../machines/accounts/account-sharing-administration-policy.js'
-import { isWorkspacePublished } from '../domain/workspace-publication.js'
+import { isWorkspaceAvailableForSharing } from '../domain/account-sharing-policy.js'
 import { app } from '../queries.js'
 
 type Request = FinanceSharingAdministrationRequest
@@ -47,7 +48,9 @@ export function createFinanceSharingAdministration(
 		custody: DetachedTransaction<Tx, { write: SerializableWriteHandle }>
 	) => void
 ) {
-	const native = createJazzInvitationAuthority(jazz, retain, { deviceAccounts: true })
+	const native = createJazzInvitationAuthority(jazzRequestAuthority(jazz), retain, {
+		deviceAccounts: true
+	})
 	const capability: Capability = {
 		...native,
 		preparation: {
@@ -118,7 +121,7 @@ export function createFinanceSharingAdministration(
 				? await tx.one(app.restoreOperations.where({ id: workspace.restoreOperationId }))
 				: null
 			return {
-				published: isWorkspacePublished(workspace, restore),
+				published: isWorkspaceAvailableForSharing(workspace, restore),
 				members: members.map(({ id, userId, role, accountAccessMode }) => ({
 					id,
 					userId,

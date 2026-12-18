@@ -102,7 +102,7 @@
 				/>
 			</div>
 			<div class="application-content">
-				{#if live.current.workspaceNavigation?.showContent || (live.current.status !== 'ready' && (route.current.pathname === '/login' || route.current.pathname === '/account'))}
+				{#if (route.current.pathname === '/settings/workspace' && (live.current.workspaceDeletion?.canDelete || live.current.workspaceDeletion?.busy || live.current.workspaceDeletion?.messageKey)) || live.current.workspaceNavigation?.showContent || (live.current.status !== 'ready' && (route.current.pathname === '/login' || route.current.pathname === '/account'))}
 					{@render pageContent(live.current)}
 				{/if}
 			</div>

@@ -5,18 +5,15 @@ export { app } from './jazz.generated.js'
 // Workspace business data excludes restore and bootstrap provenance.
 export type Organization = Omit<
 	RowOf<typeof app.organizations>,
-	'restoreOperationId' | 'initialMembershipId'
+	'restoreOperationId' | 'initialMembershipId' | 'deletionRequestedBy'
 >
 export type OrganizationMember = RowOf<typeof app.organizationMembers>
 export type AccountMembership = RowOf<typeof app.accountMemberships>
-export type Account = Omit<RowOf<typeof app.accounts>, 'catalogScope'>
-export type Category = Omit<
-	RowOf<typeof app.categories>,
-	'initialAvailabilityId' | 'catalogAccountId'
->
+export type Account = RowOf<typeof app.accounts>
+export type Category = Omit<RowOf<typeof app.categories>, 'initialAvailabilityId'>
 export type AccountCategory = RowOf<typeof app.accountCategories>
 export type AccountTag = RowOf<typeof app.accountTags>
-export type Tag = Omit<RowOf<typeof app.tags>, 'initialAvailabilityId' | 'catalogAccountId'>
+export type Tag = Omit<RowOf<typeof app.tags>, 'initialAvailabilityId'>
 export type TransactionRow = RowOf<typeof app.transactions>
 export type InternalTransfer = RowOf<typeof app.internalTransfers>
 export type Check = RowOf<typeof app.checks>
