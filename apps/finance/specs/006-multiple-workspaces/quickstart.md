@@ -85,8 +85,16 @@ workspace-wide definitions and financial graph instead of unpublished previews.
 No user store is reset or backfilled as part of this change.
 
 The current candidate uses Jazz `2.0.0-beta.11` in Finance, Clipper and Local First.
-Its existing worker-host patch is rebased without new capability changes; the
-broker is rebuilt from the matching modules and verified against both WASM ABIs.
+Its existing worker-host patch is rebased; the broker is rebuilt from the
+matching modules and verified against both WASM ABIs. CI additionally exposed
+repeated native authentication refusals being collapsed to one reason before
+reaching a follower. The patch forwards Jazz's existing refusal epoch, allowing
+its account owner and backoff to distinguish another failed credential attempt.
+The actual cold-offline PDF restart/reconnect case failed within its 15-second
+assertion window before that fix and passes afterward with exact remote bytes.
+The assertion uses Playwright's existing `toPass` pattern to include transient
+read refusal in that same window; it stages no new write. Native authority,
+credential publication and renewal remain SDK-owned.
 Beta.11's explicit backend clients are bound through
 Local First's `backend/jazz/hosted-client` entry in both apps. Jazz owns and closes
 them; request verification uses native `sessionFor`, and attributed views retain
