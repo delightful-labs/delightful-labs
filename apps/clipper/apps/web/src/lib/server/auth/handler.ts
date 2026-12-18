@@ -1,3 +1,4 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { app } from '../../backend/jazz/jazz.generated.js'
 import { handleConfiguredAuth } from './completion-handler.js'
 import { createAuthServer, authConfiguration } from './server.js'
@@ -16,7 +17,10 @@ export function configuredAuth(): ReturnType<typeof createAuthServer> | undefine
 	})
 	if (!parsed.success) return undefined
 	return (auth ??= createAuthServer(
-		{ db: async () => (await import('../jazz.js')).jazz.db, schema: app },
+		{
+			db: async () => (await getJazzBackendClient((await import('../jazz.js')).jazz)).db,
+			schema: app
+		},
 		parsed.data
 	))
 }

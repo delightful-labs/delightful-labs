@@ -29,7 +29,9 @@ export default defineConfig({
 			'src/lib/diagnostics/**/*.test.ts',
 			'src/lib/backup/**/*.test.ts',
 			'src/lib/backend/**/*.test.ts',
-			'src/lib/integrations/**/*.test.ts'
+			'src/lib/integrations/**/*.test.ts',
+			'src/lib/http/**/*.test.ts',
+			'src/lib/transactions/**/*.test.ts'
 		],
 		allowOnly: !process.env.CI
 	}

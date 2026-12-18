@@ -1,10 +1,9 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 	import { InputText, Select } from 'delightful-ui'
 	import type { Tag, Category } from '#lib/queries.js'
 	import type { ManagementView } from '#lib/contracts/management-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import FormModal from '../forms/FormModal.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
@@ -14,7 +13,8 @@
 		onsubmit,
 		onreset,
 		onRetryReadiness,
-		categories
+		categories,
+		creationAccounts = []
 	}: {
 		scope: unknown
 		view: ManagementView<Tag>
@@ -23,28 +23,31 @@
 		onreset: (event: Event) => void
 		onRetryReadiness: () => void
 		categories: readonly Category[]
+		creationAccounts?: readonly {
+			accountId: string | null
+			name: string
+			categories: readonly Category[]
+		}[]
 	} = $props()
 	let kind = $state<string>(EXPENSE)
 	let categoryId = $state('')
+	let accountId = $state('')
+	const defaultAccountId = $derived(creationAccounts[0]?.accountId ?? '')
+	const categoryOptions = $derived(
+		creationAccounts.find((target) => (target.accountId ?? '') === accountId)?.categories ??
+			categories
+	)
 	const draftRevision = $derived(view.draftRevision)
 	$effect(() => {
 		void scope
 		void draftRevision
 		kind = EXPENSE
 		categoryId = ''
+		accountId = defaultAccountId
 	})
 </script>
 
-<FormFeedback
-	{view}
-	subject={m['nouns.tag']({ count: 1 })}
-	reasonText={(reason) => formReasonText[reason]()}
-	invalidMessage={m['forms.enter_subject']({
-		subject: m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })
-	})}
-	section="readiness"
-	{onRetryReadiness}
-/>
+<FormFeedback {view} section="readiness" {onRetryReadiness} />
 <FormModal
 	{scope}
 	label={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
@@ -54,6 +57,23 @@
 	{onreset}
 >
 	{#snippet fields(form)}
+		{#if creationAccounts.length > 0}
+			<Select
+				label={m['nouns.account']({ count: 1 })}
+				id="tag-target"
+				name="accountId"
+				defaultValue={creationAccounts[0]?.accountId ?? ''}
+				bind:value={accountId}
+				disabled={!form.fieldsEditable}
+				onchange={() => {
+					categoryId = ''
+				}}
+			>
+				{#each creationAccounts as target (target.accountId)}
+					<option value={target.accountId ?? ''}>{target.name}</option>
+				{/each}
+			</Select>
+		{/if}
 		<InputText
 			label={m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })}
 			id="tag-name"
@@ -92,7 +112,7 @@
 			<option value=""
 				>{m['labels.no_subject']({ subject: m['nouns.category']({ count: 1 }) })}</option
 			>
-			{#each categories.filter((category) => category.kind === kind) as category (category.id)}
+			{#each categoryOptions.filter((category) => category.kind === kind) as category (category.id)}
 				<option value={category.id}
 					>{category.name} ({category.kind === EXPENSE
 						? m['nouns.expense']({ count: 2 })
@@ -102,16 +122,6 @@
 		</Select>
 	{/snippet}
 	{#snippet feedback(view)}
-		<FormFeedback
-			{view}
-			subject={m['nouns.tag']({ count: 1 })}
-			reasonText={(reason) => formReasonText[reason]()}
-			invalidMessage={m['forms.enter_subject']({
-				subject: m['labels.subject_name']({ subject: m['nouns.tag']({ count: 1 }) })
-			})}
-			successMessage={(value) =>
-				m['status.saved_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name: value.name })}
-			section="all"
-		/>
+		<FormFeedback {view} section="all" />
 	{/snippet}
 </FormModal>

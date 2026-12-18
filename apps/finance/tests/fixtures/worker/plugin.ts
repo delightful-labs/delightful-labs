@@ -6,8 +6,19 @@ function fixturePlugin(): Plugin {
 		name: 'finance-native-worker-fixtures',
 		enforce: 'pre',
 		transform(code, id) {
-			if (this.environment.name === 'ssr') return
 			const file = id.split('?')[0]
+			if (this.environment.name === 'ssr') {
+				if (!file?.endsWith('/src/hooks.server.ts')) return
+				const opening = 'export const handle: Handle = handleParaglide'
+				if (!code.includes(opening)) this.error('Native server fixture boundary changed')
+				return [
+					'import { fixtureAuthority } from ' + JSON.stringify(path('./authority.server.ts')) + ';',
+					code.replace(
+						opening,
+						`export const handle: Handle = (input) => input.event.url.pathname === '/__finance_fixture/authority' ? fixtureAuthority(input.event.request) : handleParaglide(input)`
+					)
+				].join('\n')
+			}
 			if (file?.endsWith('/src/lib/runtime/worker/client.ts')) {
 				const opening = 'open: () => ({ worker: createWorker() })'
 				if (!code.includes(opening)) this.error('Native Worker fixture capture boundary changed')

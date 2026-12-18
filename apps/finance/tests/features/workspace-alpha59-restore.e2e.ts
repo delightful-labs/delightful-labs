@@ -22,10 +22,17 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 					!key.startsWith('$') &&
 					key !== '_restoreOperationId' &&
 					key !== 'restoreOperationId' &&
+					key !== 'initialMembershipId' &&
 					key !== 'originalBytes'
 			)
 			.map(([key, value]) => [key, translate(value)])
 	)
+}
+
+// Restored definitions have no creation-only availability nonce.
+const sharingDefaults: Record<string, Record<string, unknown>> = {
+	categories: { initialAvailabilityId: null, deleted: false },
+	tags: { initialAvailabilityId: null }
 }
 
 for (const version of [1, 2]) {
@@ -63,7 +70,10 @@ for (const version of [1, 2]) {
 
 			const actual = await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')
 			expect(actual.status).toBe('active')
-			expect(actual.rows.organizations[0]).toMatchObject({ restoreOperationId: actual.operationId })
+			expect(actual.rows.organizations[0]).toMatchObject({
+				restoreOperationId: actual.operationId,
+				initialMembershipId: actual.members[0]?.id
+			})
 			expect(parseArchivePayload(new Uint8Array(actual.sourceBytes))).toEqual(source)
 			const opening = prepareArchiveOpen(new Uint8Array(await readFile(fixture)))
 			const checked = await toPromise(
@@ -132,10 +142,20 @@ for (const version of [1, 2]) {
 							: type === 'tags'
 								? expected.map((row) => ({ ...row, name: 'exact tag' }))
 								: type === 'transactionTags'
-									? expected.map((row) => ({ ...row, assigned: true }))
+									? expected.map((row) => {
+											const transaction = source.records.find(
+												(transaction) =>
+													transaction.type === 'transactions' &&
+													transaction.id === row.transactionId
+											)
+											const account = transaction?.fields.accountId
+											if (account?.kind !== 'reference')
+												throw new Error('Missing historical account')
+											return { ...row, assigned: true, accountId: account.id }
+										})
 									: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
-						sorted(targetExpected)
+						sorted(targetExpected.map((row) => ({ ...sharingDefaults[type], ...row })))
 					)
 				}
 				expect(actual.attachment).toEqual([...Buffer.from(source.attachments[0]!.data, 'base64')])

@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import type { TransactionKind } from '../../domain/transaction-kind.js'
 import type { WorkspaceResourceRelease } from '../../contracts/workspace-resource-release.js'
 import type { AppTransaction } from '#lib/domain/transaction.js'
 import type {
@@ -11,7 +13,7 @@ import type {
 	TransactionEntryScope
 } from '#lib/contracts/transaction-entry-contract.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
-import type { ActorLogic, Snapshot } from 'xstate'
+import type { Snapshot } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 type CreationInput<Values = AppTransaction> = FormOperationInput<
@@ -305,12 +307,27 @@ export function createSampleTransactionsMachine<
 	})
 }
 
+function sampleFeedbackText(busy: boolean, saved: number, failed: boolean): string | null {
+	if (failed) return m['transactions.samples.failed_count']({ count: saved })
+	if (busy || saved > 0) return m['transactions.samples.saved_count']({ count: saved })
+	return null
+}
+
 export function selectSampleTransactionsView(
-	snapshot: import('xstate').SnapshotFrom<ReturnType<typeof createSampleTransactionsMachine>>
+	snapshot:
+		import('xstate').SnapshotFrom<ReturnType<typeof createSampleTransactionsMachine>> | undefined
 ) {
+	const busy =
+		!snapshot ||
+		snapshot.matches('saving') ||
+		snapshot.matches('preparing') ||
+		snapshot.matches('next')
+	const failed = snapshot?.matches('failure') === true || snapshot?.matches('partial') === true
+	const saved = snapshot?.context.saved ?? 0
 	return {
-		busy: snapshot.matches('saving') || snapshot.matches('preparing') || snapshot.matches('next'),
-		saved: snapshot.context.saved,
-		failed: snapshot.matches('failure') || snapshot.matches('partial')
+		message: sampleFeedbackText(busy, saved, failed),
+		busy,
+		saved,
+		failed
 	}
 }

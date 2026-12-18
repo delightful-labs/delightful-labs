@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import type { Tag } from '#lib/queries.js'
 	import { tick } from 'svelte'
 	import { TagInput } from 'delightful-ui'
 	import { tagComparisonKey, newTag, type NewTag } from 'delightful-tags'
-	import { m } from '#lib/paraglide/messages.js'
+	import { createTransactionTagFeedback } from '#lib/integrations/tag-input.js'
 	let {
 		organizationId,
 		suggestions,
@@ -43,24 +44,18 @@
 			value={JSON.stringify(creations.filter((tag) => selectedTags.includes(tag.id)))}
 		/>
 		<TagInput
+			label={m['nouns.tag']({ count: 2 })}
+			addLabel={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+			selectedTagsLabel={m['labels.selected_subjects']({ subjects: m['nouns.tag']({ count: 2 }) })}
+			removeLabel={(name) => m['actions.remove_name']({ name })}
 			normalizeTag={tagComparisonKey}
-			invalidMessage={m['forms.enter_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+			feedback={createTransactionTagFeedback()}
 			defaultValue={[...initialTags]}
 			onreset={() => {
 				creations = []
 				editedTags = undefined
 			}}
 			name="tags"
-			label={m['nouns.tag']({ count: 2 })}
-			addLabel={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
-			removeLabel={(name) => m['actions.remove_name']({ name })}
-			selectedTagsLabel={m['labels.selected_subjects']({ subjects: m['nouns.tag']({ count: 2 }) })}
-			addedMessage={(name) =>
-				m['status.selected_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name })}
-			removedMessage={(name) =>
-				m['status.removed_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name })}
-			duplicateMessage={(name) =>
-				m['errors.already_selected_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name })}
 			options={[...suggestions, ...initialOptions, ...creations].map((tag) => ({
 				value: tag.id,
 				label: tag.name

@@ -19,9 +19,11 @@ tracks source imports and qualification; it is not permission for production cut
 The user explicitly directed the stricter engineering rules to apply to all
 projects. These guides own shared practice; weaker historical wording is not an
 exception. Existing task-specific user approvals retain their scope and precedence.
-Different translation architectures/formatters remain explicit boundaries, not
-silent relaxations. No constitution is globally adopted. Amend a common practice
-in its guide and document approved local exceptions in the same review.
+Shared engineering guidance has one monorepo owner. Local entries link to these
+guides and retain product/domain constraints and integration facts; they must not
+define different translation or workflow ownership rules. Catalog locations and
+formatter commands do not change that boundary. No constitution is globally adopted.
+Amend a common practice in its shared guide and update affected links in the same review.
 
 ## Shared implementation rules
 

@@ -18,7 +18,7 @@
 			command: WorkerFormCommand,
 			scope: WorkerCommandScope
 		) => void
-		children: Snippet<[() => void, boolean, Category | undefined]>
+		children: Snippet<[(accountId: string) => void, boolean, Category | undefined]>
 	} = $props()
 	const category = $derived(view.classification?.forms.createCategory)
 	const createdCategory = $derived(
@@ -28,18 +28,24 @@
 		`${view.sessionRevision}:${view.selection.revision}:${view.transactionId}:${kind}`
 	)
 	let categoryModal: CategoryForm | undefined = $state()
+	let categoryAccountId = $state<string>()
+	function openCategory(accountId: string) {
+		categoryAccountId = accountId
+		categoryModal?.open()
+	}
 	function send(command: WorkerFormCommand) {
 		onsend('createCategory', command, view)
 	}
 </script>
 
-{@render children(() => categoryModal?.open(), category?.canOpen ?? false, createdCategory)}
+{@render children(openCategory, category?.canOpen ?? false, createdCategory)}
 
 {#if category}
 	<CategoryForm
 		bind:this={categoryModal}
 		{scope}
 		fixedKind={kind}
+		accountId={categoryAccountId}
 		view={category}
 		onopen={() => send({ type: 'OPEN' })}
 		onsubmit={(event) => {
@@ -47,7 +53,7 @@
 			if (event.currentTarget instanceof HTMLFormElement)
 				send({
 					type: 'SUBMIT',
-					values: { name: new FormData(event.currentTarget).get('name'), kind }
+					values: { ...Object.fromEntries(new FormData(event.currentTarget)), kind }
 				})
 		}}
 		onreset={(event) => {

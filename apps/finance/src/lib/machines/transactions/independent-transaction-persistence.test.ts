@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transaction } from 'jazz-tools'
 import { app } from '#lib/queries.js'
-import type { Tag } from '#lib/queries.js'
+import type { Tag, Category } from '#lib/queries.js'
 import {
 	createIndependentTransactionPersistenceMachine,
 	type IndependentTransactionInput
@@ -30,6 +30,16 @@ const input: IndependentTransactionInput = {
 	}
 }
 const cleanups: (() => void)[] = []
+const selectedCategory: Category = {
+	id: categoryId,
+	organizationId,
+
+	name: 'Expense',
+	kind: 'expense',
+	isSystem: false,
+	deleted: false,
+	archivedAt: null
+}
 afterEach(() => {
 	for (const cleanup of cleanups.splice(0)) cleanup()
 	vi.restoreAllMocks()
@@ -40,6 +50,7 @@ function fixture() {
 	})
 	const insert = vi.spyOn(tx, 'insert').mockImplementation(vi.fn())
 	const all = vi.spyOn(tx, 'all').mockResolvedValue([])
+	const category = vi.spyOn(tx, 'one').mockResolvedValue(selectedCategory)
 	const rollback = vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const wait = vi.fn(async (_options: { tier: 'local' }) => {})
 	const commit = vi.spyOn(tx, 'commit').mockImplementation(vi.fn().mockReturnValue({ wait }))
@@ -59,7 +70,7 @@ function fixture() {
 		cleanups.push(() => actor.stop())
 		return actor.start()
 	}
-	return { tx, insert, all, rollback, wait, commit, beginTransaction, machine, start }
+	return { tx, insert, all, category, rollback, wait, commit, beginTransaction, machine, start }
 }
 
 const existingTag: Tag = {
@@ -72,6 +83,26 @@ const existingTag: Tag = {
 }
 
 describe('independent transaction persistence', () => {
+	it('does not infer a workspace catalog from a missing selected category', async () => {
+		const f = fixture()
+		f.category.mockResolvedValue(null)
+		expect(await toPromise(f.start())).toMatchObject({ outcome: 'failed', settlement: 'rejected' })
+		expect(f.insert).not.toHaveBeenCalled()
+		expect(f.rollback).toHaveBeenCalledOnce()
+	})
+	it('drains both related reads before rollback when one fails', async () => {
+		const f = fixture(),
+			category = Promise.withResolvers<Category | null>()
+		f.category.mockReturnValue(category.promise)
+		f.all.mockRejectedValue(new Error('Unavailable tags'))
+		const actor = f.start()
+		await vi.waitFor(() => expect(f.category).toHaveBeenCalledOnce())
+		expect(f.rollback).not.toHaveBeenCalled()
+		category.resolve(selectedCategory)
+		expect(await toPromise(actor)).toMatchObject({ outcome: 'failed', settlement: 'rejected' })
+		expect(f.rollback).toHaveBeenCalledOnce()
+		expect(f.commit).not.toHaveBeenCalled()
+	})
 	it('atomically writes a transaction with a Check reference and creates and assigns a typed tag', async () => {
 		const f = fixture()
 		const result = await toPromise(f.start())
@@ -92,7 +123,15 @@ describe('independent transaction persistence', () => {
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.tags,
-			{ organizationId, kind: 'expense', name: 'Garden', categoryId, archivedAt: null },
+			{
+				organizationId,
+				kind: 'expense',
+				name: 'Garden',
+				initialAvailabilityId: expect.any(String),
+				categoryId,
+
+				archivedAt: null
+			},
 			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.insert).toHaveBeenCalledWith(
@@ -113,6 +152,7 @@ describe('independent transaction persistence', () => {
 			app.transactionTags,
 			{
 				organizationId,
+				accountId,
 				transactionId,
 				tagId: existingTag.id,
 				assigned: true
@@ -133,13 +173,13 @@ describe('independent transaction persistence', () => {
 		expect(f.rollback).toHaveBeenCalledOnce()
 	})
 
-	it('does not query tags when no tags are selected', async () => {
+	it('reads category availability with no tags selected', async () => {
 		const f = fixture()
 		await expect(
 			toPromise(f.start({ ...input, values: { ...input.values, tags: [] } }))
 		).resolves.toMatchObject({ outcome: 'succeeded' })
-		expect(f.all).not.toHaveBeenCalled()
-		expect(f.insert).toHaveBeenCalledTimes(1)
+		expect(f.all).toHaveBeenCalledTimes(3)
+		expect(f.insert).toHaveBeenCalledTimes(2)
 	})
 
 	it('rejects malformed data before opening a transaction', async () => {

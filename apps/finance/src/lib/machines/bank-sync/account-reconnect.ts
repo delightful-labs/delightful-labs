@@ -1,3 +1,4 @@
+import { accountQuery } from '#lib/queries.js'
 import { createAsyncLogic, setup, types } from 'xstate'
 import type { RowOf } from 'jazz-tools'
 import { app, type Account } from '#lib/queries.js'
@@ -33,7 +34,7 @@ export function createAccountReconnectMachine(dependencies: Dependencies) {
 		snapshot: createAsyncLogic({
 			run: async ({ input }: { input: Candidate }) => {
 				const [accounts, links, transactions] = await Promise.all([
-					dependencies.db.all(app.accounts.where({ organizationId: input.organizationId })),
+					dependencies.db.all(accountQuery.where({ organizationId: input.organizationId })),
 					dependencies.db.all(
 						app.simplefinAccountLinks.where({ organizationId: input.organizationId })
 					),

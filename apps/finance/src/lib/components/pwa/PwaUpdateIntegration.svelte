@@ -6,11 +6,11 @@
 	import PwaUpdateNotice from './PwaUpdateNotice.svelte'
 	import {
 		createPwaUpdateMachine,
-		selectPwaUpdateView,
-		type PwaUpdateView
+		selectPwaUpdatePresentation,
+		type PwaUpdatePresentation
 	} from '#lib/machines/pwa/pwa-update.js'
 
-	let view = $state<PwaUpdateView>('hidden')
+	let view = $state<PwaUpdatePresentation>()
 	let accept = () => {}
 	let later = () => {}
 
@@ -57,8 +57,10 @@
 			}),
 			{ inspect: inspectActor }
 		)
-		const subscription = actor.subscribe((snapshot) => (view = selectPwaUpdateView(snapshot)))
-		accept = () => actor.send({ type: view === 'failed' ? 'RETRY' : 'ACCEPT' })
+		const subscription = actor.subscribe(
+			(snapshot) => (view = selectPwaUpdatePresentation(snapshot))
+		)
+		accept = () => actor.send({ type: view?.action ?? 'ACCEPT' })
 		later = () => actor.send({ type: 'LATER' })
 		actor.start()
 		return () => {

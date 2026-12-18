@@ -1,3 +1,5 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
+import type { Db } from 'jazz-tools'
 import { test, expect } from '@playwright/test'
 import { createJazz, remote, acceptDeviceAccounts } from 'jazz-tools/backend'
 import { app } from '../src/lib/backend/jazz/jazz.generated.js'
@@ -7,6 +9,7 @@ import { startLocalJazzServer } from './browser-core.js'
 import { openAddLink } from './add-link.js'
 
 let audit: ReturnType<typeof createJazz>
+let auditDb: Db
 let authority: Awaited<ReturnType<typeof startLocalJazzServer>>
 test.beforeAll(async () => {
 	authority = await startLocalJazzServer({
@@ -22,6 +25,7 @@ test.beforeAll(async () => {
 		authenticate: acceptDeviceAccounts
 	})
 	await audit.ready()
+	auditDb = await getJazzBackendDb(audit)
 })
 test.afterAll(async () => {
 	await audit?.close()
@@ -98,7 +102,7 @@ for (const width of [1440, 390]) {
 		if (!id) throw new Error('Missing article ID')
 		await expect
 			.poll(() =>
-				audit.db.one(app.libraryDocuments.where({ id }).include({ attachment: { site: true } }))
+				auditDb.one(app.libraryDocuments.where({ id }).include({ attachment: { site: true } }))
 			)
 			.toMatchObject({
 				attachment: {
@@ -113,14 +117,14 @@ for (const width of [1440, 390]) {
 					site: { name: metadata.siteName }
 				}
 			})
-		const savedDocument = await audit.db.one(
+		const savedDocument = await auditDb.one(
 			app.libraryDocuments.where({ id }).include({ attachment: true })
 		)
 		const attachmentId = savedDocument?.attachment?.id
 		if (!attachmentId) throw new Error('Missing Article attachment')
 		await expect
 			.poll(() =>
-				audit.db.one(
+				auditDb.one(
 					app.articleImages.where({
 						articleId: attachmentId,
 						sourceUrl: metadata.featuredImageUrl
@@ -128,11 +132,11 @@ for (const width of [1440, 390]) {
 				)
 			)
 			.toMatchObject({ status: 'ready' })
-		const image = await audit.db.one(
+		const image = await auditDb.one(
 			app.articleImages.where({ articleId: attachmentId, sourceUrl: metadata.featuredImageUrl })
 		)
 		expect(
-			(await audit.db.one(app.assets.where({ id: image!.assetId! })))?.payload.byteLength
+			(await auditDb.one(app.assets.where({ id: image!.assetId! })))?.payload.byteLength
 		).toBeGreaterThan(0)
 		const text = await preview.innerText()
 		expect(text.length).toBeLessThanOrEqual(240)
@@ -153,7 +157,7 @@ for (const width of [1440, 390]) {
 		expect(extractions).toBe(1)
 		expect(imageFetches).toBe(1)
 		expect(
-			await audit.db.one(app.libraryDocuments.where({ id }).include({ attachment: { site: true } }))
+			await auditDb.one(app.libraryDocuments.where({ id }).include({ attachment: { site: true } }))
 		).toMatchObject({
 			attachment: {
 				excerpt,

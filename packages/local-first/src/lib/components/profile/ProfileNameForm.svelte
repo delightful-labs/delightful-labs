@@ -3,11 +3,10 @@
 	import type { ProfileView } from '../../contracts/profile.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	import FormContent from '../forms/FormContent.svelte'
-	import type { FormFeedbackMessages } from '../../contracts/scoped-form.js'
 	const instanceId = $props.id()
 	const nameId = `${instanceId}-display-name`
 	let {
-		labels, reasonText, defaultMessages,
+		labels,
 		profileId,
 		displayName,
 		view,
@@ -16,9 +15,7 @@
 		oninput,
 		onRetryReadiness
 	}: {
-		labels: {profile:string;description:string;invalid:string;displayName:string;save:string;saved:string;retry:string}
-		reasonText:(reason: import('../../contracts/profile.js').ProfileReason)=>string
-		defaultMessages: FormFeedbackMessages
+		labels: { profile: string; description: string; displayName: string; save: string; retry: string }
 		profileId: string
 		displayName: string | null | undefined
 		view: ProfileView
@@ -31,14 +28,7 @@
 
 <Heading level="h2">{labels.profile}</Heading>
 <Text>{labels.description}</Text>
-<FormFeedback retryLabel={labels.retry} {defaultMessages}
-	{view}
-	subject={labels.profile}
-	{reasonText}
-	invalidMessage={labels.invalid}
-	section="readiness"
-	{onRetryReadiness}
-/>
+<FormFeedback {view} section="readiness" retryLabel={labels.retry} {onRetryReadiness} />
 {#key profileId}
 	<FormContent {view} {onsubmit} {onreset} {oninput}>
 		{#snippet fields(view)}
@@ -55,14 +45,7 @@
 			<Button type="submit" disabled={!view.canSubmit}>{labels.save}</Button>
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback retryLabel={labels.retry} {defaultMessages}
-				{view}
-				subject={labels.profile}
-				{reasonText}
-				invalidMessage={labels.invalid}
-				successMessage={() => labels.saved}
-				section="result"
-			/>
+			<FormFeedback {view} section="result" retryLabel={labels.retry} />
 		{/snippet}
 	</FormContent>
 {/key}

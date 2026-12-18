@@ -27,6 +27,12 @@ export type RecoveryPhraseEvent =
 	| { type: 'OBSERVE'; scope: RecoveryScope }
 
 /** The revealed variant is sensitive: do not log, persist, inspect, or retain old views. */
-export type RecoveryPhraseView =
+export type RecoveryPresentation = {
+	revealLabel: string
+	feedback: { text: string; variant: 'info' | 'loading' | 'error' } | null
+}
+type RecoveryPhraseState =
 	| { kind: 'unavailable' | 'hidden' | 'revealing' | 'failed' | 'closed' }
 	| { kind: 'revealed'; phrase: string; confirmation: 'unconfirmed' | 'confirmed' }
+
+export type RecoveryPhraseView = { presentation?: RecoveryPresentation } & RecoveryPhraseState

@@ -9,7 +9,15 @@ import { createAccountMappingMachine } from './accounts.js'
 import { createAccountUnlinkMachine } from './account-unlink.js'
 import { createAuthorizationMachine } from './authorization.js'
 import { createBankOperationMachine } from './operation.js'
-import { account, connection, dependencies, id, observation, source } from './test-fixtures.js'
+import {
+	account,
+	categories,
+	connection,
+	dependencies,
+	id,
+	observation,
+	source
+} from './test-fixtures.js'
 import type { BankCommand, LockEvent, OperationWork } from './types.js'
 import type { bankLock } from './lock.js'
 import { createActor, createCallbackLogic, createAsyncLogic } from 'xstate'
@@ -40,6 +48,7 @@ export const request: AccountWrite = {
 		name: provider.name,
 		kind: 'bank',
 		currency: 'USD',
+
 		archivedAt: null
 	}
 }
@@ -84,6 +93,7 @@ export function mappingFixture() {
 			.mockResolvedValueOnce(providerLinks)
 			.mockResolvedValueOnce(destination)
 			.mockResolvedValueOnce(current ? [current] : [])
+			.mockResolvedValueOnce(categories)
 	}
 	records()
 	function transaction(input = request, machine = transactionMachine) {

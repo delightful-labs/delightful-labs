@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { Button, Checkbox, InputRange, Popover, Select } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
+	import { Button, Checkbox, InputRange, Popover, Select } from 'delightful-ui'
 	import { getLocale } from '#lib/paraglide/runtime.js'
 	import type {
 		ImageEditorEvent,
@@ -9,8 +9,13 @@
 
 	let {
 		view,
+
 		oncommand
-	}: { view: ImageEditorPresentation; oncommand: (event: ImageEditorEvent) => void } = $props()
+	}: {
+		view: ImageEditorPresentation
+
+		oncommand: (event: ImageEditorEvent) => void
+	} = $props()
 	const contrastId = $props.id()
 	const percentage = $derived(new Intl.NumberFormat(getLocale(), { style: 'percent' }))
 </script>

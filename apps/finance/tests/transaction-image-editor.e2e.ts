@@ -111,7 +111,9 @@ test(
 	async ({ page }) => {
 		const ledger = await seed(page)
 		await page.goto('/expenses/new')
-		await page.getByLabel('Account', { exact: true }).selectOption(ledger.accountId)
+		await page
+			.getByRole('combobox', { name: 'Account', exact: true })
+			.selectOption(ledger.accountId)
 		await page.getByLabel('Category', { exact: true }).selectOption(ledger.categoryId)
 		await page.getByLabel('Amount', { exact: true }).fill('12.34')
 		await page.getByLabel('Description', { exact: true }).fill('Editor draft receipt')

@@ -179,3 +179,13 @@ See [research.md](research.md), [data-model.md](data-model.md), [contracts/runti
 ## Current reader implementation batch
 
 Start from merged main `b21691f` on `feat/reader-experience`. [Reader design](reader-experience.md) records inspected DUI reuse, the parent shutdown join, native additive readerOperations migration (`86d3840835d8 → 3d99c179e109`), causal preference/position semantics, native fullscreen lifecycle and explicit copy approval. Existing schema and immutable content remain intact. The user approved @poppanator/sveltekit-svg 7.0.1 as a development dependency to use DUI's default caret, matching Finance; no runtime dependency or custom palette is introduced. Viewport observation and restoration are invoked XState children with explicit frame, measurement, resize and failure/resource ownership. Source/build, web, production offline, rebuilt extension and sample-data qualification pass; hosted CI and broader platform/release qualification remain separate.
+
+
+### Publication input cancellation ownership
+
+The preview and publication request owners retain their input invocation in
+`readingInput` while child states record waiting, deadline cancellation or
+client disconnection. Their native abort controller cancels the selected read;
+completion/error is consumed only after native stream settlement releases its
+lock. Disconnection takes priority over deadline failure. The shared HTTP body
+leaf uses native `pipeTo`; it owns no publication or authorization policy.

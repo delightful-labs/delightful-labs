@@ -1,9 +1,6 @@
-/** Observe all issued reads before the transaction owner may start cleanup. */
-export function relatedRead<Value>(read: () => Value | PromiseLike<Value>): Promise<Value> {
-	return Promise.resolve().then(read)
-}
-
-export function snapshotValue<Value>(result: PromiseSettledResult<Value>): Value {
-	if (result.status === 'rejected') throw result.reason
-	return result.value
-}
+// Both apps use the same native snapshot drain; keep existing Finance imports stable.
+export {
+	relatedRead,
+	snapshotValue,
+	settledReads
+} from 'delightful-local-first/transactions/snapshot'

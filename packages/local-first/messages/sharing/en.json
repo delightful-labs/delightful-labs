@@ -1,0 +1,20 @@
+{
+	"actions": {
+		"share_subject": "Share {subject}",
+		"copy_subject": "Copy {subject}",
+		"accept_subject": "Accept {subject}",
+		"check_subject": "Check {subject}",
+		"leave_subject": "Leave {subject}",
+		"allow_changes_subject": "Allow changes to {subject}"
+	},
+	"nouns": {
+		"link": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": { "countPlural=one": "Link", "countPlural=*": "Links" }
+			}
+		]
+	},
+	"sharing": { "link_instructions": "This link expires in 7 days." }
+}

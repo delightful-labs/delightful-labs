@@ -32,14 +32,14 @@ it('generates valid related data, integer amounts, both directions and stable na
 	}
 })
 
-it('confirms all 123 inserts as a single serializable write and releases resources', async () => {
+it('confirms all 129 inserts as a single serializable write and releases resources', async () => {
 	const f = seedFixture()
 	const confirmation = Promise.withResolvers<void>()
 	f.wait.mockReturnValue(confirmation.promise)
 	const actor = createActor(fakeDataSetup, { input: f.input }).start()
 	await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 	expect(f.beginSerializableTransaction).toHaveBeenCalledOnce()
-	expect(f.insert).toHaveBeenCalledTimes(123)
+	expect(f.insert).toHaveBeenCalledTimes(129)
 	expect(f.commit).toHaveBeenCalledOnce()
 	expect(actor.getSnapshot().status).toBe('active')
 	expect(f.all.mock.calls.slice(2).every((call) => call[1]?.tier === ReadTier.Remote)).toBe(true)
@@ -134,7 +134,7 @@ it('keeps a thrown commit unresolved even after cleanup and never replays the se
 	})
 	const result = await toPromise(createActor(fakeDataSetup, { input: f.input }).start())
 	expect(result).toEqual({ outcome: 'failed', settlement: 'unresolved', error })
-	expect(f.insert).toHaveBeenCalledTimes(123)
+	expect(f.insert).toHaveBeenCalledTimes(129)
 	expect(f.commit).toHaveBeenCalledOnce()
 	expect(f.rollback).toHaveBeenCalledOnce()
 })

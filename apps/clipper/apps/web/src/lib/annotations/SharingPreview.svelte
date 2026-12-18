@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { t, noun } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import { Button, Dialog, StatusMessage, Textarea } from 'delightful-ui'
 	import type { LibraryClient } from '../runtime/worker/client.js'
-	import type { selectSharingPreview } from './sharing-preview.js'
-	import { noun, t } from '../localization/index.js'
+	import type { selectLibraryView } from '../machines/capture/library.js'
 	let {
 		client,
 		documentId,
@@ -14,11 +14,12 @@
 		client: LibraryClient
 		documentId: string
 		id: string
-		view: ReturnType<typeof selectSharingPreview>
+		view: ReturnType<typeof selectLibraryView>['annotations']['preview']
 		enabled: boolean
 	} = $props()
 	// The parent keys this native dialog by client and request. Capture its original
 	// binding eagerly: queued close events must never read a newer render's scope.
+
 	const binding = untrack(() => ({
 		client,
 		documentId,

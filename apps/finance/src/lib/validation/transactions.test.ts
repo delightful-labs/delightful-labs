@@ -24,7 +24,9 @@ const category: Category = {
 	name: 'Groceries',
 	kind: 'expense',
 	isSystem: false,
-	archivedAt: null
+	archivedAt: null,
+
+	deleted: false
 }
 const fields = {
 	accountId: account.id,
@@ -40,7 +42,8 @@ function options(kind: Options['kind'] = 'expense'): Options {
 		organizationId: account.organizationId,
 		kind,
 		accounts: [account],
-		categories: [{ ...category, kind }]
+		categories: [{ ...category, kind }],
+		accountOptions: [{ accountId: account.id, categories: [{ ...category, kind }] }]
 	}
 }
 
@@ -212,6 +215,15 @@ describe('default category', () => {
 		(kind) => {
 			const current = {
 				...options(kind),
+				accountOptions: [
+					{
+						accountId: account.id,
+						categories: [
+							{ ...category, kind },
+							{ ...system, kind }
+						]
+					}
+				],
 				categories: [
 					{ ...category, kind },
 					{ ...system, kind }

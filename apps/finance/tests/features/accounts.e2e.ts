@@ -8,6 +8,7 @@ import {
 	selectWorkspace
 } from '../helpers/ui.js'
 import type { OrganizationMember } from '../../src/lib/queries.js'
+import type { AccountSharingBundle } from '../../src/lib/validation/accounts.js'
 
 test(
 	'account list shows an empty result and newly created accounts',
@@ -162,25 +163,40 @@ const archiveScenarios: {
 	role: NonNullable<OrganizationMember['role']>
 	mode: OrganizationMember['accountAccessMode']
 	grant?: 'read' | 'write'
-	write: boolean
+	canArchive: boolean
+	sharingBundle?: AccountSharingBundle
 }[] = [
-	{ name: 'admin', role: 'admin', mode: 'selected', write: true },
-	{ name: 'member with all access', role: 'member', mode: 'all', write: true },
+	{ name: 'admin', role: 'admin', mode: 'selected', canArchive: true },
+	{ name: 'member with all access', role: 'member', mode: 'all', canArchive: false },
 	{
 		name: 'member with a write grant',
 		role: 'member',
 		mode: 'selected',
 		grant: 'write',
-		write: true
+		canArchive: false
+	},
+	{
+		name: 'member with settings opt-in',
+		role: 'member',
+		mode: 'selected',
+		grant: 'write',
+		sharingBundle: 'collaboratorWithSettings',
+		canArchive: true
 	},
 	{
 		name: 'member with a read grant',
 		role: 'member',
 		mode: 'selected',
 		grant: 'read',
-		write: false
+		canArchive: false
 	},
-	{ name: 'viewer with a write grant', role: 'viewer', mode: 'all', grant: 'write', write: false }
+	{
+		name: 'viewer with a write grant',
+		role: 'viewer',
+		mode: 'all',
+		grant: 'write',
+		canArchive: false
+	}
 ]
 
 for (const scenario of archiveScenarios) {
@@ -225,7 +241,7 @@ for (const scenario of archiveScenarios) {
 				await expect(row).toBeVisible()
 				const accountActions = await openAccountActions(subject, 'Permission checking')
 				const archive = accountActions.getByRole('button', { name: 'Archive', exact: true })
-				if (scenario.write) {
+				if (scenario.canArchive) {
 					await expect(archive).toBeEnabled()
 					await archive.click()
 					await expect(
@@ -242,7 +258,7 @@ for (const scenario of archiveScenarios) {
 				}
 				await expect
 					.poll(() => financeFixture(page, 'features/accounts.e2e:378', accountId))
-					.toEqual({ exists: true, archived: scenario.write })
+					.toEqual({ exists: true, archived: scenario.canArchive })
 			} finally {
 				await testInfo.attach('machine-diagnostics', {
 					body: JSON.stringify(await Promise.allSettled(diagnostics)),

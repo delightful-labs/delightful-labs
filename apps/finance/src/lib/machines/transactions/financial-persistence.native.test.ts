@@ -60,7 +60,7 @@ async function fixture(onWrite?: (write: ReturnType<FinanceTransaction['commit']
 			newTags: [{ id: tagId, name: 'Garden' }]
 		}
 	}
-	return { db, beginTransaction, writes, transactions, check, ledger }
+	return { db, authority: seeded.authority, beginTransaction, writes, transactions, check, ledger }
 }
 it('persists Check, ledger and tag management through the native workflows', async () => {
 	const f = await fixture()
@@ -114,7 +114,7 @@ it('persists Check, ledger and tag management through the native workflows', asy
 	const tagId = f.ledger.values.tags?.[0]
 	if (!tagId) throw new Error('Missing native tag')
 	const machine = createTagManagementPersistence(f, () => true)
-	const change = async (action: 'rename' | 'archive' | 'restore' | 'delete', name?: string) => {
+	const change = async (action: 'rename' | 'archive' | 'restore', name?: string) => {
 		const result = await toPromise(
 			createActor(machine, {
 				input: {
@@ -133,6 +133,10 @@ it('persists Check, ledger and tag management through the native workflows', asy
 						revision: 1,
 						facts: {
 							...scope,
+							accounts: [],
+							accountCategories: [],
+							accountTags: [],
+							grants: [],
 							membership,
 							sessionReady: true,
 							loading: false,
@@ -156,11 +160,14 @@ it('persists Check, ledger and tag management through the native workflows', asy
 	})
 	await change('restore')
 	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({ archivedAt: null })
-	await change('delete')
-	expect(await f.db.one(app.tags.where({ id: tagId }))).toBeNull()
+	await expect(f.db.delete(app.tags, tagId).wait({ tier: 'global' })).rejects.toThrow()
+	expect(await f.db.one(app.tags.where({ id: tagId }))).toMatchObject({
+		name: 'Travel',
+		archivedAt: null
+	})
 	expect(
 		await f.db.all(app.transactionTags.where({ transactionId: f.ledger.transactionId }))
-	).toEqual([])
+	).toHaveLength(1)
 	expect(await f.db.one(app.transactions.where({ id: f.ledger.transactionId }))).toEqual(
 		beforeManagement
 	)
@@ -266,13 +273,20 @@ it('reads existing-schema assignments as selected without changing IDs or long h
 			{ id: f.ledger.transactionId }
 		)
 		.wait({ tier: 'global' })
-	await f.db
-		.insert(
+	await f.authority.seed((db) => {
+		const tx = db.beginTransaction()
+		tx.insert(
 			previous.transactionTags,
 			{ organizationId: values.organizationId, transactionId: f.ledger.transactionId, tagId },
 			{ id: linkId }
 		)
-		.wait({ tier: 'global' })
+		tx.insert(app.accountTags, {
+			organizationId: values.organizationId,
+			accountId: values.accountId,
+			tagId
+		})
+		return tx.commit()
+	})
 	expect(await f.db.one(app.transactionTags.where({ id: linkId }))).toMatchObject({
 		tagId,
 		assigned: true

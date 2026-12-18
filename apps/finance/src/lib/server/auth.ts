@@ -1,3 +1,4 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import {
 	authConfiguration,
 	createAtprotoAuthServer
@@ -21,7 +22,10 @@ export function configuredAuth(): ReturnType<typeof createAtprotoAuthServer> | u
 	const parsed = configuration()
 	if (!parsed.success) return undefined
 	return (auth ??= createAtprotoAuthServer(
-		{ db: async () => (await import('./jazz.js')).jazz.db, schema: app },
+		{
+			db: async () => (await getJazzBackendClient((await import('./jazz.js')).jazz)).db,
+			schema: app
+		},
 		parsed.data,
 		{ clientName: 'Delightful Finance', cookiePrefix: 'finance.auth' }
 	))

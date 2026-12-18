@@ -74,12 +74,17 @@ invitation-specific native mapping/concurrency separately. Use the
 and preserve recorded alpha qualification as historical evidence. These tasks do
 not authorize production publication or a schema reset.
 
-- [ ] Review supported request identity plus explicitly authorized attributed
+- [x] Review supported request identity plus explicitly authorized attributed
       backend access; do not use caller-scoped policies to read private offers.
-- [ ] Extend the existing public owner contract for scoped offers, existing-member
+- [x] Extend the existing public owner contract for scoped offers, existing-member
       grant additions, consumer-supplied authority evidence and authenticated
       operation reconciliation. Finance's permanent offer invalidation and ownership
       invariants remain consumer policies, not generic library role definitions.
+      Scoped facts/assessment and existing-membership reuse are implemented and
+      qualified on beta.9. Code-free authenticated status is implemented in the same
+      owner and native Clipper binding; the host HTTP endpoint remains open.
+      See the [current authority continuation](workspaces/invitations/authority.md#beta9-request-attribution-continuation-december-12)
+      and [cross-app inventory](../../../../specs/003-shared-workspaces/implementation-inventory.md#invitation-authority-continuation-december-12).
 - [ ] Prefer native declarative policy/advice and serializable transaction APIs;
       do not create a second capability engine, lock or transaction protocol.
       Verify a Clipper library/document native binding uses the same public owner

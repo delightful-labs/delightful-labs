@@ -1,3 +1,5 @@
+import { fixtureTransaction, fixtureTransactionTag } from '../classifications.js'
+import { fixtureChangeMember } from '../authority.js'
 import type { Page } from '@playwright/test'
 
 import { fixtureWindow as window } from '../state.js'
@@ -83,8 +85,9 @@ export const operation19 = async (
 					})
 					.wait({ tier })
 			: null
-	const saved = await db
-		.insert(app.transactions, {
+	const saved = await fixtureTransaction(
+		db,
+		{
 			...base,
 			kind: isIncome ? 'income' : 'expense',
 			source:
@@ -95,32 +98,40 @@ export const operation19 = async (
 				? { externalId: 'imported-edit-test' }
 				: {}),
 			...(check ? { paymentMethod: 'check', checkId: check.id } : {})
-		})
-		.wait({ tier })
+		},
+		undefined,
+		{ tier }
+	)
 	const counterpart =
 		destination && destinationCategory
-			? await db
-					.insert(app.transactions, {
+			? await fixtureTransaction(
+					db,
+					{
 						...base,
 						accountId: destination.id,
 						categoryId: destinationCategory.id,
 						kind: 'income',
 						source: 'simplefin',
 						externalId: 'imported-transfer-counterpart'
-					})
-					.wait({ tier })
+					},
+					undefined,
+					{ tier }
+				)
 			: null
 	if (scenario === 'transfer' && destination && destinationCategory) {
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				...base,
 				amountMinor: 101,
 				accountId: destination.id,
 				categoryId: destinationCategory.id,
 				kind: 'income',
 				source: 'manual'
-			})
-			.wait({ tier })
+			},
+			undefined,
+			{ tier }
+		)
 	}
 	const tag = await db
 		.insert(app.tags, {
@@ -130,13 +141,17 @@ export const operation19 = async (
 			categoryId: category.id
 		})
 		.wait({ tier })
-	const link = await db
-		.insert(app.transactionTags, {
+	const link = await fixtureTransactionTag(
+		db,
+		{
 			organizationId: organization.id,
+			accountId: account.id,
 			transactionId: saved.id,
 			tagId: tag.id
-		})
-		.wait({ tier })
+		},
+		undefined,
+		{ tier }
+	)
 	await db.update(app.tags, link.tagId, { archivedAt: new Date() }).wait({ tier })
 	if (scenario === 'archived')
 		await db.update(app.accounts, account.id, { archivedAt: new Date() }).wait({ tier })
@@ -148,7 +163,7 @@ export const operation19 = async (
 			})
 		)
 		if (!member) throw new Error('Missing membership')
-		await db.update(app.organizationMembers, member.id, { role: 'viewer' }).wait({ tier })
+		await fixtureChangeMember(member.id, { role: 'viewer' })
 	}
 	return {
 		id: saved.id,

@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
 import { EXPENSE, INCOME } from '#lib/domain/transaction-kind.js'
 import { parseAmountMinor } from '#lib/domain/money.js'
@@ -349,16 +351,20 @@ export function createInternalTransferEntryAvailability(binding: object) {
 						return { target: 'insufficientAccounts' }
 					}
 					if (
-						!defaultTransactionCategory({
-							organizationId: context.observation.facts.organizationId,
-							kind: EXPENSE,
-							categories: context.observation.facts.categories
-						}) ||
-						!defaultTransactionCategory({
-							organizationId: context.observation.facts.organizationId,
-							kind: INCOME,
-							categories: context.observation.facts.categories
-						})
+						!writableAccounts(context.observation.facts).some((account) =>
+							defaultTransactionCategory({
+								organizationId: context.observation.facts.organizationId,
+								kind: EXPENSE,
+								categories: context.observation.facts.categories
+							})
+						) ||
+						!writableAccounts(context.observation.facts).some((account) =>
+							defaultTransactionCategory({
+								organizationId: context.observation.facts.organizationId,
+								kind: INCOME,
+								categories: context.observation.facts.categories
+							})
+						)
 					) {
 						return { target: 'noCategories' }
 					}
@@ -581,6 +587,18 @@ export function createInternalTransferEntryFormOptions(dependencies: Dependencie
 		SnapshotFrom<typeof availability>,
 		SnapshotFrom<typeof persistence>
 	>({
+		feedback: createFinanceFormFeedback<CreatedTransfer, InternalTransferEntryReason>({
+			subject: () => m['nouns.transfer']({ count: 1 }),
+			reasonText: (reason) => {
+				if (reason === 'insufficientAccounts') return m['transfers.insufficient_accounts']()
+				if (reason === 'permissionChanged') return m['forms.read_only']()
+				if (reason === 'incompatible') return m['transfers.incompatible']()
+				if (reason === 'unavailable')
+					return m['errors.save_subject']({ subject: m['nouns.transfer']({ count: 1 }) })
+				return financeFormReasonText(reason)
+			},
+			invalidMessages: () => [m['forms.validation_error']()]
+		}),
 		schema: internalTransferEntrySchema,
 		mode: 'create',
 		availability,
@@ -592,5 +610,3 @@ export function createInternalTransferEntryFormOptions(dependencies: Dependencie
 		persistence
 	})
 }
-
-export { internalTransferEntryReasonLabels } from '../../forms/form-messages.js'

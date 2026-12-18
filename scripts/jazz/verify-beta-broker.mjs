@@ -30,13 +30,13 @@ const consumer = createRequire(join(root, "packages/local-first/package.json"));
 const sdkFile = consumer.resolve("jazz-tools/package.json");
 const sdk = dirname(sdkFile);
 const require = createRequire(sdkFile);
-assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.9");
-assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.9");
+assert.equal(consumer("jazz-tools/package.json").version, "2.0.0-beta.11");
+assert.equal(require("jazz-wasm/package.json").version, "2.0.0-beta.11");
 assert.equal(require("esbuild/package.json").version, "0.27.7");
 const { build, transform } = require("esbuild");
 const wasmEntry = require.resolve("jazz-wasm");
 const plainEntry = require.resolve("jazz-wasm/plain");
-// Follow beta.9's upstream broker build: check each glue independently, then
+// Follow beta.11's upstream broker build: check each glue independently, then
 // verify the minified worker pairs both glues with their own native binaries.
 const builds = await Promise.all(
   [
@@ -115,7 +115,7 @@ else
   ]) {
     const installed = createRequire(join(root, path, "package.json"));
     const directory = dirname(installed.resolve("jazz-tools/package.json"));
-    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.9");
+    assert.equal(installed("jazz-tools/package.json").version, "2.0.0-beta.11");
     assert.ok(
       (await readFile(
         join(directory, "dist/worker/jazz-broker-worker.js"),

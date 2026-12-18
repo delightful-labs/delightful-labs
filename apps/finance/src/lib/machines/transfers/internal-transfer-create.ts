@@ -1,4 +1,13 @@
-import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
+import {
+	missingAccountAvailability,
+	systemCategoriesForAccount,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
+import { readAccountAccess } from '../../data/accounts.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
+import { canWriteAccounts } from '#lib/domain/organization-permissions.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import {
@@ -6,13 +15,10 @@ import {
 	type Account,
 	type AccountMembership,
 	type Category,
+	type AccountCategory,
 	type OrganizationMember
 } from '#lib/queries.js'
-import {
-	amountMinorValue,
-	dateOnlyText,
-	defaultTransactionCategory
-} from '#lib/validation/transactions.js'
+import { amountMinorValue, dateOnlyText } from '#lib/validation/transactions.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
@@ -24,7 +30,7 @@ import {
 	createFinanceTransactionLifecycle,
 	financeTransactionError
 } from '../persistence/domain-transaction.js'
-import { relatedRead, snapshotValue } from '../persistence/related-snapshot.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 
 import type { ActorFromLogic, ActorRefFrom } from 'xstate'
@@ -35,7 +41,7 @@ type Transaction = Pick<JazzTransaction, 'one' | 'all' | 'insert' | 'rollback'> 
 	commit(): LocalWrite
 }
 type Db = { beginTransaction(): Transaction }
-type Grant = Pick<AccountMembership, 'accountId' | 'access'>
+type Grant = Pick<AccountMembership, 'accountId' | 'access' | 'membershipId'>
 export type InternalTransferCreateInput = {
 	db: Db
 	identityId: string
@@ -59,6 +65,7 @@ type Records = {
 	membership: OrganizationMember | null
 	grants: Grant[]
 	categories: Category[]
+	accountCategories: AccountCategory[]
 }
 type Assessment =
 	| {
@@ -67,6 +74,7 @@ type Assessment =
 			incomeCategoryId: string
 			expenseCurrency: string
 			incomeCurrency: string
+			availability: readonly AccountAvailabilityPlan[]
 	  }
 	| { outcome: 'denied' | 'incompatible' | 'unavailable' }
 type Result =
@@ -133,47 +141,44 @@ const allocate = createAsyncLogic({
 })
 
 const read = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; request: InternalTransferCreateInput } }) => {
-		const { tx, request } = input
-		const results = await Promise.allSettled([
-			relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
-			relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
-			relatedRead(() =>
-				tx.one(
-					app.organizationMembers.where({
-						organizationId: request.organizationId,
-						userId: request.identityId
-					})
-				)
-			),
-			relatedRead(() =>
-				tx.all(
-					app.accountMemberships.where({
-						organizationId: request.organizationId,
-						userId: request.identityId
-					})
-				)
-			),
-			relatedRead(() => tx.all(app.categories.where({ organizationId: request.organizationId })))
-		])
-		const expenseAccount = snapshotValue(results[0]),
-			incomeAccount = snapshotValue(results[1]),
-			membership = snapshotValue(results[2]),
-			grants = snapshotValue(results[3]),
-			categories = snapshotValue(results[4])
+	run: async ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; request: InternalTransferCreateInput }
+	}) =>
+		input.call(async () => {
+			const { tx, request } = input
+			const [expenseAccount, incomeAccount, { membership, grants }, categories, accountCategories] =
+				await settledReads([
+					relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
+					relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
+					readAccountAccess(tx, request),
+					relatedRead(() =>
+						tx.all(app.categories.where({ organizationId: request.organizationId }))
+					),
+					relatedRead(() =>
+						tx.all(app.accountCategories.where({ organizationId: request.organizationId }))
+					)
+				])
 
-		return {
-			expenseAccount,
-			incomeAccount,
-			membership,
-			grants: grants.map(({ accountId, access }) => ({ accountId, access })),
-			categories
-		}
-	}
+			return {
+				expenseAccount,
+				incomeAccount,
+				membership,
+				grants: grants.map(({ accountId, access, membershipId }) => ({
+					accountId,
+					access,
+					membershipId
+				})),
+				categories,
+				accountCategories
+			}
+		})
 })
 
 function assess(records: Records, request: InternalTransferCreateInput): Assessment {
-	const { expenseAccount, incomeAccount, membership, grants, categories } = records
+	const { expenseAccount, incomeAccount, membership, grants, categories, accountCategories } =
+		records
 	if (
 		!expenseAccount ||
 		!incomeAccount ||
@@ -201,27 +206,54 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 	)
 		return { outcome: 'incompatible' }
 	if (
-		!canWriteAccount(membership, request.organizationId, expenseAccount.id, grants) ||
-		!canWriteAccount(membership, request.organizationId, incomeAccount.id, grants)
+		!canWriteAccounts(
+			membership,
+			request.organizationId,
+			[expenseAccount.id, incomeAccount.id],
+			grants
+		)
 	)
 		return { outcome: 'denied' }
-	const expenseCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: EXPENSE,
-		categories
-	})
-	const incomeCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: INCOME,
-		categories
-	})
+	function categoryForAccount(accountId: string, kind: 'expense' | 'income') {
+		const linkedIds = accountCategories
+			.filter((link) => link.accountId === accountId)
+			.map((link) => link.categoryId)
+		const choices = isWorkspaceAdmin(membership, request.organizationId)
+			? categories
+			: categories.filter((category) => linkedIds.includes(category.id))
+		return systemCategoriesForAccount(choices, request.organizationId, linkedIds).find(
+			(category) => category.kind === kind
+		)
+	}
+	const expenseCategory = categoryForAccount(expenseAccount.id, EXPENSE)
+	const incomeCategory = categoryForAccount(incomeAccount.id, INCOME)
 	if (!expenseCategory || !incomeCategory) return { outcome: 'unavailable' }
 	return {
 		outcome: 'eligible',
 		expenseCategoryId: expenseCategory.id,
 		incomeCategoryId: incomeCategory.id,
 		expenseCurrency: expenseAccount.currency,
-		incomeCurrency: incomeAccount.currency
+		incomeCurrency: incomeAccount.currency,
+		availability: [
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: expenseAccount.id,
+					categoryIds: [expenseCategory.id],
+					tagIds: []
+				}
+			),
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: incomeAccount.id,
+					categoryIds: [incomeCategory.id],
+					tagIds: []
+				}
+			)
+		]
 	}
 }
 
@@ -235,65 +267,68 @@ const stage = createAsyncLogic({
 		input
 	}: {
 		input: {
+			call: NativeTransactionCall
 			tx: Transaction
 			request: InternalTransferCreateInput
 			identifiers: Identifiers
 			assessment: Assessment
 		}
-	}) => {
-		const { tx, request, identifiers } = input
-		const assessment = eligibleAssessment(input.assessment)
-		const common = {
-			organizationId: request.organizationId,
-			bookedOn: request.bookedOn,
-			description: null,
-			memo: null,
-			source: TRANSACTION_SOURCE.MANUAL,
-			paymentMethod: null,
-			checkId: null,
-			internalTransferId: identifiers.transferId
-		}
-		tx.insert(
-			app.transactions,
-			{
-				...common,
-				amountMinor: request.expenseAmountMinor,
-				currency: assessment.expenseCurrency,
-				accountId: request.expenseAccountId,
-				categoryId: assessment.expenseCategoryId,
-				kind: EXPENSE
-			},
-			{ id: identifiers.expenseTransactionId }
-		)
-		tx.insert(
-			app.transactions,
-			{
-				...common,
-				amountMinor: request.incomeAmountMinor,
-				currency: assessment.incomeCurrency,
-				accountId: request.incomeAccountId,
-				categoryId: assessment.incomeCategoryId,
-				kind: INCOME
-			},
-			{ id: identifiers.incomeTransactionId }
-		)
-		tx.insert(
-			app.internalTransfers,
-			{
+	}) =>
+		input.call(() => {
+			const { tx, request, identifiers } = input
+			const assessment = eligibleAssessment(input.assessment)
+			for (const availability of assessment.availability) stageAccountAvailability(tx, availability)
+			const common = {
 				organizationId: request.organizationId,
-				expenseTransactionId: identifiers.expenseTransactionId,
-				incomeTransactionId: identifiers.incomeTransactionId,
-				expenseAccountId: request.expenseAccountId,
-				incomeAccountId: request.incomeAccountId,
-				expenseAmountMinor: request.expenseAmountMinor,
-				expenseCurrency: assessment.expenseCurrency,
-				incomeAmountMinor: request.incomeAmountMinor,
-				incomeCurrency: assessment.incomeCurrency
-			},
-			{ id: identifiers.transferId }
-		)
-		return Promise.resolve()
-	}
+				bookedOn: request.bookedOn,
+				description: null,
+				memo: null,
+				source: TRANSACTION_SOURCE.MANUAL,
+				paymentMethod: null,
+				checkId: null,
+				internalTransferId: identifiers.transferId
+			}
+			tx.insert(
+				app.transactions,
+				{
+					...common,
+					amountMinor: request.expenseAmountMinor,
+					currency: assessment.expenseCurrency,
+					accountId: request.expenseAccountId,
+					categoryId: assessment.expenseCategoryId,
+					kind: EXPENSE
+				},
+				{ id: identifiers.expenseTransactionId }
+			)
+			tx.insert(
+				app.transactions,
+				{
+					...common,
+					amountMinor: request.incomeAmountMinor,
+					currency: assessment.incomeCurrency,
+					accountId: request.incomeAccountId,
+					categoryId: assessment.incomeCategoryId,
+					kind: INCOME
+				},
+				{ id: identifiers.incomeTransactionId }
+			)
+			tx.insert(
+				app.internalTransfers,
+				{
+					organizationId: request.organizationId,
+					expenseTransactionId: identifiers.expenseTransactionId,
+					incomeTransactionId: identifiers.incomeTransactionId,
+					expenseAccountId: request.expenseAccountId,
+					incomeAccountId: request.incomeAccountId,
+					expenseAmountMinor: request.expenseAmountMinor,
+					expenseCurrency: assessment.expenseCurrency,
+					incomeAmountMinor: request.incomeAmountMinor,
+					incomeCurrency: assessment.incomeCurrency
+				},
+				{ id: identifiers.transferId }
+			)
+			return Promise.resolve()
+		})
 })
 
 type Prepared = { request: InternalTransferCreateInput; identifiers: Identifiers }
@@ -345,6 +380,7 @@ const domain = setup({
 								src: 'read',
 								input: ({ context }) => ({
 									tx: context.resource,
+									call: context.call,
 									request: context.attempt.draft.request
 								}),
 								onDone: ({ event }) => ({ target: 'assessing', context: { records: event.output } })
@@ -385,6 +421,7 @@ const domain = setup({
 								src: 'stage',
 								input: ({ context }) => ({
 									tx: context.resource,
+									call: context.call,
 									request: context.attempt.draft.request,
 									identifiers: context.attempt.draft.identifiers,
 									assessment: eligibleAssessment(context.assessment)

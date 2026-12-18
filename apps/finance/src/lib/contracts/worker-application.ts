@@ -1,3 +1,4 @@
+import { workerSharingCommand, workerSharingView, workerSharingMessage } from './worker-sharing.js'
 import type { WorkspaceDeletionSpawner } from 'delightful-local-first/workspace/deletion/workflow'
 import type { WorkspaceDeletionScope } from '../machines/workspaces/workspace-deletion.js'
 import { workerAuthView } from './worker-auth.js'
@@ -39,7 +40,7 @@ import type { WorkspaceNavigate } from './workspace-orchestration-contract.js'
 import { z } from 'zod'
 import type { AccountOrderStorage } from './worker-forms.js'
 import { appAccountSchema, persistedAccountSchema } from '../validation/accounts.js'
-import { appWorkspaceSchema, appProfileSchema } from '../validation/identity.js'
+import { appWorkspaceSchema } from '../validation/identity.js'
 import type { SessionRuntimeConnection } from 'delightful-local-first/session/runtime'
 import type { ArchiveObservation } from '../machines/accounts/account-archive-operation.js'
 import { accountArchiveFeedback } from './account-archive-feedback.js'
@@ -147,6 +148,12 @@ export type WorkerOverviewView = z.output<typeof workerOverviewView>
 export type WorkerLedgerRecord = z.output<typeof transactionLedgerRecordSchema>
 export type WorkerLedgerView = z.output<typeof workerLedgerView>
 export const financeWorkerCommand = z.discriminatedUnion('type', [
+	z.strictObject({
+		type: z.literal('SHARING'),
+		sessionRevision,
+		selection: workerSelection,
+		command: workerSharingCommand
+	}),
 	z.strictObject({
 		type: z.literal('BEGIN_AUTH'),
 		sessionRevision,
@@ -364,18 +371,28 @@ export const financeRecoveryReply = z.discriminatedUnion('outcome', [
 	z.strictObject({ outcome: z.literal('ready'), phrase: z.string().min(1).max(8192) }),
 	z.strictObject({ outcome: z.literal('unavailable') })
 ])
+const accountScope = z.string().trim().min(1).max(8192)
 export const financeWorkerOpen = z.strictObject({
 	type: z.literal('OPEN'),
 	callbackAttempt: z.string().nullable().optional(),
 	hostId: z.uuid(),
 	serverUrl: z.url().max(8192),
-	scope: z.string().trim().min(1).max(8192),
+	scope: accountScope,
+	legacyAccountScope: accountScope.optional(),
 	environment: z.string().min(1).max(8192)
 })
+export const workerTransactionAccountOptions = z.strictObject({
+	accountId: z.uuid(),
+	categories: z.array(workerTransactionCategory),
+	defaultCategoryId: z.uuid().nullable(),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() }))
+})
+export type WorkerTransactionAccountOptions = z.output<typeof workerTransactionAccountOptions>
 export const workerTransactionEntry = z.strictObject({
 	kind: workerTransactionKind,
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
+	accountOptions: z.array(workerTransactionAccountOptions).default([]),
 	categories: z.array(workerTransactionCategory),
 	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
@@ -427,7 +444,17 @@ export const financeNavigationRequest = z.strictObject({
 export const financeNavigationReply = z.strictObject({ outcome: z.enum(['completed', 'failed']) })
 export const workerClassificationView = z.strictObject({
 	forms: workerClassificationForms,
+	creationAccounts: z
+		.array(
+			z.strictObject({
+				accountId: z.uuid().nullable(),
+				name: z.string(),
+				categories: z.array(workerTransactionCategory)
+			})
+		)
+		.default([]),
 	countsLoading: z.boolean(),
+	countsMessage: z.string().optional(),
 	categories: z.array(workerTransactionCategory),
 	tags: z.array(workerTagRecord),
 	categoryOptions: z.array(workerTransactionCategory),
@@ -441,10 +468,29 @@ export const workerClassificationView = z.strictObject({
 		])
 	),
 	archivableCategoryIds: z.array(z.uuid()),
-	deletableTagIds: z.array(z.uuid()).optional()
+	manageableCategoryIds: z.array(z.uuid()).default([]),
+	manageableTagIds: z.array(z.uuid()).optional()
 })
 export const financeWorkerView = z.strictObject({
+	startupMessages: z
+		.array(
+			z.strictObject({
+				scope: z.enum(['session', 'workspace']),
+				text: z.string(),
+				error: z.boolean(),
+				retry: z.boolean()
+			})
+		)
+		.default([]),
 	auth: workerAuthView.optional(),
+	sharing: workerSharingView.nullable().default(null),
+	canOpenSharing: z.boolean().default(false),
+	sharingCollaborators: z
+		.array(z.strictObject({ userId: z.uuid(), name: z.string().nullable().default(null) }))
+		.default([]),
+	canLeaveWorkspace: z.boolean().default(false),
+	canReviewInvitation: z.boolean().default(false),
+	invitationEntryMessage: workerSharingMessage.nullable().default(null),
 	type: z.literal('VIEW'),
 	sessionRevision,
 	transactionKind: workerTransactionKind,
@@ -466,11 +512,20 @@ export const financeWorkerView = z.strictObject({
 				'failed'
 			]),
 			showContent: z.boolean(),
-			notice: z.strictObject({ active: z.boolean(), loading: z.boolean(), failed: z.boolean() }),
+			notice: z.strictObject({
+				active: z.boolean(),
+				loading: z.boolean(),
+				failed: z.boolean(),
+				message: z.string(),
+				role: z.enum(['status', 'alert']),
+				showActions: z.boolean()
+			}),
 			canRetry: z.boolean()
 		})
 		.nullable(),
 	identityRestore: z.strictObject({
+		message: z.string().nullable(),
+		submitLabel: z.string(),
 		canSubmit: z.boolean(),
 		busy: z.boolean(),
 		navigationOnly: z.boolean(),
@@ -528,6 +583,8 @@ export const financeWorkerView = z.strictObject({
 	mutationRejected: z.boolean(),
 	workspaceIntegrity: z
 		.strictObject({
+			message: z.string(),
+			urgent: z.boolean(),
 			mode: z.enum(['waiting', 'working', 'complete', 'partial', 'conflict', 'failed']),
 			canRetry: z.boolean()
 		})
@@ -630,6 +687,16 @@ export type FinanceWorkerCapabilities = {
 	observeCategories(
 		workspaceId: string,
 		publish: (rows: z.output<typeof workerTransactionCategory>[]) => void,
+		failed: () => void
+	): () => void
+	observeAccountCategories(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountCategory[]) => void,
+		failed: () => void
+	): () => void
+	observeAccountTags(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountTag[]) => void,
 		failed: () => void
 	): () => void
 	observeTags(

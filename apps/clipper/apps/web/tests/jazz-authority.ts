@@ -1,3 +1,4 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import {
@@ -39,7 +40,7 @@ export async function startJazzAuthority(input: {
 			server.once('error', reject)
 			server.listen(input.port, '127.0.0.1', resolve)
 		})
-		return { stop, backend }
+		return { stop, backend, client: await getJazzBackendClient(backend) }
 	} catch (error) {
 		await stop()
 		throw error

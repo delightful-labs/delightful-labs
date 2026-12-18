@@ -23,7 +23,9 @@ function facts(): FinanceQueryFacts {
 				name: 'Archived Food',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: new Date('2026-01-01')
+				archivedAt: new Date('2026-01-01'),
+
+				deleted: false
 			}
 		],
 		transactions: [

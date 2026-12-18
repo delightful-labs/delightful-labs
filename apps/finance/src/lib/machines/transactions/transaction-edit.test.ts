@@ -63,7 +63,8 @@ function fixture() {
 				name: 'Category',
 				kind: 'expense',
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				deleted: false
 			}
 		],
 		tags: [],

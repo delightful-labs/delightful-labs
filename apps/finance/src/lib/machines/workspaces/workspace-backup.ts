@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import { takeBackupProtection, type BackupSubmission } from '../../backup/submission.js'
 import { z } from 'zod'
 import {
@@ -595,6 +596,7 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 	canCancel: boolean
 	canReload: boolean
 	message: BackupMessage
+	messageText: string | null
 	alert: boolean
 } {
 	const busy =
@@ -630,6 +632,7 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 			snapshot.matches({ preparing: 'working' }) || snapshot.matches({ exporting: 'working' }),
 		canReload: snapshot.matches('releaseBlocked'),
 		message,
+		messageText: backupFeedbackText(message),
 		alert:
 			message === 'failed' ||
 			message === 'permissionDenied' ||
@@ -640,4 +643,23 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 
 export function selectWorkspaceBackupReport(snapshot: WorkspaceBackupSnapshot) {
 	return { facts: snapshot.context.facts, view: selectWorkspaceBackup(snapshot) }
+}
+
+export function backupFeedbackText(
+	message: BackupMessage | 'restoring' | 'done' | 'conflict'
+): string | null {
+	if (!message) return null
+	const messages = {
+		preparing: () => m['status.preparing_subject']({ subject: m['nouns.backup']({ count: 1 }) }),
+		restoring: () => m['status.restoring_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
+		done: () => m['status.done'](),
+		conflict: () => m['errors.data_changed'](),
+		downloaded: () => m['status.download_started'](),
+		cancelled: () => m['status.cancelled'](),
+		permissionDenied: () => m['errors.permission_denied'](),
+		dataChanged: () => m['errors.data_changed'](),
+		failed: () => m['errors.operation_failed'](),
+		password: () => m['forms.enter_subject']({ subject: m['labels.password']() })
+	}
+	return messages[message]()
 }

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActor, waitFor, createAsyncLogic } from 'xstate'
-import { createInvitationRedemptionMachine } from './invitation-redemption.js'
+import {
+	createInvitationRedemptionMachine,
+	invitationClientOperation
+} from './invitation-redemption.js'
 import type {
 	InvitationCapability,
 	InvitationDecision,
@@ -51,8 +54,13 @@ function fixture(change: Partial<InvitationRequest<Scope>> = {}) {
 		actor,
 		request,
 		capability,
-		issued: () =>
-			waitFor(actor, (s) => s.matches({ redeeming: { request: 'pending' } }), { timeout: 1000 }),
+		issued: () => {
+			const operation = actor.getSnapshot().children.operation
+			if (!operation) throw new Error('Missing invitation operation')
+			return waitFor(operation, (s) => s.matches({ redeeming: 'active' }), {
+				timeout: 1000
+			})
+		},
 		done: () => waitFor(actor, (s) => s.status === 'done', { timeout: 1000 })
 	}
 }
@@ -60,8 +68,7 @@ function assertCleared(
 	snapshot: ReturnType<ReturnType<typeof fixture>['actor']['getSnapshot']>,
 	code: string
 ) {
-	expect(snapshot.context.request).toBeUndefined()
-	expect(snapshot.context.capability).toBeUndefined()
+	expect(snapshot.context.input).toBeUndefined()
 	expect(Object.keys(snapshot.children)).toHaveLength(0)
 	expect(JSON.stringify(snapshot.context)).not.toContain(code)
 	expect(JSON.stringify(snapshot.output)).not.toContain(code)
@@ -272,7 +279,7 @@ describe('invitation redemption', () => {
 			code: 'synthetic-failure-material'
 		}
 		const capability: Capability = { assess: () => ({ kind: 'ready' }), redeem: async () => joined }
-		const logic = createInvitationRedemptionMachine<Scope>().provide({
+		const operation = invitationClientOperation<Scope>().provide({
 			actors: {
 				redeem: createAsyncLogic<
 					Exclude<InvitationSettlement, { kind: 'notStarted' }>,
@@ -284,6 +291,7 @@ describe('invitation redemption', () => {
 				})
 			}
 		})
+		const logic = createInvitationRedemptionMachine<Scope>().provide({ actors: { operation } })
 		const actor = createActor(logic, { input: { request, capability } })
 		active.add(actor)
 		actor.start()

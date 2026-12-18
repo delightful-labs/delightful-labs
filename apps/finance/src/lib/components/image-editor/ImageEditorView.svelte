@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { StatusMessage } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
+	import { StatusMessage } from 'delightful-ui'
 	import type {
 		ImageEditorEvent,
 		ImageEditorPresentation
@@ -10,20 +10,13 @@
 
 	let {
 		view,
+
 		oncommand
-	}: { view: ImageEditorPresentation; oncommand: (event: ImageEditorEvent) => void } = $props()
-	const progress = $derived(
-		{
-			loading: m['image_editor.loading'](),
-			rendering: m['image_editor.rendering'](),
-			exporting: m['image_editor.exporting'](),
-			closing: m['image_editor.closing'](),
-			editing: '',
-			preview: '',
-			failed: '',
-			finished: ''
-		}[view.status]
-	)
+	}: {
+		view: ImageEditorPresentation
+
+		oncommand: (event: ImageEditorEvent) => void
+	} = $props()
 </script>
 
 <section class="editor" aria-label={m['image_editor.edit']()} aria-busy={view.busy}>
@@ -39,10 +32,8 @@
 	{:else if view.viewport.kind === 'preview'}
 		<ImageEditorSurface pixels={view.viewport.pixels} {oncommand} />
 	{/if}
-	{#if view.status === 'failed'}
-		<StatusMessage variant="error" text={m['image_editor.failed']()} />
-	{:else if progress}
-		<StatusMessage variant="loading" text={progress} />
+	{#if view.feedback}
+		<StatusMessage {...view.feedback} />
 	{/if}
 	<ImageEditorControls {view} {oncommand} />
 </section>

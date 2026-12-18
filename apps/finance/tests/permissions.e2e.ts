@@ -23,16 +23,33 @@ const scenarios: {
 	grant?: 'read' | 'write'
 	read: boolean
 	write: boolean
+	settings: boolean
 	all: boolean
 }[] = [
-	{ name: 'unrelated user', mode: 'selected', read: false, write: false, all: false },
-	{ name: 'admin', role: 'admin', mode: 'selected', read: true, write: true, all: true },
+	{
+		name: 'unrelated user',
+		mode: 'selected',
+		read: false,
+		write: false,
+		settings: false,
+		all: false
+	},
+	{
+		name: 'admin',
+		role: 'admin',
+		mode: 'selected',
+		read: true,
+		write: true,
+		settings: true,
+		all: true
+	},
 	{
 		name: 'member with all access',
 		role: 'member',
 		mode: 'all',
 		read: true,
 		write: true,
+		settings: false,
 		all: true
 	},
 	{
@@ -41,6 +58,7 @@ const scenarios: {
 		mode: 'all',
 		read: true,
 		write: false,
+		settings: false,
 		all: true
 	},
 	{
@@ -49,6 +67,7 @@ const scenarios: {
 		mode: 'selected',
 		read: false,
 		write: false,
+		settings: false,
 		all: false
 	},
 	{
@@ -58,6 +77,7 @@ const scenarios: {
 		grant: 'read',
 		read: true,
 		write: false,
+		settings: false,
 		all: false
 	},
 	{
@@ -67,6 +87,7 @@ const scenarios: {
 		grant: 'write',
 		read: true,
 		write: true,
+		settings: false,
 		all: false
 	},
 	{
@@ -76,6 +97,7 @@ const scenarios: {
 		grant: 'write',
 		read: true,
 		write: false,
+		settings: false,
 		all: false
 	},
 	{
@@ -84,6 +106,7 @@ const scenarios: {
 		grant: 'write',
 		read: false,
 		write: false,
+		settings: false,
 		all: false
 	}
 ]
@@ -169,12 +192,15 @@ for (const scenario of scenarios) {
 				const outcome = await financeFixture(subject, 'permissions.e2e:298', {
 					id: fixture.firstId,
 					organizationId,
-					read: scenario.read
+					read: scenario.read,
+					categoryId: fixture.categoryId
 				})
-				if (scenario.write) expect(outcome).toBe('accepted')
-				else expect(outcome).toMatch(/AuthorizationDenied|permission_denied/)
+				if (scenario.write) expect(outcome.transaction).toBe('accepted')
+				else expect(outcome.transaction).toMatch(/AuthorizationDenied|permission_denied/)
+				if (scenario.settings) expect(outcome.settings).toBe('accepted')
+				else expect(outcome.settings).toMatch(/AuthorizationDenied|permission_denied/)
 				const savedName = await financeFixture(page, 'permissions.e2e:325', fixture.firstId)
-				expect(savedName).toBe(scenario.write ? 'Changed by subject' : 'Shared checking')
+				expect(savedName).toBe(scenario.settings ? 'Changed by subject' : 'Shared checking')
 				const savedAccounts = await financeFixture(page, 'permissions.e2e:330', organizationId)
 				expect(savedAccounts).toBe(2)
 			} finally {

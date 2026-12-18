@@ -610,3 +610,16 @@ final transition refinement. Strict root/web/service-worker/extension checks,
 lint, formatting, whitespace checks and the production build pass. The batch
 removes 667 net production lines; the public/private annotation shapes are
 unchanged. Hosted checks must run on the resulting commit.
+
+### Shared publication input lifetime (2026-12-13)
+
+Preview and publish use one finite input child. It owns the native body read and
+its AbortController, with waiting, cancelling and disconnecting states under the
+same invocation. The parent owns its request deadline and forwards deadline or
+disconnect while input is active. Disconnect has priority over deadline. Both
+interrupted paths await native stream release before returning a bounded result;
+no session, authorization or domain read begins before a valid input result.
+A shared admission function chooses disconnected, forbidden, invalid or input
+reading. Parent-specific schemas, byte bounds and subsequent workflows remain
+in their existing preview/publish owners. Existing held-cancellation tests cover
+both consumers and both interruption events.

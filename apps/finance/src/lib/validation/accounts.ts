@@ -5,6 +5,8 @@ import { entityNameText } from './values.js'
 
 export const accountCurrencySchema = z.enum(ACCOUNT_CURRENCY)
 export const accountGrantAccessSchema = z.enum(['read', 'write'])
+export const accountSharingBundleSchema = z.enum(['collaborator', 'collaboratorWithSettings'])
+export type AccountSharingBundle = z.output<typeof accountSharingBundleSchema>
 export type AccountCurrency = z.output<typeof accountCurrencySchema>
 
 export const appAccountSchema = z.strictObject({

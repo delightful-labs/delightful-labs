@@ -15,7 +15,7 @@ public contracts; no consumer constitution or domain schema becomes library poli
   [implementation](specs/001-local-first-foundation/migrations/xstate-v6-implementation.md) /
   [design review](specs/001-local-first-foundation/migrations/xstate-v6-design-review.md) for generics,
   factory and native resource qualification.
-- The repo-level [localization profile](../../.agents/guidance/localization/local-first.md),
+- The monorepo [localization guide](../../.agents/guidance/localization.md),
   [composition](.specify/memory/components.md) and [CSS](.specify/memory/css.md)
   details supplement the shared guides. Paraglide compositions expose supported
   contracts; consumers do not reach into private catalogs.

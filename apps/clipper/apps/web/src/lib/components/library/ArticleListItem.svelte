@@ -1,14 +1,16 @@
 <script lang="ts">
+	import type { selectArticleActionLabels } from '../../machines/capture/library.js'
+	import { t, action } from '../../localization/index.js'
 	import { Button, Heading } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import { articleHref } from '../../reader/routes.js'
 	import { bookHref } from '../../epub/routes.js'
-	import { action, t } from '../../localization/index.js'
 	import ReadingProgress from '../reader/ReadingProgress.svelte'
 	import ArticleActions from './ArticleActions.svelte'
 	import ArticleActionsPopover from './ArticleActionsPopover.svelte'
 	let {
+		labels,
 		row,
 		id,
 		readable,
@@ -18,6 +20,7 @@
 		ontags,
 		onretry
 	}: {
+		labels: ReturnType<typeof selectArticleActionLabels>
 		row: LibraryArticle
 		id: string
 		readable: boolean
@@ -45,6 +48,7 @@
 		>
 			{#snippet children(dismiss)}
 				<ArticleActions
+					{labels}
 					{row}
 					{enabled}
 					onorganize={(request) => {

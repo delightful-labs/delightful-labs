@@ -46,6 +46,9 @@ function fixture(fault?: { source: FinanceContentSource; stage: 'construction' |
 		observeAccounts: (_id, publish, failed) => observe('accounts', () => publish([]), failed),
 		observeGrants: (_id, publish, failed) => observe('grants', () => publish([]), failed),
 		observeCategories: (_id, publish, failed) => observe('categories', () => publish([]), failed),
+		observeAccountCategories: (_id, publish, failed) =>
+			observe('accountCategories', () => publish([]), failed),
+		observeAccountTags: (_id, publish, failed) => observe('accountTags', () => publish([]), failed),
 		observeTags: (_id, publish, failed) => observe('tags', () => publish([]), failed),
 		observeTransaction: (_id, _transactionId, publish, failed) =>
 			observe('transaction', () => publish(null), failed),
@@ -67,16 +70,16 @@ function start(input: InputFrom<typeof financeQueriesMachine>) {
 	return actor
 }
 
-it('consumes eleven actual native receipts before clean closure and suppresses callbacks during release', () => {
+it('consumes thirteen actual native receipts before clean closure and suppresses callbacks during release', () => {
 	const f = fixture(),
 		actor = start(f.input)
 	const outputs: string[] = []
 	actor.subscribe({ complete: () => outputs.push(`${f.order.length} released`) })
 	expect(selectFinanceQueryFacts(actor.getSnapshot()).status).toBe('ready')
-	expect(f.disposers.size).toBe(11)
+	expect(f.disposers.size).toBe(13)
 	actor.send({ type: 'SHUTDOWN' })
 	expect(actor.getSnapshot().output).toEqual({ outcome: 'released' })
-	expect(outputs).toEqual(['11 released'])
+	expect(outputs).toEqual(['13 released'])
 	for (const release of f.disposers.values()) expect(release).toHaveBeenCalledOnce()
 	actor.stop()
 	for (const release of f.disposers.values()) expect(release).toHaveBeenCalledOnce()
@@ -88,7 +91,7 @@ it('releases content on native read failure, then closes from the retained recei
 	f.callbacks.get('accounts')?.failed()
 	expect(actor.getSnapshot().matches('failed')).toBe(true)
 	expect(selectFinanceQueryFacts(actor.getSnapshot()).status).toBe('failed')
-	expect(f.order).toHaveLength(11)
+	expect(f.order).toHaveLength(13)
 	expect(financeQueriesReleaseUnresolved(actor.getSnapshot())).toBe(false)
 	actor.send({ type: 'SHUTDOWN' })
 	expect(actor.getSnapshot().output).toEqual({ outcome: 'released' })
@@ -181,5 +184,5 @@ it('preserves shutdown priority when native failure and close arrive in one pare
 	actors.add(actor)
 	expect(actor.getSnapshot().context.receipt).toBe('released')
 	expect(actor.getSnapshot().status).toBe('done')
-	expect(f.order).toHaveLength(11)
+	expect(f.order).toHaveLength(13)
 })

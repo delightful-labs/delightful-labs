@@ -1,48 +1,44 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { TagManager } from 'delightful-ui'
 	import type { Tag } from '#lib/queries.js'
-	import type { ManagementView, TagManagementValue } from '#lib/contracts/management-contract.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { formReasonText } from '#lib/forms/form-messages.js'
+	import type {
+		ManagementView,
+		ClassificationManagementValue
+	} from '#lib/contracts/management-contract.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	let {
 		tags,
 		categoryNames,
 		archiveView,
 		onManage,
-		deletableTagIds = []
+		manageableTagIds = []
 	}: {
 		tags: readonly Tag[]
 		categoryNames: ReadonlyMap<string, string>
-		deletableTagIds?: readonly string[] | undefined
-		archiveView: ManagementView<TagManagementValue>
+		manageableTagIds?: readonly string[] | undefined
+		archiveView: ManagementView<ClassificationManagementValue>
 		onManage: (change: {
 			id: string
-			action: 'rename' | 'archive' | 'restore' | 'delete'
+			action: 'rename' | 'archive' | 'restore'
 			name?: string
 		}) => void
 	} = $props()
 </script>
 
-<FormFeedback
-	view={archiveView}
-	subject={m['nouns.tag']({ count: 1 })}
-	reasonText={(reason) => formReasonText[reason]()}
-	section="result"
-	successMessage={(value) =>
-		m[value.message]({ subject: m['nouns.tag']({ count: 1 }), name: value.name })}
-/>
+<FormFeedback view={archiveView} section="result" />
 {#if !tags.length}<p>
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.tag']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	allowDelete={false}
 	normalizeTag={tagComparisonKey}
-	rows={tags.map((tag) => ({
-		id: tag.id,
-		name: tag.name,
-		archived: !!tag.archivedAt,
-		deletable: deletableTagIds.includes(tag.id)
+	rows={tags.map((row) => ({
+		id: row.id,
+		name: row.name,
+		archived: !!row.archivedAt,
+		readonly: !manageableTagIds.includes(row.id)
 	}))}
 	disabled={!archiveView.canSubmit}
 	readonly={archiveView.readiness.kind === 'blocked' && archiveView.readiness.reason === 'readOnly'}
@@ -55,13 +51,15 @@
 		archived: m['archive_filter.archived'](),
 		all: m['archive_filter.all'](),
 		edit: (name) => m['actions.edit_subject']({ subject: name }),
-		save: m['actions.save'](),
 		archive: (name) => m['actions.archive_subject']({ subject: name }),
 		restore: (name) => m['actions.restore_subject']({ subject: name }),
 		delete: (name) => m['actions.delete_subject']({ subject: name }),
+		save: m['actions.save'](),
 		cancel: m['actions.cancel']()
 	}}
-	onchange={onManage}
+	onchange={(change) => {
+		if (change.action !== 'delete') onManage({ ...change, action: change.action })
+	}}
 >
 	{#snippet headers()}
 		<th scope="col"

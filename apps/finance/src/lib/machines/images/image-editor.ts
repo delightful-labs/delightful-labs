@@ -1,3 +1,4 @@
+import { m } from '#lib/paraglide/messages.js'
 import {
 	initialImageSelection,
 	moveImageSelection,
@@ -121,6 +122,9 @@ const events0 = {
 /** Owns editing and export resources; callers drain SHUTDOWN before stopping the actor. */
 export const imageEditorMachine = setup({
 	schemas: {
+		meta: types<{
+			feedback?: { text: string; variant: 'loading' | 'error' }
+		}>(),
 		context: types<Context>(),
 		events: events0,
 		input: types<ImageEditorInput>(),
@@ -170,6 +174,7 @@ export const imageEditorMachine = setup({
 	},
 	states: {
 		validating: {
+			meta: { feedback: { text: m['image_editor.loading'](), variant: 'loading' } },
 			always: (args) => {
 				const { context } = args
 				if (
@@ -182,6 +187,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		decoding: {
+			meta: { feedback: { text: m['image_editor.loading'](), variant: 'loading' } },
 			invoke: {
 				src: 'decode',
 				input: ({ context }) => context.file,
@@ -199,6 +205,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		readingSource: {
+			meta: { feedback: { text: m['image_editor.loading'](), variant: 'loading' } },
 			invoke: {
 				src: 'read',
 				input: ({ context }) => required(context.bitmap),
@@ -222,6 +229,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		closingSource: {
+			meta: { feedback: { text: m['image_editor.loading'](), variant: 'loading' } },
 			invoke: {
 				src: 'closeBitmap',
 				input: ({ context }) => required(context.bitmap),
@@ -405,6 +413,7 @@ export const imageEditorMachine = setup({
 					}
 				},
 				renderingPreview: {
+					meta: { feedback: { text: m['image_editor.rendering'](), variant: 'loading' } },
 					invoke: {
 						id: 'render',
 						src: 'render',
@@ -444,6 +453,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		renderingApply: {
+			meta: { feedback: { text: m['image_editor.rendering'](), variant: 'loading' } },
 			on: {
 				CANCEL: (args, enq) => {
 					enq.sendTo('render', { type: 'CANCEL' })
@@ -473,6 +483,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		creatingCanvas: {
+			meta: { feedback: { text: m['image_editor.exporting'](), variant: 'loading' } },
 			invoke: {
 				src: 'allocate',
 				onDone: (args) => {
@@ -489,6 +500,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		painting: {
+			meta: { feedback: { text: m['image_editor.exporting'](), variant: 'loading' } },
 			invoke: {
 				src: 'paint',
 				input: ({ context }) => ({
@@ -508,6 +520,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		encoding: {
+			meta: { feedback: { text: m['image_editor.exporting'](), variant: 'loading' } },
 			invoke: {
 				src: 'encode',
 				input: ({ context }) => ({ canvas: required(context.canvas), mimeType: context.file.type }),
@@ -542,6 +555,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		cleanup: {
+			meta: { feedback: { text: m['image_editor.closing'](), variant: 'loading' } },
 			initial: 'bitmap',
 			onDone: { target: 'settling' },
 			states: {
@@ -597,6 +611,7 @@ export const imageEditorMachine = setup({
 			}
 		},
 		settling: {
+			meta: { feedback: { text: m['image_editor.closing'](), variant: 'loading' } },
 			entry: () => {
 				return {
 					context: {
@@ -625,11 +640,15 @@ export const imageEditorMachine = setup({
 		applied: { type: 'final' },
 		cancelled: { type: 'final' },
 		closed: { type: 'final' },
-		failed: { type: 'final' }
+		failed: {
+			meta: { feedback: { text: m['image_editor.failed'](), variant: 'error' } },
+			type: 'final'
+		}
 	}
 })
 
 export type ImageEditorPresentation = {
+	feedback: { text: string; variant: 'loading' | 'error' } | undefined
 	status:
 		| 'loading'
 		| 'editing'
@@ -695,6 +714,7 @@ export function imageEditorPresentation(
 				? { kind: 'selection', pixels: source, selection, adjustments, enabled: editing }
 				: { kind: 'empty' }
 	return {
+		feedback: Object.values(snapshot.getMeta()).find((meta) => meta?.feedback)?.feedback,
 		status,
 		viewport,
 		mode,

@@ -1,3 +1,4 @@
+import { selectWorkspaceIntegrityPresentation as selectWorkspaceIntegrityView } from '../workspaces/workspace-integrity-owner.js'
 import { sameTransferMutationScope } from '../../contracts/transfer-scope-drain.js'
 import { createWorkerSamples } from '../samples/worker-samples.js'
 import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
@@ -9,7 +10,6 @@ import { createWorkspaceIntegrityOwner } from '../workspaces/workspace-integrity
 import {
 	sameIntegrityBinding,
 	sameIntegrityRequest,
-	selectWorkspaceIntegrityView,
 	type IntegrityBinding,
 	type IntegrityRequest,
 	type IntegrityReport
@@ -853,6 +853,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 					const state = report.state
 					const view = workerTransferEditView.safeParse({
 						state,
+						...(report.singleDelete ? { singleDelete: report.singleDelete } : {}),
 						searchEnabled: ['searching', 'matches', 'empty', 'failed'].includes(state),
 						conflict: state === 'conflicted',
 						suggestions: report.candidates.flatMap((candidate) => {

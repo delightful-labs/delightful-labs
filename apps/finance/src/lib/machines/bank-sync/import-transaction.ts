@@ -1,6 +1,6 @@
+import type { Account, Category } from '#lib/queries.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { INCOME, EXPENSE, type TransactionKind } from '#lib/domain/transaction-kind.js'
-import type { RowOf } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import { stableUuid } from '#lib/data.js'
 import { parseAmountMinor } from '#lib/domain/money.js'
@@ -18,11 +18,10 @@ import {
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
-type Category = RowOf<typeof app.categories>
 type Input = {
 	work: OperationWork
 	provider: ProviderResponse['accounts'][number]
-	account: RowOf<typeof app.accounts>
+	account: Account
 	categories: Category[]
 	// Positive knowledge only; a miss always retains the normal lookup/write checks.
 	existingIds?: ReadonlySet<string>
@@ -231,7 +230,15 @@ export function createTransactionImportMachine(dependencies: Dependencies) {
 				entry: (args) => {
 					const { context } = args
 					return {
-						context: { category: context.categories.find((row) => row.kind === context.kind) }
+						context: {
+							category: context.categories.find(
+								(row) =>
+									row.kind === context.kind &&
+									row.isSystem &&
+									row.archivedAt === null &&
+									row.organizationId === context.account.organizationId
+							)
+						}
 					}
 				},
 				always: (args) => {

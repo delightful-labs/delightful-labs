@@ -63,7 +63,7 @@ test(
 			await dialog.getByRole('button', { name: 'Close', exact: true }).click()
 		await expect(
 			page
-				.getByLabel('Account', { exact: true })
+				.getByRole('combobox', { name: 'Account', exact: true })
 				.locator('option')
 				.filter({ hasText: 'Offline first account' })
 		).toHaveCount(1)
@@ -71,7 +71,7 @@ test(
 		await page.reload()
 		await expect(
 			page
-				.getByLabel('Account', { exact: true })
+				.getByRole('combobox', { name: 'Account', exact: true })
 				.locator('option')
 				.filter({ hasText: 'Offline first account' })
 		).toHaveCount(1)

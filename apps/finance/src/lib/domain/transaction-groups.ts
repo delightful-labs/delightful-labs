@@ -35,10 +35,10 @@ export function groupTransactionsByDate<Row extends GroupRow>(
 }
 
 /** Retain whole-day totals while bounding the rows rendered on a selected page. */
-export function paginateTransactionGroups<Row extends GroupRow>(
-	groups: readonly TransactionDay<Row>[],
-	requestedPage: number
-) {
+export function paginateTransactionGroups<
+	Row extends GroupRow,
+	Day extends TransactionDay<Row> = TransactionDay<Row>
+>(groups: readonly Day[], requestedPage: number) {
 	const pageSize = 25
 	const count = groups.reduce((count, group) => count + group.transactions.length, 0)
 	const pageCount = Math.max(1, Math.ceil(count / pageSize))
@@ -46,7 +46,7 @@ export function paginateTransactionGroups<Row extends GroupRow>(
 	let offset = 0
 	const start = (page - 1) * pageSize,
 		end = start + pageSize
-	const visible: TransactionDay<Row>[] = []
+	const visible: Day[] = []
 	for (const group of groups) {
 		if (offset >= end) break
 		const groupEnd = offset + group.transactions.length

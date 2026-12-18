@@ -14,6 +14,7 @@ export default defineConfig({
 	tsconfig: fileURLToPath(new URL('../tsconfig.json', import.meta.url)),
 	testMatch: '**/*.e2e.ts',
 	testIgnore: [
+		'**/sharing.e2e.ts',
 		'**/component-presentation.e2e.ts',
 		'**/pwa.e2e.ts',
 		'**/pwa-cold-start.e2e.ts',
@@ -26,7 +27,13 @@ export default defineConfig({
 	workers: process.env.CI ? 2 : 1,
 	timeout: 120_000,
 	expect: { timeout: 15_000 },
-	reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],
+	reporter: [
+		['list'],
+		[
+			'json',
+			{ outputFile: fileURLToPath(new URL('../../test-results/results.json', import.meta.url)) }
+		]
+	],
 	use: {
 		baseURL,
 		trace: process.env.CI ? 'retain-on-failure' : 'off',
@@ -39,7 +46,10 @@ export default defineConfig({
 		env: { PUBLIC_DEBUG: 'true' },
 		// Offline worker creation needs the real production asset/service-worker cache.
 		// The dedicated E2E config retains static fixtures and disposable native data.
-		command: `${build}FINANCE_PREVIEW=true pnpm exec vite preview --config vite.e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort`,
+		// Native slow-query reports can exceed a pipe's capacity while holding the
+		// server thread. Keep stderr in the uploaded diagnostics instead of mixing
+		// native synchronous writes with Node's asynchronous pipe writes.
+		command: `${build}mkdir -p test-results && FINANCE_PREVIEW=true pnpm exec vite preview --config vite.e2e.config.ts --host 0.0.0.0 --port ${port} --strictPort 2>test-results/preview.log`,
 		url: baseURL,
 		timeout: 180_000,
 		reuseExistingServer: process.env.FINANCE_E2E_REUSE_SERVER === 'true' && !process.env.CI

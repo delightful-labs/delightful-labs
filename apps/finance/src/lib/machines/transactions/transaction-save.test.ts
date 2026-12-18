@@ -31,6 +31,8 @@ const facts: TransactionEntryObservation = {
 		profileId: null
 	},
 	grants: [],
+	accountCategories: [],
+	accountTags: [],
 	accounts: [
 		{
 			id: accountId,
@@ -48,7 +50,9 @@ const facts: TransactionEntryObservation = {
 			name: 'Food',
 			kind: 'expense',
 			isSystem: false,
-			archivedAt: null
+			archivedAt: null,
+
+			deleted: false
 		}
 	],
 	tags: []
@@ -104,6 +108,7 @@ function fixture() {
 			inserts.push({ table, values: row, options })
 		})
 		vi.spyOn(tx, 'all').mockResolvedValue([])
+		vi.spyOn(tx, 'one').mockResolvedValue(facts.categories[0] ?? null)
 		vi.spyOn(tx, 'update').mockImplementation(() => {})
 		vi.spyOn(tx, 'delete').mockImplementation(() => {})
 		vi.spyOn(tx, 'rollback').mockImplementation(rollback)
@@ -172,9 +177,9 @@ describe('staged transaction save', () => {
 			table: app.checks,
 			values: { organizationId, accountId, checkNumber: '101', checkDate: '2026-10-23' }
 		})
-		expect(f.inserts.at(-1)).toMatchObject({
-			table: app.transactions,
-			values: { paymentMethod: 'check', checkId }
+		expect(f.inserts.find((write) => write.table === app.transactions)?.values).toMatchObject({
+			paymentMethod: 'check',
+			checkId
 		})
 	})
 

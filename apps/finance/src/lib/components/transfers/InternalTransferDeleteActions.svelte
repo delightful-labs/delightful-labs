@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { transferDeleteText } from '#lib/forms/form-messages.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Dialog, StatusMessage } from 'delightful-ui'
 	import type { InternalTransferDeleteChoice } from '#lib/machines/transfers/internal-transfer.js'
 	import type { TransferDeleteFeedback } from '#lib/contracts/worker-transfers.js'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		transactionId,
@@ -32,7 +31,7 @@
 {/if}
 
 {#if feedback}
-	<StatusMessage variant={feedback.variant} text={transferDeleteText[feedback.message]()} />
+	<StatusMessage variant={feedback.variant} text={feedback.text} />
 {/if}
 
 <Dialog
@@ -46,7 +45,9 @@
 	</Button>
 	<p>{m['transfers.delete_effect_selected']()}</p>
 	<Button type="button" onclick={() => choose({ kind: 'selected', transactionId })}>
-		{m['actions.delete_subject']({ subject: m['nouns.transaction']({ count: 1 }) })}
+		{m['actions.delete_subject']({
+			subject: m['nouns.transaction']({ count: 1 })
+		})}
 	</Button>
 	<Button type="button" onclick={() => (open = false)}>{m['actions.cancel']()}</Button>
 </Dialog>

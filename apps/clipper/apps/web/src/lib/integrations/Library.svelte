@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action, noun, namedAction } from '../localization/index.js'
 	import { tagComparisonKey } from 'delightful-tags'
 	import { untrack } from 'svelte'
 	import { createAttachmentKey } from 'svelte/attachments'
@@ -9,7 +10,6 @@
 	import LibraryFilterPopovers from '../components/library/LibraryFilterPopovers.svelte'
 	import ArticleList from '../components/library/ArticleList.svelte'
 	import ArticleTags from './ArticleTags.svelte'
-	import { action, t, noun, namedAction } from '../localization/index.js'
 	import AddLink from './AddLink.svelte'
 	import ImportBook from './ImportBook.svelte'
 	import { Heading } from 'delightful-ui'
@@ -80,6 +80,7 @@
 	{#if view.listMessage}<StatusMessage {...view.listMessage} />{/if}
 	{#if view.emptyMessage}<p>{view.emptyMessage.text}</p>{/if}
 	<ArticleList
+		articleLabels={view.articleLabels}
 		rows={view.rows}
 		hasMore={$client.hasMore}
 		onmore={() => client.more()}
@@ -152,10 +153,10 @@
 				archived: t('archive_filter.archived'),
 				all: t('archive_filter.all'),
 				edit: (name) => namedAction('edit', name),
-				save: action('save', 'tag'),
 				archive: (name) => namedAction('archive', name),
 				restore: (name) => namedAction('restore', name),
 				delete: (name) => namedAction('delete', name),
+				save: action('save', 'tag'),
 				cancel: t('actions.cancel')
 			}}
 			onchange={(change) => {

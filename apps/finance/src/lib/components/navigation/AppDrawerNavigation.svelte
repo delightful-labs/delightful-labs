@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import Icon from './AppIcon.svelte'
 	import AppNavigationLink from './AppNavigationLink.svelte'
 	import type { Snippet } from 'svelte'
 	import { Navigation } from 'delightful-ui'

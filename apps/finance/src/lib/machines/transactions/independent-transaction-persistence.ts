@@ -1,10 +1,24 @@
+import {
+	missingAccountAvailability,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
 import { financeTagWriter } from '../../data/tag-writes.js'
 import type { PaymentMethod } from '#lib/domain/payment-method.js'
 import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transaction-source.js'
 import type { TransactionKind } from '#lib/domain/transaction-kind.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
-import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
+import {
+	app,
+	type AccountCategory,
+	type AccountTag,
+	type Tag,
+	type TransactionRow,
+	type Check
+} from '#lib/queries.js'
 import { prepareTagSelection, stageTagSelection, type SelectionPlan } from 'delightful-tags'
 import { independentTransactionSchema } from '#lib/validation/transactions.js'
 import type { IndependentTransaction } from '#lib/domain/transaction.js'
@@ -36,6 +50,7 @@ export type IndependentTransactionResult =
 			reason?: 'linkedTransferRequiresUnlink'
 	  }
 type Plan = {
+	availability: AccountAvailabilityPlan
 	moveCheck?: { id: string; accountId: string } | undefined
 	row: {
 		organizationId: string
@@ -83,48 +98,91 @@ function planTransaction(
 		paymentMethod: values.paymentMethod,
 		checkId: values.checkId
 	}
-	return { row, selection }
-}
-const read = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) =>
-		input.tx.all(
-			app.tags.where({ organizationId: input.values.organizationId, kind: input.values.kind }),
-			{ tier: 'local-first' }
-		)
-})
-const readEdit = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; id: string } }) => {
-		const results = await Promise.allSettled([
-			Promise.resolve().then(() =>
-				input.tx.all(app.transactions.where({ id: input.id }), { tier: 'local-first' })
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.transactionTags.where({ transactionId: input.id }), {
-					tier: 'local-first'
-				})
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }), {
-					tier: 'local-first'
-				})
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }), {
-					tier: 'local-first'
-				})
-			)
-		])
-		const [rows, links, expenseTransfers, incomeTransfers] = results
-		if (rows.status === 'rejected') throw rows.reason
-		if (links.status === 'rejected') throw links.reason
-		if (expenseTransfers.status === 'rejected') throw expenseTransfers.reason
-		if (incomeTransfers.status === 'rejected') throw incomeTransfers.reason
-		return {
-			existing: rows.value[0],
-			links: links.value,
-			transfers: [...expenseTransfers.value, ...incomeTransfers.value]
+	return {
+		row,
+		selection,
+		availability: {
+			organizationId: row.organizationId,
+			accountId: row.accountId,
+			categoryIds: [],
+			tagIds: []
 		}
 	}
+}
+const read = createAsyncLogic({
+	run: async ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; values: IndependentTransaction }
+	}) =>
+		input.call(async () => {
+			const [tags, category, accountCategories, accountTags] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(
+						app.tags.where({
+							organizationId: input.values.organizationId,
+							kind: input.values.kind
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.one(app.categories.where({ id: input.values.categoryId }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountCategories.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountTags.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
+				)
+			])
+			return { tags, category, accountCategories, accountTags }
+		})
+})
+
+const readEdit = createAsyncLogic({
+	run: async ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(async () => {
+			const [rows, links, expenseTransfers, incomeTransfers] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(app.transactions.where({ id: input.id }), { tier: 'local-first' })
+				),
+				relatedRead(() =>
+					input.tx.all(app.transactionTags.where({ transactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				)
+			])
+			return {
+				existing: rows[0],
+				links,
+				transfers: [...expenseTransfers, ...incomeTransfers]
+			}
+		})
 })
 type EditSnapshot = OutputFrom<typeof readEdit>
 function editable(existing: TransactionRow | undefined, values: IndependentTransaction) {
@@ -138,8 +196,8 @@ function editable(existing: TransactionRow | undefined, values: IndependentTrans
 	)
 }
 const readMoveCheck = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; id: string } }) =>
-		input.tx.all(app.checks.where({ id: input.id }), { tier: 'local-first' })
+	run: ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(() => input.tx.all(app.checks.where({ id: input.id }), { tier: 'local-first' }))
 })
 const prepare = createAsyncLogic({
 	run: ({
@@ -148,11 +206,25 @@ const prepare = createAsyncLogic({
 		input: {
 			values: IndependentTransaction
 			tags: readonly Tag[]
+			accountCategories: readonly AccountCategory[]
+			accountTags: readonly AccountTag[]
 			edit: EditSnapshot | undefined
 			moveCheck: Check | undefined
 		}
 	}) => {
 		const plan = planTransaction(input.values, input.tags, input.edit?.links)
+		plan.availability = missingAccountAvailability(input, {
+			organizationId: input.values.organizationId,
+			accountId: input.values.accountId,
+			categoryIds: [input.values.categoryId],
+			tagIds: plan.selection.assignments
+				.filter(
+					(assignment) =>
+						assignment.assigned &&
+						!plan.selection.creations.some((tag) => tag.id === assignment.tagId)
+				)
+				.map((assignment) => assignment.tagId)
+		})
 		plan.moveCheck = input.moveCheck
 			? { id: input.moveCheck.id, accountId: input.values.accountId }
 			: undefined
@@ -160,12 +232,14 @@ const prepare = createAsyncLogic({
 	}
 })
 type StageInput = {
+	call: NativeTransactionCall
 	tx: Transaction
 	plan: Plan
 	transactionId: string
 	edit?: EditSnapshot | undefined
 }
 function stageTags({ tx, plan, transactionId }: StageInput) {
+	stageAccountAvailability(tx, plan.availability)
 	stageTagSelection(
 		plan.selection,
 		financeTagWriter(
@@ -173,7 +247,8 @@ function stageTags({ tx, plan, transactionId }: StageInput) {
 			{
 				organizationId: plan.row.organizationId,
 				kind: plan.row.kind,
-				categoryId: plan.row.categoryId
+				categoryId: plan.row.categoryId,
+				accountId: plan.row.accountId
 			},
 			[],
 			transactionId
@@ -181,32 +256,37 @@ function stageTags({ tx, plan, transactionId }: StageInput) {
 	)
 }
 const stage = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
 const update = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		if (input.plan.moveCheck)
-			input.tx.update(app.checks, input.plan.moveCheck.id, {
-				accountId: input.plan.moveCheck.accountId
-			})
-		input.tx.update(app.transactions, input.transactionId, input.plan.row)
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			if (input.plan.moveCheck)
+				input.tx.update(app.checks, input.plan.moveCheck.id, {
+					accountId: input.plan.moveCheck.accountId
+				})
+			input.tx.update(app.transactions, input.transactionId, input.plan.row)
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
 
 type DomainInput = FinanceDomainInput<IndependentTransactionInput>
 type Context = {
+	call: NativeTransactionCall
 	input: IndependentTransactionInput
 	owner: DomainInput['owner']
 	tx: Transaction
 	transactionId: string
 	values: IndependentTransaction
 	tags: readonly Tag[]
+	accountCategories: readonly AccountCategory[]
+	accountTags: readonly AccountTag[]
 	edit: EditSnapshot | undefined
 	moveCheck: Check | undefined
 	plan: Plan | undefined
@@ -238,9 +318,12 @@ const domain = setup({
 		input: input.attempt.draft,
 		owner: input.owner,
 		tx: input.resource,
+		call: input.call,
 		transactionId: input.attempt.draft.transactionId,
 		values: input.attempt.draft.values,
 		tags: [],
+		accountCategories: [],
+		accountTags: [],
 		edit: undefined,
 		moveCheck: undefined,
 		plan: undefined,
@@ -267,11 +350,7 @@ const domain = setup({
 						selecting: {
 							type: 'choice',
 							choice: ({ context }) =>
-								context.input.mode === 'edit'
-									? { target: 'readingEdit' }
-									: context.values.tags?.length
-										? { target: 'reading' }
-										: { target: 'assessingTags' }
+								context.input.mode === 'edit' ? { target: 'readingEdit' } : { target: 'reading' }
 						},
 						assessingTags: {
 							type: 'choice',
@@ -312,7 +391,11 @@ const domain = setup({
 						readingEdit: {
 							invoke: {
 								src: 'readEdit',
-								input: ({ context }) => ({ tx: required(context.tx), id: context.transactionId }),
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									id: context.transactionId
+								}),
 								onDone: (args) => {
 									return { target: 'checkingEdit', context: { edit: args.event.output } }
 								},
@@ -361,6 +444,7 @@ const domain = setup({
 								src: 'readMoveCheck',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									id: required(required(context.values).checkId ?? undefined)
 								}),
 								onDone: (args) => {
@@ -394,13 +478,31 @@ const domain = setup({
 								src: 'read',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									values: required(context.values)
 								}),
 								onDone: (args) => {
 									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
 										return { target: 'blocked' }
 									}
-									return { target: 'assessingTags', context: { tags: args.event.output } }
+									const category = args.event.output.category
+									if (
+										!category ||
+										category.organizationId !== args.context.values.organizationId ||
+										category.kind !== args.context.values.kind ||
+										category.deleted ||
+										category.archivedAt !== null
+									)
+										return { target: 'blocked' }
+
+									return {
+										target: 'assessingTags',
+										context: {
+											tags: args.event.output.tags,
+											accountCategories: args.event.output.accountCategories,
+											accountTags: args.event.output.accountTags
+										}
+									}
 								},
 								onError: { target: 'blocked' }
 							}
@@ -411,6 +513,8 @@ const domain = setup({
 								input: ({ context }) => ({
 									values: required(context.values),
 									tags: context.tags,
+									accountCategories: context.accountCategories,
+									accountTags: context.accountTags,
 									edit: context.edit,
 									moveCheck: context.moveCheck
 								}),
@@ -423,6 +527,7 @@ const domain = setup({
 								src: 'update',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									plan: required(context.plan),
 									transactionId: context.transactionId,
 									edit: context.edit
@@ -435,6 +540,7 @@ const domain = setup({
 								src: 'stage',
 								input: ({ context }) => ({
 									tx: required(context.tx),
+									call: context.call,
 									plan: required(context.plan),
 									transactionId: context.transactionId
 								}),

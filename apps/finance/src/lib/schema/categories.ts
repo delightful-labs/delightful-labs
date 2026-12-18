@@ -5,15 +5,27 @@ export const categoriesSchema = {
 	categories: s.table(
 		{
 			organizationId: s.uuid(),
+			initialAvailabilityId: s.uuid().optional(),
 			name: s.string().transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			isSystem: s.boolean(),
+			deleted: s.boolean().default(false),
 			archivedAt: s.timestamp().optional()
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
+			initialAvailability: s.rel('accountCategories', 'initialAvailabilityId'),
+			availability: s.reverse('accountCategories', 'category'),
 			transactions: s.reverse('transactions', 'category'),
 			tags: s.reverse('tags', 'category')
+		}
+	),
+	accountCategories: s.table(
+		{ organizationId: s.uuid(), accountId: s.uuid(), categoryId: s.uuid() },
+		{
+			organization: s.rel('organizations', 'organizationId'),
+			account: s.rel('accounts', 'accountId'),
+			category: s.rel('categories', 'categoryId')
 		}
 	)
 }

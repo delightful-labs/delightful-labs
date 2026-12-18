@@ -1,3 +1,4 @@
+import { publicationBackend } from '../../../../lib/server/publication/backend.js'
 import type { RequestHandler } from './$types'
 import { configuredAuth } from '../../../../lib/server/auth/handler.js'
 import { authConfiguration } from '../../../../lib/server/auth/server.js'
@@ -17,7 +18,12 @@ export const POST: RequestHandler = async ({ request }) => {
 		})
 		const auth = config.success ? configuredAuth() : undefined
 		if (!auth || !config.success) return unavailable()
-		return await handlePreviewRequest(auth, jazz, request, config.data.origin)
+		return await handlePreviewRequest(
+			auth,
+			await publicationBackend(jazz),
+			request,
+			config.data.origin
+		)
 	} catch {
 		request.signal.throwIfAborted()
 		return unavailable()

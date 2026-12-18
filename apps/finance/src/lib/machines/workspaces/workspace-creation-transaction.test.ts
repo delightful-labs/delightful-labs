@@ -14,9 +14,14 @@ describe('shared workspace transaction ownership', () => {
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(f.beginTransaction).toHaveBeenCalledTimes(1)
 		expect(f.insert).toHaveBeenCalledTimes(4)
-		expect(f.insert).toHaveBeenNthCalledWith(1, app.organizations, attempt.workspace, {
-			id: attempt.organizationId
-		})
+		expect(f.insert).toHaveBeenNthCalledWith(
+			1,
+			app.organizations,
+			{ ...attempt.workspace, initialMembershipId: attempt.membershipId },
+			{
+				id: attempt.organizationId
+			}
+		)
 		expect(f.insert).toHaveBeenNthCalledWith(
 			2,
 			app.organizationMembers,

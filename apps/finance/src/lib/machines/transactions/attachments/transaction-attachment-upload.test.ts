@@ -1,3 +1,5 @@
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
+import type { BackendClientSession } from 'jazz-tools/backend'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createJazz, memory } from 'jazz-tools/backend'
 import { app } from '#lib/queries.js'
@@ -6,9 +8,11 @@ import { transactionAttachmentUploadMachine } from './transaction-attachment-upl
 import { createActor, createAsyncLogic, toPromise } from 'xstate'
 
 let authority: ReturnType<typeof createJazz>
+let backend: BackendClientSession
 beforeEach(async () => {
 	authority = createJazz({ app, permissions, store: memory() })
 	await authority.ready()
+	backend = await getJazzBackendClient(authority)
 })
 afterEach(async () => authority.close())
 const transaction = {
@@ -24,18 +28,18 @@ describe('transaction attachment upload actor', () => {
 		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged receipt\n%%EOF\n')
 		const file = { name: 'original.pdf', type: 'application/pdf', size: bytes.length }
 		const actor = createActor(transactionAttachmentUploadMachine, {
-			input: { db: authority.db, transaction, file, bytes }
+			input: { db: backend.db, transaction, file, bytes }
 		}).start()
 		try {
 			expect(await toPromise(actor)).toMatchObject({ outcome: 'attached' })
-			const [saved] = await authority.db.all(app.files)
+			const [saved] = await backend.db.all(app.files)
 			expect(saved).toMatchObject({
 				fileName: file.name,
 				mimeType: file.type,
 				sizeBytes: bytes.length,
 				data: bytes
 			})
-			expect(await authority.db.all(app.transactionAttachments)).toMatchObject([
+			expect(await backend.db.all(app.transactionAttachments)).toMatchObject([
 				{ transactionId: transaction.id, fileId: saved?.id }
 			])
 		} finally {
@@ -46,7 +50,7 @@ describe('transaction attachment upload actor', () => {
 	it('rejects mismatched PDF size before a native write', async () => {
 		const actor = createActor(transactionAttachmentUploadMachine, {
 			input: {
-				db: authority.db,
+				db: backend.db,
 				transaction,
 				file: { name: 'receipt.pdf', type: 'application/pdf', size: 5 },
 				bytes: new Uint8Array(2)
@@ -54,22 +58,22 @@ describe('transaction attachment upload actor', () => {
 		}).start()
 		try {
 			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
-			expect(await authority.db.all(app.files)).toEqual([])
+			expect(await backend.db.all(app.files)).toEqual([])
 		} finally {
 			actor.stop()
 		}
 	})
 	it('stores complete native bytes and links the durable file', async () => {
 		const actor = createActor(transactionAttachmentUploadMachine, {
-			input: { db: authority.db, transaction, file, bytes }
+			input: { db: backend.db, transaction, file, bytes }
 		}).start()
 		try {
 			const result = await toPromise(actor)
 			expect(result.outcome).toBe('attached')
-			const [saved] = await authority.db.all(app.files)
+			const [saved] = await backend.db.all(app.files)
 			expect(saved).toMatchObject({ id: result.fileId, fileName: file.name, sizeBytes: file.size })
 			expect(saved?.data).toEqual(bytes)
-			expect(await authority.db.all(app.transactionAttachments)).toMatchObject([
+			expect(await backend.db.all(app.transactionAttachments)).toMatchObject([
 				{ transactionId: transaction.id, fileId: result.fileId }
 			])
 		} finally {
@@ -88,11 +92,11 @@ describe('transaction attachment upload actor', () => {
 					})
 				}
 			}),
-			{ input: { db: authority.db, transaction, file, bytes } }
+			{ input: { db: backend.db, transaction, file, bytes } }
 		).start()
 		try {
 			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
-			const files = await authority.db.all(app.files)
+			const files = await backend.db.all(app.files)
 			expect(files).toHaveLength(1)
 			expect(files[0]?.data).toEqual(bytes)
 		} finally {
@@ -111,11 +115,11 @@ describe('transaction attachment upload actor', () => {
 					})
 				}
 			}),
-			{ input: { db: authority.db, transaction, file, bytes } }
+			{ input: { db: backend.db, transaction, file, bytes } }
 		).start()
 		try {
 			expect(await toPromise(actor)).toEqual({ outcome: 'failed' })
-			expect(await authority.db.all(app.transactionAttachments)).toEqual([])
+			expect(await backend.db.all(app.transactionAttachments)).toEqual([])
 		} finally {
 			actor.stop()
 		}

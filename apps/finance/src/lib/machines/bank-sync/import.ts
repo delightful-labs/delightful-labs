@@ -1,3 +1,5 @@
+import { categoryQuery } from '#lib/queries.js'
+import type { Category } from '#lib/queries.js'
 import type { RowOf } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import { createAccountImportMachine } from './import-account.js'
@@ -19,7 +21,6 @@ import type { EventPayload } from '../../contracts/event-payload.js'
 
 type Input = { work: OperationWork; response: ProviderResponse }
 type Link = RowOf<typeof app.simplefinAccountLinks>
-type Category = RowOf<typeof app.categories>
 type Context = Input & {
 	links: Link[]
 	categories: Category[]
@@ -61,7 +62,7 @@ export function createImportMachine(dependencies: Dependencies) {
 		categories: createAsyncLogic({
 			run: ({ input }: { input: Input }) =>
 				db.all(
-					app.categories.where({
+					categoryQuery.where({
 						organizationId: input.work.scope.organizationId,
 						isSystem: true,
 						archivedAt: { isNull: true }

@@ -12,7 +12,9 @@ export default defineConfig(({ mode }) => ({
 			mode === 'restore-experiment'
 				? ['tests/workspace-restore.experiment.test.ts']
 				: ['src/**/*.{test,spec}.{js,ts}'],
-		...(mode === 'restore-experiment' ? { testTimeout: 30_000, hookTimeout: 30_000 } : {}),
+		...(mode === 'restore-experiment'
+			? { testTimeout: 30_000, hookTimeout: 30_000, pool: 'threads' }
+			: {}),
 		exclude: ['src/**/*.svelte.{test,spec}.{js,ts}'],
 		server: { deps: { inline: ['delightful-local-first', 'delightful-ui'] } },
 		environment: 'node'

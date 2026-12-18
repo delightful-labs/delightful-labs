@@ -64,7 +64,21 @@ jobs:
       - run: pnpm check
       - run: pnpm check:tests
       - run: pnpm check:e2e
-      - run: pnpm test:unit --run
+      - name: Run unit tests
+        run: pnpm test:unit --run --exclude src/lib/backup/workspace.test.ts
+      - name: Run native backup unit tests with retained diagnostics
+        # This single-file thread shares the host's regular stderr file, while
+        # other native fixtures keep their existing process isolation.
+        run: |
+          mkdir -p test-results
+          pnpm test:unit --run src/lib/backup/workspace.test.ts --pool threads 2>test-results/unit-native.log
+      - name: Retain native unit diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-native-diagnostics
+          path: apps/finance/test-results/unit-native.log
+          retention-days: 3
       - name: Build without a live or production Jazz service
         run: pnpm build
         env:
@@ -153,6 +167,10 @@ jobs:
             reuse_build: false
             config: tests/config/playwright.startup.config.ts
             selection: ''
+          - suite: sharing
+            reuse_build: false
+            config: tests/config/playwright.sharing.config.ts
+            selection: ''
     steps:
       - name: Require successful check selection
         if: ${{ needs.plan.result != 'success' }}
@@ -181,9 +199,15 @@ jobs:
           artifact-ids: ${{ needs.browser_build.outputs.artifact_id }}
           path: apps/finance/.svelte-kit/output/
       - name: Run against a disposable in-memory Jazz server
+        if: ${{ matrix.suite != 'startup' }}
         run: pnpm exec playwright test --config=${{ matrix.config }} ${{ matrix.selection }} --forbid-only
         env:
           FINANCE_E2E_PREBUILT: ${{ matrix.reuse_build && 'true' || 'false' }}
+      - name: Retain native startup worker stderr without a pipe
+        if: ${{ matrix.suite == 'startup' }}
+        # Playwright 1.64's diagnostic mode inherits worker stderr. Native Rust
+        # writes then reach the script's regular file, including before/after tests.
+        run: pnpm test:startup --forbid-only
       - name: Retain browser diagnostics and durations
         if: always()
         uses: actions/upload-artifact@v7
@@ -222,7 +246,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --workspace-root monorepo:check-links
       - name: Verify native isolation and browser recovery against disposable Jazz servers
-        run: pnpm exec vitest run --mode restore-experiment --reporter=verbose
+        # Native cores run in Vitest threads, sharing this regular stderr file.
+        run: |
+          mkdir -p test-results
+          pnpm exec vitest run --mode restore-experiment --reporter=verbose 2>test-results/restore-native.log
+      - name: Retain native restore diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: restore-recovery-diagnostics
+          path: apps/finance/test-results/
+          retention-days: 3
 
   debugging:
     needs: plan

@@ -1,3 +1,4 @@
+import { transactionAccountOptions } from '../transactions/transaction-entry.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { debugEnabled } from '../../diagnostics/logger.js'
 import { fakeTransactionDescription } from '../../domain/fake-data.js'
@@ -44,7 +45,8 @@ export function createWorkerSamples(
 			const bookedOn = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 			const values = independentTransactionFormSchema(() => ({
 				...observation,
-				accounts: writableTransactionAccounts(observation)
+				accounts: writableTransactionAccounts(observation),
+				accountOptions: transactionAccountOptions(observation)
 			})).parse({
 				accountId: account?.id,
 				categoryId: category?.id,

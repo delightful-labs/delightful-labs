@@ -1,62 +1,20 @@
 <script lang="ts" generics="Result, Reason">
 	import { Button } from 'delightful-ui'
 	import type { ScopedFormView } from '../../contracts/scoped-form.js'
-	import type { FormFeedbackMessages } from '../../contracts/scoped-form.js'
-	import { formatFormFeedback } from '../../presentation/form-feedback.js'
 	let {
 		retryLabel,
-		defaultMessages,
 		view,
-		subject,
-		reasonText,
-		invalidMessage,
-		invalidMessages,
-		successMessage,
 		section = 'all',
-		onRetryReadiness,
-		action = 'save',
-		messages = {},
-		blockedRole = () => 'status'
+		onRetryReadiness
 	}: {
 		retryLabel: string
-		defaultMessages: FormFeedbackMessages
 		view: ScopedFormView<Result, Reason>
-		subject: string
-		reasonText: (reason: Reason) => string
-		invalidMessage?: string
-		invalidMessages?: readonly string[]
-		successMessage?: (value: Result) => string
 		section?: 'all' | 'readiness' | 'result'
-		onRetryReadiness?: () => void
-		action?: 'save' | 'archive'
-		messages?: {
-			sessionUnavailable?: string
-			settling?: string
-			scopeChanged?: string
-			cancelled?: string
-			closed?: string
-			interruptedSaved?: string
-			unknown?: string
-		}
-		blockedRole?: (reason: Reason) => 'alert' | 'status'
+		onRetryReadiness?: (() => void) | undefined
 	} = $props()
-	const validationMessages = $derived(
-		invalidMessages ?? (invalidMessage === undefined ? [] : [invalidMessage])
-	)
 	const feedback = $derived(
-		(view.feedbackDescriptors ?? []).flatMap((meta) =>
-			section === 'all' || meta.section === section
-				? formatFormFeedback(meta, {
-						view,
-						subject,
-						reasonText,
-						validationMessages,
-						successMessage,
-						action,
-						messages,
-						blockedRole
-					}, defaultMessages)
-				: []
+		(view.feedbackMessages ?? []).filter(
+			(message) => section === 'all' || message.section === section
 		)
 	)
 </script>

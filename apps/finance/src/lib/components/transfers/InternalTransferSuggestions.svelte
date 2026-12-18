@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { transferStatusText } from '#lib/forms/form-messages.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button } from 'delightful-ui'
 	import AppLink from '#lib/components/navigation/AppLink.svelte'
 	import { formatMoney } from '#lib/domain/money.js'
@@ -10,7 +10,6 @@
 		TransferStatusLabel
 	} from '#lib/contracts/worker-transfers.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
-	import { m } from '#lib/paraglide/messages.js'
 
 	type Suggestion = InternalTransferCandidate & {
 		accountName?: string | undefined
@@ -55,7 +54,7 @@
 	function formatDate(value: string) {
 		return dates.format(new Date(`${value}T00:00:00.000Z`))
 	}
-	const statusMessage = $derived(statusLabel ? transferStatusText[statusLabel]() : '')
+	const statusMessage = $derived(statusLabel ?? '')
 </script>
 
 <section aria-labelledby="transfer-suggestions-heading">
@@ -64,7 +63,9 @@
 		<p>{m['labels.linked_name']({ name: m['nouns.transfer']({ count: 1 }) })}</p>
 		{#if linkedCounterpartHref}
 			<AppLink href={linkedCounterpartHref}
-				>{m['actions.open_subject']({ subject: m['nouns.transaction']({ count: 1 }) })}</AppLink
+				>{m['actions.open_subject']({
+					subject: m['nouns.transaction']({ count: 1 })
+				})}</AppLink
 			>
 		{/if}
 		{#if unlinkAvailable && onUnlink}
@@ -103,7 +104,9 @@
 							/>
 							<span>
 								{formatDate(suggestion.bookedOn)} · {suggestion.accountName ??
-									m['status.unavailable_subject']({ subject: m['nouns.account']({ count: 1 }) })}
+									m['status.unavailable_subject']({
+										subject: m['nouns.account']({ count: 1 })
+									})}
 								{#if suggestion.description}
 									· {suggestion.description}{/if}
 							</span>

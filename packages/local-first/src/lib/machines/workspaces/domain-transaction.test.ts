@@ -38,14 +38,10 @@ function fixture(
 	type Input = TransactionDomainInput<Draft, object>
 	const actors = {
 		read: createAsyncLogic({
-			run: async () => {
-				await step('read')
-			}
+			run: ({ input }: { input: Input }) => input.call(() => step('read'))
 		}),
 		stage: createAsyncLogic({
-			run: async () => {
-				await step('stage')
-			}
+			run: ({ input }: { input: Input }) => input.call(() => step('stage'))
 		})
 	}
 	const domain = setup({
@@ -76,7 +72,14 @@ function fixture(
 		initial: 'reading',
 		output: () => receipt,
 		states: {
-			reading: { invoke: { id: 'read', src: 'read', onDone: { target: 'checking' } } },
+			reading: {
+				invoke: {
+					id: 'read',
+					src: 'read',
+					input: ({ context }) => context,
+					onDone: { target: 'checking' }
+				}
+			},
 			checking: {
 				type: 'choice',
 				choice: (args) => {
@@ -95,7 +98,14 @@ function fixture(
 				},
 				on: { STAGE: { target: 'staging' } }
 			},
-			staging: { invoke: { id: 'stage', src: 'stage', onDone: { target: 'done' } } },
+			staging: {
+				invoke: {
+					id: 'stage',
+					src: 'stage',
+					input: ({ context }) => context,
+					onDone: { target: 'done' }
+				}
+			},
 			blocked: {
 				entry: (args, enq) => {
 					enq.sendTo(args.context.owner, {
@@ -265,6 +275,29 @@ it('hands issued native work to detached custody when the public owner is force-
 	await custody.commit
 	expect(f.trace.filter((value) => value === 'commit')).toHaveLength(1)
 })
+
+it.each(['read', 'stage'] satisfies Phase[])(
+	'retains the actual native %s promise after its domain actor stops',
+	async (phase) => {
+		const f = fixture({ pause: phase })
+		await f.entered.promise
+		f.actor.stop()
+		expect(f.retainDetached).toHaveBeenCalledOnce()
+		const custody = f.retainDetached.mock.calls[0]?.[0]
+		if (!custody?.pending) throw new Error('Missing native call custody')
+		let settled = false
+		void custody.pending.then(() => {
+			settled = true
+		})
+		await Promise.resolve()
+		expect(settled).toBe(false)
+		f.release.resolve()
+		await custody.pending
+		expect(await custody.acquisition).toBe(f.resource)
+		expect(f.rollback).not.toHaveBeenCalled()
+		expect(f.trace).not.toContain('commit')
+	}
+)
 
 it('keeps local persistence owned through shutdown after commit', async () => {
 	const f = fixture({ pause: 'persist' })

@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { startLocalJazzServer } from './browser-core.js'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -61,8 +62,6 @@ for (const connection of ['offline', 'unanswered']) {
 				silent = createSilentJazzProxy('http://127.0.0.1:5181')
 				silent.silence()
 				await silent.listen(5181)
-				await expect.poll(() => silent?.observed.opened ?? 0).toBeGreaterThan(0)
-				await expect.poll(() => silent?.observed.clientBytes ?? 0).toBeGreaterThan(0)
 			}
 			expect(
 				await page.evaluate(async () => {
@@ -87,6 +86,12 @@ for (const connection of ['offline', 'unanswered']) {
 				},
 				save: 'saved'
 			})
+			// An idle native client need not send application traffic. Qualify
+			// the unanswered connection after startup and the local write ask for it.
+			if (silent) {
+				await expect.poll(() => silent?.observed.opened ?? 0).toBeGreaterThan(0)
+				await expect.poll(() => silent?.observed.clientBytes ?? 0).toBeGreaterThan(0)
+			}
 			await silent?.close()
 			silent = undefined
 			await startAuthority()
@@ -162,10 +167,11 @@ test('a locally successful native save is rejected after server access changes a
 			authenticate: acceptDeviceAccounts
 		})
 		await audit.ready()
+		const auditDb = await getJazzBackendDb(audit)
 		// Change the serving permission predicate through a real backend write.
 		// The disconnected client still has its old owned root locally.
 		const owner = crypto.randomUUID()
-		await audit.db.update(app.libraries, identity, { ownerId: owner }).wait({ tier: 'global' })
+		await auditDb.update(app.libraries, identity, { ownerId: owner }).wait({ tier: 'global' })
 		expect(
 			await page.evaluate(async () => {
 				const path = '/tests/workspace-startup/replica.ts'
@@ -175,7 +181,7 @@ test('a locally successful native save is rejected after server access changes a
 			})
 		).toBe('saved')
 		const query = app.libraryDocuments.where({ libraryId: identity })
-		expect((await audit.db.all(query, { tier: 'remote' })).map((row) => row.sourceUrl)).toEqual([
+		expect((await auditDb.all(query, { tier: 'remote' })).map((row) => row.sourceUrl)).toEqual([
 			'https://example.com/before-native-rejection'
 		])
 		proxy.resume()
@@ -193,11 +199,11 @@ test('a locally successful native save is rejected after server access changes a
 				})
 			)
 			.toBe('unknown')
-		expect((await audit.db.all(query, { tier: 'remote' })).map((row) => row.sourceUrl)).toEqual([
+		expect((await auditDb.all(query, { tier: 'remote' })).map((row) => row.sourceUrl)).toEqual([
 			'https://example.com/before-native-rejection'
 		])
 		expect(
-			(await audit.db.one(app.libraries.where({ id: identity }), { tier: 'remote' }))?.ownerId
+			(await auditDb.one(app.libraries.where({ id: identity }), { tier: 'remote' }))?.ownerId
 		).toBe(owner)
 	} finally {
 		if (page && !page.isClosed()) await close(page)

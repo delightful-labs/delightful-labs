@@ -1,3 +1,4 @@
+import { recoveryMessages } from '../../localization/index.js'
 import type { EventPayload } from '../../machines/events.js'
 import { types, createCallbackLogic, setup, type ActorFromLogic } from 'xstate'
 
@@ -16,7 +17,7 @@ type Event =
 	| { type: 'SHUTDOWN' }
 	| Extract<RecoveryPhraseEvent, { type: 'OBSERVE' }>
 export function createRecoveryOwner(binding: RecoveryBinding) {
-	const phrase = createRecoveryPhraseMachine(binding.capability)
+	const phrase = createRecoveryPhraseMachine(binding.capability, recoveryMessages)
 	const observation = createCallbackLogic<RecoveryPhraseEvent>(({ sendBack }) =>
 		binding.source.subscribe((scope) => sendBack({ type: 'OBSERVE', scope }))
 	)

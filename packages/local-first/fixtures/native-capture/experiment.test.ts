@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Db, Transaction } from 'jazz-tools'
 import { app, permissions, bytes, readGraph, type Graph } from './schema.js'
@@ -209,7 +210,7 @@ beforeAll(async () => {
 	if (readerSnapshot.status !== 'ready' || !readerSnapshot.client)
 		throw new Error('Disposable client startup failed')
 	reader = readerSnapshot.client.db
-	writer = server.jazz.db
+	writer = await getJazzBackendDb(server.jazz)
 	reader.onMutationError(() => {})
 })
 afterAll(async () => {

@@ -39,7 +39,7 @@ jobs:
       - run: node scripts/monorepo/check-guidance.mjs
         working-directory: .
       - if: steps.selection.outputs.markdown_only != 'true'
-        run: node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs
+        run: node --test scripts/monorepo/ci.test.mjs scripts/monorepo/guidance.test.mjs scripts/monorepo/check-generated-messages.test.mjs
         working-directory: .
 
   verify:

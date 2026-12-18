@@ -1,5 +1,4 @@
 import type { SyncLogOutput } from './bank-sync-log.js'
-import { m } from '#lib/paraglide/messages.js'
 import type { Account, SyncAttempt, SyncAccountResult } from '../queries.js'
 import type { Connection } from '../machines/bank-sync/types.js'
 export type BankSetupView =
@@ -11,21 +10,10 @@ export type BankSetupView =
 	| 'save'
 	| 'saving'
 import type { z } from 'zod'
-import type { bankStatusKey, bankMessage } from './worker-banks.js'
-export type BankStatusKey = z.output<typeof bankStatusKey>
-type SetupStep = { id: string; label: () => string }
-export const bankSetupSteps = [
-	{ id: 'token', label: () => m['bank.step_token']() },
-	{
-		id: 'create',
-		label: () => m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) })
-	},
-	{ id: 'encrypt', label: () => m['bank.step_encrypt']() },
-	{ id: 'verify', label: () => m['bank.step_verify']() },
-	{ id: 'connect', label: () => m['bank.step_connect']() }
-] satisfies [SetupStep, ...SetupStep[]]
+import type { bankMessage, workerBankSetupPanel } from './worker-banks.js'
+export type BankSetupPanel = z.output<typeof workerBankSetupPanel>
 export type BankMessage = z.output<typeof bankMessage>
-export type BankStatus = { key: BankStatusKey }
+export type BankStatus = BankMessage & { offlineHidden?: boolean }
 export type LastSync = {
 	time: Date
 	outcomeKey: 'bank.succeeded' | 'bank.partial' | 'bank.failed'
@@ -47,11 +35,11 @@ export type BankPresentation = {
 	logging?: SyncLogOutput | undefined
 	mode:
 		| { kind: 'restricted' }
-		| { kind: 'setup'; step: number; stage: BankSetupView | null }
+		| { kind: 'setup'; step: number; stage: BankSetupView | null; panel: BankSetupPanel | null }
 		| { kind: 'connected'; recovery: 'available' }
 	activity: { kind: 'idle' } | { kind: 'working'; indicator: 'provider' | 'general' }
 	status: BankStatus | undefined
-	history: LastSync | undefined
+	history: (Omit<LastSync, 'outcomeKey'> & { text: string }) | undefined
 	providerAccounts: readonly ProviderAccountView[]
 }
 

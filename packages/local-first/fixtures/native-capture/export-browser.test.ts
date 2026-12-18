@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -51,7 +52,7 @@ beforeAll(async () => {
 		permissions,
 		jazz: { allowedOrigins: [`http://127.0.0.1:${address.port}`] }
 	})
-	writer = authority.jazz.db
+	writer = await getJazzBackendDb(authority.jazz)
 	url = `http://127.0.0.1:${address.port}/?appId=${authority.appId}&serverUrl=${encodeURIComponent(authority.url)}`
 	process.stdout.write(
 		`Disposable native export qualification: http://127.0.0.1:${address.port}/\n`

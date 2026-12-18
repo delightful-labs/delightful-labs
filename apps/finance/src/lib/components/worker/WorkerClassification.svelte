@@ -1,7 +1,6 @@
 <script lang="ts">
 	import CategoryForm from '../classification/CategoryForm.svelte'
-	import QueryContent from '../shared/QueryContent.svelte'
-	import { m } from '#lib/paraglide/messages.js'
+	import { StatusMessage } from 'delightful-ui'
 	import CategoryList from '../classification/CategoryList.svelte'
 	import TagForm from '../classification/TagForm.svelte'
 	import TagList from '../classification/TagList.svelte'
@@ -22,6 +21,7 @@
 	} = $props()
 	const data = $derived(view.classification)
 	const scope = $derived(`${view.sessionRevision}:${view.selection.revision}`)
+
 	function send(form: ClassificationForm, command: WorkerFormCommand) {
 		onsend(form, command, view)
 	}
@@ -38,26 +38,26 @@
 
 {#if data}
 	{#if kind === 'category'}
-		<QueryContent
-			keepContentWhileLoading
-			queries={[{ isLoading: data.countsLoading, error: null }]}
-			loadingMessage={m['status.loading_subject']({ subject: m['nouns.category']({ count: 2 }) })}
-			errorMessage={m['errors.load_subject']({ subject: m['nouns.category']({ count: 2 }) })}
-		>
-			<CategoryList
-				categories={data.categories}
-				counts={new Map(data.counts)}
-				archivableCategoryIds={data.archivableCategoryIds}
-				archiveView={data.forms.archiveCategory}
-				onArchive={(categoryId) =>
-					send('archiveCategory', {
-						type: 'SUBMIT',
-						values: { categoryId, organizationId: view.selection.workspaceId }
-					})}
-			/>
-		</QueryContent>
+		{#if data.countsMessage}<StatusMessage variant="loading" text={data.countsMessage} />{/if}
+		<CategoryList
+			categories={data.categories}
+			counts={new Map(data.counts)}
+			manageableCategoryIds={data.manageableCategoryIds}
+			archiveView={data.forms.archiveCategory}
+			onManage={(change) =>
+				send('archiveCategory', {
+					type: 'SUBMIT',
+					values: {
+						categoryId: change.id,
+						organizationId: view.selection.workspaceId,
+						action: change.action,
+						...(change.name !== undefined ? { name: change.name } : {})
+					}
+				})}
+		/>
 		<CategoryForm
 			{scope}
+			creationAccounts={data.creationAccounts}
 			view={data.forms.createCategory}
 			onopen={() => send('createCategory', { type: 'OPEN' })}
 			onsubmit={(event) => submit('createCategory', event)}
@@ -67,9 +67,13 @@
 	{:else}
 		{#key scope}
 			<TagList
+				categoryNames={new Map(
+					data.categories
+						.filter((row) => !row.deleted)
+						.map((category) => [category.id, category.name])
+				)}
 				tags={data.tags}
-				categoryNames={new Map(data.categories.map((category) => [category.id, category.name]))}
-				deletableTagIds={data.deletableTagIds}
+				manageableTagIds={data.manageableTagIds}
 				archiveView={data.forms.archiveTag}
 				onManage={(change) =>
 					send('archiveTag', {
@@ -85,6 +89,7 @@
 		{/key}
 		<TagForm
 			{scope}
+			creationAccounts={data.creationAccounts}
 			view={data.forms.createTag}
 			categories={data.categoryOptions}
 			onopen={() => send('createTag', { type: 'OPEN' })}

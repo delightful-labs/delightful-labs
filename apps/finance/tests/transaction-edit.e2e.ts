@@ -60,7 +60,7 @@ for (const scenario of ['viewer', 'archived'] satisfies ('viewer' | 'archived')[
 				'Original memo'
 			)
 			await expect(
-				page.getByLabel('Account', { exact: true }).locator('option:checked')
+				page.getByRole('combobox', { name: 'Account', exact: true }).locator('option:checked')
 			).toHaveText('Editable ledger · USD')
 			await expect(page.getByRole('button', { name: 'Save Transaction', exact: true })).toHaveCount(
 				0
@@ -98,7 +98,9 @@ test(
 		const check = page.locator('[name="checkNumber"]')
 		await expect(check).toHaveValue('100')
 		await check.fill('101')
-		await page.getByLabel('Account', { exact: true }).selectOption(destinationAccountId)
+		await page
+			.getByRole('combobox', { name: 'Account', exact: true })
+			.selectOption(destinationAccountId)
 		await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 		await expect
 			.poll(() => persisted(page, seed.id))
@@ -388,7 +390,10 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			await add.click()
 			const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
 			await expect(dialog).toBeVisible()
-			await expect(dialog.getByRole('combobox')).toHaveCount(0)
+			await expect(
+				dialog.getByRole('combobox', { name: 'Transaction type', exact: true })
+			).toHaveCount(0)
+			await expect(dialog.getByRole('combobox', { name: 'Account', exact: true })).toHaveCount(0)
 			await dialog.getByLabel('Category name', { exact: true }).fill('Cancelled category')
 			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 			await expect(category).toHaveValue(seed.categoryId)

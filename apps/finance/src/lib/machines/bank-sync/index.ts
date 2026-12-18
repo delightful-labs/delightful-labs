@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import type { BankPresentation } from '#lib/contracts/bank-presentation-contract.js'
 import {
 	bankAvailabilityMachine,
@@ -6,9 +7,9 @@ import {
 	type AvailabilityReport
 } from './availability.js'
 import { accountOptionsMachine, type ProviderAccountView } from './account-options.js'
-import { bankHistoryMachine, type HistoryEvent } from './history.js'
+import { bankHistoryMachine, selectSyncSummary, type HistoryEvent } from './history.js'
 import { required } from './identity.js'
-import { bankFailureStatuses } from './status.js'
+import { bankFailureMessage } from './status.js'
 import { createBankSetupMachine } from './setup.js'
 import { createBankOperationMachine, type OperationResult } from './operation.js'
 import { createLoggedBankOperationMachine, type LoggedOperationResult } from './logged-operation.js'
@@ -270,7 +271,6 @@ export function createBankSyncMachine(
 	return workflow.createMachine({
 		id: 'bank',
 		initial: 'ready',
-		meta: { setupStep: 0 },
 		invoke: [
 			{
 				id: 'retention',
@@ -812,16 +812,17 @@ export function createBankSyncMachine(
 							disconnected: {
 								meta: {
 									status: {
-										key: 'bank.idle_step'
+										text: m['bank.idle_step']({ step: m['bank.step_token']() }),
+										offlineHidden: true
 									}
 								}
 							},
-							locked: { meta: { status: { key: 'bank.locked' } } },
+							locked: { meta: { status: { text: m['bank.locked']() } } },
 							waiting: {
-								meta: { status: { key: 'bank.waiting' } }
+								meta: { status: { text: m['bank.waiting']() } }
 							},
 							restricted: {
-								meta: { status: { key: 'bank.restricted' } }
+								meta: { status: { text: m['bank.restricted']() } }
 							}
 						}
 					},
@@ -829,17 +830,17 @@ export function createBankSyncMachine(
 						initial: 'complete',
 						states: {
 							complete: {
-								meta: { status: { key: 'bank.success' } }
+								meta: { status: { text: m['bank.success']() } }
 							},
 							partial: {
 								meta: {
-									status: { key: 'bank.partial_success' }
+									status: { text: m['bank.partial_success']() }
 								}
 							}
 						}
 					},
 					cancelled: {
-						meta: { status: { key: 'bank.cancelled' } }
+						meta: { status: { text: m['bank.cancelled']() } }
 					},
 					failure: {
 						initial: 'classifying',
@@ -885,65 +886,65 @@ export function createBankSyncMachine(
 							},
 							modeMismatch: {
 								meta: {
-									status: { key: 'bank.mode_mismatch' }
+									status: { text: m['bank.mode_mismatch']() }
 								}
 							},
 							passkey: {
 								meta: {
-									status: { key: 'bank.passkey_failure' }
+									status: { text: m['bank.passkey_failure']() }
 								}
 							},
 							claim: {
 								meta: {
-									status: { key: 'bank.claim_failure' }
+									status: { text: m['bank.claim_failure']() }
 								}
 							},
 							invalidToken: {
 								meta: {
 									status: {
-										key: 'bank.invalid_setup_token'
+										text: m['bank.invalid_setup_token']()
 									}
 								}
 							},
 							accountConflict: {
 								meta: {
 									status: {
-										key: 'bank.account_already_linked'
+										text: m['bank.account_already_linked']()
 									}
 								}
 							},
 							save: {
 								meta: {
-									status: { key: 'bank.save_failure' }
+									status: { text: m['bank.save_failure']() }
 								}
 							},
 							otherTab: {
-								meta: { status: bankFailureStatuses.interrupted }
+								meta: { status: bankFailureMessage('interrupted') }
 							},
 							lockingUnavailable: {
 								meta: {
 									status: {
-										key: 'bank.locking_unavailable'
+										text: m['bank.locking_unavailable']()
 									}
 								}
 							},
 							unlock: {
 								meta: {
-									status: bankFailureStatuses.passkey
+									status: bankFailureMessage('passkey')
 								}
 							},
 							provider: {
 								meta: {
-									status: bankFailureStatuses.provider
+									status: bankFailureMessage('provider')
 								}
 							},
 							mapping: {
 								meta: {
-									status: bankFailureStatuses.mapping
+									status: bankFailureMessage('mapping')
 								}
 							},
 							unexpected: {
-								meta: { status: { key: 'bank.failure' } }
+								meta: { status: { text: m['bank.failure']() } }
 							}
 						}
 					}
@@ -1106,7 +1107,7 @@ export function createBankSyncMachine(
 				},
 				tags: ['setup', 'busy'],
 				meta: {
-					status: { key: 'bank.working' },
+					status: { text: m['bank.working']() },
 					setupView: 'creating',
 					setupStep: 1
 				},
@@ -1576,7 +1577,7 @@ export function createBankSyncMachine(
 					}
 				},
 				tags: ['operating', 'busy'],
-				meta: { status: { key: 'bank.working' } },
+				meta: { status: { text: m['bank.working']() } },
 				entry: (args) => {
 					return {
 						context: ((args) => ({
@@ -2060,6 +2061,36 @@ export function createBankSyncMachine(
 	})
 }
 
+function bankModePresentation(
+	availability: Context['availability'],
+	setupActive: boolean,
+	metadata: BankViewMeta
+): BankPresentation['mode'] {
+	if (!availability || availability.mode === 'restricted') return { kind: 'restricted' }
+	if (availability.mode === 'setup')
+		return {
+			kind: 'setup',
+			step: metadata.setupStep ?? 0,
+			stage: setupActive ? (metadata.setupView ?? null) : null,
+			panel: setupActive ? (metadata.setupPanel ?? null) : null
+		}
+	return { kind: 'connected', recovery: 'available' }
+}
+function bankActivityPresentation(
+	busy: boolean,
+	loadingProvider: boolean | undefined
+): BankPresentation['activity'] {
+	if (!busy) return { kind: 'idle' }
+	return { kind: 'working', indicator: loadingProvider ? 'provider' : 'general' }
+}
+function bankStatusPresentation(
+	status: BankViewMeta['status'],
+	setupActive: boolean,
+	offline: boolean
+): BankPresentation['status'] {
+	if (!status || setupActive || (offline && status.offlineHidden)) return
+	return { text: status.text }
+}
 // Select presentation data from the current machine and its active child states.
 export function selectBankView(
 	snapshot: SnapshotFrom<ReturnType<typeof createBankSyncMachine>> | undefined
@@ -2086,21 +2117,14 @@ export function selectBankView(
 	)
 	const mappingActors: Context['mappingActors'] = snapshot.context.mappingActors
 	return {
-		mode:
-			!snapshot.context.availability || snapshot.context.availability.mode === 'restricted'
-				? { kind: 'restricted' }
-				: snapshot.context.availability.mode === 'setup'
-					? {
-							kind: 'setup',
-							step: metadata.setupStep ?? 0,
-							stage: snapshot.matches('setup') ? (metadata.setupView ?? null) : null
-						}
-					: { kind: 'connected', recovery: 'available' },
-		activity: snapshot.hasTag('busy')
-			? { kind: 'working', indicator: metadata.loadingProvider ? 'provider' : 'general' }
-			: { kind: 'idle' },
-		status: snapshot.hasTag('setup') ? undefined : metadata.status,
-		history: snapshot.context.lastSync,
+		mode: bankModePresentation(snapshot.context.availability, snapshot.matches('setup'), metadata),
+		activity: bankActivityPresentation(snapshot.hasTag('busy'), metadata.loadingProvider),
+		status: bankStatusPresentation(
+			metadata.status,
+			snapshot.hasTag('setup'),
+			snapshot.context.browserOffline
+		),
+		history: selectSyncSummary(snapshot.context.lastSync),
 		logging: snapshot.context.logging,
 
 		providerAccounts: Array.from(

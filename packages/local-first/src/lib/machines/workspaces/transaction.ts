@@ -9,9 +9,10 @@ import {
 	type TransactionCustody
 } from './transaction-custody.js'
 import type {
-	WorkspaceTransactionAssessment,
 	TransactionRollbackEvidence,
 	WorkspaceTransactionAttempt,
+	WorkspaceTransactionIdentity,
+	TrackedWorkspaceTransactionCapability,
 	WorkspaceTransactionEvent,
 	WorkspaceTransactionOutcome,
 	WorkspaceTransactionResult,
@@ -22,29 +23,31 @@ function required<Value>(value: Value | undefined): Value {
 	return value
 }
 /** One atomic transaction. Callers journal intent before invocation and reconcile unknown outcomes. */
-export function createWorkspaceTransaction<
+export function createWorkspaceTransactionOperation<
 	Draft,
 	Transaction,
 	Records,
 	Workspace,
 	Write,
-	Durability extends string
+	Durability extends string,
+	Identity extends object = WorkspaceTransactionIdentity
 >(
-	capability: WorkspaceTransactionCapability<
+	capability: TrackedWorkspaceTransactionCapability<
 		Draft,
 		Transaction,
 		Records,
 		Workspace,
 		Write,
-		Durability
+		Durability,
+		Identity
 	>
 ) {
-	type Attempt = WorkspaceTransactionAttempt<Draft>
+	type Attempt = WorkspaceTransactionAttempt<Draft, Identity>
 	type Outcome = WorkspaceTransactionOutcome<Workspace, Durability>
 	type Custody = TransactionCustody<Transaction, Write>
 	type Context = {
 		custody: Custody
-		attempt: Attempt
+		record: { attempt: Attempt }
 		result: Outcome | undefined
 		rollback: TransactionRollbackEvidence | undefined
 		resources: {
@@ -84,7 +87,10 @@ export function createWorkspaceTransaction<
 					attempt: Attempt
 					custody: Custody
 				}
-			}) => transactionCall(input.custody, () => capability.read(input.transaction, input.attempt))
+			}) =>
+				capability.read(input.transaction, input.attempt, (operation) =>
+					transactionCall(input.custody, operation)
+				)
 		}),
 		assess: createAsyncLogic({
 			run: async ({
@@ -107,8 +113,8 @@ export function createWorkspaceTransaction<
 					records: Records
 				}
 			}) =>
-				transactionCall(input.custody, () =>
-					capability.stage(input.transaction, input.attempt, input.records)
+				capability.stage(input.transaction, input.attempt, input.records, (operation) =>
+					transactionCall(input.custody, operation)
 				)
 		}),
 		commit: createAsyncLogic({
@@ -161,7 +167,7 @@ export function createWorkspaceTransaction<
 			input: types<{
 				attempt: Attempt
 			}>(),
-			output: types<WorkspaceTransactionResult<Draft, Workspace, Durability>>()
+			output: types<WorkspaceTransactionResult<Draft, Workspace, Durability, Identity>>()
 		},
 		actors,
 		guards: {
@@ -191,7 +197,7 @@ export function createWorkspaceTransaction<
 	const transactionInput = ({ context }: { context: FullContext }) => ({
 		custody: context.custody,
 		transaction: required(context.resources.transaction),
-		attempt: context.attempt
+		attempt: context.record.attempt
 	})
 	type CompletionEntry = Extract<
 		NonNullable<Parameters<typeof model.createStateConfig>[0]['entry']>,
@@ -205,7 +211,10 @@ export function createWorkspaceTransaction<
 				context: {
 					result: {
 						outcome: 'cancelled',
-						settlement: args.context.result?.settlement ?? { kind: 'notStarted' }
+						settlement: args.context.result?.settlement ?? { kind: 'notStarted' },
+						...(args.context.result?.outcome === 'observed'
+							? { observation: args.context.result.receipt }
+							: {})
 					}
 				} satisfies Partial<FullContext>
 			}
@@ -215,7 +224,10 @@ export function createWorkspaceTransaction<
 				context: {
 					result: {
 						outcome: 'closed',
-						settlement: args.context.result?.settlement ?? { kind: 'notStarted' }
+						settlement: args.context.result?.settlement ?? { kind: 'notStarted' },
+						...(args.context.result?.outcome === 'observed'
+							? { observation: args.context.result.receipt }
+							: {})
 					}
 				} satisfies Partial<FullContext>
 			}
@@ -231,12 +243,12 @@ export function createWorkspaceTransaction<
 	>
 
 	return model.createMachine({
-		id: 'workspace-transaction-transaction',
+		id: 'workspace-transaction',
 		context: ({ input }) => ({
 			custody: createTransactionCustody((receipt) =>
 				capability.retainDetached(receipt, input.attempt)
 			),
-			attempt: input.attempt,
+			record: { attempt: input.attempt },
 			result: undefined,
 			rollback: undefined,
 			resources: {
@@ -249,7 +261,7 @@ export function createWorkspaceTransaction<
 		initial: 'running',
 		output: ({ context }) => ({
 			...required(context.result),
-			attempt: context.attempt,
+			attempt: context.record.attempt,
 			...(context.rollback ? { rollback: context.rollback } : {})
 		}),
 		states: {
@@ -283,7 +295,7 @@ export function createWorkspaceTransaction<
 							preparing: {
 								invoke: {
 									src: actors.prepare,
-									input: ({ context }) => context.attempt,
+									input: ({ context }) => context.record.attempt,
 									...(capability.readTimeoutMs === undefined
 										? {}
 										: {
@@ -310,7 +322,10 @@ export function createWorkspaceTransaction<
 							opening: {
 								invoke: {
 									src: actors.open,
-									input: ({ context }) => ({ custody: context.custody, attempt: context.attempt }),
+									input: ({ context }) => ({
+										custody: context.custody,
+										attempt: context.record.attempt
+									}),
 									onDone: (args) => {
 										return {
 											target: 'checkingAfterOpen',
@@ -393,7 +408,7 @@ export function createWorkspaceTransaction<
 									src: actors.assess,
 									input: ({ context }) => ({
 										records: required(context.resources.records),
-										attempt: context.attempt
+										attempt: context.record.attempt
 									}),
 									onDone: (args) => {
 										const { event } = args
@@ -406,20 +421,26 @@ export function createWorkspaceTransaction<
 										if (event.output.outcome === 'eligible') {
 											return { target: 'staging' }
 										}
+										if (event.output.outcome === 'observed')
+											return {
+												target: 'rollingBack',
+												context: {
+													result: {
+														outcome: 'observed',
+														receipt: event.output.receipt,
+														settlement: { kind: 'notStarted' }
+													}
+												}
+											}
 										return {
 											target: 'rollingBack',
 											context: {
-												result: (({ event }): Outcome => {
-													const assessment: WorkspaceTransactionAssessment = event.output
-													if (assessment.outcome !== 'blocked')
-														throw new Error('Expected blocked creation')
-													return {
-														outcome: 'blocked',
-														reason: assessment.reason,
-														settlement: { kind: 'notStarted' }
-													}
-												})(args)
-											} satisfies Partial<FullContext>
+												result: {
+													outcome: 'blocked',
+													reason: event.output.reason,
+													settlement: { kind: 'notStarted' }
+												}
+											}
 										}
 									},
 									onError: (args) => {
@@ -567,7 +588,11 @@ export function createWorkspaceTransaction<
 												}
 											}
 										}
-										return { target: 'rollingBack', context: { result: fail(event.error, true) } }
+										return {
+											target:
+												capability.cleanupAfterIssue === 'retain' ? 'finishing' : 'rollingBack',
+											context: { result: fail(event.error, true) }
+										}
 									}
 								}
 							},
@@ -607,15 +632,15 @@ export function createWorkspaceTransaction<
 								choice: (args) => {
 									if (matchesState({ running: { control: 'closing' } }, args.value)) {
 										return {
-											target: '#workspace-transaction-transaction.closed'
+											target: '#workspace-transaction.closed'
 										}
 									}
 									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
 										return {
-											target: '#workspace-transaction-transaction.cancelled'
+											target: '#workspace-transaction.cancelled'
 										}
 									}
-									return { target: '#workspace-transaction-transaction.completed' }
+									return { target: '#workspace-transaction.completed' }
 								}
 							}
 						}
@@ -626,6 +651,7 @@ export function createWorkspaceTransaction<
 				type: 'choice',
 				choice: (args) => {
 					const { context } = args
+					if (context.result?.outcome === 'observed') return { target: 'observed' }
 					if (context.result?.outcome === 'succeeded') {
 						return { target: 'succeeded' }
 					}
@@ -635,6 +661,7 @@ export function createWorkspaceTransaction<
 					return { target: 'failed' }
 				}
 			},
+			observed: { type: 'final' },
 			succeeded: { type: 'final' },
 			blocked: { type: 'final' },
 			failed: { type: 'final' },
@@ -647,5 +674,41 @@ export function createWorkspaceTransaction<
 				entry: finalizers.closed
 			}
 		}
+	})
+}
+
+/** Native callback callers use the same owner; domain charts can track each leaf directly. */
+export function createWorkspaceTransaction<
+	Draft,
+	Transaction,
+	Records,
+	Workspace,
+	Write,
+	Durability extends string,
+	Identity extends object = WorkspaceTransactionIdentity
+>(
+	capability: WorkspaceTransactionCapability<
+		Draft,
+		Transaction,
+		Records,
+		Workspace,
+		Write,
+		Durability,
+		Identity
+	>
+) {
+	return createWorkspaceTransactionOperation<
+		Draft,
+		Transaction,
+		Records,
+		Workspace,
+		Write,
+		Durability,
+		Identity
+	>({
+		...capability,
+		read: (transaction, attempt, call) => call(() => capability.read(transaction, attempt)),
+		stage: (transaction, attempt, records, call) =>
+			call(() => capability.stage(transaction, attempt, records))
 	})
 }

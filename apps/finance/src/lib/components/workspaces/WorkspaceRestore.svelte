@@ -3,10 +3,10 @@
 	import { m } from '#lib/paraglide/messages.js'
 	import type {
 		WorkspaceRestoreView,
-		WorkspaceRestoreCommand,
-		WorkspaceRestoreMessage
+		WorkspaceRestoreCommand
 	} from '#lib/machines/workspaces/workspace-restore.js'
 	type Props = {
+		disabled?: boolean
 		notice?: boolean
 		resume?: boolean
 		scope?: string | null
@@ -37,15 +37,6 @@
 		open = false
 		props.oncommand('DISMISS')
 	}
-	const messages: Record<Exclude<WorkspaceRestoreMessage, undefined>, () => string> = {
-		preparing: () => m['status.preparing_subject']({ subject: m['nouns.backup']({ count: 1 }) }),
-		restoring: () => m['status.restoring_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
-		done: () => m['status.done'](),
-		conflict: () => m['errors.data_changed'](),
-		cancelled: () => m['status.cancelled'](),
-		failed: () => m['errors.operation_failed'](),
-		password: () => m['forms.enter_subject']({ subject: m['labels.password']() })
-	}
 	$effect(() => {
 		if (!props.view.editable) {
 			password = ''
@@ -59,7 +50,7 @@
 </script>
 
 {#if !props.notice}
-	<Button type="button" onclick={() => (open = true)}>{title}</Button>
+	<Button type="button" disabled={props.disabled} onclick={() => (open = true)}>{title}</Button>
 {/if}
 <Dialog
 	heading={title}
@@ -80,6 +71,7 @@
 					<input
 						id="workspace-restore-file"
 						type="file"
+						disabled={props.disabled}
 						accept=".dlf"
 						required={!file}
 						onchange={(event) => {
@@ -92,12 +84,13 @@
 					{#if props.view.needsPassword}<InputText
 							id="workspace-restore-password"
 							type="password"
+							disabled={props.disabled}
 							label={m['labels.password']()}
 							bind:value={password}
 							autocomplete="current-password"
 							required
 						/>{/if}
-					<Button type="submit" disabled={!file}
+					<Button type="submit" disabled={props.disabled || !file}
 						>{m['actions.restore_subject']({
 							subject: m['nouns.workspace']({ count: 1 })
 						})}</Button
@@ -109,7 +102,7 @@
 					{m['labels.subject_name']({ subject: m['nouns.workspace']({ count: 1 }) })}: {props.view
 						.workspaceName}
 				</p>
-				<Button type="button" onclick={() => props.oncommand('CONFIRM')}
+				<Button type="button" disabled={props.disabled} onclick={() => props.oncommand('CONFIRM')}
 					>{props.view.confirmAction === 'retry'
 						? m['actions.retry']()
 						: m['actions.create_subject']({
@@ -119,21 +112,31 @@
 			{/if}
 			{#if props.view.canRetryRelease}<Button
 					type="button"
+					disabled={props.disabled}
 					onclick={() => props.oncommand('RETRY_RELEASE')}>{m['actions.retry']()}</Button
 				>{/if}
-			{#if props.view.canReload}<Button type="button" onclick={() => props.oncommand('RELOAD')}
-					>{m['actions.retry']()}</Button
+			{#if props.view.canReload}<Button
+					type="button"
+					disabled={props.disabled}
+					onclick={() => props.oncommand('RELOAD')}>{m['actions.retry']()}</Button
 				>{/if}
-			{#if props.view.canCancel}<Button type="button" onclick={() => props.oncommand('CANCEL')}
-					>{m['actions.cancel']()}</Button
+			{#if props.view.canCancel}<Button
+					type="button"
+					disabled={props.disabled}
+					onclick={() => props.oncommand('CANCEL')}>{m['actions.cancel']()}</Button
 				>{/if}
-			{#if props.view.canOpen}<Button type="button" onclick={() => props.oncommand('OPEN')}
+			{#if props.view.canOpen}<Button
+					type="button"
+					disabled={props.disabled}
+					onclick={() => props.oncommand('OPEN')}
 					>{m['actions.open_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</Button
 				>{/if}
 			{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>
-					{messages[props.view.message]()}
+					{props.view.messageText}
 				</p>{/if}
 		</section>
-		{#if !busy}<Button type="button" onclick={close}>{m['actions.close']()}</Button>{/if}
+		{#if !busy}<Button type="button" disabled={props.disabled} onclick={close}
+				>{m['actions.close']()}</Button
+			>{/if}
 	{/if}
 </Dialog>

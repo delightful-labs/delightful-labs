@@ -16,15 +16,27 @@ export const workerCommandScope = z.strictObject({
 	selection: workerSelection
 })
 
-/** Correlation of public transport facts, not a permission grant. */
-export function sameWorkerWorkspaceActivation(
-	left: z.output<typeof workerSelection>,
-	right: z.output<typeof workerSelection>
+/** Session and selection correlation shared by Window and worker command admission. */
+export function sameWorkerCommandScope(
+	currentScope: z.output<typeof workerCommandScope>,
+	requestedScope: z.output<typeof workerCommandScope>
 ) {
 	return (
-		left.activation !== undefined &&
-		right.activation !== undefined &&
-		left.activation.attachment === right.activation.attachment &&
-		left.activation.epoch === right.activation.epoch
+		currentScope.sessionRevision === requestedScope.sessionRevision &&
+		currentScope.selection.revision === requestedScope.selection.revision &&
+		currentScope.selection.workspaceId === requestedScope.selection.workspaceId
+	)
+}
+
+/** Correlation of public transport facts, not a permission grant. */
+export function sameWorkerWorkspaceActivation(
+	currentSelection: z.output<typeof workerSelection>,
+	requestedSelection: z.output<typeof workerSelection>
+) {
+	return (
+		currentSelection.activation !== undefined &&
+		requestedSelection.activation !== undefined &&
+		currentSelection.activation.attachment === requestedSelection.activation.attachment &&
+		currentSelection.activation.epoch === requestedSelection.activation.epoch
 	)
 }

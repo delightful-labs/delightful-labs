@@ -110,12 +110,15 @@ test(
 			const added = rows.find((row) => row.fileName === 'offline.pdf')
 			if (!added) throw new Error('Missing offline attachment after restart')
 			await context.setOffline(false)
-			await expect
-				.poll(async () => {
-					const file = await financeFixture(page, 'transaction-attachments.e2e:104', added.fileId)
-					return { mimeType: file?.mimeType, bytes: Object.values(file?.data ?? {}) }
+			// Reconnect can refuse a remote read while Jazz renews the credential.
+			// Retry the read and exact-byte assertion within the existing sync budget.
+			await expect(async () => {
+				const file = await financeFixture(page, 'transaction-attachments.e2e:104', added.fileId)
+				expect({ mimeType: file?.mimeType, bytes: Object.values(file?.data ?? {}) }).toEqual({
+					mimeType: 'application/pdf',
+					bytes: [...bytes]
 				})
-				.toEqual({ mimeType: 'application/pdf', bytes: [...bytes] })
+			}).toPass({ timeout: 15_000 })
 		} finally {
 			await context.close()
 		}
@@ -186,7 +189,7 @@ test(
 		await page.goto('/expenses/new')
 		const main = page.getByRole('main')
 		await expect(main.getByLabel('Amount', { exact: true })).toBeEnabled()
-		await main.getByLabel('Account', { exact: true }).selectOption(seed.accountId)
+		await main.getByRole('combobox', { name: 'Account', exact: true }).selectOption(seed.accountId)
 		await main.getByLabel('Category', { exact: true }).selectOption(seed.categoryId)
 		await main.getByLabel('Amount', { exact: true }).fill('12.34')
 		await main.getByLabel('Description', { exact: true }).fill('Image receipt')

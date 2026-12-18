@@ -67,7 +67,8 @@ const isolatedSuites = {
 	'worker-bundle.e2e.ts': 'pwa',
 	'startup-stalled-remote.e2e.ts': 'startup',
 	'debugging.e2e.ts': 'debug',
-	'fake-data.e2e.ts': 'fake-data'
+	'fake-data.e2e.ts': 'fake-data',
+	'sharing.e2e.ts': 'sharing'
 }
 const isolatedFiles = new Set(Object.keys(isolatedSuites))
 const developmentFiles = new Set(canonical.map((scenario) => scenario.file))

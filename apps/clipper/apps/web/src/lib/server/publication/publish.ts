@@ -1,7 +1,9 @@
+import { createPublicationInput, publicationInputTransition } from './input.js'
+import { publicationAdmission } from './http.js'
 import { z } from 'zod'
 import { ReadTier } from 'jazz-tools'
 import { app } from '../../backend/jazz/jazz.generated.js'
-import type { Jazz } from 'jazz-tools/backend'
+import type { PublicationBackend } from './backend.js'
 import { createActor, createAsyncLogic, matchesState, setup, toPromise, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
@@ -24,13 +26,7 @@ import { toFirstPublicationWrite } from './first-write.js'
 import { pdsRead } from './pds-read.js'
 import type { PdsReadSession } from './pds-read.js'
 import { matchesIssuedContent } from './compare.js'
-import {
-	isJsonRequest,
-	isPublicationPost,
-	publicationFailure,
-	publicationHeaders,
-	readPublicationInput
-} from './http.js'
+import { publicationFailure, publicationHeaders } from './http.js'
 
 type Selection = z.infer<typeof publicationBaseSchema>
 type Input = { request: Request; origin: string }
@@ -80,15 +76,12 @@ function binding(input: Input & Selected) {
  * resumed issued work only reads back. No automatic replay, update or overwrite. */
 export function createPublicationPublish(
 	auth: PublicationAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	mode: Mode = 'publish',
 	sourceGateway = highlightSourceGateway
 ) {
 	const actors = {
-		input: createAsyncLogic({
-			run: ({ input, signal }: { input: Request; signal: AbortSignal }) =>
-				readPublicationInput(input, signal, publicationBaseSchema, 4096)
-		}),
+		input: createPublicationInput(publicationBaseSchema, 4096),
 		access: createPublicationAccess(auth, backend),
 		current: createAsyncLogic({
 			run: ({ input }: { input: Input & Selected }) =>
@@ -205,6 +198,7 @@ export function createPublicationPublish(
 			context: types<Context>(),
 			output: types<Response>(),
 			events: { DISCONNECT: types() },
+			internalEvents: { REQUEST_DEADLINE: types() },
 			children: {
 				input: types<ActorRefFrom<typeof actors.input>>(),
 				access: types<ActorRefFrom<typeof actors.access>>(),
@@ -305,30 +299,27 @@ export function createPublicationPublish(
 			session: undefined
 		}),
 		timeout: 120_000,
-		onTimeout: { target: '.failed' },
-		on: { DISCONNECT: { target: '.disconnected' } },
+		onTimeout: (_, enq) => enq.raise({ type: 'REQUEST_DEADLINE' }),
+		on: {
+			REQUEST_DEADLINE: { target: '.failed' },
+			DISCONNECT: { target: '.disconnected' }
+		},
 		states: {
 			admitting: {
 				type: 'choice',
-				choice: ({ context }) =>
-					context.request.signal.aborted
-						? { target: 'disconnected' }
-						: !isPublicationPost(context.request, context.origin)
-							? { target: 'forbidden' }
-							: !isJsonRequest(context.request)
-								? { target: 'invalid' }
-								: { target: 'readingInput' }
+				choice: ({ context }) => ({ target: publicationAdmission(context.request, context.origin) })
 			},
 			readingInput: {
+				on: {
+					REQUEST_DEADLINE: (_, enq) => enq.sendTo('input', { type: 'REQUEST_DEADLINE' }),
+					DISCONNECT: (_, enq) => enq.sendTo('input', { type: 'DISCONNECT' })
+				},
 				invoke: {
 					id: 'input',
 					src: 'input',
-					input: ({ context }) => context.request,
-					onDone: ({ event }) => ({
-						target: 'readingAccess',
-						context: { selection: event.output }
-					}),
-					onError: { target: 'invalid' }
+					input: ({ context }) => ({ request: context.request }),
+					onDone: ({ event }) => publicationInputTransition(event.output),
+					onError: { target: 'failed' }
 				}
 			},
 			readingAccess: {
@@ -800,7 +791,7 @@ export function createPublicationPublish(
 
 export async function handlePublicationPublish(
 	auth: PublicationAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	request: Request,
 	origin: string,
 	mode: Mode = 'publish',

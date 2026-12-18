@@ -9,9 +9,9 @@
 	import TransactionDetails from './TransactionDetails.svelte'
 	import TransactionForm from './TransactionForm.svelte'
 	import TransactionAttachments, { type AttachmentImage } from './TransactionAttachments.svelte'
+	import TransactionDeleteActions from './TransactionDeleteActions.svelte'
 	import InternalTransferDeleteActions from '../transfers/InternalTransferDeleteActions.svelte'
 	import { StatusMessage } from 'delightful-ui'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { transactionPages } from '#lib/domain/transaction-kind.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
@@ -85,9 +85,6 @@
 				{#key scope}
 					<FormFeedback
 						view={entry.form}
-						subject={m['nouns.transaction']({ count: 1 })}
-						reasonText={(reason) => formReasonText[reason]()}
-						invalidMessage={m['forms.validation_error']()}
 						section="readiness"
 						onRetryReadiness={() => send({ type: 'RETRY_READINESS' })}
 					/>
@@ -100,6 +97,7 @@
 							organizationId={liveView.current.selection.workspaceId}
 							accounts={entry.accounts}
 							categories={entry.categories}
+							accountOptions={entry.accountOptions}
 							tagSuggestions={entry.tagSuggestions}
 							defaultAccountId={entry.initialTransaction.accountId}
 							defaultCategoryId={entry.initialTransaction.categoryId}
@@ -169,6 +167,12 @@
 						feedback={transfer?.deleteFeedback ?? null}
 						onDelete={(choice) => transferCommand({ type: 'DELETE_LINKED_TRANSFER', choice })}
 					/>
+					{#if transfer?.singleDelete}
+						<TransactionDeleteActions
+							view={transfer.singleDelete}
+							onDelete={() => transferCommand({ type: 'DELETE_TRANSACTION' })}
+						/>
+					{/if}
 				{/key}
 			{/snippet}
 		</TransactionCategoryCreation>

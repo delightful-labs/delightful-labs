@@ -109,7 +109,9 @@ test(
 		await expect(first.getByText('Renamed daily category', { exact: true })).toBeVisible()
 		await expect(first.getByText('Renamed historical tag', { exact: true })).toBeVisible()
 		await first.getByRole('link').click()
-		const selectedAccount = main.getByLabel('Account', { exact: true }).locator('option:checked')
+		const selectedAccount = main
+			.getByRole('combobox', { name: 'Account', exact: true })
+			.locator('option:checked')
 		await expect(selectedAccount).toHaveText('Renamed daily account · USD')
 		await expect(selectedAccount).toBeDisabled()
 		await navigateSidebar(page, 'Expenses')

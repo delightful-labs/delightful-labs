@@ -25,6 +25,7 @@ export function createSingleWriteFormOptions<
 	>
 >(
 	options: {
+		feedback?: import('delightful-local-first/forms/contracts').FormFeedbackBinding<Result, Reason>
 		schema: z.ZodType<Values>
 		availability: ActorLogic<
 			AvailabilitySnapshot,

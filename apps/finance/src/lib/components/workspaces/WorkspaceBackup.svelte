@@ -2,11 +2,9 @@
 	import { Button, Dialog, InputText, Select } from 'delightful-ui'
 	import WorkspaceSelector from './WorkspaceSelector.svelte'
 	import { m } from '#lib/paraglide/messages.js'
-	import type {
-		selectWorkspaceBackup,
-		BackupMessage
-	} from '#lib/machines/workspaces/workspace-backup.js'
+	import type { selectWorkspaceBackup } from '#lib/machines/workspaces/workspace-backup.js'
 	type Props = {
+		disabled?: boolean
 		notice?: boolean
 		resume?: boolean
 		scope?: string | null
@@ -41,15 +39,6 @@
 		targetWorkspaceId = defaultWorkspaceId
 		open = false
 	}
-	const messages: Record<Exclude<BackupMessage, undefined>, () => string> = {
-		preparing: () => m['status.preparing_subject']({ subject: m['nouns.backup']({ count: 1 }) }),
-		downloaded: () => m['status.download_started'](),
-		cancelled: () => m['status.cancelled'](),
-		permissionDenied: () => m['errors.permission_denied'](),
-		dataChanged: () => m['errors.data_changed'](),
-		failed: () => m['errors.operation_failed'](),
-		password: () => m['forms.enter_subject']({ subject: m['labels.password']() })
-	}
 	$effect(() => {
 		if (!props.view.editable) {
 			password = ''
@@ -64,7 +53,7 @@
 </script>
 
 {#if !props.notice}
-	<Button type="button" onclick={() => (open = true)}>{title}</Button>
+	<Button type="button" disabled={props.disabled} onclick={() => (open = true)}>{title}</Button>
 {/if}
 <Dialog
 	heading={title}
@@ -92,7 +81,7 @@
 				id="workspace-backup-protection"
 				label={m['nouns.backup']({ count: 1 })}
 				bind:value={protection}
-				disabled={!props.view.editable}
+				disabled={props.disabled || !props.view.editable}
 			>
 				<option value="password">{m['labels.with_password']()}</option><option value="none"
 					>{m['labels.without_password']()}</option
@@ -104,21 +93,29 @@
 					label={m['labels.password']()}
 					bind:value={password}
 					autocomplete="new-password"
-					disabled={!props.view.editable}
+					disabled={props.disabled || !props.view.editable}
 				/>{/if}
-			<Button type="submit" disabled={!props.view.canDownload || !targetWorkspaceId}
+			<Button
+				type="submit"
+				disabled={props.disabled || !props.view.canDownload || !targetWorkspaceId}
 				>{m['actions.download_subject']({ subject: m['nouns.backup']({ count: 1 }) })}</Button
 			>
-			{#if props.view.canCancel}<Button type="button" onclick={props.oncancel}
-					>{m['actions.cancel']()}</Button
+			{#if props.view.canCancel}<Button
+					type="button"
+					disabled={props.disabled}
+					onclick={props.oncancel}>{m['actions.cancel']()}</Button
 				>{/if}
-			{#if props.view.canReload}<Button type="button" onclick={props.onreload}
-					>{m['actions.retry']()}</Button
+			{#if props.view.canReload}<Button
+					type="button"
+					disabled={props.disabled}
+					onclick={props.onreload}>{m['actions.retry']()}</Button
 				>{/if}
 			{#if props.view.message}<p role={props.view.alert ? 'alert' : 'status'}>
-					{messages[props.view.message]()}
+					{props.view.messageText}
 				</p>{/if}
 		</form>
-		{#if !busy}<Button type="button" onclick={close}>{m['actions.close']()}</Button>{/if}
+		{#if !busy}<Button type="button" disabled={props.disabled} onclick={close}
+				>{m['actions.close']()}</Button
+			>{/if}
 	{/if}
 </Dialog>
