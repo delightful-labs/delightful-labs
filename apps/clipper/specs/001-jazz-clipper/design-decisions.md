@@ -40,7 +40,7 @@ Acceptance includes keyboard-only capture/reader/note/tag workflows, accessible 
 
 ### Accepted Margin public representation — 2026-11-07
 
-The user approved Margin's combined public representation: a quotation and its attached note are presented together as one `at.margin.note` annotation. Clipper retains independent local highlight and note identities and their explicit relationships; the public projection does not replace those entities. A separate public reply is not required for the author's attached note in this slice. See [the concrete examples](../../docs/atproto-research.md#shared-public-content).
+The user approved Margin's combined public representation: a quotation and its attached note are presented together as one `at.margin.note` annotation. Clipper retains independent local highlight and note identities and their explicit relationships; the public projection does not replace those entities. A separate public reply is not required for the author's attached note in this slice. See [the concrete examples](atproto-research.md#shared-public-content).
 
 This acceptance selects the combined representation, not an exact payload, mapping schema, key algorithm, extension mechanism or publication process. Jazz originals and explicitly confirmed initial publication remain the baseline. No implementation or deployment is authorized by this representation decision alone.
 
@@ -64,7 +64,7 @@ The user approved exact note-text caps matching the inspected Margin body: at mo
 
 The user approved separate limits for new highlight quotations: at most 1,500 Unicode grapheme clusters and at most 5,000 UTF-8 bytes, with both constraints applying. This bounds the selected passage rather than the saved article and does not authorize silently truncating or splitting a quotation. Existing retained highlights and oversized imported records are not implicitly migrated or discarded. Exact enforcement interactions remain for review.
 
-The user selected pause-and-resolve behavior when another application edits the public annotation: pause its automatic synchronization and ask the user to resolve the difference. Do not automatically overwrite the external edit from Jazz, silently import it into Jazz, or merge it without review. Preserve both versions needed for resolution. A later sync attempt must not bypass an unresolved conflict merely because newer Jazz edits exist. [The proposed sync state model](../../docs/reviews/margin-sync-technical-proposal.md) is a review draft, not an accepted process or implementation.
+The user selected pause-and-resolve behavior when another application edits the public annotation: pause its automatic synchronization and ask the user to resolve the difference. Do not automatically overwrite the external edit from Jazz, silently import it into Jazz, or merge it without review. Preserve both versions needed for resolution. A later sync attempt must not bypass an unresolved conflict merely because newer Jazz edits exist. [The proposed sync state model](reviews/margin-sync-technical-proposal.md) is a review draft, not an accepted process or implementation.
 
 The user approved comparing the Clipper and public versions side by side with three resolution choices: use Clipper's version to update the public annotation; use the public version to explicitly apply it to Clipper; or leave synchronization paused while preserving both. The second choice is a user-requested import, not automatic bidirectional synchronization. The choice must apply to the versions reviewed, not silently substitute a newer local or public edit. Exact comparison, public-to-local field mapping and controls/localization remain for review; no implementation or payload is selected.
 
@@ -96,13 +96,32 @@ Tag keys use trimmed Unicode NFC text plus versioned Unicode default case foldin
 
 ## Positions and progress
 
-Save the first visible reading text position using its representation, normalized code-point position and quote/context, with viewport offset as a secondary aid. Debounce updates by one second and flush on reader departure where the runtime permits; do not rely only on unload. Opening waits for the local saved representation and applies the latest available position once. Later remote updates never scroll an open article.
+**Owner decision (2026-11-30):** Keep one saved reading position per Document.
+This supersedes the earlier furthest-ever progress requirement and all
+collection-based progress/resume reconciliation. The working branch implements
+this decision; qualification is recorded in the [cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md).
 
-Per-device observations use causal knowledge, interaction time and deterministic operation ID to resolve available positions; device clock skew is a known limitation, not a claim of globally exact wall-clock ordering. An unsynced local observation is not discarded just because a remote value arrived later.
+Save the first visible reading text position using its normalized code-point
+offset and quote/context. Display progress from that same measurement as a
+fraction of readable text length, bounded to 0–1; end-of-content is 1. Initialize
+progress to 0 and the resume anchor to null. Save the native scalar progress and
+one native JSON resume anchor together through the existing transaction owner.
+They describe the same current position, not independently selected outcomes.
+Reading backward replaces both; reading to 80% and then saving at 20% means
+20% displayed progress and resumption at 20%.
 
-Display progress as the furthest observed reading position divided by the saved representation's readable text length, clamped to 0–100%; end-of-content reaches 100%. This measures position reached, not verified comprehension, reading time or a separate completed state. Last location may move backward while progress remains furthest reached. Every Document has required progress initialized to 0, including zero-length/link-only entries; progress is never undefined. The Document owns its resume position, whose locator references the attachment representation. Restore by verified locator/context first; if no reliable match exists, open at the beginning without overwriting the saved evidence until a new user interaction.
+Use native Jazz conflict resolution for saves from different devices. Do not
+retain observation sets, per-device position rows, historical maxima, or custom
+interaction-time/operation-ID winner selection. No rounding, string codec or SDK
+float-array workaround is needed for the scalar. Clipper data may be reset;
+no backfill or old-client compatibility is required.
 
-The deferred [reading-progress cleanup plan](data-model.md#reading-progress-cleanup-plan-implementation-deferred) centralizes initialization, updates, reconciliation and projection under the Document/reader owner. It removes consumer defaults and repeated progress-map lookups; this documentation does not implement that refactor.
+Keep the one-second save debounce, local/offline persistence and final departure
+measurement. Opening restores the available saved anchor once; later remote
+updates never scroll an open article. Restore by verified locator/context; if
+there is no reliable match, start at the beginning without overwriting saved
+state until a new user interaction. The [implementation and acceptance plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30)
+owns the remaining cleanup.
 
 ## Highlight deletion and article deletion
 
@@ -182,7 +201,7 @@ Review update, 2026-11-16: the user removed the later optional `positionAnchor`
 proposal. Public highlight anchoring uses the quotation selector in the shared
 Margin record. Companions carry the identities and relationships described below.
 
-The user approved the candidate fields and grouped synchronization approach in the [Clipper companion proposal](../../docs/reviews/clipper-companion-lexicon-proposal.md): Margin retains shared quotation/commentary; separately addressable highlight and note companions carry required `subject` (Margin URI and CID) and public `article` URI, with optional highlight-to-note `note` and note-to-highlight `highlight` relationships. Private Jazz identities and organizational data remain private. Attached note identity remains independent of highlight identity and revisions.
+The user approved the candidate fields and grouped synchronization approach in the [Clipper companion proposal](reviews/clipper-companion-lexicon-proposal.md): Margin retains shared quotation/commentary; separately addressable highlight and note companions carry required `subject` (Margin URI and CID) and public `article` URI, with optional highlight-to-note `note` and note-to-highlight `highlight` relationships. Private Jazz identities and organizational data remain private. Attached note identity remains independent of highlight identity and revisions.
 
 The approved approach groups common/companion changes in conditional repository batches, with durable group attempt evidence, recovery before retry, and verification of stale observations rather than automatic repair. A companion conflict pauses the entire outgoing group. The actual namespace remains unselected. Specific key/discovery conventions, external-deletion cleanup, backfill, credential upgrade and release-dependent implementation APIs are not selected by this approval. No implementation, schema publication, dependency installation, migration or deployment is authorized by this decision alone.
 
@@ -199,4 +218,4 @@ Clipper retains its worker-owned provider redirect and callback feedback, drains
 before navigation and clears the provider cookie before native logout. Generated
 Jazz migrations add private backend-only auth tables without resetting existing
 libraries. No publication/lexicon work is implemented in this update. See
-[the native auth review](../../docs/reviews/atproto-native-alpha60.md).
+[the native auth review](reviews/atproto-native-alpha60.md).

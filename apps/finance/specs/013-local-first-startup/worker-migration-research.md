@@ -38,9 +38,9 @@ remote-lock custody are no longer required extractions.
 
 ### 1. Current startup and domain ownership are still in Window
 
-[`+layout.svelte`](../../src/routes/+layout.svelte) creates the application
+[`+layout.svelte`](../../src/routes/%2Blayout.svelte) creates the application
 readiness root and renders `JazzSessionProvider`. It obtains a retained startup
-owner from [`runtime/jazz-session.ts`](../../src/lib/runtime/jazz-session.ts).
+owner from [`runtime/jazz-session.ts`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/runtime/jazz-session.ts).
 The shared [`Jazz startup registry`](../../../../packages/local-first/src/lib/backend/jazz/startup.ts)
 retains the session-acquisition owner across layout attachments.
 
@@ -104,7 +104,7 @@ authorization, account selection and financial operations.
 ### 5. The Jazz worker-host mechanism is already in the workspace
 
 [`pnpm-workspace.yaml`](../../../../pnpm-workspace.yaml) applies the shared
-[`Jazz alpha.60 patch`](../../../../patches/jazz-tools@2.0.0-alpha.60.patch).
+[`Jazz alpha.60 patch`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/patches/jazz-tools%402.0.0-alpha.60.patch).
 It includes worker runtime detection, `browserWorkerHost`, broker opening,
 generation handling and related recovery changes. Older spec references to
 copying separate vendored artifacts are historical.
@@ -129,9 +129,9 @@ enter the worker graph, as happened in PR #67.
 
 ### 7. Current UI contexts cannot cross realms
 
-[`runtime/workspace.ts`](../../src/lib/runtime/workspace.ts) and
-[`runtime/bank-sync.ts`](../../src/lib/runtime/bank-sync.ts) expose live actor
-references/snapshots. [`BankSyncIntegration.svelte`](../../src/lib/components/banks/BankSyncIntegration.svelte)
+[`runtime/workspace.ts`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/runtime/workspace.ts) and
+[`runtime/bank-sync.ts`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/runtime/bank-sync.ts) expose live actor
+references/snapshots. [`BankSyncIntegration.svelte`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/components/banks/BankSyncIntegration.svelte)
 follows child references and subscribes to them. Workspace attachment dependencies
 include functions, a database handle, and navigation callbacks.
 
@@ -163,7 +163,7 @@ Qualify any shared API adjustment against existing consumers.
 
 ### 9. Shell data and balances should move before page-by-page features
 
-[`WorkspaceBootstrap.svelte`](../../src/lib/components/workspaces/WorkspaceBootstrap.svelte)
+[`WorkspaceBootstrap.svelte`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/components/workspaces/WorkspaceBootstrap.svelte)
 owns organization/account/transaction-summary queries, computes balances using
 [`calculateAccountBalances`](../../src/lib/domain/account-balances.ts), binds
 workspace readiness and bank observations, and combines account-order preference
@@ -190,7 +190,7 @@ cancellation, rejection, late arrival and worker loss. Never log secret payloads
 in Window, and explicitly design the lifetime and correlation of sensitive
 results; a move must preserve PRF preflight and per-operation verification.
 
-[`simplefin-worker.ts`](../../src/lib/integrations/simplefin-worker.ts) already
+[`simplefin-worker.ts`](https://github.com/delightful-labs/delightful-labs/blob/eb0f615f5e9aad794d006afc018c68ddb640fcc1/apps/finance/src/lib/integrations/simplefin-worker.ts) already
 uses a disposable worker and disposes it on terminal paths, but constructs its
 endpoint using `window.location.origin`. Its worker entry trusts a TypeScript
 message annotation rather than decoding input. Preserve the disposable request

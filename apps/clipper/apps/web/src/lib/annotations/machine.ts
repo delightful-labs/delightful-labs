@@ -18,6 +18,7 @@ import {
 	textFingerprint
 } from './schema.js'
 import type {
+	AnnotationChapter,
 	AnnotationCommand,
 	AnnotationMutation,
 	AnnotationRows,
@@ -32,6 +33,7 @@ function required<T>(value: T | undefined): T {
 type Context = {
 	capability: AnnotationCapability | undefined
 	documentId: string
+	chapter: AnnotationChapter | undefined
 	text: string
 	textHash: string | undefined
 	rows: AnnotationRows
@@ -67,8 +69,8 @@ type StageResult = WorkspaceCreationResult<PreparedAnnotation, SyncReceipt>
 const writeOperation = createOwnedOperation<PreparedAnnotation, StageResult>()
 const actors = {
 	fingerprint: createAsyncLogic({
-		run: async ({ input }: { input: { text: string; generation: number } }) => ({
-			hash: await textFingerprint(normalizeReaderText(input.text)),
+		run: async ({ input }: { input: { text: string; generation: number; prepared: boolean } }) => ({
+			hash: await textFingerprint(input.prepared ? input.text : normalizeReaderText(input.text)),
 			generation: input.generation
 		})
 	}),
@@ -177,6 +179,7 @@ export const annotationsMachine = model.createMachine({
 	context: ({ input }) => ({
 		capability: input.capability,
 		documentId: '',
+		chapter: undefined,
 		text: '',
 		textHash: undefined,
 		rows: emptyAnnotationRows,
@@ -214,6 +217,7 @@ export const annotationsMachine = model.createMachine({
 					: undefined,
 			on: {
 				PREVIEW_NOTE: (args, enq) => {
+					if (args.context.chapter) return
 					if (
 						!args.guards.accepting(args) ||
 						!args.guards.currentDocument(args, args.event) ||
@@ -234,6 +238,7 @@ export const annotationsMachine = model.createMachine({
 					enq.sendTo('sharingPreview', { type: 'SHOW', note })
 				},
 				PREVIEW_HIGHLIGHT: (args, enq) => {
+					if (args.context.chapter) return
 					if (
 						!args.guards.accepting(args) ||
 						!args.guards.currentDocument(args, args.event) ||
@@ -259,10 +264,13 @@ export const annotationsMachine = model.createMachine({
 					enq.sendTo('sharingPreview', { type: 'SHOW_HIGHLIGHT', highlight })
 				},
 				PUBLISH_NOTE: (args, enq) => {
+					if (args.context.chapter) return
 					if (!args.guards.accepting(args) || !args.guards.currentDocument(args, args.event)) return
 					enq.sendTo('sharingPreview', { type: 'PUBLISH', requestId: args.event.requestId })
 				},
 				UNPUBLISH_NOTE: (args, enq) => {
+					if (args.context.chapter) return
+					if (args.context.chapter) return
 					if (!args.guards.accepting(args) || !args.guards.currentDocument(args, args.event)) return
 					enq.sendTo('sharingPreview', { type: 'UNPUBLISH', requestId: args.event.requestId })
 				},
@@ -475,6 +483,7 @@ export const annotationsMachine = model.createMachine({
 								reenter: true,
 								context: {
 									documentId: args.event.documentId,
+									chapter: args.event.chapter,
 									observationGeneration: args.context.observationGeneration + 1,
 									recoveryReport: undefined,
 									undoId: undefined,
@@ -489,6 +498,7 @@ export const annotationsMachine = model.createMachine({
 							target: '.idle',
 							context: {
 								documentId: '',
+								chapter: undefined,
 								recoveryReport: undefined,
 								text: '',
 								rows: emptyAnnotationRows,
@@ -516,6 +526,7 @@ export const annotationsMachine = model.createMachine({
 									src: 'fingerprint',
 									input: ({ context }) => ({
 										text: context.text,
+										prepared: !!context.chapter,
 										generation: context.observationGeneration
 									}),
 									onDone: ({ context, event }) =>
@@ -767,45 +778,63 @@ export function selectAnnotations(snapshot: SnapshotFrom<typeof annotationsMachi
 		(snapshot.matches({ active: { writer: 'failed' } }) ||
 			snapshot.matches({ active: { writer: 'uncertain' } }))
 	const rows = ready && context ? context.visibleRows : emptyAnnotationRows
-	const normalized = normalizeReaderText(context?.text ?? '')
-	const highlights = rows.highlights.map((highlight) => {
-		const anchor = highlight.anchors.find(
-			(anchor) => anchor.kind === 'reader' && anchor.normalizationVersion === READER_TEXT_VERSION
+	const normalized = context?.chapter ? context.text : normalizeReaderText(context?.text ?? '')
+	const highlights = rows.highlights
+		.filter((highlight) =>
+			context?.chapter
+				? highlight.anchors.some(
+						(anchor) =>
+							anchor.chapterId === context.chapter?.id && anchor.epubId === context.chapter?.epubId
+					)
+				: highlight.anchors.every((anchor) => !anchor.chapterId)
 		)
-		let range: { start: number; end: number } | undefined
-		if (anchor && context?.capability && anchor.textHash === context.textHash) {
-			try {
-				const resolved = context.capability.resolve(anchor.range, normalized)
-				if (
-					!resolved.ambiguous &&
-					normalized.slice(resolved.start, resolved.end) === anchor.range.matched
-				)
-					range = {
-						start: domOffset(context.text, resolved.start),
-						end: domOffset(context.text, resolved.end)
-					}
-			} catch {
-				/* Unresolved evidence remains readable. */
+		.map((highlight) => {
+			const anchor = highlight.anchors.find(
+				(anchor) =>
+					anchor.kind === 'reader' &&
+					(context?.chapter
+						? anchor.chapterId === context.chapter.id &&
+							anchor.epubId === context.chapter?.epubId &&
+							anchor.normalizationVersion === context.chapter.preparationVersion &&
+							anchor.textHash === context.chapter.textHash
+						: !anchor.chapterId && anchor.normalizationVersion === READER_TEXT_VERSION)
+			)
+			let range: { start: number; end: number } | undefined
+			if (anchor && context?.capability && anchor.textHash === context.textHash) {
+				try {
+					const resolved = context.capability.resolve(anchor.range, normalized)
+					if (
+						!resolved.ambiguous &&
+						normalized.slice(resolved.start, resolved.end) === anchor.range.matched
+					)
+						range = {
+							start: context.chapter ? resolved.start : domOffset(context.text, resolved.start),
+							end: context.chapter ? resolved.end : domOffset(context.text, resolved.end)
+						}
+				} catch {
+					/* Unresolved evidence remains readable. */
+				}
 			}
-		}
-		return {
-			id: highlight.id,
-			quote: anchor?.range.matched ?? '',
-			notes: highlight.notes.map((note) => ({
-				id: note.id,
-				text: context?.invalidNotes[note.id] ?? note.text,
-				drafts: recovery.records.filter(
-					(record) => record.draft.noteId === note.id && !context?.invalidNotes[note.id]
-				)
-			})),
-			range
-		}
-	})
+			return {
+				id: highlight.id,
+				quote: anchor?.range.matched ?? '',
+				notes: highlight.notes.map((note) => ({
+					id: note.id,
+					text: context?.invalidNotes[note.id] ?? note.text,
+					drafts: recovery.records.filter(
+						(record) => record.draft.noteId === note.id && !context?.invalidNotes[note.id]
+					)
+				})),
+				range
+			}
+		})
 	return {
 		preview: selectSharingPreview(
 			ready ? snapshot?.children.sharingPreview?.getSnapshot() : undefined
 		),
 		documentId: ready && context ? context.documentId : '',
+		chapterId: ready ? context?.chapter?.id : undefined,
+		canShare: ready && !context?.chapter,
 		highlights,
 		notes: rows.notes.map((note) => ({
 			id: note.id,

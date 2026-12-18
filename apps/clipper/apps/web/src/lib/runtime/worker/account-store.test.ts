@@ -1,60 +1,52 @@
-import { locks } from 'node:worker_threads'
-import { afterEach, expect, it, vi } from 'vitest'
-import { createWorkerAccountStore } from '../../../../tests/legacy-account-store.js'
-
-afterEach(() => vi.unstubAllGlobals())
-
-it('holds the native account lock until the write acknowledges and serializes competing SDK transforms', async () => {
-	vi.stubGlobal('navigator', { locks })
-	const durable = Promise.withResolvers<void>()
-	let value: string | null = null
-	const storage = {
-		read: vi.fn(async () => value),
-		write: vi.fn(async (replacement: string) => {
-			if (replacement === 'first') await durable.promise
-			value = replacement
-		})
-	}
-	const key = crypto.randomUUID()
-	const first = createWorkerAccountStore(key, storage)
-	const second = createWorkerAccountStore(key, storage)
-	const following = vi.fn((current: string | null) => `${current}:second`)
-	const writing = first.update(() => 'first')
-	await vi.waitFor(() => expect(storage.write).toHaveBeenCalledWith('first'))
-	const queued = second.update(following)
-	await new Promise<void>((resolve) => setImmediate(resolve))
-	expect(following).not.toHaveBeenCalled()
-	expect(value).toBeNull()
-	durable.resolve()
-	await Promise.all([writing, queued])
-	expect(following).toHaveBeenCalledWith('first')
-	expect(value).toBe('first:second')
+import { expect, it } from 'vitest'
+import { clipperAccountStoreBinding, createClipperAccountStore } from './account-store.js'
+const configuration = { serverUrl: 'https://clipper.example/jazz' }
+const registry = 'https://clipper.example/jazz/apps/b54cd3a7-9ad8-5a96-8df5-756ec042801d/accounts'
+it('binds the shared store to the SDK endpoint registry and Clipper environment', () => {
+	expect(clipperAccountStoreBinding(configuration)).toEqual({
+		databaseName: 'delightful-clipper-account-selection',
+		key: JSON.stringify([registry, 'clipper-native-1'])
+	})
 })
-
-it.each(['read', 'transform', 'write'])(
-	'releases the native account lock after a %s failure without replaying the failed update',
-	async (phase) => {
-		vi.stubGlobal('navigator', { locks })
-		let value: string | null = null
-		const storage = {
-			read: vi.fn(async () => value),
-			write: vi.fn(async (replacement: string) => {
-				value = replacement
-			})
-		}
-		const transform = vi.fn(() => 'failed update')
-		if (phase === 'read') storage.read.mockRejectedValueOnce(new Error('Private storage error'))
-		if (phase === 'transform')
-			transform.mockImplementationOnce(() => {
-				throw new Error('Private transform error')
-			})
-		if (phase === 'write') storage.write.mockRejectedValueOnce(new Error('Private write error'))
-		const store = createWorkerAccountStore(crypto.randomUUID(), storage)
-		await expect(store.update(transform)).rejects.toThrow('Account storage update failed')
-		expect(value).toBeNull()
-		const failedCalls = transform.mock.calls.length
-		await store.update((current) => `${current ?? 'empty'}:next`)
-		expect(transform).toHaveBeenCalledTimes(failedCalls)
-		expect(value).toBe('empty:next')
-	}
-)
+it('converges equivalent endpoint spellings across Window and worker hosts', () => {
+	for (const serverUrl of [
+		'https://clipper.example/jazz/',
+		'HTTPS://CLIPPER.EXAMPLE:443/jazz',
+		'wss://clipper.example/jazz'
+	])
+		expect(clipperAccountStoreBinding({ serverUrl })).toEqual(
+			clipperAccountStoreBinding(configuration)
+		)
+})
+it('preserves the native registry distinction for a repeated trailing separator', () => {
+	expect(clipperAccountStoreBinding({ serverUrl: 'https://clipper.example/jazz///' }).key).toBe(
+		JSON.stringify([
+			'https://clipper.example/jazz///apps/b54cd3a7-9ad8-5a96-8df5-756ec042801d/accounts',
+			'clipper-native-1'
+		])
+	)
+})
+it('isolates other endpoints and explicit environments without changing SDK account contents', () => {
+	const values = [
+		configuration,
+		{ serverUrl: 'https://other.example/jazz' },
+		{ serverUrl: 'https://clipper.example/other' },
+		{ ...configuration, environment: 'test' },
+		{ ...configuration, environment: '' }
+	].map(clipperAccountStoreBinding)
+	expect(new Set(values.map((value) => value.key)).size).toBe(values.length)
+	expect(new Set(values.map((value) => value.databaseName)).size).toBe(1)
+})
+it.each([
+	{ serverUrl: 'file:///private-selection' },
+	{ serverUrl: 'https://private-secret@clipper.example/jazz' },
+	{ serverUrl: 'https://clipper.example/jazz?private=secret' },
+	{ serverUrl: 'https://clipper.example/jazz#private' },
+	{ serverUrl: 'not a URL' },
+	{ ...configuration, environment: 'x'.repeat(8193) },
+	{ ...configuration, extra: 'refused' }
+])('rejects invalid binding before native acquisition %#', (input) => {
+	expect(() => createClipperAccountStore(input)).toThrow(
+		new Error('Invalid Clipper account storage binding')
+	)
+})

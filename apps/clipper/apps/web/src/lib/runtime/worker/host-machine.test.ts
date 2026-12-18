@@ -91,8 +91,8 @@ it('refuses safe navigation when native SDK close fails', async () => {
 	}
 })
 
-it('waits for the account store and its native transport after SDK close before reporting realm closure', async () => {
-	const release = Promise.withResolvers<{ scope: string; requestId: string }>()
+it('waits for the account store after SDK close before reporting realm closure', async () => {
+	const release = Promise.withResolvers<void>()
 	const closeStore = vi.fn(() => release.promise)
 	const f = fixture(undefined, closeStore)
 	try {
@@ -102,10 +102,10 @@ it('waits for the account store and its native transport after SDK close before 
 		expect(f.close).toHaveBeenCalledOnce()
 		expect(closeStore).toHaveBeenCalledOnce()
 		expect(f.actor.getSnapshot().status).toBe('active')
-		release.resolve({ scope: 'original', requestId: 'actual-close' })
+		release.resolve()
 		await waitFor(f.actor, (snapshot) => snapshot.status === 'done', { timeout: 1000 })
 	} finally {
-		release.resolve({ scope: 'original', requestId: 'actual-close' })
+		release.resolve()
 		f.actor.stop()
 		f.owner.stop()
 	}
@@ -130,7 +130,7 @@ it('account-store close failure refuses clean worker closure', async () => {
 })
 
 it('awaits SDK, account-store and exact broker-host closure in order before reporting CLOSED', async () => {
-	const storeReceipt = Promise.withResolvers<{ scope: string; requestId: string }>()
+	const storeReceipt = Promise.withResolvers<void>()
 	const brokerReceipt = Promise.withResolvers<{ scope: string; requestId: string }>()
 	const closeStore = vi.fn(() => storeReceipt.promise),
 		closeBroker = vi.fn(() => brokerReceipt.promise)
@@ -141,14 +141,14 @@ it('awaits SDK, account-store and exact broker-host closure in order before repo
 		await waitFor(f.actor, (snapshot) => snapshot.matches('closingAccountStore'), { timeout: 1000 })
 		expect(f.close).toHaveBeenCalledOnce()
 		expect(closeBroker).not.toHaveBeenCalled()
-		storeReceipt.resolve({ scope: 'storage', requestId: 'storage-proof' })
+		storeReceipt.resolve()
 		await waitFor(f.actor, (snapshot) => snapshot.matches('closingBroker'), { timeout: 1000 })
 		expect(closeBroker).toHaveBeenCalledOnce()
 		expect(f.actor.getSnapshot().status).toBe('active')
 		brokerReceipt.resolve({ scope: 'broker', requestId: 'broker-proof' })
 		await waitFor(f.actor, (snapshot) => snapshot.status === 'done', { timeout: 1000 })
 	} finally {
-		storeReceipt.resolve({ scope: 'storage', requestId: 'storage-proof' })
+		storeReceipt.resolve()
 		brokerReceipt.resolve({ scope: 'broker', requestId: 'broker-proof' })
 		f.actor.stop()
 		f.owner.stop()
@@ -156,7 +156,7 @@ it('awaits SDK, account-store and exact broker-host closure in order before repo
 })
 
 it('broker close failure refuses clean realm closure after SDK and account custody settle', async () => {
-	const closeStore = vi.fn(async () => ({ scope: 'storage', requestId: 'proof' }))
+	const closeStore = vi.fn(async () => {})
 	const closeBroker = vi.fn(async () => {
 		throw new Error('broker closure unknown')
 	})
@@ -259,6 +259,55 @@ it('an already queued deadline cannot override actual SDK closure when native ti
 		expect(f.close).toHaveBeenCalledOnce()
 	} finally {
 		closing.resolve()
+		f.actor.stop()
+		f.owner.stop()
+	}
+})
+
+it('publishes newer-build intent only after native broker release', async () => {
+	const held = Promise.withResolvers<{ scope: string; requestId: string }>()
+	const f = fixture(undefined, undefined, () => held.promise)
+	try {
+		f.actor.start()
+		f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+		await waitFor(f.actor, (snapshot) => snapshot.matches('closingBroker'))
+		expect(f.actor.getSnapshot().output).toBeUndefined()
+		expect(f.close).toHaveBeenCalledOnce()
+		held.resolve({ scope: 'broker', requestId: 'closed' })
+		await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(f.actor.getSnapshot().output).toEqual({
+			outcome: 'closed',
+			redirect: undefined,
+			reloadFrom: 'worker.old.js'
+		})
+	} finally {
+		held.resolve({ scope: 'broker', requestId: 'closed' })
+		f.actor.stop()
+		f.owner.stop()
+	}
+})
+it('refuses newer-build reload when native session close fails', async () => {
+	const f = fixture()
+	f.close.mockRejectedValueOnce(new Error('Native close failed'))
+	try {
+		f.actor.start()
+		f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+		await waitFor(f.actor, (snapshot) => snapshot.matches('failed'))
+		expect(f.actor.getSnapshot().output).toBeUndefined()
+	} finally {
+		f.actor.stop()
+		f.owner.stop()
+	}
+})
+it('does not replace an in-progress shutdown with newer-build reload', async () => {
+	const f = fixture()
+	try {
+		f.actor.start()
+		f.actor.send({ type: 'SHUTDOWN' })
+		f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+		await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(f.actor.getSnapshot().output).toEqual({ outcome: 'closed', redirect: undefined })
+	} finally {
 		f.actor.stop()
 		f.owner.stop()
 	}

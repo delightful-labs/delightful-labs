@@ -1,16 +1,8 @@
+import type { TagChange } from 'delightful-tags'
 import { documentReadingStatusSchema } from './document-schema.js'
 import { z } from 'zod'
 import { tagRequestSchema } from './tags.js'
-import {
-	causalHeads,
-	causalParentsSchema,
-	articleTargets,
-	createArticleTargetLookup,
-	indexCausalHistory
-} from './causal.js'
-import type { ArticleTargetLookup } from './causal.js'
-import { lowercaseUuidSchema } from '../validation/values.js'
-import type { CaptureDocument, LibraryArticle } from '../contracts/articles.js'
+import type { LibraryArticle } from '../contracts/articles.js'
 export const articleStatuses = documentReadingStatusSchema.options
 export const libraryViewSchema = z.enum(['all', ...articleStatuses, 'trash'])
 export const libraryViews = libraryViewSchema.options
@@ -25,49 +17,42 @@ export const organizationRequestSchema = z.discriminatedUnion('field', [
 	organizationTargetSchema.extend({ field: z.literal('status'), value: articleStatusSchema }),
 	organizationTargetSchema.extend({ field: z.literal('favorite'), value: z.boolean() }),
 	organizationTargetSchema.extend({ field: z.literal('trashed'), value: z.boolean() }),
-	tagRequestSchema
+	tagRequestSchema,
+	organizationTargetSchema.extend({
+		field: z.literal('tagName'),
+		value: z.string().max(8192)
+	}),
+	organizationTargetSchema.extend({
+		field: z.literal('tagCreate'),
+		value: z.string().max(8192)
+	}),
+	organizationTargetSchema.extend({ field: z.literal('tagArchived'), value: z.boolean() }),
+	organizationTargetSchema.extend({ field: z.literal('tagDeleted'), value: z.literal(true) })
 ])
 export type OrganizationRequest = z.infer<typeof organizationRequestSchema>
-export const organizationOperationSchema = z
-	.object({
-		id: lowercaseUuidSchema,
-		libraryId: lowercaseUuidSchema,
-
-		documentId: lowercaseUuidSchema,
-		field: z.enum(['status', 'favorite', 'trashed']),
-		value: z.string().max(7),
-		parents: causalParentsSchema
-	})
-	.refine((r) =>
-		r.field === 'status'
-			? articleStatuses.some((s) => s === r.value)
-			: r.value === 'true' || r.value === 'false'
+export function isTagManagementRequest(request: OrganizationRequest) {
+	return (
+		request.field === 'tagCreate' ||
+		request.field === 'tagName' ||
+		request.field === 'tagArchived' ||
+		request.field === 'tagDeleted'
 	)
-export type OrganizationOperation = z.infer<typeof organizationOperationSchema>
-/** Causally superseded operations never win. Concurrent heads use operation UUID order,
- * independently for each scalar field. No clocks or toggle replay are involved. */
-export const organizationHeads = causalHeads
-export const organizationTargets = articleTargets
-export function projectOrganization(
-	rows: LibraryArticle[],
-	operations: OrganizationOperation[],
-	articles: Pick<CaptureDocument, 'id'>[] = [],
-	targets: ArticleTargetLookup = createArticleTargetLookup(articles)
-) {
-	const history = indexCausalHistory(operations, (operation) => operation.field)
-	return rows.map((row) => {
-		const heads = history(targets(row.id))
-		return {
-			...row,
-			status: articleStatusSchema.parse(heads.get('status')?.value ?? row.status ?? 'inbox'),
-			favorite: heads.has('favorite')
-				? heads.get('favorite')?.value === 'true'
-				: row.favorite === true,
-			trashed: heads.has('trashed') ? heads.get('trashed')?.value === 'true' : row.trashed === true
-		}
-	})
 }
-export function matchesLibraryFilter(row: LibraryArticle, view: LibraryView, favorites: boolean) {
+export function tagManagementChange(request: OrganizationRequest): TagChange | undefined {
+	if (request.field === 'tagCreate')
+		return { action: 'create', id: request.id, name: request.value }
+	if (request.field === 'tagName') return { action: 'rename', id: request.id, name: request.value }
+	if (request.field === 'tagArchived')
+		return { action: request.value ? 'archive' : 'restore', id: request.id }
+	if (request.field === 'tagDeleted') return { action: 'delete', id: request.id }
+	return undefined
+}
+
+export function matchesLibraryFilter(
+	row: Pick<LibraryArticle, 'status' | 'favorite' | 'trashed'>,
+	view: LibraryView,
+	favorites: boolean
+) {
 	return (
 		(view === 'trash'
 			? row.trashed === true
@@ -81,5 +66,6 @@ export function canOrganizeArticle(article: unknown, document: unknown) {
 
 export function canRequestOrganization(rows: LibraryArticle[], request: OrganizationRequest) {
 	if (!organizationRequestSchema.safeParse(request).success) return false
+	if (isTagManagementRequest(request)) return true
 	return rows.some((row) => row.id === request.id)
 }

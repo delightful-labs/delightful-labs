@@ -2,7 +2,7 @@
 
 **Feature Branch**: `001-finance-mvp`
 **Created**: 2026-10-11
-**Status**: Draft
+**Status**: Core MVP implemented; deferred scope and remaining verification are tracked in [tasks.md](tasks.md).
 **Input**: Migrate the finance tracking app plan into an implementable MVP specification.
 
 **Current SimpleFIN authority**: The constitution and [002-manual-bank-sync](../002-manual-bank-sync/spec.md) supersede the original server-worker proposal. Setup, discovery, and synchronization are explicit client-initiated operations with passkey-protected credentials.
@@ -112,14 +112,14 @@ These items are required readiness work, not claims of completed implementation 
 
 - **FR-056 — Verified data recovery**: MVP readiness for substantial real-data use MUST include an implemented and verified workspace backup/restore path following FR-042–047 for every data type supported by the released app. Verify that a backup restores into a new workspace with the same financial values and intact supported relationships while leaving existing workspaces untouched. Missing required records or file contents MUST prevent a complete-backup success claim. Future data types MUST extend this recovery path before being released. Login recovery alone MUST NOT be presented as an independent finance-data backup. Implementation review precedes adding/running recovery tests.
 - **FR-057 — Currency support release boundary**: Until [multiple-currency feature 011](../011-multiple-currency/spec.md) is implemented and verified, manual entry and bank import MUST retain their current USD-only boundary. After that feature is released, manual account and transaction entry supports only USD and TZS; SimpleFIN imports remain USD-only. Unsupported currencies MUST NOT be silently parsed using two decimal places, converted, relabeled, or written as supported transactions. Existing stored currency and amount values MUST remain intact.
-- **FR-058 — Sharing release gate**: Before enabling sharing, reconcile current fixed-role policies and single-owner storage with the approved `006-multiple-workspaces` scoped capabilities, selected-account privacy, independent deletion capability, and accepted multiple ownership. Align the constitution, affected requirements, schema/migrations, and enforced data permissions before implementing dependent sharing workflows. Verify direct-query privacy and authorization outcomes, not only UI visibility. Existing current-role behavior MUST NOT be presented as meeting the future sharing model. This gate does not require sharing UI or permission migration to ship in the owned-workspace MVP.
+- **FR-058 — Sharing release gate**: Before enabling sharing, reconcile current policies and single-owner storage with the constitution and `006-multiple-workspaces` native-Jazz sharing scope: fixed action bundles, owner-initiated offers, selected-account privacy, independent deletion permission, explicit acceptance and accepted multiple ownership/last-owner protection. Use native declarative policies and authority-confirmed serializable administration; a generic capability evaluator, editable roles, arbitrary individual grants and delegated invitations are not first-sharing-release prerequisites. Align schema/migrations and all enforced data paths; verify direct-query privacy, existing-member account additions, inviter loss/restoration and concurrent acceptance/ownership changes. Qualify the selected Jazz release and existing worker/extension integration before relying on its APIs. Existing current-role behavior is not proof of the target sharing model. This gate does not require sharing UI or migration for the completed owned-workspace MVP.
 
 **Acceptance expectations**: recovery preserves supported finance values and relationships; unsupported-currency input/import produces an explicit unsupported outcome without incorrect writes; sharing stays deferred until its policy migration and focused authorization verification are complete.
 
 ### Schema and authorization readiness
 
 - **FR-014**: The schema MUST include profiles, organizations, organizationMembers, accounts, categories, tags, transactions, transactionTags, checks, and accountMemberships. Retired checkDetails storage remains inaccessible until an explicitly authorized schema/data transition.
-- **FR-015**: Authorization MUST implement the organization roles and explicit `accountAccessMode` rules in the constitution, including inherited access to associated transaction/tag data. Account grants MUST NOT grant access without active organization membership; viewer access MUST remain read-only.
+- **FR-015**: Existing fixed-role and `accountAccessMode` behavior remains the compatibility baseline until the reviewed sharing migration. The target sharing model MUST use native Jazz membership/grant relationships and declarative policies under the constitution and `006-multiple-workspaces` current delivery scope. Selected-account access requires membership plus explicit grants and MUST restrict related records/aggregates. The first sharing release uses fixed bundles and owner-initiated offers; it MUST NOT offer a read-only sharing tier or silently elevate legacy viewer/read grants. Editable roles, arbitrary individual capability grants and delegation remain later increments. Native advice may inform UI eligibility but MUST NOT replace enforced policies or introduce online preflight for ordinary offline work.
 - **FR-016**: The schema MUST include SimpleFIN connection/account-link records, transaction source and optional externalId, and organization-scoped owner/admin access to connection status and encrypted credential metadata. Usable credential access MUST additionally require the connecting user’s identity and passkey; administrative membership alone MUST NOT grant decryption access.
 - **FR-017**: The schema MUST reserve attachment and batch records/relationships for later use; full attachment/batch UI is out of scope.
 - **FR-018**: Jazz audit fields MUST be used rather than adding redundant createdOn/updatedOn columns. `bookedOn` is the user-assigned business date stored as a date-only string, separate from timestamps.
@@ -305,7 +305,7 @@ These requirements record approved compatibility decisions. The first implementa
 
 The approved trial replaces applicable existing controls with Delightful UI and imports its full default light theme. This is an explicit exception to the wireframe-only presentation default. Existing responsive layouts, Paraglide labels, native form semantics, permissions, local-first persistence, integer money and date-only values remain requirements. Amount entry stays text-based; keypad workflows and new domain features are deferred. Form layout spacing uses grid/flex gap, with a small gap between fields and a larger gap before actions; sibling spacing should generally use gap rather than margin or padding.
 
-Future reusable component proposals, based on integration call sites, are currency-entry composition, linked field help/error feedback, status feedback, semantic table presentation and navigation/layout primitives. These are candidates for later library specifications, not additional MVP requirements. See `docs/delightful-ui-integration.md` and linked code comments for evidence, current solutions and ownership boundaries.
+Future reusable component proposals, based on integration call sites, are currency-entry composition, linked field help/error feedback, status feedback, semantic table presentation and navigation/layout primitives. These are candidates for later library specifications, not additional MVP requirements. See [the UI integration record](../008-actor-orchestration/integration/delightful-ui-integration.md) and linked code comments for evidence, current solutions and ownership boundaries.
 
 Recovery phrase revelation uses the library's native modal Dialog with translated warning, read-only phrase and saved confirmation. Completion requires confirmation, while backdrop clicks, Close and Escape allow immediate dismissal. The dialog uses native `closedby="any"` light dismissal. Every dismissal clears the phrase and confirmation state; closed dialog content excludes the phrase.
 
@@ -560,22 +560,6 @@ TransactionView owns its content grid and a sticky trailing creation action.
 
 ## Finance presentation extraction — complete (2026-11-03)
 
-The agreed extraction batch is merged in both repositories:
-
-| Shared presentation                            | DUI PR                                                          | Finance adoption PR                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
-| NavigationLink, NavigationGroup, DrawerSection | [#9](https://github.com/delightful-labs/delightful-ui/pull/9)   | [#47](https://github.com/delightful-labs/delightful-finances/pull/47) |
-| LoadingContent                                 | [#10](https://github.com/delightful-labs/delightful-ui/pull/10) | [#48](https://github.com/delightful-labs/delightful-finances/pull/48) |
-| LinkedListRow                                  | [#11](https://github.com/delightful-labs/delightful-ui/pull/11) | [#49](https://github.com/delightful-labs/delightful-finances/pull/49) |
-| FloatingActionLink, FloatingActionButton       | [#12](https://github.com/delightful-labs/delightful-ui/pull/12) | [#50](https://github.com/delightful-labs/delightful-finances/pull/50) |
-
-DUI owns generic presentation and native control behavior. Finance retains routing/query
-resolution, selected-route policy, localization, financial formatting, data and workflow state.
-Floating actions are separate native link and button components with native attributes and
-children; their shared presentation frame is private. No combined Omit/never link/button API
-is part of the accepted interface.
-
-The user closed this extraction batch. SplitRow, selectable legends, and photo-cropper/image-editor
-extraction are not planned tasks. Keep them in Finance and reconsider only when another app has
-a concrete need. The earlier app-specific candidate the user chose to skip remains excluded.
-This completion does not close unrelated historical review or accessibility-verification work.
+The [Finance integration completion record](../008-actor-orchestration/integration/delightful-ui-integration.md#finance-presentation-extraction--complete-2026-11-03)
+owns the merged PR references, presentation/domain boundary and closed extraction
+scope. This specification retains Finance's product requirements.

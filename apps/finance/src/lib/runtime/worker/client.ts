@@ -1,3 +1,4 @@
+import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
 import { acceptInspection } from '../../diagnostics/inspector.js'
 import {
 	financeBankConnectRequest,
@@ -29,7 +30,10 @@ import {
 import { withQueryParams } from '../../domain/query-params.js'
 import { workspaceRoute } from '../../domain/workspace-routes.js'
 import { get, writable, type Readable } from 'svelte/store'
-import { serveBrowserWorkerHost } from 'delightful-local-first/backend/jazz/worker-broker'
+import {
+	openBrowserWorkerHost,
+	reloadWindowForJazzBuild
+} from 'delightful-local-first/backend/jazz/worker-broker'
 import brokerUrl from '#jazz-broker-worker?sharedworker&url'
 import {
 	financeWorkerOpen,
@@ -53,6 +57,16 @@ import type {
 // Callers may pass a complete view. Transport only the command's scope fields.
 function commandScope({ sessionRevision, selection }: WorkerCommandScope): WorkerCommandScope {
 	return { sessionRevision, selection }
+}
+
+function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
+	return (
+		current.status === 'ready' &&
+		current.sessionRevision === scope.sessionRevision &&
+		current.selection.revision === scope.selection.revision &&
+		current.selection.workspaceId === scope.selection.workspaceId &&
+		sameWorkerWorkspaceActivation(current.selection, scope.selection)
+	)
 }
 
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
@@ -103,6 +117,7 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		transferEdit: null,
 		transferCreation: null,
 		transfers: null,
+		overviewFilters: null,
 		overview: null,
 		ledger: null
 	}
@@ -121,24 +136,12 @@ export function createFinanceWorkerClient(
 		...configuration,
 		hostId: crypto.randomUUID()
 	})
-	const worker = createWorker()
-	const data = new MessageChannel(),
-		control = new MessageChannel()
-	const releaseBroker = serveBrowserWorkerHost(data.port1, control.port1, open.hostId, {
-		origin: location.origin,
-		brokerWorkerUrl: new URL(brokerUrl, location.href).href,
-		storage: {
-			getItem: (key) => localStorage.getItem(key),
-			setItem: (key, value) => localStorage.setItem(key, value)
-		},
-		open: (url, name) => new SharedWorker(url, { type: 'module', name })
-	})
 	const imageEditor = writable<{ file: File; port: MessagePort } | null>(null)
 	const observedLocation = writable(new URL(location.href))
 	let revision = 0
 	const state = writable(emptyFinanceView())
 	let transportFailed = false
-	const fail = () => {
+	const setFailure = (canRetrySession: boolean) => {
 		transportFailed = true
 		// Keep receiving control receipts: a data fault never authorizes termination.
 		state.update((view) => ({
@@ -154,9 +157,10 @@ export function createFinanceWorkerClient(
 				busy: false,
 				feedback: 'sessionFailed'
 			},
-			canRetrySession: true
+			canRetrySession
 		}))
 	}
+	const fail = () => setFailure(true)
 	const receive = (event: MessageEvent<unknown>) => {
 		const decoded = financeWorkerReply.safeParse(event.data)
 		if (!decoded.success) {
@@ -222,7 +226,9 @@ export function createFinanceWorkerClient(
 			return
 		}
 		if (decoded.data.type === 'RELOAD_PAGE') {
-			window.location.reload()
+			if (decoded.data.build) {
+				if (!reloadWindowForJazzBuild(decoded.data.build)) setFailure(false)
+			} else window.location.reload()
 			return
 		}
 		if (decoded.data.type === 'NAVIGATE') {
@@ -236,15 +242,9 @@ export function createFinanceWorkerClient(
 			fail()
 			return
 		}
-		worker.removeEventListener('message', receive)
-		worker.removeEventListener('error', fail)
-		worker.removeEventListener('messageerror', fail)
 		window.removeEventListener('popstate', observeLocation)
 		window.removeEventListener('popstate', observeRoute)
-		window.removeEventListener('online', observeNetwork)
-		window.removeEventListener('offline', observeNetwork)
-		worker.terminate()
-		releaseBroker()
+		host.release()
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'closed',
@@ -259,9 +259,15 @@ export function createFinanceWorkerClient(
 			}
 		}))
 	}
-	worker.addEventListener('message', receive)
-	worker.addEventListener('error', fail)
-	worker.addEventListener('messageerror', fail)
+	const host = openBrowserWorkerHost({
+		open: () => ({ worker: createWorker() }),
+		message: receive,
+		failed: fail,
+		network: observeNetwork,
+		hostId: open.hostId,
+		brokerWorkerUrl: new URL(brokerUrl, location.href).href
+	})
+	const { worker } = host
 	function relativeHref() {
 		return `${location.pathname}${location.search}${location.hash}`
 	}
@@ -276,12 +282,10 @@ export function createFinanceWorkerClient(
 			financeWorkerCommand.parse({ type: 'OBSERVE_NETWORK', offline: !navigator.onLine })
 		)
 	}
-	worker.postMessage(open, [data.port2, control.port2])
+	worker.postMessage(open, [host.data, host.control])
 	observeLocation()
 	observeNetwork()
 	window.addEventListener('popstate', observeLocation)
-	window.addEventListener('online', observeNetwork)
-	window.addEventListener('offline', observeNetwork)
 	const view: Readable<FinanceWorkerView> = { subscribe: state.subscribe }
 	const recoveryToken = Object.freeze({})
 	function currentRecoveryScope(view: FinanceWorkerView): RecoveryScope {
@@ -486,10 +490,16 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		startBackup: (protection: 'none' | 'password', password: string, scope: WorkerCommandScope) =>
+		startBackup: (
+			protection: 'none' | 'password',
+			password: string,
+			scope: WorkerCommandScope,
+			targetWorkspaceId?: string
+		) =>
 			worker.postMessage(
 				financeBackupRequest.parse({
 					type: 'START_BACKUP',
+					targetWorkspaceId,
 					protection,
 					password,
 					sessionRevision: scope.sessionRevision,
@@ -552,6 +562,14 @@ export function createFinanceWorkerClient(
 					sessionRevision: scope.sessionRevision,
 					selection: scope.selection
 				})
+			),
+		deleteWorkspace: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'DELETE_WORKSPACE', ...commandScope(scope) })
+			),
+		retryDeleteNavigation: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'RETRY_DELETE_NAVIGATION', ...commandScope(scope) })
 			),
 		workspaceSettingsCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) =>
 			worker.postMessage(
@@ -729,7 +747,19 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		setOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) =>
+		initializeOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) => {
+			const current = get(state)
+			if (!currentFinancialScope(current, scope) || current.overviewFilters !== null) return
+			worker.postMessage(
+				financeWorkerCommand.parse({
+					type: 'INITIALIZE_OVERVIEW_FILTERS',
+					filters,
+					...commandScope(scope)
+				})
+			)
+		},
+		setOverviewFilters: (filters: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
+			if (!currentFinancialScope(get(state), scope)) return false
 			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_OVERVIEW_FILTERS',
@@ -737,16 +767,12 @@ export function createFinanceWorkerClient(
 					sessionRevision: scope.sessionRevision,
 					selection: scope.selection
 				})
-			),
+			)
+			return true
+		},
 		setLedgerFilters: (change: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
 			const current = get(state)
-			if (
-				current.status !== 'ready' ||
-				current.sessionRevision !== scope.sessionRevision ||
-				current.selection.revision !== scope.selection.revision ||
-				current.selection.workspaceId !== scope.selection.workspaceId
-			)
-				return
+			if (!currentFinancialScope(current, scope)) return
 			if (observedRouteHref !== undefined) {
 				// Query controls are native UI navigation. Read the current URL,
 				// rather than replacing other fields from an older worker DTO.

@@ -3,7 +3,7 @@ import { createConnectStoreMachine } from './connect-store-machine.js'
 import { authorizationSchema, connectionFor, connectionKey } from './connection.js'
 import { createLaunchMachine } from './launch-machine.js'
 import { createActor, toPromise } from 'xstate'
-import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
+import { machineDiagnostics } from '@delightful-clipper/web/diagnostics'
 import { z } from 'zod'
 import {
 	acknowledgmentSchema,
@@ -19,8 +19,8 @@ import { serializePage } from './serialize.js'
 import { createCaptureReadMachine } from './background-machine.js'
 import { createReferenceMachine } from './reference-machine.js'
 import { renderBar } from './bar.js'
-import { action, t } from '../../web/src/lib/localization/index.js'
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
+import { action, t } from '@delightful-clipper/web/localization'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
 void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
 const runtimePage = chrome.runtime.getURL('runtime.html')
 const read = async (id: string) => (await chrome.storage.local.get(captureKey(id)))[captureKey(id)]

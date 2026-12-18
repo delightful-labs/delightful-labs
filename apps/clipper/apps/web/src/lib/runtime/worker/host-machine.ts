@@ -1,3 +1,7 @@
+import {
+	workspaceLibraryCommands,
+	refuseLibraryCommand
+} from '../../machines/runtime/workspace-library.js'
 import { atprotoMachine } from '../../machines/runtime/atproto.js'
 import type { EventPayload } from '../../machines/events.js'
 import {
@@ -34,6 +38,20 @@ import { REALM_CLOSE_POLICY } from './close-policy.js'
 import type { WorkerCloseIssue } from './close-policy.js'
 import { observeBrowserConnection } from '../../offline/browser.js'
 
+function sameRecovery(left: ApplicationBindingFacts, right: ApplicationBindingFacts) {
+	return (
+		left.recovery?.capability === right.recovery?.capability &&
+		left.recovery?.source === right.recovery?.source
+	)
+}
+export function selectIdentityCommandScope(
+	snapshot: import('xstate').SnapshotFrom<typeof workerHostMachine>
+) {
+	return identityCommandScope(snapshot.context)
+}
+function identityCommandScope(context: Context) {
+	return context.recovery ? required(context.recovery.sessionId) : context.scope
+}
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Worker binding unavailable')
 	return value
@@ -43,7 +61,7 @@ type Input = AccountInput & {
 	scope: string
 	callbackAttempt?: string | null | undefined
 	authReturned?: () => void
-	closeAccountStore?: () => Promise<WorkerHostClosed>
+	closeAccountStore?: () => Promise<void>
 	closeBroker?: () => Promise<WorkerHostClosed>
 	closePolicy?: Partial<typeof REALM_CLOSE_POLICY>
 }
@@ -65,6 +83,7 @@ type Context = {
 	closeIssue: WorkerCloseIssue | undefined
 	renderRevision: number
 	oauthScope: string | undefined
+	reloadFrom: string | undefined
 	redirect: string | undefined
 	recovery: RecoveryOwner | undefined
 	input: Input
@@ -89,6 +108,7 @@ type Event =
 			type: 'ATTACH_BOUND'
 			scope: string
 			documentId: string
+			book?: import('../../epub/reader-contracts.js').BookAttachmentIdentity
 			sources: string[]
 			surface?: ReaderSurface
 			port?: MessagePort
@@ -96,6 +116,7 @@ type Event =
 	  }
 	| { type: 'OAUTH_REDIRECT'; url: string }
 	| { type: 'OAUTH_RETURNED' }
+	| { type: 'NEWER_BUILD'; build: string }
 	| { type: 'SHUTDOWN' }
 	| { type: 'SESSION_CLOSE_STAGE'; stage: 'acquisition' | 'session' }
 	| { type: 'APPLICATION_CLOSED'; clean: boolean }
@@ -118,6 +139,7 @@ const actors = {
 	tagForm: tagFormMachine,
 	close: sessionCloseMachine,
 	custody: createAsyncLogic({ run: async () => !hasDetachedTransactions() }),
+	closeAccountStore: createAsyncLogic<void, () => Promise<void>>({ run: ({ input }) => input() }),
 	closeTransport: createAsyncLogic<WorkerHostClosed, () => Promise<WorkerHostClosed>>({
 		run: ({ input }) => input()
 	})
@@ -129,8 +151,9 @@ const actors = {
 export const workerHostMachine = setup({
 	schemas: {
 		context: types<Context>(),
-		output: types<{ outcome: 'closed'; redirect: string | undefined }>(),
+		output: types<{ outcome: 'closed'; redirect: string | undefined; reloadFrom?: string }>(),
 		events: {
+			NEWER_BUILD: types<EventPayload<Event, 'NEWER_BUILD'>>(),
 			SHUTDOWN: types<EventPayload<Event, 'SHUTDOWN'>>(),
 			ATPROTO: types<EventPayload<Event, 'ATPROTO'>>(),
 			OAUTH_REDIRECT: types<EventPayload<Event, 'OAUTH_REDIRECT'>>(),
@@ -165,7 +188,7 @@ export const workerHostMachine = setup({
 			application: types<import('xstate').ActorRefFrom<(typeof actors)['application']>>(),
 			custody: types<import('xstate').ActorRefFrom<(typeof actors)['custody']>>(),
 			tagForm: types<import('xstate').ActorRefFrom<(typeof actors)['tagForm']>>(),
-			closeAccountStore: types<import('xstate').ActorRefFrom<typeof actors.closeTransport>>(),
+			closeAccountStore: types<import('xstate').ActorRefFrom<typeof actors.closeAccountStore>>(),
 			closeBroker: types<import('xstate').ActorRefFrom<typeof actors.closeTransport>>(),
 			bindingIdentity: types<ActorRefFrom<typeof bindingIdentity>>(),
 			bindingObservation: types<ActorRefFrom<typeof bindingObservation>>(),
@@ -190,7 +213,9 @@ export const workerHostMachine = setup({
 		suppliedRecovery: ({ event }: { event: Event }) =>
 			event.type === 'BIND_RECOVERY' && !!event.binding,
 		currentRecovery: ({ context, event }: { context: Context; event: Event }) =>
-			event.type === 'RECOVERY' && event.scope === context.scope && !!context.recovery,
+			event.type === 'RECOVERY' &&
+			event.scope === identityCommandScope(context) &&
+			!!context.recovery,
 		suppliedLibrary: ({ event }: { event: Event }) =>
 			event.type === 'BIND_LIBRARY' && !!event.library,
 		resettingTags: ({ context, event }: { context: Context; event: Event }) =>
@@ -198,24 +223,18 @@ export const workerHostMachine = setup({
 			event.event.type === 'RESET' &&
 			event.scope === context.scope &&
 			!!context.tagForm,
-		currentAccount: ({
-			context,
-			event,
-			value
-		}: {
-			context: Context
-			event: Event
-			value: import('xstate').StateValue
-		}) =>
-			'scope' in event &&
-			event.scope === context.scope &&
-			!matchesState({ running: { accepting: 'retiring' } }, value) &&
-			!matchesState({ running: { accepting: 'identifying' } }, value),
+		currentAccount: ({ context, event }: { context: Context; event: Event }) =>
+			'scope' in event && event.scope === identityCommandScope(context),
 		currentReader: ({ context, event }: { context: Context; event: Event }) =>
 			event.type === 'ATTACH_BOUND' &&
 			event.scope === context.scope &&
 			context.facts?.active === true &&
-			context.facts.documentId === event.documentId,
+			context.facts.documentId === event.documentId &&
+			(event.book
+				? event.book.requestId === context.facts.book?.requestId &&
+					event.book.generation === context.facts.book.generation &&
+					event.book.chapterId === context.facts.book.chapterId
+				: context.facts.book === undefined),
 		currentLibrary: ({ context, event }: { context: Context; event: Event }) =>
 			'scope' in event &&
 			event.scope === context.scope &&
@@ -228,8 +247,8 @@ export const workerHostMachine = setup({
 	id: 'worker-host',
 	initial: 'running',
 	context: ({ input }) => ({
-		pending: { library: undefined, recovery: undefined },
-		activeBinding: { library: undefined, recovery: undefined },
+		pending: { library: undefined, recovery: undefined, commands: undefined },
+		activeBinding: { library: undefined, recovery: undefined, commands: undefined },
 		pendingScope: undefined,
 		bindingGeneration: 0,
 		facts: undefined,
@@ -239,6 +258,7 @@ export const workerHostMachine = setup({
 		closeIssue: undefined,
 		renderRevision: 0,
 		oauthScope: undefined,
+		reloadFrom: undefined,
 		redirect: undefined,
 		input,
 		recovery: undefined,
@@ -248,8 +268,16 @@ export const workerHostMachine = setup({
 		tagForm: undefined,
 		tagArticleId: ''
 	}),
-	output: ({ context }) => ({ outcome: 'closed', redirect: context.redirect }),
+	output: ({ context }) =>
+		context.reloadFrom
+			? { outcome: 'closed', redirect: undefined, reloadFrom: context.reloadFrom }
+			: { outcome: 'closed', redirect: context.redirect },
 	on: {
+		NEWER_BUILD: ({ context, event, value }, enq) => {
+			if (!matchesState({ running: 'accepting' }, value) || context.reloadFrom) return
+			enq.raise({ type: 'SHUTDOWN' })
+			return { context: { reloadFrom: event.build, redirect: undefined } }
+		},
 		RENDER: ({ context }) => ({ context: { renderRevision: context.renderRevision + 1 } }),
 		CLOSE_ISSUE: ({ context, event }) => ({
 			context: {
@@ -317,14 +345,17 @@ export const workerHostMachine = setup({
 							initial: 'waiting',
 							entry: ({ context }, enq) => {
 								enq.stop(context.tagForm)
-								enq.stop(context.recovery)
+								if (!sameRecovery(context.activeBinding, context.pending))
+									enq.stop(context.recovery)
 								for (const slot of context.surfaces) enq.sendTo(slot.child, { type: 'SHUTDOWN' })
 								return {
 									context: {
 										library: undefined,
 										facts: undefined,
 										tagForm: undefined,
-										recovery: undefined,
+										recovery: sameRecovery(context.activeBinding, context.pending)
+											? context.recovery
+											: undefined,
 										tagArticleId: ''
 									}
 								}
@@ -355,10 +386,25 @@ export const workerHostMachine = setup({
 								BINDING_IDENTIFIED: ({ context, event }, enq) => {
 									if (event.generation !== context.bindingGeneration) return
 									const library = context.pending.library
-									const recovery = context.pending.recovery
-										? enq.spawn(createRecoveryOwner(context.pending.recovery), { input: undefined })
+									if (!sameRecovery(context.activeBinding, context.pending))
+										enq.stop(context.recovery)
+									const recovery =
+										sameRecovery(context.activeBinding, context.pending) && context.recovery
+											? context.recovery
+											: context.pending.recovery
+												? enq.spawn(createRecoveryOwner(context.pending.recovery), {
+														input: undefined
+													})
+												: undefined
+									const tagForm = library
+										? enq.spawn('tagForm', {
+												input: {
+													library: context.pending.commands
+														? workspaceLibraryCommands(context.pending.commands)
+														: { send: refuseLibraryCommand }
+												}
+											})
 										: undefined
-									const tagForm = library ? enq.spawn('tagForm', { input: { library } }) : undefined
 									return {
 										target: 'bound',
 										context: {
@@ -395,14 +441,14 @@ export const workerHostMachine = setup({
 								handle: args.event.handle,
 								authorizationScope: args.event.authorizationScope
 							})
-							return { context: { oauthScope: args.context.scope } }
+							return { context: { oauthScope: identityCommandScope(args.context) } }
 						},
 						OAUTH_RETURNED: ({ context }, enq) => {
 							enq(() => context.input.authReturned?.())
 						},
 						OAUTH_REDIRECT: ({ context, event, value }, enq) => {
 							if (
-								context.oauthScope !== context.scope ||
+								context.oauthScope !== identityCommandScope(context) ||
 								matchesState({ running: { accepting: 'retiring' } }, value) ||
 								matchesState({ running: { accepting: 'identifying' } }, value)
 							)
@@ -435,7 +481,11 @@ export const workerHostMachine = setup({
 						BIND_RECOVERY: ({ context, event }) => ({
 							target: '.retiring',
 							context: {
-								pending: { library: context.library, recovery: event.binding },
+								pending: {
+									library: context.library,
+									recovery: event.binding,
+									commands: context.activeBinding.commands
+								},
 								pendingScope: undefined,
 								bindingGeneration: context.bindingGeneration + 1
 							}
@@ -453,7 +503,11 @@ export const workerHostMachine = setup({
 						BIND_LIBRARY: ({ context, event }) => ({
 							target: '.retiring',
 							context: {
-								pending: { library: event.library, recovery: context.activeBinding.recovery },
+								pending: {
+									library: event.library,
+									recovery: context.activeBinding.recovery,
+									commands: undefined
+								},
 								pendingScope: event.scope,
 								bindingGeneration: context.bindingGeneration + 1
 							}
@@ -470,13 +524,11 @@ export const workerHostMachine = setup({
 						LIBRARY: (args, enq) => {
 							if (!args.guards.currentLibrary(args)) return
 							const { context, event } = args
-							enq.sendTo(
-								required(context.library),
-								(({ event }) => {
-									if (event.type !== 'LIBRARY') throw new Error('Library intent unavailable')
-									return event.event
-								})(args)
-							)
+							if (!context.activeBinding.commands) {
+								enq(refuseLibraryCommand, event.event)
+								return
+							}
+							enq(workspaceLibraryCommands(context.activeBinding.commands).send, event.event)
 							return {
 								context: ['QUERY', 'FILTER', 'TAG_FILTER'].includes(event.event.type)
 									? { limit: 50 }
@@ -499,8 +551,12 @@ export const workerHostMachine = setup({
 									id: `${context.bindingGeneration}:${context.surfaceSequence + 1}`,
 									port: event.port,
 									fullscreen: event.fullscreen,
-									library: args.guards.currentReader(args) ? context.library : undefined,
+									library:
+										args.guards.currentReader(args) && context.activeBinding.commands
+											? workspaceLibraryCommands(context.activeBinding.commands)
+											: undefined,
 									documentId: event.documentId,
+									...(event.book ? { book: event.book } : {}),
 									sources: event.sources,
 									deadlineMs: context.input.closePolicy?.surfaceMs ?? REALM_CLOSE_POLICY.surfaceMs,
 									onBlocked: () =>
@@ -678,7 +734,7 @@ export const workerHostMachine = setup({
 		closingAccountStore: {
 			invoke: {
 				id: 'closeAccountStore',
-				src: 'closeTransport',
+				src: 'closeAccountStore',
 				input: ({ context }) => required(context.input.closeAccountStore),
 				onDone: (args) => ({ target: args.guards.hasBroker(args) ? 'closingBroker' : 'closed' }),
 				onError: {

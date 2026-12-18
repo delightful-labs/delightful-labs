@@ -1,57 +1,39 @@
+import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 
+// The approved Clipper schema reset retired alpha observation sets. Seed the
+// current scalar/JSON schema with the previous beta, then open it with the candidate.
 const require = createRequire(import.meta.url)
 const sdk = createRequire(require.resolve('jazz-tools/package.json'))
 const { build } = sdk('esbuild')
 const schemaDir = join(process.cwd(), 'src/lib/backend/jazz')
-for (const [source, output] of [
-	['schema', 'retained-schema'],
-	['permissions', 'retained-permissions']
-])
-	await build({
-		entryPoints: [join(schemaDir, `${source}.ts`)],
-		outfile: `${output}.mjs`,
-		bundle: true,
-		packages: 'external',
-		platform: 'node',
-		format: 'esm'
-	})
+await build({
+	entryPoints: [join(schemaDir, 'jazz.generated.ts')],
+	outfile: 'retained-schema.mjs',
+	bundle: true,
+	packages: 'external',
+	platform: 'node',
+	format: 'esm'
+})
 const { app } = await import('./retained-schema.mjs')
-const { default: permissions } = await import('./retained-permissions.mjs')
-const { validateProject } = await import(
-	pathToFileURL(join(dirname(sdk.resolve('./package.json')), 'dist/dev/catalogue-project.js'))
+const permissions = JSON.parse(await readFile(join(schemaDir, 'jazz.permissions.json'), 'utf8'))
+const compiled = JSON.parse(
+	execFileSync('pnpm', ['exec', 'jazz-tools', 'schema', 'compile', '--schema-dir', schemaDir], {
+		encoding: 'utf8'
+	})
 )
-const { schema } = await validateProject({ schemaDir })
+const schemaHash = compiled.schema.schemas.at(-1)?.hash
+if (!schemaHash) throw new Error('Missing compiled schema hash')
 const target = process.argv[2]
 if (!target) throw new Error('Retained fixture output directory required')
-// Seed the historical production root with the SDK that actually published it.
-// The candidate later opens this same SQLite store through its native generated bindings.
-const productionDirectory = await mkdtemp(join(target, 'retained-production-alpha60-'))
-const productionSchema = JSON.parse(
-	await readFile(join(schemaDir, 'migrations/snapshots/20261118T024230-8a5130d42577.json'), 'utf8')
-)
-const production = createJazz({
-	app: { wasmSchema: productionSchema },
-	permissions: {},
-	store: sqlite({ path: productionDirectory })
-})
-let productionAppId
-try {
-	await production.ready()
-	productionAppId = production.appId
-} finally {
-	await production.close()
-}
-const directory = await mkdtemp(join(target, 'retained-alpha60-'))
+const directory = await mkdtemp(join(target, 'retained-clipper-beta7-'))
 const jazz = createJazz({
 	app,
 	permissions,
-	store: sqlite({ path: directory }),
-	authenticate: async () => null
+	store: sqlite({ path: directory, blobs: files() })
 })
 const libraryId = crypto.randomUUID(),
 	documentId = crypto.randomUUID()
@@ -61,9 +43,9 @@ const earlier = {
 	quote: 'Reading',
 	prefix: '',
 	suffix: '',
-	interactedAt: new Date('2026-11-12T12:00:00Z')
+	interactedAt: '2026-11-30T12:00:00Z'
 }
-const later = { ...earlier, offset: 20, interactedAt: new Date('2026-11-12T12:01:00Z') }
+const later = { ...earlier, offset: 20, interactedAt: '2026-11-30T12:01:00Z' }
 try {
 	await jazz.ready()
 	await jazz.db
@@ -76,10 +58,7 @@ try {
 				libraryId,
 				sourceUrl: 'https://example.com/retained-reading',
 				readingProgress: 0.8,
-				resumePosition: earlier,
-				status: 'inbox',
-				favorite: false,
-				attachmentId: null
+				resumePosition: earlier
 			},
 			{ id: documentId }
 		)
@@ -91,11 +70,10 @@ try {
 		join(target, 'retained-baseline.json'),
 		JSON.stringify(
 			{
-				sdk: sdk('./package.json').version,
-				schemaHash: schema.hash,
+				sdk: '2.0.0-beta.7',
+				schemaHash,
 				appId: jazz.appId,
 				directory,
-				production: { directory: productionDirectory, appId: productionAppId },
 				libraryId,
 				documentId,
 				earlier,
@@ -103,7 +81,7 @@ try {
 			},
 			null,
 			2
-		) + '\n'
+		)
 	)
 } finally {
 	await jazz.close()

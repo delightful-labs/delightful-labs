@@ -56,14 +56,6 @@ afterAll(async () => {
 	await authority?.stop()
 })
 afterEach(() => vi.restoreAllMocks())
-
-function deferred<Value>() {
-	let resolve: (value: Value) => void = () => {}
-	const promise = new Promise<Value>((yes) => {
-		resolve = yes
-	})
-	return { promise, resolve }
-}
 async function seed(): Promise<Graph> {
 	const graph = {
 		workspace: crypto.randomUUID(),
@@ -191,9 +183,9 @@ describe('native Jazz archive export', () => {
 	it('retained release drains a late capture call after owner stop before rolling back', async () => {
 		const graph = await seed(),
 			transaction = observeTransaction(),
-			reached = deferred<void>(),
-			resume = deferred<void>(),
-			pending = deferred<never[]>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>(),
+			pending = Promise.withResolvers<never[]>()
 		let capture: JazzArchiveReaderInput | undefined
 		const h = start(graph, options(graph), (input) => {
 			capture = input
@@ -230,8 +222,8 @@ describe('native Jazz archive export', () => {
 		async (kind) => {
 			const graph = await seed(),
 				transaction = observeTransaction(),
-				reached = deferred<void>(),
-				resume = deferred<void>()
+				reached = Promise.withResolvers<void>(),
+				resume = Promise.withResolvers<void>()
 			const h = start(graph, options(graph), () => {
 				reached.resolve()
 				return resume.promise
@@ -278,8 +270,8 @@ describe('native Jazz archive export', () => {
 	})
 	it('rejects duplicate owners without releasing or replaying the active export', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>()
 		const h = start(graph, options(graph), () => {
 			reached.resolve()
 			return resume.promise
@@ -309,8 +301,8 @@ describe('native Jazz archive export', () => {
 	it('refuses duplicate handoffs while dispatching and after release', async () => {
 		const graph = await seed(),
 			input = options(graph),
-			started = deferred<void>(),
-			finish = deferred<void>()
+			started = Promise.withResolvers<void>(),
+			finish = Promise.withResolvers<void>()
 		input.value.handoff.dispatch.mockImplementation(async () => {
 			started.resolve()
 			await finish.promise
@@ -388,8 +380,8 @@ describe('native Jazz archive export', () => {
 	})
 	it('discards a captured view when native read permission is revoked', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>()
 		const h = start(graph, options(graph), () => {
 			reached.resolve()
 			return resume.promise
@@ -468,8 +460,8 @@ describe('native Jazz archive export', () => {
 		'drains issued protection crypto before %s completes',
 		async (type) => {
 			const graph = await seed(),
-				entered = deferred<void>(),
-				finish = deferred<void>()
+				entered = Promise.withResolvers<void>(),
+				finish = Promise.withResolvers<void>()
 			const native = crypto.subtle.deriveKey.bind(crypto.subtle)
 			let settled = false
 			vi.spyOn(crypto.subtle, 'deriveKey').mockImplementationOnce((...args) => {
@@ -514,8 +506,8 @@ describe('native Jazz archive export', () => {
 	)
 	it('discards a conflicting capture and succeeds only after a fresh attempt', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>()
 		const h = start(graph, options(graph), () => {
 			reached.resolve()
 			return resume.promise
@@ -536,8 +528,8 @@ describe('native Jazz archive export', () => {
 		'cleans the read transaction after %s without blocking ordinary writes',
 		async (type) => {
 			const graph = await seed(),
-				reached = deferred<void>(),
-				resume = deferred<void>()
+				reached = Promise.withResolvers<void>(),
+				resume = Promise.withResolvers<void>()
 			const h = start(graph, options(graph), () => {
 				reached.resolve()
 				return resume.promise
@@ -554,7 +546,7 @@ describe('native Jazz archive export', () => {
 	)
 	it('drains a late hydration read after cancellation', async () => {
 		const graph = await seed(),
-			pending = deferred<never[]>()
+			pending = Promise.withResolvers<never[]>()
 		const call = vi.spyOn(db, 'all').mockImplementationOnce(() => pending.promise)
 		const h = start(graph)
 		await vi.waitFor(() => expect(call).toHaveBeenCalled())
@@ -581,8 +573,8 @@ describe('native Jazz archive export', () => {
 	})
 	it('discards stale binding before native commit', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>(),
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>(),
 			input = options(graph)
 		let current = true
 		input.value.isCurrent = () => current
@@ -602,8 +594,8 @@ describe('native Jazz archive export', () => {
 	})
 	it('abrupt stop releases the transaction without asking the stopped reader', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>()
 		const h = start(graph, options(graph), () => {
 			reached.resolve()
 			return resume.promise
@@ -646,8 +638,8 @@ describe('native Jazz archive export', () => {
 	})
 	it('retains the native verdict during offline cancellation while ordinary saves still work', async () => {
 		const graph = await seed(),
-			reached = deferred<void>(),
-			resume = deferred<void>()
+			reached = Promise.withResolvers<void>(),
+			resume = Promise.withResolvers<void>()
 		const h = start(
 			graph,
 			options(graph, { kind: 'password', password: 'synthetic-private-password' }),
@@ -674,8 +666,8 @@ describe('native Jazz archive export', () => {
 	it('keeps an issued handoff alive until settlement and preserves its actual dispatch receipt', async () => {
 		const graph = await seed(),
 			input = options(graph),
-			started = deferred<void>(),
-			finish = deferred<void>()
+			started = Promise.withResolvers<void>(),
+			finish = Promise.withResolvers<void>()
 		let borrowed: ArchiveHandoffFile | undefined
 		input.value.handoff.dispatch.mockImplementation(async (file) => {
 			borrowed = file
@@ -698,8 +690,8 @@ describe('native Jazz archive export', () => {
 	it('retains a pending handoff after export stop and joins repeated release', async () => {
 		const graph = await seed(),
 			input = options(graph),
-			started = deferred<void>(),
-			finish = deferred<void>()
+			started = Promise.withResolvers<void>(),
+			finish = Promise.withResolvers<void>()
 		let borrowed: ArchiveHandoffFile | undefined
 		input.value.handoff.dispatch.mockImplementation(async (file) => {
 			borrowed = file

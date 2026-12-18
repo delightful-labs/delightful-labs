@@ -1,6 +1,6 @@
 # Shared AT Protocol login and Finance adoption
 
-Status: implementation verified locally and with a real provider; ready for code review.
+Status: shared implementation and Finance adoption are merged into monorepo main, with local and real-provider verification recorded below.
 Deployment remains outside the current authorization.
 Date: 2026-11-20.
 Baseline: freshly fetched `origin/main`, `884cb464` (PR #52).
@@ -497,7 +497,6 @@ signed-out login, actual browser controls/focus, native worker navigation,
 offline browser-process restarts and a separately authorized real-provider check.
 No deployment or live-provider login was performed.
 
-
 ## Local verification checkpoint — 2026-11-20
 
 The user approved the sign-out/recovery implementation and remaining local
@@ -510,7 +509,7 @@ as `createJazzAuthHandlers`. Both apps use the same native session checks,
 device-account fallback and refreshed-cookie forwarding. App backend acquisition,
 storage, audience policy and environment configuration remain app-owned. The
 optional public auth entries and recovery clearance contract are documented in
-`packages/local-first/docs/next-app.md`.
+`packages/local-first/specs/001-local-first-foundation/contracts/next-app.md`.
 
 Verification found and fixed two application issues: the confirmation trigger must
 remain focusable while its dialog is open, and removing the verified callback
@@ -560,12 +559,11 @@ live-provider session was changed. Hosted rollout still needs the app-owned
 `AUTH_BASE_URL` and `AUTH_SECRET` configuration, and an end-to-end check against a
 real AT Protocol provider. No commit, push or deployment was performed.
 
-
 ## Setup and native session follow-up — 2026-11-20
 
 Following the user's request to continue, Finance now documents the supported
 server environment, origin/cookie boundaries, additive storage migration, account
-switching and recovery behavior in `apps/finance/docs/atproto-login.md`, linked
+switching and recovery behavior in `apps/finance/specs/008-actor-orchestration/integration/atproto-login.md`, linked
 from its README. The guide includes an isolated real-provider verification
 procedure and distinguishes process environment variables from Vite env-file
 values. It introduces no product copy or hosting changes.
@@ -583,7 +581,6 @@ The preceding 72-case browser result remains applicable: this follow-up changes
 only documentation and native test coverage, with no runtime code changes.
 A hosted real-provider round trip remains open; no commit, push, deployment,
 production configuration or live-provider session was changed.
-
 
 ## Hosted preview checkpoint — 2026-11-20
 
@@ -623,7 +620,6 @@ has not been granted. No protection exception or real-provider login has been
 performed. The Vercel connector created temporary authenticated share access for
 agent verification; that does not make metadata publicly fetchable by a provider.
 
-
 Hosted fix verification: deployment `dpl_516639M21ptFgMonfq7DuEhSTdwZ` of
 commit `6b9976dd` is READY in Preview (SvelteKit, Node 24, iad1; build 71.3 seconds).
 Through authenticated access to the branch alias, the metadata endpoint returns
@@ -633,7 +629,6 @@ hosted login page, displayed both the AT Protocol handle input and sign-in butto
 and observed no failed HTTP responses. The context was closed after this check.
 No provider authorization or sign-in was issued. Real-provider qualification
 remains pending the requested preview-alias protection exception and owner login.
-
 
 ## Real-provider verification — 2026-11-23
 

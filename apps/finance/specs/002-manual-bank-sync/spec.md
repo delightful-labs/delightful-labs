@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-15
 
-**Status**: Draft
+**Status**: Manual setup, discovery and synchronization implemented. Physical-device passkey/replication qualification and remaining demo verification stay open in [tasks.md](tasks.md).
 
 **Input**: User description: "Let's work on real bank sync. I think we need to make the connection, but put the actual sync task on a button that is manually pressed. That way we don't constently sync as we develop. make a plan and spec for this."
 

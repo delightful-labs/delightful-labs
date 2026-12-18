@@ -18,11 +18,11 @@ import { createSaveArticleMachine } from '../../machines/storage/save-article.js
 import { articleSchema } from '../../capture/article-schema.js'
 import { articlesQuery } from './queries.js'
 import { prepareArticle, uuid } from '../../capture/articles.js'
-import { captureDocumentRecord } from './document-record.js'
+import { captureDocumentRecord, libraryDocumentRecord } from './document-record.js'
 import type { CaptureDocument, ArticleDraft, LibraryArticle } from '../../contracts/articles.js'
 
 import { app } from './jazz.generated.js'
-import { documentsQuery } from './queries.js'
+import { documentsQuery, capturedDocumentsQuery } from './queries.js'
 /** Reads stay bound to this DB/library; owning actors gate admission and late-result consumption.
  * Native write admission and commit scope protection live in transactionLifecycle. */
 export function createArticleRecords(
@@ -141,14 +141,19 @@ export function createArticleRecords(
 
 	const organization = createOrganizationRecords(db, libraryId, isCurrent)
 	const collection = createArticleCollectionMachine({
-		organization: organization.subscribe,
 		tags: organization.subscribeTags,
 		isCurrent,
 		articles: (next, error) =>
 			db.subscribe(
-				documentsQuery.where({ libraryId }),
+				documentsQuery.where({ libraryId }).requireIncludes(),
 				{
-					onUpdate: (rows) => next(rows.map((row) => captureDocumentRecord(row, libraryId))),
+					onUpdate: (rows) =>
+						next(
+							rows.flatMap((row) => {
+								const document = libraryDocumentRecord(row, libraryId)
+								return document ? [document] : []
+							})
+						),
 					onError: error
 				},
 				{ tier: ReadTier.LocalFirst }
@@ -174,11 +179,14 @@ export function createArticleRecords(
 		}),
 		subscribePending: (next: (rows: CaptureDocument[]) => void, error: () => void) =>
 			db.subscribe(
-				documentsQuery.where({ libraryId, attachmentId: null }),
+				capturedDocumentsQuery.where({ libraryId }),
 				{
-					onUpdate: (rows) => {
-						next(rows.map((row) => captureDocumentRecord(row, libraryId)))
-					},
+					onUpdate: (rows) =>
+						next(
+							rows
+								.filter((row) => row.document.attachmentId === null)
+								.map((row) => captureDocumentRecord(row.document, libraryId))
+						),
 					onError: error
 				},
 				{ tier: ReadTier.LocalFirst }

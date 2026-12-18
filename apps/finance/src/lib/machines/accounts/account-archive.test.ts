@@ -46,15 +46,6 @@ function fixture() {
 	}
 	return { observation, request }
 }
-function deferred() {
-	let resolve!: () => void
-	let reject!: (reason: Error) => void
-	const promise = new Promise<void>((yes, no) => {
-		resolve = yes
-		reject = no
-	})
-	return { promise, resolve, reject }
-}
 
 describe('account archive ownership and view', () => {
 	it('distinguishes blocked readiness and rejects direct submissions', () => {
@@ -113,7 +104,7 @@ describe('account archive ownership and view', () => {
 	it('rejects duplicate requests and hides results from replacement workspaces', async () => {
 		const { observation } = fixture()
 		let current = observation
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const persist = vi.fn(() => write.promise)
 		const actor = createActor(createAccountArchiveMachine(persist, () => current)).start()
 		try {
@@ -137,7 +128,7 @@ describe('account archive ownership and view', () => {
 	})
 	it('waits for issued writes on shutdown and never returns to ready', async () => {
 		const { observation } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const actor = createActor(
 			createAccountArchiveMachine(
 				() => write.promise,
@@ -189,7 +180,7 @@ describe('account archive operation', () => {
 		'records actual %s settlement after cancellation',
 		async (settlement) => {
 			const { observation, request } = fixture()
-			const write = deferred()
+			const write = Promise.withResolvers<void>()
 			const actor = createActor(
 				createAccountArchiveOperation(
 					() => write.promise,
@@ -210,7 +201,7 @@ describe('account archive operation', () => {
 	)
 	it('gives shutdown priority over scope changes and cancellation', async () => {
 		const { observation, request } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const persist = vi.fn(() => write.promise)
 		const actor = createActor(
 			createAccountArchiveOperation(persist, () => observation),
@@ -230,7 +221,7 @@ describe('account archive operation', () => {
 	})
 	it('does not misclassify its optimistic account removal as cancellation', async () => {
 		const { observation, request } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const actor = createActor(
 			createAccountArchiveOperation(
 				() => write.promise,

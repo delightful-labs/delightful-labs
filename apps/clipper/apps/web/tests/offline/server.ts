@@ -1,3 +1,4 @@
+import { isBookPath } from '../../src/lib/epub/routes.js'
 import { isArticlePath } from '../../src/lib/reader/routes.js'
 import type { Jazz } from 'jazz-tools/backend'
 import { createServer } from 'node:http'
@@ -73,7 +74,10 @@ export function staticShellServer(initialRoot: string) {
 			root,
 			'.' +
 				decodeURIComponent(
-					url.pathname === '/' || url.pathname === '/account' || isArticlePath(url.pathname)
+					url.pathname === '/' ||
+						url.pathname === '/account' ||
+						isArticlePath(url.pathname) ||
+						isBookPath(url.pathname)
 						? '/index.html'
 						: url.pathname
 				)

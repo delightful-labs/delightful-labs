@@ -1,7 +1,7 @@
 import { imageEditorMachine } from '../../images/image-editor.js'
 import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
-	isTransactionAttachmentType
+	isTransactionImageType
 } from '#lib/domain/transaction-attachments.js'
 import { setup, types, matchesState } from 'xstate'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
@@ -21,7 +21,7 @@ type Context = {
 }
 function editableImage(file: File): boolean {
 	return (
-		isTransactionAttachmentType(file.type) &&
+		isTransactionImageType(file.type) &&
 		file.size > 0 &&
 		file.size <= MAX_TRANSACTION_ATTACHMENT_BYTES
 	)

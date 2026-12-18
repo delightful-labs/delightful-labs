@@ -1,18 +1,22 @@
-import type { AccountCapabilities } from '../../web/src/lib/contracts/account.js'
-import { machineDiagnostics } from '../../web/src/lib/diagnostics/inspect.js'
+import { CLIPPER_ENVIRONMENT } from '@delightful-clipper/web/contracts/account'
+import type { AccountCapabilities } from '@delightful-clipper/web/contracts/account'
+import { machineDiagnostics } from '@delightful-clipper/web/diagnostics'
 import {
 	createSessionRuntimeMachine,
-	createSessionRuntimeConnection,
-	sessionCloseMachine
+	createSessionRuntimeConnection
 } from 'delightful-local-first/session/runtime'
 import { createActor, toPromise, waitFor } from 'xstate'
 import { stopAfterShutdown } from 'delightful-local-first/forms/lifecycle'
 import {
 	createApplicationReadinessMachine,
 	selectLibraryActor,
+	selectLibraryCommandBinding,
 	selectApplicationView
-} from '../../web/src/lib/machines/runtime/application-readiness.js'
-import { existingAccountInput } from '../../web/src/lib/backend/jazz/account.js'
+} from '@delightful-clipper/web/workflow/application'
+import { workspaceLibraryCommands } from '@delightful-clipper/web/workflow/workspace-library'
+import { existingAccountInput } from '@delightful-clipper/web/jazz/account'
+import { accountCloseMachine } from './account-close-machine.js'
+import { createClipperAccountStore } from '@delightful-clipper/web/jazz/account-store'
 import { extensionLibrary } from './library.js'
 import { createRuntimeMachine } from './runtime-machine.js'
 import {
@@ -27,8 +31,9 @@ async function command(message: unknown) {
 	if (!acceptedAcknowledgmentSchema.safeParse(await chrome.runtime.sendMessage(message)).success)
 		throw new Error('invalidResponse')
 }
+const accountStore = createClipperAccountStore({ serverUrl: __CLIPPER_SERVER__ })
 const native = existingAccountInput(
-	{ serverUrl: __CLIPPER_SERVER__, env: 'clipper' },
+	{ serverUrl: __CLIPPER_SERVER__, env: CLIPPER_ENVIRONMENT, store: accountStore },
 	extensionLibrary
 )
 const session = createActor(createSessionRuntimeMachine<AccountCapabilities>(), {
@@ -40,7 +45,10 @@ const owner = createActor(createApplicationReadinessMachine(), {
 	...machineDiagnostics,
 	input: { session: connection, parsePhrase: native.parsePhrase, signOut: native.signOut }
 })
-const closure = createActor(sessionCloseMachine, { input: connection, ...machineDiagnostics })
+const closure = createActor(accountCloseMachine, {
+	input: { session: connection, closeStore: accountStore.close },
+	...machineDiagnostics
+})
 owner.subscribe({
 	complete: () => {
 		if (owner.getSnapshot().output?.clean) closure.start()
@@ -71,10 +79,16 @@ const runtime = createActor(
 		},
 		clip: (library) => {
 			const bound = library.getSnapshot().context.capability!
+			const binding = selectLibraryCommandBinding(owner.getSnapshot())
+			if (!binding || selectLibraryActor(owner.getSnapshot()) !== library)
+				throw new Error('Workspace library unavailable')
 			return {
 				library,
+				commands: workspaceLibraryCommands(binding),
 				accountId: bound.libraryId,
-				current: bound.isCurrent,
+				current: () =>
+					selectLibraryCommandBinding(owner.getSnapshot())?.lease === binding.lease &&
+					bound.isCurrent(),
 				read: (id) => chrome.runtime.sendMessage({ type: 'CAPTURE', id }),
 				extraction: extractionJob,
 				issue: (capture, accountId) => command({ type: 'ISSUE', id: capture.id, accountId }),

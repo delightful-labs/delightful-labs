@@ -1,3 +1,4 @@
+import { CLIPPER_ENVIRONMENT } from '../src/lib/contracts/account.js'
 import { ReadTier } from 'jazz-tools'
 import { app } from '../src/lib/backend/jazz/jazz.generated.js'
 import { createJazzClient } from 'jazz-tools/client'
@@ -12,7 +13,7 @@ const session = await createJazzClient({
 	serverUrl,
 	store: account.store,
 	client: () => import('jazz-tools/local-first'),
-	env: 'clipper',
+	env: CLIPPER_ENVIRONMENT,
 	initial: 'device',
 	runtimeSources: jazzRuntimeSources
 }).catch(async (error) => {
@@ -64,7 +65,7 @@ export function requestCapture(
 	signal?: AbortSignal
 ) {
 	if (closing) throw new Error('Fixture replica closed')
-	const token = session.getSnapshot().client?.db.getConfig().jwtToken
+	const token = session.getSnapshot().client?.db.getDeviceAccountProof()
 	if (!token) throw new Error('Fixture authentication unavailable')
 	return fetch(`/api/capture/${operation}`, {
 		method: 'POST',

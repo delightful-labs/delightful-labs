@@ -1,5 +1,6 @@
+import { newTag } from 'delightful-tags'
 import type { Db } from 'jazz-tools'
-import { app, type Category, type Tag } from '../queries.js'
+import { app, type Category } from '../queries.js'
 import { appCategorySchema } from '../validation/categories.js'
 import { appTagSchema } from '../validation/tags.js'
 
@@ -24,10 +25,8 @@ export function createTag(
 	kind: Category['kind'],
 	categoryId: string | null
 ) {
-	const tag = appTagSchema.parse({ organizationId, name, kind, categoryId })
-	return db.insert(app.tags, tag).wait({ tier: 'local' })
-}
-
-export function archiveTag(db: Pick<Db, 'update'>, tagId: Tag['id']) {
-	return db.update(app.tags, tagId, { archivedAt: new Date() }).wait({ tier: 'local' })
+	const created = newTag(name)
+	if (!created) throw new Error('Invalid tag name')
+	const tag = appTagSchema.parse({ organizationId, name: created.name, kind, categoryId })
+	return db.insert(app.tags, tag, { id: created.id }).wait({ tier: 'local' })
 }

@@ -1,10 +1,11 @@
+import { epubSchema } from '../epub/schema.js'
 import { z } from 'zod'
-import { resumePositionSchema, readingProgressSchema } from '../reader/schema.js'
+import { documentResumePositionSchema, readingProgressSchema } from '../reader/schema.js'
 import { lowercaseUuidSchema, webUrlSchema } from '../validation/values.js'
 import { articleSchema } from './article-schema.js'
 
 export const documentReadingStatusSchema = z.enum(['inbox', 'later', 'archive'])
-export const documentStatusSchema = z.enum([...documentReadingStatusSchema.options, 'trashed'])
+export const documentStatusSchema = documentReadingStatusSchema
 export const librarySchema = z.object({
 	id: lowercaseUuidSchema,
 	ownerId: lowercaseUuidSchema,
@@ -15,31 +16,32 @@ export const documentFieldsSchema = z.object({
 	library: librarySchema,
 	sourceUrl: webUrlSchema.nullable(),
 	readingProgress: readingProgressSchema,
-	resumePosition: resumePositionSchema.nullable(),
+	resumePosition: documentResumePositionSchema.nullable(),
 	favorite: z.boolean(),
-	attachment: articleSchema.nullable()
+	trashed: z.boolean(),
+	status: documentReadingStatusSchema,
+	attachment: articleSchema.nullable(),
+	epub: epubSchema.nullable().default(null)
 })
-const activeDocumentSchema = documentFieldsSchema
-	.extend({ status: documentReadingStatusSchema })
+export const documentSchema = documentFieldsSchema
 	.strict()
-const trashedDocumentSchema = documentFieldsSchema
-	.extend({ status: z.literal('trashed'), previousStatus: documentReadingStatusSchema })
-	.strict()
-export const documentSchema = z.discriminatedUnion('status', [
-	activeDocumentSchema,
-	trashedDocumentSchema
-])
+	.refine(
+		(document) => document.attachment === null || document.epub === null,
+		'Exclusive content attachments'
+	)
 export type Document = z.infer<typeof documentSchema>
 
+const newDocumentSchema = documentSchema.safeExtend({ resumePosition: z.null() })
 /** All creation paths supply the same required initial user state. */
-export function newDocument(id: string, libraryId: string, sourceUrl: string | null): Document {
-	return documentSchema.parse({
+export function newDocument(id: string, libraryId: string, sourceUrl: string | null) {
+	return newDocumentSchema.parse({
 		id,
 		library: { id: libraryId, ownerId: libraryId, bootstrapVersion: '1' },
 		sourceUrl,
 		readingProgress: 0,
 		resumePosition: null,
 		favorite: false,
+		trashed: false,
 		attachment: null,
 		status: 'inbox'
 	})

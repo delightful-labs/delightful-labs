@@ -37,7 +37,7 @@ it('confirms all 123 inserts as a single serializable write and releases resourc
 	const confirmation = Promise.withResolvers<void>()
 	f.wait.mockReturnValue(confirmation.promise)
 	const actor = createActor(fakeDataSetup, { input: f.input }).start()
-	await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'settling' } }))
+	await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 	expect(f.beginSerializableTransaction).toHaveBeenCalledOnce()
 	expect(f.insert).toHaveBeenCalledTimes(123)
 	expect(f.commit).toHaveBeenCalledOnce()
@@ -50,7 +50,7 @@ it('confirms all 123 inserts as a single serializable write and releases resourc
 		accountCount: 3,
 		transactionCount: 120
 	})
-	expect(actor.getSnapshot().context.tx).toBeUndefined()
+	expect(actor.getSnapshot().children.transaction).toBeUndefined()
 	expect(actor.getSnapshot().context.plan).toBeUndefined()
 })
 
@@ -126,6 +126,44 @@ it.each(['stage', 'confirmation', 'rollback'])(
 	}
 )
 
+it('keeps a thrown commit unresolved even after cleanup and never replays the seed', async () => {
+	const f = seedFixture(),
+		error = new Error('commit acknowledgement lost')
+	f.commit.mockImplementation(() => {
+		throw error
+	})
+	const result = await toPromise(createActor(fakeDataSetup, { input: f.input }).start())
+	expect(result).toEqual({ outcome: 'failed', settlement: 'unresolved', error })
+	expect(f.insert).toHaveBeenCalledTimes(123)
+	expect(f.commit).toHaveBeenCalledOnce()
+	expect(f.rollback).toHaveBeenCalledOnce()
+})
+
+it.each(['throw', 'reject'])(
+	'drains every related transaction read before cleanup after a read %s',
+	async (failure) => {
+		const f = seedFixture(),
+			pending = Promise.withResolvers<[]>(),
+			error = new Error('read failed')
+		f.recheck.mockReset().mockResolvedValue([])
+		if (failure === 'throw')
+			f.recheck.mockImplementationOnce(() => {
+				throw error
+			})
+		else f.recheck.mockRejectedValueOnce(error)
+		f.recheck.mockReturnValueOnce(pending.promise)
+		const actor = createActor(fakeDataSetup, { input: f.input }).start()
+		await vi.waitFor(() => expect(f.recheck).toHaveBeenCalledTimes(4))
+		expect(actor.getSnapshot().status).toBe('active')
+		expect(f.rollback).not.toHaveBeenCalled()
+		pending.resolve([])
+		expect(await toPromise(actor)).toEqual({ outcome: 'failed', settlement: 'notStarted', error })
+		expect(f.rollback).toHaveBeenCalledOnce()
+		expect(f.insert).not.toHaveBeenCalled()
+		expect(f.commit).not.toHaveBeenCalled()
+	}
+)
+
 it('cancels an outstanding authoritative read and ignores its late completion', async () => {
 	const f = seedFixture()
 	const remote = Promise.withResolvers<[]>()
@@ -149,7 +187,7 @@ it('drains a recheck and rolls back before acknowledging shutdown', async () => 
 	const recheck = Promise.withResolvers<[]>()
 	f.recheck.mockReset().mockReturnValue(recheck.promise)
 	const actor = createActor(fakeDataSetup, { input: f.input }).start()
-	await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'rechecking' } }))
+	await vi.waitFor(() => expect(f.recheck).toHaveBeenCalledTimes(4))
 	actor.send({ type: 'SHUTDOWN' })
 	expect(actor.getSnapshot().status).toBe('active')
 	recheck.resolve([])
@@ -158,18 +196,25 @@ it('drains a recheck and rolls back before acknowledging shutdown', async () => 
 	expect(f.insert).not.toHaveBeenCalled()
 })
 
-it('awaits authority confirmation when cancellation arrives after commit', async () => {
-	const f = seedFixture()
-	const confirmation = Promise.withResolvers<void>()
-	f.wait.mockReturnValue(confirmation.promise)
-	const actor = createActor(fakeDataSetup, { input: f.input }).start()
-	await waitFor(actor, (snapshot) => snapshot.matches({ running: { work: 'settling' } }))
-	actor.send({ type: 'CANCEL' })
-	expect(actor.getSnapshot().status).toBe('active')
-	confirmation.resolve()
-	expect(await toPromise(actor)).toEqual({ outcome: 'cancelled', settlement: 'confirmed' })
-	expect(f.rollback).not.toHaveBeenCalled()
-})
+it.each(['CANCEL', 'SHUTDOWN'] satisfies ('CANCEL' | 'SHUTDOWN')[])(
+	'awaits authority confirmation when %s arrives after commit',
+	async (type) => {
+		const f = seedFixture()
+		const confirmation = Promise.withResolvers<void>()
+		f.wait.mockReturnValue(confirmation.promise)
+		const actor = createActor(fakeDataSetup, { input: f.input }).start()
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+		actor.send({ type })
+		if (type === 'SHUTDOWN') actor.send({ type: 'CANCEL' })
+		expect(actor.getSnapshot().status).toBe('active')
+		confirmation.resolve()
+		expect(await toPromise(actor)).toEqual({
+			outcome: type === 'SHUTDOWN' ? 'closed' : 'cancelled',
+			settlement: 'confirmed'
+		})
+		expect(f.rollback).not.toHaveBeenCalled()
+	}
+)
 
 it.each(['owner', 'categories'])(
 	'rolls back if %s changes before transaction staging',

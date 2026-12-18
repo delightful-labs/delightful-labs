@@ -2,18 +2,22 @@
 	import type { Tag } from '#lib/queries.js'
 	import { tick } from 'svelte'
 	import { TagInput } from 'delightful-ui'
+	import { tagComparisonKey, newTag, type NewTag } from 'delightful-tags'
 	import { m } from '#lib/paraglide/messages.js'
 	let {
 		organizationId,
 		suggestions,
 		initialTags = [],
+		initialOptions = [],
 		disabled = false
 	}: {
 		organizationId: Tag['organizationId']
-		suggestions: readonly Tag['name'][]
-		initialTags?: readonly Tag['name'][]
+		suggestions: readonly Pick<Tag, 'id' | 'name'>[]
+		initialTags?: readonly string[]
+		initialOptions?: readonly Pick<Tag, 'id' | 'name'>[]
 		disabled?: boolean
 	} = $props()
+	let creations = $state<NewTag[]>([])
 	let editedTags = $state<string[]>()
 	const selectedTags = $derived(editedTags ?? initialTags)
 	let inputHost: HTMLDivElement | undefined = $state()
@@ -33,7 +37,19 @@
 
 {#key organizationId}
 	<div bind:this={inputHost}>
+		<input
+			type="hidden"
+			name="newTags"
+			value={JSON.stringify(creations.filter((tag) => selectedTags.includes(tag.id)))}
+		/>
 		<TagInput
+			normalizeTag={tagComparisonKey}
+			invalidMessage={m['forms.enter_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+			defaultValue={[...initialTags]}
+			onreset={() => {
+				creations = []
+				editedTags = undefined
+			}}
 			name="tags"
 			label={m['nouns.tag']({ count: 2 })}
 			addLabel={m['actions.add_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
@@ -45,7 +61,16 @@
 				m['status.removed_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name })}
 			duplicateMessage={(name) =>
 				m['errors.already_selected_subject_name']({ subject: m['nouns.tag']({ count: 1 }), name })}
-			suggestions={[...suggestions]}
+			options={[...suggestions, ...initialOptions, ...creations].map((tag) => ({
+				value: tag.id,
+				label: tag.name
+			}))}
+			oncreate={(name) => {
+				const tag = newTag(name)
+				if (!tag) return
+				creations = [...creations, tag]
+				return { value: tag.id, label: tag.name }
+			}}
 			bind:value={() => [...selectedTags], (value) => (editedTags = value)}
 			{disabled}
 		/>

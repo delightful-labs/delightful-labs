@@ -29,7 +29,7 @@ export function checkMarkdownLinks(root, files) {
 	const errors = []
 	for (const file of files) {
 		const source = readFileSync(resolve(root, file), 'utf8').replace(/^(```|~~~)[\s\S]*?^\1[^\n]*$/gm, '').replace(/`+[^`\n]*`+/gu, '')
-		for (const match of source.matchAll(/\[[^\]\n]*\]\(([^)\n]+)\)/gu)) {
+		for (const match of source.matchAll(/\[[^\]]*\]\(([^)\n]+)\)/gu)) {
 			const link = match[1].replace(/^<|>$/gu, '').split(/\s+["']/u)[0]
 			if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(link)) continue
 			const [path, anchor] = link.split('#')
@@ -63,16 +63,36 @@ export function validFeature(root, project, feature) {
 	return typeof feature === 'string' && !isAbsolute(feature) && feature.startsWith('specs/') && !feature.split('/').includes('..') && existsSync(resolve(root, project, feature, 'spec.md'))
 }
 
+export function checkDocumentationPaths(paths) {
+	const errors = []
+	for (const path of paths) {
+		if (path.split('/').some((part) => /^docs$/iu.test(part))) {
+			errors.push(`Disallowed docs directory: ${path}; use agent guidance or the owning specs/<feature>/`)
+			continue
+		}
+		if (!/\.(?:md|mdx|markdown)$/iu.test(path)) continue
+		if (/(?:^|\/)specs\/[^/]+\//u.test(path)
+			|| /(?:^|\/)(?:\.agents|\.specify)\//u.test(path)
+			|| /(?:^|\/)(?:AGENTS|README)\.md$/u.test(path)
+			|| /(?:^|\/)\.github\/pull_request_template\.md$/u.test(path)
+			|| ['packages/ui/src/stories/Introduction.mdx', 'packages/local-first/stories/Introduction.mdx'].includes(path)) continue
+		errors.push(`Misplaced Markdown: ${path}; update agent guidance or the owning specs/<feature>/`)
+	}
+	return errors
+}
+
 export function checkGuidance(root, { discover = true } = {}) {
 	root = resolve(root)
 	const errors = []
 	if (!existsSync(resolve(root, 'AGENTS.md')) || !existsSync(resolve(root, 'specs/002-monorepo-agent-guidance/guidance-disposition.json'))) return ['Missing guidance: root entry or disposition ledger']
 	const ledger = JSON.parse(readFileSync(resolve(root, 'specs/002-monorepo-agent-guidance/guidance-disposition.json'), 'utf8'))
-	const files = [...new Set(['AGENTS.md', ...topics.map((topic) => `docs/engineering/${topic}.md`), ...localEntries.map((entry) => `${entry}/AGENTS.md`), 'apps/finance/.specify/memory/xstate.md', 'packages/local-first/.specify/memory/xstate.md', 'apps/clipper/docs/memory/xstate.md', ...ledger.files.filter((file) => file.kind === 'guidance' && file.path.endsWith('.md')).map((file) => file.path)])]
+	const files = [...new Set(['AGENTS.md', ...topics.map((topic) => `.agents/guidance/${topic}.md`), ...localEntries.map((entry) => `${entry}/AGENTS.md`), 'apps/finance/.specify/memory/xstate.md', 'packages/local-first/.specify/memory/xstate.md', 'apps/clipper/.specify/memory/xstate.md', ...ledger.files.filter((file) => file.kind === 'guidance' && file.path.endsWith('.md')).map((file) => file.path)])]
 	for (const file of files) if (!existsSync(resolve(root, file))) errors.push(`Missing guidance: ${file}`)
 	if (errors.length) return errors
-	errors.push(...checkMarkdownLinks(root, files))
-	for (const topic of topics) if (!readFileSync(resolve(root, 'AGENTS.md'), 'utf8').includes(`docs/engineering/${topic}.md`)) errors.push(`Undiscoverable shared topic: ${topic}`)
+	const paths = [...new Set(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter((path) => path && existsSync(resolve(root, path))))]
+	errors.push(...checkDocumentationPaths(paths))
+	errors.push(...checkMarkdownLinks(root, [...new Set([...files, ...paths.filter((path) => /\.md$/iu.test(path))])]))
+	for (const topic of topics) if (!readFileSync(resolve(root, 'AGENTS.md'), 'utf8').includes(`.agents/guidance/${topic}.md`)) errors.push(`Undiscoverable shared topic: ${topic}`)
 	for (const entry of localEntries) if (!readFileSync(resolve(root, entry, 'AGENTS.md'), 'utf8').includes('../../AGENTS.md')) errors.push(`Missing root entry link: ${entry}`)
 	for (const [context, project] of contexts) {
 		const expected = ['AGENTS.md', `${project === '.' ? context : project}/AGENTS.md`]

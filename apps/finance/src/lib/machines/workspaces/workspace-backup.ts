@@ -18,12 +18,9 @@ import {
 	readFinanceRelations,
 	readFinanceSources,
 	readFinanceFiles,
-	readFinanceParts,
 	prepareFinanceFiles,
 	hasFinanceFile,
-	allocateFinanceFile,
-	hasFinancePart,
-	readFinancePart,
+	readFinanceFile,
 	hashFinanceFile,
 	depositFinanceBackup,
 	financeBackupProfile
@@ -36,18 +33,12 @@ type ReaderContext = { read: JazzArchiveReaderInput; result: JazzArchiveReaderRe
 const fileCompletion = (args: { context: ReaderContext }) => {
 	const { context } = args
 	if (hasFinanceFile(context.read)) {
-		return { target: 'allocating' }
+		return { target: 'readingFile' }
 	}
 	if (context.read.mode === 'capture') {
 		return { target: 'depositing' }
 	}
 	return { target: 'ready' }
-}
-const partCompletion = (args: { context: ReaderContext }) => {
-	if (hasFinancePart(args.context.read)) {
-		return { target: 'readingPart', reenter: true }
-	}
-	return { target: 'hashing' }
 }
 const leaf = (run: (input: JazzArchiveReaderInput) => void | Promise<void>) =>
 	createAsyncLogic<void, JazzArchiveReaderInput>({
@@ -70,10 +61,8 @@ const readerActors = {
 		await readFinanceSources(input)
 	}),
 	files: leaf(readFinanceFiles),
-	parts: leaf(readFinanceParts),
 	validate: leaf(prepareFinanceFiles),
-	allocate: leaf(allocateFinanceFile),
-	readPart: leaf(readFinancePart),
+	readFile: leaf(readFinanceFile),
 	hash: leaf(hashFinanceFile),
 	deposit: leaf(depositFinanceBackup)
 }
@@ -108,10 +97,8 @@ export const financeBackupReader = setup({
 			metadata: types<import('xstate').ActorRefFrom<(typeof readerActors)['metadata']>>(),
 			relations: types<import('xstate').ActorRefFrom<(typeof readerActors)['relations']>>(),
 			files: types<import('xstate').ActorRefFrom<(typeof readerActors)['files']>>(),
-			parts: types<import('xstate').ActorRefFrom<(typeof readerActors)['parts']>>(),
 			validate: types<import('xstate').ActorRefFrom<(typeof readerActors)['validate']>>(),
-			allocate: types<import('xstate').ActorRefFrom<(typeof readerActors)['allocate']>>(),
-			readPart: types<import('xstate').ActorRefFrom<(typeof readerActors)['readPart']>>(),
+			readFile: types<import('xstate').ActorRefFrom<(typeof readerActors)['readFile']>>(),
 			hash: types<import('xstate').ActorRefFrom<(typeof readerActors)['hash']>>(),
 			deposit: types<import('xstate').ActorRefFrom<(typeof readerActors)['deposit']>>()
 		}
@@ -170,16 +157,6 @@ export const financeBackupReader = setup({
 			invoke: {
 				src: 'files',
 				input: ({ context }) => context.read,
-				onDone: { target: 'parts' },
-				onError: (args) => {
-					return { target: 'failed', context: patchFail(args) }
-				}
-			}
-		},
-		parts: {
-			invoke: {
-				src: 'parts',
-				input: ({ context }) => context.read,
 				onDone: { target: 'validating' },
 				onError: (args) => {
 					return { target: 'failed', context: patchFail(args) }
@@ -196,21 +173,11 @@ export const financeBackupReader = setup({
 				}
 			}
 		},
-		allocating: {
+		readingFile: {
 			invoke: {
-				src: 'allocate',
+				src: 'readFile',
 				input: ({ context }) => context.read,
-				onDone: partCompletion,
-				onError: (args) => {
-					return { target: 'failed', context: patchFail(args) }
-				}
-			}
-		},
-		readingPart: {
-			invoke: {
-				src: 'readPart',
-				input: ({ context }) => context.read,
-				onDone: partCompletion,
+				onDone: { target: 'hashing' },
 				onError: (args) => {
 					return { target: 'failed', context: patchFail(args) }
 				}
@@ -277,16 +244,10 @@ function eligible(f: BackupObservation) {
 		f.attached &&
 		!f.loading &&
 		!f.failed &&
-		Boolean(
-			f.identityId &&
-			f.workspaceId &&
-			f.membershipId &&
-			f.identityId === f.ownerId &&
-			f.identityId === f.memberUserId &&
-			f.role === 'owner'
-		)
+		Boolean(f.identityId && f.workspaceId)
 	)
 }
+
 type Options = Omit<
 	Parameters<typeof prepareJazzArchiveExport>[0],
 	'binding' | 'profile' | 'protection' | 'isCurrent'
@@ -307,13 +268,14 @@ type Context = {
 	request: JazzArchiveExportRequest | undefined
 	result: JazzArchiveExportResult | undefined
 }
-/** Settings owns eligibility and the invoked export lifetime; DLF owns the native resources. */
+/** The origin scope admits work; the native reader checks ownership of the selected target. */
 export function createWorkspaceBackupMachine(options: Options) {
 	const actors = {
 		prepare: createAsyncLogic<JazzArchiveExportRequest, BackupPreparation>({
 			run: async ({ input }) => {
 				const protection = takeBackupProtection(input.submission)
-				const { identityId, workspaceId } = input.facts
+				const { identityId } = input.facts
+				const workspaceId = input.submission.targetWorkspaceId ?? input.facts.workspaceId
 				if (!identityId || !workspaceId) throw new Error('Backup scope unavailable')
 				return prepareJazzArchiveExport({
 					db: options.db,
@@ -627,6 +589,7 @@ export type BackupMessage =
 	| 'password'
 	| undefined
 export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
+	busy: boolean
 	editable: boolean
 	canDownload: boolean
 	canCancel: boolean
@@ -660,6 +623,7 @@ export function selectWorkspaceBackup(snapshot: WorkspaceBackupSnapshot): {
 								? 'permissionDenied'
 								: undefined
 	return {
+		busy: busy || snapshot.matches('releaseBlocked'),
 		editable: editing,
 		canDownload: editing,
 		canCancel:

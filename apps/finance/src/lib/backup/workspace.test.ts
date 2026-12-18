@@ -1,3 +1,6 @@
+import { financeBackupLimits } from './limits.js'
+import { readFile, rm } from 'node:fs/promises'
+import { toshlBackupFixture } from '../../../tests/helpers/toshl-backup.js'
 import { prepareBackupSubmission, takeBackupProtection } from './submission.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -18,7 +21,7 @@ import {
 import { createJazzArchiveExportMachine } from 'delightful-local-first/backup/export/workflow'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
-import type { ArchivePayload } from 'delightful-local-first/backup/archive'
+import { parseArchivePayload, type ArchivePayload } from 'delightful-local-first/backup/archive'
 import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 import {
@@ -27,7 +30,13 @@ import {
 	selectWorkspaceBackup,
 	type BackupObservation
 } from '../machines/workspaces/workspace-backup.js'
-import { encodeAttachmentBytes, financeBackupProfile, readFinanceMetadata } from './workspace.js'
+import {
+	decodeFinanceBackup,
+	validateFinanceBackup,
+	encodeAttachmentBytes,
+	financeBackupProfile,
+	readFinanceMetadata
+} from './workspace.js'
 import {
 	createActor,
 	toPromise,
@@ -44,6 +53,37 @@ let authority: ReturnType<typeof createJazz>,
 	writer: Db,
 	identityId: string
 const sessions: JazzSession<JazzClient>[] = []
+it('validates a standalone Python backup with the existing profile and rejects broken ledger references', async () => {
+	const fixture = await toshlBackupFixture()
+	const request = prepareArchiveOpen(new Uint8Array(await readFile(fixture.file)))
+	try {
+		const result = await toPromise(
+			createActor(createArchiveEnvelopeMachine(), { input: { request } }).start()
+		)
+		if (result.outcome !== 'integrityChecked') throw new Error('Invalid standalone backup')
+		try {
+			const payload = result.archive.readPayload()
+			expect(payload.coverage.consistency).toBe('quiescent-single-user')
+			expect(financeBackupProfile.validate(payload)).toBe(true)
+			expect(decodeFinanceBackup(payload).transactions[0]).toMatchObject({
+				source: 'manual',
+				externalId: 'toshl:entry',
+				amountMinor: 1234
+			})
+			expect(
+				financeBackupProfile.validate({
+					...payload,
+					records: payload.records.filter((record) => record.type !== 'accounts')
+				})
+			).toBe(false)
+		} finally {
+			result.archive.release()
+		}
+	} finally {
+		request.release()
+		await rm(fixture.root, { recursive: true, force: true })
+	}
+})
 beforeAll(async () => {
 	authority = createJazz({ app, permissions, store: memory(), authenticate: acceptDeviceAccounts })
 	server = createServer((request, response) => authority.nodeHandler(request, response))
@@ -74,7 +114,14 @@ afterAll(async () => {
 	server?.closeAllConnections()
 	if (server) await new Promise<void>((resolve) => server.close(() => resolve()))
 })
-async function seed(scope: 'complete' | 'ownership' = 'complete') {
+async function seed(
+	scope: 'complete' | 'ownership' = 'complete',
+	attachment = {
+		fileName: 'receipt.bin',
+		mimeType: 'application/octet-stream',
+		data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
+	}
+) {
 	const g = {
 		organization: crypto.randomUUID(),
 		profile: crypto.randomUUID(),
@@ -93,7 +140,6 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		transfer: crypto.randomUUID(),
 		batch: crypto.randomUUID(),
 		file: crypto.randomUUID(),
-		part: crypto.randomUUID(),
 		connection: crypto.randomUUID(),
 		attempt: crypto.randomUUID()
 	}
@@ -262,24 +308,12 @@ async function seed(scope: 'complete' | 'ownership' = 'complete') {
 		app.files,
 		{
 			transactionId: g.expense,
-			fileName: 'receipt.bin',
-			mimeType: 'application/octet-stream',
-			sizeBytes: 8
+			...attachment,
+			sizeBytes: attachment.data.length
 		},
 		{ id: g.file }
 	)
 	tx.insert(app.transactionAttachments, { transactionId: g.expense, fileId: g.file })
-	tx.insert(
-		app.fileParts,
-		{ fileId: g.file, partIndex: 0, sizeBytes: 4, data: new Uint8Array([0, 1, 127, 255]) },
-		{ id: g.part }
-	)
-	tx.insert(app.fileParts, {
-		fileId: g.file,
-		partIndex: 1,
-		sizeBytes: 4,
-		data: new Uint8Array([9, 8, 7, 6])
-	})
 	tx.insert(
 		app.simplefinConnections,
 		{
@@ -344,6 +378,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 		value: {
 			db,
 			profile: financeBackupProfile,
+			limits: financeBackupLimits,
 			binding: {
 				applicationId: 'delightful-finances',
 				environment: 'disposable',
@@ -364,7 +399,7 @@ function options(g: Awaited<ReturnType<typeof seed>>, password?: string) {
 	} satisfies { files: Uint8Array[]; value: Parameters<typeof prepareJazzArchiveExport>[0] }
 }
 async function open(bytes: Uint8Array, password?: string) {
-	const request = prepareArchiveOpen(bytes, password),
+	const request = prepareArchiveOpen(bytes, password, financeBackupLimits),
 		actor = createActor(createArchiveEnvelopeMachine(), { input: { request } }).start(),
 		result = await toPromise(actor)
 	if (result.outcome !== 'integrityChecked') throw new Error('Retained file did not reopen')
@@ -382,6 +417,92 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it.each([1, 2])(
+		'decodes alpha.59 v%i assignments without changing the released archive',
+		async (version) => {
+			const payload = parseArchivePayload(
+				new Uint8Array(
+					await readFile(
+						new URL(
+							`../../../tests/fixtures/backup-compatibility/finance-alpha59-v${version}.expected.json`,
+							import.meta.url
+						)
+					)
+				)
+			)
+			const original = JSON.stringify(payload)
+			const links = payload.records.filter((row) => row.type === 'transactionTags')
+			expect(links.length).toBeGreaterThan(0)
+			expect(links.every((row) => row.fields.assigned === undefined)).toBe(true)
+			expect(validateFinanceBackup(payload)).toBe(true)
+			expect(decodeFinanceBackup(payload).transactionTags).toMatchObject(
+				links.map((row) => ({ id: row.id, assigned: true }))
+			)
+			for (const assigned of [true, false]) {
+				const explicit = {
+					...payload,
+					records: payload.records.map((row) =>
+						row.type === 'transactionTags'
+							? {
+									...row,
+									fields: { ...row.fields, assigned: { kind: 'boolean', value: assigned } }
+								}
+							: row
+					)
+				} satisfies ArchivePayload
+				expect(validateFinanceBackup(explicit)).toBe(true)
+				expect(
+					decodeFinanceBackup(explicit).transactionTags.every((row) => row.assigned === assigned)
+				).toBe(true)
+			}
+			const malformed = {
+				...payload,
+				records: payload.records.map((row) =>
+					row.type === 'transactionTags'
+						? { ...row, fields: { ...row.fields, assigned: { kind: 'text', value: 'true' } } }
+						: row
+				)
+			} satisfies ArchivePayload
+			expect(validateFinanceBackup(malformed)).toBe(false)
+			expect(JSON.stringify(payload)).toBe(original)
+		}
+	)
+
+	it('preflights restored labels without rewriting the accepted source archive', async () => {
+		const graph = await seed(),
+			h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing backup file')
+		const original = await open(file)
+		const source = {
+			...original,
+			records: original.records.map((row) =>
+				row.type === 'tags'
+					? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  exact tag  ' } } }
+					: row
+			)
+		} satisfies ArchivePayload
+		expect(financeBackupProfile.validate(source)).toBe(true)
+		expect(decodeFinanceBackup(source).tags.map((row) => row.name)).toEqual(['exact tag'])
+		for (const type of ['organizations', 'accounts', 'categories', 'tags']) {
+			const invalidSource = {
+				...source,
+				records: source.records.map((row) =>
+					row.type === type
+						? { ...row, fields: { ...row.fields, name: { kind: 'text', value: '  ' } } }
+						: row
+				)
+			} satisfies ArchivePayload
+			// Export remains lossless for legacy labels; only the new target write is rejected.
+			expect(financeBackupProfile.validate(invalidSource), type).toBe(true)
+			expect(() => decodeFinanceBackup(invalidSource), type).toThrow()
+		}
+		expect(source.records.find((row) => row.type === 'tags')?.fields.name).toEqual({
+			kind: 'text',
+			value: '  exact tag  '
+		})
+	})
 	it.each([0, 1, 2, 3, 0x7fff, 0x8000, 0x8001, 8 * 1024 * 1024])(
 		'encodes %i attachment bytes exactly, including padding and chunk boundaries',
 		(length) => {
@@ -444,111 +565,35 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			await expect(h.request.release()).resolves.toBeUndefined()
 		}
 	)
-	it.each([0, 2])(
-		'captures a workspace with %i attachments without skipping files',
-		async (count) => {
-			const g = await seed(),
-				expected = new Map<string, Uint8Array>([
-					[g.file, new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])]
-				]),
-				tx = writer.beginTransaction()
-			if (count === 0) {
-				const links = await writer.all(app.transactionAttachments.where({ fileId: g.file })),
-					parts = await writer.all(app.fileParts.where({ fileId: g.file }))
-				for (const link of links) tx.delete(app.transactionAttachments, link.id)
-				for (const part of parts) tx.delete(app.fileParts, part.id)
-				tx.delete(app.files, g.file)
-				expected.clear()
-			} else {
-				const id = crypto.randomUUID(),
-					bytes = new Uint8Array([255, 0, 42, 17, 11, 10])
-				tx.insert(
-					app.files,
-					{
-						transactionId: g.expense,
-						fileName: 'second-receipt.bin',
-						mimeType: 'application/octet-stream',
-						sizeBytes: bytes.length
-					},
-					{ id }
-				)
-				tx.insert(app.transactionAttachments, { transactionId: g.expense, fileId: id })
-				for (let index = 0; index < 2; index++) {
-					const data = bytes.slice(index * 3, index * 3 + 3)
-					tx.insert(app.fileParts, { fileId: id, partIndex: index, sizeBytes: data.length, data })
-				}
-				expected.set(id, bytes)
-			}
-			await tx.commit().wait({ tier: 'global' })
-			const h = capture(g)
-			expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
-			const file = h.files[0]
-			if (!file) throw new Error('Missing file')
-			const payload = await open(file)
-			expect(financeBackupProfile.validate(payload)).toBe(true)
-			expect(payload.attachments).toHaveLength(count)
-			for (const attachment of payload.attachments) {
-				expect(expected.has(attachment.id)).toBe(true)
-				expect(new Uint8Array(Buffer.from(attachment.data, 'base64'))).toEqual(
-					expected.get(attachment.id)
-				)
-			}
-		}
-	)
-	it.each([
-		'missingPart',
-		'wrongSize',
-		'wrongIndex',
-		'wrongBytes',
-		'oversize',
-		'legacyCheck'
-	] satisfies (
-		'missingPart' | 'wrongSize' | 'wrongIndex' | 'wrongBytes' | 'oversize' | 'legacyCheck'
-	)[])('rejects incomplete or unsupported source %s', async (kind) => {
-		const g = await seed()
-		if (kind === 'missingPart') await writer.delete(app.fileParts, g.part).wait({ tier: 'global' })
-		if (kind === 'wrongSize')
-			await writer.update(app.fileParts, g.part, { sizeBytes: 3 }).wait({ tier: 'global' })
-		if (kind === 'wrongIndex')
-			await writer.update(app.fileParts, g.part, { partIndex: 4 }).wait({ tier: 'global' })
-		if (kind === 'wrongBytes')
-			await writer
-				.update(app.fileParts, g.part, { data: new Uint8Array([1, 2, 3]) })
-				.wait({ tier: 'global' })
-		if (kind === 'oversize')
-			await writer
-				.update(app.files, g.file, { sizeBytes: 8 * 1024 * 1024 + 1 })
-				.wait({ tier: 'global' })
-		if (kind === 'legacyCheck')
-			await writer
-				.update(app.transactions, g.expense, { checkDetailsId: crypto.randomUUID() })
-				.wait({ tier: 'global' })
-		const h = capture(g)
-		expect(await toPromise(h.actor)).toMatchObject({
-			outcome: 'failed',
-			archiveProduced: false,
-			handoff: 'notStarted'
+	it('preserves a PDF attachment name, MIME and exact bytes in a reopenable backup', async () => {
+		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged source receipt\n%%EOF\n')
+		const graph = await seed('complete', {
+			fileName: 'receipt.pdf',
+			mimeType: 'application/pdf',
+			data: bytes
 		})
-		expect(h.value.handoff.dispatch).not.toHaveBeenCalled()
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing PDF backup')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		const attachment = payload.attachments.find((row) => row.id === graph.file)
+		expect(attachment).toMatchObject({
+			fileName: 'receipt.pdf',
+			mediaType: 'application/pdf',
+			sizeBytes: bytes.length
+		})
+		expect(Buffer.from(attachment?.data ?? '', 'base64')).toEqual(Buffer.from(bytes))
+		expect(decodeFinanceBackup(payload).files).toContainEqual(
+			expect.objectContaining({
+				fileName: 'receipt.pdf',
+				mimeType: 'application/pdf',
+				sizeBytes: bytes.length
+			})
+		)
 	})
 
-	it.each([{ records: 5 }, { attachmentBytes: 4 }, { totalAttachmentBytes: 4 }])(
-		'enforces the reduced capture budget %j',
-		async (limits) => {
-			const g = await seed(),
-				input = options(g),
-				request = prepareJazzArchiveExport({ ...input.value, limits })
-			const actor = createActor(createJazzArchiveExportMachine(financeBackupReader), {
-				input: { request }
-			}).start()
-			expect(await toPromise(actor)).toMatchObject({
-				outcome: 'failed',
-				archiveProduced: false,
-				handoff: 'notStarted'
-			})
-			expect(input.files).toHaveLength(0)
-		}
-	)
 	it('preserves owner access when the inert account-access field is selected', async () => {
 		const g = await seed()
 		await writer
@@ -678,12 +723,16 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			{ input: {} }
 		).start()
 		actor.send({ type: 'SUBMIT', submission: prepareBackupSubmission('password', '') })
-		expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('password')
+		expect(selectWorkspaceBackup(actor.getSnapshot())).toMatchObject({
+			message: 'password',
+			busy: false
+		})
 		actor.send({
 			type: 'SUBMIT',
 			submission: prepareBackupSubmission('password', 'do-not-retain-this-password')
 		})
 		await started.promise
+		expect(selectWorkspaceBackup(actor.getSnapshot()).busy).toBe(true)
 		expect(JSON.stringify(actor.getSnapshot())).not.toContain('do-not-retain-this-password')
 		actor.send({ type: 'CANCEL' })
 		facts = { ...facts, workspaceId: crypto.randomUUID() }
@@ -949,3 +998,62 @@ it.each([
 		actor.stop()
 	}
 })
+
+it.each(['owner', 'admin'] satisfies ('owner' | 'admin')[])(
+	'checks the selected backup target independently of the active workspace (%s)',
+	async (targetRole) => {
+		const origin = await seed()
+		const target = await seed()
+		await writer
+			.update(app.organizationMembers, origin.member, { role: 'admin' })
+			.wait({ tier: 'global' })
+		if (targetRole === 'admin')
+			await writer
+				.update(app.organizationMembers, target.member, { role: targetRole })
+				.wait({ tier: 'global' })
+		const facts: BackupObservation = { ...backupFacts(origin), role: 'admin' }
+		const files: Uint8Array[] = []
+		const actor = createActor(
+			createWorkspaceBackupMachine({
+				db,
+				environment: 'test',
+				observe: () => facts,
+				handoff: {
+					dispatch: async (file) => {
+						files.push(file.copyBytes())
+						return 'dispatched'
+					}
+				}
+			}),
+			{ input: {} }
+		).start()
+		try {
+			actor.send({
+				type: 'SUBMIT',
+				submission: prepareBackupSubmission('none', '', target.organization)
+			})
+			await waitFor(actor, (snapshot) => {
+				const view = selectWorkspaceBackup(snapshot)
+				return (
+					view.message === 'downloaded' ||
+					view.message === 'permissionDenied' ||
+					view.message === 'failed'
+				)
+			})
+			expect(actor.getSnapshot().context.facts.workspaceId).toBe(origin.organization)
+			if (targetRole === 'owner') {
+				expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('downloaded')
+				expect(files).toHaveLength(1)
+				const file = files[0]
+				if (!file) throw new Error('Missing selected target backup')
+				expect((await open(file)).source.workspaceId).toBe(target.organization)
+			} else {
+				expect(selectWorkspaceBackup(actor.getSnapshot()).message).toBe('permissionDenied')
+				expect(files).toHaveLength(0)
+			}
+		} finally {
+			actor.send({ type: 'SHUTDOWN' })
+			await toPromise(actor)
+		}
+	}
+)

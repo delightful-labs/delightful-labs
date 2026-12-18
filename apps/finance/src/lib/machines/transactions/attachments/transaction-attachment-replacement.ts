@@ -3,7 +3,7 @@ import type { Db as JazzDb } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import {
 	MAX_TRANSACTION_ATTACHMENT_BYTES,
-	isTransactionAttachmentType
+	isTransactionImageType
 } from '#lib/domain/transaction-attachments.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom } from 'xstate'
@@ -52,18 +52,9 @@ const stage = createAsyncLogic({
 			transactionId: request.transaction.id,
 			fileName: request.file.name,
 			mimeType: request.file.type,
-			sizeBytes: request.bytes.byteLength
+			sizeBytes: request.bytes.byteLength,
+			data: request.bytes
 		})
-		const partBytes = 256 * 1024
-		for (let offset = 0; offset < request.bytes.byteLength; offset += partBytes) {
-			const data = new Uint8Array(request.bytes.subarray(offset, offset + partBytes))
-			tx.insert(app.fileParts, {
-				fileId: file.id,
-				partIndex: offset / partBytes,
-				sizeBytes: data.byteLength,
-				data
-			})
-		}
 		tx.update(app.transactionAttachments, request.attachment.id, { fileId: file.id })
 		return file.id
 	}
@@ -100,78 +91,12 @@ export const transactionAttachmentReplacementMachine = setup({
 		input: types<AttachmentReplacementInput>(),
 		output: types<AttachmentReplacementOutput>(),
 		children: {
-			open: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['open']
-				>
-			>(),
-			read: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['read']
-				>
-			>(),
-			stage: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['stage']
-				>
-			>(),
-			commit: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['commit']
-				>
-			>(),
-			settle: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['settle']
-				>
-			>(),
-			rollback: types<
-				import('xstate').ActorRefFrom<
-					{
-						open: typeof open
-						read: typeof read
-						stage: typeof stage
-						commit: typeof commit
-						settle: typeof settle
-						rollback: typeof rollback
-					}['rollback']
-				>
-			>()
+			open: types<import('xstate').ActorRefFrom<typeof open>>(),
+			read: types<import('xstate').ActorRefFrom<typeof read>>(),
+			stage: types<import('xstate').ActorRefFrom<typeof stage>>(),
+			commit: types<import('xstate').ActorRefFrom<typeof commit>>(),
+			settle: types<import('xstate').ActorRefFrom<typeof settle>>(),
+			rollback: types<import('xstate').ActorRefFrom<typeof rollback>>()
 		}
 	},
 	actors: { open, read, stage, commit, settle, rollback },
@@ -194,7 +119,7 @@ export const transactionAttachmentReplacementMachine = setup({
 			always: (args) => {
 				const { context } = args
 				if (
-					isTransactionAttachmentType(context.request.file.type) &&
+					isTransactionImageType(context.request.file.type) &&
 					context.request.bytes.byteLength > 0 &&
 					context.request.bytes.byteLength <= MAX_TRANSACTION_ATTACHMENT_BYTES &&
 					context.request.bytes.byteLength === context.request.file.size

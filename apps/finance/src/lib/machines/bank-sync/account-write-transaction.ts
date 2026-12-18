@@ -1,27 +1,26 @@
 import { app } from '#lib/queries.js'
 import type { AccountWrite } from './account-write.js'
-import type { Dependencies } from './types.js'
 import { required } from './identity.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
-import type { ErrorActorEvent, OutputFrom } from 'xstate'
-import type { EventPayload } from '../../contracts/event-payload.js'
+import type { ActorFromLogic, ActorRefFrom, OutputFrom } from 'xstate'
+import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
+import {
+	financeTransactionLifecycle,
+	type FinanceTransactionDb,
+	type FinanceTransaction,
+	type FinanceDomainInput,
+	type FinanceReceipt
+} from '../persistence/domain-transaction.js'
 
 export type MappingInterruption = { type: 'CANCEL' } | { type: 'SHUTDOWN' }
 type Settlement = 'notStarted' | 'rolledBack' | 'locallyPersisted' | 'unresolved'
 export type MappingTransactionResult =
 	| { outcome: 'succeeded' | 'unchanged' | 'cancelled' | 'closed'; settlement: Settlement }
 	| { outcome: 'failed'; settlement: Settlement; error: unknown }
-type Transaction = ReturnType<Dependencies['db']['beginTransaction']>
-type Input = {
-	db: Pick<Dependencies['db'], 'beginTransaction'>
-	request: AccountWrite
-	linkId: string
-}
+type Transaction = FinanceTransaction
+type Input = { request: AccountWrite; linkId: string }
 type Resource = { tx: Transaction; request: AccountWrite }
-
-const open = createAsyncLogic({
-	run: ({ input }: { input: Input['db'] }) => Promise.resolve(input.beginTransaction())
-})
 const providerLinks = createAsyncLogic({
 	run: ({ input }: { input: Resource }) =>
 		input.tx.all(
@@ -33,16 +32,22 @@ const providerLinks = createAsyncLogic({
 })
 const destination = createAsyncLogic({
 	run: async ({ input }: { input: Resource }) => {
-		const [links, accounts] = await Promise.all([
-			input.tx.all(
-				app.simplefinAccountLinks.where({
-					organizationId: input.request.work.scope.organizationId,
-					accountId: input.request.accountId
-				})
+		const [links, accounts] = await Promise.allSettled([
+			Promise.resolve().then(() =>
+				input.tx.all(
+					app.simplefinAccountLinks.where({
+						organizationId: input.request.work.scope.organizationId,
+						accountId: input.request.accountId
+					})
+				)
 			),
-			input.tx.all(app.accounts.where({ id: input.request.accountId }))
+			Promise.resolve().then(() =>
+				input.tx.all(app.accounts.where({ id: input.request.accountId }))
+			)
 		])
-		return { links, account: accounts[0] }
+		if (links.status === 'rejected') throw links.reason
+		if (accounts.status === 'rejected') throw accounts.reason
+		return { links: links.value, account: accounts.value[0] }
 	}
 })
 type Creation = { tx: Transaction; request: Extract<AccountWrite, { kind: 'create' }> }
@@ -70,31 +75,22 @@ const updateLink = createAsyncLogic({
 		input.tx.update(app.simplefinAccountLinks, input.id, input.values)
 	}
 })
-const commit = createAsyncLogic({
-	run: ({ input }: { input: Transaction }) => Promise.resolve(input.commit())
-})
-const settle = createAsyncLogic({
-	run: ({ input }: { input: OutputFrom<typeof commit> }) => input.wait({ tier: 'local' })
-})
-const rollback = createAsyncLogic({ run: ({ input }: { input: Transaction }) => input.rollback() })
 
+type DomainInput = FinanceDomainInput<Input>
 type Context = {
 	input: Input
-	tx: Transaction | undefined
+	tx: Transaction
+	owner: DomainInput['owner']
 	links: OutputFrom<typeof providerLinks>
 	destination: OutputFrom<typeof destination> | undefined
-	write: OutputFrom<typeof commit> | undefined
-	error: unknown
-	settlement: Settlement
-	result: MappingTransactionResult | undefined
 }
 function resource(context: Context): Resource {
-	return { tx: required(context.tx), request: context.input.request }
+	return { tx: context.tx, request: context.input.request }
 }
 function linkWrite(context: Context, id: string): LinkWrite {
 	const { work, provider, accountId } = context.input.request
 	return {
-		tx: required(context.tx),
+		tx: context.tx,
 		id,
 		values: {
 			organizationId: work.scope.organizationId,
@@ -102,95 +98,57 @@ function linkWrite(context: Context, id: string): LinkWrite {
 			simplefinAccountId: provider.id,
 			accountId,
 			...(provider.availableBalance !== undefined && provider.balanceDate !== undefined
-				? {
-						availableBalance: provider.availableBalance,
-						balanceDate: provider.balanceDate
-					}
+				? { availableBalance: provider.availableBalance, balanceDate: provider.balanceDate }
 				: {})
 		}
 	}
 }
-
-/** Owns one transaction; interruption never discards an acquired resource or issued commit. */
-const actors = {
-	open,
-	providerLinks,
-	destination,
-	createAccount,
-	insertLink,
-	updateLink,
-	commit,
-	settle,
-	rollback
+function invalidAccount(context: Context) {
+	const account = required(context.destination).account,
+		request = context.input.request
+	return (
+		(account !== undefined &&
+			(account.organizationId !== request.work.scope.organizationId ||
+				Boolean(account.archivedAt) ||
+				(request.kind === 'create' && account.currency !== request.provider.currency))) ||
+		(request.kind === 'map' && account === undefined)
+	)
 }
-const events0 = {
-	CANCEL: types<EventPayload<MappingInterruption | ErrorActorEvent, 'CANCEL'>>(),
-	SHUTDOWN: types<EventPayload<MappingInterruption | ErrorActorEvent, 'SHUTDOWN'>>()
-}
-type NativeEvent0 =
-	| import('xstate').InferEvents<typeof events0>
-	| import('xstate').DoneActorEvent<
-			| import('xstate').OutputFrom<(typeof actors)['open']>
-			| import('xstate').OutputFrom<(typeof actors)['providerLinks']>
-			| import('xstate').OutputFrom<(typeof actors)['destination']>
-			| import('xstate').OutputFrom<(typeof actors)['createAccount']>
-			| import('xstate').OutputFrom<(typeof actors)['insertLink']>
-			| import('xstate').OutputFrom<(typeof actors)['updateLink']>
-			| import('xstate').OutputFrom<(typeof actors)['commit']>
-			| import('xstate').OutputFrom<(typeof actors)['settle']>
-			| import('xstate').OutputFrom<(typeof actors)['rollback']>
-	  >
-	| import('xstate').ErrorActorEvent
-	| import('xstate').AfterEvent
-	| import('xstate').DoneStateEvent
-	| import('xstate').SnapshotEvent
-	| import('xstate').TimeoutEvent
-	| import('xstate').ActorTimeoutEvent
-	| import('xstate').ErrorPlatformEvent
-const workflow = setup({
+const actors = { providerLinks, destination, createAccount, insertLink, updateLink }
+const domain = setup({
 	schemas: {
 		context: types<Context>(),
-		events: events0,
-		input: types<Input>(),
-		output: types<MappingTransactionResult>(),
+		input: types<DomainInput>(),
+		output: types<FinanceReceipt>(),
+		events: { STAGE: types(), CANCEL: types(), SHUTDOWN: types() },
 		children: {
-			open: types<import('xstate').ActorRefFrom<(typeof actors)['open']>>(),
-			providerLinks: types<import('xstate').ActorRefFrom<(typeof actors)['providerLinks']>>(),
-			destination: types<import('xstate').ActorRefFrom<(typeof actors)['destination']>>(),
-			createAccount: types<import('xstate').ActorRefFrom<(typeof actors)['createAccount']>>(),
-			insertLink: types<import('xstate').ActorRefFrom<(typeof actors)['insertLink']>>(),
-			updateLink: types<import('xstate').ActorRefFrom<(typeof actors)['updateLink']>>(),
-			commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-			settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
-			rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>()
+			providerLinks: types<ActorRefFrom<typeof providerLinks>>(),
+			destination: types<ActorRefFrom<typeof destination>>(),
+			createAccount: types<ActorRefFrom<typeof createAccount>>(),
+			insertLink: types<ActorRefFrom<typeof insertLink>>(),
+			updateLink: types<ActorRefFrom<typeof updateLink>>()
 		}
 	},
 	actors,
 	guards: {
-		cancelling: (args: { value: import('xstate').StateValue }) =>
-			matchesState({ running: { control: 'cancelling' } }, args.value),
-		closing: (args: { value: import('xstate').StateValue }) =>
-			matchesState({ running: { control: 'closing' } }, args.value)
+		interrupted: ({ value }) => matchesState({ running: { control: 'interrupted' } }, value)
+	},
+	actions: {
+		reportBlocked: ({ context }: { context: Context }, reason: string) => {
+			context.owner.send({ type: 'PREPARED', assessment: { outcome: 'blocked', reason } })
+		}
 	}
-})
-const failed = ({ event }: { event: NativeEvent0 }) => ({
-	error: 'error' in event ? (event.error ?? new Error('save_failure')) : new Error('save_failure')
-})
-
-export const accountWriteTransaction = workflow.createMachine({
-	id: 'bank-account-write-transaction',
+}).createMachine({
+	id: 'bank-account-write-domain',
 	context: ({ input }) => ({
-		input,
-		tx: undefined,
+		input: input.attempt.draft,
+		tx: input.resource,
+		owner: input.owner,
 		links: [],
-		destination: undefined,
-		write: undefined,
-		error: undefined,
-		settlement: 'notStarted',
-		result: undefined
+		destination: undefined
 	}),
 	initial: 'running',
-	output: ({ context }) => required(context.result),
+	output: ({ context }) => ({ id: context.input.linkId }),
 	states: {
 		running: {
 			type: 'parallel',
@@ -198,64 +156,32 @@ export const accountWriteTransaction = workflow.createMachine({
 				control: {
 					initial: 'active',
 					states: {
-						active: { on: { CANCEL: { target: 'cancelling' }, SHUTDOWN: { target: 'closing' } } },
-						cancelling: { on: { CANCEL: {}, SHUTDOWN: { target: 'closing' } } },
-						closing: { on: { CANCEL: {}, SHUTDOWN: {} } }
+						active: {
+							on: { CANCEL: { target: 'interrupted' }, SHUTDOWN: { target: 'interrupted' } }
+						},
+						interrupted: { on: { CANCEL: {}, SHUTDOWN: {} } }
 					}
 				},
 				work: {
-					initial: 'opening',
+					initial: 'loadingProviderLinks',
 					states: {
-						opening: {
-							invoke: {
-								src: 'open',
-								input: ({ context }) => context.input.db,
-								onDone: (args) => {
-									return { target: 'checkingAfterOpen', context: { tx: args.event.output } }
-								},
-								onError: (args) => {
-									return { target: 'finishing', context: failed(args) }
-								}
-							}
-						},
-						checkingAfterOpen: {
-							always: (args) => {
-								if (
-									matchesState({ running: { control: 'cancelling' } }, args.value) ||
-									matchesState({ running: { control: 'closing' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								return { target: 'loadingProviderLinks' }
-							}
-						},
 						loadingProviderLinks: {
 							invoke: {
 								src: 'providerLinks',
 								input: ({ context }) => resource(context),
-								onDone: (args) => {
-									return { target: 'checkingProviderLinks', context: { links: args.event.output } }
-								},
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
+								onDone: ({ event }) => ({
+									target: 'checkingProviderLinks',
+									context: { links: event.output }
+								})
 							}
 						},
 						checkingProviderLinks: {
-							always: (args) => {
-								const { context } = args
-								if (
-									matchesState({ running: { control: 'cancelling' } }, args.value) ||
-									matchesState({ running: { control: 'closing' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								if (context.links.length > 1) {
-									return { target: 'invalidMapping' }
-								}
-								if (context.input.request.kind === 'create' && context.links.length === 1) {
-									return { target: 'rollingBack' }
-								}
+							type: 'choice',
+							choice: (args) => {
+								if (args.guards.interrupted(args)) return { target: 'interrupted' }
+								if (args.context.links.length > 1) return { target: 'invalidMapping' }
+								if (args.context.input.request.kind === 'create' && args.context.links.length === 1)
+									return { target: 'unchanged' }
 								return { target: 'loadingDestination' }
 							}
 						},
@@ -263,72 +189,42 @@ export const accountWriteTransaction = workflow.createMachine({
 							invoke: {
 								src: 'destination',
 								input: ({ context }) => resource(context),
-								onDone: (args) => {
-									return {
-										target: 'checkingDestination',
-										context: { destination: args.event.output }
-									}
-								},
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
+								onDone: ({ event }) => ({
+									target: 'checkingDestination',
+									context: { destination: event.output }
+								})
 							}
 						},
 						checkingDestination: {
-							always: (args) => {
-								const { context } = args
+							type: 'choice',
+							choice: (args) => {
+								if (args.guards.interrupted(args)) return { target: 'interrupted' }
 								if (
-									matchesState({ running: { control: 'cancelling' } }, args.value) ||
-									matchesState({ running: { control: 'closing' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								if (
-									required(context.destination).links.some(
-										(link) => link.simplefinAccountId !== context.input.request.provider.id
+									required(args.context.destination).links.some(
+										(link) => link.simplefinAccountId !== args.context.input.request.provider.id
 									)
-								) {
+								)
 									return { target: 'accountConflict' }
-								}
-								return { target: 'checkingAccount' }
+								if (invalidAccount(args.context)) return { target: 'invalidMapping' }
+								return { target: 'ready' }
 							}
 						},
-						checkingAccount: {
-							always: (args) => {
-								const { context } = args
-								if (
-									(({ context }) => {
-										const account = required(context.destination).account
-										const request = context.input.request
-										return (
-											account !== undefined &&
-											(account.organizationId !== request.work.scope.organizationId ||
-												Boolean(account.archivedAt) ||
-												(request.kind === 'create' &&
-													account.currency !== request.provider.currency))
-										)
-									})(args)
-								) {
-									return { target: 'invalidMapping' }
-								}
-								if (
-									context.input.request.kind === 'map' &&
-									!required(context.destination).account
-								) {
-									return { target: 'invalidMapping' }
-								}
-								return { target: 'choosingAccountWrite' }
-							}
+						ready: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, { type: 'PREPARED', assessment: { outcome: 'eligible' } })
+							},
+							on: { STAGE: { target: 'choosingAccountWrite' } }
 						},
 						choosingAccountWrite: {
-							always: (args) => {
-								const { context } = args
+							type: 'choice',
+							choice: (args) => {
+								if (args.guards.interrupted(args))
+									return { target: '#bank-account-write-domain.done' }
 								if (
-									context.input.request.kind === 'create' &&
-									!required(context.destination).account
-								) {
+									args.context.input.request.kind === 'create' &&
+									!required(args.context.destination).account
+								)
 									return { target: 'creatingAccount' }
-								}
 								return { target: 'choosingLinkWrite' }
 							}
 						},
@@ -338,213 +234,149 @@ export const accountWriteTransaction = workflow.createMachine({
 								input: ({ context }) => {
 									const request = context.input.request
 									if (request.kind !== 'create') throw new Error('invalid-machine-context')
-									return { tx: required(context.tx), request }
+									return { tx: context.tx, request }
 								},
-								onDone: { target: 'choosingLinkWrite' },
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
+								onDone: { target: 'choosingLinkWrite' }
 							}
 						},
 						choosingLinkWrite: {
-							always: (args) => {
-								if (
-									matchesState({ running: { control: 'cancelling' } }, args.value) ||
-									matchesState({ running: { control: 'closing' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								if (args.context.links.length === 1) {
-									return { target: 'updatingLink' }
-								}
-								return { target: 'insertingLink' }
+							type: 'choice',
+							choice: (args) => {
+								if (args.guards.interrupted(args))
+									return { target: '#bank-account-write-domain.done' }
+								return args.context.links.length === 1
+									? { target: 'updatingLink' }
+									: { target: 'insertingLink' }
 							}
 						},
 						updatingLink: {
 							invoke: {
 								src: 'updateLink',
 								input: ({ context }) => linkWrite(context, required(context.links[0]).id),
-								onDone: { target: 'checkingBeforeCommit' },
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
+								onDone: { target: '#bank-account-write-domain.done' }
 							}
 						},
 						insertingLink: {
 							invoke: {
 								src: 'insertLink',
 								input: ({ context }) => linkWrite(context, context.input.linkId),
-								onDone: { target: 'checkingBeforeCommit' },
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
-							}
-						},
-						checkingBeforeCommit: {
-							always: (args) => {
-								if (
-									matchesState({ running: { control: 'cancelling' } }, args.value) ||
-									matchesState({ running: { control: 'closing' } }, args.value)
-								) {
-									return { target: 'rollingBack' }
-								}
-								return { target: 'committing' }
-							}
-						},
-						committing: {
-							entry: () => {
-								return { context: { settlement: 'unresolved' } }
-							},
-							invoke: {
-								src: 'commit',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									return { target: 'settling', context: { write: args.event.output } }
-								},
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
-							}
-						},
-						settling: {
-							invoke: {
-								src: 'settle',
-								input: ({ context }) => required(context.write),
-								onDone: () => {
-									return { target: 'finishing', context: { settlement: 'locallyPersisted' } }
-								},
-								onError: (args) => {
-									return { target: 'rollingBack', context: failed(args) }
-								}
+								onDone: { target: '#bank-account-write-domain.done' }
 							}
 						},
 						invalidMapping: {
-							entry: () => {
-								return { context: { error: new Error('mapping') } }
-							},
-							always: { target: 'rollingBack' }
+							entry: (args, enq) => {
+								enq(args.actions.reportBlocked, args, 'mapping')
+							}
 						},
 						accountConflict: {
-							entry: () => {
-								return { context: { error: new Error('account_already_linked') } }
-							},
-							always: { target: 'rollingBack' }
-						},
-						rollingBack: {
-							invoke: {
-								src: 'rollback',
-								input: ({ context }) => required(context.tx),
-								onDone: (args) => {
-									if (args.event.output) {
-										return { target: 'finishing', context: { settlement: 'rolledBack' } }
-									}
-									return {
-										target: 'finishing',
-										context: {
-											settlement: 'unresolved',
-											error: args.context.error ?? new Error('save_failure')
-										}
-									}
-								},
-								onError: (args) => {
-									return {
-										target: 'finishing',
-										context: {
-											settlement: 'unresolved',
-											error: args.context.error ?? new Error('save_failure')
-										}
-									}
-								}
+							entry: (args, enq) => {
+								enq(args.actions.reportBlocked, args, 'account_already_linked')
 							}
 						},
-						finishing: {
-							always: (args) => {
-								const { context } = args
-								if (matchesState({ running: { control: 'closing' } }, args.value)) {
-									return { target: '#bank-account-write-transaction.closed' }
-								}
-								if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-									return { target: '#bank-account-write-transaction.cancelled' }
-								}
-								if (context.error !== undefined) {
-									return { target: '#bank-account-write-transaction.failed' }
-								}
-								if (context.settlement === 'locallyPersisted') {
-									return { target: '#bank-account-write-transaction.succeeded' }
-								}
-								return { target: '#bank-account-write-transaction.unchanged' }
+						unchanged: {
+							entry: (args, enq) => {
+								enq(args.actions.reportBlocked, args, 'unchanged')
+							}
+						},
+						interrupted: {
+							entry: (args, enq) => {
+								enq(args.actions.reportBlocked, args, 'interrupted')
 							}
 						}
 					}
 				}
 			}
 		},
-		succeeded: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'succeeded',
-							settlement: args.context.settlement
-						}
-					}
-				}
-			}
-		},
-		unchanged: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'unchanged',
-							settlement: args.context.settlement
-						}
-					}
-				}
-			}
-		},
-		cancelled: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'cancelled',
-							settlement: args.context.settlement
-						}
-					}
-				}
-			}
-		},
-		closed: {
-			type: 'final',
-			entry: (args) => {
-				return {
-					context: {
-						result: {
-							outcome: 'closed',
-							settlement: args.context.settlement
-						}
-					}
-				}
-			}
-		},
-		failed: {
-			type: 'final',
-			entry: (args) => {
-				const { context } = args
-				return {
-					context: {
-						result: {
-							outcome: 'failed',
-							settlement: context.settlement,
-							error: context.error
-						}
-					}
-				}
-			}
-		}
+		done: { type: 'final' }
 	}
 })
+function mappingResult(
+	result: DomainTransactionResult<Input, FinanceReceipt>
+): MappingTransactionResult {
+	const settlement: Settlement =
+		result.settlement.kind === 'locallyPersisted'
+			? 'locallyPersisted'
+			: result.settlement.kind === 'unresolved' || result.rollback?.kind === 'unconfirmed'
+				? 'unresolved'
+				: result.rollback?.kind === 'confirmed'
+					? 'rolledBack'
+					: 'notStarted'
+	if (
+		result.outcome === 'cancelled' ||
+		result.outcome === 'closed' ||
+		result.outcome === 'succeeded'
+	)
+		return { outcome: result.outcome, settlement }
+	if (result.outcome === 'blocked' && result.reason === 'unchanged' && settlement === 'rolledBack')
+		return { outcome: 'unchanged', settlement }
+	return {
+		outcome: 'failed',
+		settlement,
+		error:
+			'reason' in result && result.reason && result.reason !== 'unchanged'
+				? new Error(result.reason)
+				: result.outcome === 'failed'
+					? result.error
+					: new Error('save_failure')
+	}
+}
+/** Bank result adaptation only. DLF owns the sole native transaction lifecycle. */
+export function createAccountWriteTransaction(db: FinanceTransactionDb) {
+	const transaction = createDomainTransaction<
+		Input,
+		Transaction,
+		ReturnType<Transaction['commit']>,
+		FinanceReceipt,
+		ActorFromLogic<typeof domain>
+	>((spawn, input) => spawn(domain, { input }), financeTransactionLifecycle(db), {
+		interruptDomain: (child, event) => child.send(event)
+	})
+	type AdapterContext = { input: Input; result: MappingTransactionResult | undefined }
+	return setup({
+		schemas: {
+			context: types<AdapterContext>(),
+			input: types<Input>(),
+			output: types<MappingTransactionResult>(),
+			events: { CANCEL: types(), SHUTDOWN: types() },
+			children: { transaction: types<ActorRefFrom<typeof transaction>>() }
+		},
+		actors: { transaction }
+	}).createMachine({
+		context: ({ input }) => ({ input, result: undefined }),
+		initial: 'running',
+		output: ({ context }) => required(context.result),
+		states: {
+			running: {
+				invoke: {
+					id: 'transaction',
+					src: 'transaction',
+					input: ({ context }) => ({
+						attempt: {
+							operationId: context.input.linkId,
+							membershipId: context.input.linkId,
+							workspaceId: context.input.request.work.scope.organizationId,
+							draft: context.input
+						}
+					}),
+					onDone: ({ event }) => ({
+						target: 'done',
+						context: { result: mappingResult(event.output) }
+					}),
+					onError: ({ event }) => ({
+						target: 'done',
+						context: { result: { outcome: 'failed', settlement: 'unresolved', error: event.error } }
+					})
+				},
+				on: {
+					CANCEL: (_, enq) => {
+						enq.sendTo('transaction', { type: 'CANCEL' })
+					},
+					SHUTDOWN: (_, enq) => {
+						enq.sendTo('transaction', { type: 'SHUTDOWN' })
+					}
+				}
+			},
+			done: { type: 'final' }
+		}
+	})
+}

@@ -588,9 +588,16 @@ test('packages workers locally with offscreen ownership and only gesture-scoped 
 		"script-src 'self' 'wasm-unsafe-eval'"
 	)
 	expect(manifest.content_security_policy.extension_pages).not.toContain("'unsafe-eval'")
-	expect(
-		(await readdir('apps/extension/.test-build/assets')).filter((name) => name.endsWith('.wasm'))
-	).toHaveLength(1)
+	const binaries = (await readdir('apps/extension/.test-build/assets')).filter((name) =>
+		name.endsWith('.wasm')
+	)
+	expect(binaries).toHaveLength(2)
+	expect(binaries).toEqual(
+		expect.arrayContaining([
+			expect.stringMatching(/^jazz_wasm_bg[.-].*[.]wasm$/),
+			expect.stringMatching(/^jazz_wasm_plain_bg[.-].*[.]wasm$/)
+		])
+	)
 })
 
 test('restoring an account in options moves subsequent automatic clips to that library', async ({

@@ -1,13 +1,13 @@
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import { types, setup, createAsyncLogic } from 'xstate'
 
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
-import type { ApplicationSnapshot } from '../../web/src/lib/machines/runtime/application-readiness.js'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
+import type { ApplicationSnapshot } from '@delightful-clipper/web/workflow/application'
 import {
 	selectApplicationView,
 	selectLibraryActor
-} from '../../web/src/lib/machines/runtime/application-readiness.js'
-import { t } from '../../web/src/lib/localization/index.js'
+} from '@delightful-clipper/web/workflow/application'
+import { t } from '@delightful-clipper/web/localization'
 export type ConnectionObservation =
 	| { kind: 'restoring' | 'waiting' | 'signed-out' }
 	| { kind: 'ready'; accountId: string }

@@ -55,27 +55,7 @@ export function formatMoney(amountMinor: number, currency: string, locale = 'en-
 		throw new RangeError('Money must be a non-negative integer amount in minor units.')
 	}
 
-	const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency })
-	const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2
-	const scale = 10 ** fractionDigits
-	const whole = Math.floor(amountMinor / scale)
-	const fraction = amountMinor % scale
-	const parts = formatter.formatToParts(whole)
-	if (fractionDigits === 0) return parts.map((part) => part.value).join('')
-
-	const localizedFraction = new Intl.NumberFormat(locale, {
-		useGrouping: false,
-		minimumIntegerDigits: fractionDigits
-	}).format(fraction)
-	return parts
-		.map((part) =>
-			part.type === 'fraction'
-				? localizedFraction
-				: part.type === 'currency'
-					? currencyPartValue(currency, part.value)
-					: part.value
-		)
-		.join('')
+	return formatSignedMoney(BigInt(amountMinor), currency, locale)
 }
 
 export function formatSignedMoney(amountMinor: bigint, currency: string, locale = 'en-US'): string {

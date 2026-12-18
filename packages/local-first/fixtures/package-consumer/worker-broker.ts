@@ -1,8 +1,12 @@
 import {
 	brokerHostClient,
+	openBrowserWorkerHost,
 	serveBrowserWorkerHost,
 	type BrowserWorkerHostNative
 } from 'delightful-local-first/backend/jazz/worker-broker'
+
+if (typeof openBrowserWorkerHost !== 'function')
+	throw new Error('Missing native Worker host export')
 
 async function bounded<Value>(promise: Promise<Value>) {
 	let timer: ReturnType<typeof setTimeout> | undefined

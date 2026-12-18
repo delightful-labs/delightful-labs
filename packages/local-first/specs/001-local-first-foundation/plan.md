@@ -13,6 +13,19 @@ remain. See [current tasks](tasks.md) and the [native storage boundary](workspac
 The full Jazz-only MVP is incomplete. The original first-slice plan below is historical context;
 the slice-specific plans and extraction audit record current implementation.
 
+## Current sharing continuation (2026-12-11)
+
+Follow the [native sharing boundary](contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
+and [current invitation tasks](tasks.md#invitation-redemption-next-in-dependency-order).
+The earlier alpha.59 counts/limitations above remain historical qualification,
+not beta.9 readiness. Beta.9 is now the locally qualified SDK baseline across both apps; use the
+[upgrade evidence](../../../../specs/005-jazz-beta-upgrade/spec.md#beta9-nativebrowser-qualification--december-12).
+This does not qualify the still-unimplemented native invitation mapping. Extend current owners around native
+policies/permission advice, authenticated server authorization and serializable
+transactions. Do not impose a universal capability engine/schema or duplicate
+transaction service. Finance's first sharing slice uses owner-issued account
+offers and fixed bundles; it does not require editable roles or delegation.
+
 ## Summary
 
 Incremental adoption began with recovery phrase reveal, hide, and cleanup. The shipped view has one

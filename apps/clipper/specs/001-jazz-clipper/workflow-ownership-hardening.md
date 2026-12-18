@@ -1,15 +1,15 @@
 # Workflow ownership hardening specification
 
-**Status:** Change sets A–G are implemented and qualified for Clipper. Finance adoption retains its separate actual-adapter gate; hosted-provider runtime/release qualification remains separate. See the [PR checkpoint and qualification record](../../docs/reviews/workflow-hardening-progress.md). **Source baseline:** PR #20, `b33a22d426cfc40d71d265fc824ad4b4950e2fdc`; implementation starts from its merged equivalent.
+**Status:** Change sets A–G are implemented and qualified for Clipper. Finance adoption retains its separate actual-adapter gate; hosted-provider runtime/release qualification remains separate. See the [PR checkpoint and qualification record](reviews/workflow-hardening-progress.md). **Source baseline:** PR #20, `b33a22d426cfc40d71d265fc824ad4b4950e2fdc`; implementation starts from its merged equivalent.
 
 The workflow branch incorporates merged PR34 at `e0856c6`. Its
-[integration and XState review](../../docs/reviews/pr34-workflow-integration.md)
+[integration and XState review](reviews/pr34-workflow-integration.md)
 records preserved sign-in evidence, explicit shutdown receipts and terminal read
 outcomes. Those integration corrections are preserved through E–G.
 
 Move the remaining authentication and runtime lifecycle decisions into their owning charts. A reader must be able to identify admission, replacement, operation order, completion, failure and cancellation from the statecharts and their typed protocols. Preserve established product and persistence semantics while making resource ownership explicit and adding recoverable outcomes for stalled operations.
 
-Follow [XState memory](../../docs/memory/xstate.md), [worker runtime boundaries](../../docs/memory/worker-runtime.md), [the v6 specification](xstate-v6-migration.md), [the product specification](spec.md), [design decisions](design-decisions.md) and [implementation handoff](implementation-handoff.md). This specification narrows the next refactor; it does not reopen accepted product scope cuts.
+Follow [XState memory](../../.specify/memory/xstate.md), [worker runtime boundaries](../../.specify/memory/worker-runtime.md), [the v6 specification](xstate-v6-migration.md), [the product specification](spec.md), [design decisions](design-decisions.md) and [implementation handoff](implementation-handoff.md). This specification narrows the next refactor; it does not reopen accepted product scope cuts.
 
 ## Implementation map
 
@@ -148,7 +148,7 @@ Incomplete notes and drafts are excluded from this implemented-workflow audit an
 
 Implementation: the generic transaction bridge and owned-operation supervisor
 are committed in DLF as `9b3f094`; all ten Clipper caller sites use the compatible
-alpha.60 artifact. See the [implementation and qualification record](../../docs/reviews/workflow-hardening-progress.md#a-consumer-migration-and-qualification)
+alpha.60 artifact. See the [implementation and qualification record](reviews/workflow-hardening-progress.md#a-consumer-migration-and-qualification)
 for the current ownership diagram, source provenance and consumer evidence.
 The review findings below retain their original source baseline.
 
@@ -196,8 +196,8 @@ DLF-2: Qualify shared child lifecycles with independently modeled domain-free co
 Implementation checkpoint: shared DLF request/channel/effect-drain contracts and
 Clipper's production scoped account owner, native lock custody and shutdown
 ordering are implemented, including broker migration and transferred-port custody.
-[The account protocol](../../docs/reviews/scoped-account-transport.md) and
-[broker protocol/comparison](../../docs/reviews/scoped-broker-transport.md) describe
+[The account protocol](reviews/scoped-account-transport.md) and
+[broker protocol/comparison](reviews/scoped-broker-transport.md) describe
 actual root invocation boundaries, deadline policies and qualification. SHARE-3
 and REC-3 are covered for Clipper. The pinned comparison and Clipper evidence for
 DLF-3 are complete; actual-adapter qualification remains required before Finance
@@ -242,7 +242,7 @@ DLF-3: Before adopting shared account runtime in another app, pin and review bot
 Implementation checkpoint: opaque native observations and chart-owned candidate
 adoption/reuse/retirement, scoped host attachments, acknowledged Window surface
 cleanup and retained overdue realm closure are implemented. See
-[the ownership protocol and qualification](../../docs/reviews/account-binding-lifecycle.md).
+[the ownership protocol and qualification](reviews/account-binding-lifecycle.md).
 HOST/BIND and the host/acquisition/session-close portion of REC-6 are covered;
 D retains sign-out recovery and E retains its search/viewport failure requirements.
 
@@ -332,7 +332,7 @@ Implementation checkpoint: request-scoped server ownership, response transfer an
 disconnect cleanup, bounded OAuth header/body reads with uncertain-completion
 handling, and DLF ordered sign-out with native identity reconciliation are
 implemented. AUTH-1–5, REC-7 and D's portion of REC-6 are covered, including C's
-composed shutdown ordering. See [the ownership and qualification record](../../docs/reviews/auth-request-lifecycle.md).
+composed shutdown ordering. See [the ownership and qualification record](reviews/auth-request-lifecycle.md).
 
 **Files and owners:** Clipper `server/auth/handler.ts`, `completion-handler.ts`, `completion.ts`, `machines/runtime/atproto.ts`, `sign-out.ts`; DLF provider-injected ordered sign-out workflow, with C application-readiness integration.
 
@@ -420,7 +420,7 @@ reply deadlines, retained final-position/write custody and admitted-search drain
 are implemented. The library joins actual native corpus settlement; unsupported
 search has no drain obligation. Native browser cases cover silent index/query
 workers, transport/post failures and account replacement during overdue detach.
-REC-4/5 are covered. See [reader/search ownership and qualification](../../docs/reviews/reader-search-lifetimes.md).
+REC-4/5 are covered. See [reader/search ownership and qualification](reviews/reader-search-lifetimes.md).
 
 ### Acceptance criteria
 
@@ -484,7 +484,7 @@ include exact-boundary monotonic checks, without a competing child timer. The
 extraction promise wrapper is removed. EXT-1–3, SHARE-4 and REC-8 are covered by
 generated resource-ledger campaigns, parent regressions, both real native
 Workers and the unchanged packaged-extension/offline suites. See
-[browser worker job ownership](../../docs/reviews/browser-worker-jobs.md).
+[browser worker job ownership](reviews/browser-worker-jobs.md).
 
 ## G V6 contracts and calculation cleanup
 
@@ -600,7 +600,7 @@ and effect order. Rejected-delivery diagnostics are sanitized and required
 recipients are tested separately from benign late deliveries. DLF source
 `9c13e3f` narrows the public child command without changing runtime bytes; both
 Clipper consumers use the qualified artifact. See
-[v6 ownership and qualification](../../docs/reviews/v6-contract-cleanup.md).
+[v6 ownership and qualification](reviews/v6-contract-cleanup.md).
 
 ## Composed qualification and completion
 

@@ -81,7 +81,8 @@ jobs:
       # Match the frozen Playwright version; browser libraries and binaries are preinstalled.
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
       options: --init --shm-size=1g
-    timeout-minutes: 15
+    # The serial browser suites plus installation can exceed fifteen minutes on CI.
+    timeout-minutes: 20
     steps:
       - name: Require successful check selection
         if: ${{ needs.plan.result != 'success' }}
@@ -102,6 +103,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --workspace-root monorepo:check-links
       - run: pnpm test:e2e
+      - name: Preserve web browser failures
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: clipper-web-browser-failures
+          path: apps/clipper/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
 
   worker-offline:
     needs: plan

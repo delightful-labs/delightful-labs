@@ -1,18 +1,14 @@
 # Delightful UI
 
-A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](docs/svelte-5-breaking-changes.md) for the current migration reference.
+A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](../../specs/005-code-quality-jazz-adoption/ui/svelte-5-breaking-changes.md) for the current migration reference.
 
 ## Pull request titles
 
-Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for pull request titles: `<type>[optional scope][!]: <description>`.
-
-Examples: `feat(details): animate opening and closing`, `fix: restore keyboard focus`, and `docs: clarify setup`. Use `!` for a breaking change and explain the change in the PR description. Choose a title that describes the complete change being merged.
-
-The `Conventional PR title` GitHub Actions check validates titles when a PR is opened, edited, reopened, updated with commits, or marked ready for review. The `Conventional PR titles` repository ruleset requires this check before merging into `main`.
+Follow the workspace [PR title and review rules](../../.agents/guidance/releases.md).
 
 ## Development
 
-Use Node.js 22.17+ on the 22.x line, or Node.js 24+, and pnpm 10.22.0.
+Use the workspace [toolchain](../../.agents/guidance/dependencies.md).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,7 +17,7 @@ pnpm dev
 
 `pnpm build` builds the development app and the library. `pnpm package` generates `dist`, including declarations, and validates package metadata with publint. `pnpm check` runs static Svelte and TypeScript checks. `pnpm lint` checks formatting and ESLint; format only the files you change with `pnpm exec prettier --write <files>`.
 
-Tests require implementation review and approval before they are added or run. After approval, use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
+Follow the shared [testing and approval rules](../../.agents/guidance/testing.md). Use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
 
 Source imports use `#lib` and `#lib/*`, declared in `package.json`. Public package imports remain `delightful-ui` and `delightful-ui/theme.css`.
 
@@ -252,6 +248,40 @@ Values stay as date-only strings; the library performs no Date or timezone conve
 
 A custom square image picker with a plus icon and cropped preview. The visible `label` is associated with the native file input. A persistent button below the square displays `uploadLabel` (default `Upload`) to choose an image and `removeLabel` (default `Remove`) after selection. Supply these props to customize or translate each label. The control keeps the same size in both states. Click the square to choose or replace an image. Supports a bindable `File | null`, native form submission, required validation, disabled state, and form reset. Customize the tile size with `--dui-avatar-size` (default `8rem`). Selecting a file does not upload it to a server.
 
+## InputFile
+
+```svelte
+<InputFile
+	label="Import book"
+	name="book"
+	accept=".epub,application/epub+zip"
+	bind:value
+/>
+```
+
+Choose one local file using a labeled native input. The optional bindable value
+is a `File` or `null`; parent updates synchronize the native selection, and native
+form reset clears it. Native attributes and callbacks pass through, including
+`name`, `id`, `accept`, `required`, `disabled` and accessibility attributes.
+Supply a localized label. The browser supplies the file-selector button wording.
+The caller owns validation and any import/upload operation; `accept` is a picker
+hint. This primitive creates no preview or object URL.
+
+## Attachment file tiles
+
+`AvatarImageTile` also presents non-image files as a named file tile. Pass a
+`file` or supply `mediaType` alongside a caller-owned `preview` URL. Non-images
+are never placed in an `<img>` element; their dialog provides native open and
+download links. Optional caller-localized `openLabel` and `downloadLabel` default
+to the filename. The browser owns document viewing. Consumers own MIME/byte
+validation and attachment policy. Blob URLs created for `file` are released on
+replacement/unmount; supplied URLs remain caller-owned.
+
+`InputImages` forwards these optional labels and uses each selected file's MIME
+type. Consumers may include PDFs in `accept`; the picker retains the existing
+multiple-file, reset, keyboard and removal contract. Consumer `imageActions`
+snippets must offer image editing only for supported image types.
+
 ## InputImage
 
 ```svelte
@@ -286,6 +316,15 @@ Optional `normalizeTag(tag)` supplies the comparison key used consistently for d
 
 Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply translated `addLabel`, `removeLabel(tag)`, `selectedTagsLabel`, `addedMessage(tag)`, `removedMessage(tag)`, and `duplicateMessage(tag)` text. These labels and message callbacks are required. `id` and `placeholder` are optional.
 
+For stable identities, supply `options={[{ value: tag.id, label: tag.name }]}`.
+Bound values and hidden form fields then contain IDs; chips, matching and messages
+use labels. `oncreate(name)` may allocate and return an option for a new creation
+intent. The caller owns persistence; the control performs no asynchronous writes.
+Returning undefined refuses creation, preserves the draft, marks it invalid and
+announces optional `invalidMessage`.
+`onreset()` lets callers clear pending creation metadata after an uncanceled reset.
+Without `options`, the existing string-value API is unchanged.
+
 Committed tags render as a named list. Additions and removals are announced through a polite status region; duplicate feedback is also visible and leaves the draft intact. Editing the draft or resetting clears feedback. After removal, focus moves to the next remove button, then the previous one if the last tag was removed, or to the input when no tags remain.
 
 Optional `instructions` and `errorMessage` render visible text linked to the input. `errorMessage` marks the input invalid by default; an explicit `aria-invalid` takes precedence. `aria-describedby` accepts IDs for application-provided descriptions and is combined with internal help, error, and duplicate-feedback IDs. The application owns validation; no minimum tag count is enforced.
@@ -293,6 +332,21 @@ Optional `instructions` and `errorMessage` render visible text linked to the inp
 Chips and the entry controls share a wrapping row, with compact borderless remove buttons and 48px minimum heights. Customize `--dui-tag-gap`, `--dui-tag-entry-gap`, `--dui-tag-min-height`, `--dui-tag-color`, `--dui-tag-background-color`, and `--dui-tag-remove-background-color-hover`; input styling uses the shared input tokens.
 
 Inside a form, each committed tag submits a separate field under `name`; read tags with `new FormData(form).getAll('tags')`. Draft text is excluded, and an empty array submits no fields. `disabled` prevents editing and submission; `readonly` prevents editing but submits existing tags. The component contains no nested form.
+
+## TagManager
+
+`TagManager` renders searchable active/archived/all views and emits typed
+`rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
+Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable`), localized
+`labels`, operation `disabled` state and an optional `details(id)` snippet for
+domain-specific information. Applications own creation forms, validation,
+authorization, persistence and outcome feedback. Renaming retains the draft until
+the caller updates the row or the user cancels; failed writes do not discard it.
+
+`delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
+`tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison
+function to `TagInput.normalizeTag` and `TagManager.normalizeTag` so controls and
+writes compare names alike. Tag identity is independent of display names.
 
 ## FieldFeedback
 
@@ -424,6 +478,13 @@ CSS anchor positioning places the panel below the invoking button with a 4px gap
 
 Initialize dialogOpen as a Svelte boolean state. Dialog uses native modal behavior and callbacks; triggers and close controls belong to the caller. Required headings accept caller-translated strings or snippets. Locale objects and UIProvider have been removed.
 
+Caller `onclick` and `ontouchend` handlers execute once before fallback backdrop
+handling. `preventDefault()` suppresses that fallback; content and padding do not
+light-dismiss. The fallback uses `requestClose()` or a cancelable `cancel` event,
+so `oncancel` can prevent closure. With native `closedby` support, pointer dismissal
+and event ordering remain browser-owned; use `oncancel` to guard close requests
+across both paths. See the [HTML dialog contract](https://html.spec.whatwg.org/dev/interactive-elements.html#the-dialog-element).
+
 ## LoadingSpinner
 
 ```svelte
@@ -480,7 +541,7 @@ standalone screen. LoadingScreen CSS properties customize the standalone present
 
 ## StatusMessage
 
-See the [Finance-driven component specification](docs/finance-component-spec.md) for requirements and proposed follow-up components.
+See the [Finance-driven component specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md) for requirements and proposed follow-up components.
 
 ```svelte
 <StatusMessage variant="loading" text={loadingMessage} />
@@ -716,7 +777,7 @@ Native attributes/events, class and style pass through to the active container; 
 
 Overlay mode slides/fades; inline mode animates its reserved width. Both respect reduced motion, and retain the inert visual panel until exit motion finishes. Inline focus restoration waits for caller-hidden triggers to become visible. Without motion support, visibility changes immediately. Both variants fill the viewport height by default; inline placement sticks to the top during page scrolling. The body scrolls independently beneath the close control. Set `--dui-drawer-height` for a contained layout. Customize `--dui-drawer-width` (default `24rem`), `--dui-drawer-gap` and `--dui-drawer-duration` (default `200ms`). Colors, borders and padding use Dialog tokens; backdrop tokens apply only to overlay mode. No touch/swipe gesture or automatic responsive breakpoint is included.
 
-See the [accessibility specification](docs/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
+See the [accessibility specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
 
 ## Storybook
 

@@ -1,3 +1,6 @@
+import { tagNameCollision as sharedTagNameCollision } from 'delightful-tags'
+import type { Snapshot } from 'xstate'
+import type { FormPersistence } from '../forms/scoped-form-write.js'
 import { normalizedName } from '#lib/domain/names.js'
 import type { z } from 'zod'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
@@ -16,6 +19,20 @@ import { canEditCategoriesAndTags } from '#lib/domain/organization-permissions.j
 import { setup, types, initialTransition } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
+
+/** Finance selects its kind namespace; shared code owns name equivalence. */
+export function tagNameCollision(
+	tags: ManagementObservation['tags'],
+	kind: ManagementObservation['tags'][number]['kind'],
+	name: string,
+	excludeId?: string
+) {
+	return sharedTagNameCollision(
+		tags.filter((tag) => tag.kind === kind),
+		name,
+		excludeId
+	)
+}
 
 export function managementScope(facts: ManagementObservation): ManagementScope {
 	return {
@@ -94,10 +111,25 @@ export function createManagementAvailability(binding: object) {
 								(t) =>
 									t.id === intent.id &&
 									t.organizationId === f.organizationId &&
-									t.archivedAt === null
+									((intent.action ?? 'archive') !== 'archive' || t.archivedAt === null)
 							))
 					)
 						return { target: 'unavailableReference' }
+					if (
+						intent?.kind === 'archiveTag' &&
+						intent.action === 'delete' &&
+						f.membership?.role !== 'owner' &&
+						f.membership?.role !== 'admin'
+					)
+						return { target: 'readOnly' }
+					if (
+						intent?.kind === 'archiveTag' &&
+						(intent.action === 'rename' || intent.action === 'restore')
+					) {
+						const tag = f.tags.find((tag) => tag.id === intent.id)
+						if (tag && tagNameCollision(f.tags, tag.kind, intent.name ?? tag.name, tag.id))
+							return { target: 'duplicateName' }
+					}
 					if (
 						intent?.kind === 'createTag' &&
 						intent.categoryId !== null &&
@@ -112,12 +144,10 @@ export function createManagementAvailability(binding: object) {
 						return { target: 'unavailableReference' }
 					if (
 						intent?.kind === 'createTag' &&
-						f.tags.some(
-							(tag) =>
-								tag.organizationId === f.organizationId &&
-								tag.kind === intent.tagKind &&
-								tag.archivedAt === null &&
-								normalizedName(tag.name) === normalizedName(intent.name)
+						tagNameCollision(
+							f.tags.filter((tag) => tag.organizationId === f.organizationId),
+							intent.tagKind,
+							intent.name
 						)
 					)
 						return { target: 'duplicateName' }
@@ -186,23 +216,38 @@ export function createManagementFormOptions(dependencies: {
 	observe: () => ManagementObservation
 }) {
 	const availability = createManagementAvailability(dependencies.binding)
-	return function formOptions<Values, Result>(options: {
-		schema: z.ZodType<Values>
-		successContent: 'retain' | 'replace'
-		assessmentObservation?: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => ManagementObservation
-		write: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => Promise<Result>
-	}) {
+	return function formOptions<
+		Values,
+		Result,
+		PersistenceSnapshot extends Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		> = Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		>
+	>(
+		options: {
+			schema: z.ZodType<Values>
+			successContent: 'retain' | 'replace'
+			assessmentObservation?: (
+				input: FormOperationInput<Values, ManagementScope, ManagementObservation>
+			) => ManagementObservation
+		} & FormPersistence<
+			Values,
+			Result,
+			ManagementReason,
+			ManagementScope,
+			ManagementObservation,
+			PersistenceSnapshot
+		>
+	) {
 		return createSingleWriteFormOptions<
 			Values,
 			Result,
 			ManagementReason,
 			ManagementScope,
 			ManagementObservation,
-			SnapshotFrom<typeof availability>
+			SnapshotFrom<typeof availability>,
+			PersistenceSnapshot
 		>({
 			...options,
 			mode: 'create',

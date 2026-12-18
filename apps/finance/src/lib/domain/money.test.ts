@@ -89,3 +89,38 @@ describe('formatSignedMoney', () => {
 		expect(formatSignedMoney(6500000n, 'TZS')).toBe('TSh\u00a065,000.00')
 	})
 })
+
+describe('exact formatting boundaries', () => {
+	it('preserves every minor unit of the maximum safe numeric input', () => {
+		expect(formatMoney(Number.MAX_SAFE_INTEGER, 'USD')).toBe('$90,071,992,547,409.91')
+		expect(formatMoney(Number.MAX_SAFE_INTEGER, 'KWD')).toBe('KWD\u00a09,007,199,254,740.991')
+	})
+	it.each([NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])(
+		'rejects invalid numeric input %s',
+		(value) => {
+			expect(() => formatMoney(value, 'USD')).toThrow(RangeError)
+		}
+	)
+	it('preserves arbitrary bigint totals and currency precision', () => {
+		expect(formatSignedMoney(-123456789012345678901n, 'KWD')).toBe(
+			'-KWD\u00a0123,456,789,012,345,678.901'
+		)
+		expect(formatSignedMoney(123456789012345678901n, 'JPY')).toBe('¥123,456,789,012,345,678,901')
+	})
+	it.each(['en-US', 'de-DE', 'ar-EG', 'fa-IR'])(
+		'preserves localized signs and negative subunits in %s',
+		(locale) => {
+			for (const currency of ['USD', 'KWD']) {
+				const value = currency === 'USD' ? -0.01 : -0.001
+				expect(formatSignedMoney(-1n, currency, locale)).toBe(
+					new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value)
+				)
+			}
+		}
+	)
+	it('uses the requested locale independently on consecutive calls', () => {
+		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('€1,234.56')
+		expect(formatMoney(123456, 'EUR', 'de-DE')).toBe('1.234,56\u00a0€')
+		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('€1,234.56')
+	})
+})
