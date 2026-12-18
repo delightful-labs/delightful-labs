@@ -95,6 +95,17 @@ Copying one app's orchestration into the other does not meet this requirement.
   plus the Clipper extension integration where its host is affected. Document any
   retained structural exception with a concrete feature/native constraint for
   explicit review; historical architecture is not a feature constraint.
+- **FP-09 — Native transport and build integration.** Both apps use one shared
+  Jazz server/client configuration and build contract, including provider/backend
+  module identity, account-proof renewal, cold offline reopening and reconnect.
+  Jazz owns credential publication, renewal and connection demand; apps must not
+  add separate retry/sign-in managers or assume idle clients connect eagerly.
+  App schemas, deployment namespaces and existing account selections remain
+  explicit inputs. Consolidate native authority/proxy fixture ownership and run
+  the common behavioral suite against both production adapters, retaining
+  independent-replica tests as additional evidence. Record current differences in
+  the [integration follow-up](implementation-inventory.md#beta11-integration-follow-up-2026-12-18);
+  this requirement does not authorize an immediate runtime refactor or data reset.
 
 Acceptance requires one common behavioral qualification suite against both real
 app adapters, alongside existing affected native/browser suites. It must cover
@@ -104,6 +115,11 @@ reports; Window detach; rejected/unknown writes and failed release; close orderi
 and overdue closure retaining its actual owners. Separate green app suites alone
 do not establish parity. Shared internals may differ from older implementations,
 but the observable common contract must match in both production compositions.
+Qualification must distinguish completed domain/reader cleanup from confirmed
+identity restoration before reload, and exercise cold offline writes followed by
+native proof renewal and authoritative acceptance after reconnect. An unanswered
+authority case must demonstrate an opened connection and sent work while replies
+are withheld, after actual application demand rather than an idle-client timer.
 
 Keep domain schemas, enforced permissions, money/check/transfer rules, clipping,
 reader/capture effects, extension capabilities and app copy app-owned. This work

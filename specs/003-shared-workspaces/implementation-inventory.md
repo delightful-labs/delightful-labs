@@ -193,6 +193,52 @@ family and one pinning convention instead of upgrading each app independently.
 Evidence: the Finance, Clipper web/extension/root and Local First manifests and
 resolved local package versions. No dependency upgrade is part of this review.
 
+### Beta.11 integration follow-up (2026-12-18)
+
+The account-sharing integration exposes additional work under F2/F3/F4/F7 and
+FP-09. These are remaining normalization tasks, not new product differences or
+completed extractions. The current PR fixes its affected integration/tests; the
+larger host/build/qualification convergence remains a follow-up.
+
+- **Restoration and resource completion:** Clipper's reader lease and native
+  account restoration settle independently. Its delayed-cleanup test must observe
+  both before reloading. Finance composes recovery through the shared coordinator;
+  Clipper retains its separate surrounding host/readiness composition described
+  in F2/F3. The common suite must exercise this ordering in both real adapters,
+  including invalid input, held cleanup and restoration failure.
+- **Server/build binding:** both apps now use Local First's
+  `backend/jazz/hosted-client` for beta.11's native explicit backend clients and
+  native `sessionFor` request verification. Build configuration still differs:
+  Clipper externalizes `jazz-tools`; Finance bundles other Jazz entries and Zod
+  while externalizing `jazz-tools/backend` and `jazz-tools/vercel`. Bundling the
+  provider separately from the installed backend produced two native-engine
+  registries and broke Finance's Vercel build. Consolidate a supported shared
+  server/build binding, preserving dependency-specific Zod resolution until F7's
+  version decision is implemented. There must be one installed native engine;
+  simply copying either app's externalization list is not the acceptance target.
+- **Authority/transport qualification:** both apps already import the same
+  `scripts/testing/silent-jazz-proxy.ts`, but their surrounding harnesses differ.
+  Clipper's startup suite owns an independently restartable core behind its web
+  backend and opens Window-native replicas through `workspace-startup/replica.ts`;
+  Finance has its Worker fixture, disposable backend and production startup/PWA
+  harnesses. Share authority/proxy lifetime and completion assertions, then run
+  the same contract against production Worker bindings in both apps. Keep
+  independent-replica qualification as supplemental evidence, not a substitute.
+- **Cold reopen and credential renewal:** include persistent browser restart,
+  offline local writes and subsequent authoritative reads in that common suite.
+  Native Jazz owns post-quantum key publication, proof renewal and lazy connection
+  establishment. Do not normalize by weakening native authentication, adding an
+  app retry loop, or requiring background traffic before any work is requested.
+
+Evidence: [Finance build](../../apps/finance/vite.config.ts),
+[Clipper build](../../apps/clipper/apps/web/vite.config.ts),
+[Clipper delayed reader cleanup](../../apps/clipper/apps/web/tests/worker/resource-recovery.spec.ts),
+[Clipper startup fixture](../../apps/clipper/apps/web/tests/workspace-startup.spec.ts),
+[Finance cold attachment restart](../../apps/finance/tests/transaction-attachments.e2e.ts),
+and the shared [backend binding](../../packages/local-first/src/lib/backend/jazz/hosted-client.ts).
+No new foundation implementation, account namespace migration or production
+cutover is authorized by this inventory amendment.
+
 ### Differences that should remain app-owned
 
 - Finance organizations, account grants, financial invariants, money/check/transfer
