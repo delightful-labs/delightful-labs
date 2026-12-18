@@ -211,6 +211,7 @@
 		"transaction_upload_failed": "The transaction was saved, but some images could not be attached."
 	},
 	"labels": {
+		"language": "Language",
 		"password": "Password",
 		"with_password": "With a password",
 		"without_password": "Without a password",

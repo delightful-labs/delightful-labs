@@ -1,0 +1,12 @@
+{
+	"profile": {
+		"crop_apply": "Tumia upunguzaji huu",
+		"crop_failed": "Picha hii haikuweza kupunguzwa. Chagua picha nyingine na ujaribu tena.",
+		"crop_instruction": "Buruta eneo la kupunguza ili kuchagua sehemu ya picha ya kubaki.",
+		"crop_resize_bottom_left": "Badili ukubwa wa eneo la kupunguza kutoka kona ya chini kushoto",
+		"crop_resize_bottom_right": "Badili ukubwa wa eneo la kupunguza kutoka kona ya chini kulia",
+		"crop_resize_top_left": "Badili ukubwa wa eneo la kupunguza kutoka kona ya juu kushoto",
+		"crop_resize_top_right": "Badili ukubwa wa eneo la kupunguza kutoka kona ya juu kulia",
+		"crop_reposition": "Sogeza eneo la kupunguza kwa vitufe vya mishale"
+	}
+}

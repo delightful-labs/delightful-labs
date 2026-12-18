@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
+	import { getLocale, isLocale, setLocale } from '#lib/paraglide/runtime.js'
 	import AppNavigationLink from './AppNavigationLink.svelte'
-	import { NavigationGroup, Navigation } from 'delightful-ui'
+	import { NavigationGroup, Navigation, Select } from 'delightful-ui'
 	import type { ComponentProps } from 'svelte'
 	import AppDrawerContentSection from './AppDrawerContentSection.svelte'
 	import WorkspaceSelector from '../workspaces/WorkspaceSelector.svelte'
@@ -25,6 +26,11 @@
 		organizationQueries: ComponentProps<typeof QueryContent>['queries']
 		onOrganizationChange: (value: string) => void
 	} = $props()
+	function changeLanguage(event: Event) {
+		if (!(event.currentTarget instanceof HTMLSelectElement)) return
+		const locale = event.currentTarget.value
+		if (isLocale(locale) && locale !== getLocale()) setLocale(locale)
+	}
 </script>
 
 <li>
@@ -41,6 +47,12 @@
 			>
 				<WorkspaceSelector {organizations} {organizationId} onchange={onOrganizationChange} />
 			</QueryContent>
+		</AppDrawerContentSection>
+		<AppDrawerContentSection>
+			<Select label={m['labels.language']()} value={getLocale()} onchange={changeLanguage}>
+				<option value="en" lang="en">English</option>
+				<option value="sw" lang="sw">Kiswahili</option>
+			</Select>
 		</AppDrawerContentSection>
 		<Navigation label={m['navigation.settings']()}>
 			<li>

@@ -73,6 +73,8 @@ test(
 		await expect(selector).toBeDisabled()
 		await expect(settings.getByRole('link', { name: 'Workspaces', exact: true })).toBeVisible()
 		await settingsSummary.press('Tab')
+		await expect(settings.getByRole('combobox', { name: 'Language', exact: true })).toBeFocused()
+		await page.keyboard.press('Tab')
 		await expect(settings.getByRole('link', { name: 'Workspaces', exact: true })).toBeFocused()
 		const workspaceId = await selector.inputValue()
 		await settings.getByRole('link', { name: 'Workspaces', exact: true }).click()

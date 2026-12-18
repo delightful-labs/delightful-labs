@@ -5,5 +5,5 @@
 		"pathPattern": "./messages/recovery/{locale}.json"
 	},
 	"baseLocale": "en",
-	"locales": ["en"]
+	"locales": ["en", "sw"]
 }

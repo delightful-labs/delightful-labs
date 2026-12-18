@@ -1,0 +1,594 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"accounts": {
+		"archive_interrupted_saved": "Akaunti iliwekwa kwenye kumbukumbu kwenye kifaa hiki kabla ya kitendo kuisha.",
+		"archive_restricted": "Huna ruhusa ya kuweka akaunti hii kwenye kumbukumbu.",
+		"archive_scope_changed": "Mazingira ya kazi au ruhusa zimebadilika kabla ya uwekaji kwenye kumbukumbu kukamilika.",
+		"archive_session_unavailable": "Vitendo vya akaunti havipatikani hadi kipindi chako kiwe tayari.",
+		"create_restricted": "Wamiliki na wasimamizi wa mazingira ya kazi pekee ndio wanaoweza kuongeza akaunti.",
+		"create_session_unavailable": "Huwezi kufungua akaunti hadi kipindi chako kiwe tayari. Ikiwa kipindi chako kimebadilika, fungua ukurasa huu tena.",
+		"delete_access_description": "Ruhusa ya kufuta hutolewa kando na ruhusa ya kuandika kwenye akaunti.",
+		"delete_access_for_name": "Ruhusu {name} kufuta miamala",
+		"empty": {
+			"title": "Anza na sehemu moja unayohifadhi pesa."
+		},
+		"type": {
+			"bank": "Benki",
+			"card": "Kadi"
+		}
+	},
+	"actions": {
+		"sign_out": "Ondoka",
+		"download_subject": "Pakua {subject}",
+		"imported": "Imeingizwa",
+		"existing": "Tayari ipo",
+		"omitted": "Imerukwa",
+		"add_another_subject": "Ongeza {subject} zaidi",
+		"add_sample_count_kind_subjects": "Ongeza {subjects} ya mfano {count} ya {kind}",
+		"add_subject": "Ongeza {subject}",
+		"add_subject_name": "Ongeza {subject} “{name}”",
+		"archive_button": "Weka kwenye kumbukumbu",
+		"archive_subject": "Weka {subject} kwenye kumbukumbu",
+		"back_to_subject": "Rudi kwenye {subject}",
+		"cancel": "Ghairi",
+		"clear_selected_subject": "Ondoa uteuzi wa {subject}",
+		"close": "Funga",
+		"close_subject": "Funga {subject}",
+		"create_another_subject": "Unda {subject} zaidi",
+		"create_subject": "Unda {subject}",
+		"delete_subject": "Futa {subject}",
+		"disconnect_subject": "Kata muunganisho wa {subject}",
+		"discover_subject": "Tafuta {subject}",
+		"dismiss": "Ondoa",
+		"edit_subject": "Hariri {subject}",
+		"filter_subject": "Chuja {subject}",
+		"search_subject": "Tafuta {subject}",
+		"link_existing_subject": "Unganisha kutoka kwenye orodha: {subject}",
+		"manage_subject": "Simamia {subject}",
+		"move_down_name": "Sogeza {name} chini",
+		"move_up_name": "Sogeza {name} juu",
+		"open_subject": "Fungua {subject}",
+		"remove_name": "Ondoa {name}",
+		"remove_subject": "Ondoa {subject}",
+		"restore_subject": "Rejesha {subject}",
+		"retry": "Jaribu tena",
+		"save": "Hifadhi",
+		"save_subject": "Hifadhi {subject}",
+		"select_existing_subject": "Chagua kutoka kwenye orodha: {subject}",
+		"select_subject": "Chagua {subject}",
+		"show_subject": "Onyesha {subject}",
+		"toggle_subject": "Badili uteuzi wa {subject}",
+		"unlink_subject": "Tenganisha {subject}"
+	},
+	"app": {
+		"description": "Programu ya kufuatilia fedha binafsi inayotanguliza kuhifadhi data kwenye kifaa chako.",
+		"name": "Delightful Finance",
+		"short_name": "Finance"
+	},
+	"archive_filter": {
+		"active": "Chaguo-msingi (zisizo kwenye kumbukumbu)",
+		"all": "Zote",
+		"archived": "Zilizo kwenye kumbukumbu pekee"
+	},
+	"bank": {
+		"reconnect_existing_accounts": "Unganisha tena akaunti zilizopo",
+		"system_account_name": "Usawazishaji wa benki",
+		"account_already_linked": "Akaunti hii ya kwenye kifaa tayari imeunganishwa na akaunti nyingine ya mtoa huduma. Ongeza akaunti mpya au chagua akaunti ambayo haijaunganishwa.",
+		"cancelled": "Kitendo kimeghairiwa. Taarifa ya uthibitishaji imefungwa. Ikiwa matumizi ya tokeni yalikuwa yameanza, ibatilishe kwenye SimpleFIN kabla ya kuunganisha tena.",
+		"claim_failure": "Tokeni ya usanidi haikuweza kutumika. Huenda tayari imetumika au imefichuka; ibatilishe kwenye SimpleFIN na upate tokeni mpya.",
+		"failed": "Imeshindikana",
+		"failure": "Kitendo kimeshindikana au uthibitishaji wa passkey umeghairiwa. Hakutakuwa na jaribio jingine la kiotomatiki. Hakiki passkey yako, muunganisho na ulinganishaji wa akaunti.",
+		"idle_step": "{step} ili kuanza.",
+		"invalid_setup_token": "Tokeni hii ya usanidi si sahihi au inatumia anwani ya SimpleFIN isiyotumika hapa. Bandika tokeni nzima ya usanidi kutoka SimpleFIN Bridge. Hakuna ombi lililotumwa kwa mtoa huduma na tokeni haijatumika.",
+		"locked": "Imefungwa. Kila kitendo kinahitaji passkey yako ya awali.",
+		"locking_unavailable": "Kivinjari hiki hakiwezi kuratibu vitendo vya benki katika vichupo tofauti. Tumia kivinjari kinachotumia Web Locks.",
+		"lost_passkey": "Umepoteza passkey?",
+		"manual_only": "Miamala huletwa tu unapobonyeza Sawazisha sasa. Kila kitendo cha mtoa huduma kinahitaji uthibitishaji wa passkey.",
+		"mapping_failure": "Akaunti iliyolinganishwa iko kwenye kumbukumbu, haipatikani au haijabainika. Tafuta akaunti na ulinganishe kila akaunti ya mtoa huduma na akaunti hai ya kwenye kifaa, kisha ujaribu tena mwenyewe.",
+		"mode_mismatch": "Mazingira haya ya kazi yana muunganisho wa benki wa hali nyingine. Chagua mazingira maalumu ya kazi kwa hali hii, au anzisha programu tena kwa mpangilio wa majaribio unaolingana. Muunganisho uliopo haujabadilishwa.",
+		"other_tab": "Kitendo cha benki tayari kinaendelea kwenye kichupo kingine. Subiri kikamilike, kisha ujaribu tena.",
+		"partial": "Kwa sehemu",
+		"partial_success": "Usawazishaji umekamilika lakini baadhi ya rekodi zimerukwa au kumekuwa na hitilafu za mtoa huduma. Taarifa ya uthibitishaji imefungwa.",
+		"passkey_failure": "Usimbaji fiche kwa passkey haukuweza kuthibitishwa. Tokeni yako ya usanidi haijatumika. Tumia kivinjari na kidhibiti cha nywila vinavyoendana.",
+		"passkey_help": "Kwanza unda passkey. Kisha tutaeleza majaribio mawili tofauti: kusimba fiche sampuli isiyo na madhara na kuifungua tena. Tokeni yako ya SimpleFIN hutumika tu baada ya majaribio yote mawili kufaulu na wewe kuchagua kuhifadhi muunganisho.",
+		"provider_failure": "SimpleFIN haikuweza kukamilisha ombi. Angalia muunganisho au idhinisha tena akaunti zako kwenye SimpleFIN, kisha ujaribu tena mwenyewe.",
+		"recovery": "Unganisha tena kwa tokeni mpya ya usanidi na passkey mpya. Data iliyoingizwa na ulinganishaji wa akaunti vitabaki. Kukata muunganisho pia kunahitaji kubatilisha ruhusa kwenye SimpleFIN ili taarifa za uthibitishaji zilizonakiliwa awali zisiweze kutumika.",
+		"restricted": "Chagua mazingira ya kazi ambamo wewe ni mmiliki au msimamizi ili kusimamia muunganisho wako wa benki.",
+		"result_time_outcome_imported_existing_omitted": "Usawazishaji wa mwisho: {time}. Matokeo: {outcome}. Zilizoingizwa: {imported}; zilizokuwapo: {existing}; zilizorukwa: {omitted}.",
+		"save_failure": "Tokeni imetumika lakini muunganisho uliosimbwa fiche haukuhifadhiwa. Batilisha muunganisho huu kwenye SimpleFIN na uunganishe tena kwa tokeni mpya.",
+		"setup_creating_body": "Chagua kidhibiti chako cha nywila na uidhinishe uundaji wa passkey. Passkey hii italinda muunganisho wako wa SimpleFIN. Tokeni yako ya usanidi haijatumika.",
+		"setup_creating_title": "Hatua ya 2: Unda passkey yako",
+		"setup_encrypt_action": "Jaribu usimbaji fiche kwa passkey yangu",
+		"setup_encrypt_body": "Passkey yako imeundwa. Sasa itumie kusimba fiche sampuli isiyo na madhara. Hii hukagua uwezo wa kusimba fiche bila kutumia tokeni yako ya SimpleFIN.",
+		"setup_encrypt_title": "Hatua ya 3: Jaribu usimbaji fiche",
+		"setup_encrypt_waiting": "Idhinisha ombi la passkey ili kusimba fiche sampuli. Tokeni yako ya usanidi haijatumika.",
+		"setup_offline": "Usanidi wa usawazishaji wa benki haupatikani bila intaneti. Unganisha kwenye intaneti ili kuendelea.",
+		"setup_progress": "Maendeleo ya usanidi wa muunganisho wa benki",
+		"setup_save_action": "Unganisha na uhifadhi kwa usalama",
+		"setup_save_body": "Majaribio yote mawili yamefaulu. Endelea kutumia tokeni yako ya SimpleFIN ya matumizi ya mara moja, kusimba fiche taarifa ya uthibitishaji na kuhifadhi muunganisho. Hatua hii haileti akaunti wala miamala.",
+		"setup_save_title": "Hatua ya 5: Unganisha SimpleFIN",
+		"setup_saving_body": "Tokeni yako ya SimpleFIN inatumika na taarifa ya uthibitishaji iliyosimbwa fiche inahifadhiwa. Muunganisho utafungwa usanidi utakapokamilika.",
+		"setup_saving_title": "Inahifadhi muunganisho wako",
+		"setup_verify_action": "Jaribu kufungua kwa passkey yangu",
+		"setup_verify_body": "Sampuli imesimbwa fiche. Tumia passkey ileile tena kuthibitisha kwamba inaweza kufungua sampuli. Ukaguzi huu tofauti unathibitisha kwamba muunganisho unaweza kurejeshwa baadaye.",
+		"setup_verify_title": "Hatua ya 4: Jaribu kufungua",
+		"setup_verify_waiting": "Idhinisha ombi la passkey ili kufungua sampuli. Tokeni yako ya usanidi haijatumika.",
+		"step_completed": "imekamilika",
+		"step_connect": "Unganisha",
+		"step_encrypt": "Jaribu usimbaji fiche",
+		"step_token": "Ingiza tokeni ya usanidi",
+		"step_upcoming": "haijakamilika",
+		"step_verify": "Jaribu kufungua",
+		"succeeded": "Imefaulu",
+		"success": "Kitendo kimekamilika. Taarifa ya uthibitishaji imefungwa.",
+		"sync": "Sawazisha sasa (siku 90 zilizopita)",
+		"sync_offline": "Usawazishaji haupatikani bila intaneti. Unganisha kwenye intaneti ili kusawazisha miamala yako ya benki.",
+		"title": "Usawazishaji wa benki",
+		"token": "Tokeni ya usanidi ya SimpleFIN Bridge",
+		"unlock_failure": "Passkey yako ya awali haikuweza kufungua taarifa hii ya uthibitishaji, uthibitishaji umeghairiwa, au rekodi iliyosimbwa fiche si sahihi. Hakuna ombi lililotumwa kwa mtoa huduma. Jaribu kivinjari na kidhibiti cha nywila vinavyoendana, au unganisha tena ikiwa passkey imepotea.",
+		"waiting": "Inasubiri taarifa za uthibitishaji zilizosimbwa fiche kunakiliwa, au muunganisho mpya unahitajika.",
+		"working": "Inasubiri uthibitishaji wa passkey au kukamilisha kitendo ulichoomba…",
+		"log_result_failed": "Usawazishaji umeisha, lakini maelezo ya mwisho ya kumbukumbu yake hayakuweza kuhifadhiwa. Matokeo ya uingizaji yanayoonyeshwa bado yanatumika.",
+		"log_title": "Historia ya usawazishaji",
+		"log_unresolved": "Uthibitisho wa mwisho wa uingizaji haujapatikana"
+	},
+	"currencies": {
+		"tanzanian_shilling": "Shilingi ya Tanzania",
+		"us_dollar": "Dola ya Marekani"
+	},
+	"database": {
+		"offline": "Bila intaneti",
+		"online": "Imeunganishwa kwenye intaneti",
+		"start_error": "Taarifa zako za fedha hazikuweza kufunguliwa.",
+		"starting": "Inapakia taarifa zako za fedha…",
+		"version_conflict": "Finance imefunguliwa katika toleo jingine. Sasisha madirisha yako mengine ya Finance ili kuendelea. Dirisha hili litaendelea kiotomatiki."
+	},
+	"defaults": {
+		"categories": {
+			"groceries": "Vyakula na mahitaji ya nyumbani",
+			"housing": "Makazi",
+			"other_expense": "Matumizi mengine",
+			"other_income": "Mapato mengine",
+			"salary": "Mshahara",
+			"transport": "Usafiri",
+			"uncategorized": "Bila kundi"
+		},
+		"workspace": "Mazingira binafsi ya kazi"
+	},
+	"developer": {
+		"account_id": "Kitambulisho cha akaunti ya sasa",
+		"browser_origin": "Asili ya kivinjari",
+		"jazz_app_id": "Kitambulisho cha programu ya Jazz",
+		"jazz_inspector": "Kikaguzi cha Jazz",
+		"jazz_server_url": "URL ya seva ya Jazz",
+		"menu": "Menyu ya msanidi programu",
+		"stately_inspector": "Stately Inspector",
+		"unavailable": "Haipatikani"
+	},
+	"errors": {
+		"permission_denied": "Huna ruhusa ya kufanya hivi.",
+		"data_changed": "Data imebadilika. Tafadhali jaribu tena.",
+		"operation_failed": "Ombi halikuweza kukamilishwa. Tafadhali jaribu tena.",
+		"already_selected_subject_name": "Tayari umechagua {subject} {name}.",
+		"archive_subject": "Imeshindikana kuweka {subject} kwenye kumbukumbu.",
+		"date_range_invalid": "Ingiza tarehe ya mwanzo na tarehe ya mwisho iliyo sawa na au baada ya tarehe ya mwanzo.",
+		"load_subject": "Imeshindikana kupakia {subject}.",
+		"not_found_description": "Ukurasa unaoutafuta haukupatikana.",
+		"not_found_title": "Ukurasa haukupatikana",
+		"save_subject": "Imeshindikana kuhifadhi {subject}.",
+		"unexpected_description": "Ukurasa haukuweza kupakiwa. Tafadhali jaribu tena.",
+		"unexpected_title": "Hitilafu imetokea"
+	},
+	"forms": {
+		"completion_failed": "Mabadiliko yako yamehifadhiwa, lakini ukurasa unaofuata haukuweza kufunguliwa. Jaribu tena kuufungua bila kuhifadhi upya.",
+		"duplicate_name": "Tayari kuna kipengee hai chenye jina hili. Chagua jina jingine.",
+		"enter_subject": "Ingiza {subject}",
+		"interrupted_saved": "Mabadiliko yalihifadhiwa kwenye kifaa hiki kabla ya ombi kuisha. Angalia rekodi ya awali kabla ya kujaribu tena.",
+		"linked_transfer_requires_unlink": "Tenganisha uhamisho huu kabla ya kubadilisha kiasi, akaunti au sarafu yake.",
+		"load_failed": "Taarifa za kuhariri hazikuweza kupakiwa.",
+		"no_categories": "Hakuna kundi linalofaa linalopatikana kwa muamala huu.",
+		"profile_unavailable": "Wasifu wako haupatikani kwa kuhaririwa.",
+		"protected_record": "Makundi ya mfumo hayawezi kuwekwa kwenye kumbukumbu.",
+		"read_only": "Huna ruhusa ya kufanya mabadiliko haya.",
+		"scope_changed": "Mazingira ya kazi, utambulisho, rekodi au ruhusa zako zimebadilika kabla ya ombi hili kukamilika.",
+		"select_subject": "Chagua chaguo la {subject}",
+		"session_unavailable": "Uhariri haupatikani hadi kipindi chako kiwe tayari. Ikiwa kipindi chako kimebadilika, fungua ukurasa huu tena.",
+		"settling": "Inakamilisha mabadiliko yako…",
+		"unavailable_reference": "Rekodi iliyochaguliwa haipatikani tena katika mazingira haya ya kazi. Chagua rekodi inayopatikana na ujaribu tena.",
+		"unknown": "Matokeo ya kuhifadhi hayajulikani. Angalia rekodi zako kabla ya kujaribu tena.",
+		"validation_error": "Kagua fomu na ujaribu tena."
+	},
+	"images": {
+		"avatar_alt": "Picha yako ya wasifu",
+		"avatar_resize": "Ukubwa wa picha hubadilishwa kwa ajili ya picha yako ya wasifu.",
+		"crop_avatar_title": "Punguza picha yako ya wasifu",
+		"edit_failed": "Picha haikuweza kuhaririwa. Ikague kabla ya kujaribu tena.",
+		"formats": "Picha za JPEG, PNG au WebP.",
+		"max_count": "Hadi picha tano kwa kila muamala.",
+		"max_file_size": "Hadi MiB 10 kwa kila picha.",
+		"preview_name": "Hakiki ya {name}",
+		"remove_failed": "Picha hii haikuweza kuondolewa. Jaribu tena.",
+		"transaction_upload_failed": "Muamala umehifadhiwa, lakini baadhi ya picha hazikuweza kuambatishwa."
+	},
+	"labels": {
+		"language": "Lugha",
+		"password": "Nenosiri",
+		"with_password": "Kwa nenosiri",
+		"without_password": "Bila nenosiri",
+		"actions": "Vitendo",
+		"all_subjects": "Bila kuchuja: {subjects}",
+		"amount": "Kiasi",
+		"calculated_balance": "Salio lililokokotolewa",
+		"cash": "Taslimu",
+		"currency": "Sarafu",
+		"currency_code": "Sarafu: {code}",
+		"current_subject": "{subject} — sasa",
+		"custom": "Maalumu",
+		"last_week": "Wiki iliyopita",
+		"last_month": "Mwezi uliopita",
+		"description": "Maelezo",
+		"display_name": "Jina la kuonyesha",
+		"end_subject": "Mwisho: {subject}",
+		"linked_name": "Imeunganishwa na {name}",
+		"memo": "Maelezo ya ziada",
+		"more_subjects": "{subjects} zaidi",
+		"next_subject": "Inayofuata: {subject}",
+		"no_subject": "Hakuna {subject}",
+		"no_subjects_in_period": "Hakuna {subjects} katika kipindi hiki.",
+		"no_subjects_yet": "Hakuna {subjects} bado.",
+		"page_number": "Ukurasa wa {number}",
+		"previous_subject": "Iliyotangulia: {subject}",
+		"selected_subjects": "Uteuzi: {subjects}",
+		"start_subject": "Mwanzo: {subject}",
+		"status_subject": "Hali: {subject}",
+		"subject_date": "Tarehe: {subject}",
+		"subject_details": "Maelezo: {subject}",
+		"subject_method": "Njia: {subject}",
+		"subject_name": "Jina: {subject}",
+		"subject_number": "Namba: {subject}",
+		"subject_recovery": "Urejeshaji: {subject}",
+		"subject_settings": "Mipangilio: {subject}",
+		"subject_type": "Aina: {subject}",
+		"subjects_by_subject": "{subjects} kulingana na {subject}",
+		"subjects_in_period": "{subjects} katika kipindi hiki",
+		"total_subject_amount": "Jumla ya {subject}: {amount}",
+		"unspecified": "Haijabainishwa"
+	},
+	"login": {
+		"atproto_handle": "Jina la mtumiaji la AT Protocol",
+		"atproto_sign_in": "Ingia kwa AT Protocol",
+		"atproto_working": "Inaingia…",
+		"atproto_failed": "Kuingia hakukuweza kukamilishwa. Tafadhali jaribu tena.",
+		"switch_notice": "Kuingia kunaweza kufungua akaunti nyingine ya Finance. Akaunti yako ya sasa itahifadhiwa, na akaunti hazitaunganishwa.",
+		"continue_sign_in": "Endelea kuingia",
+		"sign_out_failed": "Kuondoka hakukuweza kukamilishwa. Tafadhali jaribu tena.",
+		"description": "Ingiza kifungu cha urejeshaji cha akaunti iliyopo inayohifadhi data kwanza kwenye kifaa.",
+		"navigation_error": "Akaunti yako imerejeshwa, lakini ukurasa uliokusudiwa haukuweza kufunguliwa. Jaribu tena au tumia viungo vya urambazaji.",
+		"opening_destination": "Inafungua akaunti yako…",
+		"recovery_phrase": "Kifungu cha urejeshaji",
+		"restore_error": "Akaunti haikuweza kurejeshwa. Kagua kifungu cha urejeshaji na ujaribu tena.",
+		"session_error": "Akaunti haikuweza kurejeshwa. Tafadhali jaribu tena."
+	},
+	"navigation": {
+		"label": "Urambazaji mkuu",
+		"login": "Ingia",
+		"overview": "Muhtasari",
+		"skip_to_main_content": "Ruka hadi maudhui makuu",
+		"settings": "Mipangilio"
+	},
+	"nouns": {
+		"backup": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Nakala rudufu",
+					"countPlural=*": "Nakala rudufu"
+				}
+			}
+		],
+		"account": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Akaunti",
+					"countPlural=*": "Akaunti"
+				}
+			}
+		],
+		"archive": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Kumbukumbu",
+					"countPlural=*": "Kumbukumbu"
+				}
+			}
+		],
+		"avatar": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Picha ya wasifu",
+					"countPlural=*": "Picha za wasifu"
+				}
+			}
+		],
+		"category": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Kundi",
+					"countPlural=*": "Makundi"
+				}
+			}
+		],
+		"check": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Hundi",
+					"countPlural=*": "Hundi"
+				}
+			}
+		],
+		"date": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Tarehe",
+					"countPlural=*": "Tarehe"
+				}
+			}
+		],
+		"expense": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Matumizi",
+					"countPlural=*": "Matumizi"
+				}
+			}
+		],
+		"image": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Picha",
+					"countPlural=*": "Picha"
+				}
+			}
+		],
+		"income": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Mapato",
+					"countPlural=*": "Mapato"
+				}
+			}
+		],
+		"list": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Orodha",
+					"countPlural=*": "Orodha"
+				}
+			}
+		],
+		"order": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Mpangilio",
+					"countPlural=*": "Mipangilio"
+				}
+			}
+		],
+		"page": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Ukurasa",
+					"countPlural=*": "Kurasa"
+				}
+			}
+		],
+		"passkey": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Passkey",
+					"countPlural=*": "Passkey"
+				}
+			}
+		],
+		"payment": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Malipo",
+					"countPlural=*": "Malipo"
+				}
+			}
+		],
+		"permission": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Ruhusa",
+					"countPlural=*": "Ruhusa"
+				}
+			}
+		],
+		"profile": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Wasifu",
+					"countPlural=*": "Wasifu"
+				}
+			}
+		],
+		"tag": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Lebo",
+					"countPlural=*": "Lebo"
+				}
+			}
+		],
+		"transaction": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Muamala",
+					"countPlural=*": "Miamala"
+				}
+			}
+		],
+		"transfer": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Uhamisho",
+					"countPlural=*": "Uhamisho"
+				}
+			}
+		],
+		"workspace": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Mazingira ya kazi",
+					"countPlural=*": "Mazingira ya kazi"
+				}
+			}
+		]
+	},
+	"overview_expenses": {
+		"chart": "Jumla ya matumizi kwa kila kundi. Chagua sehemu ya chati au kundi hapa chini ili kuchuja miamala."
+	},
+	"permissions": {
+		"manage_restricted": "Wamiliki na wasimamizi wa mazingira ya kazi pekee ndio wanaoweza kusimamia ruhusa hii.",
+		"update_failed": "Ruhusa hazikuweza kusasishwa. Tafadhali jaribu tena.",
+		"updated": "Ruhusa zimesasishwa."
+	},
+	"profile": {
+		"name_description": "Acha jina wazi ili kutumia kitambulisho cha akaunti yako.",
+		"name_invalid": "Ingiza jina halali la kuonyesha."
+	},
+	"pwa_update": {
+		"accept": "Sasisha na upakie upya",
+		"activated": "Toleo jipya linatumika. Pakia upya ili kulitumia.",
+		"available": "Toleo jipya linapatikana.",
+		"busy": "Inasasisha na kupakia upya…",
+		"failed": "Usasishaji haukuweza kukamilishwa. Unaweza kujaribu tena.",
+		"later": "Baadaye"
+	},
+	"status": {
+		"preparing_subject": "Inaandaa {subject}…",
+		"download_started": "Upakuaji umeanza.",
+		"archived_subject_name": "Imewekwa kwenye kumbukumbu: {subject} {name}.",
+		"archiving_subject": "Inaweka {subject} kwenye kumbukumbu…",
+		"cancelled": "Ombi limeghairiwa.",
+		"done": "Imekamilika",
+		"loading": "Inapakia…",
+		"loading_subject": "Inapakia {subject}…",
+		"removed_subject_name": "Imeondolewa: {subject} {name}.",
+		"restoring_subject": "Inarejesha {subject}…",
+		"saved": "Imehifadhiwa",
+		"saved_subject": "Imehifadhiwa: {subject}.",
+		"saved_subject_name": "Imehifadhiwa: {subject} {name}.",
+		"selected_subject_name": "Umechagua: {subject} {name}.",
+		"unavailable_subject": "Haipatikani: {subject}"
+	},
+	"sync": {
+		"mutation_rejected": "Mabadiliko yamekataliwa wakati wa usawazishaji. Data yako inaonyesha mabadiliko ya hivi karibuni yaliyokubaliwa."
+	},
+	"tags": {
+		"ambiguous_name": "Zaidi ya lebo moja hai ina jina hili kwa aina hii ya muamala. Rekebisha lebo zinazojirudia kabla ya kuhifadhi.",
+		"kind_unassigned": "Aina haijawekwa; haipatikani kwa miamala mipya hadi uhamishaji wa data ufanyike."
+	},
+	"transactions": {
+		"check_retained": "Hundi imehifadhiwa, lakini muamala haujahifadhiwa. Hifadhi tena ili kutumia hundi ileile.",
+		"created_at": "Iliundwa tarehe",
+		"created_by": "Iliundwa na",
+		"daily_total_amount": "Jumla ya siku: {amount}",
+		"empty": {
+			"title": "Shughuli zako za hivi karibuni zitaonekana hapa."
+		},
+		"metadata": "Taarifa za rekodi",
+		"no_accounts": "Ongeza akaunti kabla ya kurekodi muamala.",
+		"no_accounts_selected": "Chagua akaunti ili kuona miamala yake.",
+		"pagination": {
+			"label": "Kurasa za miamala"
+		},
+		"payment": {
+			"electronic": "Kielektroniki",
+			"transfer": "Uhamisho"
+		},
+		"samples": {
+			"description": "Zana ya usanidi: huhifadhi miamala halisi ya mfano katika akaunti ya kwanza iliyochaguliwa inayoruhusu kuandikwa katika mazingira haya ya kazi.",
+			"failed_count": "Imesimama baada ya kuhifadhi {count} kati ya 25. Chagua akaunti hai inayoruhusu kuandikwa na uhakikishe kuwa kundi linapatikana kabla ya kujaribu tena.",
+			"saved_count": "Imehifadhi miamala ya mfano {count} kati ya 25."
+		},
+		"save_unresolved": "Matokeo ya kuhifadhi hayana uhakika. Hifadhi tena ukiwa umeunganishwa ili kuhakiki rekodi zilezile kabla ya kuandika nyingine. Weka fomu hii wazi hadi matokeo yathibitishwe.",
+		"unavailable": "Muamala huu haupatikani katika mazingira ya kazi yaliyochaguliwa.",
+		"updated_at": "Ilihaririwa mwisho tarehe",
+		"updated_by": "Ilihaririwa mwisho na"
+	},
+	"transfers": {
+		"conflict_notice": "Muunganisho huu wa uhamisho hauwiani. Miamala inayohusiana haijumuishwi kwenye jumla hadi urekebishwe.",
+		"convert_to_transfer": "Badili muamala huu kuwa uhamisho",
+		"delete_effect_both": "Miamala yote miwili na muunganisho wake wa uhamisho vitafutwa. Uhamisho hautaonekana tena kwenye rekodi zako.",
+		"delete_effect_selected": "Muamala huu utatenganishwa na kufutwa. Muamala mwingine utabaki kama mapato au matumizi ya kawaida na kuhesabiwa kwenye jumla.",
+		"delete_saved_both": "Miamala yote miwili iliyounganishwa imefutwa kwenye kifaa hiki.",
+		"delete_saved_selected": "Muamala huu umetenganishwa na kufutwa kwenye kifaa hiki. Muamala mwingine unabaki.",
+		"destination_subject": "Inakokwenda: {subject}",
+		"incompatible": "Chagua akaunti mbili tofauti katika mazingira yale yale ya kazi.",
+		"insufficient_accounts": "Ongeza akaunti ya pili inayoruhusu kuandikwa ili kurekodi uhamisho.",
+		"recovery_required": "Uhamisho haujakamilika. Kagua miamala kabla ya kujaribu tena.",
+		"source_subject": "Inakotoka: {subject}",
+		"suggestions_heading": "Miamala inayolingana"
+	},
+	"workspace": {
+		"create_conflict": "Jaribio hili la kuunda linakinzana na rekodi zilizopo. Jaribu tena kuzipatanisha bila kubadilisha data iliyopo.",
+		"create_failed": "Uundaji wa mazingira ya kazi haukuweza kukamilika. Kagua hifadhi ya kifaa na ujaribu tena jaribio lilelile.",
+		"create_recovered": "Jaribio lisilokamilika la kuunda limepatikana. Kujaribu tena kutatumia utambulisho uleule wa mazingira ya kazi.",
+		"create_unavailable": "Uundaji wa mazingira ya kazi unahitaji wasifu wa kuingia ulio tayari.",
+		"create_unresolved": "Matokeo ya kuhifadhi hayajulikani. Jaribu tena kukagua mazingira yale yale ya kazi kabla ya kuandika upya.",
+		"create_working": "Inaandaa mazingira yako ya kazi…",
+		"empty": "Hakuna mazingira ya kazi unayoweza kufikia. Unda mazingira ya kazi ili kuendelea.",
+		"integrity_conflict": "Rekodi zinazohitajika za mazingira ya kazi zinakinzana. Hakuna rekodi zilizobadilishwa.",
+		"integrity_failed": "Rekodi zinazohitajika za mazingira ya kazi hazikuweza kuthibitishwa. Jaribu tena kuzikagua.",
+		"integrity_partial": "Baadhi ya rekodi zinazohitajika za mazingira ya kazi zinahitaji kurekebishwa. Huenda msimamizi akahitajika kurekebisha uhusishaji wa wasifu.",
+		"integrity_working": "Inakagua rekodi zinazohitajika za mazingira ya kazi…",
+		"loading": "Inaandaa mazingira yako ya kazi…",
+		"settings_saved": "Mipangilio ya mazingira ya kazi imehifadhiwa.",
+		"setup_error": "Mazingira yako ya kazi hayakuweza kuandaliwa.",
+		"unavailable": "Mazingira haya ya kazi au muamala huu haupatikani. Chagua mazingira ya kazi unayoweza kufikia."
+	}
+}

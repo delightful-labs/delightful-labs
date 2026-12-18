@@ -12,6 +12,7 @@
 	import { page } from '$app/state'
 	import { SkipControl } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
+	import { getLocale, getTextDirection, type Locale } from '#lib/paraglide/runtime.js'
 	import WorkspaceIntegrityNotice from '#lib/components/workspaces/WorkspaceIntegrityNotice.svelte'
 	import MutationRejectionNotice from '#lib/components/shared/MutationRejectionNotice.svelte'
 	import JazzStartup from '#lib/components/startup/JazzStartup.svelte'
@@ -25,6 +26,7 @@
 
 	let { children: routeContent }: { children: Snippet } = $props()
 	let client = $state.raw<FinanceWorkerClient>()
+	let mountedLocale = $state<Locale>()
 	let serverUrl = $state('')
 	const emptyImageEditor = readable(null)
 	const imageEditor = $derived(client?.imageEditor ?? emptyImageEditor)
@@ -36,6 +38,10 @@
 		}
 	})
 	onMount(() => {
+		// Prerendered and offline shells start in the base locale.
+		mountedLocale = getLocale()
+		document.documentElement.lang = mountedLocale
+		document.documentElement.dir = getTextDirection(getLocale())
 		serverUrl = new URL(
 			PUBLIC_JAZZ_SERVER_URL === 'same-origin' ? '/jazz' : PUBLIC_JAZZ_SERVER_URL || '/jazz',
 			window.location.origin
@@ -83,7 +89,9 @@
 	})
 </script>
 
-<SkipControl href="#main-content">{m['navigation.skip_to_main_content']()}</SkipControl>
+<SkipControl href="#main-content"
+	>{m['navigation.skip_to_main_content']({}, { locale: mountedLocale ?? getLocale() })}</SkipControl
+>
 <DemoViewport enabled={PUBLIC_SIMPLEFIN_DEMO === 'true'} />
 <main id="main-content">
 	{#if client}
