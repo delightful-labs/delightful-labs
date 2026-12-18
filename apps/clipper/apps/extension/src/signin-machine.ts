@@ -14,7 +14,7 @@ export type ConnectionObservation =
 	| { kind: 'failed' }
 /** Projection of the existing account owner; it carries no credentials or account objects. */
 export function connectionObservation(snapshot: ApplicationSnapshot): ConnectionObservation {
-	if (snapshot.matches({ active: { flow: { running: 'restoring' } } })) return { kind: 'restoring' }
+	if (snapshot.matches({ active: { recovery: 'running' } })) return { kind: 'restoring' }
 	if (
 		snapshot.matches({ active: { feedback: 'restoreFailed' } }) ||
 		snapshot.matches({ active: { feedback: 'restoreInvalid' } })

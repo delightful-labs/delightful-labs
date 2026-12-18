@@ -176,6 +176,15 @@ describe('recovery coordinator failure cleanup', () => {
 		expect(f.navigate).toHaveBeenCalledExactlyOnceWith('/to')
 		expect(done.context.error).toBeUndefined()
 	})
+	it('settles restoration without a navigation continuation', async () => {
+		const f = fixture('none', { kind: 'restore', phrase: 'private-phrase' })
+		f.actor.start()
+		await vi.waitFor(() => expect(f.capability.restoreIdentity).toHaveBeenCalledOnce())
+		f.restore.resolve()
+		expect((await f.done()).context.result).toEqual({ outcome: 'restored', mutation: 'settled' })
+		expect(f.invalidate).toHaveBeenCalledOnce()
+		expect(f.navigate).not.toHaveBeenCalled()
+	})
 	it('keeps ordinary SDK rejection a settled failure without navigation', async () => {
 		const f = fixture()
 		f.actor.start()

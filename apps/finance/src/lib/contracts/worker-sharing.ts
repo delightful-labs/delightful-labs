@@ -1,11 +1,9 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 import { workerSelection, workerSessionRevision } from './worker-scope.js'
 import { accountSharingBundleSchema } from '../validation/accounts.js'
 
-const variant = z.enum(['info', 'loading', 'success', 'error'])
-export const workerSharingMessage = z.strictObject({
-	text: z.string(),
-	variant,
+export const workerSharingMessage = workflowMessage.extend({
 	action: z.literal('signIn').optional()
 })
 export type WorkerSharingMessage = z.output<typeof workerSharingMessage>

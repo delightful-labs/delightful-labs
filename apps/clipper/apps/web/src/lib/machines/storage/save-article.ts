@@ -73,8 +73,6 @@ export function createSaveArticleMachine(cap: ArticleSaveCapability) {
 		return {
 			attempt: {
 				operationId: d.article.id,
-				workspaceId: d.article.id,
-				membershipId: d.article.id,
 				draft: d
 			}
 		}

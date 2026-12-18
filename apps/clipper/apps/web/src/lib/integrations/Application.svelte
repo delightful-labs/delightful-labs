@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { sameWorkerAttachmentScope } from 'delightful-local-first/worker/scope'
 	import { t, action, recoveryMessages } from '../localization/index.js'
 	import { onMount, type Snippet } from 'svelte'
 	import { Button, StatusMessage, Textarea, InputText } from 'delightful-ui'
-	import RecoveryView from 'delightful-local-first/recovery/view'
-	import type { RecoveryPhraseView } from 'delightful-local-first/recovery/contracts'
+	import RecoveryPhrase from 'delightful-local-first/recovery/svelte'
+	import type {
+		RecoveryScopeSource,
+		RecoveryPhraseCapability
+	} from 'delightful-local-first/recovery/contracts'
 	import { openApplicationClient } from '../runtime/worker/client.js'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import type { RuntimeView } from '../runtime/worker/views.js'
@@ -32,10 +36,8 @@
 	let phrase = $state('')
 	let handle = $state('')
 	let oauth = $state<RuntimeView['oauth']>()
-	let recovery = $state<RecoveryPhraseView>({ kind: 'unavailable' })
-	let recoveryAvailable = $state(false)
-	let recoveryScope = ''
-	let accountScope = ''
+	let recovery = $state<{ source: RecoveryScopeSource; capability: RecoveryPhraseCapability }>()
+	let accountScope = 0
 	let client: ReturnType<typeof openApplicationClient> | undefined
 	let bound: ReturnType<ReturnType<typeof openApplicationClient>['library']> | undefined
 	let failed = $state(false)
@@ -49,7 +51,6 @@
 	onMount(() => {
 		if (!appId || !serverUrl) return
 		client = openApplicationClient({
-			appId,
 			serverUrl,
 			...(createWorker ? { createWorker } : {}),
 			publish: (next) => {
@@ -61,24 +62,23 @@
 					bound = undefined
 					return
 				}
-				if (bound?.client.getView().scope !== next.library.scope) {
+				if (
+					!bound ||
+					!sameWorkerAttachmentScope(bound.client.getView().scope, next.library.scope)
+				) {
 					bound = client?.library(next.library)
 					library = bound?.client
 				} else bound.update(next.library)
 			},
-			recovery: (next, available, scope) => {
-				recovery = next
-				recoveryAvailable = available
-				recoveryScope = scope
-			},
 			failed: () => {
 				failed = true
 				library = undefined
-				recovery = { kind: 'closed' }
+				recovery = undefined
 			}
 		})
+		recovery = client.recovery
 		return () => {
-			recovery = { kind: 'closed' }
+			recovery = undefined
 			phrase = ''
 			client?.close()
 		}
@@ -87,9 +87,6 @@
 		event: { type: 'CREATE' | 'LOGOUT' | 'RETRY' } | { type: 'RESTORE'; phrase: string }
 	) {
 		client?.post({ type: 'ACCOUNT', scope: accountScope, event })
-	}
-	function recover(type: 'REVEAL' | 'RETRY' | 'HIDE') {
-		client?.post({ type: 'RECOVERY', scope: recoveryScope, event: { type } })
 	}
 </script>
 
@@ -153,12 +150,10 @@
 				<Button type="submit">{action('restore', 'account')}</Button>
 			</form>
 		{/if}
-		{#if recoveryAvailable}<RecoveryView
-				labels={recoveryMessages()}
-				view={recovery}
-				onReveal={() => recover('REVEAL')}
-				onRetry={() => recover('RETRY')}
-				onHide={() => recover('HIDE')}
+		{#if recovery}<RecoveryPhrase
+				source={recovery.source}
+				capability={recovery.capability}
+				messages={recoveryMessages()}
 			/>{/if}
 		{#if !shell}{@render retryControls()}{/if}
 		{#if view?.canLogout}<Button type="button" onclick={() => account({ type: 'LOGOUT' })}

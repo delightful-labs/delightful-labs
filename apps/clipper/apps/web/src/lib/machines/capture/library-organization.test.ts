@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { libraryMachine, selectLibraryView } from './library.js'
 import { testLibraryCapability } from './library.test-support.js'
 import {
@@ -34,13 +34,7 @@ const row: LibraryArticle = {
 }
 function fixture(local = async () => {}, global = async () => {}) {
 	const commit = vi.fn(() => ({}))
-	const stage = createWorkspaceCreationTransaction<
-		OrganizationDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => null,

@@ -11,7 +11,12 @@ import {
 	hostEnvelopeSchema
 } from './host-close-protocol.js'
 
-export { WORKER_HOST_PROTOCOL_VERSION } from './host-close-protocol.js'
+export {
+	WORKER_HOST_PROTOCOL_VERSION,
+	hostScopeSchema,
+	hostIdentitySchema,
+	hostEnvelopeSchema
+} from './host-close-protocol.js'
 const closeRequest = hostEnvelopeSchema.extend({ type: z.literal('CLOSE_HOST') }).strict()
 const closeReceipt = hostEnvelopeSchema.extend({ type: z.literal('HOST_CLOSED') }).strict()
 const closeFailure = hostEnvelopeSchema

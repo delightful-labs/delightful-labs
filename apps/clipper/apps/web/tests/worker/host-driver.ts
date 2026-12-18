@@ -1,3 +1,5 @@
+import { jazzAccountConfiguration } from 'delightful-local-first/backend/jazz/account-store/binding'
+import { CLIPPER_ENVIRONMENT } from '../../src/lib/contracts/account.js'
 import { serveBrokerHost } from '../../src/lib/runtime/worker/broker-channel.js'
 import { z } from 'zod'
 import { fixtureServerUrl } from '../browser-account-store.js'
@@ -68,22 +70,26 @@ export async function qualifyApplicationHost(shutdownImmediately = false) {
 				if (data.type === 'FAILED') reject(new Error('Application worker refused'))
 				if (data.type === 'VIEW' && data.library && !shutdownImmediately) {
 					result = data
-					worker.postMessage({ type: 'SHUTDOWN' })
+					worker.postMessage({ type: 'CLOSE' })
 				}
 				if (data.type === 'CLOSED') resolve(shutdownImmediately ? { closed: true } : result)
 			}
 			worker.postMessage(
 				{
-					type: 'INITIALIZE',
-					appId: PUBLIC_JAZZ_APP_ID,
-					serverUrl: PUBLIC_JAZZ_SERVER_URL,
-					broker: broker.port2,
-					brokerControl: brokerControl.port2,
-					brokerScope
+					type: 'OPEN',
+					hostId: brokerScope,
+					...jazzAccountConfiguration(
+						{ serverUrl: PUBLIC_JAZZ_SERVER_URL },
+						{
+							scope: 'endpoint',
+							environment: CLIPPER_ENVIRONMENT,
+							error: 'Invalid test configuration'
+						}
+					)
 				},
 				[broker.port2, brokerControl.port2]
 			)
-			if (shutdownImmediately) worker.postMessage({ type: 'SHUTDOWN' })
+			if (shutdownImmediately) worker.postMessage({ type: 'CLOSE' })
 		})
 	} finally {
 		stopBroker()
@@ -132,7 +138,7 @@ export async function qualifyScopedCommands() {
 					urls = data.library.rows.map((row: { url: string }) => row.url)
 					if (urls.includes('https://example.com/current-binding')) {
 						closing = true
-						worker.postMessage({ type: 'SHUTDOWN' })
+						worker.postMessage({ type: 'CLOSE' })
 					}
 				}
 				if (data.type === 'CLOSED')
@@ -143,12 +149,16 @@ export async function qualifyScopedCommands() {
 			}
 			worker.postMessage(
 				{
-					type: 'INITIALIZE',
-					appId: PUBLIC_JAZZ_APP_ID,
-					serverUrl: PUBLIC_JAZZ_SERVER_URL,
-					broker: broker.port2,
-					brokerControl: brokerControl.port2,
-					brokerScope
+					type: 'OPEN',
+					hostId: brokerScope,
+					...jazzAccountConfiguration(
+						{ serverUrl: PUBLIC_JAZZ_SERVER_URL },
+						{
+							scope: 'endpoint',
+							environment: CLIPPER_ENVIRONMENT,
+							error: 'Invalid test configuration'
+						}
+					)
 				},
 				[broker.port2, brokerControl.port2]
 			)

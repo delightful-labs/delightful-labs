@@ -9,7 +9,7 @@ import {
 declare const self: DedicatedWorkerGlobalScope
 type StorageInput = Parameters<EpubImportCapability['spawnStorage']>[1]
 type StorageResult =
-	import('delightful-local-first/workspace/creation/contracts').WorkspaceCreationResult<
+	import('delightful-local-first/transactions/contracts').DomainTransactionResult<
 		import('../../src/lib/epub/storage.js').EpubStorageDraft,
 		import('../../src/lib/contracts/storage.js').SyncReceipt
 	>

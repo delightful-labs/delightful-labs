@@ -45,7 +45,7 @@ async function mutate(s: Awaited<ReturnType<typeof owner>>, command: AnnotationM
 	const result = await toPromise(
 		createActor(s.records.stage, {
 			input: {
-				attempt: { operationId: draft.id, workspaceId: draft.id, membershipId: draft.id, draft }
+				attempt: { operationId: draft.id, draft }
 			}
 		}).start()
 	)

@@ -1,0 +1,12 @@
+{
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"paths": {
+			"#lib/*": ["../../../../apps/finance/src/lib/*"]
+		},
+		"types": ["node", "svelte", "vite/client"],
+		"lib": ["ES2024", "DOM", "DOM.Iterable"]
+	},
+	"include": ["./adapters.test.ts", "../../../../apps/finance/src/app.d.ts"]
+}

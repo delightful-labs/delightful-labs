@@ -111,7 +111,7 @@ export function createAdditionalWorkspaceTransaction(db: Db) {
 		Awaited<ReturnType<Transaction['commit']>>
 	>({
 		open: () => db.beginTransaction(),
-		retainDetached: (receipt) => retainFinanceTransaction(db, receipt),
+		retainDetached: (receipt) => retainFinanceTransaction(receipt),
 		readLocal,
 		assess: (records) => {
 			if (!records.profile) return { outcome: 'blocked', reason: 'profileUnavailable' }

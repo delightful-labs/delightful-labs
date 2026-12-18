@@ -36,14 +36,14 @@
 		"test:epub-regressions": "pnpm --filter @delightful-clipper/web check && vitest run apps/web/src/lib/backend/jazz apps/web/src/lib/capture/collection-projection.test.ts"
 	},
 	"devDependencies": {
-		"@playwright/test": "1.64.0",
-		"@types/node": "24.19.2",
-		"@xstate/test": "2.0.0-beta.0",
-		"fast-check": "4.10.2",
-		"oxfmt": "0.73.0",
-		"oxlint": "1.88.0",
-		"typescript": "6.0.3",
-		"vitest": "4.1.8",
-		"xstate": "6.0.0-beta.1"
+		"@playwright/test": "catalog:",
+		"@types/node": "catalog:",
+		"@xstate/test": "catalog:",
+		"fast-check": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"xstate": "catalog:"
 	}
 }

@@ -3,15 +3,16 @@ import { assetSchema } from '../capture/article-schema.js'
 import { lowercaseUuidSchema } from '../validation/values.js'
 import type { ActorRef, Snapshot } from 'xstate'
 import type {
-	WorkspaceCreationAttempt,
-	WorkspaceCreationResult
-} from 'delightful-local-first/workspace/creation/contracts'
+	TransactionAttempt,
+	DomainTransactionResult
+} from 'delightful-local-first/transactions/contracts'
 
 export type { SaveRequest } from '../storage/policy.js'
 import type { SaveRequest, SourceMetadata } from '../storage/policy.js'
 export type SyncReport = { type: 'SYNC'; id: string; status: 'accepted' | 'rejected' }
 export type ReceiptWatch = { type: 'WATCH'; id: string; receipts: SyncReceipt[] }
-export type SyncReceipt = { global: () => Promise<void> }
+export type { JazzSyncReceipt as SyncReceipt } from 'delightful-local-first/backend/jazz/transaction'
+import type { JazzSyncReceipt as SyncReceipt } from 'delightful-local-first/backend/jazz/transaction'
 export type StoredAsset = z.infer<typeof assetSchema>
 export const storageIntentSchema = z.object({
 	id: lowercaseUuidSchema,
@@ -33,8 +34,8 @@ export type SaveResult =
 			operationId: string
 			reason?: 'duplicateName' | 'unavailableReference' | 'invalidName'
 	  }
-export type StageResult = WorkspaceCreationResult<PreparedSave, SyncReceipt>
-export type StageInput = { attempt: WorkspaceCreationAttempt<PreparedSave> }
+export type StageResult = DomainTransactionResult<PreparedSave, SyncReceipt>
+export type StageInput = { attempt: TransactionAttempt<PreparedSave> }
 export type StageRef = import('xstate').ActorInstance<
 	Snapshot<StageResult>,
 	{ type: 'SHUTDOWN' | 'CANCEL' }

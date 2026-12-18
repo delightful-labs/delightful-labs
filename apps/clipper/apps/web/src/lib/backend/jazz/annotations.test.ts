@@ -49,8 +49,6 @@ async function mutate(a: Awaited<ReturnType<typeof owner>>, command: AnnotationM
 			input: {
 				attempt: {
 					operationId: prepared.id,
-					workspaceId: prepared.id,
-					membershipId: prepared.id,
 					draft: prepared
 				}
 			}

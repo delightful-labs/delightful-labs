@@ -9,15 +9,15 @@ import {
 	matchesState
 } from 'xstate'
 
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import type { ArticleSaveResult, SaveArticleRequest } from '../../contracts/articles.js'
 import type { RpcReply, WorkerCall } from '../../contracts/article-worker.js'
 import type { SyncReceipt } from '../../contracts/storage.js'
 export type FailureDraft = { id: string; code: string | null }
 export type FailureInput = {
-	attempt: { operationId: string; workspaceId: string; membershipId: string; draft: FailureDraft }
+	attempt: { operationId: string; draft: FailureDraft }
 }
-export type FailureResult = WorkspaceCreationResult<FailureDraft, SyncReceipt>
+export type FailureResult = DomainTransactionResult<FailureDraft, SyncReceipt>
 type SaveReport =
 	| { type: 'SAVE_DONE'; actorId: string; output: ArticleSaveResult }
 	| { type: 'SAVE_ERROR'; actorId: string; error: unknown }
@@ -458,8 +458,6 @@ export function createArticleWorkerCallMachine(cap: CallCapability) {
 									const ref = cap.failure(enq.spawn, {
 										attempt: {
 											operationId: context.failureOperationId,
-											workspaceId: id,
-											membershipId: id,
 											draft: { id, code: call.type === 'RETRY' ? null : call.code }
 										}
 									})

@@ -420,7 +420,7 @@ export function createSyncLogRetentionMachine(
 									},
 									onError: ({ context, event }, enq) => {
 										enq(() =>
-											retainFinanceTransaction(dependencies.db, {
+											retainFinanceTransaction({
 												acquisition: Promise.resolve(required(context.tx)),
 												commit: Promise.resolve(required(context.write)),
 												pending: undefined

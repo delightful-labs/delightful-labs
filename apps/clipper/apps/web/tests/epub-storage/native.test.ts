@@ -48,8 +48,6 @@ function stage(
 		input: {
 			attempt: {
 				operationId: draft.operationId,
-				workspaceId: libraryId,
-				membershipId: draft.documentId,
 				draft
 			}
 		}

@@ -226,16 +226,22 @@ it('creates identity through the shared owner with captured signed-out admission
 		})
 	)
 })
-it('clears an invalid restoration phrase without issuing a native mutation', async () => {
-	const f = fixture()
-	await waitFor(f.actor, (s) => s.context.observation.status === 'signed-out')
-	f.actor.send({ type: 'RESTORE', phrase: 'invalid synthetic phrase' })
-	await vi.waitFor(() =>
-		expect(selectApplicationView(f.actor.getSnapshot(), true).feedback).toBe('restoreInvalid')
-	)
-	expect(f.actor.getSnapshot().context.phrase).toBe('')
-	expect(f.change).not.toHaveBeenCalled()
-})
+it.each(['signed-out', 'ready'])(
+	'rejects an invalid phrase without draining an existing library (%s)',
+	async (status) => {
+		const f = fixture(status === 'ready' ? readyAccount() : undefined)
+		if (status === 'ready') await ready(f)
+		else await waitFor(f.actor, (s) => s.context.observation.status === 'signed-out')
+		const library = selectLibraryActor(f.actor.getSnapshot())
+		f.actor.send({ type: 'RESTORE', phrase: 'invalid synthetic phrase' })
+		await vi.waitFor(() =>
+			expect(selectApplicationView(f.actor.getSnapshot(), true).feedback).toBe('restoreInvalid')
+		)
+		expect(f.actor.getSnapshot().context.phrase).toBe('')
+		expect(selectLibraryActor(f.actor.getSnapshot())).toBe(library)
+		expect(f.change).not.toHaveBeenCalled()
+	}
+)
 it('restores through the existing session-change protocol and clears sensitive input', async () => {
 	const f = fixture()
 	await waitFor(f.actor, (s) => s.context.observation.status === 'signed-out')

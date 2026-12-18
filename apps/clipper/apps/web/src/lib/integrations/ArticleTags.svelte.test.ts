@@ -1,3 +1,4 @@
+import { testWorkerScope } from '../runtime/worker/protocol.test-support.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import ArticleTags from './ArticleTags.svelte'
@@ -52,8 +53,8 @@ function fixture(options: { error?: string; selected?: string; enabled?: boolean
 	let view: LibraryRender = {
 		bookReader: selectBookReaderView(undefined),
 		bookRevision: '',
-		scope: crypto.randomUUID(),
-		accountScope: crypto.randomUUID(),
+		scope: testWorkerScope(),
+		accountScope: 1,
 		rows: [row],
 		total: 1,
 		hasMore: false,

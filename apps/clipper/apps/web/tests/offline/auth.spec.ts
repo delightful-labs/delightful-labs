@@ -1,3 +1,4 @@
+import { qualifyColdOfflineWrite } from '../../../../../../packages/local-first/fixtures/foundation/cold-offline.js'
 import { publicationBackend } from '../../src/lib/server/publication/backend.js'
 import { openArticleActions } from '../article-actions.js'
 import { expectLibrarySynced, openAccountSettings, expectSignedInAccount } from '../account-ui.js'
@@ -63,6 +64,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 		const start = async () => {
 			const authority = await startJazzAuthority({
 				port: 5191,
+				sessionTtlSeconds: 5,
 				origin,
 				dataDir: directory,
 				authenticate: async (request) => {
@@ -533,18 +535,10 @@ for (const mode of ['linked', 'existing', 'expired'])
 						.wait({ tier: 'global' })
 			}
 
-			await context.close()
 			await ui.stop()
 			await authority.stop()
 			authorityUp = false
-			for (let restart = 0; restart < 2; restart++) {
-				context = await chromium.launchPersistentContext(profile, { headless: true })
-				await context.setOffline(true)
-				page = await context.newPage()
-				const cdp = await context.newCDPSession(page)
-				await cdp.send('Network.enable')
-				await cdp.send('Network.clearBrowserCache')
-				await cdp.detach()
+			const verifyOffline = async (restart: number) => {
 				await page.goto(origin)
 				const saved = page.locator(`[data-article-id="${id}"]`)
 				await expect(saved).toBeVisible({ timeout: 30000 })
@@ -594,37 +588,55 @@ for (const mode of ['linked', 'existing', 'expired'])
 				await page.getByRole('link', { name: 'Open library', exact: true }).click()
 
 				checkpoint('offline reader verified ' + restart)
-				if (restart === 0) await context.close()
 			}
-			authority = await start()
-			authorityUp = true
-			await ui.start()
-			await context.setOffline(false)
-			await page.reload()
-			if (mode === 'expired') {
-				await openAccountSettings(page)
-				await expect(
-					page.getByRole('button', { name: 'Sign in with AT Protocol', exact: true })
-				).toBeVisible({ timeout: 30000 })
-				await issueSession()
-				await page.reload()
-			}
-			await expectSignedInAccount(page)
+			await qualifyColdOfflineWrite({
+				close: () => context.close(),
+				reopenOffline: async () => {
+					context = await chromium.launchPersistentContext(profile, { headless: true })
+					await context.setOffline(true)
+					page = await context.newPage()
+					const cdp = await context.newCDPSession(page)
+					await cdp.send('Network.enable')
+					await cdp.send('Network.clearBrowserCache')
+					await cdp.detach()
+				},
+				write: () => verifyOffline(0),
+				read: () => verifyOffline(1),
+				reconnect: async () => {
+					authority = await start()
+					authorityUp = true
+					await ui.start()
+					await context.setOffline(false)
+					await page.reload()
+					if (mode === 'expired') {
+						await openAccountSettings(page)
+						await expect(
+							page.getByRole('button', { name: 'Sign in with AT Protocol', exact: true })
+						).toBeVisible({ timeout: 30000 })
+						await issueSession()
+						await page.reload()
+					}
+					await expectSignedInAccount(page)
 
-			await expect(
-				(await openArticleActions(page.locator(`[data-article-id="${id}"]`))).getByRole('button', {
-					name: 'Remove favorite',
-					exact: true
-				})
-			).toBeVisible({ timeout: 30000 })
-			await expect
-				.poll(() =>
-					authority.client.db
-						.one(app.libraryDocuments.where({ id, libraryId: accountId }))
-						.then((row) => row?.favorite)
-				)
-				.toBe(true)
-			checkpoint('reconnected and reconciled')
+					await expect(
+						(await openArticleActions(page.locator(`[data-article-id="${id}"]`))).getByRole(
+							'button',
+							{
+								name: 'Remove favorite',
+								exact: true
+							}
+						)
+					).toBeVisible({ timeout: 30000 })
+					await expect
+						.poll(() =>
+							authority.client.db
+								.one(app.libraryDocuments.where({ id, libraryId: accountId }))
+								.then((row) => row?.favorite)
+						)
+						.toBe(true)
+					checkpoint('reconnected and reconciled')
+				}
+			})
 			if (mode === 'linked') {
 				const publications = await authority.client.db.all(
 					app.publications.where({ libraryId: accountId })

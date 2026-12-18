@@ -21,6 +21,7 @@ function fixture() {
 		commit: () => {
 			throw new Error('The DLF lifecycle owns commit')
 		},
+		rollback: async () => true,
 		global: async () => {}
 	}
 	const rollback = vi.fn(async () => true),
@@ -42,8 +43,6 @@ function fixture() {
 				input: {
 					attempt: {
 						operationId: 'operation',
-						workspaceId: 'workspace',
-						membershipId: 'membership',
 						draft
 					}
 				}
@@ -338,8 +337,6 @@ it.each([false, true])(
 				owner: { send: () => {} },
 				attempt: {
 					operationId: 'operation',
-					workspaceId: 'workspace',
-					membershipId: 'membership',
 					draft
 				}
 			},

@@ -1,4 +1,4 @@
-import { detachedTransactionCloseAdmission } from 'delightful-local-first/transactions/detached'
+import { realmCloseMachine, selectRealmCloseIssue } from 'delightful-local-first/worker/realm-close'
 import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
 import { m } from '../../paraglide/messages.js'
 import {
@@ -81,7 +81,6 @@ import {
 	type Snapshot
 } from 'xstate'
 import {
-	sessionCloseMachine,
 	createSessionChangeMachine,
 	type SessionRuntimeChangeInput,
 	type SessionRuntimeObservation,
@@ -512,12 +511,6 @@ function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Finance worker resource unavailable')
 	return value
 }
-const closeStore = createAsyncLogic({
-	run: ({ input }: { input: Input['closeAccountStore'] }) => input()
-})
-const closeBroker = createAsyncLogic({
-	run: ({ input }: { input: Input['closeBroker'] }) => input()
-})
 const navigateProvider = createAsyncLogic({
 	run: ({ input }: { input: { navigate: Input['navigateProvider']; url: string } }) => {
 		if (!input.navigate) throw new Error('Provider navigation unavailable')
@@ -645,6 +638,7 @@ export function createFinanceWorkerMachine({
 				READ_DISPOSAL_FAILED: types()
 			},
 			children: {
+				realmClose: types<ActorRefFrom<typeof realmCloseMachine>>(),
 				oauth: types<ActorRefFrom<typeof financeAtprotoMachine>>(),
 				sessionObservation: types<ActorRefFrom<typeof observeSession>>(),
 				workspaceAccess: types<ActorRefFrom<typeof financeWorkspaceAccessMachine>>(),
@@ -658,11 +652,8 @@ export function createFinanceWorkerMachine({
 			signOut: financeSignOutMachine,
 			observeSession,
 			workspaceAccess: financeWorkspaceAccessMachine,
-			closeSession: sessionCloseMachine,
-			custody: detachedTransactionCloseAdmission,
+			realmClose: realmCloseMachine,
 			retrySession: createSessionChangeMachine<SessionRuntimeChangeInput>((input) => input),
-			closeStore,
-			closeBroker,
 			deletion: deletionOwner,
 			deletionNavigation: createAsyncLogic({
 				run: ({
@@ -2305,56 +2296,34 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingSession: {
-				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
-				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
-				invoke: {
-					src: 'custody',
-					onDone: ({ event }) => ({
-						target: event.output ? 'releasingSession' : 'closeFailed'
-					}),
-					onError: { target: 'closeFailed' }
-				}
-			},
-			releasingSession: {
-				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
-				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
-				invoke: {
-					src: 'closeSession',
-					input: ({ context }) => context.session,
-					onDone: ({ event }) => ({
-						target: event.output.outcome === 'closed' ? 'closingAccountStore' : 'closeFailed'
-					}),
-					onError: { target: 'closeFailed' }
-				}
-			},
-			closingAccountStore: {
-				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
-				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
-				invoke: {
-					src: 'closeStore',
-					input: ({ context }) => context.closeAccountStore,
-					onDone: { target: 'closingBroker' },
-					onError: { target: 'closeFailed' }
-				}
-			},
-			closingBroker: {
-				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
-				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
-				invoke: {
-					src: 'closeBroker',
-					input: ({ context }) => context.closeBroker,
-					onDone: ({ context, event }) => {
-						const receipt = event.output
-						return {
-							target:
-								receipt.scope === context.brokerIdentity.scope &&
-								receipt.requestId === context.brokerIdentity.requestId
-									? context.providerDestination
-										? 'navigatingProvider'
-										: 'closed'
-									: 'closeFailed'
-						}
+				initial: 'waiting',
+				states: {
+					waiting: {
+						meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } }
 					},
+					overdue: {
+						meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } }
+					}
+				},
+				on: { CLOSE: {}, NATIVE_FAILED: {} },
+				invoke: {
+					id: 'realmClose',
+					src: 'realmClose',
+					input: ({ context }) => ({
+						session: context.session,
+						closeAccountStore: context.closeAccountStore,
+						broker: { identity: context.brokerIdentity, close: context.closeBroker }
+					}),
+					onSnapshot: ({ event }) =>
+						selectRealmCloseIssue(event.snapshot) ? { target: '.overdue' } : undefined,
+					onDone: ({ context, event }) => ({
+						target:
+							event.output.outcome === 'closed'
+								? context.providerDestination
+									? 'navigatingProvider'
+									: 'closed'
+								: 'closeFailed'
+					}),
 					onError: { target: 'closeFailed' }
 				}
 			},
@@ -2443,15 +2412,13 @@ export function selectFinanceWorkerView(
 			  snapshot.matches('cleanupFailed') ||
 			  snapshot.matches('drainFailed') ||
 			  snapshot.matches('closeFailed') ||
+			  snapshot.matches({ closingSession: 'overdue' }) ||
 			  snapshot.matches('providerNavigationFailed') ||
 			  snapshot.matches({ running: { ready: 'readFailed' } })
 			? 'failed'
 			: snapshot.matches('draining') ||
 				  snapshot.matches('closingSession') ||
-				  snapshot.matches('releasingSession') ||
 				  snapshot.matches('signingOut') ||
-				  snapshot.matches('closingAccountStore') ||
-				  snapshot.matches('closingBroker') ||
 				  snapshot.matches('navigatingProvider')
 				? 'closing'
 				: snapshot.matches('restoring')
@@ -2520,7 +2487,9 @@ export function selectFinanceWorkerView(
 		...(context.signOutFeedback ? { signOutMessage: context.signOutFeedback } : {}),
 		canRetryNavigation:
 			context.providerDestination !== undefined &&
-			(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
+			(snapshot.matches('closeFailed') ||
+				snapshot.matches({ closingSession: 'overdue' }) ||
+				snapshot.matches('providerNavigationFailed')),
 		...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
 	}
 	const canReviewInvitation =

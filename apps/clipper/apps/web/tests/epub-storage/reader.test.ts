@@ -169,7 +169,7 @@ async function writePosition(s: Awaited<ReturnType<typeof owner>>, draft: Reader
 	const result = await toPromise(
 		createActor(createReaderRecords(s.db, s.libraryId, () => true).stage, {
 			input: {
-				attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+				attempt: { operationId, draft }
 			}
 		}).start()
 	)

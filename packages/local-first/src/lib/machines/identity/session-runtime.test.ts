@@ -9,8 +9,6 @@ import { createSessionChangeMachine } from './session-change.js'
 import { sessionCloseMachine } from './session-close.js'
 import type {
 	SessionRuntimeChangeInput,
-	SessionRuntimeInput,
-	SessionRuntimeObservation,
 	SessionRuntimeResource,
 	SessionRuntimeChangeReport,
 	SessionRuntimeChangeRequest,
@@ -18,40 +16,7 @@ import type {
 	SessionRuntimeIdentity
 } from '../../contracts/session-runtime.js'
 
-function fixture() {
-	let publish: (value: SessionRuntimeObservation) => void = () => {}
-	let fail = () => {}
-	const signedOut: Extract<SessionRuntimeObservation, { status: 'signed-out' }> = {
-		status: 'signed-out',
-		binding: {}
-	}
-	const unsubscribe = vi.fn(() => {})
-	const close = vi.fn(async () => {})
-	const changeIdentity = vi.fn<SessionRuntimeResource['changeIdentity']>(async () => 'completed')
-	const observe = vi.fn<SessionRuntimeResource['observe']>((notify, failed) => {
-		publish = notify
-		fail = failed
-		notify(signedOut)
-		return unsubscribe
-	})
-	const resource: SessionRuntimeResource = { observe, close, changeIdentity }
-	const open = vi.fn(async () => resource)
-	const input: SessionRuntimeInput = { binding: {}, capability: { open } }
-	const actor = createActor(sessionRuntimeMachine, { input })
-	return {
-		actor,
-		signedOut,
-		input,
-		open,
-		resource,
-		observe,
-		close,
-		changeIdentity,
-		unsubscribe,
-		publish: (value: SessionRuntimeObservation) => publish(value),
-		fail: () => fail()
-	}
-}
+import { sessionRuntimeFixture as fixture } from './session-runtime.test-support.js'
 
 function changeCaller(f: ReturnType<typeof fixture>, change: SessionRuntimeIdentityChange) {
 	const reports: SessionRuntimeChangeReport[] = []

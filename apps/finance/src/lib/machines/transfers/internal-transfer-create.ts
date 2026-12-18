@@ -590,8 +590,6 @@ export function createInternalTransferCreateMachine() {
 											input: {
 												attempt: {
 													operationId: required(context.identifiers).transferId,
-													workspaceId: context.request.organizationId,
-													membershipId: required(context.identifiers).transferId,
 													draft: {
 														request: context.request,
 														identifiers: required(context.identifiers)

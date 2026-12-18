@@ -162,8 +162,7 @@ it('retains a native confirmation timeout without claiming deletion, rollback or
 	expect(f.settle).toHaveBeenCalledExactlyOnceWith({ timeoutMs: 30 })
 	expect(f.rollback).not.toHaveBeenCalled()
 	expect(retain).toHaveBeenCalledOnce()
-	const [owner, receipt] = retain.mock.calls[0]!
-	expect(owner).toBe(f.deps.db)
+	const [receipt] = retain.mock.calls[0]!
 	expect(await receipt.acquisition).toBe(f.tx)
 	expect(await receipt.commit).toBe(await f.commit.mock.results[0]!.value)
 })

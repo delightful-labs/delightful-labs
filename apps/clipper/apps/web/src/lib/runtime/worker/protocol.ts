@@ -1,3 +1,5 @@
+import { workerCommandScope, workerSessionRevision } from 'delightful-local-first/worker/scope'
+import { workerCloseCommand } from 'delightful-local-first/worker/application-protocol'
 import { z } from 'zod'
 import { annotationCommandSchema } from '../../annotations/schema.js'
 import { organizationRequestSchema, libraryViews } from '../../capture/organization.js'
@@ -47,57 +49,56 @@ export const libraryIntentSchema = z.discriminatedUnion('type', [
 ])
 export type LibraryIntent = z.infer<typeof libraryIntentSchema>
 // Native actor-session identity, independent of a selected library's UI scope.
-const identityCommandScope = z.string().min(1).max(256)
+const identityCommandScope = workerSessionRevision
 export const commandSchema = z.discriminatedUnion('type', [
-	z.object({
+	z.strictObject({
 		type: z.literal('ATPROTO'),
 		scope: identityCommandScope,
 		handle: z.string().min(1).max(1024),
 		authorizationScope: z.enum(['atproto', 'atproto repo:at.margin.note']).optional()
 	}),
-	z.object({ type: z.literal('SHUTDOWN') }),
-	z.object({ type: z.literal('CONNECTIVITY'), online: z.boolean() }),
-	z.object({
-		type: z.literal('RECOVERY'),
-		scope: identityCommandScope,
-		event: z.discriminatedUnion('type', [simple('REVEAL'), simple('RETRY'), simple('HIDE')])
-	}),
-	z.object({
+	workerCloseCommand,
+	z.strictObject({ type: z.literal('CONNECTIVITY'), online: z.boolean() }),
+	z.strictObject({
 		type: z.literal('ACCOUNT'),
 		scope: identityCommandScope,
 		event: z.discriminatedUnion('type', [
-			z.object({ type: z.enum(['CREATE', 'LOGOUT', 'RETRY']) }),
-			z.object({ type: z.literal('RESTORE'), phrase: z.string().max(4096) })
+			z.strictObject({ type: z.enum(['CREATE', 'LOGOUT', 'RETRY']) }),
+			z.strictObject({ type: z.literal('RESTORE'), phrase: z.string().max(4096) })
 		])
 	}),
-	z.object({
+	z.strictObject({
 		type: z.literal('LIBRARY'),
-		scope: z.string().uuid(),
+		scope: workerCommandScope,
 		requestId: z.string().uuid(),
 		event: libraryIntentSchema
 	}),
-	z.object({ type: z.literal('MORE'), scope: z.string().uuid() }),
-	z.object({ type: z.literal('TAG_EDIT'), scope: z.string().uuid(), id: uuidSchema.optional() }),
-	z.object({
+	z.strictObject({ type: z.literal('MORE'), scope: workerCommandScope }),
+	z.strictObject({
+		type: z.literal('TAG_EDIT'),
+		scope: workerCommandScope,
+		id: uuidSchema.optional()
+	}),
+	z.strictObject({
 		type: z.literal('ATTACH'),
 		book: bookAttachmentSchema.optional(),
-		scope: z.string().uuid(),
+		scope: workerCommandScope,
 		documentId: z.string().uuid(),
 		images: z.array(z.string().max(24 * 1024)).max(250),
 		port: z.instanceof(MessagePort),
-		fullscreen: z.object({ supported: z.boolean(), active: z.boolean() })
+		fullscreen: z.strictObject({ supported: z.boolean(), active: z.boolean() })
 	}),
-	z.object({
+	z.strictObject({
 		type: z.literal('TAG_FORM'),
 		requestId: z.string().uuid(),
-		scope: z.string().uuid(),
+		scope: workerCommandScope,
 		event: z.discriminatedUnion('type', [
-			z.object({ type: z.literal('RESET') }),
-			z.object({
+			z.strictObject({ type: z.literal('RESET') }),
+			z.strictObject({
 				type: z.literal('SELECT'),
 				id: z.string().uuid(),
 				ids: z.array(z.string().uuid()).max(4096),
-				newTag: z.object({ id: z.string().uuid(), name: z.string().max(256) }).optional()
+				newTag: z.strictObject({ id: z.string().uuid(), name: z.string().max(256) }).optional()
 			})
 		])
 	})

@@ -85,7 +85,7 @@ describe('recovery phrase workflow', () => {
 		expect(view()).toEqual({ kind: 'hidden', presentation: expect.any(Object) })
 		actor.send({ type: 'REVEAL' })
 		await waitFor(actor, (snapshot) => snapshot.matches('revealed'), { timeout: 1000 })
-		expect(readPhrase).toHaveBeenCalledExactlyOnceWith(scope)
+		expect(readPhrase).toHaveBeenCalledExactlyOnceWith(scope, expect.any(AbortSignal))
 	})
 
 	it('rejects an initially stale scope and clears its binding', () => {

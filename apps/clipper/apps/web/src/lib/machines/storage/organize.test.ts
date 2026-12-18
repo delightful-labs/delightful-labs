@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import {
 	createOrganizationMachine,
 	prepareOrganizationDraft,
@@ -26,13 +26,7 @@ it.each(['open', 'read', 'stage', 'commit', 'local', 'unknown', 'scope'] as cons
 				return {}
 			}),
 			rollback = vi.fn(() => true)
-		const stage = createWorkspaceCreationTransaction<
-			OrganizationDraft,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open: async () => {
 				await hold('open')
@@ -73,13 +67,7 @@ it.each(['open', 'read', 'stage', 'commit', 'local', 'unknown', 'scope'] as cons
 )
 it('rejects stale admission before opening a transaction', async () => {
 	const open = vi.fn(() => ({}))
-	const stage = createWorkspaceCreationTransaction<
-		OrganizationDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open,
 		readLocal: async () => null,
@@ -110,13 +98,7 @@ it('snapshots the desired scalar before asynchronous transaction work', async ()
 		gate = Promise.withResolvers<void>()
 	const observed: string[] = []
 	const input: OrganizationRequest = { id: crypto.randomUUID(), field: 'status', value: 'later' }
-	const stage = createWorkspaceCreationTransaction<
-		OrganizationDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => {
@@ -154,13 +136,7 @@ it.each(['shutdown', 'scope', 'failure'] as const)(
 			entered = Promise.withResolvers<void>()
 		let current = true
 		const open = vi.fn(() => ({}))
-		const stage = createWorkspaceCreationTransaction<
-			OrganizationDraft,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open,
 			readLocal: async () => null,

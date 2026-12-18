@@ -2,9 +2,9 @@ import { fixtureDocument, fixtureAttachment } from '../../capture/fixtures.test-
 import { createActor, createAsyncLogic, setup, toPromise, types } from 'xstate'
 import { expect, it, vi } from 'vitest'
 import type {
-	WorkspaceCreationAttempt,
-	WorkspaceCreationResult
-} from 'delightful-local-first/workspace/creation/contracts'
+	TransactionAttempt,
+	DomainTransactionResult
+} from 'delightful-local-first/transactions/contracts'
 import { createSaveRecordMachine } from './save.js'
 import { createSaveArticleMachine } from './save-article.js'
 import {
@@ -110,8 +110,7 @@ it('passes the prepared identity and payload to both actual intent/publication c
 		expect(received).toHaveLength(1)
 		expect(received[0]!.attempt).toEqual({
 			operationId: input.operationId,
-			workspaceId: input.operationId,
-			membershipId: input.operationId,
+
 			draft: prepared
 		})
 		expect(received[0]!.attempt.draft).toBe(prepared)
@@ -175,8 +174,7 @@ it.each(['ensure', 'attach', 'content'] as const)(
 			const input = (selected === 'ensure' ? ensure : attach).inputs[0]!
 			expect(input.attempt).toEqual({
 				operationId: 'article',
-				workspaceId: 'article',
-				membershipId: 'article',
+
 				draft
 			})
 			expect(input.attempt.draft).toBe(draft)
@@ -198,8 +196,8 @@ it('passes the admitted tag association identity to the actual write child', asy
 	})
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
-		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
-		WorkspaceCreationResult<OrganizationDraft, typeof receipt>
+		{ attempt: TransactionAttempt<OrganizationDraft> },
+		DomainTransactionResult<OrganizationDraft, typeof receipt>
 	>((input) => ({
 		attempt: input.attempt,
 		outcome: 'succeeded',
@@ -217,8 +215,6 @@ it('passes the admitted tag association identity to the actual write child', asy
 	expect(stage.inputs).toHaveLength(1)
 	const attempt = stage.inputs[0]!.attempt
 	expect(attempt.operationId).toBe(result.operationId)
-	expect(attempt.workspaceId).toBe(result.operationId)
-	expect(attempt.membershipId).toBe(result.operationId)
 	expect(attempt.draft).toMatchObject({
 		id: 'article',
 		field: 'tag',
@@ -231,8 +227,8 @@ it('passes the admitted tag association identity to the actual write child', asy
 
 it('passes the prepared sample plan and library identity to the actual seed child', async () => {
 	const stage = operation<
-		{ attempt: WorkspaceCreationAttempt<FakeDataPlan> },
-		WorkspaceCreationResult<FakeDataPlan, number>
+		{ attempt: TransactionAttempt<FakeDataPlan> },
+		DomainTransactionResult<FakeDataPlan, number>
 	>((input) => ({
 		attempt: input.attempt,
 		outcome: 'succeeded',
@@ -252,8 +248,7 @@ it('passes the prepared sample plan and library identity to the actual seed chil
 	expect(stage.inputs).toHaveLength(1)
 	expect(stage.inputs[0]!.attempt).toEqual({
 		operationId: 'library',
-		workspaceId: 'library',
-		membershipId: 'library',
+
 		draft: samplePlan
 	})
 	expect(stage.inputs[0]!.attempt.draft).toBe(samplePlan)
@@ -292,8 +287,8 @@ it('admits a scalar write without observing any operation history', async () => 
 	)
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
-		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
-		WorkspaceCreationResult<OrganizationDraft, typeof receipt>
+		{ attempt: TransactionAttempt<OrganizationDraft> },
+		DomainTransactionResult<OrganizationDraft, typeof receipt>
 	>((input) => ({
 		attempt: input.attempt,
 		outcome: 'succeeded',

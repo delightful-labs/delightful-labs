@@ -1,6 +1,6 @@
 import { createActor, SimulatedClock, toPromise, waitFor } from 'xstate'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { libraryMachine } from '../machines/capture/library.js'
 import { testLibraryCapability } from '../machines/capture/library.test-support.js'
 import type { FakeDataPlan } from './plan.js'
@@ -20,7 +20,7 @@ function fixture(
 	const local = vi.fn(async () => ({ hasData: false, owned: true }))
 	const authority = vi.fn(options.authority ?? (async () => ({ hasData: false, owned: true })))
 	const write = vi.fn(() => ({ issued: true }))
-	const stage = createWorkspaceCreationTransaction<
+	const stage = createTransaction<
 		FakeDataPlan,
 		{ opened: boolean },
 		null,
@@ -90,7 +90,7 @@ it('retains uncertain completion and never automatically replays the batch', asy
 it('keeps the library owner alive until an issued seed settles during shutdown', async () => {
 	const gate = Promise.withResolvers<void>(),
 		entered = Promise.withResolvers<void>()
-	const stage = createWorkspaceCreationTransaction<
+	const stage = createTransaction<
 		FakeDataPlan,
 		{ opened: boolean },
 		null,

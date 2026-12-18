@@ -1,7 +1,7 @@
 import type { SaveRequest } from '../../contracts/storage.js'
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { createSaveRecordMachine } from './save.js'
 import { storageSyncMachine } from './sync.js'
 import { prepareSave } from '../../storage/prepare.js'
@@ -21,13 +21,7 @@ it.each(['open', 'commit', 'local', 'uncertain', 'account'] as const)(
 		})
 		const rollback = vi.fn(() => true)
 		const receipt: SyncReceipt = { global: async () => {} }
-		const stage = createWorkspaceCreationTransaction<
-			PreparedSave,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<PreparedSave, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open: async () => {
 				if (mode === 'open') {
@@ -104,18 +98,16 @@ it('retains issued native intent custody when the save parent is forcibly stoppe
 		entered.resolve()
 		return commitGate.promise
 	})
-	const stage = createWorkspaceCreationTransaction<PreparedSave, object, null, SyncReceipt, object>(
-		{
-			retainDetached,
-			open: () => ({}),
-			readLocal: () => null,
-			assess: () => ({ outcome: 'eligible' }),
-			stage: () => receipt,
-			commit,
-			persistLocal: async () => {},
-			rollback: () => true
-		}
-	)
+	const stage = createTransaction<PreparedSave, object, null, SyncReceipt, object>({
+		retainDetached,
+		open: () => ({}),
+		readLocal: () => null,
+		assess: () => ({ outcome: 'eligible' }),
+		stage: () => receipt,
+		commit,
+		persistLocal: async () => {},
+		rollback: () => true
+	})
 	const input = {
 		operationId: crypto.randomUUID(),
 		title: 'Title',
@@ -165,13 +157,7 @@ it.each(['before', 'resolve', 'reject'] as const)(
 			entered = Promise.withResolvers<void>()
 		const open = vi.fn(() => ({})),
 			commit = vi.fn(() => ({}))
-		const stage = createWorkspaceCreationTransaction<
-			PreparedSave,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<PreparedSave, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open,
 			readLocal: async () => null,
@@ -212,13 +198,7 @@ it.each(['resolve', 'reject'] as const)(
 	async (settlement) => {
 		const gate = Promise.withResolvers<PreparedSave>()
 		const open = vi.fn(() => ({}))
-		const stage = createWorkspaceCreationTransaction<
-			PreparedSave,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<PreparedSave, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open,
 			readLocal: async () => null,
@@ -262,13 +242,7 @@ it.each(['blocked', 'failed', 'saved'] as const)(
 		const receipt = { global: async () => {} }
 		const commit = vi.fn(() => ({}))
 		const rollback = vi.fn(() => true)
-		const stage = createWorkspaceCreationTransaction<
-			PreparedSave,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<PreparedSave, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open: () => ({}),
 			readLocal: async () => null,

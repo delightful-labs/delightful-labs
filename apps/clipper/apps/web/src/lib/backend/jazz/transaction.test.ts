@@ -2,7 +2,7 @@ import { createClipperPolicyFixture } from './policy.test-support.js'
 import { newDocumentValues } from './document-values.js'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import type { PolicyTestApp, PolicyTestSession } from 'jazz-tools/testing'
 import type { WriteHandle } from 'jazz-tools'
 import type { SyncReceipt } from '../../contracts/storage.js'
@@ -47,35 +47,33 @@ it.each(['scope', 'shutdown', 'committed', 'uncertain'] as const)(
 			rollback = vi.fn(lifecycle.rollback)
 		const id = crypto.randomUUID()
 		const actor = createActor(
-			createWorkspaceCreationTransaction<null, TransactionResource, null, SyncReceipt, WriteHandle>(
-				{
-					...lifecycle,
-					open: () => resource,
-					readLocal: async () => {
-						if (mode !== 'committed' && mode !== 'uncertain') {
-							entered.resolve()
-							await gate.promise
-						}
-						return null
-					},
-					assess: () => ({ outcome: 'eligible' }),
-					stage: (r) => {
-						r.tx.insert(
-							app.libraryDocuments,
-							newDocumentValues(id, libraryId, 'https://example.com/'),
-							{ id }
-						)
-						return transactionReceipt(r)
-					},
-					persistLocal: async (write) => {
+			createTransaction<null, TransactionResource, null, SyncReceipt, WriteHandle>({
+				...lifecycle,
+				open: () => resource,
+				readLocal: async () => {
+					if (mode !== 'committed' && mode !== 'uncertain') {
 						entered.resolve()
 						await gate.promise
-						await lifecycle.persistLocal(write)
-					},
-					rollback
-				}
-			),
-			{ input: { attempt: { operationId: id, workspaceId: id, membershipId: id, draft: null } } }
+					}
+					return null
+				},
+				assess: () => ({ outcome: 'eligible' }),
+				stage: (r) => {
+					r.tx.insert(
+						app.libraryDocuments,
+						newDocumentValues(id, libraryId, 'https://example.com/'),
+						{ id }
+					)
+					return transactionReceipt(r)
+				},
+				persistLocal: async (write) => {
+					entered.resolve()
+					await gate.promise
+					await lifecycle.persistLocal(write)
+				},
+				rollback
+			}),
+			{ input: { attempt: { operationId: id, draft: null } } }
 		).start()
 		await entered.promise
 		current = false

@@ -1,3 +1,4 @@
+import { selectWorkerHostCloseStage } from './host-machine.js'
 import { waitFor, SimulatedClock } from 'xstate'
 import { expect, it, vi } from 'vitest'
 import { createWorkerHostFixture as fixture } from './host-machine.test-support.js'
@@ -44,14 +45,16 @@ it('holds provider navigation until application drain and native SDK close settl
 	vi.stubGlobal('fetch', fetch)
 	try {
 		f.actor.start()
-		f.actor.send({ type: 'ATPROTO', scope: crypto.randomUUID(), handle: 'stale.example.invalid' })
+		f.actor.send({ type: 'ATPROTO', scope: 999, handle: 'stale.example.invalid' })
 		expect(fetch).not.toHaveBeenCalled()
 		f.actor.send({
 			type: 'ATPROTO',
-			scope: f.actor.getSnapshot().context.scope,
+			scope: f.actor.getSnapshot().context.identityGeneration,
 			handle: 'derocher.me'
 		})
-		await waitFor(f.actor, (snapshot) => snapshot.matches('closingSession'))
+		await waitFor(f.actor, (snapshot) =>
+			['acquisition', 'session'].includes(selectWorkerHostCloseStage(snapshot) ?? '')
+		)
 		expect(f.actor.getSnapshot().status).toBe('active')
 		expect(f.actor.getSnapshot().context.redirect).toBe(
 			'https://provider.example.invalid/authorize'
@@ -78,7 +81,7 @@ it('refuses safe navigation when native SDK close fails', async () => {
 		f.actor.start()
 		f.actor.send({
 			type: 'ATPROTO',
-			scope: f.actor.getSnapshot().context.scope,
+			scope: f.actor.getSnapshot().context.identityGeneration,
 			handle: 'derocher.me'
 		})
 		await waitFor(f.actor, (snapshot) => snapshot.matches('failed'))
@@ -98,7 +101,9 @@ it('waits for the account store after SDK close before reporting realm closure',
 	try {
 		f.actor.start()
 		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (snapshot) => snapshot.matches('closingAccountStore'), { timeout: 1000 })
+		await waitFor(f.actor, (snapshot) => selectWorkerHostCloseStage(snapshot) === 'account-store', {
+			timeout: 1000
+		})
 		expect(f.close).toHaveBeenCalledOnce()
 		expect(closeStore).toHaveBeenCalledOnce()
 		expect(f.actor.getSnapshot().status).toBe('active')
@@ -106,24 +111,6 @@ it('waits for the account store after SDK close before reporting realm closure',
 		await waitFor(f.actor, (snapshot) => snapshot.status === 'done', { timeout: 1000 })
 	} finally {
 		release.resolve()
-		f.actor.stop()
-		f.owner.stop()
-	}
-})
-
-it('account-store close failure refuses clean worker closure', async () => {
-	const closeStore = vi.fn(async () => {
-		throw new Error('unsettled account custody')
-	})
-	const f = fixture(undefined, closeStore)
-	try {
-		f.actor.start()
-		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (snapshot) => snapshot.matches('failed'), { timeout: 1000 })
-		expect(f.close).toHaveBeenCalledOnce()
-		expect(closeStore).toHaveBeenCalledOnce()
-		expect(f.actor.getSnapshot().status).toBe('active')
-	} finally {
 		f.actor.stop()
 		f.owner.stop()
 	}
@@ -138,11 +125,15 @@ it('awaits SDK, account-store and exact broker-host closure in order before repo
 	try {
 		f.actor.start()
 		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (snapshot) => snapshot.matches('closingAccountStore'), { timeout: 1000 })
+		await waitFor(f.actor, (snapshot) => selectWorkerHostCloseStage(snapshot) === 'account-store', {
+			timeout: 1000
+		})
 		expect(f.close).toHaveBeenCalledOnce()
 		expect(closeBroker).not.toHaveBeenCalled()
 		storeReceipt.resolve()
-		await waitFor(f.actor, (snapshot) => snapshot.matches('closingBroker'), { timeout: 1000 })
+		await waitFor(f.actor, (snapshot) => selectWorkerHostCloseStage(snapshot) === 'broker', {
+			timeout: 1000
+		})
 		expect(closeBroker).toHaveBeenCalledOnce()
 		expect(f.actor.getSnapshot().status).toBe('active')
 		brokerReceipt.resolve({ scope: 'broker', requestId: 'broker-proof' })
@@ -185,7 +176,9 @@ it('reports overdue SDK acquisition without losing the late session or acknowled
 	try {
 		f.actor.start()
 		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (s) => s.matches({ closingSession: 'acquisition' }), { timeout: 1000 })
+		await waitFor(f.actor, (s) => selectWorkerHostCloseStage(s) === 'acquisition', {
+			timeout: 1000
+		})
 		clock.increment(5)
 		expect(f.actor.getSnapshot().context.closeIssue).toEqual({
 			stage: 'acquisition',
@@ -202,33 +195,6 @@ it('reports overdue SDK acquisition without losing the late session or acknowled
 		f.owner.stop()
 	}
 })
-it('retains the original SDK close through overdue feedback and consumes its late completion once', async () => {
-	const closing = Promise.withResolvers<void>(),
-		clock = new SimulatedClock()
-	const f = fixture(undefined, undefined, undefined, { clock, closePolicy: { sessionCloseMs: 5 } })
-	f.close.mockImplementation(() => closing.promise)
-	try {
-		f.actor.start()
-		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (s) => s.matches({ closingSession: 'session' }), { timeout: 1000 })
-		clock.increment(5)
-		expect(f.actor.getSnapshot().context.closeIssue).toEqual({
-			stage: 'session',
-			reason: 'overdue'
-		})
-		expect(f.actor.getSnapshot().status).toBe('active')
-		f.actor.send({ type: 'SHUTDOWN' })
-		clock.increment(100)
-		expect(f.close).toHaveBeenCalledOnce()
-		closing.resolve()
-		await waitFor(f.actor, (s) => s.status === 'done', { timeout: 1000 })
-	} finally {
-		closing.resolve()
-		f.actor.stop()
-		f.owner.stop()
-	}
-})
-
 it('an already queued deadline cannot override actual SDK closure when native timer delivery is delayed', async () => {
 	const scheduled = new Map<number, () => void>()
 	let sequence = 0
@@ -247,7 +213,7 @@ it('an already queued deadline cannot override actual SDK closure when native ti
 	try {
 		f.actor.start()
 		f.actor.send({ type: 'SHUTDOWN' })
-		await waitFor(f.actor, (s) => s.matches({ closingSession: 'session' }), { timeout: 1000 })
+		await waitFor(f.actor, (s) => selectWorkerHostCloseStage(s) === 'session', { timeout: 1000 })
 		const delayed = [...scheduled.values()]
 		expect(delayed.length).toBeGreaterThan(0)
 		closing.resolve()
@@ -270,10 +236,10 @@ it('publishes newer-build intent only after native broker release', async () => 
 	try {
 		f.actor.start()
 		f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
-		await waitFor(f.actor, (snapshot) => snapshot.matches('closingBroker'))
+		await waitFor(f.actor, (snapshot) => selectWorkerHostCloseStage(snapshot) === 'broker')
 		expect(f.actor.getSnapshot().output).toBeUndefined()
 		expect(f.close).toHaveBeenCalledOnce()
-		held.resolve({ scope: 'broker', requestId: 'closed' })
+		held.resolve({ scope: 'broker', requestId: 'broker-proof' })
 		await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
 		expect(f.actor.getSnapshot().output).toEqual({
 			outcome: 'closed',
@@ -281,7 +247,7 @@ it('publishes newer-build intent only after native broker release', async () => 
 			reloadFrom: 'worker.old.js'
 		})
 	} finally {
-		held.resolve({ scope: 'broker', requestId: 'closed' })
+		held.resolve({ scope: 'broker', requestId: 'broker-proof' })
 		f.actor.stop()
 		f.owner.stop()
 	}

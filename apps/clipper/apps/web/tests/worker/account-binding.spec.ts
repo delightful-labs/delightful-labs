@@ -6,8 +6,12 @@ import { readRecoveryPhrase } from '../account-ui.js'
 declare global {
 	interface Window {
 		clipperBindingTest: {
-			restore: (phrase: string) => string
-			readyAfter: (scope: string) => boolean
+			restore: (
+				phrase: string
+			) => import('../../src/lib/runtime/worker/views.js').RuntimeView['scope']
+			readyAfter: (
+				scope: import('../../src/lib/runtime/worker/views.js').RuntimeView['scope']
+			) => boolean
 			reveal: () => void
 			matchesRecovery: (phrase: string) => boolean
 			hide: () => void
@@ -25,10 +29,11 @@ async function observeNativeClient(page: Page) {
 				super(url, options)
 				if (!String(url).includes('application.worker')) return
 				let view: Extract<WorkerReply, { type: 'VIEW' }> | undefined
-				let recovery: Extract<WorkerReply, { type: 'RECOVERY' }> | undefined
+				let revealed: string | undefined
+				let recovery: Extract<WorkerReply, { type: 'RECOVERY_SCOPE' }> | undefined
 				this.addEventListener('message', ({ data }: MessageEvent<WorkerReply>) => {
 					if (data.type === 'VIEW') view = data
-					if (data.type === 'RECOVERY') recovery = data
+					if (data.type === 'RECOVERY_SCOPE') recovery = data
 				})
 				window.clipperBindingTest = {
 					restore: (phrase) => {
@@ -42,19 +47,23 @@ async function observeNativeClient(page: Page) {
 					},
 					readyAfter: (scope) =>
 						!!view?.library &&
-						view.scope !== scope &&
-						recovery?.available === true &&
-						recovery.scope === view.accountScope,
-					reveal: () =>
-						this.postMessage({
-							type: 'RECOVERY',
-							scope: recovery?.scope,
-							event: { type: 'REVEAL' }
-						}),
-					matchesRecovery: (phrase) =>
-						recovery?.view.kind === 'revealed' && recovery.view.phrase === phrase,
-					hide: () =>
-						this.postMessage({ type: 'RECOVERY', scope: recovery?.scope, event: { type: 'HIDE' } })
+						JSON.stringify(view.scope) !== JSON.stringify(scope) &&
+						recovery?.recovery?.generation === view.accountScope,
+					reveal: () => {
+						const channel = new MessageChannel()
+						channel.port1.onmessage = ({ data }) => {
+							revealed = data.outcome === 'ready' ? data.phrase : undefined
+							channel.port1.close()
+						}
+						this.postMessage(
+							{ type: 'READ_RECOVERY_PHRASE', sessionRevision: recovery?.recovery?.generation },
+							[channel.port2]
+						)
+					},
+					matchesRecovery: (phrase) => revealed === phrase,
+					hide: () => {
+						revealed = undefined
+					}
 				}
 			}
 		}

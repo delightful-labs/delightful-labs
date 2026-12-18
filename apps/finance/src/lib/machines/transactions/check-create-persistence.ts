@@ -114,7 +114,7 @@ const domain = setup({
 export function createCheckCreationMachine(db: CheckCreationDb) {
 	return createFinancePersistence(db, {
 		parse: (input: CheckCreationInput) => requestSchema.parse(input),
-		identity: (input) => ({ operationId: input.id, workspaceId: input.values.organizationId }),
+		identity: (input) => ({ operationId: input.id }),
 		spawnDomain: (spawn, input) => spawn(domain, { input }),
 		finish: (input, completion): CheckCreationResult => ({
 			outcome: completion.outcome,

@@ -6,10 +6,10 @@ import { createTransactionOperation } from './creation-transaction.js'
 import type {
 	WorkspaceCreationAssessment,
 	WorkspaceCreationAttempt,
-	WorkspaceCreationIdentity,
 	WorkspaceCreationResult
 } from '../../contracts/workspace-creation.js'
 import type {
+	TransactionIdentity,
 	DomainTransactionLifecycle,
 	NativeTransactionCall,
 	TransactionDomainChild,
@@ -82,7 +82,7 @@ function createDomainTransactionController<
 	Write,
 	Receipt,
 	Child extends TransactionDomainChild<Receipt>,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child, Identity>,
 	lifecycle: DomainTransactionLifecycle<Resource, Write, Draft, Identity>,
@@ -363,7 +363,7 @@ export function createDomainTransaction<
 	Write,
 	Receipt,
 	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 >(
 	spawnDomain: TransactionDomainSpawner<Draft, Resource, Receipt, Child, Identity>,
 	lifecycle: DomainTransactionLifecycle<Resource, Write, Draft, Identity>,
@@ -432,3 +432,5 @@ export function createDomainTransaction<
 		}
 	})
 }
+
+export { createTransaction } from './creation-transaction.js'

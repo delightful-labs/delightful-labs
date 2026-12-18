@@ -1411,8 +1411,6 @@ export const internalTransferLinkMachine = setup({
 						input: {
 							attempt: {
 								operationId: context.operationId,
-								workspaceId: context.request.organizationId,
-								membershipId: context.operationId,
 								draft: context.request
 							}
 						}

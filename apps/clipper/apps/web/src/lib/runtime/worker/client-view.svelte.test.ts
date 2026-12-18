@@ -1,3 +1,4 @@
+import { testWorkerScope } from './protocol.test-support.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mount, unmount, flushSync } from 'svelte'
 import NativeView from './fixtures/NativeView.svelte'
@@ -15,12 +16,12 @@ afterEach(async () => {
 	vi.unstubAllGlobals()
 })
 
-function render(scope = crypto.randomUUID()): LibraryRender {
+function render(scope = testWorkerScope()): LibraryRender {
 	return {
 		bookReader: selectBookReaderView(undefined),
 		bookRevision: '',
 		scope,
-		accountScope: crypto.randomUUID(),
+		accountScope: 1,
 		rows: [],
 		total: 0,
 		hasMore: false,
@@ -65,10 +66,8 @@ function fixture() {
 	vi.stubGlobal('navigator', { onLine: true })
 	const failed = vi.fn()
 	const app = openApplicationClient({
-		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid/jazz',
 		publish: vi.fn(),
-		recovery: vi.fn(),
 		failed
 	})
 	cleanups.push(() => {

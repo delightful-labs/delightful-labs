@@ -8,6 +8,11 @@ function fixturePlugin(): Plugin {
 		transform(code, id) {
 			const file = id.split('?')[0]
 			if (this.environment.name === 'ssr') {
+				if (file?.endsWith('/src/lib/server/jazz.ts')) {
+					const opening = 'const options = {'
+					if (!code.includes(opening)) this.error('Native authority fixture boundary changed')
+					return code.replace(opening, opening + '\n sessionTtlSeconds: 5,')
+				}
 				if (!file?.endsWith('/src/hooks.server.ts')) return
 				const opening = 'export const handle: Handle = handleParaglide'
 				if (!code.includes(opening)) this.error('Native server fixture boundary changed')

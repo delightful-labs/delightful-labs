@@ -54,8 +54,6 @@ const actor = createActor(
 		input: {
 			attempt: {
 				operationId: 'operation',
-				workspaceId: 'workspace',
-				membershipId: 'membership',
 				draft: { name: 'consumer' }
 			}
 		}

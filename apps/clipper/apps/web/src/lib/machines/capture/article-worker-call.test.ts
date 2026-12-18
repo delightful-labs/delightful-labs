@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise, initialTransition, transition } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { createArticleWorkerCallMachine } from './article-worker-call.js'
 import type { FailureDraft, HostCall } from './article-worker-call.js'
 import type { ArticleSaveResult } from '../../contracts/articles.js'
@@ -17,13 +17,7 @@ function fixture(call: HostCall) {
 	const save = controlledSave(() => saved.promise, shutdown)
 	const global = vi.fn(async () => {})
 	const persistLocal = vi.fn(() => persisted.promise)
-	const failure = createWorkspaceCreationTransaction<
-		FailureDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const failure = createTransaction<FailureDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => null,

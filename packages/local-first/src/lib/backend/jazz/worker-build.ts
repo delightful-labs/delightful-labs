@@ -40,3 +40,41 @@ export function jazzWorkerOptions(assetFileNames?: string): {
 		}
 	}
 }
+
+/** Shared server binding keeps the SDK/provider and native engine in their
+ * installed module graph. Auth dependencies retain their own Zod resolution. */
+export function jazzRuntimeBuildConfig(consumerUrl: string | URL, assetFileNames?: string) {
+	return {
+		envPrefix: ['VITE_', 'PUBLIC_'],
+		resolve: { alias: jazzWorkerAliases(consumerUrl) },
+		worker: jazzWorkerOptions(assetFileNames),
+		ssr: {
+			external: [
+				'jazz-tools',
+				'jazz-napi',
+				'better-auth',
+				'@kingironman2011/better-auth-bsky',
+				'@vercel/functions',
+				'@vercel/sandbox',
+				'ws'
+			]
+		}
+	}
+}
+/** Resolve common lazy entries before a Worker owns an identity; a late dev
+ * optimizer reload otherwise destroys that live binding on first use. */
+export const localFirstBrowserDependencies = [
+	'jazz-tools',
+	'jazz-tools/client',
+	'jazz-tools/local-first',
+	'delightful-local-first/backend/jazz/account-store/binding',
+	'delightful-local-first/backend/jazz/transaction',
+	'delightful-local-first/feedback',
+	'delightful-local-first/recovery/coordination',
+	'delightful-local-first/recovery/worker-port',
+	'delightful-local-first/worker/application-protocol',
+	'delightful-local-first/worker/scope',
+	'delightful-local-first/worker/window-client',
+	'delightful-local-first/worker/realm-close',
+	'delightful-local-first/transactions/detached'
+]

@@ -125,8 +125,6 @@ export function createImageRecords(
 			input: {
 				attempt: {
 					operationId: draft.image.id,
-					workspaceId: draft.image.id,
-					membershipId: draft.image.id,
 					draft
 				}
 			}
@@ -135,7 +133,7 @@ export function createImageRecords(
 		const operationId = crypto.randomUUID()
 		return spawn(recordImageFailure, {
 			input: {
-				attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+				attempt: { operationId, draft }
 			}
 		})
 	}

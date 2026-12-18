@@ -12,7 +12,7 @@ import type {
 	SessionRuntimeView,
 	SessionRuntimeChangeInput
 } from 'delightful-local-first/session/runtime'
-import { restorationMachine } from 'delightful-local-first/restoration/workflow'
+import { sessionRecoveryMachine } from 'delightful-local-first/recovery/coordination'
 import { t, recoveryMessages } from '../../localization/index.js'
 import { stateFeedback } from '../../contracts/feedback.js'
 import type { NamedState, WorkflowMessage } from '../../contracts/feedback.js'
@@ -101,7 +101,7 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 		),
 		change: createSessionChangeMachine((input: SessionRuntimeChangeInput) => input),
 		logout: signOutMachine,
-		restore: restorationMachine,
+		restore: sessionRecoveryMachine,
 		library: workspaceLibraryMachine,
 		bootstrap: rootStartupMachine,
 		global: createAsyncLogic({ run: ({ input }: { input: RootWrite }) => input.global() })
@@ -126,10 +126,11 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 				WORKSPACE_INITIALIZATION_RESULT:
 					types<Omit<WorkspaceInitializationReport<RootInitializationResult>, 'type'>>(),
 				SIGN_OUT_OVERDUE: types<{ stage: SignOutStage }>(),
-				RESTORATION_VALIDATED: types<{ binding: object; attempt: number }>(),
-				RESTORATION_PREPARE_REQUESTED: types<{ binding: object; attempt: number }>()
+				RECOVERY_VALIDATED: types<{ attempt: number }>(),
+				RECOVERY_DRAIN_REQUESTED: types<{ attempt: number }>()
 			},
 			internalEvents: {
+				RECOVERY_FINISHED: types(),
 				FEEDBACK_CLEAR: types(),
 				IDENTITY_FAILED: types(),
 				RESTORE_INVALID: types(),
@@ -174,8 +175,6 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 				matchesState({ active: { flow: { running: { library: 'replacing' } } } }, value),
 			stoppingChange: ({ value }: { value: import('xstate').StateValue }) =>
 				matchesState({ active: { flow: { running: { changing: 'stopping' } } } }, value),
-			stoppingRestore: ({ value }: { value: import('xstate').StateValue }) =>
-				matchesState({ active: { flow: { running: { restoring: 'stopping' } } } }, value),
 			stoppingLogout: ({ value }: { value: import('xstate').StateValue }) =>
 				matchesState({ active: { flow: { running: { loggingOut: 'stopping' } } } }, value)
 		},
@@ -225,6 +224,101 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 			active: {
 				type: 'parallel',
 				states: {
+					recovery: {
+						initial: 'idle',
+						states: {
+							idle: {
+								on: {
+									SHUTDOWN: { target: 'closed' },
+									RESTORE: (args, enq) => {
+										const flow = { active: { flow: { running: 'signedOut' } } }
+										const library = { active: { flow: { running: { library: 'ready' } } } }
+										const stopping = {
+											active: { flow: { running: { library: { ready: 'stopping' } } } }
+										}
+										if (
+											!matchesState(flow, args.value) &&
+											(!matchesState(library, args.value) || matchesState(stopping, args.value))
+										)
+											return
+										enq.raise({ type: 'FEEDBACK_CLEAR' })
+										return {
+											target: 'running',
+											context: { phrase: args.event.phrase, attempt: args.context.attempt + 1 }
+										}
+									}
+								}
+							},
+							running: {
+								initial: 'active',
+								states: { active: {}, stopping: {} },
+								on: {
+									SHUTDOWN: (_, enq) => {
+										enq.sendTo('restore', { type: 'SHUTDOWN' })
+										return { target: '.stopping', context: { phrase: '' } }
+									},
+									RECOVERY_VALIDATED: ({ context, event }) =>
+										event.attempt === context.attempt ? { context: { phrase: '' } } : undefined
+								},
+								invoke: {
+									id: 'restore',
+									src: 'restore',
+									input: ({ context, self }) => ({
+										attempt: context.attempt,
+										request: { kind: 'restore', phrase: context.phrase },
+										session: context.input.session,
+										reportTo: self,
+										restorationBinding: {
+											binding: context.input.session.binding,
+											invalidate: () => {},
+											capability: {
+												runtime: context.input.session,
+												parsePhrase: context.input.parsePhrase,
+												isCurrentBinding: (binding) => binding === context.input.session.binding,
+												readIdentity: async () => {
+													const current = context.input.session.view.get().observation
+													return current?.status === 'ready'
+														? { kind: 'ready', identityId: current.identityId }
+														: { kind: 'unavailable' }
+												}
+											}
+										}
+									}),
+									onDone: (args, enq) => {
+										if (args.event.output.outcome === 'invalid')
+											enq.raise({ type: 'RESTORE_INVALID' })
+										else if (
+											args.event.output.outcome !== 'restored' &&
+											args.event.output.outcome !== 'closed'
+										)
+											enq.raise({ type: 'RESTORE_FAILED' })
+										enq.raise({ type: 'RECOVERY_FINISHED' })
+										if (
+											args.event.output.outcome === 'restorationChildFailed' &&
+											args.event.output.mutation === 'unknown'
+										) {
+											enq.raise({ type: 'NATIVE_FAILED' })
+											return { target: 'closed', context: { phrase: '', clean: false } }
+										}
+										return {
+											target: matchesState(
+												{ active: { recovery: { running: 'stopping' } } },
+												args.value
+											)
+												? 'closed'
+												: 'idle',
+											context: { phrase: '' }
+										}
+									},
+									onError: (_, enq) => {
+										enq.raise({ type: 'NATIVE_FAILED' })
+										return { target: 'closed', context: { phrase: '', clean: false } }
+									}
+								}
+							},
+							closed: {}
+						}
+					},
 					connection: {
 						initial: 'observing',
 						states: {
@@ -378,10 +472,10 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 												enq.raise({ type: 'FEEDBACK_CLEAR' })
 												return { target: 'changing', context: { attempt: context.attempt + 1 } }
 											},
-											RESTORE: ({ context, event }) => ({
-												target: 'restoring',
-												context: { phrase: event.phrase, attempt: context.attempt + 1 }
-											})
+											RECOVERY_DRAIN_REQUESTED: ({ context, event }, enq) => {
+												if (event.attempt === context.attempt)
+													enq.sendTo('restore', { type: 'WORKSPACE_DRAINED' })
+											}
 										}
 									},
 									retrying: {
@@ -457,73 +551,10 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 											}
 										}
 									},
-									restoring: {
-										id: 'application-active-flow-running-restoring',
-										initial: 'active',
-										entry: (_args, enq) => enq.raise({ type: 'FEEDBACK_CLEAR' }),
-										states: {
-											active: {},
-											stopping: { meta: accountStatus('closing', t('account.status.closing')) }
-										},
-										on: {
-											SHUTDOWN: (args, enq) => {
-												enq.sendTo('restore', { type: 'SHUTDOWN' })
-												return { target: '.stopping', context: args.actions.clearPhrase().context }
-											},
-											RESTORATION_VALIDATED: ({ context, event }) =>
-												event.binding === context.input.session.binding &&
-												event.attempt === context.attempt
-													? { context: { phrase: '' } }
-													: undefined,
-											RESTORATION_PREPARE_REQUESTED: ({ context, event }, enq) => {
-												if (
-													event.binding === context.input.session.binding &&
-													event.attempt === context.attempt
-												)
-													enq.sendTo('restore', {
-														type: 'PREPARED',
-														binding: event.binding,
-														attempt: event.attempt
-													})
-											}
-										},
-										invoke: {
-											id: 'restore',
-											src: 'restore',
-											input: ({ context, self }) => ({
-												phrase: context.phrase,
-												scope: { binding: context.input.session.binding, attempt: context.attempt },
-												reportTo: self,
-												capability: {
-													runtime: context.input.session,
-													parsePhrase: context.input.parsePhrase,
-													isCurrentBinding: (binding) => binding === context.input.session.binding,
-													readIdentity: async () => {
-														const current = context.input.session.view.get().observation
-														return current?.status === 'ready'
-															? { kind: 'ready', identityId: current.identityId }
-															: { kind: 'unavailable' }
-													}
-												}
-											}),
-											onDone: (args, enq) => {
-												if (args.event.output.outcome === 'invalid')
-													enq.raise({ type: 'RESTORE_INVALID' })
-												else if (args.event.output.outcome !== 'restored')
-													enq.raise({ type: 'RESTORE_FAILED' })
-												return {
-													target: args.guards.stoppingRestore(args) ? 'draining' : 'refreshing',
-													context: { phrase: '' }
-												}
-											},
-											onError: (args, enq) => {
-												enq.raise({ type: 'RESTORE_FAILED' })
-												return {
-													target: args.guards.stoppingRestore(args) ? 'draining' : 'refreshing',
-													context: { phrase: '' }
-												}
-											}
-										}
+									waitingRecovery: {
+										id: 'application-active-flow-running-waitingRecovery',
+										meta: working,
+										on: { RECOVERY_FINISHED: { target: 'refreshing' } }
 									},
 									loggingOut: {
 										id: 'application-active-flow-running-loggingOut',
@@ -738,14 +769,16 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 														target: '#application-ownerFailed',
 														context: { clean: false }
 													},
-													onDone: (args) => {
+													onDone: (args, enq) => {
 														if (!args.context.clean || args.event.output.outcome !== 'released')
 															return {
 																target: '#application-active-flow-running-draining',
 																context: { clean: false }
 															}
-														if (args.guards.libraryStoppingFor(args, 'restore'))
-															return { target: '#application-active-flow-running-restoring' }
+														if (args.guards.libraryStoppingFor(args, 'restore')) {
+															enq.sendTo('restore', { type: 'WORKSPACE_DRAINED' })
+															return { target: '#application-active-flow-running-waitingRecovery' }
+														}
 														if (args.guards.libraryStoppingFor(args, 'logout'))
 															return {
 																target: '#application-active-flow-running-loggingOut',
@@ -757,16 +790,10 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 													}
 												},
 												on: {
-													RESTORE: (args, enq) => {
-														enq.raise({ type: 'FEEDBACK_CLEAR' })
+													RECOVERY_DRAIN_REQUESTED: ({ context, event }, enq) => {
+														if (event.attempt !== context.attempt) return
 														enq.sendTo('library', { type: 'SHUTDOWN' })
-														return {
-															target: '.stopping.restore',
-															context: {
-																phrase: args.event.phrase,
-																attempt: args.context.attempt + 1
-															}
-														}
+														return { target: '.stopping.restore' }
 													},
 													LOGOUT: (args, enq) => {
 														enq.sendTo('library', { type: 'SHUTDOWN' })
@@ -851,9 +878,12 @@ export function createApplicationReadinessMachine(observeConnection?: Connection
 										}
 									}
 								},
-								always: ({ context }) => ({
-									target: context.clean ? '#application-closed' : '#application-ownerFailed'
-								})
+								always: ({ context, value }) =>
+									matchesState({ active: { recovery: 'running' } }, value)
+										? undefined
+										: {
+												target: context.clean ? '#application-closed' : '#application-ownerFailed'
+											}
 							}
 						}
 					}

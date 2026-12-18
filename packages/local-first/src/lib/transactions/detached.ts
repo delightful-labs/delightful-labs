@@ -1,4 +1,3 @@
-import { createAsyncLogic } from 'xstate'
 import type { DetachedTransaction } from '../contracts/transaction-custody.js'
 
 // Realm-lifetime custody outlives failed/stopped workflows. Receipt settlement
@@ -9,8 +8,8 @@ export function createDetachedTransactionRetention() {
 		retainDetachedTransaction<Resource, Write>(custody: DetachedTransaction<Resource, Write>) {
 			detached.add(custody)
 		},
-		detachedTransactionCloseAdmission: createAsyncLogic({ run: async () => detached.size === 0 })
+		canCloseDetachedTransactions: () => detached.size === 0
 	}
 }
-export const { retainDetachedTransaction, detachedTransactionCloseAdmission } =
+export const { retainDetachedTransaction, canCloseDetachedTransactions } =
 	createDetachedTransactionRetention()

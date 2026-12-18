@@ -1,33 +1,21 @@
 import { CLIPPER_ENVIRONMENT } from '../../contracts/account.js'
-import { accountRegistryUrl } from 'jazz-tools'
-import { z } from 'zod'
+import {
+	jazzAccountStoreBinding,
+	type ScopedJazzAccountStoreConfiguration,
+	type JazzAccountStoreConfiguration
+} from 'delightful-local-first/backend/jazz/account-store/binding'
 import { createIndexedDbAccountStore } from 'delightful-local-first/backend/jazz/account-store/indexeddb'
 
-const configuration = z.strictObject({
-	serverUrl: z.url().max(8192),
-	environment: z.string().max(8192).optional()
-})
-export type ClipperAccountStoreConfiguration = z.infer<typeof configuration>
-
-/** Match the SDK's endpoint scope in every web, popup, and offscreen realm.
- * Origin isolation is native IndexedDB behavior; deployment/env isolation is the key. */
+export type ClipperAccountStoreConfiguration =
+	| JazzAccountStoreConfiguration
+	| ScopedJazzAccountStoreConfiguration
 export function clipperAccountStoreBinding(input: ClipperAccountStoreConfiguration) {
-	const parsed = configuration.safeParse(input)
-	if (!parsed.success) throw new Error('Invalid Clipper account storage binding')
-	let registry: string
-	try {
-		const endpoint = new URL(parsed.data.serverUrl)
-		if (endpoint.protocol === 'ws:') endpoint.protocol = 'http:'
-		if (endpoint.protocol === 'wss:') endpoint.protocol = 'https:'
-		const scope = `${endpoint.origin}${endpoint.pathname.replace(/\/+$/, '')}`
-		registry = accountRegistryUrl(endpoint.href, scope)
-	} catch {
-		throw new Error('Invalid Clipper account storage binding')
-	}
-	return {
+	return jazzAccountStoreBinding(input, {
 		databaseName: 'delightful-clipper-account-selection',
-		key: JSON.stringify([registry, parsed.data.environment ?? CLIPPER_ENVIRONMENT])
-	}
+		environment: CLIPPER_ENVIRONMENT,
+		scope: 'scope' in input ? 'explicit' : 'endpoint',
+		error: 'Invalid Clipper account storage binding'
+	})
 }
 
 /** DLF owns native transactions, bounded admission, settlement, and close.

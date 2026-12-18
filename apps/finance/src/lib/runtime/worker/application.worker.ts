@@ -1,3 +1,4 @@
+import { jazzSessionConfiguration } from 'delightful-local-first/backend/jazz/account-store/binding'
 import { selectFinanceWorkerView } from '../../machines/runtime/worker-application.js'
 import { financeSharingReviewRequest } from '../../contracts/worker-sharing.js'
 import { captureInvitationSecret } from 'delightful-local-first/workspace/sharing/secrets'
@@ -232,7 +233,7 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 			control = event.ports[1]
 		if (!data || !control) return
 		try {
-			const { serverUrl, scope, legacyAccountScope, environment, hostId } = open.data
+			const { serverUrl, scope, environment, hostId } = open.data
 			const store = createFinanceAccountStore({
 				serverUrl,
 				scope,
@@ -244,9 +245,7 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 			})
 			const native = createJazzSessionRuntime(
 				{
-					serverUrl,
-					...(legacyAccountScope ? { scope: legacyAccountScope } : {}),
-					env: environment,
+					...jazzSessionConfiguration(open.data),
 					store,
 					initial: 'device',
 					onNewerBuild: () => application?.send({ type: 'NEWER_BUILD', build: self.location.href }),

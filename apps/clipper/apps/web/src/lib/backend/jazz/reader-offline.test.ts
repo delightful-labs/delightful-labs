@@ -244,8 +244,6 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 					input: {
 						attempt: {
 							operationId,
-							workspaceId: operationId,
-							membershipId: operationId,
 							draft: change
 						}
 					}
@@ -282,7 +280,7 @@ it('reconciles native tag creation, independent/opposite memberships, organizati
 				}
 			const result = await toPromise(
 				createActor(createLibraryRecords(db, ownerId, () => true).reader.stage, {
-					input: { attempt: { operationId: id, workspaceId: id, membershipId: id, draft } }
+					input: { attempt: { operationId: id, draft } }
 				}).start()
 			)
 			expect(result.settlement.kind).toBe('locallyPersisted')

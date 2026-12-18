@@ -1,9 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { createActor, toPromise } from 'xstate'
-import { detachedTransactionCloseAdmission, retainDetachedTransaction } from './detached.js'
+import { canCloseDetachedTransactions, retainDetachedTransaction } from './detached.js'
 
 it('refuses clean closure after handoff even when native calls later settle', async () => {
-	const admission = () => toPromise(createActor(detachedTransactionCloseAdmission).start())
+	const admission = canCloseDetachedTransactions
 	expect(await admission()).toBe(true)
 	const rollback = vi.fn(async () => true)
 	const acquisition = Promise.withResolvers<{ rollback: typeof rollback }>()

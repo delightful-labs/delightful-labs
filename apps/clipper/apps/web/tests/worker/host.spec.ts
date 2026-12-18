@@ -118,7 +118,7 @@ test('application shutdown retains an attached reader surface until its viewport
 	if (!worker) throw new Error('Application worker unavailable')
 	const closed = worker.waitForEvent('close', { timeout: 15000 })
 	await worker.evaluate(() => {
-		self.dispatchEvent(new MessageEvent('message', { data: { type: 'SHUTDOWN' } }))
+		self.dispatchEvent(new MessageEvent('message', { data: { type: 'CLOSE' } }))
 	})
 	await closed
 })

@@ -30,11 +30,12 @@ export function createWorkerHostFixture(
 			...(options?.clock ? { clock: options.clock } : {}),
 			input: {
 				...native.input,
-				scope: 'test-scope',
 				...(options?.signOut ? { signOut: options.signOut } : {}),
 				...(options?.closePolicy ? { closePolicy: options.closePolicy } : {}),
 				...(closeAccountStore ? { closeAccountStore } : {}),
-				...(closeBroker ? { closeBroker } : {})
+				...(closeBroker
+					? { closeBroker, brokerIdentity: { scope: 'broker', requestId: 'broker-proof' } }
+					: {})
 			}
 		})
 	}

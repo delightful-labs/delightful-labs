@@ -18,7 +18,7 @@ export function createFinanceSharingHttpHandler(jazz: Jazz) {
 	const retain: Parameters<typeof createFinanceAccountSharingAuthority>[1] = (
 		_accountId,
 		custody
-	) => retainFinanceTransaction(jazz, custody)
+	) => retainFinanceTransaction(custody)
 	const invitation = createFinanceAccountSharingAuthority(jazz, retain)
 	const administration = createFinanceSharingAdministration(jazz, retain)
 	type Output = OutputFrom<typeof invitation.machine> | OutputFrom<typeof administration.machine>

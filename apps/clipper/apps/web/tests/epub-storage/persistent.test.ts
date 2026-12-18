@@ -162,8 +162,6 @@ for (const firstOnline of ['first', 'second'])
 							input: {
 								attempt: {
 									operationId: prepared.id,
-									workspaceId: prepared.id,
-									membershipId: prepared.id,
 									draft: prepared
 								}
 							}
@@ -205,8 +203,6 @@ for (const firstOnline of ['first', 'second'])
 							input: {
 								attempt: {
 									operationId,
-									workspaceId: operationId,
-									membershipId: operationId,
 									draft: {
 										documentId: draft.documentId,
 										field: 'position',

@@ -34,7 +34,7 @@ const transaction = createWorkspaceCreationTransaction<
 	Write
 >({
 	open: ({ draft }) => draft.db.beginSerializableTransaction(),
-	retainDetached: (receipt, { draft }) => retainFinanceTransaction(draft.db, receipt),
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(receipt),
 	readLocal: read,
 	assess: (records) => {
 		if (records.profile) return { outcome: 'blocked', reason: 'profileUnavailable' }
