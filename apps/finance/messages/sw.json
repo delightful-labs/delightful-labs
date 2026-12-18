@@ -18,6 +18,7 @@
 		}
 	},
 	"actions": {
+		"backup_subject": "Tengeneza nakala rudufu ya {subject}",
 		"sign_out": "Ondoka",
 		"download_subject": "Pakua {subject}",
 		"imported": "Imeingizwa",
@@ -204,11 +205,11 @@
 		"crop_avatar_title": "Punguza picha yako ya wasifu",
 		"edit_failed": "Picha haikuweza kuhaririwa. Ikague kabla ya kujaribu tena.",
 		"formats": "Picha za JPEG, PNG au WebP.",
-		"max_count": "Hadi picha tano kwa kila muamala.",
+		"max_count": "Hadi viambatisho vitano kwa kila muamala.",
 		"max_file_size": "Hadi MiB 10 kwa kila picha.",
 		"preview_name": "Hakiki ya {name}",
-		"remove_failed": "Picha hii haikuweza kuondolewa. Jaribu tena.",
-		"transaction_upload_failed": "Muamala umehifadhiwa, lakini baadhi ya picha hazikuweza kuambatishwa."
+		"remove_failed": "Kiambatisho hiki hakikuweza kuondolewa. Jaribu tena.",
+		"transaction_upload_failed": "Muamala umehifadhiwa, lakini baadhi ya viambatisho havikuweza kuambatishwa."
 	},
 	"labels": {
 		"language": "Lugha",
@@ -486,6 +487,16 @@
 					"countPlural=*": "Mazingira ya kazi"
 				}
 			}
+		],
+		"attachment": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Kiambatisho",
+					"countPlural=*": "Viambatisho"
+				}
+			}
 		]
 	},
 	"overview_expenses": {
@@ -509,6 +520,7 @@
 		"later": "Baadaye"
 	},
 	"status": {
+		"confirm_delete_name": "Ungependa kufuta {name}? Kitendo hiki hakiwezi kutenduliwa.",
 		"preparing_subject": "Inaandaa {subject}…",
 		"download_started": "Upakuaji umeanza.",
 		"archived_subject_name": "Imewekwa kwenye kumbukumbu: {subject} {name}.",
@@ -529,7 +541,6 @@
 		"mutation_rejected": "Mabadiliko yamekataliwa wakati wa usawazishaji. Data yako inaonyesha mabadiliko ya hivi karibuni yaliyokubaliwa."
 	},
 	"tags": {
-		"ambiguous_name": "Zaidi ya lebo moja hai ina jina hili kwa aina hii ya muamala. Rekebisha lebo zinazojirudia kabla ya kuhifadhi.",
 		"kind_unassigned": "Aina haijawekwa; haipatikani kwa miamala mipya hadi uhamishaji wa data ufanyike."
 	},
 	"transactions": {
@@ -590,5 +601,9 @@
 		"settings_saved": "Mipangilio ya mazingira ya kazi imehifadhiwa.",
 		"setup_error": "Mazingira yako ya kazi hayakuweza kuandaliwa.",
 		"unavailable": "Mazingira haya ya kazi au muamala huu haupatikani. Chagua mazingira ya kazi unayoweza kufikia."
+	},
+	"attachments": {
+		"formats": "Faili za JPEG, PNG, WebP au PDF.",
+		"max_file_size": "Hadi MiB 10 kwa kila faili."
 	}
 }
