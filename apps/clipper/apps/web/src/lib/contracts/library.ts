@@ -76,3 +76,5 @@ export type LibraryEvent =
 	| { type: 'RETRY'; id: string }
 	| { type: 'ROWS'; rows: LibraryArticle[] }
 	| { type: 'LIST_FAILED' }
+
+/** Translated controls published by the library owner alongside its current capabilities. */

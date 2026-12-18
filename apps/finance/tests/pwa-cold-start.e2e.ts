@@ -137,7 +137,7 @@ for (const direction of ['expenses', 'income']) {
 				if (!workspaceId) throw new Error('Expected scoped workspace after startup')
 				await warm.goto(`/${direction}/new?workspace=${workspaceId}`)
 				await warm
-					.getByLabel('Account', { exact: true })
+					.getByRole('combobox', { name: 'Account', exact: true })
 					.selectOption({ label: 'Cold detail ledger · USD' })
 				await warm.getByLabel('Amount', { exact: true }).fill('12.34')
 				await warm.getByLabel('Date', { exact: true }).fill('2026-03-10')

@@ -97,10 +97,7 @@
 			<div class="application-notices">
 				{@render notices?.(live.current)}
 				<WorkspaceScopeNotice
-					active={live.current.status !== 'failed' &&
-						(live.current.workspaceNavigation?.notice.active ?? false)}
-					failed={live.current.workspaceNavigation?.notice.failed ?? false}
-					loading={live.current.workspaceNavigation?.notice.loading ?? false}
+					view={live.current.workspaceNavigation?.notice}
 					onRetry={onRetryWorkspaceNavigation}
 				/>
 			</div>

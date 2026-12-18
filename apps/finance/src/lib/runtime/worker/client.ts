@@ -1,4 +1,19 @@
-import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
+import { m } from '../../paraglide/messages.js'
+import {
+	publicFinanceLocation,
+	publicFinanceHref,
+	clearReviewedInvitationFragment,
+	replyWithSharingClipboard
+} from './sharing-window.js'
+import {
+	financeSharingClipboardRequest,
+	financeSharingReviewRequest,
+	type WorkerSharingCommand
+} from '../../contracts/worker-sharing.js'
+import {
+	sameWorkerCommandScope,
+	sameWorkerWorkspaceActivation
+} from '../../contracts/worker-scope.js'
 import { acceptInspection } from '../../diagnostics/inspector.js'
 import {
 	financeBankConnectRequest,
@@ -29,7 +44,7 @@ import {
 } from '../../domain/transaction-list-routes.js'
 import { withQueryParams } from '../../domain/query-params.js'
 import { workspaceRoute } from '../../domain/workspace-routes.js'
-import { get, writable, type Readable } from 'svelte/store'
+import { derived, get, writable, type Readable } from 'svelte/store'
 import {
 	openBrowserWorkerHost,
 	reloadWindowForJazzBuild
@@ -62,9 +77,7 @@ function commandScope({ sessionRevision, selection }: WorkerCommandScope): Worke
 function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
 	return (
 		current.status === 'ready' &&
-		current.sessionRevision === scope.sessionRevision &&
-		current.selection.revision === scope.selection.revision &&
-		current.selection.workspaceId === scope.selection.workspaceId &&
+		sameWorkerCommandScope(current, scope) &&
 		sameWorkerWorkspaceActivation(current.selection, scope.selection)
 	)
 }
@@ -73,6 +86,13 @@ function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandS
 function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 	return {
 		type: 'VIEW',
+		sharing: null,
+		canOpenSharing: false,
+		sharingCollaborators: [],
+		canLeaveWorkspace: false,
+		canReviewInvitation: false,
+		startupMessages: [],
+		invitationEntryMessage: null,
 		sessionRevision: view?.sessionRevision ?? 0,
 		transactionKind: view?.transactionKind ?? EXPENSE,
 		transactionId: view?.transactionId ?? null,
@@ -86,6 +106,8 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		workspaceNavigation: null,
 		recoveryAvailable: false,
 		identityRestore: {
+			message: null,
+			submitLabel: '',
 			canSubmit: false,
 			busy: false,
 			feedback: 'none',
@@ -137,16 +159,31 @@ export function createFinanceWorkerClient(
 		hostId: crypto.randomUUID()
 	})
 	const imageEditor = writable<{ file: File; port: MessagePort } | null>(null)
-	const observedLocation = writable(new URL(location.href))
+	const observedLocation = writable(publicFinanceLocation(new URL(location.href)))
+	const manualSharingLink = writable<{
+		url: string
+		invitationId: string
+		scope: WorkerCommandScope
+	} | null>(null)
+	const sharingOutputAttached = writable(true)
 	let revision = 0
 	const state = writable(emptyFinanceView())
 	let transportFailed = false
 	const setFailure = (canRetrySession: boolean) => {
+		manualSharingLink.set(null)
 		transportFailed = true
 		// Keep receiving control receipts: a data fault never authorizes termination.
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'failed',
+			startupMessages: [
+				{
+					scope: 'session',
+					text: m['database.start_error'](),
+					error: true,
+					retry: canRetrySession
+				}
+			],
 			identityId: view.identityId,
 			identityRestore: {
 				...view.identityRestore,
@@ -155,20 +192,60 @@ export function createFinanceWorkerClient(
 				navigationOnly: false,
 				navigationError: false,
 				busy: false,
-				feedback: 'sessionFailed'
+				feedback: 'sessionFailed',
+				message: m['login.session_error'](),
+				submitLabel: m['navigation.login']()
 			},
 			canRetrySession
 		}))
 	}
 	const fail = () => setFailure(true)
 	const receive = (event: MessageEvent<unknown>) => {
+		const clipboard = financeSharingClipboardRequest.safeParse(event.data)
+		if (clipboard.success) {
+			const port = event.ports[0]
+			if (!port || event.ports.length !== 1) {
+				for (const resource of event.ports) resource.close()
+				fail()
+				return
+			}
+			const scope = commandScope(get(state)),
+				invitationId = clipboard.data.invitationId
+			const current = derived(
+				[state, sharingOutputAttached],
+				([view, attached]) =>
+					attached &&
+					sameWorkerCommandScope(view, scope) &&
+					Boolean(view.sharing?.open && view.sharing.issued?.invitationId === invitationId)
+			)
+			manualSharingLink.set(null)
+			replyWithSharingClipboard(
+				port,
+				clipboard.data,
+				current,
+				(url) => manualSharingLink.set({ url, invitationId, scope }),
+				fail
+			)
+			return
+		}
 		const decoded = financeWorkerReply.safeParse(event.data)
 		if (!decoded.success) {
 			if (!transportFailed) fail()
 			return
 		}
 		if (decoded.data.type === 'VIEW') {
-			if (!transportFailed && decoded.data.selection.revision === revision) state.set(decoded.data)
+			const manual = get(manualSharingLink)
+			if (
+				manual &&
+				(!sameWorkerCommandScope(decoded.data, manual.scope) ||
+					!decoded.data.sharing?.open ||
+					decoded.data.sharing.issued?.invitationId !== manual.invitationId)
+			)
+				manualSharingLink.set(null)
+			if (!transportFailed && decoded.data.selection.revision === revision) {
+				clearReviewedInvitationFragment(Boolean(decoded.data.sharing?.review))
+				state.set(decoded.data)
+			}
 			return
 		}
 		if (decoded.data.type === 'INSPECTION') {
@@ -242,6 +319,7 @@ export function createFinanceWorkerClient(
 			fail()
 			return
 		}
+		manualSharingLink.set(null)
 		window.removeEventListener('popstate', observeLocation)
 		window.removeEventListener('popstate', observeRoute)
 		host.release()
@@ -269,10 +347,10 @@ export function createFinanceWorkerClient(
 	})
 	const { worker } = host
 	function relativeHref() {
-		return `${location.pathname}${location.search}${location.hash}`
+		return publicFinanceHref(new URL(location.href))
 	}
 	function observeLocation() {
-		observedLocation.set(new URL(location.href))
+		observedLocation.set(publicFinanceLocation(new URL(location.href)))
 		worker.postMessage(
 			financeWorkerCommand.parse({ type: 'OBSERVE_LOCATION', href: relativeHref() })
 		)
@@ -351,13 +429,14 @@ export function createFinanceWorkerClient(
 		if (observedRouteHref === href) return
 		const previous = observedRouteHref ? new URL(observedRouteHref, location.href) : undefined
 		observedRouteHref = href
-		observedLocation.set(new URL(location.href))
+		observedLocation.set(publicFinanceLocation(new URL(location.href)))
 		window.addEventListener('popstate', observeRoute)
+		const observed = publicFinanceLocation(new URL(location.href))
 		const command = financeWorkerCommand.parse({
 			type: 'OBSERVE_ROUTE',
-			pathname: location.pathname,
-			search: location.search,
-			hash: location.hash,
+			pathname: observed.pathname,
+			search: observed.search,
+			hash: observed.hash,
 			revision: revision + 1
 		})
 		revision += 1
@@ -375,6 +454,31 @@ export function createFinanceWorkerClient(
 	}
 
 	return {
+		manualSharingLink: {
+			subscribe: (notify: (value: string | null) => void) =>
+				manualSharingLink.subscribe((value) => notify(value?.url ?? null))
+		},
+		sharingCommand: (command: WorkerSharingCommand, scope: WorkerCommandScope) => {
+			if (command.type === 'CLOSE') manualSharingLink.set(null)
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'SHARING', command, ...commandScope(scope) })
+			)
+		},
+		reviewInvitationFromLocation: (scope: WorkerCommandScope) => {
+			const current = get(state)
+			if (!current.canReviewInvitation || !sameWorkerCommandScope(current, scope)) return false
+			const match = /^\/invitations\/([^/]+)\/?$/.exec(location.pathname)
+			if (!match || !location.hash) return false
+			const request = financeSharingReviewRequest.safeParse({
+				type: 'REVIEW_INVITATION',
+				...commandScope(scope),
+				invitationId: match[1],
+				code: location.hash.slice(1)
+			})
+			if (!request.success) return false
+			worker.postMessage(request.data)
+			return true
+		},
 		imageEditor: { subscribe: imageEditor.subscribe },
 		closeImageEditor: () => imageEditor.set(null),
 		location: { subscribe: observedLocation.subscribe },
@@ -796,6 +900,10 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		close: () => worker.postMessage({ type: 'CLOSE' })
+		close: () => {
+			sharingOutputAttached.set(false)
+			manualSharingLink.set(null)
+			worker.postMessage({ type: 'CLOSE' })
+		}
 	}
 }

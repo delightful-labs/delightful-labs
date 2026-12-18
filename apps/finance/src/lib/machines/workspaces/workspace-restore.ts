@@ -1,3 +1,6 @@
+import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
+import { backupFeedbackText } from './workspace-backup.js'
 import { financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
@@ -28,7 +31,6 @@ import {
 import {
 	prepareArchiveOpen,
 	type ArchiveEnvelopeRequest,
-	type ArchiveEnvelopeResult,
 	type IntegrityCheckedArchive
 } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
@@ -49,7 +51,7 @@ import {
 	financeRestorePlanningMachine
 } from './workspace-restore-plan.js'
 import { createCallbackLogic, setup, types, createAsyncLogic, isMachineSnapshot } from 'xstate'
-import type { ActorRefFrom, SnapshotFrom, ActorLogic, EventObject, Snapshot } from 'xstate'
+import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type FinanceRestoreDb = Pick<Db, 'all' | 'getAuthState' | 'beginTransaction'>
@@ -655,9 +657,11 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		transactions = graph.transactions.map((row) => row.id)
 	return {
 		operation: app.restoreOperations.where({ id: operationId }),
-		accounts: app.accounts.where({ organizationId: workspaceId }).orderBy('id'),
-		categories: app.categories.where({ organizationId: workspaceId }).orderBy('id'),
-		tags: app.tags.where({ organizationId: workspaceId }).orderBy('id'),
+		accounts: accountQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		categories: categoryQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		tags: tagQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		accountCategories: app.accountCategories.where({ organizationId: workspaceId }).orderBy('id'),
+		accountTags: app.accountTags.where({ organizationId: workspaceId }).orderBy('id'),
 		checks: app.checks.where({ organizationId: workspaceId }).orderBy('id'),
 		batches: app.transactionBatches.where({ organizationId: workspaceId }).orderBy('id'),
 		templates: app.batchTemplates.where({ organizationId: workspaceId }).orderBy('id'),
@@ -670,28 +674,66 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		members: app.organizationMembers.where({ organizationId: workspaceId }).orderBy('id')
 	}
 }
-export function readRecovery(
+export async function readRecovery(
 	db: Pick<Db, 'all'>,
 	queries: ReturnType<typeof recoveryQueries>,
 	tier: 'remote' | 'local-first'
 ) {
-	return Promise.all([
-		db.all(queries.operation, { tier }),
-		db.all(queries.accounts, { tier }),
-		db.all(queries.categories, { tier }),
-		db.all(queries.tags, { tier }),
-		db.all(queries.checks, { tier }),
-		db.all(queries.batches, { tier }),
-		db.all(queries.templates, { tier }),
-		db.all(queries.transactions, { tier }),
-		db.all(queries.transactionTags, { tier }),
-		db.all(queries.transfers, { tier }),
-		db.all(queries.files, { tier }),
-		db.all(queries.links, { tier }),
-		db.all(queries.members, { tier }),
-		db.all(queries.source, { tier })
+	const [
+		operation,
+		accounts,
+		categories,
+		tags,
+		accountCategories,
+		accountTags,
+		checks,
+		batches,
+		templates,
+		transactions,
+		transactionTags,
+		transfers,
+		files,
+		links,
+		members,
+		source
+	] = await settledReads([
+		relatedRead(() => db.all(queries.operation, { tier })),
+		relatedRead(() => db.all(queries.accounts, { tier })),
+		relatedRead(() => db.all(queries.categories, { tier })),
+		relatedRead(() => db.all(queries.tags, { tier })),
+		relatedRead(() => db.all(queries.accountCategories, { tier })),
+		relatedRead(() => db.all(queries.accountTags, { tier })),
+		relatedRead(() => db.all(queries.checks, { tier })),
+		relatedRead(() => db.all(queries.batches, { tier })),
+		relatedRead(() => db.all(queries.templates, { tier })),
+		relatedRead(() => db.all(queries.transactions, { tier })),
+		relatedRead(() => db.all(queries.transactionTags, { tier })),
+		relatedRead(() => db.all(queries.transfers, { tier })),
+		relatedRead(() => db.all(queries.files, { tier })),
+		relatedRead(() => db.all(queries.links, { tier })),
+		relatedRead(() => db.all(queries.members, { tier })),
+		relatedRead(() => db.all(queries.source, { tier }))
 	])
+	return {
+		operation,
+		accounts,
+		categories,
+		tags,
+		accountCategories,
+		accountTags,
+		checks,
+		batches,
+		templates,
+		transactions,
+		transactionTags,
+		transfers,
+		files,
+		links,
+		members,
+		source
+	}
 }
+
 type RecoveryObservation = Awaited<ReturnType<typeof readRecovery>>
 function stageRecovery(
 	tx: Transaction<'mergeable'>,
@@ -704,7 +746,11 @@ function stageRecovery(
 		const { id, ...root } = graph.workspace
 		tx.insert(
 			app.organizations,
-			{ ...root, restoreOperationId: intent.operation.operationId },
+			{
+				...root,
+				restoreOperationId: intent.operation.operationId,
+				initialMembershipId: graph.member.id
+			},
 			{ id }
 		)
 		tx.insert(
@@ -740,21 +786,34 @@ function stageRecovery(
 	for (const { id, archivedAt, ...row } of graph.accounts)
 		tx.insert(
 			app.accounts,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.categories)
 		tx.insert(
 			app.categories,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				deleted: row.deleted ?? false,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.tags)
 		tx.insert(
 			app.tags,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
+	for (const { id, ...row } of graph.accountCategories)
+		tx.insert(app.accountCategories, row, { id })
+	for (const { id, ...row } of graph.accountTags) tx.insert(app.accountTags, row, { id })
 	for (const { id, ...row } of graph.checks) tx.insert(app.checks, row, { id })
 	for (const { id, ...row } of graph.batches) tx.insert(app.transactionBatches, row, { id })
 	for (const { id, ...row } of graph.templates) tx.insert(app.batchTemplates, row, { id })
@@ -823,15 +882,15 @@ export function createFinanceRestoreAdapter(
 	}
 	const expectedRows = financeGraphRows(graph)
 	const matchesScope = (observed: RecoveryObservation) => {
-		const row = observed[0][0]
-		if (!row || observed[0].length !== 1) return false
+		const row = observed.operation[0]
+		if (!row || observed.operation.length !== 1) return false
 		const { status: _status, ...rest } = row
 		return canonicalRecovery(rest) === canonicalRecovery(control)
 	}
 	const sourceDigests = new WeakMap<RecoveryObservation, string>()
 	const sourceLayout = (observed: RecoveryObservation | undefined) => {
-		const source = observed?.[13][0]
-		if (!source || observed?.[13].length !== 1) return false
+		const source = observed?.source[0]
+		if (!source || observed?.source.length !== 1) return false
 		const { data, ...metadata } = source
 		return (
 			canonicalRecovery(metadata) === canonicalRecovery(graph.source.file) &&
@@ -839,23 +898,23 @@ export function createFinanceRestoreAdapter(
 		)
 	}
 	const matchesGraph = (observed: RecoveryObservation) =>
-		canonicalRecovery(observed.slice(1, 12)) === canonicalRecovery(expectedRows) &&
+		canonicalRecovery(financeGraphRows(observed)) === canonicalRecovery(expectedRows) &&
 		sourceLayout(observed) &&
 		sourceDigests.get(observed) === intent.archive.payloadSha256
 	const noFinancialRows = (observed: RecoveryObservation) =>
-		observed.slice(1, 12).every((rows) => rows.length === 0)
+		financeGraphRows(observed).every((rows) => rows.length === 0)
 	const presence = (
 		observed: RecoveryObservation,
 		input: RecoveryInput
 	): RestoreDestinationResult => {
-		const phase = observed[0][0]?.status
+		const phase = observed.operation[0]?.status
 		if (input.step.writeId === intent.plan.preparation.writeId)
 			return matchesScope(observed) &&
 				sourceLayout(observed) &&
 				sourceDigests.get(observed) === intent.archive.payloadSha256 &&
 				(intent.plan.batches.length > 0 || matchesGraph(observed))
 				? 'match'
-				: observed.every((rows) => rows.length === 0)
+				: Object.values(observed).every((rows) => rows.length === 0)
 					? 'missingOrHidden'
 					: 'conflict'
 		if (!matchesScope(observed)) return 'conflict'
@@ -863,10 +922,12 @@ export function createFinanceRestoreAdapter(
 			if (!matchesGraph(observed)) return 'conflict'
 			if (
 				phase === 'active' &&
-				canonicalRecovery(observed[12]) === canonicalRecovery([graph.member])
+				canonicalRecovery(observed.members) === canonicalRecovery([graph.member])
 			)
 				return 'match'
-			return phase === 'incomplete' && observed[12].length === 0 ? 'missingOrHidden' : 'conflict'
+			return phase === 'incomplete' && observed.members.length === 0
+				? 'missingOrHidden'
+				: 'conflict'
 		}
 		return matchesGraph(observed)
 			? 'match'
@@ -880,8 +941,9 @@ export function createFinanceRestoreAdapter(
 	const authority = (observed: RecoveryObservation | undefined, input: RecoveryInput) =>
 		observed !== undefined &&
 		(input.step.writeId === intent.plan.preparation.writeId
-			? observed.every((rows) => rows.length === 0)
-			: observed[0][0]?.status === 'incomplete' && presence(observed, input) === 'missingOrHidden')
+			? Object.values(observed).every((rows) => rows.length === 0)
+			: observed.operation[0]?.status === 'incomplete' &&
+				presence(observed, input) === 'missingOrHidden')
 	type Handle = { toJSON(): { kind: 'financeRecoveryObservation' } }
 	const observations = new WeakMap<Handle, RecoveryObservation | undefined>()
 
@@ -924,7 +986,7 @@ export function createFinanceRestoreAdapter(
 			run: async ({ input: { handle } }) => {
 				const observed = observations.get(handle)
 				if (!observed) throw new Error('Missing source snapshot')
-				const source = observed[13][0]?.data
+				const source = observed.source[0]?.data
 				if (!source) throw new Error('Missing source bytes')
 				const bytes = new Uint8Array(source)
 				try {
@@ -1381,6 +1443,7 @@ export type WorkspaceRestoreCommand = {
 export type WorkspaceRestoreMessage =
 	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | 'password' | undefined
 export type WorkspaceRestoreView = {
+	messageText: string | null
 	needsPassword: boolean
 	alert: boolean
 	busy: boolean
@@ -1410,6 +1473,7 @@ export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
 	canOpen: false,
 	visibleOutsideSettings: false,
 	message: undefined,
+	messageText: null,
 	workspaceName: undefined,
 	workspaceId: undefined,
 	identityId: undefined
@@ -2266,6 +2330,7 @@ export function selectWorkspaceRestoreReport(
 		workspaceId: context.binding?.workspaceId,
 		identityId: context.binding?.identityId
 	}
+	view.messageText = backupFeedbackText(view.message)
 	view.alert = view.message === 'failed' || view.message === 'conflict'
 	return { request: context.request, view }
 }

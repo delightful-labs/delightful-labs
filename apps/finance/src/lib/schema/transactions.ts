@@ -51,12 +51,14 @@ export const transactionsSchema = {
 	transactionTags: s.table(
 		{
 			organizationId: s.uuid(),
+			accountId: s.uuid().optional(),
 			transactionId: s.uuid(),
 			...assignmentFields(s)
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
 			transaction: s.rel('transactions', 'transactionId'),
+			account: s.rel('accounts', 'accountId'),
 			tag: s.rel('tags', 'tagId')
 		}
 	),

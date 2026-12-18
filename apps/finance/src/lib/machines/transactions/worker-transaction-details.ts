@@ -10,11 +10,15 @@ import {
 import type { TransactionEntryObservation } from '../../contracts/transaction-entry-contract.js'
 import { attachmentFile } from '../../domain/transaction-attachments.js'
 import type { z } from 'zod'
+type TransactionImage = Pick<
+	WorkerTransactionDetailsView['images'][number],
+	'id' | 'fileId' | 'file'
+>
 type Input = { observation: TransactionEntryObservation }
 type Context = Input & {
 	token: object
 	transaction: WorkerTransactionDetailsView['transaction'] | undefined
-	images: WorkerTransactionDetailsView['images']
+	images: TransactionImage[]
 	creator: z.output<typeof workerProfile> | null
 	editor: z.output<typeof workerProfile> | null
 	failed: boolean
@@ -166,7 +170,7 @@ export function createWorkerTransactionDetails(db: Pick<JazzDb, 'subscribe'>) {
 				DETAIL: types<{
 					token: object
 					transaction: WorkerTransactionDetailsView['transaction']
-					images: WorkerTransactionDetailsView['images']
+					images: TransactionImage[]
 				}>(),
 				CREATOR: types<{ token: object; profile: Context['creator'] }>(),
 				EDITOR: types<{ token: object; profile: Context['editor'] }>(),

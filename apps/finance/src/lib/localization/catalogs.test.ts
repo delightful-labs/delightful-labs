@@ -34,7 +34,8 @@ describe('Kiswahili catalogs', () => {
 		new URL('../../../messages/', import.meta.url),
 		new URL('../../../messages/photo-cropper/', import.meta.url),
 		new URL('../../../messages/image-editor/', import.meta.url),
-		new URL('../../../../../packages/local-first/messages/recovery/', import.meta.url)
+		new URL('../../../../../packages/local-first/messages/recovery/', import.meta.url),
+		new URL('../../../../../packages/local-first/messages/sharing/', import.meta.url)
 	]) {
 		it(`preserves every message, plural branch and placeholder in ${directory.pathname}`, () => {
 			const english: unknown = JSON.parse(readFileSync(new URL('en.json', directory), 'utf8'))

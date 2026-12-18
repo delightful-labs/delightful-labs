@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import type { Socket } from 'node:net'
 import {
 	createAtprotoAuthServer,
@@ -538,7 +539,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				...createJazzAuthHandlers(() => auth)
 			})
 			auth = createAtprotoAuthServer(
-				{ db: () => authority.db, schema: app },
+				{ db: () => getJazzBackendDb(authority), schema: app },
 				{ origin, secret },
 				{ clientName: 'Delightful Finance', cookiePrefix: 'finance.auth' }
 			)
@@ -812,9 +813,11 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await open(page, scope, serverUrl)
 				await browserExpect
 					.poll(async () =>
-						(await authority.db.all(app.accounts.where({ organizationId: workspace.id }))).map(
-							(account) => account.name
-						)
+						(
+							await (
+								await getJazzBackendDb(authority)
+							).all(app.accounts.where({ organizationId: workspace.id }))
+						).map((account) => account.name)
 					)
 					.toContain('Created offline after login')
 				await close(page)

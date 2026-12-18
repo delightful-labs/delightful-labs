@@ -10,7 +10,7 @@ import type {
 } from '../../contracts/worker-application.js'
 import type { TransactionEntryObservation } from '../../contracts/transaction-entry-contract.js'
 import type { z } from 'zod'
-import type { Category, Tag } from '../../queries.js'
+import type { Category, Tag, AccountCategory, AccountTag } from '../../queries.js'
 import type { ArchiveObservation } from '../accounts/account-archive-operation.js'
 
 import {
@@ -30,6 +30,8 @@ export type FinanceContentCapabilities = Pick<
 	| 'observeGrants'
 	| 'observeCategories'
 	| 'observeTags'
+	| 'observeAccountCategories'
+	| 'observeAccountTags'
 	| 'observeTransaction'
 	| 'observeTransactions'
 >
@@ -50,6 +52,8 @@ const empty = {
 	grants: null,
 	categories: null,
 	tags: null,
+	accountCategories: null,
+	accountTags: null,
 	transaction: undefined,
 	transactions: null
 }
@@ -63,6 +67,8 @@ type Rows = {
 	grants: ArchiveObservation['grants'] | null
 	categories: Category[] | null
 	tags: Tag[] | null
+	accountCategories: AccountCategory[] | null
+	accountTags: AccountTag[] | null
 	transaction: TransactionEntryObservation['transaction']
 	transactions: WorkerLedgerRecord[] | null
 }
@@ -81,6 +87,8 @@ const accounts = observeQuery<WorkerAccountRecord[]>('ACCOUNTS', 'accounts')
 const grants = observeQuery<ArchiveObservation['grants']>('GRANTS', 'grants')
 const categories = observeQuery<Category[]>('CATEGORIES', 'categories')
 const tags = observeQuery<Tag[]>('TAGS', 'tags')
+const accountCategories = observeQuery<AccountCategory[]>('ACCOUNT_CATEGORIES', 'accountCategories')
+const accountTags = observeQuery<AccountTag[]>('ACCOUNT_TAGS', 'accountTags')
 const transaction = observeQuery<TransactionEntryObservation['transaction']>(
 	'TRANSACTION',
 	'transaction'
@@ -97,6 +105,8 @@ const contentSources: readonly FinanceContentSource[] = [
 	'grants',
 	'categories',
 	'tags',
+	'accountCategories',
+	'accountTags',
 	'transaction',
 	'transactions'
 ]
@@ -121,6 +131,8 @@ export const financeQueriesMachine = setup({
 			GRANTS: types<{ binding: object; rows: ArchiveObservation['grants'] }>(),
 			CATEGORIES: types<{ binding: object; rows: Category[] }>(),
 			TAGS: types<{ binding: object; rows: Tag[] }>(),
+			ACCOUNT_CATEGORIES: types<{ binding: object; rows: AccountCategory[] }>(),
+			ACCOUNT_TAGS: types<{ binding: object; rows: AccountTag[] }>(),
 			TRANSACTION: types<{ binding: object; rows: TransactionEntryObservation['transaction'] }>(),
 			TRANSACTIONS: types<{ binding: object; rows: WorkerLedgerRecord[] }>(),
 			READ_FAILED: types<{ binding: object }>(),
@@ -142,6 +154,8 @@ export const financeQueriesMachine = setup({
 		grants,
 		categories,
 		tags,
+		accountCategories,
+		accountTags,
 		transactions,
 		transaction
 	}
@@ -280,6 +294,31 @@ export const financeQueriesMachine = setup({
 			onError: { target: '.unresolved', context: empty }
 		},
 		{
+			id: 'accountCategories',
+			src: 'accountCategories',
+			input: ({ context }) => ({
+				...context,
+				observe: context.selection.workspaceId
+					? context.ready.capabilities.observeAccountCategories.bind(
+							null,
+							context.selection.workspaceId
+						)
+					: undefined
+			}),
+			onError: { target: '.unresolved', context: empty }
+		},
+		{
+			id: 'accountTags',
+			src: 'accountTags',
+			input: ({ context }) => ({
+				...context,
+				observe: context.selection.workspaceId
+					? context.ready.capabilities.observeAccountTags.bind(null, context.selection.workspaceId)
+					: undefined
+			}),
+			onError: { target: '.unresolved', context: empty }
+		},
+		{
 			id: 'transaction',
 			src: 'transaction',
 			input: ({ context }) => ({
@@ -334,6 +373,12 @@ export const financeQueriesMachine = setup({
 					event.binding === context.binding ? { context: { grants: event.rows } } : undefined,
 				CATEGORIES: ({ context, event }) =>
 					event.binding === context.binding ? { context: { categories: event.rows } } : undefined,
+				ACCOUNT_CATEGORIES: ({ context, event }) =>
+					event.binding === context.binding
+						? { context: { accountCategories: event.rows } }
+						: undefined,
+				ACCOUNT_TAGS: ({ context, event }) =>
+					event.binding === context.binding ? { context: { accountTags: event.rows } } : undefined,
 				TAGS: ({ context, event }) =>
 					event.binding === context.binding ? { context: { tags: event.rows } } : undefined,
 				TRANSACTION: ({ context, event }) =>
@@ -397,6 +442,8 @@ export function selectFinanceQueryFacts(
 		grants: rows.grants,
 		categories: rows.categories,
 		tags: rows.tags,
+		accountCategories: rows.accountCategories,
+		accountTags: rows.accountTags,
 		transaction: rows.transaction,
 		transactions: rows.transactions
 	}

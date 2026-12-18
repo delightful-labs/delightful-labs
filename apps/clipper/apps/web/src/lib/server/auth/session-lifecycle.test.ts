@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -22,7 +23,8 @@ async function fixture() {
 	const open = () =>
 		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let jazz = open()
-	const configure = () => createAuthServer({ db: () => jazz.db, schema: app }, { origin, secret })
+	let database = await getJazzBackendDb(jazz)
+	const configure = () => createAuthServer({ db: () => database, schema: app }, { origin, secret })
 	let auth = configure()
 	try {
 		const context = await auth.$context
@@ -39,7 +41,7 @@ async function fixture() {
 			userId: user.id,
 			session,
 			config: context.sessionConfig,
-			db: () => jazz.db,
+			db: () => database,
 			request: (path = '/get-session', body?: { token?: string }) =>
 				auth.handler(
 					new Request(origin + '/api/auth' + path, {
@@ -51,6 +53,7 @@ async function fixture() {
 			reopen: async () => {
 				await jazz.close()
 				jazz = open()
+				database = await getJazzBackendDb(jazz)
 				auth = configure()
 			},
 			close: async () => {

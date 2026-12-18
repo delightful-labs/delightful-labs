@@ -5,6 +5,8 @@ export type FixtureResult<Key extends FixtureOperation> = Awaited<
 	ReturnType<(typeof operations)[Key]>
 >
 export type FixtureHost = {
+	holdViews: () => void
+	releaseViews: () => void
 	request: <Key extends FixtureOperation>(
 		operation: Key,
 		args: FixtureArguments<Key>
@@ -18,13 +20,29 @@ declare global {
 	}
 }
 let captured: Worker | undefined
+let holdingViews = false
+let heldView: MessageEvent<unknown> | undefined
 export function registerFixtureWorker(worker: Worker) {
 	captured = worker
+	holdingViews = false
+	heldView = undefined
 	if (window.financeWorkerFault)
 		worker.postMessage({ type: 'FINANCE_FIXTURE_FAULT', fault: window.financeWorkerFault })
 	Object.defineProperty(window, 'financeFixture', { value: host, configurable: true })
 	worker.addEventListener('message', (event: MessageEvent<unknown>) => {
 		const value = event.data
+		if (
+			worker === captured &&
+			holdingViews &&
+			value &&
+			typeof value === 'object' &&
+			'type' in value &&
+			value.type === 'VIEW'
+		) {
+			heldView = event
+			event.stopImmediatePropagation()
+			return
+		}
 		if (
 			!value ||
 			typeof value !== 'object' ||
@@ -40,6 +58,19 @@ export function registerFixtureWorker(worker: Worker) {
 	})
 }
 const host: FixtureHost = {
+	holdViews: () => {
+		holdingViews = true
+		heldView = undefined
+	},
+	releaseViews: () => {
+		holdingViews = false
+		const pending = heldView
+		heldView = undefined
+		if (pending)
+			captured?.dispatchEvent(
+				new MessageEvent('message', { data: pending.data, ports: [...pending.ports] })
+			)
+	},
 	request: <Key extends FixtureOperation>(operation: Key, args: FixtureArguments<Key>) =>
 		new Promise<FixtureResult<Key>>((resolve, reject) => {
 			const worker = captured

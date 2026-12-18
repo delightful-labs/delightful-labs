@@ -95,6 +95,17 @@ Copying one app's orchestration into the other does not meet this requirement.
   plus the Clipper extension integration where its host is affected. Document any
   retained structural exception with a concrete feature/native constraint for
   explicit review; historical architecture is not a feature constraint.
+- **FP-09 — Native transport and build integration.** Both apps use one shared
+  Jazz server/client configuration and build contract, including provider/backend
+  module identity, account-proof renewal, cold offline reopening and reconnect.
+  Jazz owns credential publication, renewal and connection demand; apps must not
+  add separate retry/sign-in managers or assume idle clients connect eagerly.
+  App schemas, deployment namespaces and existing account selections remain
+  explicit inputs. Consolidate native authority/proxy fixture ownership and run
+  the common behavioral suite against both production adapters, retaining
+  independent-replica tests as additional evidence. Record current differences in
+  the [integration follow-up](implementation-inventory.md#beta11-integration-follow-up-2026-12-18);
+  this requirement does not authorize an immediate runtime refactor or data reset.
 
 Acceptance requires one common behavioral qualification suite against both real
 app adapters, alongside existing affected native/browser suites. It must cover
@@ -104,6 +115,11 @@ reports; Window detach; rejected/unknown writes and failed release; close orderi
 and overdue closure retaining its actual owners. Separate green app suites alone
 do not establish parity. Shared internals may differ from older implementations,
 but the observable common contract must match in both production compositions.
+Qualification must distinguish completed domain/reader cleanup from confirmed
+identity restoration before reload, and exercise cold offline writes followed by
+native proof renewal and authoritative acceptance after reconnect. An unanswered
+authority case must demonstrate an opened connection and sent work while replies
+are withheld, after actual application demand rather than an idle-client timer.
 
 Keep domain schemas, enforced permissions, money/check/transfer rules, clipping,
 reader/capture effects, extension capabilities and app copy app-owned. This work
@@ -119,15 +135,15 @@ availability or native table names do not justify separate lifecycle implementat
 This amendment establishes the architecture and review gate; it does not enable
 Clipper sharing, change its private-library policy or authorize schema/data migration.
 
-| Responsibility | Single shared owner | Finance feature binding | Clipper feature binding |
-| --- | --- | --- | --- |
-| Native session/request admission and transaction mechanics | Local First Jazz integration using supported native APIs | Existing Finance backend/worker configuration | Existing Clipper web backend and worker/extension host configuration |
-| Workspace startup, selection, activation and drain sequencing | Existing Local First startup and workspace resource owners | Organization target/access facts and financial resource drains | Library target/private-owner access facts and capture/reader resource drains |
-| Offer issuance, explicit acceptance, invalidation, cancellation and reconciliation | Existing Local First invitation owners, extended through public contracts | Financial account scope, fixed bundle and inviter/ownership evidence | Future library/document resource scope and its approved access evidence |
-| Native authority read/check/stage/confirm ordering and uncertain receipt ownership | Shared operation/transaction owner; native Jazz owns isolation and settlement | App-native storage leaves and pure financial policy assessments | App-native storage leaves and pure library/content policy assessments |
-| Access-change correlation, withdrawal of admission and scope replacement | Same shared workspace lease/invalidation protocol | Observe membership/account grants | Observe private library ownership today; future membership when approved |
-| Sharing presentation behavior | Local First composition/contracts using DUI controls | Finance terminology and account scope choices | Future Clipper terminology and content scope choices; feature absent today |
-| Persisted records and native enforced policies | Consumer schemas using native Jazz patterns and shared helpers where semantics match | Organization/account/transaction/catalog/provider rules | Library/document/annotation/assets and capture rules |
+| Responsibility                                                                     | Single shared owner                                                                  | Finance feature binding                                              | Clipper feature binding                                                      |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Native session/request admission and transaction mechanics                         | Local First Jazz integration using supported native APIs                             | Existing Finance backend/worker configuration                        | Existing Clipper web backend and worker/extension host configuration         |
+| Workspace startup, selection, activation and drain sequencing                      | Existing Local First startup and workspace resource owners                           | Organization target/access facts and financial resource drains       | Library target/private-owner access facts and capture/reader resource drains |
+| Offer issuance, explicit acceptance, invalidation, cancellation and reconciliation | Existing Local First invitation owners, extended through public contracts            | Financial account scope, fixed bundle and inviter/ownership evidence | Future library/document resource scope and its approved access evidence      |
+| Native authority read/check/stage/confirm ordering and uncertain receipt ownership | Shared operation/transaction owner; native Jazz owns isolation and settlement        | App-native storage leaves and pure financial policy assessments      | App-native storage leaves and pure library/content policy assessments        |
+| Access-change correlation, withdrawal of admission and scope replacement           | Same shared workspace lease/invalidation protocol                                    | Observe membership/account grants                                    | Observe private library ownership today; future membership when approved     |
+| Sharing presentation behavior                                                      | Local First composition/contracts using DUI controls                                 | Finance terminology and account scope choices                        | Future Clipper terminology and content scope choices; feature absent today   |
+| Persisted records and native enforced policies                                     | Consumer schemas using native Jazz patterns and shared helpers where semantics match | Organization/account/transaction/catalog/provider rules              | Library/document/annotation/assets and capture rules                         |
 
 Before implementation, extend the responsibility inventory with the exact shared
 export, both app integration points and the product reason for every retained app
@@ -156,6 +172,30 @@ Current source anchors for that inventory:
   point, not a model to copy into either app. In SDK contracts, Jazz account IDs
   name identities; Finance financial account IDs name resources. Keep these scopes
   distinct without requiring a Finance record in a public shared contract.
+
+### Administration source ownership
+
+The public `createWorkspaceAdministrationMachine` export lives beside invitation
+authority in `delightful-local-first/workspace/invitations/authority-workflow`;
+its contracts share `authority-contracts`. It composes the existing
+`createDomainTransaction` and native transaction/custody owner. Its shared domain
+child stores the single selected write plan between `PREPARED` and `STAGE`.
+The native verified-attribution adapter supplies the same transaction leaves to
+both bindings, including authority confirmation and uncertain receipt retention.
+
+Finance's `server/account-sharing-administration.ts` binds native reads and an
+unconditional write batch. Its
+`machines/accounts/account-sharing-administration-policy.ts` is an effect-free
+financial policy chart for accepted ownership, last-owner protection, pending
+offer invalidation and operation evidence. Those extra financial administration
+commands are the product reason for the app-owned policy; they are not another
+transaction lifecycle. Clipper's `tests/sharing/authority.ts` composes the same
+public owner with its actual native library/document grant relationships for
+fixture-only revocation/departure. Its production private-owner feature is unchanged.
+
+The policy chart publishes its selected write plan once; the native stage leaf
+applies it without another policy decision.
+All remaining MVP delivery stays in the existing draft PR #65.
 
 ### Cross-app acceptance gate
 

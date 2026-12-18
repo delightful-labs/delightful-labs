@@ -1,8 +1,8 @@
+import { selectWorkspaceIntegrityPresentation as selectWorkspaceIntegrityView } from '../workspaces/workspace-integrity-owner.js'
+import type { SharingLink } from 'delightful-local-first/workspace/sharing/contracts'
+import type { WorkerSharingCommand, WorkerSharingView } from '../../contracts/worker-sharing.js'
 import { workerSamplesView } from '../../contracts/worker-forms.js'
-import {
-	selectWorkspaceIntegrityView,
-	type IntegrityReport
-} from '../../contracts/workspace-integrity-contract.js'
+import { type IntegrityReport } from '../../contracts/workspace-integrity-contract.js'
 import type { WorkerBankHistoryCommand } from '../../contracts/worker-banks.js'
 import type { BankEvent } from '../bank-sync/types.js'
 import { workerBankView } from '../../contracts/worker-banks.js'
@@ -158,6 +158,8 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 				BANK_HISTORY: types<{ command: WorkerBankHistoryCommand }>(),
 				BANK: types<{ event: BankEvent }>(),
 				BANK_NETWORK: types<{ offline: boolean }>(),
+				SHARING: types<{ command: WorkerSharingCommand }>(),
+				REVIEW_INVITATION: types<{ link: SharingLink }>(),
 				TRANSACTION_IMAGE: types<{ command: WorkerTransactionImageCommand }>(),
 				TRANSFER_MUTATION_REQUEST: types<{ request: TransferMutationRequest }>(),
 				CANCEL_TRANSFER_MUTATION: types<{ requestId: string }>(),
@@ -244,6 +246,7 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 		output: () => ({ outcome: 'closed' }),
 		on: {
 			BANK_NETWORK: ({ event }) => ({ context: { offline: event.offline } }),
+			REVIEW_INVITATION: ({ event }, enq) => enq(() => event.link.secret.release()),
 			START_BACKUP: ({ event }, enq) => enq(() => event.submission.release()),
 			START_WORKSPACE_RESTORE: ({ event }, enq) => enq(() => event.request.release()),
 			TRANSFER_MUTATION_REQUEST: ({ event }, enq) =>
@@ -261,7 +264,8 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 				src: 'identity',
 				input: ({ context }) => ({
 					observation: context.observation,
-					selectionRevision: context.selectionRevision
+					selectionRevision: context.selectionRevision,
+					offline: context.offline
 				}),
 				onSnapshot: ({ context, event, value }, enq) => {
 					const identity = selectFinanceIdentityControls(event.snapshot)
@@ -315,6 +319,7 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 					BANK_HISTORY: forwardFinancial,
 					BANK: forwardFinancial,
 					BANK_NETWORK: ({ event }, enq) => {
+						enq.sendTo('identity', event)
 						enq.raise({ type: 'SYNC_RESOURCE' })
 						return { context: { offline: event.offline } }
 					},
@@ -328,6 +333,8 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 					START_WORKSPACE_RESTORE: forwardFinancial,
 					BACKUP_COMMAND: forwardFinancial,
 					WORKSPACE_RESTORE_COMMAND: forwardFinancial,
+					SHARING: ({ event }, enq) => enq.sendTo('identity', event),
+					REVIEW_INVITATION: ({ event }, enq) => enq.sendTo('identity', event),
 					WORKSPACE_CREATION: ({ event }, enq) => enq.sendTo('identity', event),
 					PROFILE: ({ event }, enq) => enq.sendTo('identity', event),
 					WORKSPACE_SETTINGS: forwardFinancial,
@@ -340,11 +347,12 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 					ACCOUNT_CREATION: forwardFinancial,
 					TRANSACTION_ENTRY: forwardFinancial,
 					TRANSACTION_EDIT: forwardFinancial,
-					OBSERVE: ({ event }, enq) => {
+					OBSERVE: ({ context, event }, enq) => {
 						enq.sendTo('identity', {
 							type: 'OBSERVE',
 							observation: event.observation,
-							selectionRevision: event.selectionRevision
+							selectionRevision: event.selectionRevision,
+							offline: context.offline
 						})
 						enq.raise({ type: 'SYNC_SELECTION' })
 						return {
@@ -468,6 +476,10 @@ export function createFinanceFormsMachine(dependencies: FinanceFormsDependencies
 	})
 }
 type FormsView = {
+	sharing: WorkerSharingView | null
+	canOpenSharing: boolean
+	sharingCollaborators: { userId: string; name: string | null }[]
+	canLeaveWorkspace: boolean
 	workspaceLease: import('delightful-local-first/workspace/contracts').WorkspaceLease | undefined
 	samples: z.output<typeof workerSamplesView> | null
 	canRetryInitialization: boolean
@@ -574,6 +586,13 @@ export function selectFinanceFormsView(
 						: 'checking'
 	const view = {
 		...financial,
+		sharing:
+			identity?.selectionRevision === c.selectionRevision ? (identity.sharing ?? null) : null,
+		canOpenSharing: identity?.selectionRevision === c.selectionRevision && identity.canOpenSharing,
+		sharingCollaborators:
+			identity?.selectionRevision === c.selectionRevision ? identity.collaborators : [],
+		canLeaveWorkspace:
+			identity?.selectionRevision === c.selectionRevision && identity.canLeaveWorkspace,
 		workspaceLease: selectFinanceFormsLease(snapshot),
 		workspaceCreation,
 		profile,

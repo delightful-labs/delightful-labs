@@ -2,7 +2,7 @@
 
 These are draft translations, not native-reviewed copy. The target is clear,
 everyday Tanzanian Kiswahili for people tracking personal finances. Review the
-Swahili alongside the same-key English catalog; all four catalogs need a read.
+Swahili alongside the same-key English catalog; all five catalogs need a read.
 
 Please answer with a preferred phrase and, if possible, an example in context.
 

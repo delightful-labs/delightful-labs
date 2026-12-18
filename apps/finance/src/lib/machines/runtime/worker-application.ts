@@ -1,3 +1,13 @@
+import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
+import { m } from '../../paraglide/messages.js'
+import {
+	type WorkerSharingCommand,
+	type WorkerSharingMessage
+} from '../../contracts/worker-sharing.js'
+import {
+	sameWorkerCommandScope,
+	sameWorkerWorkspaceActivation
+} from '../../contracts/worker-scope.js'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
 import type {
 	WorkspaceDeletionResult,
@@ -5,7 +15,6 @@ import type {
 	WorkspaceDeletionSpawner
 } from 'delightful-local-first/workspace/deletion/workflow'
 import type { WorkspaceDeletionScope } from '../workspaces/workspace-deletion.js'
-import { sameWorkerWorkspaceActivation } from '../../contracts/worker-scope.js'
 import type { WorkspaceLease } from 'delightful-local-first/workspace/contracts'
 import { createOrderedSignOutMachine } from 'delightful-local-first/session/sign-out/workflow'
 import {
@@ -33,7 +42,7 @@ import type {
 } from '../workspaces/workspace-restore.js'
 import type { WorkerWorkspaceCreationCommand } from '../../contracts/worker-forms.js'
 import { classificationCounts } from '../../domain/classification-counts.js'
-import { selectManagementArchiveIds } from '../management/management.js'
+import { managementAccounts, selectManagementArchiveIds } from '../management/management.js'
 import type { ClassificationForm } from '../../contracts/worker-forms.js'
 import { orderAccounts } from '../accounts/account-order.js'
 import type { AccountOrderStorage } from '../../contracts/worker-forms.js'
@@ -86,7 +95,10 @@ import type {
 	WorkerCommandScope
 } from '../../contracts/worker-application.js'
 import type { ArchiveObservation } from '../accounts/account-archive-operation.js'
-import { projectAccountArchiveFeedback } from '../../contracts/account-archive-feedback.js'
+import {
+	projectAccountArchiveFeedback,
+	accountArchiveControl
+} from '../accounts/account-archive.js'
 import {
 	createFinanceFormsMachine,
 	selectFinanceFormsView,
@@ -98,7 +110,8 @@ import { EXPENSE, type TransactionKind } from '../../domain/transaction-kind.js'
 import {
 	writableTransactionAccounts,
 	applicableTransactionCategories,
-	applicableTransactionTags
+	applicableTransactionTags,
+	transactionAccountOptions
 } from '../transactions/transaction-entry.js'
 import { calculateAccountBalances } from '../../domain/account-balances.js'
 import { emptyLedgerFilters, selectWorkerLedger } from './worker-ledger.js'
@@ -308,10 +321,14 @@ function formsObservation(context: Context): FinanceFormsObservation {
 			archive.loading ||
 			!context.facts ||
 			context.facts.categories === null ||
-			context.facts.tags === null,
+			context.facts.tags === null ||
+			context.facts.accountCategories === null ||
+			context.facts.accountTags === null,
 		failed: context.facts?.status === 'failed',
 		categories: context.facts?.categories ?? [],
-		tags: context.facts?.tags ?? []
+		tags: context.facts?.tags ?? [],
+		accountCategories: context.facts?.accountCategories ?? [],
+		accountTags: context.facts?.accountTags ?? []
 	}
 	return {
 		workspaceLease: context.forms
@@ -379,6 +396,8 @@ function formsObservation(context: Context): FinanceFormsObservation {
 		},
 		classification: {
 			binding: creation.binding,
+			accounts: context.facts?.accounts ?? [],
+			grants: context.facts?.grants ?? [],
 			identityId: creation.identityId,
 			organizationId: creation.organizationId,
 			sessionReady: creation.sessionReady,
@@ -387,10 +406,14 @@ function formsObservation(context: Context): FinanceFormsObservation {
 				!context.facts ||
 				context.facts.membership === undefined ||
 				context.facts.categories === null ||
-				context.facts.tags === null,
+				context.facts.tags === null ||
+				context.facts.accountCategories === null ||
+				context.facts.accountTags === null,
 			failed: context.facts?.status === 'failed',
 			categories: context.facts?.categories ?? [],
-			tags: context.facts?.tags ?? []
+			tags: context.facts?.tags ?? [],
+			accountCategories: context.facts?.accountCategories ?? [],
+			accountTags: context.facts?.accountTags ?? []
 		},
 		order: {
 			key:
@@ -452,12 +475,11 @@ function transactionContextForRoute(route: WorkspaceRoute | undefined) {
 	}
 }
 
-function sameCommandScope(context: Context, scope: WorkerCommandScope) {
-	return (
-		scope.sessionRevision === context.sessionRevision &&
-		scope.selection.revision === context.selection.revision &&
-		scope.selection.workspaceId === context.selection.workspaceId
-	)
+function commandForms(context: Context, scope: WorkerCommandScope) {
+	const forms = context.forms
+	if (!sameWorkerCommandScope(context, scope) || !forms || forms.binding !== context.ready?.binding)
+		return
+	return forms
 }
 
 /** Profiles belong to the native identity; workspace navigation does not retire it. */
@@ -479,7 +501,7 @@ function currentWorkspaceActivation(context: Context) {
 function sameFinancialCommandScope(context: Context, scope: WorkerCommandScope) {
 	const current = currentWorkspaceActivation(context)
 	return (
-		sameCommandScope(context, scope) &&
+		sameWorkerCommandScope(context, scope) &&
 		current !== undefined &&
 		sameWorkerWorkspaceActivation({ ...context.selection, activation: current }, scope.selection)
 	)
@@ -511,7 +533,9 @@ export function createFinanceWorkerMachine({
 		schemas: {
 			input: types<Input>(),
 			context: types<Context>(),
-			meta: types<{ authMessage?: FinanceAuthMessage }>(),
+			meta: types<{
+				authMessage?: FinanceAuthMessage
+			}>(),
 			output: types<{ outcome: 'closed'; reloadFrom?: string }>(),
 			events: {
 				BEGIN_AUTH: types<{ handle: string; sessionRevision: number }>(),
@@ -573,6 +597,7 @@ export function createFinanceWorkerMachine({
 				SET_OVERVIEW_FILTERS: types<
 					WorkerCommandScope & { filters: Partial<TransactionListFilters> }
 				>(),
+				SHARING: types<WorkerCommandScope & { command: WorkerSharingCommand }>(),
 				SET_ACCOUNT_DELETE_GRANT: types<
 					WorkerCommandScope & { accountId: string; userId: string; canDelete: boolean }
 				>(),
@@ -649,6 +674,7 @@ export function createFinanceWorkerMachine({
 		}
 	}).createMachine({
 		id: 'finance-worker',
+
 		initial: 'running',
 		context: ({ input }) => ({
 			...input,
@@ -744,7 +770,7 @@ export function createFinanceWorkerMachine({
 							continuation: 'resume'
 						},
 						restorationAttempt: context.restorationAttempt + 1,
-						signOutFeedback: { key: 'actions.sign_out', variant: 'loading' },
+						signOutFeedback: { text: m['actions.sign_out'](), variant: 'loading' },
 						authAdmission: undefined,
 						providerDestination: undefined
 					}
@@ -1144,6 +1170,8 @@ export function createFinanceWorkerMachine({
 											grants: null,
 											categories: null,
 											tags: null,
+											accountCategories: null,
+											accountTags: null,
 											transaction: undefined,
 											transactions: null
 										} satisfies FinanceQueryFacts)
@@ -1165,27 +1193,17 @@ export function createFinanceWorkerMachine({
 						}
 					},
 					NAVIGATE_WORKSPACE: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.route ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, {
+						const forms = commandForms(context, event)
+						if (!forms || !context.route) return
+						enq.sendTo(forms.owner, {
 							type: 'SELECT_WORKSPACE',
 							workspaceId: event.workspaceId
 						})
 					},
 					RETRY_WORKSPACE_NAVIGATION: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.route ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, { type: 'RETRY_NAVIGATION' })
+						const forms = commandForms(context, event)
+						if (!forms || !context.route) return
+						enq.sendTo(forms.owner, { type: 'RETRY_NAVIGATION' })
 					},
 					OPEN_TRANSACTION: ({ context, event }, enq) => {
 						if (
@@ -1319,6 +1337,11 @@ export function createFinanceWorkerMachine({
 							}
 						}
 					},
+					SHARING: ({ context, event }, enq) => {
+						const forms = commandForms(context, event)
+						if (!forms) return
+						enq.sendTo(forms.owner, { type: 'SHARING', command: event.command })
+					},
 					SET_ACCOUNT_DELETE_GRANT: ({ context, event }, enq) => {
 						if (
 							!sameFinancialCommandScope(context, event) ||
@@ -1380,13 +1403,9 @@ export function createFinanceWorkerMachine({
 						})
 					},
 					WORKSPACE_CREATION: ({ context, event }, enq) => {
-						if (
-							!sameCommandScope(context, event) ||
-							!context.forms ||
-							context.forms.binding !== context.ready?.binding
-						)
-							return
-						enq.sendTo(context.forms.owner, { type: 'WORKSPACE_CREATION', command: event.command })
+						const forms = commandForms(context, event)
+						if (!forms) return
+						enq.sendTo(forms.owner, { type: 'WORKSPACE_CREATION', command: event.command })
 					},
 					PROFILE: ({ context, event }, enq) => {
 						if (
@@ -1406,7 +1425,7 @@ export function createFinanceWorkerMachine({
 							workspace = context.facts?.workspace,
 							member = context.facts?.membership
 						if (
-							!sameCommandScope(context, event) ||
+							!sameWorkerCommandScope(context, event) ||
 							context.facts?.status !== 'ready' ||
 							context.offline ||
 							!ready?.capabilities.workspaceDeletion ||
@@ -1445,7 +1464,7 @@ export function createFinanceWorkerMachine({
 						}
 					},
 					RETRY_DELETE_NAVIGATION: ({ context, event }) =>
-						sameCommandScope(context, event) &&
+						sameWorkerCommandScope(context, event) &&
 						context.deletionNavigationFailed &&
 						context.deletionResult?.result.settlement.kind === 'confirmed'
 							? {
@@ -1500,7 +1519,7 @@ export function createFinanceWorkerMachine({
 					},
 					RETRY_INITIALIZATION: ({ context, event }, enq) => {
 						if (
-							!sameCommandScope(context, event) ||
+							!sameWorkerCommandScope(context, event) ||
 							!context.forms ||
 							!context.formsView?.canRetryInitialization
 						)
@@ -1722,7 +1741,7 @@ export function createFinanceWorkerMachine({
 							readFailed: {
 								on: {
 									RETRY_WORKSPACE_NAVIGATION: ({ context, event }) =>
-										sameCommandScope(context, event) && context.route && context.ready
+										sameWorkerCommandScope(context, event) && context.route && context.ready
 											? {
 													target: '#finance-worker.running.ready',
 													reenter: true,
@@ -2115,7 +2134,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			draining: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				type: 'parallel',
 				on: {
 					CLOSE: ({ context }) =>
@@ -2224,13 +2243,13 @@ export function createFinanceWorkerMachine({
 							...(event.output.outcome === 'completed' ? { callbackAttempt: undefined } : {}),
 							signOutFeedback:
 								event.output.outcome === 'failed'
-									? { key: 'login.sign_out_failed', variant: 'error' }
+									? { text: m['login.sign_out_failed'](), variant: 'error' }
 									: undefined
 						}
 					}),
 					onError: {
 						target: 'resumingIdentity',
-						context: { signOutFeedback: { key: 'login.sign_out_failed', variant: 'error' } }
+						context: { signOutFeedback: { text: m['login.sign_out_failed'](), variant: 'error' } }
 					}
 				}
 			},
@@ -2270,11 +2289,11 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			drainFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: { CLOSE: {} }
 			},
 			closeFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: {
 					CLOSE: { target: 'closingSession' },
 					RETRY_AUTH: ({ context, event }) =>
@@ -2284,7 +2303,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingSession: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeSession',
@@ -2296,7 +2315,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingAccountStore: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeStore',
@@ -2306,7 +2325,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			closingBroker: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {}, NATIVE_FAILED: { target: 'closeFailed' } },
 				invoke: {
 					src: 'closeBroker',
@@ -2327,7 +2346,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			navigatingProvider: {
-				meta: { authMessage: { key: 'login.atproto_working', variant: 'info' } },
+				meta: { authMessage: { text: m['login.atproto_working'](), variant: 'info' } },
 				on: { CLOSE: {} },
 				invoke: {
 					src: 'navigateProvider',
@@ -2340,7 +2359,7 @@ export function createFinanceWorkerMachine({
 				}
 			},
 			providerNavigationFailed: {
-				meta: { authMessage: { key: 'login.atproto_failed', variant: 'error' } },
+				meta: { authMessage: { text: m['login.atproto_failed'](), variant: 'error' } },
 				on: {
 					CLOSE: {},
 					RETRY_AUTH: ({ context, event }) =>
@@ -2388,6 +2407,18 @@ export function createFinanceWorkerMachine({
 		}
 	})
 }
+function invitationEntryMessage(facts: {
+	online: boolean | undefined
+	canBegin: boolean
+	canSignOut: boolean
+	canReview: boolean
+}): WorkerSharingMessage {
+	if (facts.online === false) return { text: m['database.offline'](), variant: 'info' }
+	if (facts.canBegin && !facts.canSignOut && !facts.canReview)
+		return { text: m['navigation.login'](), variant: 'info', action: 'signIn' }
+	return { text: m['status.loading'](), variant: 'loading' }
+}
+
 export function selectFinanceWorkerView(
 	snapshot: SnapshotFrom<ReturnType<typeof createFinanceWorkerMachine>>
 ): FinanceWorkerView {
@@ -2452,64 +2483,116 @@ export function selectFinanceWorkerView(
 		(meta) => meta?.authMessage
 	)?.authMessage
 
+	const auth = {
+		canBegin:
+			snapshot.matches('running') &&
+			(context.ready !== undefined || context.signedOutBinding !== undefined) &&
+			context.navigateProvider !== undefined &&
+			!context.restoration &&
+			!authView.busy &&
+			!authView.confirmationRequired,
+		busy: authView.busy || (context.providerDestination !== undefined && status === 'closing'),
+		confirmationRequired: authView.confirmationRequired,
+		canSignOut:
+			snapshot.matches('running') &&
+			context.ready?.identityKind === 'backend' &&
+			context.clearAppSession !== undefined &&
+			!context.restoration &&
+			!authView.busy &&
+			!authView.confirmationRequired,
+		signOutBusy:
+			context.signOutRequest !== undefined &&
+			(snapshot.matches('draining') || snapshot.matches('signingOut')),
+		...(context.signOutFeedback ? { signOutMessage: context.signOutFeedback } : {}),
+		canRetryNavigation:
+			context.providerDestination !== undefined &&
+			(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
+		...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
+	}
+	const canReviewInvitation =
+		snapshot.matches('running') &&
+		context.ready !== undefined &&
+		Boolean(group?.sharing?.canReview) &&
+		!context.restoration &&
+		!authView.busy &&
+		!authView.confirmationRequired
+
+	const startupMessages: {
+		scope: 'session' | 'workspace'
+		text: string
+		error: boolean
+		retry: boolean
+	}[] = []
+	if (status === 'starting')
+		startupMessages.push({
+			scope: 'session',
+			text: m['database.starting'](),
+			error: false,
+			retry: false
+		})
+	if (snapshot.matches('failed') && !context.forms && !context.restoration)
+		startupMessages.push({
+			scope: 'session',
+			text: m['database.start_error'](),
+			error: true,
+			retry: true
+		})
+	if (group?.initialization === 'checking')
+		startupMessages.push({
+			scope: 'workspace',
+			text: m['workspace.loading'](),
+			error: false,
+			retry: false
+		})
+	if (group?.initialization === 'failed' || group?.initialization === 'unavailable')
+		startupMessages.push({
+			scope: 'workspace',
+			text: m['workspace.setup_error'](),
+			error: true,
+			retry: group?.canRetryInitialization ?? false
+		})
+
+	const identityRestore: Omit<FinanceWorkerView['identityRestore'], 'message' | 'submitLabel'> = {
+		canSubmit: selectFinanceRestorationAdmission(snapshot, context.sessionRevision) !== undefined,
+		busy: context.restoration !== undefined,
+		navigationOnly: context.restoration?.operation === 'navigate',
+		navigationError: context.restorationOutcome === 'navigationFailed',
+		canRetryNavigation:
+			selectFinanceNavigationRetry(snapshot, context.sessionRevision) !== undefined,
+		feedback: restorationFeedback(context.restorationOutcome),
+		draftRevision: context.validatedRestorationAttempt
+	}
+
 	return {
+		startupMessages,
 		type: 'VIEW',
-		auth: {
-			canBegin:
-				snapshot.matches('running') &&
-				(context.ready !== undefined || context.signedOutBinding !== undefined) &&
-				context.navigateProvider !== undefined &&
-				!context.restoration &&
-				!authView.busy &&
-				!authView.confirmationRequired,
-			busy: authView.busy || (context.providerDestination !== undefined && status === 'closing'),
-			confirmationRequired: authView.confirmationRequired,
-			canSignOut:
-				snapshot.matches('running') &&
-				context.ready?.identityKind === 'backend' &&
-				context.clearAppSession !== undefined &&
-				!context.restoration &&
-				!authView.busy &&
-				!authView.confirmationRequired,
-			signOutBusy:
-				context.signOutRequest !== undefined &&
-				(snapshot.matches('draining') || snapshot.matches('signingOut')),
-			...(context.signOutFeedback ? { signOutMessage: context.signOutFeedback } : {}),
-			canRetryNavigation:
-				context.providerDestination !== undefined &&
-				(snapshot.matches('closeFailed') || snapshot.matches('providerNavigationFailed')),
-			...((authMessage ?? authView.message) ? { message: authMessage ?? authView.message } : {})
-		},
+		auth,
+		sharing: group?.sharing ?? null,
+		canOpenSharing: group?.canOpenSharing ?? false,
+		sharingCollaborators: group?.sharingCollaborators ?? [],
+		canLeaveWorkspace: group?.canLeaveWorkspace ?? false,
+		canReviewInvitation,
+		invitationEntryMessage: invitationEntryMessage({
+			online: group?.sharing?.online,
+			canBegin: auth.canBegin,
+			canSignOut: auth.canSignOut,
+			canReview: canReviewInvitation
+		}),
 		sessionRevision: context.sessionRevision,
 		transactionKind: context.transactionKind,
 		transactionId: context.transactionId,
 		selection: { ...context.selection, activation: currentWorkspaceActivation(context) },
 		status,
 		identityRestore: {
-			canSubmit: selectFinanceRestorationAdmission(snapshot, context.sessionRevision) !== undefined,
-			busy: context.restoration !== undefined,
-			navigationOnly: context.restoration?.operation === 'navigate',
-			navigationError: context.restorationOutcome === 'navigationFailed',
-			canRetryNavigation:
-				selectFinanceNavigationRetry(snapshot, context.sessionRevision) !== undefined,
-			feedback:
-				context.restorationOutcome === 'invalid'
-					? 'invalidPhrase'
-					: context.restorationOutcome === 'restoreFailed' ||
-						  context.restorationOutcome === 'restorationChildFailed'
-						? 'sessionFailed'
-						: 'none',
-			draftRevision: context.validatedRestorationAttempt
+			...identityRestore,
+			message: restorationMessage(identityRestore, status),
+			submitLabel: restorationSubmitLabel(identityRestore)
 		},
 		workspaceNavigation: context.route
 			? {
 					status: navigation,
 					showContent: !navigationNotice,
-					notice: {
-						active: navigationNotice,
-						loading: navigation === 'waiting',
-						failed: navigation === 'failed'
-					},
+					notice: workspaceNavigationNotice(navigation, navigationNotice && status !== 'failed'),
 					canRetry:
 						snapshot.matches('running') &&
 						!!context.ready &&
@@ -2546,9 +2629,11 @@ export function selectFinanceWorkerView(
 		accountArchive: archive
 			? {
 					kind: archive.view.kind,
+					statusText: archive.view.statusText,
 					rows: orderedAccounts.map((account) => ({
 						account,
-						action: archiveRows.get(account.id)?.action ?? 'unavailable'
+						action: archiveRows.get(account.id)?.action ?? 'unavailable',
+						control: archiveRows.get(account.id)?.control ?? accountArchiveControl('unavailable')
 					})),
 					feedback: projectAccountArchiveFeedback(archive.view.feedback)
 				}
@@ -2611,8 +2696,13 @@ export function selectFinanceWorkerView(
 			group?.classification && observations.classification.binding
 				? {
 						forms: group.classification,
+						creationAccounts: managementAccounts(observations.classification),
 						countsLoading: context.facts?.transactions == null,
-						categories: [...observations.classification.categories],
+						countsMessage:
+							context.facts?.transactions == null
+								? m['status.loading_subject']({ subject: m['nouns.category']({ count: 2 }) })
+								: undefined,
+						categories: observations.classification.categories.filter((row) => !row.deleted),
 						tags: [...observations.classification.tags],
 						categoryOptions: observations.classification.categories.filter((c) => !c.archivedAt),
 						counts: [
@@ -2627,11 +2717,18 @@ export function selectFinanceWorkerView(
 							observations.classification.binding,
 							'archiveCategory'
 						),
-						deletableTagIds: ['owner', 'admin'].includes(
-							observations.classification.membership?.role ?? ''
+						manageableCategoryIds: selectManagementArchiveIds(
+							observations.classification,
+							observations.classification.binding,
+							'archiveCategory',
+							'rename'
+						),
+						manageableTagIds: selectManagementArchiveIds(
+							observations.classification,
+							observations.classification.binding,
+							'archiveTag',
+							'rename'
 						)
-							? observations.classification.tags.map((tag) => tag.id)
-							: []
 					}
 				: null,
 		accountOrder: group?.order
@@ -2661,7 +2758,10 @@ export function selectFinanceWorkerView(
 						context.route ? transferIdForPath(context.route.pathname) : null
 					)
 				: null,
-		samples: group?.samples ?? null,
+		samples: group?.samples ?? {
+			income: selectSampleTransactionsView(undefined),
+			expense: selectSampleTransactionsView(undefined)
+		},
 		canRetrySession: snapshot.matches('failed') && !context.forms && !context.restoration,
 		canRetryInitialization: group?.canRetryInitialization ?? false,
 		workspaceIntegrity: group?.integrity ?? null,
@@ -2684,6 +2784,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.edit,
 						accounts: transactionAccounts,
+						accountOptions: transactionAccountOptions(observations.edit),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2730,6 +2831,7 @@ export function selectFinanceWorkerView(
 						kind: context.transactionKind,
 						form: forms.transaction,
 						accounts: transactionAccounts,
+						accountOptions: transactionAccountOptions(transactionFacts),
 						categories: applicableTransactionCategories(transactionFacts),
 						tagSuggestions: applicableTransactionTags(transactionFacts).map(({ id, name }) => ({
 							id,
@@ -2817,7 +2919,14 @@ export function selectFinanceFormObservations(
 			membership: undefined
 		},
 		order: { key: null, ids: [] },
-		classification: { ...archive, categories: [], tags: [] },
+		classification: {
+			...archive,
+			categories: [],
+			tags: [],
+			accounts: [],
+			accountCategories: [],
+			accountTags: []
+		},
 		navigation: {
 			pathname: '/',
 			search: '',
@@ -2832,12 +2941,21 @@ export function selectFinanceFormObservations(
 		},
 		archive,
 		creation: { ...archive, error: null },
-		transaction: { ...archive, kind: EXPENSE, categories: [], tags: [] },
+		transaction: {
+			...archive,
+			kind: EXPENSE,
+			categories: [],
+			tags: [],
+			accountCategories: [],
+			accountTags: []
+		},
 		edit: {
 			...archive,
 			kind: EXPENSE,
 			categories: [],
 			tags: [],
+			accountCategories: [],
+			accountTags: [],
 			transactionId: null,
 			transaction: null
 		}
@@ -2928,4 +3046,61 @@ export function selectFinanceBankAdmission(
 		snapshot.context.forms?.binding === snapshot.context.ready?.binding
 		? snapshot.context.forms?.owner
 		: undefined
+}
+
+/** Private bearer input admission before a transient handle is created. */
+export function selectFinanceSharingAdmission(
+	snapshot: SnapshotFrom<ReturnType<typeof createFinanceWorkerMachine>> | undefined,
+	scope: WorkerCommandScope
+) {
+	if (
+		!snapshot?.matches('running') ||
+		!snapshot.context.ready ||
+		!sameWorkerCommandScope(snapshot.context, scope) ||
+		!snapshot.context.forms ||
+		snapshot.context.forms.binding !== snapshot.context.ready.binding
+	)
+		return
+	const view = selectFinanceFormsView(snapshot.context.forms.owner.getSnapshot())
+	return view.sharing?.canReview ? snapshot.context.forms.owner : undefined
+}
+
+type RestorationControls = Omit<FinanceWorkerView['identityRestore'], 'message' | 'submitLabel'>
+function restorationFeedback(
+	outcome: RecoveryResult['outcome'] | undefined
+): RestorationControls['feedback'] {
+	if (outcome === 'invalid') return 'invalidPhrase'
+	if (outcome === 'restoreFailed' || outcome === 'restorationChildFailed') return 'sessionFailed'
+	return 'none'
+}
+function restorationMessage(
+	view: RestorationControls,
+	status: FinanceWorkerView['status']
+): string | null {
+	if (view.navigationError) return m['login.navigation_error']()
+	if (view.feedback === 'invalidPhrase') return m['login.restore_error']()
+	if (view.feedback === 'sessionFailed' || status === 'failed') return m['login.session_error']()
+	return null
+}
+function restorationSubmitLabel(view: RestorationControls): string {
+	if (!view.busy) return m['navigation.login']()
+	if (view.navigationOnly) return m['login.opening_destination']()
+	return m['status.restoring_subject']({ subject: m['nouns.account']({ count: 1 }) })
+}
+
+function workspaceNavigationNotice(
+	status: NonNullable<FinanceWorkerView['workspaceNavigation']>['status'],
+	active: boolean
+): NonNullable<FinanceWorkerView['workspaceNavigation']>['notice'] {
+	const loading = status === 'waiting'
+	return {
+		active,
+		loading,
+		failed: status === 'failed',
+		message: loading
+			? m['status.loading_subject']({ subject: m['nouns.workspace']({ count: 2 }) })
+			: m['workspace.unavailable'](),
+		role: status === 'failed' ? 'alert' : 'status',
+		showActions: active && !loading
+	}
 }

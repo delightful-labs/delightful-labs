@@ -10,8 +10,8 @@
 		TransferStatusLabel
 	} from '#lib/contracts/worker-transfers.js'
 	import type { TransactionEntryView } from '#lib/contracts/transaction-entry-contract.js'
+	import type { WorkerTransactionAccountOptions } from '#lib/contracts/worker-application.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
-	import { formReasonText } from '#lib/forms/form-messages.js'
 	import { m } from '#lib/paraglide/messages.js'
 	import FormContent from '../forms/FormContent.svelte'
 	import TransactionFields from './TransactionFields.svelte'
@@ -29,6 +29,7 @@
 		accounts,
 		defaultAccountId,
 		categories,
+		accountOptions = [],
 		defaultCategoryId,
 		tagSuggestions,
 		view,
@@ -80,6 +81,7 @@
 		organizationId: TransactionDetail['organizationId'] | null
 		accounts: readonly Account[]
 		defaultAccountId: Account['id'] | undefined
+		accountOptions?: readonly WorkerTransactionAccountOptions[]
 		categories: readonly Category[]
 		defaultCategoryId: Category['id'] | undefined
 		tagSuggestions: readonly Pick<Tag, 'id' | 'name'>[]
@@ -87,7 +89,7 @@
 		onsubmit: (event: SubmitEvent) => void
 		onreset: (event: Event) => void
 		oncancel?: (() => void) | undefined
-		onaddcategory?: () => void
+		onaddcategory?: (accountId: string) => void
 		canAddCategory?: boolean
 		createdCategory?: Category | undefined
 		oninput?: (event: Event) => void
@@ -119,6 +121,11 @@
 	const resetRevision = $derived(view.draftRevision)
 	let activeCheckFieldsKey = $state('')
 	let selectedAccountId = $state('')
+	const selectedAccountOptions = $derived(
+		accountOptions.find((options) => options.accountId === selectedAccountId)
+	)
+	const categoryOptions = $derived(selectedAccountOptions?.categories ?? categories)
+	const suggestions = $derived(selectedAccountOptions?.tagSuggestions ?? tagSuggestions)
 
 	let appliedCategoryId = $state<string>()
 	let categorySelect: HTMLSelectElement | undefined = $state()
@@ -129,7 +136,7 @@
 			!category ||
 			!element ||
 			appliedCategoryId === category.id ||
-			!categories.some((row) => row.id === category.id)
+			!categoryOptions.some((row) => row.id === category.id)
 		)
 			return
 		untrack(() => {
@@ -197,7 +204,7 @@
 							<option value="" disabled>
 								{m['actions.select_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 							</option>
-							{#if initialTransaction && !categories.some((category) => category.id === initialTransaction?.categoryId)}
+							{#if initialTransaction && !categoryOptions.some((category) => category.id === initialTransaction?.categoryId)}
 								<option value={initialTransaction.categoryId} disabled
 									>{initialTransaction.categoryName ??
 										m['status.unavailable_subject']({
@@ -205,14 +212,18 @@
 										})}</option
 								>
 							{/if}
-							{#each categories as category (category.id)}
+							{#each categoryOptions as category (category.id)}
 								<option value={category.id}>
 									{category.name}
 								</option>
 							{/each}
 						</Select>
 						{#if onaddcategory}
-							<Button type="button" disabled={!canAddCategory} onclick={onaddcategory}>
+							<Button
+								type="button"
+								disabled={!canAddCategory || !selectedAccountId}
+								onclick={() => onaddcategory?.(selectedAccountId)}
+							>
 								{m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
 							</Button>
 						{/if}
@@ -284,7 +295,7 @@
 						{#if organizationId}
 							<TransactionTagInput
 								{organizationId}
-								suggestions={tagSuggestions}
+								{suggestions}
 								initialTags={initialTransaction?.tags ?? []}
 								initialOptions={initialTransaction?.tagOptions ?? []}
 								disabled={!form.fieldsEditable}
@@ -369,13 +380,7 @@
 			{/if}
 		{/snippet}
 		{#snippet feedback(view)}
-			<FormFeedback
-				{view}
-				subject={m['nouns.transaction']({ count: 1 })}
-				reasonText={(reason) => formReasonText[reason]()}
-				invalidMessage={m['forms.validation_error']()}
-				section="result"
-			/>
+			<FormFeedback {view} section="result" />
 		{/snippet}
 	</FormContent>
 {/key}

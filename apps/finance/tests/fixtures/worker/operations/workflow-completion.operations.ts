@@ -1,3 +1,4 @@
+import { fixtureMember, fixtureChangeMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation97 = async () => {
@@ -26,14 +27,12 @@ export const operation105 = async ({
 		throw new Error(
 			`Invalid membership UUIDs: organization=${organizationId}, subject=${subjectId}`
 		)
-	const membership = await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	const membership = await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
 	return membership.id
 }
 
@@ -42,9 +41,7 @@ export const operation160 = async (membershipId: string) => {
 	const { getCurrentJazzSession }: typeof import('../session.js') = await import('../session.js')
 	const db = getCurrentJazzSession()?.getSnapshot().client?.db
 	if (!db) throw new Error('Missing owner database')
-	await db
-		.update(app.organizationMembers, membershipId, { role: 'viewer' })
-		.wait({ tier: 'global' })
+	await fixtureChangeMember(membershipId, { role: 'viewer' })
 }
 
 export const operation183 = async (organizationId: string) => {

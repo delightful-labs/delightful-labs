@@ -1,9 +1,12 @@
 import { defineConfig } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 import base from './base.js'
 
 // Run in an isolated checkout: this suite generates a production build.
 export default defineConfig({
 	...base,
+	// Keep the runner's stderr file outside Playwright's per-run cleanup directory.
+	outputDir: fileURLToPath(new URL('../../test-results/startup', import.meta.url)),
 	fullyParallel: false,
 	testIgnore: [],
 	tsconfig: '../tsconfig.json',

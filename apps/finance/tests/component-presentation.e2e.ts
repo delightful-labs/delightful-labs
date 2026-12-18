@@ -228,7 +228,17 @@ test(
 			document.body.append(target)
 			mount(WorkspaceScopeNotice, {
 				target,
-				props: { active: true, loading: true, onRetry: () => {} }
+				props: {
+					view: {
+						active: true,
+						loading: true,
+						failed: false,
+						message: 'Loading Workspaces…',
+						role: 'status',
+						showActions: false
+					},
+					onRetry: () => {}
+				}
 			})
 		})
 		const notice = page.locator('#workspace-loading-feedback')
@@ -275,7 +285,7 @@ test.describe('active application locale', () => {
 						}
 					],
 					counts: new Map([['category', { transactions: 1234, tags: 0 }]]),
-					archivableCategoryIds: [],
+					manageableCategoryIds: [],
 					archiveView: {
 						readiness: { kind: 'ready' },
 						content: { kind: 'fields' },
@@ -288,8 +298,10 @@ test.describe('active application locale', () => {
 						fieldsEditable: true,
 						canRetryReadiness: false,
 						draftRevision: 0
-					} satisfies import('../src/lib/contracts/management-contract.js').ManagementView<string>,
-					onArchive: () => {}
+					} satisfies import('../src/lib/contracts/management-contract.js').ManagementView<
+						import('../src/lib/contracts/management-contract.js').ClassificationManagementValue
+					>,
+					onManage: () => {}
 				}
 			})
 			const list = document.createElement('ul')
@@ -297,6 +309,7 @@ test.describe('active application locale', () => {
 			mount(TransactionListItem, {
 				target: list,
 				props: {
+					categoryName: 'User-owned category',
 					transaction: {
 						id: 'transaction',
 						organizationId: 'workspace',
@@ -310,8 +323,6 @@ test.describe('active application locale', () => {
 						description: 'User-owned description'
 					},
 					href: '/transactions/transaction',
-					categoryName: 'User-owned category',
-					accountName: 'User-owned account',
 					tagNames: ['Travel', 'Client', 'Project']
 				}
 			})
@@ -326,4 +337,39 @@ test.describe('active application locale', () => {
 		)
 		await expect(fixture.getByText('User-owned description', { exact: true })).toBeVisible()
 	})
+})
+
+test('renders static sample controls before runtime feedback is available', async ({ page }) => {
+	await page.goto(fixtureURL)
+	await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeEnabled()
+	await page.evaluate(async () => {
+		const sveltePath = '/node_modules/svelte/src/index-client.js'
+		const samplePath = '/src/lib/components/samples/SampleTransactionControls.svelte'
+		const { mount }: typeof import('svelte') = await import(sveltePath)
+		const {
+			default: SampleTransactionControls
+		}: typeof import('../src/lib/components/samples/SampleTransactionControls.svelte') =
+			await import(samplePath)
+		const target = document.createElement('section')
+		target.id = 'sample-startup-fixture'
+		document.body.append(target)
+		mount(SampleTransactionControls, {
+			target,
+			props: {
+				kind: 'expense',
+				view: undefined,
+				onadd: () => {
+					throw new Error('A missing runtime cannot issue sample writes')
+				}
+			}
+		})
+	})
+	const fixture = page.locator('#sample-startup-fixture')
+	const add = fixture.getByRole('button', {
+		name: 'Add 25 sample Expense Transactions',
+		exact: true
+	})
+	await expect(add).toBeVisible()
+	await expect(add).toBeDisabled()
+	await expect(fixture.getByRole('status')).toHaveCount(0)
 })

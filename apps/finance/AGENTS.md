@@ -8,8 +8,8 @@ feature for financial, organization/access, provider-secret and persistence rule
   and [Jazz/schema memory](.specify/memory/jazz.md). Generic foundation lifecycles
   belong in Local First; native finance schemas, policy, routing, provider work
   and financial resource drains remain here.
-- Use the [Finance Paraglide conventions](../../.agents/guidance/localization/finance.md) for noun/
-  action/input naming, component catalogs and descriptor-based feedback.
+- Use the monorepo [localization guide](../../.agents/guidance/localization.md)
+  for copy ownership, naming, catalog locations and translation boundaries.
 - Keep components small and composed from UI primitives. Schema and validation
   filenames correspond (for example transactions.ts in both directories); keep
   canonical validation and derived form adapters together. Page/integration

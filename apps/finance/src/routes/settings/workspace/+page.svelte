@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { getLocale } from '#lib/paraglide/runtime.js'
+	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
+	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
@@ -11,9 +14,9 @@
 	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import { Heading, Button } from 'delightful-ui'
 	import { WorkspaceDeletionDialog } from 'delightful-local-first/workspace'
-	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
+
 	const navigation = getPageNavigation()
 	function fields(type: 'CHANGE' | 'SUBMIT', event: Event) {
 		event.preventDefault()
@@ -35,12 +38,16 @@
 	<WorkspaceSelector
 		organizations={state.current.workspaces ?? undefined}
 		organizationId={state.current.selection.workspaceId}
-		label={m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}
+		label={m['actions.select_subject']({
+			subject: m['nouns.workspace']({ count: 1 })
+		})}
 		onchange={client.navigateWorkspace}
 	/>
 	{#if state.current.selection.workspaceId && state.current.workspace}
 		<Heading level="h2"
-			>{m['labels.subject_settings']({ subject: m['nouns.workspace']({ count: 1 }) })}</Heading
+			>{m['labels.subject_settings']({
+				subject: m['nouns.workspace']({ count: 1 })
+			})}</Heading
 		>
 		<WorkspaceNameForm
 			name={state.current.workspace.row?.name ?? ''}
@@ -54,6 +61,7 @@
 		/>
 		{#if state.current.backup}
 			<WorkspaceBackup
+				disabled={!state.current.workspaceNavigation}
 				resume={state.current.backup.busy}
 				workspaces={state.current.workspaces ?? undefined}
 				workspaceId={state.current.selection.workspaceId}
@@ -68,12 +76,27 @@
 	{/if}
 	{#if state.current.workspaceRestore}
 		<WorkspaceRestore
+			disabled={!state.current.workspaceNavigation}
 			resume={state.current.workspaceRestore.visibleOutsideSettings}
 			scope={`${state.current.sessionRevision}:${state.current.identityId ?? ''}`}
 			view={state.current.workspaceRestore}
 			onrestore={(file, password) => client.startWorkspaceRestore(file, password, state.current)}
 			oncommand={(command) => client.workspaceRestoreCommand(command, state.current)}
 		/>
+	{/if}
+	{#if state.current.canLeaveWorkspace && state.current.selection.workspaceId}
+		<Button
+			type="button"
+			onclick={() => {
+				const workspaceId = state.current.selection.workspaceId
+				if (workspaceId) client.sharingCommand({ type: 'LEAVE', workspaceId }, state.current)
+			}}
+			>{formatSharingAction(
+				getLocale(),
+				'leave',
+				state.current.workspace?.row?.name ?? m['nouns.workspace']({ count: 1 })
+			)}</Button
+		>
 	{/if}
 	{#if state.current.workspaceDeletion}
 		{@const deletion = state.current.workspaceDeletion}

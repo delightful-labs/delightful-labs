@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import type { WorkspaceCreationDialogView } from 'delightful-local-first/workspace'
 import { createWorkspaceCreationOwner } from 'delightful-local-first/workspace/creation-owner'
 import type { Db as JazzDb } from 'jazz-tools'
 import {
@@ -31,7 +33,7 @@ export function selectWorkspaceCreationView(
 					: value
 	const replacing =
 		snapshot.matches({ operating: 'replacing' }) || snapshot.matches({ operating: 'closing' })
-	return {
+	const view: WorkspaceCreationView = {
 		draftRevision: snapshot.context.draftRevision,
 		mode,
 		name: replacing ? '' : (snapshot.context.bindingState.record?.attempt.workspace.name ?? ''),
@@ -43,6 +45,7 @@ export function selectWorkspaceCreationView(
 		canRetry: ['recovered', 'failed', 'unresolved', 'conflict'].includes(mode),
 		canCreateAnother: mode === 'complete'
 	}
+	return { ...view, dialog: workspaceCreationDialogPresentation(view) }
 }
 
 export const unavailableWorkspaceCreationView: WorkspaceCreationView = {
@@ -65,5 +68,40 @@ export function selectWorkspaceCreationReport(
 	}
 }
 
-export { workspaceCreationDialogPresentation } from '../../contracts/workspace-creation-view.js'
 export type { WorkspaceCreationCommand } from '../../contracts/workspace-creation-view.js'
+
+/** Resolve native creation feedback before publishing a dialog view. */
+export function workspaceCreationDialogPresentation(
+	view: WorkspaceCreationView
+): WorkspaceCreationDialogView {
+	const messages = {
+		unavailable: () => m['workspace.create_unavailable'](),
+		working: () => m['workspace.create_working'](),
+		editing: () => '',
+		invalid: () => m['forms.enter_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
+		recovered: () => m['workspace.create_recovered'](),
+		complete: () => m['status.saved_subject']({ subject: m['nouns.workspace']({ count: 1 }) }),
+		conflict: () => m['workspace.create_conflict'](),
+		failed: () => m['workspace.create_failed'](),
+		unresolved: () => m['workspace.create_unresolved']()
+	}
+
+	return {
+		activity: view.mode === 'working' ? 'working' : 'idle',
+		content: view.mode === 'complete' ? 'complete' : 'fields',
+		canSubmit: view.canSubmit,
+		canOpen: view.mode !== 'unavailable',
+		canRetry: view.canRetry,
+		canCreateAnother: view.canCreateAnother,
+		fieldsEditable: view.canSubmit,
+		draftRevision: view.draftRevision,
+		attemptName: view.name,
+		feedback: {
+			text: messages[view.mode](),
+			visible: view.mode !== 'working',
+			priority: ['invalid', 'conflict', 'failed', 'unresolved'].includes(view.mode)
+				? 'alert'
+				: 'status'
+		}
+	}
+}

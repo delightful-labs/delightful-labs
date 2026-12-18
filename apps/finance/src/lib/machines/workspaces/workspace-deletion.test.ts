@@ -123,6 +123,12 @@ describe('authority-confirmed workspace deletion', () => {
 				seed.insert(app.transactionAttachments, { transactionId, fileId })
 			)
 			await fixture.seed((seed) => seed.insert(app.uploads, { fileId, status: 'complete' }))
+			await fixture.seed((seed) =>
+				seed.insert(app.accountCategories, { organizationId: workspaceId, accountId, categoryId })
+			)
+			await fixture.seed((seed) =>
+				seed.insert(app.accountTags, { organizationId: workspaceId, accountId, tagId })
+			)
 			// The new deletion path must preserve ordinary protection of system categories.
 			await db.expectDenied((target) => target.delete(app.categories, categoryId))
 			const actor = createActor(
@@ -149,6 +155,12 @@ describe('authority-confirmed workspace deletion', () => {
 			const stored = authority.db
 			if (!stored) throw new Error('Missing test authority')
 			const options = { tier: ReadTier.Remote }
+			expect(
+				await stored.all(app.accountCategories.where({ organizationId: workspaceId }), options)
+			).toEqual([])
+			expect(
+				await stored.all(app.accountTags.where({ organizationId: workspaceId }), options)
+			).toEqual([])
 			expect(await stored.one(app.organizations.where({ id: workspaceId }), options)).toBeNull()
 			expect(await stored.one(app.organizations.where({ id: otherId }), options)).not.toBeNull()
 			expect(

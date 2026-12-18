@@ -1,3 +1,4 @@
+import { createFinanceFormFeedback } from '../../machines/forms/localization.js'
 import { z } from 'zod'
 import type {
 	FormCapability,
@@ -97,6 +98,10 @@ export function harnessOptions(controls: {
 	const fields = z.object({ name: z.string().trim().min(1) })
 	const validate = controls.validate
 	return {
+		feedback: createFinanceFormFeedback<void, string>({
+			subject: () => 'draft',
+			reasonText: (reason) => reason
+		}),
 		schema: validate
 			? fields.superRefine(async () => {
 					await validate()

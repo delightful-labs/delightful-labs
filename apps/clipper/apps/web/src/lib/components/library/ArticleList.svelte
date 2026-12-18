@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { tick } from 'svelte'
-	import { Button } from 'delightful-ui'
 	import { action } from '../../localization/index.js'
+	import { Button } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import ArticleListItem from './ArticleListItem.svelte'
 	let {
+		articleLabels,
 		rows,
 		readable,
 		enabled,
@@ -17,6 +18,10 @@
 		hasMore,
 		onmore
 	}: {
+		articleLabels: Record<
+			string,
+			ReturnType<typeof import('../../machines/capture/library.js').selectArticleActionLabels>
+		>
 		rows: LibraryArticle[]
 		readable: Record<string, boolean>
 		enabled: boolean
@@ -85,18 +90,21 @@
 {#if rows.length}
 	<ul id={listId} class="article-list">
 		{#each rows as row (row.id)}
-			<ArticleListItem
-				{row}
-				id={listId + '-' + row.id}
-				readable={readable[row.id] === true}
-				{enabled}
-				onorganize={organize}
-				ontrash={(trigger) =>
-					organize({ id: row.id, field: 'trashed', value: !row.trashed }, trigger)}
-				ontags={(trigger) => ontags(row, trigger)}
-				onretry={() => onretry(row.id)}
-			/>
-		{/each}
+			{@const labels = articleLabels[row.id]}
+			{#if labels}
+				<ArticleListItem
+					{labels}
+					{row}
+					id={listId + '-' + row.id}
+					readable={readable[row.id] === true}
+					{enabled}
+					onorganize={organize}
+					ontrash={(trigger) =>
+						organize({ id: row.id, field: 'trashed', value: !row.trashed }, trigger)}
+					ontags={(trigger) => ontags(row, trigger)}
+					onretry={() => onretry(row.id)}
+				/>
+			{/if}{/each}
 	</ul>
 	{#if hasMore}
 		<Button type="button" aria-controls={listId} onclick={showNext}

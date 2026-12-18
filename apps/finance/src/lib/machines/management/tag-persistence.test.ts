@@ -27,7 +27,7 @@ function fixture() {
 	const machine = createTagManagementPersistence({ beginTransaction: () => tx }, () => true)
 	const scope = { identityId: crypto.randomUUID(), organizationId: tag.organizationId, binding: {} }
 	function input(
-		action: 'rename' | 'archive' | 'restore' | 'delete',
+		action: 'rename' | 'archive' | 'restore',
 		name?: string
 	): InputFrom<typeof machine> {
 		return {
@@ -45,6 +45,10 @@ function fixture() {
 			observation: {
 				revision: 1,
 				facts: {
+					accounts: [],
+					accountCategories: [],
+					accountTags: [],
+					grants: [],
 					...scope,
 					sessionReady: true,
 					membership: {

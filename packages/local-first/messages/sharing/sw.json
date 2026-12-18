@@ -1,0 +1,25 @@
+{
+	"actions": {
+		"share_subject": "Shiriki {subject}",
+		"copy_subject": "Nakili {subject}",
+		"accept_subject": "Kubali {subject}",
+		"check_subject": "Kagua {subject}",
+		"leave_subject": "Ondoka kwenye {subject}",
+		"allow_changes_subject": "Ruhusu mabadiliko: {subject}"
+	},
+	"nouns": {
+		"link": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Kiungo",
+					"countPlural=*": "Viungo"
+				}
+			}
+		]
+	},
+	"sharing": {
+		"link_instructions": "Kiungo hiki kitaisha muda baada ya siku 7."
+	}
+}

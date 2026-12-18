@@ -10,6 +10,7 @@ describe('canonical account schema', () => {
 	it('normalizes names and supplies currency and active-state defaults', () => {
 		expect(appAccountSchema.parse(input)).toEqual({
 			...input,
+
 			name: 'Checking',
 			currency: 'USD',
 			archivedAt: null

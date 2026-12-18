@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { financeBackupLimits } from './limits.js'
 import { readFile, rm } from 'node:fs/promises'
 import { toshlBackupFixture } from '../../../tests/helpers/toshl-backup.js'
@@ -103,7 +104,7 @@ beforeAll(async () => {
 	const owner = session.getSnapshot()
 	if (!owner.client || !owner.user) throw new Error('Disposable backup client unavailable')
 	db = owner.client.db
-	writer = authority.db
+	writer = await getJazzBackendDb(authority)
 	identityId = owner.user.accountId
 	db.onMutationError(() => {})
 }, 30000)
@@ -197,7 +198,19 @@ async function seed(
 		userId: identityId,
 		accountId: g.expenseAccount,
 		access: 'write',
-		canDelete: true
+		canDelete: true,
+		sharingBundle: 'collaboratorWithSettings',
+		membershipId: g.member
+	})
+	tx.insert(app.accountShareOffers, {
+		organizationId,
+		accountId: g.expenseAccount,
+		inviterId: identityId,
+		inviterMembershipId: g.member,
+		bundle: 'collaborator',
+		codeDigest: 'private-invitation-digest-not-for-export',
+		expiresAt: new Date(0),
+		revoked: false
 	})
 	tx.insert(
 		app.categories,
@@ -417,6 +430,65 @@ function capture(
 	return { actor, request, ...input }
 }
 describe('Finance native backup', { timeout: 30_000 }, () => {
+	it('preserves shared identities and account availability, rejecting dangling relationships', async () => {
+		const graph = await seed()
+		const links = await writer.all(app.transactionTags.where({ transactionId: graph.expense }))
+		const tx = writer.beginTransaction()
+		for (const accountId of [graph.expenseAccount, graph.incomeAccount])
+			tx.insert(app.accountCategories, {
+				organizationId: graph.organization,
+				accountId,
+				categoryId: graph.expenseCategory
+			})
+		tx.insert(app.accountTags, {
+			organizationId: graph.organization,
+			accountId: graph.expenseAccount,
+			tagId: graph.tag
+		})
+		tx.update(app.categories, graph.expenseCategory, {
+			isSystem: false,
+			deleted: true,
+			archivedAt: new Date(2)
+		})
+		for (const link of links)
+			tx.update(app.transactionTags, link.id, { accountId: graph.expenseAccount })
+		await tx.commit().wait({ tier: 'global' })
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing scoped archive')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		const decoded = decodeFinanceBackup(payload)
+		expect(decoded.accountCategories.map((link) => link.accountId).sort()).toEqual(
+			[graph.expenseAccount, graph.incomeAccount].sort()
+		)
+		expect(decoded.categories.find((row) => row.id === graph.expenseCategory)).toMatchObject({
+			deleted: true,
+			archivedAt: new Date(2)
+		})
+		expect(decoded.accountTags[0]).toMatchObject({
+			accountId: graph.expenseAccount,
+			tagId: graph.tag
+		})
+		expect(decoded.transactionTags[0]?.accountId).toBe(graph.expenseAccount)
+		const foreign = {
+			...payload,
+			records: payload.records.map((row) =>
+				row.type === 'accountTags'
+					? {
+							...row,
+							fields: {
+								...row.fields,
+								accountId: { kind: 'reference', type: 'accounts', id: crypto.randomUUID() }
+							}
+						}
+					: row
+			)
+		} satisfies ArchivePayload
+		expect(validateFinanceBackup(foreign)).toBe(false)
+		await h.request.release()
+	})
 	it.each([1, 2])(
 		'decodes alpha.59 v%i assignments without changing the released archive',
 		async (version) => {
@@ -525,9 +597,27 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			const file = h.files[0]
 			if (!file) throw new Error('Missing file')
 			const payload = await open(file, password)
-			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 2 })
+			expect(payload.profile).toEqual({ id: 'delightful.finance.workspace', version: 3 })
 			expect(payload.coverage.recordTypes).toContain('sourceDocuments')
 			expect(financeBackupProfile.validate(payload)).toBe(true)
+			expect(
+				payload.references.find((row) => row.type === 'accountMemberships')?.fields.sharingBundle
+			).toEqual({ kind: 'text', value: 'collaboratorWithSettings' })
+			expect(
+				payload.references.find((row) => row.type === 'accountMemberships')?.fields.membershipId
+			).toEqual({ kind: 'reference', type: 'organizationMembers', id: graph.member })
+			expect(JSON.stringify(payload)).not.toContain('private-invitation-digest-not-for-export')
+
+			const legacy = {
+				...payload,
+				references: payload.references.map((row) => {
+					if (row.type !== 'accountMemberships') return row
+					const { sharingBundle: _bundle, membershipId: _membership, ...fields } = row.fields
+					return { ...row, fields }
+				})
+			}
+			expect(financeBackupProfile.validate(legacy)).toBe(true)
+
 			expect(new Set([...payload.records, ...payload.references].map((row) => row.type)).size).toBe(
 				19
 			)

@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -140,7 +141,9 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 		categoryId = crypto.randomUUID(),
 		transactionId = crypto.randomUUID()
 	try {
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.insert(
 				app.organizations,
 				{
@@ -152,7 +155,9 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 				{ id: organizationId }
 			)
 			.wait({ tier: 'global' })
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.insert(
 				app.accounts,
 				{
@@ -164,7 +169,9 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 				{ id: accountId }
 			)
 			.wait({ tier: 'global' })
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.insert(
 				app.categories,
 				{
@@ -176,7 +183,9 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 				{ id: categoryId }
 			)
 			.wait({ tier: 'global' })
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.insert(
 				app.transactions,
 				{
@@ -192,21 +201,23 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 				{ id: transactionId }
 			)
 			.wait({ tier: 'global' })
-		const before = await backend.db.all(app.transactions)
+		const before = await (await getJazzBackendDb(backend)).all(app.transactions)
 		const appId = backend.appId
 		await backend.close()
 		vi.stubEnv('JAZZ_APP_DIR', fileURLToPath(new URL('../', import.meta.url)))
 		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
-		expect(await backend.db.all(app.transactions)).toEqual(before)
+		expect(await (await getJazzBackendDb(backend)).all(app.transactions)).toEqual(before)
 		expect(backend.appId).toBe(appId)
-		expect(await backend.db.one(app.organizations.where({ id: organizationId }))).toMatchObject({
+		expect(
+			await (await getJazzBackendDb(backend)).one(app.organizations.where({ id: organizationId }))
+		).toMatchObject({
 			ownerId,
 			name: 'Existing workspace'
 		})
 		const origin = 'https://finance.invalid',
 			secret = 'finance-test-secret-at-least-thirty-two-characters'
 		const auth = createAtprotoAuthServer(
-			{ db: () => backend.db, schema: app },
+			{ db: () => getJazzBackendDb(backend), schema: app },
 			{ origin, secret },
 			{
 				clientName: 'Delightful Finance',
@@ -234,7 +245,7 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 		await backend.close()
 		backend = createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 		const reopened = createAtprotoAuthServer(
-			{ db: () => backend.db, schema: app },
+			{ db: () => getJazzBackendDb(backend), schema: app },
 			{ origin, secret },
 			{
 				clientName: 'Delightful Finance',
@@ -243,7 +254,7 @@ it('adds auth to a persisted pre-auth Finance store without changing its ledger 
 		)
 		const result = await reopened.api.getSession({ headers: new Headers({ cookie }) })
 		expect(result?.user.id).toBe(user.id)
-		expect(await backend.db.all(app.transactions)).toEqual(before)
+		expect(await (await getJazzBackendDb(backend)).all(app.transactions)).toEqual(before)
 	} finally {
 		await backend.close()
 		await rm(directory, { recursive: true, force: true })
@@ -261,7 +272,7 @@ it('renews native backend sessions without mutating admission and rejects revoke
 		...createJazzAuthHandlers(() => auth)
 	})
 	auth = createAtprotoAuthServer(
-		{ db: () => backend.db, schema: app },
+		{ db: () => getJazzBackendDb(backend), schema: app },
 		{ origin, secret },
 		{ clientName: 'Delightful Finance', cookiePrefix: 'finance.auth' }
 	)
@@ -282,12 +293,18 @@ it('renews native backend sessions without mutating admission and rejects revoke
 		const request = () => new Request(origin + '/jazz', { headers })
 		const accountId = await backend.createAccountFor(user.id)
 		const due = new Date(Date.now() + 300_000)
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.update(app.better_auth_session, session.id, { expiresAt: due })
 			.wait({ tier: 'global' })
-		expect(await backend.accountFor(request())).toBe(accountId)
+		expect((await backend.sessionFor(request()))?.user ?? null).toBe(accountId)
 		expect(
-			(await backend.db.one(app.better_auth_session.where({ id: session.id })))?.expiresAt
+			(
+				await (
+					await getJazzBackendDb(backend)
+				).one(app.better_auth_session.where({ id: session.id }))
+			)?.expiresAt
 		).toEqual(due)
 		const refreshed = await backend.handle(
 			new Request(`${origin}/jazz/apps/${backend.appId}/accounts/backend-user`, {
@@ -302,9 +319,13 @@ it('renews native backend sessions without mutating admission and rejects revoke
 		expect(identity.identity.subject).toBe(user.id)
 		expect(refreshed.headers.getSetCookie().length).toBeGreaterThan(0)
 		expect(
-			(await backend.db.one(app.better_auth_session.where({ id: session.id })))?.expiresAt.getTime()
+			(
+				await (
+					await getJazzBackendDb(backend)
+				).one(app.better_auth_session.where({ id: session.id }))
+			)?.expiresAt.getTime()
 		).toBeGreaterThan(due.getTime())
-		expect(await backend.accountFor(request())).toBe(accountId)
+		expect((await backend.sessionFor(request()))?.user ?? null).toBe(accountId)
 		const revoked = await auth.handler(
 			new Request(origin + '/api/auth/revoke-session', {
 				method: 'POST',
@@ -314,7 +335,7 @@ it('renews native backend sessions without mutating admission and rejects revoke
 		)
 		expect(revoked.status).toBe(200)
 		await revoked.body?.cancel()
-		expect(await backend.accountFor(request())).toBeNull()
+		expect((await backend.sessionFor(request()))?.user ?? null).toBeNull()
 		const expired = await context.internalAdapter.createSession(user.id)
 		headers.set(
 			'cookie',
@@ -322,10 +343,12 @@ it('renews native backend sessions without mutating admission and rejects revoke
 				'=' +
 				encodeURIComponent(expired.token + '.' + (await makeSignature(expired.token, secret)))
 		)
-		await backend.db
+		await (
+			await getJazzBackendDb(backend)
+		)
 			.update(app.better_auth_session, expired.id, { expiresAt: new Date(Date.now() - 60_000) })
 			.wait({ tier: 'global' })
-		expect(await backend.accountFor(request())).toBeNull()
+		expect((await backend.sessionFor(request()))?.user ?? null).toBeNull()
 		expect(await backend.createAccountFor(user.id)).toBe(accountId)
 	} finally {
 		await backend.close()

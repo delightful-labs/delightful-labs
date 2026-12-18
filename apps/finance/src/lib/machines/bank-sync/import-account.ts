@@ -1,3 +1,5 @@
+import type { Account, Category } from '#lib/queries.js'
+import { accountQuery } from '#lib/queries.js'
 import type { RowOf } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import { providerAccountIdentity, providerBalanceSnapshot } from '#lib/integrations/simplefin.js'
@@ -22,11 +24,11 @@ type Input = {
 	work: OperationWork
 	provider: ProviderResponse['accounts'][number]
 	links: Link[]
-	categories: RowOf<typeof app.categories>[]
+	categories: Category[]
 }
 type Context = Input & {
 	matches: Link[]
-	account: RowOf<typeof app.accounts> | undefined
+	account: Account | undefined
 	existingIds: ReadonlySet<string>
 	index: number
 	counts: ImportCounts
@@ -86,7 +88,7 @@ export function createAccountImportMachine(dependencies: Dependencies) {
 		account: createAsyncLogic({
 			run: ({ input }: { input: { accountId: string; organizationId: string } }) =>
 				dependencies.db.all(
-					app.accounts.where({
+					accountQuery.where({
 						id: input.accountId,
 						organizationId: input.organizationId,
 						archivedAt: { isNull: true }

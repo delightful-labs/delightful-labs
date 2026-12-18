@@ -74,6 +74,11 @@ files. Do not symlink its node_modules. A distinct port does not isolate Vite or
 SvelteKit generation. Finish checks/builds before browser runs within the same
 project; concurrent generation can replace a server's environment modules.
 
+For browser consumers, changes to lazy imports or public library entry points
+also need a run with a cold Vite dependency cache. A warm cache can hide optimizer reloads that replace
+an active identity or worker. Use only the isolated checkout's generated cache;
+retain the existing assertions against unexpected reloads.
+
 Use disposable test authorities/profiles and app-specific agent commands. Reuse
 only a server explicitly known to belong to the agent, with matching base URL,
 port and reuse settings. Keep concurrent ports distinct and preserve unidentified

@@ -103,6 +103,7 @@ type TransactionFormOptions = {
 	kind: TransactionRow['kind']
 	accounts: readonly Account[]
 	categories: readonly Category[]
+	accountOptions: readonly { accountId: string; categories: readonly Category[] }[]
 	transaction?: Pick<TransactionRow, 'source' | 'externalId'> | null
 }
 
@@ -173,8 +174,19 @@ export function independentTransactionFormSchema(
 		.transform<unknown>((fields, context) => {
 			const options = getOptions()
 			const account = options.accounts.find((row) => row.id === fields.accountId)
-			const category = options.categories.find(
-				(row) => row.id === (fields.categoryId || defaultTransactionCategory(options)?.id)
+			const availableIds = new Set(
+				options.accountOptions
+					.find((option) => option.accountId === fields.accountId)
+					?.categories.map((category) => category.id) ?? []
+			)
+			const accountCategories = options.categories.filter((category) =>
+				availableIds.has(category.id)
+			)
+			const category = accountCategories.find(
+				(row) =>
+					row.id ===
+					(fields.categoryId ||
+						defaultTransactionCategory({ ...options, categories: accountCategories })?.id)
 			)
 			if (
 				!account ||
@@ -251,6 +263,9 @@ export const transactionLedgerRecordSchema = z.strictObject({
 	memo: z.string().nullable(),
 	internalTransferId: z.uuid().nullable().default(null),
 	tagNames: z.array(appTagSchema.shape.name)
+})
+export const transactionDeleteSchema = z.strictObject({
+	transactionId: transactionLedgerRecordSchema.shape.id
 })
 export const transactionListRowSchema = transactionLedgerRecordSchema.pick({
 	id: true,

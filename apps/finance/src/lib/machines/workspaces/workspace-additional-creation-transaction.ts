@@ -1,3 +1,4 @@
+import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
@@ -46,9 +47,13 @@ async function readLocal(transaction: Transaction, { draft: attempt }: Attempt) 
 /** Unconditional staging only. The shared statechart has already assessed snapshot eligibility. */
 function stage(transaction: Transaction, { draft }: Attempt) {
 	const attempt = workspaceCreationAttemptSchema.parse(draft)
-	const workspace = transaction.insert(app.organizations, attempt.workspace, {
-		id: attempt.organizationId
-	})
+	const workspace = transaction.insert(
+		app.organizations,
+		{ ...attempt.workspace, initialMembershipId: attempt.membershipId },
+		{
+			id: attempt.organizationId
+		}
+	)
 	transaction.insert(
 		app.organizationMembers,
 		{
@@ -83,6 +88,7 @@ function domainResult(
 			outcome: result.reason === 'profileUnavailable' ? 'profileUnavailable' : 'conflict',
 			settlement: 'notStarted'
 		}
+	if (result.outcome === 'observed') return uncreatedWorkspaceResult()
 	// This adapter uses local mode; project the wider shared receipt union into
 	// its existing durable or definitively unpersisted domain outcomes.
 	if (result.outcome === 'failed')

@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { expect, it } from 'vitest'
 import { WriteWaitTimeoutError } from 'jazz-tools'
 import { createJazzClient } from 'jazz-tools/backend'
@@ -31,7 +32,9 @@ it('a native serializable confirmation timeout leaves the same write available f
 			userId = session.getSnapshot().user?.accountId
 		if (!client || !userId) throw new Error('Native identity unavailable')
 		const organizationId = crypto.randomUUID()
-		await authority.jazz.db
+		await (
+			await getJazzBackendDb(authority.jazz)
+		)
 			.insert(
 				app.organizations,
 				{
@@ -43,7 +46,9 @@ it('a native serializable confirmation timeout leaves the same write available f
 				{ id: organizationId }
 			)
 			.wait({ tier: 'global' })
-		await authority.jazz.db
+		await (
+			await getJazzBackendDb(authority.jazz)
+		)
 			.insert(app.organizationMembers, {
 				organizationId,
 				userId,
@@ -65,7 +70,7 @@ it('a native serializable confirmation timeout leaves the same write available f
 		expect(await client.db.all(query, { tier: 'remote' })).toMatchObject([
 			{ id: organizationId, name: 'After timeout' }
 		])
-		expect(await authority.jazz.db.all(query)).toHaveLength(1)
+		expect(await (await getJazzBackendDb(authority.jazz)).all(query)).toHaveLength(1)
 	} finally {
 		proxy.resume()
 		try {

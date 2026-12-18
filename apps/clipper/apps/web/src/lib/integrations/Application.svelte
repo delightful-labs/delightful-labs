@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t, action, recoveryMessages } from '../localization/index.js'
 	import { onMount, type Snippet } from 'svelte'
 	import { Button, StatusMessage, Textarea, InputText } from 'delightful-ui'
 	import RecoveryView from 'delightful-local-first/recovery/view'
@@ -8,7 +9,6 @@
 	import type { RuntimeView } from '../runtime/worker/views.js'
 	import { provideWorkerLibrary } from '../runtime/worker/context.js'
 	import type { WorkflowMessage } from '../contracts/feedback.js'
-	import { action, t, recoveryMessages } from '../localization/index.js'
 	let {
 		appId,
 		serverUrl,
@@ -39,6 +39,7 @@
 	let client: ReturnType<typeof openApplicationClient> | undefined
 	let bound: ReturnType<ReturnType<typeof openApplicationClient>['library']> | undefined
 	let failed = $state(false)
+
 	const needsRuntimeFeedback = $derived(failed || view?.requiresReload || view?.canRetry)
 	provideWorkerLibrary({
 		get actor() {
@@ -153,8 +154,8 @@
 			</form>
 		{/if}
 		{#if recoveryAvailable}<RecoveryView
+				labels={recoveryMessages()}
 				view={recovery}
-				messages={recoveryMessages()}
 				onReveal={() => recover('REVEAL')}
 				onRetry={() => recover('RETRY')}
 				onHide={() => recover('HIDE')}

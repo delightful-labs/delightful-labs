@@ -1,32 +1,79 @@
 import { newTag } from 'delightful-tags'
 import type { Db } from 'jazz-tools'
 import { app, type Category } from '../queries.js'
-import { appCategorySchema } from '../validation/categories.js'
+import { appCategorySchema, categoryArchiveSchema } from '../validation/categories.js'
+import type { z } from 'zod'
 import { appTagSchema } from '../validation/tags.js'
 
 export function createCategory(
-	db: Pick<Db, 'insert'>,
+	db: Pick<Db, 'transaction'>,
 	organizationId: string,
 	name: string,
-	kind: Category['kind']
+	kind: Category['kind'],
+	accountId: string | null = null
 ) {
 	const category = appCategorySchema.parse({ organizationId, name, kind })
-	return db.insert(app.categories, category).wait({ tier: 'local' })
+	const initialAvailabilityId = accountId === null ? null : crypto.randomUUID()
+	return db
+		.transaction((tx) => {
+			const row = tx.insert(app.categories, { ...category, initialAvailabilityId })
+			if (accountId !== null && initialAvailabilityId !== null)
+				tx.insert(
+					app.accountCategories,
+					{ organizationId, accountId, categoryId: row.id },
+					{ id: initialAvailabilityId }
+				)
+			return row
+		})
+		.then((write) => write.wait({ tier: 'local' }))
 }
 
 export function archiveCategory(db: Pick<Db, 'update'>, categoryId: Category['id']) {
 	return db.update(app.categories, categoryId, { archivedAt: new Date() }).wait({ tier: 'local' })
 }
 
+function categoryChanges(values: z.output<typeof categoryArchiveSchema>) {
+	if (values.action === 'rename') return { name: appCategorySchema.shape.name.parse(values.name) }
+	if (values.action === 'restore') return { archivedAt: null }
+	return { archivedAt: new Date() }
+}
+
+/** One already-selected native update. Retiring a category preserves historical references. */
+export function manageCategory(
+	db: Pick<Db, 'update'>,
+	id: string,
+	values: z.output<typeof categoryArchiveSchema>
+) {
+	return db.update(app.categories, id, categoryChanges(values)).wait({ tier: 'local' })
+}
+
 export function createTag(
-	db: Pick<Db, 'insert'>,
+	db: Pick<Db, 'transaction'>,
 	organizationId: string,
 	name: string,
 	kind: Category['kind'],
-	categoryId: string | null
+	categoryId: string | null,
+	accountId: string | null = null
 ) {
 	const created = newTag(name)
 	if (!created) throw new Error('Invalid tag name')
-	const tag = appTagSchema.parse({ organizationId, name: created.name, kind, categoryId })
-	return db.insert(app.tags, tag, { id: created.id }).wait({ tier: 'local' })
+	const tag = appTagSchema.parse({
+		organizationId,
+		name: created.name,
+		kind,
+		categoryId
+	})
+	const initialAvailabilityId = accountId === null ? null : crypto.randomUUID()
+	return db
+		.transaction((tx) => {
+			const row = tx.insert(app.tags, { ...tag, initialAvailabilityId }, { id: created.id })
+			if (accountId !== null && initialAvailabilityId !== null)
+				tx.insert(
+					app.accountTags,
+					{ organizationId, accountId, tagId: row.id },
+					{ id: initialAvailabilityId }
+				)
+			return row
+		})
+		.then((write) => write.wait({ tier: 'local' }))
 }

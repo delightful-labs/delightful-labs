@@ -2,7 +2,7 @@ import { financeTagWriter } from '../../data/tag-writes.js'
 import { tagChangeRefusal, stageTagChange, type TagChange } from 'delightful-tags'
 import { app } from '../../queries.js'
 import { sameManagementScope, managementScope } from './management.js'
-import { canEditCategoriesAndTags } from '../../domain/organization-permissions.js'
+import { canManageTag } from '../../domain/account-availability.js'
 import { tagArchiveSchema } from '../../validation/tags.js'
 import type { z } from 'zod'
 import type {
@@ -14,19 +14,19 @@ import type {
 	ManagementScope,
 	ManagementObservation,
 	ManagementReason,
-	TagManagementValue
+	ClassificationManagementValue
 } from '../../contracts/management-contract.js'
 import { createFinancePersistence } from '../persistence/domain-transaction.js'
 import type { FinanceTransactionDb } from '../persistence/domain-transaction.js'
 type Values = z.output<typeof tagArchiveSchema>
 type Input = FormOperationInput<Values, ManagementScope, ManagementObservation>
-type Result = FormOperationResult<TagManagementValue, ManagementReason>
+type Result = FormOperationResult<ClassificationManagementValue, ManagementReason>
 export function createTagManagementPersistence(db: FinanceTransactionDb, isCurrent: () => boolean) {
 	return createFinancePersistence(db, {
 		isCurrentObservation: (input, { facts }: FormObservation<ManagementObservation>) =>
 			sameManagementScope(input.request.scope, managementScope(facts)) &&
 			!!facts.organizationId &&
-			canEditCategoriesAndTags(facts.membership, facts.organizationId),
+			canManageTag(facts, input.request.values.tagId),
 		parse: (input: Input) => ({
 			...input,
 			request: { ...input.request, values: tagArchiveSchema.parse(input.request.values) }
@@ -80,10 +80,7 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 								input.observation.facts.tags.find((tag) => tag.id === input.request.values.tagId)
 									?.name ??
 								'',
-							message:
-								input.request.values.action === 'archive'
-									? 'status.archived_subject_name'
-									: 'status.saved_subject_name'
+							action: input.request.values.action === 'archive' ? 'archived' : 'saved'
 						},
 						settlement: 'locallyPersisted'
 					}

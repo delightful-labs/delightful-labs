@@ -6,6 +6,7 @@ export const tagsSchema = {
 	tags: s.table(
 		{
 			organizationId: s.uuid(),
+			initialAvailabilityId: s.uuid().optional(),
 			name: tagFields(s).name.transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			categoryId: s.uuid().optional(),
@@ -13,8 +14,18 @@ export const tagsSchema = {
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
+			initialAvailability: s.rel('accountTags', 'initialAvailabilityId'),
+			availability: s.reverse('accountTags', 'tag'),
 			category: s.rel('categories', 'categoryId'),
 			transactionTags: s.reverse('transactionTags', 'tag')
+		}
+	),
+	accountTags: s.table(
+		{ organizationId: s.uuid(), accountId: s.uuid(), tagId: s.uuid() },
+		{
+			organization: s.rel('organizations', 'organizationId'),
+			account: s.rel('accounts', 'accountId'),
+			tag: s.rel('tags', 'tagId')
 		}
 	)
 }

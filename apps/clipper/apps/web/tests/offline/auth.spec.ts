@@ -1,3 +1,4 @@
+import { publicationBackend } from '../../src/lib/server/publication/backend.js'
 import { openArticleActions } from '../article-actions.js'
 import { expectLibrarySynced, openAccountSettings, expectSignedInAccount } from '../account-ui.js'
 import { authenticateGateway } from '../../src/lib/server/gateway-auth.js'
@@ -74,10 +75,16 @@ for (const mode of ['linked', 'existing', 'expired'])
 						: acceptDeviceAccounts(request)
 				}
 			})
-			auth = createAuthServer({ db: () => authority.backend.db, schema: app }, { origin, secret })
+			auth = createAuthServer({ db: () => authority.client.db, schema: app }, { origin, secret })
 			ui.useAuth(async (request) => {
 				if (new URL(request.url).pathname === '/api/publication/preview')
-					return handlePreviewRequest(auth, authority.backend, request, origin, sourceGateway)
+					return handlePreviewRequest(
+						auth,
+						await publicationBackend(authority.backend),
+						request,
+						origin,
+						sourceGateway
+					)
 				if (
 					[
 						'/api/publication/publish',
@@ -101,7 +108,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 												JSON.parse(String(init?.body))
 											)
 											const uri = 'at://' + write.repo + '/' + write.collection + '/' + write.rkey
-											const rows = await authority.backend.db.all(
+											const rows = await authority.client.db.all(
 												app.publications.where({ publishingDid: write.repo })
 											)
 											expect(
@@ -124,7 +131,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 												.parse(JSON.parse(String(init?.body)))
 											const uri =
 												'at://' + removal.repo + '/' + removal.collection + '/' + removal.rkey
-											const rows = await authority.backend.db.all(
+											const rows = await authority.client.db.all(
 												app.publications.where({ publishingDid: removal.repo })
 											)
 											expect(
@@ -159,7 +166,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 					const path = new URL(request.url).pathname
 					return handlePublicationPublish(
 						publicationAuth,
-						authority.backend,
+						await publicationBackend(authority.backend),
 						request,
 						origin,
 						path.endsWith('/unpublish')
@@ -224,7 +231,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 				}
 			)
 			if (mode === 'linked') {
-				await authority.backend.db
+				await authority.client.db
 					.update(app.better_auth_user, user.id, { atprotoDid: 'did:plc:offlinefixture' })
 					.wait({ tier: 'global' })
 				await authContext.internalAdapter.linkAccount({
@@ -271,12 +278,12 @@ for (const mode of ['linked', 'existing', 'expired'])
 				headers: { cookie: cookies.map((cookie) => cookie.name + '=' + cookie.value).join('; ') }
 			})
 			expect((await auth!.api.getSession({ headers: request.headers }))?.user.id).toBe(user.id)
-			const accountId = await authority.backend.accountFor(request)
+			const accountId = (await authority.backend.sessionFor(request))?.user ?? null
 			expect(accountId).toBeTruthy()
 			if (!accountId) throw new Error('Expected authenticated library')
 			await expect
 				.poll(() =>
-					authority.backend.db
+					authority.client.db
 						.all(app.libraryDocuments.where({ libraryId: accountId }))
 						.then((rows) => rows.map((row) => row.id))
 				)
@@ -326,7 +333,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 			).toBeVisible({ timeout: 30000 })
 			await expect
 				.poll(() =>
-					authority.backend.db
+					authority.client.db
 						.one(app.libraryDocuments.where({ id: id! }))
 						.then((row) => Boolean(row?.attachmentId))
 				)
@@ -403,11 +410,11 @@ for (const mode of ['linked', 'existing', 'expired'])
 					'Preview my café 🦊 note.'
 				)
 				if (!accountId || !id) throw new Error('Missing signed-in reader identity')
-				const savedNote = await authority.backend.db.one(
+				const savedNote = await authority.client.db.one(
 					app.notes.where({ libraryId: accountId, documentId: id, highlightId: null })
 				)
 				if (!savedNote) throw new Error('Missing preview note')
-				await authority.backend.db
+				await authority.client.db
 					.update(app.notes, savedNote.id, { text: 'Changed on another device.' })
 					.wait({ tier: 'global' })
 				await expect(preview).not.toBeVisible()
@@ -483,7 +490,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 				await expect(preview.getByText(published.uri, { exact: true })).toHaveCount(0)
 				expect(publicRecords.size).toBe(0)
 				expect(publicRemovals).toBe(1)
-				expect((await authority.backend.db.one(app.notes.where({ id: savedNote.id })))?.text).toBe(
+				expect((await authority.client.db.one(app.notes.where({ id: savedNote.id })))?.text).toBe(
 					'Changed on another device.'
 				)
 				await preview.getByRole('button', { name: 'Publish', exact: true }).click()
@@ -517,11 +524,11 @@ for (const mode of ['linked', 'existing', 'expired'])
 
 			checkpoint('cold authenticated reader verified')
 			if (mode === 'expired') {
-				const sessions = await authority.backend.db.all(
+				const sessions = await authority.client.db.all(
 					app.better_auth_session.where({ userId: user.id })
 				)
 				for (const stored of sessions)
-					await authority.backend.db
+					await authority.client.db
 						.update(app.better_auth_session, stored.id, { expiresAt: new Date(Date.now() - 60000) })
 						.wait({ tier: 'global' })
 			}
@@ -612,21 +619,21 @@ for (const mode of ['linked', 'existing', 'expired'])
 			).toBeVisible({ timeout: 30000 })
 			await expect
 				.poll(() =>
-					authority.backend.db
+					authority.client.db
 						.one(app.libraryDocuments.where({ id, libraryId: accountId }))
 						.then((row) => row?.favorite)
 				)
 				.toBe(true)
 			checkpoint('reconnected and reconciled')
 			if (mode === 'linked') {
-				const publications = await authority.backend.db.all(
+				const publications = await authority.client.db.all(
 					app.publications.where({ libraryId: accountId })
 				)
 				expect(publications).toHaveLength(1)
 				await expect
 					.poll(
 						async () =>
-							(await authority.backend.db.all(app.publications.where({ libraryId: accountId })))[0]
+							(await authority.client.db.all(app.publications.where({ libraryId: accountId })))[0]
 								?.lifecycle,
 						{ timeout: 15_000 }
 					)
@@ -695,7 +702,7 @@ for (const mode of ['linked', 'existing', 'expired'])
 				await expect.poll(() => publicRecords.size).toBe(0)
 				await expect
 					.poll(async () => {
-						const rows = await authority.backend.db.all(
+						const rows = await authority.client.db.all(
 							app.publications.where({ libraryId: accountId })
 						)
 						return rows.find((row) => row.highlightId !== null)?.lifecycle

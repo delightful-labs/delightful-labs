@@ -1,18 +1,17 @@
 # Invitation redemption: first boundary
 
-> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction evidence
-> below is historical and does not qualify invitation behavior on the current SDK.
-> Beta.9 is the locally qualified SDK baseline. Invitation-specific authority
-> reads, staging and concurrency remain unqualified. Follow the
-> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11)
-> and Finance's [current sharing scope](../../../../../../apps/finance/specs/006-multiple-workspaces/spec.md#current-sharing-delivery-scope-2026-12-11).
-> Reuse supported Jazz serializable transactions and private invitation records.
-> Verify caller identity and explicitly authorize attributed backend access;
-> permission-scoped `forReqUser` cannot implement private-record redemption by
-> itself. Extend the existing owner for scoped grants to existing members and
-> required current-authority evidence. Do not hide policy decisions in read/stage
-> leaves or build another permission/transaction service. Qualify beta.9's exact
-> authority reads and concurrent acceptance before claiming endpoint readiness.
+> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction
+> material below is historical. Beta.9 native request admission and shared owner
+> bindings have local Finance and Clipper fixture qualification. See the
+> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11),
+> [current client composition](redemption-owner.md#current-client-sharing-composition-2026-12-12)
+> and Finance's [delivery evidence and remaining gate](../../../../../../apps/finance/specs/006-multiple-workspaces/quickstart.md#sharing-qualification-target).
+> Those results qualify named native/headless boundaries, not complete UI,
+> session integration, browser acceptance or all concurrency schedules. Use
+> native serializable transactions and private records; explicitly authorize
+> attributed backend access. Do not implement a competing transaction owner,
+> infer authorization from attribution, or publish a production recipe from
+> the historical method names below.
 
 > Current status: client (33), adapter (18), owner (71), and native permission (15) tests pass.
 > These qualify distinct boundaries, not end-to-end invitation redemption. See
@@ -40,13 +39,34 @@ owner/admin/member/viewer policy is copied.
 
 ## Machine-first client model
 
+The Window clipboard reply uses the shared `workspace/sharing/clipboard` finite
+owner: await the first scope observation -> write -> optional manual delivery ->
+reply -> close -> done. Its host supplies native clipboard/port leaves and ongoing
+scope observations; Finance supplies its private invitation URL and Svelte-derived
+identity/attachment scope. Scope loss is irreversible for that request, retains
+an already-issued write until settlement, and forbids stale manual fallback.
+A completed native write remains completed after invalidation. Every modeled
+failure reaches port cleanup; host failures are reported without raw errors.
+Bearer text stays inside Window I/O closures, outside machine data/inspection.
+The actor starts at the actual Window boundary and releases its scope subscription
+after the reply port closes, without a nested actor/promise bridge.
+
+The HTTP request/exchange owners select admission, deadlines, interruption and
+outcomes. Their invoked native read uses the shared `http/body` leaf, also used
+by Clipper capture/publication readers. That leaf bounds bytes with native
+`pipeTo`, which owns locking, abort propagation and cancellation settlement. Native decoding, schemas,
+scope checks and app error mapping stay at each caller; the body reader is not a
+second workflow owner and lives outside `machines/`.
+
 A finite operation owns one caller-supplied stable operationId and scope. The host retains that ID
 for authenticated reconciliation after an unknown result; it must not silently resubmit the code.
 The scope contains the host's opaque identity/workspace/attachment correlation. The host forwards
 INVALIDATE immediately on scope/access replacement and requests SHUTDOWN before stopping the actor.
 
-State sequence: validating -> assessing -> redeeming (parallel control and request) -> resolving ->
-terminal. Invalid IDs/empty codes never issue. Assessment is a pure local readiness verdict, not
+State sequence: validating -> assessing -> redeeming -> terminal. The redeeming parent invokes one
+request; child states retain active/cancelling/invalidated/closing intent without leaving that parent.
+Completion selects the terminal outcome with closing before invalidation before cancellation.
+Invalid IDs/empty codes never issue. Assessment is a pure local readiness verdict, not
 remote discovery or permission enforcement. It can block unavailable identity/authority before any
 call. Browser online status cannot establish authority reachability. Only an explicit invocation
 of this operation performs the authenticated request; normal startup/read/save paths do not invoke it.

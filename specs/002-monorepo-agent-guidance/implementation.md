@@ -23,6 +23,25 @@ the original specification remains the reviewed requirements baseline.
   PR #38 as merged, Finance draft #67 as deferred and Finance issue #61 as retained
   cleanup work. Old repositories remain available and unarchived.
 
+## Shared localization authority (2026-12-13)
+
+The user superseded the retained Finance/Local First versus Clipper translation
+boundary. The [monorepo localization guide](../../.agents/guidance/localization.md)
+owns the common rule, clarified on December 14: machines translate text selected
+by workflow state; static labels may translate directly in Svelte. App/package entries link to that
+guide; their separate localization profiles are retired. Catalog locations and
+compiler details remain integration facts in the shared guide.
+
+The disposition ledger retains original source text as migration evidence and
+marks the retired profiles accordingly. Historical presentation-translation
+wording does not override current guidance. At this documentation checkpoint, runtime adoption remained outstanding. The
+subsequent [machine-owned localization change](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary)
+records conversion and qualification of the affected shared workflows and consumers.
+
+Qualification: shared guidance/link discovery passes in all six contexts, all 26
+monorepo tooling tests pass, workspace peer links pass, and whitespace checks pass.
+No application code, catalog wording or dependencies changed.
+
 ## Historical slice checkpoints
 
 The entries below record earlier checkpoints and their then-pending work. Later

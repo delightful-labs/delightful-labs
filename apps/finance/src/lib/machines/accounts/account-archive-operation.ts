@@ -1,5 +1,6 @@
 import type { Account, OrganizationMember } from '#lib/queries.js'
-import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import { canEditAccountSettings } from '#lib/domain/organization-permissions.js'
+import type { AccountSharingBundle } from '#lib/validation/accounts.js'
 import { accountArchiveSchema } from '#lib/validation/accounts.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
@@ -18,6 +19,9 @@ export type ArchiveObservation = {
 		userId: string
 		accountId: string
 		access: 'read' | 'write'
+		canDelete?: boolean | undefined
+		sharingBundle?: AccountSharingBundle | null
+		membershipId?: string | null | undefined
 	}[]
 }
 export type ArchiveRequest = {
@@ -68,7 +72,7 @@ export function archiveAllowed(observation: ArchiveObservation, accountId: strin
 				account.organizationId === observation.organizationId &&
 				!account.archivedAt
 		) &&
-		canWriteAccount(
+		canEditAccountSettings(
 			observation.membership,
 			observation.organizationId,
 			accountId,
@@ -306,7 +310,7 @@ export function createAccountArchiveOperation(
 									event.observation.loading ||
 									event.observation.failed ||
 									event.observation.membership?.userId !== context.request.identityId ||
-									!canWriteAccount(
+									!canEditAccountSettings(
 										event.observation.membership,
 										context.request.organizationId,
 										context.request.accountId,

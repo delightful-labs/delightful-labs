@@ -36,6 +36,14 @@ async function read(
 		app.accountMemberships.where({ organizationId: workspaceId }).select('id'),
 		options
 	)
+	const accountCategories = await transaction.all(
+		app.accountCategories.where({ organizationId: workspaceId }).select('id'),
+		options
+	)
+	const accountTags = await transaction.all(
+		app.accountTags.where({ organizationId: workspaceId }).select('id'),
+		options
+	)
 	const categories = await transaction.all(
 		app.categories.where({ organizationId: workspaceId }).select('id'),
 		options
@@ -108,6 +116,8 @@ async function read(
 	return {
 		workspace: workspace ? { id: workspace.id, ownerId: workspace.ownerId } : null,
 		membership: membership ? { id: membership.id, role: membership.role } : null,
+		accountCategories: accountCategories.map((row) => ({ id: row.id })),
+		accountTags: accountTags.map((row) => ({ id: row.id })),
 		accounts: accounts.map((row) => ({ id: row.id })),
 		accountMemberships: accountMemberships.map((row) => ({ id: row.id })),
 		categories: categories.map((row) => ({ id: row.id })),
@@ -212,6 +222,8 @@ export function createFinanceWorkspaceDeletion(
 			for (const row of graph.uploads) transaction.delete(app.uploads, row.id)
 			for (const row of graph.attachments) transaction.delete(app.transactionAttachments, row.id)
 			for (const row of graph.files) transaction.delete(app.files, row.id)
+			for (const row of records.accountCategories) transaction.delete(app.accountCategories, row.id)
+			for (const row of records.accountTags) transaction.delete(app.accountTags, row.id)
 			for (const row of records.accounts) transaction.delete(app.accounts, row.id)
 			for (const row of records.accountMemberships)
 				transaction.delete(app.accountMemberships, row.id)

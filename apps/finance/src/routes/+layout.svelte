@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import 'delightful-ui/theme.css'
 	import {
 		PUBLIC_JAZZ_APP_ID,
@@ -7,11 +8,11 @@
 	} from '$app/env/public'
 	import { onMount, type Snippet } from 'svelte'
 	import { fromStore, readable } from 'svelte/store'
+	import WorkerSharing from '#lib/components/worker/WorkerSharing.svelte'
 	import WorkerImageEditor from '#lib/components/worker/WorkerImageEditor.svelte'
 	import { afterNavigate, goto, onNavigate } from '$app/navigation'
 	import { page } from '$app/state'
 	import { SkipControl } from 'delightful-ui'
-	import { m } from '#lib/paraglide/messages.js'
 	import { getLocale, getTextDirection, type Locale } from '#lib/paraglide/runtime.js'
 	import WorkspaceIntegrityNotice from '#lib/components/workspaces/WorkspaceIntegrityNotice.svelte'
 	import MutationRejectionNotice from '#lib/components/shared/MutationRejectionNotice.svelte'
@@ -22,6 +23,7 @@
 	import WorkspaceBackup from '#lib/components/workspaces/WorkspaceBackup.svelte'
 	import WorkspaceRestore from '#lib/components/workspaces/WorkspaceRestore.svelte'
 	import WorkerAccounts from '#lib/components/worker/WorkerAccounts.svelte'
+	import { publicFinanceHref } from '#lib/runtime/worker/sharing-window.js'
 	import { createFinanceWorkerClient } from '#lib/runtime/worker/client.js'
 	import { setFinanceWorker, type FinanceWorkerClient } from '#lib/runtime/worker/context.js'
 
@@ -32,6 +34,7 @@
 	const emptyImageEditor = readable(null)
 	const imageEditor = $derived(client?.imageEditor ?? emptyImageEditor)
 	const live = $derived(client ? fromStore(client.view) : undefined)
+
 	setFinanceWorker({
 		get client() {
 			if (!client) throw new Error('Finance worker has not mounted')
@@ -47,17 +50,19 @@
 			PUBLIC_JAZZ_SERVER_URL === 'same-origin' ? '/jazz' : PUBLIC_JAZZ_SERVER_URL || '/jazz',
 			window.location.origin
 		).href
+		let legacyAccountScope: string | undefined
+		if (PUBLIC_JAZZ_SERVER_URL !== 'same-origin' && PUBLIC_JAZZ_APP_ID)
+			legacyAccountScope = PUBLIC_JAZZ_APP_ID
 		const owner = createFinanceWorkerClient(
 			{
 				serverUrl,
-				scope:
-					(PUBLIC_JAZZ_SERVER_URL !== 'same-origin' ? PUBLIC_JAZZ_APP_ID : '') ||
-					serverUrl.replace(/\/+$/, ''),
+				scope: legacyAccountScope ?? serverUrl.replace(/\/+$/, ''),
+				legacyAccountScope,
 				environment: window.location.origin
 			},
 			async (destination, signal, origin, replace = false) => {
 				signal.throwIfAborted()
-				if (`${location.pathname}${location.search}${location.hash}` !== origin) return
+				if (publicFinanceHref(new URL(location.href)) !== origin) return
 				await goto(destination, {
 					replace,
 					shallow: replace && new URL(destination, location.href).pathname === location.pathname,
@@ -96,6 +101,7 @@
 <DemoViewport enabled={PUBLIC_SIMPLEFIN_DEMO === 'true'} />
 <main id="main-content">
 	{#if client}
+		<WorkerSharing {client} />
 		<DeveloperMenu appId={PUBLIC_JAZZ_APP_ID} {serverUrl} />
 		<WorkerAccounts
 			view={client.view}
@@ -131,12 +137,24 @@
 						view={view.workspaceIntegrity}
 						onRetry={() => client?.retryIntegrity(view)}
 					/>{/if}
-				{#if view.status === 'starting'}<JazzStartup />{/if}
-				{#if view.workspaceStartup === 'checking'}<JazzStartup workspace />{/if}
-				{#if view.canRetrySession}<JazzStartup error onRetry={() => client?.retrySession()} />{/if}
+				{#each view.startupMessages as startup (startup.scope)}
+					<JazzStartup
+						message={startup.text}
+						error={startup.error}
+						{...startup.retry
+							? {
+									onRetry: () =>
+										startup.scope === 'session'
+											? client?.retrySession()
+											: client?.retryInitialization(view)
+								}
+							: {}}
+					/>
+				{/each}
 				{#if view.backup?.canReload && page.url.pathname !== '/settings/workspace'}
 					<WorkspaceBackup
 						notice
+						disabled={!view.workspaceNavigation}
 						view={view.backup}
 						ondownload={(workspaceId, protection, password) =>
 							client?.startBackup(protection, password, view, workspaceId)}
@@ -144,24 +162,22 @@
 						onreload={() => client?.backupCommand('RELOAD', view)}
 					/>
 				{/if}
-				{#if view.workspaceStartup === 'failed' || view.workspaceStartup === 'unavailable'}<JazzStartup
-						workspace
-						error
-						{...view.canRetryInitialization
-							? { onRetry: () => client?.retryInitialization(view) }
-							: {}}
-					/>{/if}
 			{/snippet}
 			{#snippet children()}
 				{@render routeContent()}
 			{/snippet}
 		</WorkerAccounts>
 	{:else}
-		<JazzStartup />
+		<JazzStartup
+			message={live?.current.startupMessages[0]?.text ?? m['database.starting']()}
+			error={live?.current.startupMessages[0]?.error ?? false}
+			{...live?.current.startupMessages[0]?.retry ? { onRetry: () => client?.retrySession() } : {}}
+		/>
 	{/if}
 	{#if client && live?.current.workspaceRestore?.visibleOutsideSettings && (page.url.pathname !== '/settings/workspace' || !live.current.workspaceNavigation?.showContent)}
 		<WorkspaceRestore
 			notice
+			disabled={!live.current.workspaceNavigation}
 			view={live.current.workspaceRestore}
 			onrestore={(file, password) => client?.startWorkspaceRestore(file, password, live.current)}
 			oncommand={(command) => client?.workspaceRestoreCommand(command, live.current)}

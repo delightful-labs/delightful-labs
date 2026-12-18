@@ -92,20 +92,17 @@ export const workerTagFormView = createWorkerFormViewSchema(
 	z.enum(MANAGEMENT_REASON)
 )
 export const workerClassificationArchiveView = createWorkerFormViewSchema(
-	z.string(),
+	z.strictObject({
+		name: z.string(),
+		action: z.enum(['archived', 'saved'])
+	}),
 	z.enum(MANAGEMENT_REASON)
 )
 export const workerClassificationForms = z.strictObject({
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,
-	archiveTag: createWorkerFormViewSchema(
-		z.strictObject({
-			name: z.string(),
-			message: z.enum(['status.archived_subject_name', 'status.saved_subject_name'])
-		}),
-		z.enum(MANAGEMENT_REASON)
-	)
+	archiveTag: workerClassificationArchiveView
 })
 export type WorkerClassificationForms = z.output<typeof workerClassificationForms>
 
@@ -133,6 +130,24 @@ export type WorkerWorkspaceFormView = z.output<typeof workerWorkspaceFormView>
 
 export const workerWorkspaceCreationView = z
 	.strictObject({
+		dialog: z
+			.strictObject({
+				canOpen: z.boolean(),
+				canSubmit: z.boolean(),
+				canRetry: z.boolean(),
+				canCreateAnother: z.boolean(),
+				fieldsEditable: z.boolean(),
+				activity: z.enum(['idle', 'working']),
+				content: z.enum(['fields', 'complete']),
+				draftRevision: z.union([z.number(), z.string()]),
+				attemptName: z.string(),
+				feedback: z.strictObject({
+					text: z.string(),
+					priority: z.enum(['status', 'alert']),
+					visible: z.boolean()
+				})
+			})
+			.optional(),
 		draftRevision: z.number().int().nonnegative(),
 		mode: z.enum([
 			'unavailable',
@@ -185,6 +200,7 @@ export const workerTransferCreationView = createWorkerFormViewSchema(
 export type WorkerTransferCreationView = z.output<typeof workerTransferCreationView>
 
 export const workerSampleView = z.strictObject({
+	message: z.string().nullable(),
 	busy: z.boolean(),
 	saved: z.number().int().nonnegative(),
 	failed: z.boolean()

@@ -38,11 +38,15 @@ test('loads an unvisited page and reloads its shell offline', async ({ page, con
 	const response = await page.goto(`/expenses/new?workspace=${workspaceId}`)
 	expect(response?.fromServiceWorker()).toBe(true)
 	await expect(page.getByRole('heading', { name: 'Add Expenses' })).toBeVisible()
-	await expect(page.getByLabel('Account', { exact: true })).toContainText('Offline checking')
+	await expect(page.getByRole('combobox', { name: 'Account', exact: true })).toContainText(
+		'Offline checking'
+	)
 	const reload = await page.reload()
 	expect(reload?.fromServiceWorker()).toBe(true)
 	await expect(page.getByRole('heading', { name: 'Add Expenses' })).toBeVisible()
-	await expect(page.getByLabel('Account', { exact: true })).toContainText('Offline checking')
+	await expect(page.getByRole('combobox', { name: 'Account', exact: true })).toContainText(
+		'Offline checking'
+	)
 })
 
 test('caches only same-origin public shells and build assets', async ({ page }) => {
@@ -119,7 +123,7 @@ test(
 		)
 		await page.goto('/expenses/new')
 		await page
-			.getByLabel('Account', { exact: true })
+			.getByRole('combobox', { name: 'Account', exact: true })
 			.selectOption({ label: 'Production detail checking · USD' })
 		await page.getByLabel('Amount', { exact: true }).fill('12.34')
 		await page.getByLabel('Date', { exact: true }).fill('2026-03-10')
@@ -389,7 +393,7 @@ test(
 			await expect(updateAction(page)).toBeVisible()
 			await updateAction(page).click()
 			await expect(page.getByLabel('Description', { exact: true })).toHaveValue('')
-			await expect(page.getByLabel('Account', { exact: true })).toContainText(
+			await expect(page.getByRole('combobox', { name: 'Account', exact: true })).toContainText(
 				'Update persistence account'
 			)
 			await expect(updateStatus(page)).toBeEmpty()

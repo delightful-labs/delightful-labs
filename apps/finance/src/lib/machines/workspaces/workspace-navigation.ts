@@ -165,7 +165,10 @@ export function createWorkspaceNavigationMachine(
 					)
 						return { target: 'directory' }
 
-					if (['/account', '/login'].includes(context.facts.pathname)) {
+					if (
+						['/account', '/login'].includes(context.facts.pathname) ||
+						context.facts.pathname.startsWith('/invitations/')
+					) {
 						return { target: 'global' }
 					}
 					if (context.facts.loading && !workspaceRoute(context.facts.search).scoped) {

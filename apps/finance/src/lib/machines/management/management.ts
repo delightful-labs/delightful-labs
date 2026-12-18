@@ -1,3 +1,4 @@
+import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
 import { tagNameCollision as sharedTagNameCollision } from 'delightful-tags'
 import type { Snapshot } from 'xstate'
 import type { FormPersistence } from '../forms/scoped-form-write.js'
@@ -15,7 +16,12 @@ import type {
 	ManagementReason,
 	ManagementScope
 } from '#lib/contracts/management-contract.js'
-import { canEditCategoriesAndTags } from '#lib/domain/organization-permissions.js'
+import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import {
+	canManageCategory,
+	canManageTag,
+	categoriesForAccount
+} from '../../domain/account-availability.js'
 import { setup, types, initialTransition } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
@@ -46,6 +52,42 @@ export function sameManagementScope(a: ManagementScope, b: ManagementScope) {
 		a.identityId === b.identityId &&
 		a.organizationId === b.organizationId &&
 		a.binding === b.binding
+	)
+}
+
+function canCreateInAccount(facts: ManagementObservation, accountId: string | null) {
+	if (accountId === null) return isWorkspaceAdmin(facts.membership, facts.organizationId)
+	return (
+		facts.accounts.some(
+			(account) =>
+				account.id === accountId &&
+				account.organizationId === facts.organizationId &&
+				account.archivedAt === null
+		) && canWriteAccount(facts.membership, facts.organizationId, accountId, facts.grants)
+	)
+}
+
+export function managementAccounts(facts: ManagementObservation) {
+	if (isWorkspaceAdmin(facts.membership, facts.organizationId)) return []
+	return facts.accounts
+		.filter((account) => canCreateInAccount(facts, account.id))
+		.map((account) => ({
+			accountId: account.id,
+			name: account.name,
+			categories: categoriesForAccount(facts, account.id).filter(
+				(category) => !category.deleted && category.archivedAt === null
+			)
+		}))
+}
+
+function canManageIntent(facts: ManagementObservation) {
+	const intent = facts.intent
+	if (intent?.kind === 'archiveCategory') return canManageCategory(facts, intent.id)
+	if (intent?.kind === 'archiveTag') return canManageTag(facts, intent.id)
+	if (intent) return canCreateInAccount(facts, intent.accountId ?? null)
+	return (
+		canCreateInAccount(facts, null) ||
+		facts.accounts.some((account) => canCreateInAccount(facts, account.id))
 	)
 }
 export function createManagementAvailability(binding: object) {
@@ -81,10 +123,7 @@ export function createManagementAvailability(binding: object) {
 					if (!f.organizationId) return { target: 'selectWorkspace' }
 					if (f.failed) return { target: 'loadFailed' }
 					if (f.loading) return { target: 'loading' }
-					if (
-						f.membership?.userId !== f.identityId ||
-						!canEditCategoriesAndTags(f.membership, f.organizationId)
-					)
+					if (f.membership?.userId !== f.identityId || !canManageIntent(f))
 						return { target: 'readOnly' }
 					if (
 						intent?.kind === 'archiveCategory' &&
@@ -100,10 +139,29 @@ export function createManagementAvailability(binding: object) {
 								(c) =>
 									c.id === intent.id &&
 									c.organizationId === f.organizationId &&
-									c.archivedAt === null
+									!c.deleted &&
+									((intent.action ?? 'archive') !== 'archive' || c.archivedAt === null)
 							))
 					)
 						return { target: 'unavailableReference' }
+					if (
+						intent?.kind === 'archiveCategory' &&
+						(intent.action === 'rename' || intent.action === 'restore')
+					) {
+						const category = f.categories.find((row) => row.id === intent.id)
+						if (
+							category &&
+							f.categories.some(
+								(row) =>
+									row.id !== category.id &&
+									row.kind === category.kind &&
+									!row.deleted &&
+									row.archivedAt === null &&
+									normalizedName(row.name) === normalizedName(intent.name ?? category.name)
+							)
+						)
+							return { target: 'duplicateName' }
+					}
 					if (
 						intent?.kind === 'archiveTag' &&
 						(intent.organizationId !== f.organizationId ||
@@ -115,13 +173,6 @@ export function createManagementAvailability(binding: object) {
 							))
 					)
 						return { target: 'unavailableReference' }
-					if (
-						intent?.kind === 'archiveTag' &&
-						intent.action === 'delete' &&
-						f.membership?.role !== 'owner' &&
-						f.membership?.role !== 'admin'
-					)
-						return { target: 'readOnly' }
 					if (
 						intent?.kind === 'archiveTag' &&
 						(intent.action === 'rename' || intent.action === 'restore')
@@ -193,7 +244,8 @@ export function selectManagementAvailability(
 export function selectManagementArchiveIds(
 	facts: ManagementObservation,
 	binding: object,
-	kind: 'archiveCategory' | 'archiveTag'
+	kind: 'archiveCategory' | 'archiveTag',
+	action: 'archive' | 'rename' = 'archive'
 ) {
 	// Pure projection of the same guards through a resource-free chart.
 	const machine = createManagementAvailability(binding)
@@ -202,7 +254,10 @@ export function selectManagementArchiveIds(
 			const snapshot = selectManagementAvailability(
 				initialTransition(machine, {
 					revision: 0,
-					facts: { ...facts, intent: { kind, id: row.id, organizationId: row.organizationId } }
+					facts: {
+						...facts,
+						intent: { kind, id: row.id, organizationId: row.organizationId, action }
+					}
 				})[0]
 			)
 			return snapshot.readiness.kind === 'ready'

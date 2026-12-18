@@ -63,7 +63,9 @@ Identity/recovery commands and both apps' adoption remain open, so the active
 alpha.60 integration above remains the current application path. Do not persist
 runtime snapshots or treat actor stop as native close acknowledgement.
 
-Recovery uses `recovery/svelte` or the lower-level `recovery/workflow`; explicit identity restoration
+Recovery uses `recovery/svelte` or the lower-level `recovery/workflow` with
+`recovery/view`. The workflow selects translated feedback and Show / Retry; the
+view supplies its static labels, with optional consumer label overrides. Explicit identity restoration
 uses `restoration/workflow` and `backend/jazz/restoration`. `recovery/coordination` adds the existing
 validate → request host drain → restore → check navigation facts → navigate sequence. Its host sends
 `WORKSPACE_DRAINED` after its own resources settle. Navigation remains a supplied capability.
@@ -213,10 +215,11 @@ consumers under `fixtures/package-consumer/` for transaction, selection, naming 
 Use `forms/contracts`, `forms/readiness`, `forms/write`, `forms/submission` and `forms/workflow`
 individually or compose a single-write operation through `forms/policy`. Schema validation only
 requires `parseAsync`; it does not require Zod. Supply `validationIssues(error)` to normalize your
-validator's field issues. Supply `defaultMessages` to the feedback/profile presentation,
-not the workflow. The machine selects plain `feedbackDescriptors`; `forms/feedback` formats
-those descriptors with the current locale and caller-owned messages. Complex
-writes supply a persistence actor instead of a promise containing a hidden workflow.
+validator's field issues. Supply consumer-private `feedback` localization bindings to the
+form options. The machine selects feedback in state metadata; its view selector resolves
+translated `feedbackMessages` and `labels` before rendering. Worker projection removes
+internal descriptors. Feedback/profile components render ready text and accept no translation
+callbacks. Complex writes supply a persistence actor instead of a promise containing a hidden workflow.
 
 `forms/svelte` attaches one controller with `observe`, the exact binding/policy options, dependencies
 and optional diagnostics. `forms/lifecycle` drains before stopping. The presentation exports are

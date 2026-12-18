@@ -195,6 +195,13 @@ it('authority rejects invalid optional transfer amounts even when other endpoint
 			isSystem: false
 		})
 		.wait({ tier: 'global' })
+	await f.db
+		.insert(app.accountCategories, {
+			organizationId: f.organizationId,
+			accountId: incomeAccount.id,
+			categoryId: incomeCategory.id
+		})
+		.wait({ tier: 'global' })
 	const expense = await f.db
 		.insert(app.transactions, {
 			organizationId: f.organizationId,

@@ -1,3 +1,4 @@
+import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
 import { ReadTier, PersistedWriteRejectedError, type Db as JazzDb } from 'jazz-tools'
@@ -51,9 +52,13 @@ const transaction = createWorkspaceCreationTransaction<
 			{ userId: request.workspace.ownerId, initialWorkspaceId: request.organizationId },
 			{ id: request.profileId }
 		)
-		const workspace = resource.insert(app.organizations, request.workspace, {
-			id: request.organizationId
-		})
+		const workspace = resource.insert(
+			app.organizations,
+			{ ...request.workspace, initialMembershipId: request.membershipId },
+			{
+				id: request.organizationId
+			}
+		)
 		resource.insert(
 			app.organizationMembers,
 			{
@@ -104,6 +109,7 @@ function result(output: OutputFrom<typeof transaction>): Persistence {
 		}
 	if (output.outcome === 'failed')
 		return { outcome: 'failed', settlement: output.settlement.kind, error: output.error }
+	if (output.outcome === 'observed') return uncreatedWorkspaceResult()
 	return { outcome: output.outcome, settlement: output.settlement.kind }
 }
 export function classifyBootstrapConcurrency(output: Persistence) {

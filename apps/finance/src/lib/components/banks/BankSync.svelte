@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { bankStatusText } from '#lib/forms/bank-messages.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import Icon from '../navigation/AppIcon.svelte'
 	import {
 		Button,
@@ -14,12 +14,7 @@
 	import SearchIcon from 'tdesign-icons-svg/src/search.svg?component'
 	import RefreshIcon from 'tdesign-icons-svg/src/refresh.svg?component'
 	import WifiNoIcon from 'tdesign-icons-svg/src/wifi-no.svg?component'
-	import type { ComponentProps } from 'svelte'
-	import { m } from '#lib/paraglide/messages.js'
-	import {
-		bankSetupSteps,
-		type BankPresentation
-	} from '#lib/contracts/bank-presentation-contract.js'
+	import { type BankPresentation } from '#lib/contracts/bank-presentation-contract.js'
 	let {
 		browserOffline,
 		view,
@@ -56,28 +51,27 @@
 	const providerAccounts = $derived(view.providerAccounts)
 	const busy = $derived(view.activity.kind === 'working')
 	const setupStep = $derived(view.mode.kind === 'setup' ? view.mode.step : 0)
-	const setupView = $derived(view.mode.kind === 'setup' ? view.mode.stage : null)
+	const setupPanel = $derived(view.mode.kind === 'setup' ? view.mode.panel : null)
+
+	const setupActions = $derived({
+		encrypt: onTestEncryption,
+		verify: onVerifyDecryption,
+		save: onSaveConnection
+	})
 
 	let token = $state('')
-	const statusText = $derived(status ? bankStatusText(status) : '')
-	const outcomeText = $derived(
-		outcome
-			? m['bank.result_time_outcome_imported_existing_omitted']({
-					time: outcome.time.toLocaleString(),
-					outcome: m[outcome.outcomeKey](),
-					imported: outcome.imported,
-					existing: outcome.existing,
-					omitted: outcome.omitted
-				})
-			: ''
-	)
-	const setupSteps = $derived<ComponentProps<typeof Stepper>['steps']>(
-		bankSetupSteps.map((step, index) => ({
-			...step,
-			label: step.label(),
-			status: index < setupStep ? 'completed' : index === setupStep ? 'current' : 'upcoming'
-		}))
-	)
+	const statusText = $derived(status?.text ?? '')
+	const outcomeText = $derived(outcome?.text ?? '')
+	const setupSteps = $derived([
+		{ id: 'token', label: m['bank.step_token']() },
+		{
+			id: 'create',
+			label: m['actions.create_subject']({ subject: m['nouns.passkey']({ count: 1 }) })
+		},
+		{ id: 'encrypt', label: m['bank.step_encrypt']() },
+		{ id: 'verify', label: m['bank.step_verify']() },
+		{ id: 'connect', label: m['bank.step_connect']() }
+	])
 </script>
 
 {#snippet connectionSetup()}
@@ -89,49 +83,22 @@
 	{:else}
 		<div class="setup-flow">
 			<Stepper
-				steps={setupSteps}
+				steps={[...setupSteps]}
 				currentStep={setupSteps[setupStep]?.id ?? 'connect'}
 				label={m['bank.setup_progress']()}
 				completedLabel={m['bank.step_completed']()}
 				upcomingLabel={m['bank.step_upcoming']()}
 			/>
 			<p>{m['bank.passkey_help']()}</p>
-			{#if setupView}
+			{#if setupPanel}
 				<section aria-live="polite" aria-atomic="true">
-					{#if setupView === 'creating'}
-						<h2>{m['bank.setup_creating_title']()}</h2>
-						<p>{m['bank.setup_creating_body']()}</p>
-						<LoadingSpinner role="presentation" aria-hidden="true" />
-					{:else if setupView === 'test-encryption'}
-						<h2>{m['bank.setup_encrypt_title']()}</h2>
-						<p>{m['bank.setup_encrypt_body']()}</p>
-						<Button type="button" onclick={onTestEncryption}
-							>{m['bank.setup_encrypt_action']()}</Button
-						>
-					{:else if setupView === 'encrypting'}
-						<h2>{m['bank.setup_encrypt_title']()}</h2>
-						<p>{m['bank.setup_encrypt_waiting']()}</p>
-						<LoadingSpinner role="presentation" aria-hidden="true" />
-					{:else if setupView === 'test-decryption'}
-						<h2>{m['bank.setup_verify_title']()}</h2>
-						<p>{m['bank.setup_verify_body']()}</p>
-						<Button type="button" onclick={onVerifyDecryption}
-							>{m['bank.setup_verify_action']()}</Button
-						>
-					{:else if setupView === 'verifying'}
-						<h2>{m['bank.setup_verify_title']()}</h2>
-						<p>{m['bank.setup_verify_waiting']()}</p>
-						<LoadingSpinner role="presentation" aria-hidden="true" />
-					{:else if setupView === 'save'}
-						<h2>{m['bank.setup_save_title']()}</h2>
-						<p>{m['bank.setup_save_body']()}</p>
-						<Button type="button" onclick={onSaveConnection}>{m['bank.setup_save_action']()}</Button
-						>
-					{:else}
-						<h2>{m['bank.setup_saving_title']()}</h2>
-						<p>{m['bank.setup_saving_body']()}</p>
-						<LoadingSpinner role="presentation" aria-hidden="true" />
-					{/if}
+					<h2>{setupPanel.title}</h2>
+					<p>{setupPanel.body}</p>
+					{#if setupPanel.busy}<LoadingSpinner role="presentation" aria-hidden="true" />{/if}
+					{#if setupPanel.action}<Button
+							type="button"
+							onclick={setupActions[setupPanel.action.kind]}>{setupPanel.action.label}</Button
+						>{/if}
 				</section>
 				<Button type="button" onclick={onCancel}>{m['actions.cancel']()}</Button>
 			{:else}
@@ -163,7 +130,7 @@
 
 <div class="bank-flow">
 	<p>{m['bank.manual_only']()}</p>
-	{#if status && !(browserOffline && status?.key === 'bank.idle_step')}
+	{#if status}
 		<p role="status" aria-live="polite">{statusText}</p>
 	{/if}
 	{#if outcomeText}<p>{outcomeText}</p>{/if}
@@ -184,7 +151,9 @@
 			<Button type="button" onclick={onDiscover} disabled={busy} aria-busy={busy}>
 				<ButtonContent
 					icon={SearchIcon}
-					text={m['actions.discover_subject']({ subject: m['nouns.account']({ count: 2 }) })}
+					text={m['actions.discover_subject']({
+						subject: m['nouns.account']({ count: 2 })
+					})}
 					loading={busy}
 				/>
 			</Button>

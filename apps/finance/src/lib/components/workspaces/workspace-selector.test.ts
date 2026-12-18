@@ -14,7 +14,12 @@ function html(
 ) {
 	const onchange = vi.fn()
 	const result = render(WorkspaceSelector, {
-		props: { organizations, organizationId, onchange, ...(label === undefined ? {} : { label }) }
+		props: {
+			organizations,
+			organizationId,
+			onchange,
+			...(label === undefined ? {} : { label })
+		}
 	})
 	return { body: result.body, onchange }
 }

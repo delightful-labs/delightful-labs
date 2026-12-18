@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from './hosted-client.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest'
 import * as payloadCodec from '../../backup/payload.js'
 import { createActor, toPromise, waitFor } from 'xstate'
@@ -47,7 +48,7 @@ beforeAll(async () => {
 	if (first.status !== 'ready' || !first.client || !first.user)
 		throw new Error('Disposable client startup failed')
 	db = first.client.db
-	writer = server.jazz.db
+	writer = await getJazzBackendDb(server.jazz)
 	identityId = first.user.accountId
 	db.onMutationError(() => {})
 }, 30000)

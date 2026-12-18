@@ -135,7 +135,8 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 		}, wait)
 		let overdue = false,
 			draining = false,
-			leaseClosed = false
+			leaseClosed = false,
+			restored = false
 		page.on('console', (message) => {
 			const text = message.text()
 			if (text.includes('"machine":"reader-surface-viewport"') && text.includes('remote.overdue'))
@@ -144,6 +145,8 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 				draining = true
 			if (text.includes('"machine":"reader-surface-lease"') && text.includes('"closed"'))
 				leaseClosed = true
+			if (text.includes('"machine":"identity-restoration"') && text.includes('"restored"'))
+				restored = true
 		})
 		await page.goto('/')
 		await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
@@ -167,6 +170,9 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 				expect(leaseClosed).toBe(false)
 				expect(await page.evaluate(() => window.releaseViewportReceipt())).toBe(1)
 				await expect.poll(() => leaseClosed).toBe(true)
+				// Reader cleanup and native account restoration settle independently.
+				// Reload only after the selected replacement account is confirmed.
+				await expect.poll(() => restored).toBe(true)
 				// A host-level overdue warning permits the existing reload recovery;
 				// it must reopen B rather than expose A's old saved reader.
 				await page.goto(new URL(page.url()).origin)

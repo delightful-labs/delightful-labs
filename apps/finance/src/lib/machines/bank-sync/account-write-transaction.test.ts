@@ -18,7 +18,7 @@ describe('mapping transaction policy and atomic writes', () => {
 		const actor = f.transaction()
 		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		expect(f.beginTransaction).toHaveBeenCalledOnce()
-		expect(f.insert).toHaveBeenCalledTimes(2)
+		expect(f.insert).toHaveBeenCalledTimes(4)
 		expect(f.insert).toHaveBeenNthCalledWith(
 			1,
 			app.accounts,
@@ -26,7 +26,7 @@ describe('mapping transaction policy and atomic writes', () => {
 			{ id: account.id }
 		)
 		expect(f.insert).toHaveBeenNthCalledWith(
-			2,
+			4,
 			app.simplefinAccountLinks,
 			{
 				organizationId: id(2),
@@ -164,6 +164,8 @@ describe('mapping transaction policy and atomic writes', () => {
 		const error = new Error('link staging failed')
 		f.insert
 			.mockImplementationOnce(() => account)
+			.mockImplementationOnce(() => account)
+			.mockImplementationOnce(() => account)
 			.mockImplementationOnce(() => {
 				throw error
 			})
@@ -251,7 +253,7 @@ describe('mapping transaction interruption', () => {
 					.mockReturnValueOnce(pending.promise)
 					.mockResolvedValue([account])
 			const actor = f.transaction()
-			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(stage === 'provider' ? 1 : 3))
+			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(stage === 'provider' ? 1 : 4))
 			actor.send({ type: 'CANCEL' })
 			expect(actor.getSnapshot().status).toBe('active')
 			expect(f.rollback).not.toHaveBeenCalled()
@@ -270,7 +272,7 @@ describe('mapping transaction interruption', () => {
 			return account
 		})
 		expect(await toPromise(actor)).toEqual({ outcome: 'cancelled', settlement: 'rolledBack' })
-		expect(f.insert).toHaveBeenCalledOnce()
+		expect(f.insert).toHaveBeenCalledTimes(stage === 'account' ? 3 : 1)
 		expect(f.commit).not.toHaveBeenCalled()
 	})
 	it('retains an in-flight commit and waits for settlement after cancellation', async () => {
@@ -396,7 +398,7 @@ describe('mapping receipt and cleanup evidence', () => {
 				})
 			f.all.mockReturnValueOnce(pending.promise)
 			const actor = f.transaction()
-			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
+			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(4))
 			actor.send({ type: 'SHUTDOWN' })
 			expect(actor.getSnapshot().status).toBe('active')
 			expect(f.rollback).not.toHaveBeenCalled()

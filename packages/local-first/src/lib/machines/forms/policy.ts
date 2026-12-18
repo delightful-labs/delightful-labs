@@ -24,6 +24,7 @@ export function createSingleWriteFormOptions<
 	Schema extends FormSchema<Values> = FormSchema<Values>
 >(
 	options: {
+		feedback?: import('../../contracts/scoped-form.js').FormFeedbackBinding<Result, Reason>
 		schema: Schema
 		/** The write promise must settle only after this guarantee is met; mutation return is insufficient. */
 		settlement: 'locallyPersisted' | 'confirmed'

@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
@@ -19,6 +21,11 @@ import type {
 	TransactionEntryScope
 } from '#lib/contracts/transaction-entry-contract.js'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import {
+	categoryAvailableForAccount,
+	tagAvailableForAccount,
+	tagsForAccount
+} from '../../domain/account-availability.js'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
 import {
 	independentTransactionFormSchema,
@@ -69,17 +76,46 @@ export function writableTransactionAccounts<
 	)
 }
 export function applicableTransactionCategories(
-	f: Pick<TransactionEntryObservation, 'categories' | 'organizationId' | 'kind'>
+	f: TransactionEntryObservation,
+	accountId?: string
 ) {
+	const accounts = writableTransactionAccounts(f).filter(
+		(account) => accountId === undefined || account.id === accountId
+	)
 	return f.categories.filter(
-		(c) => c.organizationId === f.organizationId && c.kind === f.kind && c.archivedAt === null
+		(c) =>
+			c.organizationId === f.organizationId &&
+			c.kind === f.kind &&
+			c.archivedAt === null &&
+			accounts.some((account) => categoryAvailableForAccount(f, c.id, account.id))
 	)
 }
-export function applicableTransactionTags(f: TransactionEntryObservation) {
+export function applicableTransactionTags(f: TransactionEntryObservation, accountId?: string) {
+	const accounts = writableTransactionAccounts(f).filter(
+		(account) => accountId === undefined || account.id === accountId
+	)
 	return f.tags.filter(
 		(tag) =>
-			tag.organizationId === f.organizationId && tag.kind === f.kind && tag.archivedAt === null
+			tag.organizationId === f.organizationId &&
+			tag.kind === f.kind &&
+			tag.archivedAt === null &&
+			accounts.some((account) => tagAvailableForAccount(f, tag.id, account.id))
 	)
+}
+
+export function transactionAccountOptions(facts: TransactionEntryObservation) {
+	return writableTransactionAccounts(facts).map((account) => {
+		const categories = applicableTransactionCategories(facts, account.id)
+		return {
+			accountId: account.id,
+			categories,
+			defaultCategoryId: categories.find((row) => row.isSystem)?.id ?? null,
+			tagSuggestions: applicableTransactionTags(facts, account.id).map(({ id, name }) => ({
+				id,
+				name
+			}))
+		}
+	})
 }
 export function createTransactionEntryAvailability(binding: object) {
 	const events0 = {
@@ -222,13 +258,18 @@ export function createTransactionEntryAvailability(binding: object) {
 			checkingTags: {
 				always: ({ context }) => {
 					const f = context.observation.facts
+					const account = f.accounts.find(
+						(row) => row.id === (f.intent?.accountId ?? f.transaction?.accountId)
+					)
 					const links = (f.transaction?.tags ?? []).map((link) => ({
 						id: link.id,
 						tagId: link.tagId,
 						assigned: link.assigned
 					}))
 					const plan = prepareTagSelection(
-						f.tags.filter((tag) => tag.kind === f.kind && tag.organizationId === f.organizationId),
+						(account ? tagsForAccount(f, account.id) : f.tags).filter(
+							(tag) => tag.kind === f.kind && tag.organizationId === f.organizationId
+						),
 						links,
 						f.intent?.tags ?? [],
 						f.intent?.newTags ?? []
@@ -279,7 +320,14 @@ function transactionFormPolicy(deps: TransactionFormPolicyDependencies) {
 		classifyBlocked: (reason: TransactionEntryReason): 'denied' | 'unavailable' =>
 			reason === 'readOnly' ? 'denied' : 'unavailable'
 	}
-	const schema = independentTransactionFormSchema(() => deps.observe())
+	const schema = independentTransactionFormSchema(() => {
+		const facts = deps.observe()
+		return {
+			...facts,
+			categories: applicableTransactionCategories(facts),
+			accountOptions: transactionAccountOptions(facts)
+		}
+	})
 	return { common, schema }
 }
 
@@ -358,6 +406,11 @@ export function createTransactionEntryFormOptions(
 		SnapshotFrom<typeof persistence>
 	>({
 		...common,
+		feedback: createFinanceFormFeedback<void, TransactionEntryReason>({
+			subject: () => m['nouns.transaction']({ count: 1 }),
+			reasonText: financeFormReasonText,
+			invalidMessages: () => [m['forms.validation_error']()]
+		}),
 		schema: withAttachmentSelectionValidation(schema, deps.observe),
 		mode: 'create',
 		successContent: 'replace',
@@ -395,6 +448,11 @@ export function createTransactionEditFormOptions(
 		SnapshotFrom<typeof persistence>
 	>({
 		...common,
+		feedback: createFinanceFormFeedback<void, TransactionEntryReason>({
+			subject: () => m['nouns.transaction']({ count: 1 }),
+			reasonText: financeFormReasonText,
+			invalidMessages: () => [m['forms.validation_error']()]
+		}),
 		schema: withAttachmentSelectionValidation(schema, deps.observe),
 		mode: 'edit',
 		initialValues: (facts) => {
@@ -536,7 +594,7 @@ function validTransactionReferences(
 			(account) =>
 				account.id === transaction.accountId && account.currency === transaction.money.currency
 		) &&
-		applicableTransactionCategories(facts).some(
+		applicableTransactionCategories(facts, transaction.accountId).some(
 			(category) => category.id === transaction.categoryId
 		)
 	)

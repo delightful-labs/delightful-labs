@@ -13,7 +13,8 @@ describe('category validation', () => {
 				name: 'Food',
 				kind,
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+				deleted: false
 			})
 		}
 	)
@@ -37,9 +38,10 @@ describe('category validation', () => {
 				name: 'Uncategorized',
 				kind: 'income',
 				isSystem: true,
-				archivedAt
+				archivedAt,
+				deleted: false
 			})
-		).toMatchObject({ isSystem: true, archivedAt })
+		).toMatchObject({ isSystem: true, archivedAt, deleted: false })
 	})
 	it('strips fields outside the form to prevent submitting system or workspace identity', () => {
 		expect(

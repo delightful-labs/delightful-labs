@@ -2,7 +2,13 @@
 	import { m } from '#lib/paraglide/messages.js'
 	import { Button } from 'delightful-ui'
 
-	let { notice, onDismiss }: { notice: boolean; onDismiss: () => void } = $props()
+	let {
+		notice,
+		onDismiss
+	}: {
+		notice: boolean
+		onDismiss: () => void
+	} = $props()
 </script>
 
 <p role="status" aria-live="polite" aria-atomic="true">

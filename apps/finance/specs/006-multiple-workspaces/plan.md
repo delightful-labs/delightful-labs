@@ -6,6 +6,345 @@ future sharing decisions. [data-model.md](data-model.md) and the
 [research.md](research.md) records SDK constraints; [quickstart.md](quickstart.md) covers validation.
 The completed implementation task list and superseded actor proposal have been removed.
 
+## Shared-definition redesign: design review before implementation (2026-12-15)
+
+The [product amendment](spec.md#shared-categorytag-definitions-amendment-2026-12-15)
+and [native data proposal](data-model.md#shared-definitions-and-account-availability-proposal-2026-12-15)
+supersede the copy-on-sharing classification target. The user subsequently
+authorized implementation, and the branch now uses native shared definitions and
+account availability. Earlier green CI describes the previous model; current
+qualification is recorded in [quickstart.md](quickstart.md). No production data
+has been migrated and no SDK dependency was changed by this redesign.
+
+The implementation keeps shared definitions and introduces two concrete
+account-availability relationships, with an explicit immutable first-link
+reference for secure creation. The field's rationale and native qualification are in the data model. Native checks cover both pinned beta.9 and published beta.10; the newer
+release does not resolve the negative-existence deletion limitation. The owner
+selected archive with permanent category/tag deletion deferred for the MVP. Keep
+direct deletion denied and introduce no replacement deletion endpoint or workflow.
+
+After design review, use this sequence within the same full-MVP workstream:
+
+1. Inventory actual data and client/schema compatibility. Distinguish ordinary
+   workspace definitions from any already-written isolated copies. Preserve IDs,
+   historical references, retired rows, money and provider attribution. Do not
+   infer equivalent identities from names.
+2. Implement native availability relations and the qualified access/creation
+   rules in Finance's schema and permissions. Reuse the existing membership-bound
+   grants and account-write helpers. No account-settings privilege is required for
+   authorized classification creation. Regenerate through the existing Jazz
+   migration tooling only after the compatibility plan is reviewed.
+3. Update the existing creation/financial transaction owners to stage selected
+   definitions, availability and financial references atomically. Keep ID creation,
+   native read/assessment, staging, persistence and settlement with those owners;
+   named pure functions calculate plans. Do not add a lifecycle for each calculation.
+4. Replace classification scope-mode filters with authorized definition/availability
+   observations. Admin pickers can use workspace definitions; ordinary admin use
+   adds a missing selected link. Collaborator choices stay scoped. Preserve history
+   reads independently of selection and avoid new availability-removal UX/copy.
+5. Remove first-sharing catalog reads, copy planning and reference rewriting from
+   Finance administration. Shared invitation/client/HTTP/transaction owners remain
+   the common Finance/Clipper structure. Keep generic tag name/ID/lifecycle behavior
+   in `delightful-tags`; no generic catalog package or Finance schema in Local First.
+6. Qualify the real migration, native permissions, ordinary offline entry and
+   backup/restore graph before rerunning the existing full sharing flow. The
+   [research acceptance gates](research.md#implementation-qualification-still-required)
+   distinguish this small native proof from full-application evidence.
+
+Keep unrelated sharing decisions and the reviewed static/state-dependent copy
+boundary unchanged. Do not add retries, SDK patches, custom array merging,
+availability-repair observers or a namespace registry to compensate for an SDK gap.
+
+### Concrete integration changes
+
+Replace the current model at its existing integration points. These are changes
+to established owners, not a new classification runtime:
+
+| Area                    | Existing integration                                                                   | Required change                                                                                                                                                                                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native schema/access    | `schema/{accounts,categories,tags}.ts`, `permissions.ts`, canonical validation         | Add availability and immutable first-link references; replace ownership-mode predicates through the reviewed compatibility transition.                                                                                                                                        |
+| Account creation        | `data/accounts.ts`, account-creation availability, bank account creation               | Stage the account and required system-category links together under existing write ownership. Cover manual and imported accounts.                                                                                                                                             |
+| Definition creation     | `data/classification.ts`, classification forms, worker binding                         | Prepare IDs/scope once; atomically stage a definition and first link for account-scoped creation. Preserve existing admin workspace management: without account context a definition is admin-visible until ordinary use establishes availability. No new scope-selection UX. |
+| Financial writes        | `independent-transaction-persistence.ts`, transaction validation, `data/tag-writes.ts` | Preserve selected IDs; stage admin reuse/inline creation links with the transaction and assignments. Preserve historical selections according to current edit rules.                                                                                                          |
+| Observation             | Worker database observations, entry availability and management                        | Separate current choices from historical names, deduplicate IDs, and scope counts to readable accounts. No private-account fetch to discover definitions.                                                                                                                     |
+| Sharing                 | `account-sharing-administration.ts`, its policy, `server/account-availability.ts`      | Remove first-sharing copy discovery, copy plans, reference rewrites and scope-mode updates. Grant access to existing relationships.                                                                                                                                           |
+| Classification controls | Existing Finance category/tag forms and views                                          | Remove catalog-ownership selection and permanent-delete actions. Keep shared rename/archive, admin management and account-scoped entry.                                                                                                                                       |
+| DUI manager             | `TagManager.svelte`                                                                    | Use optional `allowDelete`, default true for compatibility, covering rendering, event admission and an open confirmation. Finance supplies false. Current row `deletable` only disables the visible button; it does not omit deletion UI. No component fork or CSS hiding.    |
+| Backup/restore          | `backup/workspace.ts`, existing restore plan/staging                                   | Export/remap availability alongside definitions/history; omit creation-only first-link provenance and retain its nullable restore default; update legacy decoding and relationship checks without importing grants/offers.                                                    |
+
+Finance commands and native policies must also reject definition deletion;
+omitting its button alone is insufficient. Preserve transaction deletion and
+Clipper's approved features through the same shared components and tag rules.
+No new product wording is proposed. Use admitted facts, named pure calculations
+and selected native atomic batches; independently meaningful async work remains
+with existing form/financial transaction owners.
+
+### Existing-data transition before cutover
+
+Installed migration declarations support table creation and per-column lenses;
+they do not declare a cross-table row-generation backfill. Creating the new tables
+does not populate availability. Keep schema compatibility and data initialization
+separate:
+
+1. Inventory actual definitions, usage and isolated copies. PR #65 was still
+   open/unmerged at `83d9ea38` during review; that does not establish that preview
+   stores or user replicas contain no writes.
+2. Preserve already-explicit account associations, including unused entries created
+   in an old isolated account. For definitions without an explicit association,
+   derive initial links from used history, active assignments, supporting categories
+   and required system categories. Do not copy or merge definitions by name.
+3. Prepare an authorized, coherent transition with stable selected link IDs and
+   before/after validation. Qualify it on disposable data. Applying it to user
+   stores requires the existing production-data authorization; do not run it
+   implicitly from startup or a picker or add a repair actor.
+4. Keep the old supported behavior until data transition and new-policy paths are
+   qualified together. Do not grant collaborators a partially initialized view or
+   infer permission to initialize from an empty cache.
+5. Qualify old-client/backup reads and actual writes. A stale client unable to
+   supply required relationships may need an app update; do not add a permissive
+   write fallback, reset data, or replay uncertain financial writes to hide that.
+
+The owner confirmed that agent-created preview data does not require preservation.
+Retain every migration and snapshot on production main, retire the unpublished
+preview-only lineage, and add one direct migration from the production schema.
+Remove preview-only `catalogScope`/`catalogAccountId` provenance from the native
+schema and its adapters. Existing production workspace-wide definitions retain
+their identities; capture their coherent source before explicit availability
+staging. Do not reset or backfill a user store implicitly. `createJazz` publishes
+migrations on backend startup.
+
+`prepareLegacyAccountAvailability` derives stable link IDs from the production
+source. The explicit `createAccountAvailabilityMigrationMachine` owns preparation,
+a serializable snapshot, association-change refusal, selected additive staging,
+authority confirmation and cancellation/unknown-settlement custody through the
+existing Local First transaction owner. A repeated authorized operation observes
+already-present associations instead of duplicating them. It does not rewrite
+financial rows, merge definitions, create accounts or grant access. It is a
+maintenance operation, never a startup/picker/invitation repair. Native fixtures
+retain the full prior app and permission lineage because a storage-only snapshot
+omits policy relations and changing the native genesis schema is rejected.
+
+Production cutover is separate from implementing the revised MVP. This plan does
+not authorize applying migrations to user data.
+
+## MVP delivery workflow
+
+Keep all account-sharing implementation on `feat/shared-invitation-authority`
+and in draft PR #65. Do not open additional incremental PRs or mark this PR ready
+until the complete MVP works end to end. The owner explicitly selected this
+workflow on December 12 after the backend work was split across PRs; #66 is
+consolidated into #65. Prefer the simplest supported implementation and focused
+coverage of normal use, financial integrity and essential access denial rather
+than expanding scope to every possible edge case.
+
+The ready-for-review gate is one usable flow: an owner copies a seven-day invite,
+a signed-in recipient explicitly accepts the selected account scope, authorized
+history and transaction/category/tag collaboration work, settings stay off unless
+opted in, and owner revocation/voluntary departure remove future access under the
+approved Jazz synchronization limits. Native privacy, pending-offer invalidation,
+ownership protection and the common Finance/Clipper lifecycle remain required.
+Public routes/UI and their end-to-end qualification belong in this same MVP PR.
+
+The owner removed explicit invitation revocation from the MVP. Do not add its
+control or public command. Seven-day expiry, single use and automatic permanent
+invalidation on issuer-authority loss still apply. Removing accepted account
+access and voluntary departure remain in scope. Existing private policy coverage
+for offer revocation is not a requirement to expose that administration feature.
+
+## Invitation review and HTTP boundary
+
+Extend the shared invitation authority with a `review` purpose. It follows the
+same verified admission, coherent read, code verification, app-scope assessment,
+revocation, trusted-clock expiry and consumption checks as redemption. Only then
+does a pure consumer projection select the bounded scope ID/name and offered
+bundle for display. The owner rolls back its read-only transaction before output;
+review never creates membership, consumes the link, stages or commits. Explicit
+acceptance remains a separate redemption under the signed-in identity, with all
+checks repeated coherently. Code and credentials clear at their existing lifetime
+boundaries. Cancellation and disconnect drain the same acquired resource owner.
+
+The HTTP host owns request parsing, same-origin admission, a fixed authority child,
+bounded response projection and disconnect shutdown. It does not serialize native
+authority results or move transaction custody into a handler promise. Finance
+binds its schemas/policy; Clipper qualifies the same public owners in its fixture.
+Private invitation codes travel only in a URL fragment and an authenticated POST
+body; transport responses are non-cacheable and exclude raw native resources.
+Ordinary route observations omit the fragment. Keep it at the native Window
+boundary until the current identity completes a valid review, then remove it
+before publishing that review to Svelte. Posting a request alone is insufficient:
+Jazz may replace a provisional local identity with the existing provider session
+during cold startup. Review may be repeated under that settled identity; acceptance
+remains a separate explicit action and is never replayed by this handoff.
+
+The owner approved generic action templates with caller-populated localized
+subjects: Share/Copy/Accept/Check/Leave `{subject}`. Existing app generic removal
+labels serve accepted-access removal. Explicit invitation revocation is omitted.
+The approved private Local First sharing copy is “This link expires in 7 days.”,
+“Allow changes to {subject}” (Finance supplies “Account settings”), and the noun
+forms “Link” / “Links”. Reuse existing loading, saved/error, offline, unavailable
+and unknown-save feedback. Omit the proposed longer instructions/review/permission
+paragraphs; they are not approved copy and are unnecessary for this MVP. The
+library exposes a locale-explicit label factory; consumers never import its
+private catalogs or generated modules.
+
+## Client request ownership
+
+Generalize the existing finite invitation-redemption operation in Local First;
+keep its public invitation adapter and command protocol. The shared owner admits
+a captured request using pure identity/shape/readiness projections, then invokes
+one selected authenticated request. Its states remain validating, assessing,
+issued request/control, and bounded terminal outcomes. Cancellation, identity or
+scope invalidation, and shutdown before issue prevent the request. After issue
+they retain the invocation until it settles, with shutdown taking precedence.
+Exceptions after issue mean unknown settlement, never automatic retry. Terminal
+context clears request and capability while retaining only safe identity and the
+selected confirmation/unknown result. Consumer-bound response parsing enforces
+operation identity before a confirmation can be exposed. A shared bounded HTTP
+exchange supplies same-origin cookie credentials, disables caching/redirects,
+checks the response media type and drains its native body. The current local
+account ID travels as a correlation header: native Jazz request attribution must
+verify the same account, and a mismatch refuses admission before acquisition.
+The header never grants authority or replaces native authentication. Sharing
+supports both native local-first/recovery-phrase identities and optional provider
+identities. For local-first accounts, the worker reads `db.getDeviceAccountProof()`
+per exchange and sends it only as an Authorization bearer header. Finance opts
+into Jazz's native `withAttribution(request, { deviceAccounts: true })` verification;
+the shared adapter defaults to refusing device accounts unless its host enables
+them. Verification establishes identity, while the existing coherent domain
+assessment authorizes each requested action. No proof enters ordinary actor state,
+logs, navigation or replicated records.
+
+The app's existing identity owner owns the sharing interaction and this
+finite child; there is no new SDK session or component-owned write root. Review,
+issuance, acceptance, removal, departure and authenticated status can use the same
+finite lifetime, with Finance request/reply schemas and Clipper fixture bindings.
+Private bearer input/output uses opaque transient custody at the worker boundary;
+public app views and general route observations exclude it. DOM/clipboard effects
+remain Window capabilities. Normal local Finance readiness does not depend on
+this optional online administration workflow.
+
+## Sharing interaction ownership
+
+The fixed identity subtree owns one reusable Local First sharing interaction,
+independent of financial read leases. Its observed facts are the current binding,
+identity/generation and online state. Commands open management, review a private
+link, issue a fixed bundle, accept the reviewed link, remove accepted access, leave
+a workspace, copy a created link, check the original uncertain operation, close
+or shut down. Only the consumer's authority binding owns domain authorization.
+
+States are idle, managing, admitting/generating, operating, reviewed, issued,
+copying, uncertain, succeeded, unavailable and closed. The existing finite
+client operation owns each authenticated exchange. The interaction retains that
+child through close, scope invalidation and shutdown, with shutdown taking
+priority. Copying similarly drains its selected Window-only effect. A status
+check uses the original operation ID and safe exact intent, excludes the code,
+and cannot reissue a write. Network restoration never queues administration.
+
+Bearer codes live in private transient handles; only a selected HTTP/clipboard
+leaf reads them. Review retains the incoming handle for explicit acceptance.
+Acceptance completion, unknown-write transition, scope replacement, dismissal
+and shutdown release it. A late issued-link result during dismissal is released
+rather than published. The public view contains safe subjects/expiry, available
+actions and machine-selected caller message descriptors, never link/code handles
+or raw native results. Finance's binding validates/correlates the transport reply
+before converting it into these shared outcomes. The app's existing identity
+shutdown barrier includes the sharing owner; no independent component write root,
+SDK owner or session is introduced.
+
+## Native editor deletion and attribution
+
+Ordinary transaction deletion is a Finance feature attached to the existing
+transaction editor and financial drain. Its statechart is idle → assessing →
+operating (waiting/closing) → idle/closed. It validates the current exact record,
+membership-bound delete grant and identity scope before selecting one native
+`delete(...).wait({ tier: 'local' })` leaf. The expected tombstone does not cancel
+an already issued write. Scope generations suppress stale feedback; shutdown
+retains custody until local settlement. Linked transfers keep their existing
+ordered unlink/delete owner. Confirmation and ordinary saved/unknown/error copy
+reuse existing localized actions/messages.
+
+Acceptance links a new membership to the verified recipient's existing profile
+only when that serializable snapshot contains exactly one matching profile. It
+can fill an existing null link without changing an existing non-null link. The
+owner's native member/profile subscription publishes only the display name needed
+for the access list, with the account identity as fallback. Selected membership
+alone continues to withhold unrelated workspace profiles.
+
+## Server administration ownership
+
+Invitation issuance, revocation and voluntary departure use a shared Local First
+administration composition. Its input is a validated operation/workspace identity,
+request credentials and consumer request data. It validates identity, admits the
+verified caller, then invokes the existing authority-required native transaction
+owner for coherent reads, pure policy assessment, selected staging, commit and
+confirmation. Finance supplies only its schema reads, policy and selected writes;
+Clipper can bind the same composition without another resource lifecycle.
+
+The composition states are `validating`, `admitting`, `transacting` and `done`.
+The transaction uses Local First's existing `createDomainTransaction` and native
+creation-transaction custody owner; it does not acquire/commit through a second
+administration protocol. Its shared domain child reads one coherent snapshot,
+selects one immutable policy plan, reports `PREPARED`, waits for `STAGE`, and
+applies that plan. It never recomputes the policy in the write adapter.
+
+Finance's effect-free policy chart explicitly routes evidence/intent recovery,
+workspace publication, current membership, owner-only commands, subject/account/
+offer scope and last-owner protection. Separate final states select account
+revocation, membership removal (including departure), offer revocation, already
+applied, unresolved and denied outcomes. The native stage leaf only iterates the
+selected grant/member/offer/evidence batches. Clipper's isolated actual-schema
+fixture uses the same shared admission/domain/transaction owners for its scoped
+revocation and departure, with a small pure library policy guard.
+
+Cancellation/shutdown during admission drains that admission and prevents native
+transaction acquisition; during transaction work they forward to the existing
+owner, which drains issued work or rolls back unissued staging. Output contains
+only operation identity, bounded consumer receipt and confirmed/not-started/
+rejected/unknown settlement. It never serializes credentials, native resources,
+raw errors or coherent policy records. Terminal context clears credentials,
+request and admission. Existing transaction custody retains unresolved writes;
+status reconciliation must use the original operation identity, never blind retry.
+
+## Invitation issuance ownership
+
+Extend the existing shared administration owner with optional, state-owned
+preparation after verified admission and before transaction acquisition. The
+`choosingPreparation` state skips it for commands that need no generated data;
+`preparing` invokes one credential-generation leaf and drains cancellation or
+shutdown before proceeding. Generated material stays transient in the admitted
+request lifetime and clears with the other terminal resources. Native receipt
+custody and the existing transaction/domain owners remain the only write lifetime.
+
+Finance issuance uses a fresh random bearer code, a digest-only persisted offer,
+an opaque invitation ID and a trusted server deadline seven days from issuance.
+The effect-free policy chart checks coherent current ownership, account parent
+scope and account publication before selecting one offer/evidence plan. First
+sharing does not copy definitions or rewrite financial references. Availability
+already belongs to ordinary account creation, definition use and the reviewed
+initial-data transition. Accepted access remains a later explicit signed-in
+redemption. Recovering an issuance outcome does not generate a replacement offer
+or a new code for an existing offer; missing evidence remains unresolved.
+
+Classification selection stays in the existing worker form and persistence
+owners. Admins can select readable workspace definitions; ordinary admin use
+stages any selected missing availability link with the financial write.
+Collaborators use their granted accounts' available definitions. Paired-transfer
+assessment uses each endpoint's required system category without cloning it.
+Native availability, definition kind, financial access and lifecycle checks remain
+mandatory. There is no new catalog runtime, copy-plan actor or transaction owner.
+The existing scoped-form and tag-management owners retain action admission,
+selected staging, settlement and interruption; calculations use named pure helpers.
+
+Archive/restore validates the shared definition/availability/history graph and
+remaps destination relationships without importing live grants or sharing offers.
+Archive is global to a definition and retains historical references. The earlier
+PR's `deleted` category-retirement field remains compatibility data, not a silent
+implementation of the newly approved unused-only permanent-deletion behavior.
+Permanent category/tag deletion is deferred for the MVP under the product
+amendment. Keep archive and introduce no replacement deletion protocol or UI.
+DUI stays generic; Finance binds account access, required system categories and
+financial integrity through the existing worker/native policy boundaries.
+
 ## Account-sharing plan: native Jazz
 
 This is the current sharing plan; the create-and-switch architecture/evidence
@@ -15,19 +354,21 @@ below remains a record of existing behavior and does not qualify sharing. The
 control scope. Follow the shared state/resource rules; model app decisions in
 statecharts without reimplementing native Jazz transactions, permissions or keys.
 
-1. **Qualify beta.9 as a candidate.** Compare supported published APIs and the
-   existing beta.7 worker/extension patch, preserve data/identity and qualify offline
-   persistence, multi-tab writes and Vercel handover. Manifests remain beta.7 until
-   an actual upgrade; old alpha evidence is historical.
-2. **Review the fixed action/scope matrix.** Define initial bundles, account grants,
-   explicit delete/catalog/settings powers, entry catalog visibility, accepted
-   ownership and migration. Owner-initiated account invitations/revocation are the
-   first sharing increment. Broader workspace sharing UI, editable live bundles,
-   individual capability grants and collaborator delegation are later increments.
-3. **Resolve the encryption decision before encryption-dependent schema work.**
-   If E2EE is selected, evaluate native spaces/membership/delivery/rotation and
-   key-pending/device recovery against selected-account privacy and Finance queries.
-   Do not require encryption or alter provider-secret handling by implication.
+1. **Use the qualified beta.9 baseline.** The coordinated upgrade and hosted CI
+   qualification are complete; the SDK upgrade record owns evidence and remaining
+   production release limits. Invitation-specific native qualification remains
+   separate; old alpha evidence is historical.
+2. **Implement the approved action/scope matrix (D34–43 and December 15 amendment).** Collaborators may
+   view/add/edit/delete transactions, create/rename/archive categories and tags,
+   and use the definitions available to each granted account. Permanent category/tag
+   deletion is deferred for the MVP. Account-settings access is
+   off by default, with explicit owner opt-in through a predefined bundle variant.
+   Offers/revocation remain owner-controlled. There is no read-only sharing tier
+   or existing read-only access to migrate. Broader workspace sharing UI, editable
+   bundles, individual grants and delegation remain later increments.
+3. **Keep the current encryption model for this release (D35).** Shared financial
+   record E2EE is future scope with separate native space/key/query qualification.
+   Preserve selected-account authorization and existing provider-secret protection.
 4. **Prove the supported authority mapping.** Verify login identity at the backend;
    use attributed backend authority only with explicit server authorization. Within
    one native serializable transaction read/check the offer, current authority,
@@ -46,8 +387,9 @@ statecharts without reimplementing native Jazz transactions, permissions or keys
    and app-owned. Align constitution/MVP, backups/restore, creator provenance,
    membership/grants, related-record reads, catalog scope and all mutation paths.
    Fix account-settings versus transaction-edit permission coupling. No reset or
-   automatic elevation of legacy viewers/read grants is permitted; resolve their
-   mapping before enabling sharing. Preserve bank credential isolation.
+   automatic access elevation is permitted. D43 confirms no existing read-only
+   access needs migration; remove obsolete viewer/read options without inventing
+   a legacy migration requirement. Preserve bank credential isolation.
 7. **Apply the cross-app structure gate before delivery.** Update the shared
    [responsibility map](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
    with exact public owners, Finance/Clipper bindings, removed duplicate code and
@@ -60,8 +402,10 @@ statecharts without reimplementing native Jazz transactions, permissions or keys
    cannot satisfy the gate, and adaptation must not require another workflow.
 8. **Deliver and qualify the vertical slice.** Owner offers an account, recipient
    signs in/reviews/accepts, full authorized history appears, collaboration works,
-   owner revokes or recipient leaves. Exact bundles, delivery/expiry/recipient
-   verification and user-facing wording need their own reviewed decisions. Qualify
+   owner revokes or recipient leaves. Use the approved bundles and a copied,
+   externally shared single-use link: the first signed-in holder explicitly
+   accepting wins, within seven days of authority-confirmed issuance (D40–42).
+   Product decisions are resolved; user-facing wording retains its review gate. Qualify
    the [sharing acceptance matrix](quickstart.md#sharing-qualification-target)
    including the mandatory Clipper-shaped binding of the same public workflow.
 
@@ -71,6 +415,65 @@ write rejection; it does not imply remote erasure. Unknown administration outcom
 retain their operation identity and require authenticated reconciliation, not
 blind replay. Implementation and dependent tests remain separate from this spec
 amendment; no sharing workflow or SDK upgrade is claimed as delivered.
+
+## Account-settings permission separation (December 12)
+
+The first Finance policy increment separates settings from transaction entry.
+Add an optional native `sharingBundle` value on account grants with the fixed
+`collaborator` and `collaboratorWithSettings` variants. Missing/null is settings
+off, preserving stored rows without a backfill or elevation. Existing owner/admin
+compatibility access remains until the accepted-ownership alignment; a member
+needs an explicit matching write grant with the settings-enabled bundle.
+Transaction-write predicates remain independent. Native account updates enforce
+this rule; client advice does not authorize the write.
+
+Keep the existing archive presentation/operation owners and their current
+admission → persist → settle/drain states. Replace only their eligibility facts
+with the settings predicate, including observed loss during an issued write.
+Forward the bundle in existing worker observations/DTOs and preserve it in the
+backup allowlist; old archives without it remain readable. No new editor,
+settings role-management UI, invitation endpoint or live data migration is added
+by this increment.
+
+Native qualification passes default denial, explicit opt-in, wrong-account denial,
+self-escalation refusal, membership loss, malformed read-grant denial and existing
+owner/admin compatibility. Archive/worker-owner tests qualify observed opt-in and
+withdrawal while an issued write drains. Backups retain the bundle as inert access
+reference metadata, and archives missing it still validate. All 1,944 Finance
+unit/native cases pass after integrating the shared-tag schema. Source/service-worker and test types plus native generated
+artifact/migration-graph checks pass. All 69 native browser-worker checks pass
+across Chromium, Firefox and WebKit. Changed files pass formatting; the full
+Finance formatter still flags four untouched tracked files (also failing at HEAD)
+and three ignored/generated Inlang files. This is not qualification of a live
+user-store migration or completed sharing delivery.
+
+## Finance native invitation binding
+
+Bind Finance's real organizations, organizationMembers and accountMemberships to
+Local First's existing invitation authority owner. Add private accountShareOffers
+and accountShareRedemptions tables plus an optional membershipId on account grants.
+New accepted grants bind to that exact membership, use a fixed collaborator bundle
+and include transaction deletion. Existing owned-workspace data and legacy grants
+remain intact; no schema reset or implicit access elevation is part of this step.
+Private offer/evidence tables deny direct client reads and writes.
+
+The same shared statechart owns request validation, verified admission, one native
+serializable snapshot, secret verification, pure Finance assessment, selected
+membership/grant/consumption/evidence staging, authority confirmation, recovery and
+cleanup. Finance supplies native read/stage leaves and plain scoped facts only;
+there is no Finance invitation chart. Status reads own non-secret evidence and
+current access, independent of a private offer's presence. The shared server
+adapter also owns the common code-digest comparison used by both bindings.
+
+The binding assesses account/organization parent identity, publication of restored
+workspaces, exact current membership/grant evidence and current accepted inviter
+ownership. It preserves existing membership and unrelated account grants. Pending
+offer invalidation remains an atomic requirement of the later ownership/revocation
+transport; an invitation records its issuing owner-membership identity as well.
+The first focused native checks cover successful account acceptance, an additional
+account for the same member, settings opt-in, caller/secret refusal and status after
+access removal. Broader Finance catalog privacy and server-only administration
+alignment still precede exposing public issuance/acceptance routes or sharing UI.
 
 ## URL and presentation
 

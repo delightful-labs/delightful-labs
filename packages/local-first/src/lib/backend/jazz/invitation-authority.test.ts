@@ -6,7 +6,13 @@ import { createActor } from 'xstate'
 import { deferred } from '../../../../tests/helpers/deferred.js'
 import { createInvitationAuthorityMachine } from '../../machines/workspaces/invitation-authority.js'
 import type { SerializableWriteHandle } from 'jazz-tools'
-import { createJazzInvitationAuthority } from './invitation-authority.js'
+import {
+	createJazzInvitationAuthority,
+	createInvitationCode,
+	invitationAuthorityReply,
+	invitationConsumption,
+	verifyInvitationCode
+} from './invitation-authority.js'
 
 // This is a native delegation fixture, not the future invitation schema or its access policy.
 const app = testApp({ tables: { notes: { columns: { text: 'string' } } } })
@@ -34,7 +40,7 @@ afterAll(async () => {
 })
 afterEach(() => vi.restoreAllMocks())
 function adapter() {
-	const verify = vi.fn<Jazz['forReqUser']>().mockResolvedValue(db)
+	const verify = vi.fn<Jazz['sessionFor']>().mockResolvedValue(db.getAuthState().session ?? null)
 	const retain =
 		vi.fn<
 			(
@@ -48,7 +54,10 @@ function adapter() {
 	return {
 		verify,
 		retain,
-		authority: createJazzInvitationAuthority({ forReqUser: verify }, retain)
+		authority: createJazzInvitationAuthority(
+			{ sessionFor: verify, withAttribution: async () => db },
+			retain
+		)
 	}
 }
 function request() {
@@ -66,6 +75,83 @@ async function admitted() {
 }
 
 describe('Jazz invitation authority boundary', () => {
+	it('distinguishes pending, consumed and partial native invitation markers', () => {
+		expect(
+			invitationConsumption({ accountId: null, operationId: null, membershipId: null })
+		).toBeNull()
+		const consumed = { accountId: 'account', operationId: 'operation', membershipId: 'member' }
+		expect(invitationConsumption(consumed)).toEqual(consumed)
+		for (const field of ['accountId', 'operationId', 'membershipId']) {
+			expect(invitationConsumption({ ...consumed, [field]: null })).toBeUndefined()
+		}
+	})
+	it('refuses a different verified cookie identity than the client scope claim', async () => {
+		const f = adapter()
+		const call = request()
+		call.headers.set('x-delightful-account-id', 'different-local-account')
+		expect(await f.authority.admit(call)).toEqual({ outcome: 'unauthenticated' })
+		expect(f.verify).toHaveBeenCalledOnce()
+	})
+	it('accepts the expected scope only after native caller verification', async () => {
+		const f = adapter()
+		const call = request()
+		call.headers.set('x-delightful-account-id', accountId)
+		expect(await f.authority.admit(call)).toMatchObject({ outcome: 'admitted', accountId })
+		expect(f.verify).toHaveBeenCalledOnce()
+	})
+	it('transfers unknown native custody before returning a transport-safe reply', async () => {
+		const transaction = { nativeOnly: 'private transaction' },
+			write = { nativeOnly: 'private write' }
+		const retain =
+			vi.fn<
+				(
+					accountId: string,
+					custody: import('../../contracts/transaction-custody.js').DetachedTransaction<
+						typeof transaction,
+						{ write: typeof write }
+					>
+				) => void
+			>()
+		const reply = invitationAuthorityReply(
+			{
+				operationId: 'original-operation',
+				invitationId: 'original-invitation',
+				outcome: 'failed',
+				settlement: {
+					kind: 'unknown',
+					retained: {
+						accountId: 'verified-account',
+						transaction,
+						write,
+						access: { confirm: async () => {}, rollback: async () => false }
+					}
+				}
+			},
+			retain
+		)
+		expect(reply).toEqual({
+			operationId: 'original-operation',
+			invitationId: 'original-invitation',
+			outcome: 'failed',
+			settlement: { kind: 'unknown' }
+		})
+		expect(JSON.stringify(reply)).not.toContain('private')
+		expect(retain).toHaveBeenCalledOnce()
+		const held = retain.mock.calls[0]?.[1]
+		if (!held) throw new Error('Missing retained custody')
+		expect(await held.acquisition).toBe(transaction)
+		expect((await held.commit)?.write).toBe(write)
+	})
+	it('generates an opaque URL-safe invitation secret with a separate verifiable digest', () => {
+		const first = createInvitationCode()
+		const second = createInvitationCode()
+		expect(first.code).toMatch(/^[A-Za-z0-9_-]{43}$/)
+		expect(first.code).not.toBe(second.code)
+		expect(first.digest).not.toContain(first.code)
+		expect(verifyInvitationCode(first.code, first.digest)).toBe(true)
+		expect(verifyInvitationCode(second.code, first.digest)).toBe(false)
+	})
+
 	it('is lazy and delegates one request admission without trusting body identity', async () => {
 		const f = adapter()
 		expect(f.verify).not.toHaveBeenCalled()
@@ -88,8 +174,8 @@ describe('Jazz invitation authority boundary', () => {
 	})
 	it('captures immutable credentials before a later host header mutation', async () => {
 		const f = adapter()
-		const pending = new Promise<Db>((resolve) => {
-			queueMicrotask(() => resolve(db))
+		const pending = new Promise<Awaited<ReturnType<Jazz['sessionFor']>>>((resolve) => {
+			queueMicrotask(() => resolve(db.getAuthState().session ?? null))
 		})
 		f.verify.mockReturnValue(pending)
 		const incoming = request()
@@ -258,14 +344,18 @@ describe('Jazz invitation authority boundary', () => {
 describe('native transaction custody handoff', () => {
 	it('retains an actual Jazz serializable transaction after owner stop for host rollback', async () => {
 		const f = adapter(),
-			read = deferred<void>()
+			read = deferred<void>(),
+			entered = deferred<void>()
 		const actor = createActor(
 			createInvitationAuthorityMachine({
+				...f.authority,
 				admit: () => f.authority.admit(request()),
 				read: async () => {
+					entered.resolve()
 					await read.promise
 					return { outcome: 'unavailable' }
 				},
+				assess: () => ({ access: 'missing', authority: 'denied' }),
 				verifyCode: () => true,
 				now: () => 1000,
 				newMembershipId: () => 'member',
@@ -280,11 +370,7 @@ describe('native transaction custody handoff', () => {
 		)
 		try {
 			actor.start()
-			await vi.waitFor(() =>
-				expect(actor.getSnapshot().value).toEqual({
-					running: { control: 'active', work: 'reading' }
-				})
-			)
+			await entered.promise
 			actor.stop()
 			const handoff = f.retain.mock.calls[0]
 			if (!handoff) throw new Error('Missing native custody')

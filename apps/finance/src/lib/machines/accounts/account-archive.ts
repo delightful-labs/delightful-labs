@@ -1,3 +1,6 @@
+import type { WorkerAccountArchiveControl } from '../../contracts/worker-accounts.js'
+import { m } from '../../paraglide/messages.js'
+import type { AccountArchiveFeedback } from '../../contracts/account-archive-feedback.js'
 import { required } from '../../domain/required.js'
 import {
 	archiveAllowed,
@@ -13,8 +16,13 @@ import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type ArchiveRowAction = 'unavailable' | 'available' | 'disabled' | 'archiving'
 export type AccountArchiveView = {
+	statusText: string
 	kind: 'sessionUnavailable' | 'selectWorkspace' | 'loading' | 'loadFailed' | 'ready' | 'closed'
-	rows: readonly { account: ArchiveObservation['accounts'][number]; action: ArchiveRowAction }[]
+	rows: readonly {
+		account: ArchiveObservation['accounts'][number]
+		action: ArchiveRowAction
+		control: WorkerAccountArchiveControl
+	}[]
 	feedback: ArchiveResult | undefined
 }
 type Context = {
@@ -237,18 +245,19 @@ export function selectAccountArchiveView(
 						: 'ready'
 	return {
 		kind,
+		statusText: accountArchiveStatusText(kind),
 		rows: observation.accounts
 			.filter((account) => account.organizationId === observation.organizationId)
-			.map((account) => ({
-				account,
-				action: !archiveAllowed(observation, account.id)
-					? 'unavailable'
-					: !active
-						? 'available'
-						: snapshot.context.request?.accountId === account.id
-							? 'archiving'
-							: 'disabled'
-			})),
+			.map((account) => {
+				const action = archiveRowAction(
+					observation,
+					account.id,
+					active,
+					snapshot.context.request?.accountId
+				)
+				return { account, action, control: accountArchiveControl(action) }
+			}),
+
 		feedback:
 			snapshot.context.result && archiveScopeMatches(snapshot.context.result.request, observation)
 				? snapshot.context.result
@@ -264,4 +273,62 @@ export function selectAccountArchiveReport(
 		binding: snapshot.context.observation.binding,
 		view: selectAccountArchiveView(snapshot)
 	}
+}
+
+function archiveResultText(result: ArchiveResult): string {
+	if (result.outcome === 'succeeded')
+		return m['status.archived_subject_name']({
+			subject: m['nouns.account']({ count: 1 }),
+			name: result.request.name
+		})
+	if (result.settlement === 'locallyPersisted') return m['accounts.archive_interrupted_saved']()
+	if (result.outcome === 'scopeChanged') return m['accounts.archive_scope_changed']()
+	if (result.outcome === 'denied') return m['accounts.archive_restricted']()
+	return m['errors.archive_subject']({ subject: m['nouns.account']({ count: 1 }) })
+}
+export function projectAccountArchiveFeedback(
+	result: ArchiveResult | undefined
+): AccountArchiveFeedback | null {
+	if (!result) return null
+	return {
+		outcome: result.outcome,
+		settlement: result.settlement,
+		name: result.request.name,
+		text: archiveResultText(result),
+		variant: result.settlement === 'locallyPersisted' ? 'success' : 'error'
+	}
+}
+
+function archiveRowAction(
+	observation: ArchiveObservation,
+	accountId: string,
+	active: boolean,
+	requestAccountId: string | undefined
+): ArchiveRowAction {
+	if (!archiveAllowed(observation, accountId)) return 'unavailable'
+	if (!active) return 'available'
+	if (requestAccountId === accountId) return 'archiving'
+	return 'disabled'
+}
+export function accountArchiveControl(action: ArchiveRowAction): WorkerAccountArchiveControl {
+	return {
+		visible: action !== 'unavailable',
+		disabled: action !== 'available',
+		loading: action === 'archiving',
+		label:
+			action === 'archiving'
+				? m['status.archiving_subject']({ subject: m['nouns.account']({ count: 1 }) })
+				: m['actions.archive_button'](),
+		message: action === 'unavailable' ? m['accounts.archive_restricted']() : null
+	}
+}
+function accountArchiveStatusText(kind: AccountArchiveView['kind']): string {
+	if (kind === 'sessionUnavailable') return m['accounts.archive_session_unavailable']()
+	if (kind === 'selectWorkspace')
+		return m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })
+	if (kind === 'loading')
+		return m['status.loading_subject']({ subject: m['nouns.account']({ count: 2 }) })
+	if (kind === 'loadFailed')
+		return m['errors.load_subject']({ subject: m['nouns.account']({ count: 2 }) })
+	return ''
 }

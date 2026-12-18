@@ -7,7 +7,7 @@ question list for financial terminology, security instructions and noun agreemen
 ## Behavior
 
 - Bundle `en` and `sw` in Finance's main, photo-cropper and image-editor catalogs.
-- Bundle `sw` in Local First's recovery catalog. Its public recovery message
+- Bundle `sw` in Local First's recovery and sharing catalogs. Its public recovery message
   factory accepts explicitly supplied supported locales, validates JavaScript
   callers and preserves host-owned locale isolation.
 - Use DUI Select in the drawer's Settings section, independently of workspace
@@ -35,7 +35,7 @@ implementation testing. Native wording review remains outstanding; see
 
 The focused checks cover:
 
-- Catalog key, plural-branch and interpolation parity for all four catalog pairs;
+- Catalog key, plural-branch and interpolation parity for all five catalog pairs;
   generated Swahili messages, noun forms and editor controls.
 - Recovery text, independent locale resolution, overrides and unsupported locales.
 - Existing money and install-manifest regressions.
@@ -47,8 +47,11 @@ The focused checks cover:
 
 Shared package builds, workspace-link validation, Finance and browser-test type
 checks, and touched-file formatting supplement the automated behavior checks.
-The integration baseline is `3ed52e9f` (main including workspace deletion).
+The integration baseline is `b22d5d0a` (main including shared invitations and Jazz beta.11).
 
-Against that baseline, 56 focused unit tests and all 10 selected browser tests
+Against that baseline, 60 focused unit tests and all 10 selected browser tests
 pass. Shared library builds, Finance type checks, browser-test type checks, the
 isolated production E2E build, workspace links and touched-file formatting pass.
+The integration translates sharing controls and supplies the host locale to the
+sharing label/action factories. Recovery retains its explicit localized message
+binding through the shared component's machine-owned presentation API.

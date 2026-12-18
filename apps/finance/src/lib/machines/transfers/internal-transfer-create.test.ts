@@ -63,7 +63,8 @@ function fixture(
 		name: 'Expense',
 		kind: 'expense',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		deleted: false
 	}
 	const incomeCategory = {
 		id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -71,7 +72,8 @@ function fixture(
 		name: 'Income',
 		kind: 'income',
 		isSystem: true,
-		archivedAt: null
+		archivedAt: null,
+		deleted: false
 	}
 	const one = vi
 		.spyOn(tx, 'one')
@@ -82,6 +84,20 @@ function fixture(
 		.spyOn(tx, 'all')
 		.mockResolvedValueOnce([])
 		.mockResolvedValueOnce([expenseCategory, incomeCategory])
+		.mockResolvedValueOnce([
+			{
+				id: 'expense-default',
+				organizationId,
+				accountId: expenseAccountId,
+				categoryId: expenseCategory.id
+			},
+			{
+				id: 'income-default',
+				organizationId,
+				accountId: incomeAccountId,
+				categoryId: incomeCategory.id
+			}
+		])
 	const inserted: { table: unknown; row: unknown; options: unknown }[] = []
 	const insert = vi.spyOn(tx, 'insert').mockImplementation((table, row, options) => {
 		inserted.push({ table, row, options })
@@ -170,7 +186,7 @@ describe('internal transfer create machine', () => {
 			.mockRejectedValueOnce(error)
 			.mockReturnValueOnce(pending.promise)
 			.mockResolvedValueOnce(null)
-		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(2))
+		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
 		expect(f.actor.getSnapshot().status).toBe('active')
 		expect(f.rollback).not.toHaveBeenCalled()
 		pending.resolve(null)
@@ -216,7 +232,7 @@ describe('internal transfer create machine', () => {
 		})
 		expect(f.beginTransaction).toHaveBeenCalledOnce()
 		expect(f.one).toHaveBeenCalledTimes(3)
-		expect(f.all).toHaveBeenCalledTimes(2)
+		expect(f.all).toHaveBeenCalledTimes(3)
 		expect(f.inserted).toHaveLength(3)
 		expect(f.inserted.map(({ table }) => table)).toEqual([
 			app.transactions,

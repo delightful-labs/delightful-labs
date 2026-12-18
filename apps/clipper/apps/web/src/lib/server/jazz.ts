@@ -1,8 +1,9 @@
+import { vercel, perBranch } from 'jazz-tools/vercel'
 import { CLIPPER_ENVIRONMENT } from '../contracts/account.js'
 import { createJazzAuthHandlers } from 'delightful-local-first/backend/jazz/auth'
 import { configuredAuth } from './auth/handler.js'
 import { extensionOrigin } from '../../../../../tooling/extension-identity.js'
-import { createJazz, memory, perBranch, remote, files, sqlite, vercel } from 'jazz-tools/backend'
+import { createJazz, memory, remote, files, sqlite } from 'jazz-tools/backend'
 import { app } from '../backend/jazz/jazz.generated.js'
 import permissions from '../backend/jazz/jazz.permissions.json' with { type: 'json' }
 

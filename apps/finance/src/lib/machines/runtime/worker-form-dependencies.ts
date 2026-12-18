@@ -1,3 +1,5 @@
+import type { SharingCapability } from 'delightful-local-first/workspace/sharing/contracts'
+import type { AccountSharingBundle } from '../../validation/accounts.js'
 import type { FinanceContentCapabilities, FinanceContentFacts } from './worker-queries.js'
 import type { WorkspaceLease } from 'delightful-local-first/workspace/contracts'
 import type { Db as JazzDb } from 'jazz-tools'
@@ -20,6 +22,8 @@ export type FinanceFormsDependencies = Omit<
 	Parameters<typeof createAccountCreationFormOptions>[0],
 	'observe'
 > & {
+	sharing: SharingCapability<AccountSharingBundle>
+	sharingAuthenticated: boolean
 	content: FinanceContentCapabilities
 	contentObserved: (lease: WorkspaceLease, facts: FinanceContentFacts) => void
 	reportDisposalFailure: () => void
@@ -61,6 +65,8 @@ export type FinanceIdentityDependencies = Pick<
 	| 'binding'
 	| 'db'
 	| 'creationKey'
+	| 'sharing'
+	| 'sharingAuthenticated'
 	| 'profile'
 	| 'navigation'
 	| 'initialization'
@@ -71,6 +77,8 @@ export type FinanceIdentityDependencies = Pick<
 export type FinanceFinancialDependencies = Omit<
 	FinanceFormsDependencies,
 	| 'creationKey'
+	| 'sharing'
+	| 'sharingAuthenticated'
 	| 'profile'
 	| 'navigation'
 	| 'initialization'

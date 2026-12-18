@@ -66,6 +66,171 @@ adapter, second SDK/session owner, new dependency or SDK patch was added.
 
 ## Qualification
 
+### Machine-owned localization boundary
+
+The shared [localization guide](../../.agents/guidance/localization.md#ownership-and-translation)
+owns this rule for every app and package. Machines select and translate text that
+changes with workflow state or outcome, including progress/failure feedback and
+changing actions such as Save / Saving / Retry. Their selectors publish ready
+text. Svelte renders those messages without reconstructing them from status keys.
+
+Static labels may translate directly in Svelte. Field labels, headings, navigation,
+ordinary actions and record-name/count interpolation need no application-wide copy
+dictionary, copy-prop chain, worker schema or load/composition wrapper. Reusable UI
+controls still accept caller labels when those are their natural public API.
+Private catalogs remain private; no new strings, locale singleton or translation
+framework is introduced.
+
+The owner's December 14 clarification supersedes both the broad conversion at
+`d05ce45b` and the extra presentation composition at `21bf33f1`. Removing fixed
+labels from machines did not justify routing them all through separate helpers.
+The blanket Svelte catalog-import audit and its rejection tests are removed;
+shared guidance and normal type, native and browser tests remain in CI.
+
+Finance's common control-label schema, lookup guard, view composer and copy-prop
+chains are removed. Feature controls, image/cropper labels, navigation and page
+headings call their own catalog at rendering sites. Existing machine-selected
+form feedback, account/archive outcomes, setup panels, startup results and update
+actions retain their owners. Classification's worker report retains form outcomes;
+authorized category/tag records already accompany it. Svelte binds the shared
+TagManager's named-action functions without a second row/translation catalog.
+The existing Finance profile components bind their own static copy to shared views;
+sharing compositions receive their natural caller labels.
+
+Clipper's library, reader, annotation, account and extension controls use the same
+boundary. Fixed library/account view wrappers, shell label context and static load
+results are removed. The worker still selects changing article actions and workflow
+feedback. Scope withdrawal continues to clear feature data and user-owned names.
+
+Recovery's machine returns selected feedback and Show / Retry; its reusable view
+owns static labels with optional consumer overrides. The extra
+`recovery/presentation` export/composer and its Vite prebundle entry are removed.
+DUI's tag-input machine retains idle → clearing → announced and cancellation of
+superseded announcements. Its ordinary static label props are separate from the
+machine; no custom feedback-view wrapper is required. Both apps use this same API.
+
+Retained backup/restore controls still wait for the worker's existing route
+acknowledgment before accepting commands. The strengthened native view-delivery
+barrier tests and strict session/selection/lease guards remain intact.
+
+Qualification at `c43577f4`, before the December 15 review:
+
+| Area | Verified coverage |
+| --- | --- |
+| Finance | Source/service-worker and browser-test types; all 1,995 unit/native tests, 272 application/authentication/permission/workspace browser cases, nine component cases and the complete two-session sharing flow. |
+| Clipper | Web/extension types, lint and full formatting; all 1,014 unit/native tests, 40 component cases, 77 web cases from an empty optimizer cache and 12 packaged-extension cases. |
+| Local First | Full source check, strict package and packed consumers including native workers; all 1,499 unit/model tests and 63 Storybook browser cases, including live wording overrides. |
+| DUI | Source check, package, lint and full formatting; all 134 unit/model tests and 21 TagInput/TagManager browser cases including mobile WebKit. |
+| Monorepo | Shared guidance/link discovery in six contexts and all 26 retained tooling tests, including the CI selection and generated-message checks. |
+
+Catalogs, lockfile, SDK pins, timeouts, retries and worker counts are unchanged.
+The old static-label assertions follow their new component/public contract; native
+workflow, authorization, offline, focus, announcements and navigation assertions
+remain. Finance's whole-tree formatter has unchanged baseline failures; changed
+files pass without reformatting unrelated README/research/generated metadata.
+Hosted CI is separate from these local results. Earlier results below apply to
+their recorded commits, not these changes.
+
+The follow-up CI run exposed a separate native account-founding integration bug.
+Finance passed its endpoint-based storage namespace as Jazz's explicit legacy
+`scope`. In Jazz `2.0.0-beta.9`, an explicit scope preserves accounts founded under
+a legacy app ID and skips backend app-ID discovery. The worker now receives that
+legacy scope only when it is configured for the external endpoint. Endpoint-based
+sessions omit the native scope so Jazz owns discovery; the existing account-store
+namespace and selection key remain unchanged. No storage reset, retry layer or
+additional session owner is introduced. The flag/refresh browser test now observes
+the native founding request as well as retained identity and seeded records; the
+new discovery assertion failed before the fix and passed afterward.
+
+Follow-up local qualification passes source/service-worker and browser-test types,
+all 1,995 unit/native tests, the exact 56-case CI workspace project, the separate
+74-case workspace-focused suite, all four seed/debug combinations, seven native
+cold-start/offline cases and the complete real-auth two-session sharing flow.
+The legacy endpoint cases retain their configured app scope. Changed-file
+formatting, whitespace and six-context guidance discovery also pass. Hosted CI
+must qualify the follow-up commit separately.
+
+The December 15 review compared all 145 Svelte files changed at `c43577f4` with
+the PR base and followed their matching machine selectors, worker contracts,
+catalog bindings and tests. It found incomplete removals from the earlier
+conversion: form Close/Cancel/Retry fields and a label-based rendering gate;
+startup/workspace retry and select labels; worker copies of transaction totals,
+page/row descriptions, category/tag actions, image labels and reading percentages;
+fixed-label prop chains; and unused route subscriptions. Those are removed.
+`FormModal.svelte` is identical to the PR base. App-owned static controls translate
+locally, named-record interpolation uses existing data, and the existing shared
+TagManager label functions resolve the current row name. Its current-row deletion
+and access guards remain intact. State-selected messages and changing actions
+retain their machine owners. Import/format-only component changes are restored to
+the base to keep the review focused. No catalogs, data permissions, SDK ownership,
+storage keys, timeouts or retry limits change in this correction.
+
+Completed local coverage for this review includes all source/service-worker and
+test types; Finance's 1,994 unit/native cases; Clipper's 1,014 unit/native, 40
+component, 77 cold-cache web and 12 packaged-extension cases; Local First's 1,499
+unit/model and 63 browser cases plus packed consumers; and DUI's 134 unit/model
+and seven TagManager browser cases. All ten standalone Finance component cases
+pass, including a new check that fixed sample controls remain visible and disabled
+before runtime feedback exists. The obsolete worker-label projection test is
+removed; native rename, archive/restore, deletion and access-withdrawal checks
+remain. Shared-library packaging, formatting/lint, links, six-context guidance
+discovery and all 26 monorepo tooling cases pass.
+
+The first full Finance browser run passed 269 cases and failed three final backup
+cases. Its first failure was a native metadata-read failure before the intended
+fixture commit fault; all three cases then passed unchanged against a fresh
+disposable backend. Full-sequence replay and hosted qualification are tracked on
+[PR #65](https://github.com/delightful-labs/delightful-labs/pull/65); isolated success
+is not evidence that the first whole-run failure was fixed. Backup assertions,
+native release/route barriers, worker counts and timing remain unchanged.
+
+Historical qualification for the earlier conversion follows; it is not evidence
+for subsequent changes.
+
+Local qualification for the first conversion at `cc302a6a`:
+
+| Area | Verified coverage |
+| --- | --- |
+| Local First | 1,499 unit/model cases; source/library checks; strict packaging and all packed consumers, including native workers. |
+| Finance | 1,995 unit/native cases; application/service-worker/browser-test types; nine component browser cases and the complete two-session sharing flow. |
+| Clipper | 1,014 unit/native and 40 component cases; web/extension checks; all 12 packaged-extension browser cases. |
+| UI | 131 unit cases, seven TagManager browser cases and source checks. |
+| Other consumers | Website source checks and 152 tests; EPUB source and packed-consumer types. |
+| Cross-project | All 26 tooling tests, guidance discovery in six contexts, workspace links, touched-file formatting and whitespace checks. |
+
+The first final browser campaign exposed an obsolete direct-mount classification
+fixture still supplying label callbacks. The fixture now supplies the typed ready
+row/text contract; all nine cases pass without weakening assertions. Clipper's
+first campaign served an older optimized recovery component despite current source
+and packed output. Removing only the isolated checkout's Vite cache restored the
+matching implementation; the fresh packaged-extension campaign passes. No Vite
+configuration or timeout was changed. Hosted CI and production acceptance remain
+separate from these local results.
+
+Local qualification for the remaining-label conversion (2026-12-14):
+
+| Area | Verified coverage |
+| --- | --- |
+| Finance | Application/service-worker/browser-test types; 1,995 unit/native cases; 69 native worker-binding cases across Chromium, Firefox and WebKit; 142 owner cases rerun after final cleanup. The 272-case application campaign passed 271 cases; the corrected category fixture and its full six-case suite then passed. All nine component, 19 production update/offline/provider-worker cases and the complete two-session sharing flow passed. |
+| Clipper | Web/extension checks, lint and formatting; 1,014 unit/native and 40 component cases; all 77 web, 12 packaged-extension and 13 production-offline browser cases. |
+| Local First | Library/source checks; 1,499 unit/model cases; strict package build and all packed-consumer checks, including native workers. |
+| UI | Source checks and 134 unit cases, including 100 generated announcement sequences bounded to 30 commands; all 21 TagInput/TagManager browser cases, including mobile WebKit. |
+| Other consumers | Website source checks and 152 tests; all shared library builds, including EPUB. |
+| Cross-project | All 28 tooling tests, guidance discovery in six contexts, workspace links, touched-file formatting and whitespace checks. Runtime catalog-import audit passes for all three rendering source trees. |
+
+Native browser coverage caught missing transfer-label forwarding and sample
+controls disappearing while startup or scope replacement was pending. Both now
+receive complete owner-prepared views. Category fixtures assert the existing
+Expense default and report only the invalid name; tag validation retains the
+approved name-field wording. The tag stories bind machine logic in native Svelte
+snippets because Storybook args must remain serializable. The final browser runs
+qualify focus, drafts, announcements, update retry, offline restarts and sharing
+without changing timeouts or the application's persistence/authorization policy.
+Catalogs, lockfile and SDK pins are unchanged. Hosted CI and production acceptance
+remain separate from this local qualification.
+
+### Earlier cleanup qualification
+
 Results are local and apply to their recorded batches; hosted CI and production
 acceptance are separate. Latest main `455b1ca4` is included. R10/R11 is commit
 `b1889600`; combined R15/R18 is `d5783db9`.

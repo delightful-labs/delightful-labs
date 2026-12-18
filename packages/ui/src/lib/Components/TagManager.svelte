@@ -13,6 +13,8 @@
 		name: string
 		archived: boolean
 		deletable?: boolean
+		readonly?: boolean
+		allowDelete?: boolean
 	}
 	let {
 		rows,
@@ -20,6 +22,7 @@
 		labels,
 		disabled = false,
 		readonly = false,
+		allowDelete = true,
 		onchange,
 		details,
 		headers
@@ -35,14 +38,15 @@
 			archived: string
 			all: string
 			edit: (name: string) => string
-			save: string
 			archive: (name: string) => string
 			restore: (name: string) => string
 			delete: (name: string) => string
+			save: string
 			cancel: string
 		}
 		disabled?: boolean
 		readonly?: boolean
+		allowDelete?: boolean
 		onchange: (change: {
 			id: string
 			action: 'rename' | 'archive' | 'restore' | 'delete'
@@ -55,8 +59,18 @@
 	let filter = $state('active')
 	let editing = $state<string>()
 	let name = $state('')
-	let deleting = $state<Row>()
+	let deletingId = $state<string>()
+	const deleting = $derived(rows.find((row) => row.id === deletingId))
 	let confirmationOpen = $state(false)
+	function canDelete(row: Row) {
+		return (
+			allowDelete &&
+			!disabled &&
+			!readonly &&
+			!row.readonly &&
+			row.deletable !== false
+		)
+	}
 	const visible = $derived(
 		rows.filter(
 			(row) =>
@@ -117,7 +131,7 @@
 					<th scope="row">{row.name}</th>
 					{#if details}{@render details(row.id)}{/if}
 					<td>
-						{#if !readonly}
+						{#if !readonly && !row.readonly}
 							{#if editing === row.id}
 								<form
 									onsubmit={(event) => {
@@ -161,14 +175,16 @@
 									? labels.restore(row.name)
 									: labels.archive(row.name)}
 							</Button>
-							<Button
-								type="button"
-								disabled={disabled || row.deletable === false}
-								onclick={() => {
-									deleting = row
-									confirmationOpen = true
-								}}>{labels.delete(row.name)}</Button
-							>
+							{#if allowDelete}
+								<Button
+									type="button"
+									disabled={!canDelete(row)}
+									onclick={() => {
+										deletingId = row.id
+										confirmationOpen = true
+									}}>{labels.delete(row.name)}</Button
+								>
+							{/if}
 						{/if}
 					</td>
 				</tr>
@@ -182,17 +198,15 @@
 	onclose={(event) => {
 		// Native return-focus completes before close. Ignore an old close event
 		// if the user has already opened another confirmation.
-		if (!event.currentTarget.open) deleting = undefined
+		if (!event.currentTarget.open) deletingId = undefined
 	}}
 >
 	{#if deleting}
 		<Button
 			type="button"
-			disabled={disabled ||
-				readonly ||
-				!rows.some((row) => row.id === deleting?.id && row.deletable !== false)}
+			disabled={!canDelete(deleting)}
 			onclick={() => {
-				if (deleting) {
+				if (deleting && canDelete(deleting)) {
 					removalFocus = deleting.id
 					onchange({ id: deleting.id, action: 'delete' })
 				}

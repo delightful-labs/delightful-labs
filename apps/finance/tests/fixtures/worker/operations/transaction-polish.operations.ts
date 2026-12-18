@@ -1,3 +1,4 @@
+import { stageFixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation16 = async (href: string) => {
@@ -21,7 +22,7 @@ export const operation16 = async (href: string) => {
 		const category = categories.find((row) => row.kind === kind)
 		if (!category) throw new Error('Missing polish category')
 		for (let index = 0; index < 26; index += 1) {
-			const row = tx.insert(app.transactions, {
+			const row = stageFixtureTransaction(tx, {
 				organizationId,
 				accountId: account.id,
 				categoryId: category.id,

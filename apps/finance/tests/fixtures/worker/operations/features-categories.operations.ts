@@ -1,3 +1,6 @@
+import { fixtureClassificationAccount } from '../classifications.js'
+import { fixtureTransaction } from '../classifications.js'
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation47 = async () => {
@@ -10,14 +13,12 @@ export const operation47 = async () => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	return org.id
 }
 
@@ -39,8 +40,9 @@ export const operation93 = async (organizationId: string) => {
 			currency: 'USD'
 		})
 		.wait({ tier: 'global' })
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -50,8 +52,10 @@ export const operation93 = async (organizationId: string) => {
 			bookedOn: '2026-10-13',
 			description: 'Category retained history',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	await db
 		.insert(app.tags, {
 			organizationId,
@@ -125,24 +129,22 @@ export const operation227 = async ({
 }) => {
 	const { app, db } = window.workspaceSettingsTest
 	if (role !== 'admin' && role !== 'member' && role !== 'viewer') throw new Error('Invalid role')
-	await db
-		.insert(app.organizationMembers, {
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
+	const definition = await db
+		.insert(app.categories, {
 			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
+			name: 'Permission category',
+			kind: 'expense',
+			isSystem: false
 		})
 		.wait({ tier: 'global' })
-	return (
-		await db
-			.insert(app.categories, {
-				organizationId,
-				name: 'Permission category',
-				kind: 'expense',
-				isSystem: false
-			})
-			.wait({ tier: 'global' })
-	).id
+	await fixtureClassificationAccount(db, organizationId, [definition.id], [])
+	return definition.id
 }
 
 export const operation275 = async ({
@@ -191,14 +193,12 @@ export const operation348 = async ({
 	subjectId: string
 }) => {
 	const { app, db } = window.workspaceSettingsTest
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role: 'viewer',
-			accountAccessMode: 'selected'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role: 'viewer',
+		accountAccessMode: 'selected'
+	})
 	const category = await db
 		.insert(app.categories, {
 			organizationId,
@@ -211,8 +211,9 @@ export const operation348 = async ({
 		const account = await db
 			.insert(app.accounts, { organizationId, name, kind: 'cash', currency: 'USD' })
 			.wait({ tier: 'global' })
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				organizationId,
 				accountId: account.id,
 				categoryId: category.id,
@@ -221,18 +222,18 @@ export const operation348 = async ({
 				currency: 'USD',
 				bookedOn: '2026-10-13',
 				source: 'manual'
-			})
-			.wait({ tier: 'global' })
+			},
+			undefined,
+			{ tier: 'global' }
+		)
 		if (name === 'Readable count account') {
-			await db
-				.insert(app.accountMemberships, {
-					organizationId,
-					userId: subjectId,
-					accountId: account.id,
-					access: 'read',
-					canDelete: false
-				})
-				.wait({ tier: 'global' })
+			await fixtureGrant({
+				organizationId,
+				userId: subjectId,
+				accountId: account.id,
+				access: 'read',
+				canDelete: false
+			})
 		}
 	}
 }

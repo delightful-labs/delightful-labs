@@ -124,9 +124,13 @@ for (const role of ['admin', 'member', 'viewer']) {
 					subjectProfile,
 					role
 				})
-				await expect
-					.poll(readOwner)
-					.toEqual({ name: 'Shared display profile', bytes: [1, 2, 3], mime: 'image/png' })
+				if (role === 'admin')
+					await expect
+						.poll(readOwner)
+						.toEqual({ name: 'Shared display profile', bytes: [1, 2, 3], mime: 'image/png' })
+				else
+					// Selected membership alone does not expose unrelated workspace profiles.
+					expect(await readOwner()).toBeNull()
 				// A membership without a profile reference must not expose an unrelated profile.
 				expect(await financeFixture(page, 'features/profiles.e2e:301', subjectProfile.id)).toBe(
 					false

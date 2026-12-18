@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, StatusMessage } from 'delightful-ui'
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
@@ -9,9 +10,9 @@
 	import ProfileAvatarForm from '#lib/components/identity/ProfileAvatarForm.svelte'
 	import WorkerRecovery from '#lib/components/worker/WorkerRecovery.svelte'
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
-	import { m } from '#lib/paraglide/messages.js'
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
+
 	const navigation = getPageNavigation()
 	function send(form: 'name' | 'avatar', command: WorkerFormCommand) {
 		client.profileCommand(form, command, state.current)
@@ -40,7 +41,7 @@
 	{/if}
 	{#if state.current.auth?.signOutMessage}
 		<StatusMessage
-			text={m[state.current.auth.signOutMessage.key]()}
+			text={state.current.auth.signOutMessage.text}
 			variant={state.current.auth.signOutMessage.variant}
 		/>
 	{/if}

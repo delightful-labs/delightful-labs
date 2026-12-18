@@ -1,3 +1,5 @@
+import type { Account } from '#lib/queries.js'
+import { accountQuery } from '#lib/queries.js'
 import type { RowOf } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import type { appAccountSchema } from '#lib/validation/accounts.js'
@@ -18,7 +20,6 @@ import { setup, types, createAsyncLogic } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 type Link = RowOf<typeof app.simplefinAccountLinks>
-type Account = RowOf<typeof app.accounts>
 export type AccountWrite = { work: OperationWork; provider: ProviderSummary; accountId: string } & (
 	{ kind: 'create'; values: ReturnType<typeof appAccountSchema.parse> } | { kind: 'map' }
 )
@@ -45,7 +46,7 @@ export function createAccountWriteMachine(dependencies: Dependencies) {
 		}),
 		account: createAsyncLogic({
 			run: ({ input }: { input: AccountWrite }) =>
-				db.all(app.accounts.where({ id: input.accountId }))
+				db.all(accountQuery.where({ id: input.accountId }))
 		}),
 		destinationLinks: createAsyncLogic({
 			run: ({ input }: { input: AccountWrite }) =>

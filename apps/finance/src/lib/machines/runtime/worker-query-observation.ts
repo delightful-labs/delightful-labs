@@ -18,6 +18,8 @@ export type FinanceContentSource =
 	| 'grants'
 	| 'categories'
 	| 'tags'
+	| 'accountCategories'
+	| 'accountTags'
 	| 'transactions'
 	| 'transaction'
 
@@ -37,6 +39,8 @@ export function observeFinanceQuery<Result>(
 		| 'GRANTS'
 		| 'CATEGORIES'
 		| 'TAGS'
+		| 'ACCOUNT_CATEGORIES'
+		| 'ACCOUNT_TAGS'
 		| 'TRANSACTIONS'
 		| 'TRANSACTION',
 	releaseSource?: FinanceContentSource

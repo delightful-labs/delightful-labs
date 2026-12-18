@@ -1,3 +1,5 @@
+import { stageAccountAvailability } from '#lib/data/account-availability.js'
+import { fixtureMember } from '../authority.js'
 import { recordFixtureEffect } from '../effects.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -18,14 +20,12 @@ export const operation93 = async ({
 	await db
 		.update(app.organizations, organizationId, { name: 'Shared workspace' })
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
 }
 
 export const operation148 = async (organizationId: string) => {
@@ -86,6 +86,7 @@ export const operation240 = async () => {
 		{ organizationId, name: 'Backup category', kind: 'expense', isSystem: false },
 		{ id: categoryId }
 	)
+	stageAccountAvailability(tx, { organizationId, accountId, categoryIds: [categoryId], tagIds: [] })
 	for (let index = 0; index < 521; index++)
 		tx.insert(
 			app.transactions,

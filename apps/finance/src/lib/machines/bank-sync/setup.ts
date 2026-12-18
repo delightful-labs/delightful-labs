@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js'
 import { createBankTrace, type BankTrace } from '#lib/integrations/diagnostics.js'
 import {
 	createPasskey,
@@ -227,7 +228,15 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 		states: {
 			creating: {
 				initial: 'locking',
-				meta: { setupView: 'creating', setupStep: 1 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_creating_title'](),
+						body: m['bank.setup_creating_body'](),
+						busy: true
+					},
+					setupView: 'creating',
+					setupStep: 1
+				},
 				invoke: {
 					src: 'lock',
 					input: ({ context }) => ({
@@ -389,7 +398,15 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 			},
 			encrypting: {
 				initial: 'locking',
-				meta: { setupView: 'encrypting', setupStep: 2 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_encrypt_title'](),
+						body: m['bank.setup_encrypt_waiting'](),
+						busy: true
+					},
+					setupView: 'encrypting',
+					setupStep: 2
+				},
 				invoke: {
 					src: 'lock',
 					input: ({ context }) => ({
@@ -496,7 +513,15 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 			},
 			verifying: {
 				initial: 'locking',
-				meta: { setupView: 'verifying', setupStep: 3 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_verify_title'](),
+						body: m['bank.setup_verify_waiting'](),
+						busy: true
+					},
+					setupView: 'verifying',
+					setupStep: 3
+				},
 				invoke: {
 					src: 'lock',
 					input: ({ context }) => ({
@@ -603,7 +628,7 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 			},
 			saving: {
 				initial: 'locking',
-				meta: { setupView: 'saving', setupStep: 4 },
+				meta: { setupPanel: savingPanel(), setupView: 'saving', setupStep: 4 },
 				invoke: {
 					src: 'lock',
 					input: ({ context }) => ({
@@ -707,7 +732,7 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 						}
 					},
 					sealing: {
-						meta: { setupView: 'saving', setupStep: 4 },
+						meta: { setupPanel: savingPanel(), setupView: 'saving', setupStep: 4 },
 						invoke: {
 							src: 'seal',
 							input: ({ context }) => {
@@ -731,7 +756,7 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 						}
 					},
 					authorizingSave: {
-						meta: { setupView: 'saving', setupStep: 4 },
+						meta: { setupPanel: savingPanel(), setupView: 'saving', setupStep: 4 },
 						invoke: {
 							src: 'authorize',
 							input: ({ context }) => authorizationFor(context),
@@ -884,15 +909,42 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 				}
 			},
 			readyToEncrypt: {
-				meta: { setupView: 'test-encryption', setupStep: 2 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_encrypt_title'](),
+						body: m['bank.setup_encrypt_body'](),
+						busy: false,
+						action: { kind: 'encrypt', label: m['bank.setup_encrypt_action']() }
+					},
+					setupView: 'test-encryption',
+					setupStep: 2
+				},
 				on: { TEST_ENCRYPTION: { target: 'encrypting' } }
 			},
 			readyToVerify: {
-				meta: { setupView: 'test-decryption', setupStep: 3 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_verify_title'](),
+						body: m['bank.setup_verify_body'](),
+						busy: false,
+						action: { kind: 'verify', label: m['bank.setup_verify_action']() }
+					},
+					setupView: 'test-decryption',
+					setupStep: 3
+				},
 				on: { VERIFY_DECRYPTION: { target: 'verifying' } }
 			},
 			readyToSave: {
-				meta: { setupView: 'save', setupStep: 4 },
+				meta: {
+					setupPanel: {
+						title: m['bank.setup_save_title'](),
+						body: m['bank.setup_save_body'](),
+						busy: false,
+						action: { kind: 'save', label: m['bank.setup_save_action']() }
+					},
+					setupView: 'save',
+					setupStep: 4
+				},
 				on: { SAVE_CONNECTION: { target: 'saving' } }
 			},
 			complete: {
@@ -983,4 +1035,8 @@ export function createBankSetupMachine(dependencies: Dependencies) {
 			}
 		}
 	})
+}
+
+function savingPanel(): NonNullable<BankViewMeta['setupPanel']> {
+	return { title: m['bank.setup_saving_title'](), body: m['bank.setup_saving_body'](), busy: true }
 }

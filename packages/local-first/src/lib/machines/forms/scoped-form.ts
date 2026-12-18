@@ -1,3 +1,4 @@
+import { formatFormFeedback } from './feedback.js'
 import {
 	matchesState,
 	type StateValue,
@@ -11,6 +12,7 @@ import {
 import type { EventPayload } from '../../contracts/machine-events.js'
 import type {
 	FormFeedbackKind,
+	FormFeedbackBinding,
 	FormCapability,
 	FormSchema,
 	FormIssue,
@@ -53,6 +55,7 @@ export type ScopedFormOptions<
 	operation: ScopedFormOperationLogic<Values, Scope, Observation, OperationSnapshot>
 	scopeOf: (observation: Observation) => Scope
 	sameScope: (left: Scope, right: Scope) => boolean
+	feedback?: FormFeedbackBinding<Result, Reason>
 	successContent?: 'replace' | 'retain'
 	/** Post-persistence I/O owned by the workflow. */
 	complete?: (scope: Scope, signal: AbortSignal) => Promise<void>
@@ -875,6 +878,14 @@ export function createScopedFormMachine<
 		}
 	})
 }
+function formValidationIssues<Result, Reason>(
+	view: ScopedFormView<Result, Reason>
+): readonly FormIssue[] {
+	if (view.feedback.kind === 'result' && view.feedback.result.outcome === 'invalid')
+		return view.feedback.result.issues
+	return []
+}
+
 export function selectScopedFormView<
 	Values,
 	Result,
@@ -921,7 +932,7 @@ export function selectScopedFormView<
 			AvailabilitySnapshot,
 			OperationSnapshot
 		>,
-		'successContent'
+		'successContent' | 'feedback'
 	>
 ): ScopedFormView<Result, Reason> {
 	const { capability, result } = snapshot.context
@@ -944,7 +955,7 @@ export function selectScopedFormView<
 					? capability.readiness
 					: { kind: 'observing' }
 	const canSubmit = !failed && snapshot.can({ type: 'SUBMIT', values: snapshot.context.draft })
-	return {
+	const view: ScopedFormView<Result, Reason> = {
 		feedbackDescriptors: Object.values(snapshot.getMeta()).flatMap((meta) =>
 			meta?.feedback
 				? [
@@ -991,5 +1002,27 @@ export function selectScopedFormView<
 		canCancel: !failed && snapshot.matches({ open: { workflow: { active: 'pending' } } }),
 		canRetryReadiness: !failed && snapshot.can({ type: 'RETRY_READINESS' }),
 		draftRevision: snapshot.context.draftRevision
+	}
+	const binding = options.feedback
+	if (!binding) return view
+	const { feedbackDescriptors, ...rendered } = view
+	return {
+		...rendered,
+		feedbackMessages: (feedbackDescriptors ?? []).flatMap((descriptor) =>
+			formatFormFeedback(
+				descriptor,
+				{
+					view,
+					subject: binding.subject(),
+					reasonText: binding.reasonText,
+					validationMessages: binding.invalidMessages?.(formValidationIssues(view)) ?? [],
+					successMessage: binding.successMessage,
+					action: binding.action ?? 'save',
+					messages: {},
+					blockedRole: binding.blockedRole ?? (() => 'status')
+				},
+				binding.defaults
+			).map((message) => ({ ...message, section: descriptor.section }))
+		)
 	}
 }

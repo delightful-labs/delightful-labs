@@ -1,3 +1,4 @@
+import { stageAccountAvailability } from '../src/lib/data/account-availability.js'
 import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest'
 import { dirname, resolve } from 'node:path'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -34,8 +35,7 @@ import { createFinanceRestoreAdapter } from '../src/lib/machines/workspaces/work
 import {
 	financeBackupProfile,
 	validateFinanceBackup,
-	readFinanceAuthority,
-	readFinanceRelations,
+	financeBackupPayload,
 	encodeAttachmentBytes
 } from '../src/lib/backup/workspace.js'
 import {
@@ -77,20 +77,33 @@ function jazzRuntimeAssets(): Plugin {
 		})
 	}
 }
-// Exercise the released writer against the actual preceding schema; new application exports use v2.
+// Construct a v1 source graph for legacy recovery. Frozen alpha.59 archives are
+// independently exercised by workspace-alpha59-restore.e2e.ts.
 const legacyFinanceBackupProfile = {
 	id: financeBackupProfile.id,
 	version: 1,
 	validate: (payload: ArchivePayload) =>
 		payload.profile.version === 1 && validateFinanceBackup(payload)
 }
+function legacyFinancePayload(payload: ArchivePayload): ArchivePayload {
+	const currentOnly = new Set(['accountCategories', 'accountTags', 'sourceDocuments'])
+	return {
+		...payload,
+		profile: { ...payload.profile, version: 1 },
+		coverage: {
+			...payload.coverage,
+			recordTypes: payload.coverage.recordTypes.filter((type) => !currentOnly.has(type))
+		},
+		records: payload.records.filter((row) => !currentOnly.has(row.type)),
+		references: payload.references.filter((row) => !currentOnly.has(row.type))
+	}
+}
 const legacyFinanceBackupReader = financeBackupReader.provide({
 	actors: {
-		authority: createAsyncLogic<void, JazzArchiveReaderInput>({
-			run: ({ input }) => readFinanceAuthority(input)
-		}),
-		relations: createAsyncLogic<void, JazzArchiveReaderInput>({
-			run: ({ input }) => readFinanceRelations(input)
+		deposit: createAsyncLogic<void, JazzArchiveReaderInput>({
+			run: async ({ input }) => {
+				input.accept(legacyFinancePayload(financeBackupPayload(input)))
+			}
 		})
 	}
 })
@@ -147,10 +160,13 @@ function stage(
 	const actorId = restore?.ownerId ?? ownerId
 	const root = {
 		ownerId: actorId,
+		initialMembershipId: ids.member,
 		name: 'Restore qualification',
 		kind: 'personal',
 		defaultCurrency: 'USD'
-	} satisfies Pick<Organization, 'ownerId' | 'name' | 'kind' | 'defaultCurrency'>
+	} satisfies Pick<Organization, 'ownerId' | 'name' | 'kind' | 'defaultCurrency'> & {
+		initialMembershipId: string
+	}
 	if (restore?.operationId) {
 		tx.insert(
 			isolationApp.organizations,
@@ -212,6 +228,12 @@ function stage(
 			},
 			{ id: categoryId }
 		)
+		stageAccountAvailability(tx, {
+			organizationId: ids.workspace,
+			accountId,
+			categoryIds: [categoryId],
+			tagIds: []
+		})
 		tx.insert(
 			tables.transactions,
 			{
@@ -485,18 +507,29 @@ describe('native atomic Finance restore qualification', () => {
 	})
 	it('ordinary owner membership exposes a partially populated workspace', async () => {
 		const id = crypto.randomUUID()
+		const initialMembershipId = crypto.randomUUID()
 		const handle = await owner.transaction((tx) => {
 			tx.insert(
 				app.organizations,
-				{ ownerId, name: 'Partial destination', kind: 'personal', defaultCurrency: 'USD' },
+				{
+					ownerId,
+					initialMembershipId,
+					name: 'Partial destination',
+					kind: 'personal',
+					defaultCurrency: 'USD'
+				},
 				{ id }
 			)
-			tx.insert(app.organizationMembers, {
-				organizationId: id,
-				userId: ownerId,
-				role: 'owner',
-				accountAccessMode: 'all'
-			})
+			tx.insert(
+				app.organizationMembers,
+				{
+					organizationId: id,
+					userId: ownerId,
+					role: 'owner',
+					accountAccessMode: 'all'
+				},
+				{ id: initialMembershipId }
+			)
 		})
 		await handle.wait({ tier: 'global' })
 		expect(
@@ -614,18 +647,29 @@ describe('private restore-operation isolation candidate', () => {
 		identity = current.user.accountId
 		ordinary.onMutationError(() => {})
 		const normalId = crypto.randomUUID()
+		const initialMembershipId = crypto.randomUUID()
 		const initial = await ordinary.transaction((tx) => {
 			tx.insert(
 				isolationApp.organizations,
-				{ ownerId: identity, name: 'Before restore', kind: 'personal', defaultCurrency: 'USD' },
+				{
+					ownerId: identity,
+					initialMembershipId,
+					name: 'Before restore',
+					kind: 'personal',
+					defaultCurrency: 'USD'
+				},
 				{ id: normalId }
 			)
-			tx.insert(isolationApp.organizationMembers, {
-				organizationId: normalId,
-				userId: identity,
-				role: 'owner',
-				accountAccessMode: 'all'
-			})
+			tx.insert(
+				isolationApp.organizationMembers,
+				{
+					organizationId: normalId,
+					userId: identity,
+					role: 'owner',
+					accountAccessMode: 'all'
+				},
+				{ id: initialMembershipId }
+			)
 		})
 		await initial.wait({ tier: 'global' })
 		await ordinary.all(isolationApp.organizations, { tier: 'remote' })
@@ -752,12 +796,16 @@ describe('private restore-operation isolation candidate', () => {
 		{
 			name: 'early owner membership',
 			write: (ids) =>
-				candidate.insert(isolationApp.organizationMembers, {
-					organizationId: ids.workspace,
-					userId: identity,
-					role: 'owner',
-					accountAccessMode: 'all'
-				})
+				candidate.insert(
+					isolationApp.organizationMembers,
+					{
+						organizationId: ids.workspace,
+						userId: identity,
+						role: 'owner',
+						accountAccessMode: 'all'
+					},
+					{ id: ids.member }
+				)
 		},
 		{
 			name: 'early sharing',
@@ -1164,19 +1212,30 @@ describe('browser replica separation', () => {
 						const ordinary = state.client.db,
 							ownerId = state.user.accountId
 						await ordinary.all(api.app.organizations, { tier: 'remote' })
-						const existingId = crypto.randomUUID()
+						const existingId = crypto.randomUUID(),
+							initialMembershipId = crypto.randomUUID()
 						const existing = await ordinary.transaction((tx) => {
 							tx.insert(
 								api.app.organizations,
-								{ ownerId, name: 'Before upgrade', kind: 'personal', defaultCurrency: 'USD' },
+								{
+									ownerId,
+									initialMembershipId,
+									name: 'Before upgrade',
+									kind: 'personal',
+									defaultCurrency: 'USD'
+								},
 								{ id: existingId }
 							)
-							tx.insert(api.app.organizationMembers, {
-								organizationId: existingId,
-								userId: ownerId,
-								role: 'owner',
-								accountAccessMode: 'all'
-							})
+							tx.insert(
+								api.app.organizationMembers,
+								{
+									organizationId: existingId,
+									userId: ownerId,
+									role: 'owner',
+									accountAccessMode: 'all'
+								},
+								{ id: initialMembershipId }
+							)
 						})
 						await existing.wait({ tier: 'global' })
 						await ordinary.all(api.app.organizations, { tier: 'remote' })
@@ -1187,6 +1246,7 @@ describe('browser replica separation', () => {
 							driver: { type: 'persistent', dbName: 'restore-' + crypto.randomUUID() }
 						})
 						const workspace = crypto.randomUUID(),
+							memberId = crypto.randomUUID(),
 							operation = crypto.randomUUID()
 						const query = api.app.organizations.where({ id: workspace })
 						const snapshots: number[] = [],
@@ -1214,6 +1274,7 @@ describe('browser replica separation', () => {
 									{
 										ownerId,
 										name: 'Browser isolation',
+										initialMembershipId: memberId,
 										kind: 'personal',
 										defaultCurrency: 'USD',
 										restoreOperationId: operation
@@ -1256,12 +1317,16 @@ describe('browser replica separation', () => {
 							const stagedSnapshots = [...snapshots]
 							const activation = await restore.db.transaction((tx) => {
 								tx.update(api.app.restoreOperations, operation, { status: 'active' })
-								tx.insert(api.app.organizationMembers, {
-									organizationId: workspace,
-									userId: ownerId,
-									role: 'owner',
-									accountAccessMode: 'all'
-								})
+								tx.insert(
+									api.app.organizationMembers,
+									{
+										organizationId: workspace,
+										userId: ownerId,
+										role: 'owner',
+										accountAccessMode: 'all'
+									},
+									{ id: memberId }
+								)
 							})
 							await activation.wait({ tier: 'global' })
 							await Promise.race([
@@ -1401,8 +1466,15 @@ describe('browser replica separation', () => {
 					},
 					{ id: extra.transaction }
 				)
+				stageAccountAvailability(tx, {
+					organizationId,
+					accountId,
+					categoryIds: [],
+					tagIds: [extra.tag]
+				})
 				tx.insert(app.transactionTags, {
 					organizationId,
+					accountId,
 					transactionId: extra.transaction,
 					tagId: extra.tag
 				})
@@ -1428,13 +1500,6 @@ describe('browser replica separation', () => {
 					{ id: extra.profile }
 				)
 				tx.update(app.organizationMembers, source.member, { profileId: extra.profile })
-				tx.insert(app.accountMemberships, {
-					organizationId,
-					accountId,
-					userId: ownerId,
-					access: 'read',
-					canDelete: false
-				})
 				tx.insert(
 					app.simplefinConnections,
 					{
@@ -1473,6 +1538,16 @@ describe('browser replica separation', () => {
 				})
 			})
 			await expanded.wait({ tier: 'global' })
+			await authority
+				.insert(app.accountMemberships, {
+					organizationId: source.workspace,
+					accountId: source.accounts[0],
+					userId: ownerId,
+					membershipId: source.member,
+					access: 'read',
+					canDelete: false
+				})
+				.wait({ tier: 'global' })
 			await owner.update(app.tags, extra.tag, { archivedAt }).wait({ tier: 'global' })
 			await owner
 				.update(app.simplefinSyncAttempts, extra.attempt, {
@@ -2112,24 +2187,30 @@ describe('browser replica separation', () => {
 				if (!db || !session.user) throw new Error('Missing ordinary account')
 				const userId = session.user.accountId
 				const app = window.financeRestoreIsolation.app,
-					originalId = crypto.randomUUID()
+					originalId = crypto.randomUUID(),
+					initialMembershipId = crypto.randomUUID()
 				const original = await db.transaction((tx) => {
 					tx.insert(
 						app.organizations,
 						{
 							name: 'Existing ordinary workspace',
+							initialMembershipId,
 							kind: 'personal',
 							defaultCurrency: 'USD',
 							ownerId: userId
 						},
 						{ id: originalId }
 					)
-					tx.insert(app.organizationMembers, {
-						organizationId: originalId,
-						userId,
-						role: 'owner',
-						accountAccessMode: 'all'
-					})
+					tx.insert(
+						app.organizationMembers,
+						{
+							organizationId: originalId,
+							userId,
+							role: 'owner',
+							accountAccessMode: 'all'
+						},
+						{ id: initialMembershipId }
+					)
 				})
 				await original.wait({ tier: 'global' })
 				const query = app.organizations
@@ -3561,7 +3642,7 @@ describe('browser replica separation', () => {
 							api.recoveryQueries(sample.graph, sample.intent.operation.operationId),
 							'remote'
 						)
-						return api.canonicalRecovery(rows.slice(1, 12))
+						return api.canonicalRecovery(api.financeGraphRows(rows))
 					}, sample)
 					expect(actual).toBe(canonicalRecovery(financeGraphRows(sample.graph)))
 				} finally {
@@ -3629,25 +3710,22 @@ describe('browser replica separation', () => {
 				expect(outsider.identity).not.toBe(reader.identity)
 				expect(outsider.identity).not.toBe(identity)
 
-				await page.evaluate(
-					async ({ identity, membershipId, workspaceId }) => {
-						const db = window.financeRecoveryOwner.getSnapshot().client?.db
-						if (!db) throw new Error('Missing owner')
-						await db
-							.insert(
-								window.financeRestoreIsolation.app.organizationMembers,
-								{
-									organizationId: workspaceId,
-									userId: identity,
-									role: 'viewer',
-									accountAccessMode: 'all'
-								},
-								{ id: membershipId }
-							)
-							.wait({ tier: 'global' })
-					},
-					{ identity: reader.identity, membershipId, workspaceId: sample.graph.workspace.id }
-				)
+				const backend = await nativeTestAuthority(core.url, {
+					app: isolationApp,
+					permissions: isolationPermissions
+				})
+				await backend
+					.insert(
+						isolationApp.organizationMembers,
+						{
+							organizationId: sample.graph.workspace.id,
+							userId: reader.identity,
+							role: 'viewer',
+							accountAccessMode: 'all'
+						},
+						{ id: membershipId }
+					)
+					.wait({ tier: 'global' })
 				expect(
 					await reader.db.all(
 						isolationApp.transactions.where({ organizationId: sample.graph.workspace.id }),
@@ -3673,6 +3751,7 @@ describe('browser replica separation', () => {
 				).toEqual([])
 				for (const target of [sample.graph.source.file.id, attachmentId]) {
 					const organizationId = crypto.randomUUID(),
+						initialMembershipId = crypto.randomUUID(),
 						operationId = crypto.randomUUID()
 					await (
 						await outsider.db.transaction((tx) => {
@@ -3680,6 +3759,7 @@ describe('browser replica separation', () => {
 								isolationApp.organizations,
 								{
 									name: 'Foreign-pointer probe',
+									initialMembershipId,
 									kind: 'personal',
 									defaultCurrency: 'USD',
 									ownerId: outsider.identity,
@@ -3710,12 +3790,16 @@ describe('browser replica separation', () => {
 					await (
 						await outsider.db.transaction((tx) => {
 							tx.update(isolationApp.restoreOperations, operationId, { status: 'active' })
-							tx.insert(isolationApp.organizationMembers, {
-								organizationId,
-								userId: outsider.identity,
-								role: 'owner',
-								accountAccessMode: 'all'
-							})
+							tx.insert(
+								isolationApp.organizationMembers,
+								{
+									organizationId,
+									userId: outsider.identity,
+									role: 'owner',
+									accountAccessMode: 'all'
+								},
+								{ id: initialMembershipId }
+							)
 						})
 					).wait({ tier: 'global' })
 					expect(
@@ -3724,15 +3808,11 @@ describe('browser replica separation', () => {
 				}
 
 				await reader.session.close()
-				await page.evaluate(async (membershipId) => {
-					const db = window.financeRecoveryOwner.getSnapshot().client?.db
-					if (!db) throw new Error('Missing owner')
-					await db
-						.update(window.financeRestoreIsolation.app.organizationMembers, membershipId, {
-							role: 'admin'
-						})
-						.wait({ tier: 'global' })
-				}, membershipId)
+				await backend
+					.update(isolationApp.organizationMembers, membershipId, {
+						role: 'admin'
+					})
+					.wait({ tier: 'global' })
 				const admin = await makeReader(readerStore)
 				const source = await admin.db.one(
 					isolationApp.files.where({ id: sample.graph.source.file.id }),
@@ -3756,7 +3836,7 @@ describe('browser replica separation', () => {
 					{ tier: 'remote' }
 				)
 
-				await admin.db
+				await backend
 					.update(isolationApp.organizationMembers, sample.graph.member.id, {
 						role: 'viewer',
 						accountAccessMode: 'selected'
@@ -3799,7 +3879,7 @@ describe('browser replica separation', () => {
 					{ sample, serverUrl: core.url }
 				)
 				expect(revoked).toEqual([[], [], [], []])
-				await admin.db
+				await backend
 					.update(isolationApp.organizationMembers, sample.graph.member.id, {
 						role: 'owner',
 						accountAccessMode: 'all'
@@ -3807,15 +3887,11 @@ describe('browser replica separation', () => {
 					.wait({ tier: 'global' })
 
 				await admin.session.close()
-				await page.evaluate(async (membershipId) => {
-					const db = window.financeRecoveryOwner.getSnapshot().client?.db
-					if (!db) throw new Error('Missing owner')
-					await db
-						.update(window.financeRestoreIsolation.app.organizationMembers, membershipId, {
-							role: 'viewer'
-						})
-						.wait({ tier: 'global' })
-				}, membershipId)
+				await backend
+					.update(isolationApp.organizationMembers, membershipId, {
+						role: 'viewer'
+					})
+					.wait({ tier: 'global' })
 				const downgraded = await makeReader(readerStore)
 				expect(
 					await downgraded.db.all(isolationApp.files.where({ id: sample.graph.source.file.id }), {
@@ -4330,7 +4406,10 @@ describe('browser replica separation', () => {
 							),
 							'remote'
 						)
-						return { rows: api.canonicalRecovery(snapshot.slice(1, 12)), members: snapshot[12] }
+						return {
+							rows: api.canonicalRecovery(api.financeGraphRows(snapshot)),
+							members: snapshot.members
+						}
 					})
 					expect(published).toEqual({
 						rows: canonicalRecovery(financeGraphRows(sample.graph)),

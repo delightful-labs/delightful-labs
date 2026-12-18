@@ -198,9 +198,13 @@ test.describe('workspace backup downloads', () => {
 			expect(await page.evaluate(() => sessionStorage.getItem('backup-test-commit-attempt'))).toBe(
 				'1'
 			)
+			await page.evaluate(() => window.financeFixture.holdViews())
 			await page.goBack()
 			const retry = page.getByRole('main').getByRole('button', { name: 'Try again', exact: true })
 			await expect(retry).toBeVisible()
+			await expect(retry).toBeDisabled()
+			await page.evaluate(() => window.financeFixture.releaseViews())
+			await expect(retry).toBeEnabled()
 			await Promise.all([
 				page.waitForEvent('framenavigated', { predicate: (frame) => frame === page.mainFrame() }),
 				retry.click()
@@ -338,11 +342,16 @@ test.describe('workspace backup downloads', () => {
 				).toBeVisible()
 				expect(await financeFixture(page, 'features/workspace-settings.e2e:435')).toEqual(beforeIds)
 				if (protection === 'none') {
+					await page.evaluate(() => window.financeFixture.holdViews())
 					await page.goBack()
 					await expect(
 						restoreRegion.getByRole('button', { name: 'Create Workspace', exact: true })
 					).toBeVisible()
-					await restoreRegion.getByRole('button', { name: 'Cancel', exact: true }).click()
+					const cancel = restoreRegion.getByRole('button', { name: 'Cancel', exact: true })
+					await expect(cancel).toBeDisabled()
+					await page.evaluate(() => window.financeFixture.releaseViews())
+					await expect(cancel).toBeEnabled()
+					await cancel.click()
 					await expect(restoreRegion.getByRole('status')).toHaveText('The request was cancelled.')
 					await navigateSidebar(page, 'Workspaces')
 					await installWorkspaceSettingsTest(page)
