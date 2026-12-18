@@ -1,14 +1,15 @@
+import { isLocale, type Locale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 import type { RecoveryMessages } from '../contracts/recovery-messages.js'
 
 export type { RecoveryMessages } from '../contracts/recovery-messages.js'
 
-/** English is the only bundled locale. Locale resolution belongs to the host, never a singleton. */
+/** Locale resolution belongs to the host, never a library singleton. */
 export function createRecoveryMessages(
-	locale: 'en',
+	locale: Locale,
 	overrides: Partial<RecoveryMessages> = {}
 ): RecoveryMessages {
-	if (locale !== 'en') throw new RangeError('Recovery messages support only the en locale')
+	if (!isLocale(locale)) throw new RangeError('Unsupported recovery message locale')
 	const options = { locale }
 	return {
 		description: m['recovery.description']({}, options),

@@ -5,5 +5,5 @@
 		"pathPattern": ["./messages/recovery/{locale}.json", "./messages/sharing/{locale}.json"]
 	},
 	"baseLocale": "en",
-	"locales": ["en"]
+	"locales": ["en", "sw"]
 }

@@ -1,0 +1,40 @@
+{
+	"actions": {
+		"show_subject": "Onyesha {subject}",
+		"close": "Funga",
+		"retry": "Jaribu tena"
+	},
+	"labels": {
+		"subject_recovery": "Urejeshaji: {subject}"
+	},
+	"nouns": {
+		"account": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Akaunti",
+					"countPlural=*": "Akaunti"
+				}
+			}
+		],
+		"recovery_phrase": [
+			{
+				"declarations": ["input count", "local countPlural = count: plural"],
+				"selectors": ["countPlural"],
+				"match": {
+					"countPlural=one": "Kifungu cha urejeshaji",
+					"countPlural=*": "Vifungu vya urejeshaji"
+				}
+			}
+		]
+	},
+	"recovery": {
+		"description": "Hifadhi kifungu hiki mahali pa faragha ili uweze kurejesha akaunti yako kwenye kifaa kingine.",
+		"warning": "Mtu yeyote mwenye kifungu hiki anaweza kufikia akaunti yako na data inayopatikana ndani yake, ikiwemo katika programu nyingine zinazotumia utambulisho huo huo. Kiweke siri.",
+		"phrase_label": "Kifungu chako cha urejeshaji",
+		"pending": "Inapakia kifungu chako cha urejeshaji…",
+		"failure": "Kifungu chako cha urejeshaji hakikuweza kupakiwa. Jaribu tena.",
+		"unavailable": "Kifungu cha urejeshaji hakipatikani kwa akaunti hii."
+	}
+}

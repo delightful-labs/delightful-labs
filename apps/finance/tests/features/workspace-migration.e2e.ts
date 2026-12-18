@@ -1,4 +1,4 @@
-import { chromium, expect, test } from '@playwright/test'
+import { chromium, expect, test, type Page } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
 import { createActor, toPromise } from 'xstate'
 import { toshlBackupFixture } from '../helpers/toshl-backup.js'
@@ -37,9 +37,17 @@ test(
 			sourceResult.archive.release()
 			sourceRequest.release()
 		}
+		const diagnostics: Promise<unknown>[] = []
+		function observe(page: Page) {
+			page.on('console', (message) => {
+				if (/^\[(?:state-machine|backup-read-diagnostic)\]/.test(message.text()))
+					diagnostics.push(Promise.allSettled(message.args().map((arg) => arg.jsonValue())))
+			})
+		}
 		let context = await chromium.launchPersistentContext(profile, { baseURL })
 		try {
 			let page = await context.newPage()
+			observe(page)
 			await startWorkspace(page)
 			const restore = await openCreationModal(page, 'Restore Workspace')
 			await expect(restore.getByLabel('Password', { exact: true })).toHaveCount(0)
@@ -85,6 +93,7 @@ test(
 
 			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
 			page = await context.newPage()
+			observe(page)
 			await page.goto(route)
 			await expect(page.getByLabel('Description', { exact: true })).toHaveValue(
 				'Edited imported receipt'
@@ -114,6 +123,7 @@ test(
 
 			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
 			page = await context.newPage()
+			observe(page)
 			await page.goto(route)
 			await expect(page.getByLabel('Description', { exact: true })).toHaveValue(
 				'Edited offline receipt'
@@ -134,10 +144,14 @@ test(
 			await backup.getByLabel('Select Workspace', { exact: true }).selectOption(actual.workspaceId)
 			await expect(page).toHaveURL(origin)
 			await backup.getByLabel('Backup', { exact: true }).selectOption('none')
-			const downloaded = page.waitForEvent('download')
-			await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
-			const download = await downloaded,
-				path = await download.path()
+			const [download] = await Promise.all([
+				page.waitForEvent('download'),
+				(async () => {
+					await backup.getByRole('button', { name: 'Download Backup', exact: true }).click()
+					await expect(backup.getByRole('status')).toHaveText('Download started.')
+				})()
+			])
+			const path = await download.path()
 			if (!path) throw new Error('Missing subsequent migration backup')
 			expect(await download.failure()).toBeNull()
 			const request = prepareArchiveOpen(
@@ -173,6 +187,10 @@ test(
 				request.release()
 			}
 		} finally {
+			await info.attach('migration-machine-diagnostics', {
+				body: JSON.stringify(await Promise.allSettled(diagnostics)),
+				contentType: 'application/json'
+			})
 			await context.close()
 			await rm(fixture.root, { recursive: true, force: true })
 		}

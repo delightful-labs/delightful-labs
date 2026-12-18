@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { fromStore } from 'svelte/store'
 	import { m } from '#lib/paraglide/messages.js'
 	import { createSharingLabels } from 'delightful-local-first/workspace/sharing/messages'
@@ -16,7 +17,7 @@
 	const heading = $derived(view?.target?.name ?? m['nouns.account']({ count: 1 }))
 	const labels = $derived({
 		heading,
-		...createSharingLabels('en', {
+		...createSharingLabels(getLocale(), {
 			resource: heading,
 			status: m['labels.status_subject']({ subject: m['nouns.permission']({ count: 1 }) }),
 			workspace: m['nouns.workspace']({ count: 1 }),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
 	import { m } from '#lib/paraglide/messages.js'
 	import { fromStore } from 'svelte/store'
@@ -91,7 +92,7 @@
 				if (workspaceId) client.sharingCommand({ type: 'LEAVE', workspaceId }, state.current)
 			}}
 			>{formatSharingAction(
-				'en',
+				getLocale(),
 				'leave',
 				state.current.workspace?.row?.name ?? m['nouns.workspace']({ count: 1 })
 			)}</Button

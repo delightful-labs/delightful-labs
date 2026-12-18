@@ -1,3 +1,4 @@
+import { isLocale, type Locale } from '../paraglide/runtime.js'
 import { m } from '../paraglide/messages.js'
 export type SharingLabels = Readonly<{
 	share: string
@@ -11,11 +12,11 @@ export type SharingLabels = Readonly<{
 	close: string
 }>
 export function formatSharingAction(
-	locale: 'en',
+	locale: Locale,
 	action: 'share' | 'accept' | 'copy' | 'check' | 'leave' | 'allowChanges',
 	subject: string
 ): string {
-	if (locale !== 'en') throw new RangeError('Sharing messages support only the en locale')
+	if (!isLocale(locale)) throw new RangeError('Unsupported sharing message locale')
 	const template = {
 		share: m['actions.share_subject'],
 		accept: m['actions.accept_subject'],
@@ -28,11 +29,11 @@ export function formatSharingAction(
 }
 /** Explicit locale and subjects; private catalogs never become consumer imports. */
 export function createSharingLabels(
-	locale: 'en',
+	locale: Locale,
 	subjects: { resource: string; status: string; workspace: string; settings: string },
 	overrides: Partial<SharingLabels> = {}
 ): SharingLabels {
-	if (locale !== 'en') throw new RangeError('Sharing messages support only the en locale')
+	if (!isLocale(locale)) throw new RangeError('Unsupported sharing message locale')
 	const options = { locale }
 	return {
 		share: m['actions.share_subject']({ subject: subjects.resource }, options),

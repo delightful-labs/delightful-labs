@@ -30,6 +30,19 @@ function fixturePlugin(): Plugin {
 					)
 				].join('\n')
 			}
+			if (file && /\/backend\/jazz\/backup\.[jt]s$/.test(file)) {
+				const opening = 'throw createJazzExportError(jazzExportFailure(error))'
+				if (!code.includes(opening)) this.error('Native backup diagnostic boundary changed')
+				return [
+					'import {diagnosticError as backupDiagnosticError} from ' +
+						JSON.stringify(path('../../../src/lib/diagnostics/error-details.ts')) +
+						';',
+					code.replace(
+						opening,
+						`console.error('[backup-read-diagnostic]', backupDiagnosticError(error));${opening}`
+					)
+				].join('\n')
+			}
 			if (file?.endsWith('/src/lib/runtime/worker/application.worker.ts'))
 				return ['import ' + JSON.stringify(path('./registry.ts')) + ';', code].join('\n')
 			if (file && /\/backend\/jazz\/session-runtime\.[jt]s$/.test(file)) {

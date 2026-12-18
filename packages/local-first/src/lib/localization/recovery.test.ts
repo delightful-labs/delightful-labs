@@ -13,12 +13,24 @@ describe('recovery messages', () => {
 		expect(Object.values(messages).every((value) => value.trim().length > 0)).toBe(true)
 	})
 
+	it('resolves Swahili recovery instructions and retains separate English calls', () => {
+		const sw = createRecoveryMessages('sw', { close: 'Funga sasa' })
+		expect(sw.heading).toBe('Urejeshaji: Akaunti')
+		expect(sw.show).toBe('Onyesha Kifungu cha urejeshaji')
+		expect(sw.phraseLabel).toBe('Kifungu chako cha urejeshaji')
+		expect(sw.warning).toContain('Kiweke siri.')
+		expect(sw.close).toBe('Funga sasa')
+		expect(createRecoveryMessages('sw').close).toBe('Funga')
+		expect(createRecoveryMessages('en').close).toBe('Close')
+	})
+
 	it('does not consult ambient locale or change host locale', () => {
 		const ambient = vi.spyOn(runtime, 'getLocale').mockImplementation(() => {
 			throw new Error('Ambient locale must not be used')
 		})
 		const setLocale = vi.spyOn(runtime, 'setLocale')
 		expect(createRecoveryMessages('en').heading).toBe('Account recovery')
+		expect(createRecoveryMessages('sw').heading).toBe('Urejeshaji: Akaunti')
 		expect(ambient).not.toHaveBeenCalled()
 		expect(setLocale).not.toHaveBeenCalled()
 	})

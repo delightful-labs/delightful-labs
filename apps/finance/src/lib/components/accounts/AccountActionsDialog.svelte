@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLocale } from '#lib/paraglide/runtime.js'
 	import { formatSharingAction } from 'delightful-local-first/workspace/sharing/messages'
 	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Dialog } from 'delightful-ui'
@@ -33,7 +34,7 @@
 					onclick={() => {
 						open = false
 						onShare()
-					}}>{formatSharingAction('en', 'share', account.name)}</Button
+					}}>{formatSharingAction(getLocale(), 'share', account.name)}</Button
 				>
 			{/if}
 		</section>
