@@ -91,10 +91,8 @@ test(
 			'href',
 			`/account?workspace=${workspaceId}`
 		)
-		await expect(sidebar.getByRole('link', { name: 'Login', exact: true })).toHaveAttribute(
-			'href',
-			`/login?workspace=${workspaceId}`
-		)
+		await expect(sidebar.getByRole('link', { name: 'Login', exact: true })).toHaveCount(0)
+		await expect(sidebar.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled()
 	}
 )
 

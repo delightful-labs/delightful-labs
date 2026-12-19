@@ -158,9 +158,11 @@ remain distinct from real-provider OAuth qualification.
 
 The focused application-owner suite passes all 139 cases, including device
 logout with no provider capability, refusal/retry, stale confirmation and both
-identity kinds draining issued financial writes before logout. The shared
-ordered-sign-out, generated receipt campaign, session-runtime and recovery-phrase
-suites pass 74 cases. The shared recovery view/integration browser suites pass
+identity kinds draining issued financial writes before logout. The full Local
+First unit/model suite passes 1,576 cases, including ordered sign-out, its generated
+receipt campaign, session runtime and recovery. Server rendering verifies that
+unavailable recovery stays hidden without consulting the host; available views
+retain per-request message isolation. The shared recovery view/integration browser suites pass
 all 16 cases, including unavailable control removal and secret cleanup.
 
 Twelve selected production-composition browser cases pass across Chromium,
@@ -168,8 +170,12 @@ Firefox and WebKit: phrase sidebar logout, provider sign-out/returning login,
 provider authorization refusal, and private phrase reveal/cleanup. Phrase logout
 covers nested recovery viewing, Cancel/Escape, desktop/mobile focus, no provider
 request, a full browser-process restart remaining signed out, and restoration of
-the same identity and wallet. Provider accounts expose neither a phrase button
-nor the unavailable-account explanation. The provider scenario also retains its
+the same identity and wallet. Four additional Finance browser cases verify the
+updated sidebar contract, developer-menu progress across routes, and bank/transfer
+writes draining during recovery. The drain fixture addresses the Login route
+through SvelteKit without replacing the Worker that holds the issued write.
+Provider accounts expose neither a phrase button nor the unavailable-account
+explanation. The provider scenario also retains its
 existing two cold offline restart/write/reconciliation checks.
 
 Native upload refusal is exercised at the session capability boundary; these

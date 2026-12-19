@@ -1,6 +1,6 @@
 import { financeFixture } from './helpers/worker-fixture.js'
 import { expect, test, type Page } from '@playwright/test'
-import { openSidebarSection } from './helpers/ui.js'
+import { navigateSidebar, openSidebarSection } from './helpers/ui.js'
 
 async function seed(page: Page, count = 0, acrossDates = false) {
 	await page.goto('/accounts')
@@ -76,8 +76,8 @@ test('global keyboard developer menu saves both sample kinds and retains progres
 	await expect(
 		page.getByRole('main').getByRole('link', { name: /^Transaction details:/ })
 	).toHaveCount(25)
-	await page.locator('aside').getByRole('link', { name: 'Login', exact: true }).click()
-	await expect(page.getByRole('heading', { name: 'Login', exact: true })).toBeVisible()
+	await navigateSidebar(page, 'Account')
+	await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
 	await openMenu(page)
 	await expect(income).toBeVisible()
 	await expect(expense).toBeVisible()

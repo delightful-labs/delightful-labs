@@ -1,3 +1,4 @@
+import { goto } from '$app/navigation'
 import type { operations } from './operations.js'
 export type FixtureOperation = keyof typeof operations
 export type FixtureArguments<Key extends FixtureOperation> = Parameters<(typeof operations)[Key]>
@@ -5,6 +6,8 @@ export type FixtureResult<Key extends FixtureOperation> = Awaited<
 	ReturnType<(typeof operations)[Key]>
 >
 export type FixtureHost = {
+	/** Address a route without replacing the Worker that owns a held write. */
+	navigate: (href: string) => Promise<void>
 	holdViews: () => void
 	releaseViews: () => void
 	request: <Key extends FixtureOperation>(
@@ -58,6 +61,7 @@ export function registerFixtureWorker(worker: Worker) {
 	})
 }
 const host: FixtureHost = {
+	navigate: (href) => goto(href),
 	holdViews: () => {
 		holdingViews = true
 		heldView = undefined
