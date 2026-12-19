@@ -51,6 +51,7 @@
 <style>
 	.list-item {
 		position: relative;
+		isolation: isolate;
 		display: grid;
 		gap: var(--dui-spacing-xs);
 		padding: var(--dui-spacing-xs);

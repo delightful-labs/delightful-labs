@@ -18,6 +18,58 @@ async function seed(
 for (const desktop of [true, false]) {
 	for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 		test(
+			`${desktop ? 'desktop' : 'mobile'} ${kind} Add stays clickable over transaction rows`,
+			{ tag: ['@transactions'] },
+			async ({ page }) => {
+				await page.setViewportSize({ width: desktop ? 1440 : 390, height: 900 })
+				const workspaceId = await seed(page, 25, kind)
+				const path = kind === 'income' ? '/income' : '/expenses'
+				await page.goto(`${path}?workspace=${workspaceId}`)
+				const main = pageContent(page)
+				const rows = main.getByRole('listitem').filter({
+					has: page.getByRole('link', { name: /^Transaction details:/ })
+				})
+				await expect(rows).toHaveCount(25)
+				// Keep the row-wide link working as well as the overlapping Add control.
+				await rows.first().click({ position: { x: 2, y: 2 } })
+				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('1.00')
+				if (!desktop) await page.goto(`${path}?workspace=${workspaceId}`)
+				const add = main.getByRole('link', {
+					name: kind === 'income' ? 'Add Income' : 'Add Expenses',
+					exact: true
+				})
+				await expect(add).toBeVisible()
+				await expect
+					.poll(async () => {
+						const box = await add.boundingBox()
+						if (!box) return false
+						const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+						return rows.evaluateAll(
+							(items, point) =>
+								items.some((item) => {
+									const bounds = item.getBoundingClientRect()
+									return (
+										bounds.left < point.x &&
+										bounds.right > point.x &&
+										bounds.top < point.y &&
+										bounds.bottom > point.y
+									)
+								}),
+							center
+						)
+					})
+					.toBe(true)
+				await add.click()
+				await expectWorkspaceUrl(page, `${path}/new`, workspaceId)
+				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('')
+			}
+		)
+	}
+}
+
+for (const desktop of [true, false]) {
+	for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
+		test(
 			`${desktop ? 'desktop' : 'mobile'} ${kind} list filters combine and retain search across reloads`,
 			{ tag: ['@transactions'] },
 			async ({ page }) => {

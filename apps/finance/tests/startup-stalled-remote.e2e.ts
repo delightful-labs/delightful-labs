@@ -280,7 +280,7 @@ for (const offline of [false, true]) {
 				const settingsForm = cold.locator('form').filter({
 					has: cold.getByRole('textbox', { name: 'Workspace name', exact: true })
 				})
-				await settingsForm.getByLabel('Currency', { exact: true }).selectOption('TZS')
+				await settingsForm.getByLabel('Default Currency', { exact: true }).selectOption('TZS')
 				await cold.getByRole('button', { name: 'Save', exact: true }).click()
 				await expect(
 					cold
@@ -307,7 +307,7 @@ for (const offline of [false, true]) {
 					retained
 						.locator('form')
 						.filter({ has: retained.getByRole('textbox', { name: 'Workspace name', exact: true }) })
-						.getByLabel('Currency', { exact: true })
+						.getByLabel('Default Currency', { exact: true })
 				).toHaveValue('TZS')
 				await expect(retained.getByLabel('Select Workspace', { exact: true })).toHaveValue(
 					createdId

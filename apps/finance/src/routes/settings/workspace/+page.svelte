@@ -43,6 +43,7 @@
 		})}
 		onchange={client.navigateWorkspace}
 	/>
+	<WorkspaceCreation />
 	{#if state.current.selection.workspaceId && state.current.workspace}
 		<Heading level="h2"
 			>{m['labels.subject_settings']({
@@ -133,5 +134,4 @@
 			>
 		{/if}
 	{/if}
-	<WorkspaceCreation />
 </PageLayout>

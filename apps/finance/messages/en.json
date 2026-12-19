@@ -222,6 +222,7 @@
 		"calculated_balance": "Calculated balance",
 		"cash": "Cash",
 		"currency": "Currency",
+		"default_subject": "Default {subject}",
 		"currency_code": "Currency: {code}",
 		"current_subject": "Current {subject}",
 		"custom": "Custom",

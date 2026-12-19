@@ -61,13 +61,6 @@
 				</ul>
 			{/if}
 		{/snippet}
-		{#snippet reviewDetails()}
-			<Checkbox
-				label={labels.allowChanges}
-				checked={view.review?.allowSettings ?? false}
-				disabled
-			/>
-		{/snippet}
 		{#snippet additionalActions()}
 			{#if view.message?.action === 'signIn'}
 				<a href="/login">{view.message.text}</a>

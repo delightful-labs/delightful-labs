@@ -119,6 +119,12 @@ test(
 		await savedTrigger.click()
 		const preview = page.getByRole('dialog', { name: 'avatar', exact: true })
 		await expect(preview.getByRole('button', { name: 'Remove Avatar', exact: true })).toBeEnabled()
+		// Loading the large preview changes the dialog bounds and Close button position.
+		await expect
+			.poll(() =>
+				preview.getByRole('img').evaluate((image: HTMLImageElement) => image.naturalWidth)
+			)
+			.toBe(8)
 		await preview.getByRole('button', { name: 'Close', exact: true }).click()
 		await expect(savedTrigger).toBeFocused()
 		await expect
