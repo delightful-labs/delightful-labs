@@ -473,11 +473,11 @@ export function createFinanceWorkerClient(
 		closeImageEditor: () => imageEditor.set(null),
 		location: { subscribe: observedLocation.subscribe },
 		view,
-		signOut: () =>
+		signOut: (sessionRevision = get(state).sessionRevision) =>
 			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SIGN_OUT',
-					sessionRevision: get(state).sessionRevision
+					sessionRevision
 				})
 			),
 		beginAuth: (handle: string) => {

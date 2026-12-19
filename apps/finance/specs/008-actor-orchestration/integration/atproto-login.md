@@ -68,7 +68,7 @@ phrase before switching if you will need to reopen it.
 
 Before provider navigation, Finance drains financial operations and waits for
 native session, account-store and broker closure. Sign-out drains first, clears
-the app's provider session, then performs native logout. It does not sign out the
+the app's provider session for backend identities, then performs native logout. It does not sign out the
 provider account globally.
 
 Recovery from a backend-authenticated account or an unresolved callback clears
@@ -116,3 +116,70 @@ The owner completed real-provider sign-in, reload, sign-out and returning sign-i
 on the isolated preview on 2026-11-23. The temporary preview-only access exception
 was removed after the test. See the feature spec for the observed results and
 scope of that verification; a new deployment still needs its own hosted checks.
+
+## Sign-out for both identity kinds
+
+Finance's application Worker owns admission and draining for native device
+accounts (including phrase-restored accounts) and backend accounts. The public
+`canSignOut` fact applies to both; it is no longer a provider-authentication flag.
+Sharing entry uses the actual backend identity fact to preserve its sign-in hint.
+
+The statechart remains `running` → `draining` → `signingOut` →
+`resumingIdentity`. A request captures the ready binding, a fresh operation scope
+and the selected provider capability before drain. The existing shared ordered
+sign-out child clears the provider only when supplied, rechecks the native
+binding, and issues native logout. Device logout therefore sends no provider
+request. Native Jazz beta.11 still waits for writes to upload and may reject
+offline, retaining the current session and unsynced data. Its durable sign-out
+intent prevents reopening that identity on reload; Finance does not bypass that
+SDK policy. Backend clearance failure leaves native identity intact.
+Close retains the issued child until settlement; stale commands and identity
+replacement refuse mutation. Native failure refreshes session facts before retry.
+The SDK retains account selection and persistence authority.
+
+The sidebar presents Sign out in the Sign in position. Device accounts first
+open a confirmation disclosure containing the existing recovery-phrase viewer,
+its save instruction and the ordinary Sign out / Cancel actions. The disclosure
+captures the session revision; identity replacement dismisses it and a delayed
+confirmation cannot sign out a newer session. Dismissal or confirmation unmounts
+the recovery viewer and clears its transient phrase. Unavailable recovery views
+render neither a control nor an unavailable-account explanation.
+
+This composition uses the foundation ownership merged in PR #74: shared ordered
+sign-out/session runtime, recovery capability and private delivery, current
+ready-to-render feedback, and native close ordering. It adds no alternative SDK
+owner, transport, credential store, retry layer, dependency patch or catalog copy.
+Qualification must cover device logout and native offline refusal, backend clearance order/failure,
+confirmation dismissal/stale revisions, retained financial work, signed-out reload
+and returning through either login method. Existing synthetic-provider tests
+remain distinct from real-provider OAuth qualification.
+
+### Logout qualification on the PR #74 foundation
+
+The focused application-owner suite passes all 139 cases, including device
+logout with no provider capability, refusal/retry, stale confirmation and both
+identity kinds draining issued financial writes before logout. The full Local
+First unit/model suite passes 1,576 cases, including ordered sign-out, its generated
+receipt campaign, session runtime and recovery. Server rendering verifies that
+unavailable recovery stays hidden without consulting the host; available views
+retain per-request message isolation. The shared recovery view/integration browser suites pass
+all 16 cases, including unavailable control removal and secret cleanup.
+
+Twelve selected production-composition browser cases pass across Chromium,
+Firefox and WebKit: phrase sidebar logout, provider sign-out/returning login,
+provider authorization refusal, and private phrase reveal/cleanup. Phrase logout
+covers nested recovery viewing, Cancel/Escape, desktop/mobile focus, no provider
+request, a full browser-process restart remaining signed out, and restoration of
+the same identity and wallet. Four additional Finance browser cases verify the
+updated sidebar contract, developer-menu progress across routes, and bank/transfer
+writes draining during recovery. The drain fixture addresses the Login route
+through SvelteKit without replacing the Worker that holds the issued write.
+Provider accounts expose neither a phrase button nor the unavailable-account
+explanation. The provider scenario also retains its
+existing two cold offline restart/write/reconciliation checks.
+
+Native upload refusal is exercised at the session capability boundary; these
+checks do not establish unconditional offline logout. Real OAuth consent remains
+separate from this synthetic-provider qualification. Finance/application/test and
+Local First types, library packaging, workspace peer links, changed-source
+formatting and whitespace checks pass. No user store is involved.

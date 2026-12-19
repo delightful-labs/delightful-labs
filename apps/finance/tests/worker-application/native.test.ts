@@ -27,6 +27,8 @@ import { expect as playwrightExpect, chromium, firefox, webkit, type Page } from
 import { workerRuntimeBuildConfig } from '../../tooling/jazz-wasm.js'
 import type {} from './client.js'
 
+// These tests handle disposable recovery phrases; keep failure snapshots from copying them.
+process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1'
 const browserExpect = playwrightExpect.configure({ timeout: 15000 })
 
 let directory = '',
@@ -524,6 +526,132 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				}
 			}
 		)
+		it('signs out a phrase account from the sidebar, retains signed-out state after restart and restores its data', async () => {
+			onTestFailed(() => {
+				retained = true
+			})
+			const authority = createJazz({
+				app,
+				permissions,
+				store: memory(),
+				authenticate: acceptDeviceAccounts,
+				basePath: '/logout-' + name + '-jazz',
+				allowedOrigins: [origin]
+			})
+			if (!server) throw new Error('Missing fixture server')
+			fixtureJazz = authority
+			await authority.attach(server)
+			await authority.ready()
+			const serverUrl = origin + authority.basePath,
+				scope = crypto.randomUUID()
+			const profile = await mkdtemp(join(directory, 'phrase-logout-'))
+			let context = await engine.launchPersistentContext(profile, { headless: true })
+			let providerCalls = 0
+			await context.route('**/api/auth/sign-out', async (request) => {
+				providerCalls++
+				await request.fulfill({ status: 503, body: '{}' })
+			})
+			try {
+				let page = await context.newPage()
+				await open(page, scope, serverUrl)
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().workspaceStartup))
+					.toBe('ready')
+				const initial = await page.evaluate(() => window.financeWorkerReadFixture.state())
+				const workspace = initial.workspaces?.[0]
+				if (!workspace) throw new Error('Missing logout workspace')
+				await selectWorkspaceUI(page, workspace.id)
+				await createAccountUI(page, 'Phrase logout wallet')
+				await browserExpect
+					.poll(async () =>
+						(
+							await (
+								await getJazzBackendDb(authority)
+							).all(app.accounts.where({ organizationId: workspace.id }))
+						).map((row) => row.name)
+					)
+					.toContain('Phrase logout wallet')
+				let signOut = page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				await browserExpect(signOut).toBeVisible()
+				await browserExpect(
+					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
+				).toHaveCount(0)
+				await signOut.focus()
+				await signOut.press('Enter')
+				let confirmation = page.getByRole('dialog', { name: 'Sign out', exact: true })
+				await browserExpect(confirmation).toBeVisible()
+				await browserExpect(
+					confirmation.getByRole('button', { name: 'Cancel', exact: true })
+				).toBeFocused()
+				await confirmation.getByRole('button', { name: /show recovery phrase/i }).click()
+				const recovery = page.getByRole('dialog', { name: /account recovery/i })
+				const phrase = await recovery
+					.getByRole('textbox', { name: /your recovery phrase/i })
+					.inputValue()
+				await recovery.getByRole('button', { name: 'Close', exact: true }).click()
+				await browserExpect(confirmation).toBeVisible()
+				await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+				await browserExpect(confirmation).not.toBeVisible()
+				await browserExpect(signOut).toBeFocused()
+				await browserExpect(
+					page.getByRole('textbox', { name: /your recovery phrase/i })
+				).toHaveCount(0)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.state().identityId)).toBe(
+					initial.identityId
+				)
+				await signOut.click()
+				await page.keyboard.press('Escape')
+				await browserExpect(confirmation).not.toBeVisible()
+				await signOut.click()
+				await confirmation.getByRole('button', { name: 'Sign out', exact: true }).click()
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
+					.toBe('signed-out')
+				expect(providerCalls).toBe(0)
+				await browserExpect(signOut).toHaveCount(0)
+				await browserExpect(
+					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
+				).toBeVisible()
+				await close(page)
+				await context.close()
+				context = await engine.launchPersistentContext(profile, { headless: true })
+				page = await context.newPage()
+				await page.goto(origin + '/')
+				await configure(page, scope, serverUrl)
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
+					.toBe('signed-out')
+				await route(page, '/login')
+				await page.getByRole('textbox', { name: 'Recovery phrase', exact: true }).fill(phrase)
+				await page.getByRole('button', { name: 'Login', exact: true }).click()
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().identityId))
+					.toBe(initial.identityId)
+				await openDrawerSection(page, 'Settings')
+				await openDrawerSection(page, 'Accounts')
+				await selectWorkspaceUI(page, workspace.id)
+				await route(page, '/accounts')
+				await browserExpect(
+					page.getByRole('cell', { name: 'Phrase logout wallet', exact: true })
+				).toBeVisible()
+				signOut = page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				confirmation = page.getByRole('dialog', { name: 'Sign out', exact: true })
+				await page.setViewportSize({ width: 390, height: 844 })
+				const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
+				if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+				await signOut.click()
+				await browserExpect(confirmation).toBeVisible()
+				await page.keyboard.press('Escape')
+				await browserExpect(confirmation).not.toBeVisible()
+				await browserExpect(toggle).toBeFocused()
+				await close(page)
+			} finally {
+				fixtureJazz = undefined
+				await context.close()
+				await authority.close()
+			}
+		}, 120_000)
+
 		it('switches to an existing provider account, signs out, recovers local work and reopens offline', async () => {
 			onTestFailed(() => {
 				retained = true
@@ -752,7 +880,13 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 					})
 				)
 				await route(page, '/account')
-				await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+				await browserExpect(
+					page.getByRole('button', { name: /show recovery phrase/i })
+				).toHaveCount(0)
+				await browserExpect(
+					page.getByText('A recovery phrase is not available for this account.', { exact: true })
+				).toHaveCount(0)
+				await page.locator('aside').getByRole('button', { name: 'Sign out', exact: true }).click()
 				await browserExpect
 					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
 					.toBe('signed-out')
@@ -884,7 +1018,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await route(page, '/account')
 				await browserExpect(
 					page.getByRole('button', { name: 'Sign out', exact: true })
-				).toHaveCount(0)
+				).toBeVisible()
 				await close(page)
 			} finally {
 				await context.close()

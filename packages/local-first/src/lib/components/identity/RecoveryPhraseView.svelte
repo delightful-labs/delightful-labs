@@ -31,12 +31,12 @@
 	})
 </script>
 
-{#if presentation}
+{#if presentation && view.kind !== 'unavailable' && view.kind !== 'closed'}
 	<p>{labels.description}</p>
 
 	<Button
 		type="button"
-		disabled={view.kind === 'unavailable' || view.kind === 'revealing' || view.kind === 'closed'}
+		disabled={view.kind === 'revealing'}
 		onclick={(event) => {
 			returnFocusTarget = event.currentTarget
 			if (view.kind === 'failed') onRetry()
