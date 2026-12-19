@@ -30,9 +30,10 @@ export default defineConfig({
 			PUBLIC_JAZZ_SERVER_URL: '',
 			JAZZ_ADMIN_SECRET: ''
 		},
+		// Native query diagnostics must not fill Playwright's bounded stderr pipe.
 		command: production
-			? `pnpm preview --host 0.0.0.0 --port ${port} --strictPort`
-			: `pnpm dev:agent --host 0.0.0.0 --port ${port}`,
+			? `mkdir -p test-results && pnpm preview --host 0.0.0.0 --port ${port} --strictPort 2>test-results/debug-server.log`
+			: `mkdir -p test-results && pnpm dev:agent --host 0.0.0.0 --port ${port} 2>test-results/debug-server.log`,
 		url: `http://127.0.0.1:${port}`,
 		reuseExistingServer: process.env.FINANCE_E2E_REUSE_SERVER === 'true' && !process.env.CI
 	}
