@@ -222,6 +222,7 @@
 		"calculated_balance": "Salio lililokokotolewa",
 		"cash": "Taslimu",
 		"currency": "Sarafu",
+		"default_subject": "{subject} chaguomsingi",
 		"currency_code": "Sarafu: {code}",
 		"current_subject": "{subject} — sasa",
 		"custom": "Maalumu",

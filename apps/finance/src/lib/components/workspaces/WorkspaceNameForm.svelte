@@ -46,7 +46,7 @@
 			disabled={!form.fieldsEditable || view.readiness.kind !== 'ready'}
 		/>
 		<Select
-			label={m['labels.currency']()}
+			label={m['labels.default_subject']({ subject: m['labels.currency']() })}
 			id="workspace-default-currency"
 			name="defaultCurrency"
 			value={defaultCurrency}
