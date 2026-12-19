@@ -39,12 +39,12 @@ for (const desktop of [true, false]) {
 					exact: true
 				})
 				await expect(add).toBeVisible()
-				const box = await add.boundingBox()
-				if (!box) throw new Error('Missing Add control bounds')
-				const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 				await expect
-					.poll(() =>
-						rows.evaluateAll(
+					.poll(async () => {
+						const box = await add.boundingBox()
+						if (!box) return false
+						const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+						return rows.evaluateAll(
 							(items, point) =>
 								items.some((item) => {
 									const bounds = item.getBoundingClientRect()
@@ -57,7 +57,7 @@ for (const desktop of [true, false]) {
 								}),
 							center
 						)
-					)
+					})
 					.toBe(true)
 				await add.click()
 				await expectWorkspaceUrl(page, `${path}/new`, workspaceId)
