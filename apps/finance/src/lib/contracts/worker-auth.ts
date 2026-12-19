@@ -9,6 +9,7 @@ export const workerAuthView = z.strictObject({
 	confirmationRequired: z.boolean(),
 	canRetryNavigation: z.boolean(),
 	canSignOut: z.boolean(),
+	signOutRequiresRecovery: z.boolean(),
 	signOutBusy: z.boolean(),
 	message: workerAuthMessage.optional(),
 	signOutMessage: workerAuthMessage.optional()

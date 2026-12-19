@@ -153,6 +153,7 @@ type RestorationOwner = ActorRef<Snapshot<unknown>, { type: 'SHUTDOWN' | 'WORKSP
 type SignOutRequest = {
 	scope: RestorationScope
 	before: { status: 'ready'; binding: object }
+	provider: (() => Promise<void>) | undefined
 	continuation: 'resume' | 'close'
 }
 const financeSignOutMachine = createOrderedSignOutMachine()
@@ -746,8 +747,7 @@ export function createFinanceWorkerMachine({
 				if (
 					!matchesState('running', value) ||
 					!ready ||
-					ready.identityKind !== 'backend' ||
-					!context.clearAppSession ||
+					(ready.identityKind === 'backend' && !context.clearAppSession) ||
 					context.restoration ||
 					auth.busy ||
 					auth.confirmationRequired ||
@@ -760,6 +760,7 @@ export function createFinanceWorkerMachine({
 						signOutRequest: {
 							scope: { binding: context.session.binding, attempt: context.restorationAttempt + 1 },
 							before: { status: 'ready', binding: ready.binding },
+							provider: ready.identityKind === 'backend' ? context.clearAppSession : undefined,
 							continuation: 'resume'
 						},
 						restorationAttempt: context.restorationAttempt + 1,
@@ -2209,7 +2210,7 @@ export function createFinanceWorkerMachine({
 					input: ({ context }) => {
 						const request = required(context.signOutRequest)
 						return {
-							provider: required(context.clearAppSession),
+							...(request.provider ? { provider: request.provider } : {}),
 							observeSession: () => {
 								const view = context.session.view.get(),
 									observation = view.observation
@@ -2392,11 +2393,11 @@ export function createFinanceWorkerMachine({
 function invitationEntryMessage(facts: {
 	online: boolean | undefined
 	canBegin: boolean
-	canSignOut: boolean
+	backendIdentity: boolean
 	canReview: boolean
 }): WorkerSharingMessage {
 	if (facts.online === false) return { text: m['database.offline'](), variant: 'info' }
-	if (facts.canBegin && !facts.canSignOut && !facts.canReview)
+	if (facts.canBegin && !facts.backendIdentity && !facts.canReview)
 		return { text: m['navigation.login'](), variant: 'info', action: 'signIn' }
 	return { text: m['status.loading'](), variant: 'loading' }
 }
@@ -2476,11 +2477,12 @@ export function selectFinanceWorkerView(
 		confirmationRequired: authView.confirmationRequired,
 		canSignOut:
 			snapshot.matches('running') &&
-			context.ready?.identityKind === 'backend' &&
-			context.clearAppSession !== undefined &&
+			context.ready !== undefined &&
+			(context.ready.identityKind === 'device' || context.clearAppSession !== undefined) &&
 			!context.restoration &&
 			!authView.busy &&
 			!authView.confirmationRequired,
+		signOutRequiresRecovery: context.ready?.identityKind === 'device',
 		signOutBusy:
 			context.signOutRequest !== undefined &&
 			(snapshot.matches('draining') || snapshot.matches('signingOut')),
@@ -2558,7 +2560,7 @@ export function selectFinanceWorkerView(
 		invitationEntryMessage: invitationEntryMessage({
 			online: group?.sharing?.online,
 			canBegin: auth.canBegin,
-			canSignOut: auth.canSignOut,
+			backendIdentity: context.ready?.identityKind === 'backend',
 			canReview: canReviewInvitation
 		}),
 		sessionRevision: context.sessionRevision,

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import { Button, StatusMessage } from 'delightful-ui'
 	import { fromStore } from 'svelte/store'
 	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
 	import { getPageNavigation } from '#lib/components/navigation/page-navigation.js'
@@ -31,20 +30,6 @@
 <svelte:head><title>{m['nouns.account']({ count: 1 })} · {m['app.name']()}</title></svelte:head>
 <PageLayout {navigation}>
 	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 1 })} />{/snippet}
-	{#if state.current.auth?.canSignOut || state.current.auth?.signOutBusy}
-		<Button
-			type="button"
-			disabled={state.current.auth?.signOutBusy}
-			aria-busy={state.current.auth?.signOutBusy}
-			onclick={client.signOut}>{m['actions.sign_out']()}</Button
-		>
-	{/if}
-	{#if state.current.auth?.signOutMessage}
-		<StatusMessage
-			text={state.current.auth.signOutMessage.text}
-			variant={state.current.auth.signOutMessage.variant}
-		/>
-	{/if}
 	<WorkerRecovery binding={client.recovery} />
 	{#if state.current.profile}
 		<ProfileNameForm

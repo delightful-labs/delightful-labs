@@ -2886,7 +2886,7 @@ describe('provider login admission and shutdown', () => {
 	})
 })
 
-describe('ordered provider sign-out', () => {
+describe('ordered identity sign-out', () => {
 	it('updates authentication facts without restarting a stable native binding', async () => {
 		const f = fixture(
 			undefined,
@@ -2913,19 +2913,125 @@ describe('ordered provider sign-out', () => {
 		await waitFor(f.actor, () => f.view().auth?.canSignOut === true)
 		return f.view().sessionRevision
 	}
-	it('never offers provider sign-out for a silently initialized guest', async () => {
-		const provider = vi.fn(async () => {})
-		const f = fixture(undefined, async () => {}, provider)
+	it.each(['configured', 'unavailable'])(
+		'signs out a device identity when the provider is %s without calling it',
+		async (providerState) => {
+			const provider = vi.fn(async () => {
+				throw new Error('Device logout must not call the provider')
+			})
+			const f = fixture(
+				undefined,
+				async () => {},
+				providerState === 'configured' ? provider : undefined
+			)
+			f.changeIdentity.mockImplementation(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
+			try {
+				await f.start()
+				expect(f.view().auth).toMatchObject({ canSignOut: true, signOutRequiresRecovery: true })
+				f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
+				await waitFor(f.actor, () => f.view().status === 'signed-out')
+				expect(provider).not.toHaveBeenCalled()
+				expect(f.changeIdentity).toHaveBeenCalledOnce()
+				expect(f.changeIdentity.mock.calls[0]?.[0].operation).toBe('signOut')
+				expect(f.view().auth).toMatchObject({
+					canBegin: true,
+					canSignOut: false,
+					signOutBusy: false
+				})
+				expect(f.closeAccountStore).not.toHaveBeenCalled()
+			} finally {
+				f.stop()
+			}
+		}
+	)
+	it('retains the device identity after native refusal and permits a fresh retry', async () => {
+		const f = fixture()
+		f.changeIdentity.mockRejectedValueOnce(new Error('Synthetic native upload refusal'))
 		try {
 			await f.start()
+			const oldRevision = f.view().sessionRevision
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: oldRevision })
+			await vi.waitFor(() => expect(f.view().auth?.signOutMessage?.variant).toBe('error'))
+			expect(f.view().identityId).toBe(userId)
+			expect(f.view().auth?.canSignOut).toBe(true)
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: oldRevision })
+			expect(f.changeIdentity).toHaveBeenCalledOnce()
+			f.changeIdentity.mockImplementationOnce(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
 			f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
-			expect(f.view().auth?.canSignOut).toBe(false)
-			expect(provider).not.toHaveBeenCalled()
+			await waitFor(f.actor, () => f.view().status === 'signed-out')
+			expect(f.changeIdentity).toHaveBeenCalledTimes(2)
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses an old device confirmation after the identity has been replaced', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			const revision = f.view().sessionRevision
+			f.publishSession(f.ready({}))
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: revision })
+			expect(f.changeIdentity).not.toHaveBeenCalled()
+			expect(f.view().auth?.canSignOut).toBe(true)
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses backend logout when provider clearance is unavailable', async () => {
+		const f = fixture(undefined, undefined, undefined, undefined, 'backend')
+		try {
+			await f.start()
+			expect(f.view().auth).toMatchObject({ canSignOut: false, signOutRequiresRecovery: false })
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
 			expect(f.changeIdentity).not.toHaveBeenCalled()
 		} finally {
 			f.stop()
 		}
 	})
+	it.each(['device', 'backend'] satisfies ('device' | 'backend')[])(
+		'drains issued financial writes before %s logout',
+		async (identityKind) => {
+			const held = Promise.withResolvers<void>(),
+				provider = vi.fn(async () => {})
+			const f = fixture(undefined, undefined, provider, undefined, identityKind)
+			f.archiveWrite.mockImplementation(() => held.promise)
+			f.changeIdentity.mockImplementation(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
+			try {
+				await f.start()
+				f.select(a, 1)
+				last(f.directory).publish([{ id: a, name: 'A' }])
+				last(f.queries).publish([row('Wallet')])
+				const scope = f.view()
+				f.actor.send({
+					type: 'ARCHIVE_ACCOUNT',
+					accountId: row('Wallet').id,
+					selection: scope.selection,
+					sessionRevision: scope.sessionRevision
+				})
+				await vi.waitFor(() => expect(f.archiveWrite).toHaveBeenCalledOnce())
+				f.actor.send({ type: 'SIGN_OUT', sessionRevision: scope.sessionRevision })
+				expect(f.view().auth?.signOutBusy).toBe(true)
+				expect(provider).not.toHaveBeenCalled()
+				expect(f.changeIdentity).not.toHaveBeenCalled()
+				held.resolve()
+				await waitFor(f.actor, () => f.view().status === 'signed-out')
+				expect(provider).toHaveBeenCalledTimes(identityKind === 'backend' ? 1 : 0)
+				expect(f.changeIdentity).toHaveBeenCalledOnce()
+			} finally {
+				held.resolve()
+				f.stop()
+			}
+		}
+	)
 	it('refuses native logout after provider failure and leaves the current identity usable', async () => {
 		const provider = vi.fn(async () => {
 			throw new Error('Synthetic provider failure')

@@ -1,5 +1,9 @@
 <script lang="ts">
 	import { fromStore, type Readable } from 'svelte/store'
+	import { Button, Dialog, StatusMessage } from 'delightful-ui'
+	import { m } from '../../paraglide/messages.js'
+	import { getFinanceWorker } from '../../runtime/worker/context.js'
+	import WorkerRecovery from './WorkerRecovery.svelte'
 	import WorkspaceScopeNotice from '../workspaces/WorkspaceScopeNotice.svelte'
 	import AppShell from '../navigation/AppShell.svelte'
 	import { setContext, type Snippet } from 'svelte'
@@ -35,7 +39,18 @@
 		onAccountOrder: (command: WorkerAccountOrderCommand, scope: WorkerCommandScope) => void
 		onAccountCreation: (command: WorkerFormCommand, scope: WorkerCommandScope) => void
 	} = $props()
+	const client = getFinanceWorker().client
 	const live = $derived(fromStore(view))
+	let signOutRevision = $state<number>()
+	function requestSignOut() {
+		if (!live.current.auth?.canSignOut) return
+		if (live.current.auth.signOutRequiresRecovery) signOutRevision = live.current.sessionRevision
+		else client.signOut(live.current.sessionRevision)
+	}
+	function confirmSignOut() {
+		if (signOutRevision !== undefined) client.signOut(signOutRevision)
+		signOutRevision = undefined
+	}
 	const route = $derived(fromStore(observedLocation))
 	setContext<QueryLinkContext>(queryLinksKey, {
 		get href() {
@@ -52,6 +67,9 @@
 
 <AppShell
 	pathname={route.current.pathname}
+	canSignOut={live.current.auth?.canSignOut ?? false}
+	signOutBusy={live.current.auth?.signOutBusy ?? false}
+	onSignOut={requestSignOut}
 	organizations={live.current.workspaces ?? undefined}
 	accounts={live.current.accounts}
 	accountBalances={balances}
@@ -95,6 +113,12 @@
 	{#snippet children()}
 		<div class="application-page">
 			<div class="application-notices">
+				{#if live.current.auth?.signOutMessage}
+					<StatusMessage
+						text={live.current.auth.signOutMessage.text}
+						variant={live.current.auth.signOutMessage.variant}
+					/>
+				{/if}
 				{@render notices?.(live.current)}
 				<WorkspaceScopeNotice
 					view={live.current.workspaceNavigation?.notice}
@@ -109,6 +133,30 @@
 		</div>
 	{/snippet}
 </AppShell>
+
+<Dialog
+	heading={m['actions.sign_out']()}
+	open={signOutRevision !== undefined &&
+		signOutRevision === live.current.sessionRevision &&
+		(live.current.auth?.canSignOut ?? false) &&
+		(live.current.auth?.signOutRequiresRecovery ?? false)}
+	closedby="closerequest"
+	onclose={() => {
+		signOutRevision = undefined
+	}}
+>
+	{#if signOutRevision !== undefined && signOutRevision === live.current.sessionRevision && live.current.auth?.signOutRequiresRecovery}
+		<WorkerRecovery binding={client.recovery} />
+	{/if}
+	<Button type="button" onclick={confirmSignOut}>{m['actions.sign_out']()}</Button>
+	<Button
+		type="button"
+		autofocus
+		onclick={() => {
+			signOutRevision = undefined
+		}}>{m['actions.cancel']()}</Button
+	>
+</Dialog>
 
 <style>
 	.application-page {

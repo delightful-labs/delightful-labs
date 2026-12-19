@@ -15,6 +15,9 @@
 		children,
 		accountCreation,
 		pathname,
+		canSignOut,
+		signOutBusy,
+		onSignOut,
 		footer,
 		organizations,
 		accounts,
@@ -36,6 +39,9 @@
 		children: Snippet<[Snippet]>
 		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		pathname: string
+		canSignOut: boolean
+		signOutBusy: boolean
+		onSignOut: () => void
 		footer: Snippet
 		organizations: ComponentProps<typeof AppDrawerSettings>['organizations']
 		accountBalances?: ReadonlyMap<string, bigint> | null
@@ -72,7 +78,10 @@
 	}
 
 	function dismissMobileDrawer() {
-		if (isMobile()) drawerOpen = false
+		if (isMobile()) {
+			drawerOpen = false
+			document.getElementById(toggleId)?.focus()
+		}
 	}
 </script>
 
@@ -88,7 +97,13 @@
 	</div>
 	<div class="workspace" data-drawer-open={drawerOpen}>
 		<AppDrawer {drawerId} bind:drawerOpen {footer}>
-			<AppDrawerNavigation {pathname} onNavigate={dismissMobileDrawer}>
+			<AppDrawerNavigation
+				{pathname}
+				{canSignOut}
+				{signOutBusy}
+				{onSignOut}
+				onNavigate={dismissMobileDrawer}
+			>
 				<AppDrawerAccounts
 					{pathname}
 					onNavigate={dismissMobileDrawer}

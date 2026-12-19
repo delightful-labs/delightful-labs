@@ -34,10 +34,11 @@ for (const dismissal of ['close', 'escape', 'backdrop']) {
 	})
 }
 
-test('reports unavailable recovery without a dialog or editable secret', async ({ page }) => {
+test('hides unavailable recovery controls and explanation', async ({ page }) => {
 	await page.goto(story('unavailable'))
-	await expect(page.getByRole('button', { name: messages.show, exact: true })).toBeDisabled()
-	await expect(page.getByRole('status')).toHaveText(messages.unavailable)
+	await expect(page.getByRole('button', { name: messages.show, exact: true })).toHaveCount(0)
+	await expect(page.getByText(messages.unavailable, { exact: true })).toHaveCount(0)
+	await expect(page.getByText(messages.description, { exact: true })).toHaveCount(0)
 	await expect(page.getByRole('dialog')).toHaveCount(0)
 	await expect(page.getByRole('textbox')).toHaveCount(0)
 })
@@ -96,7 +97,8 @@ test('removes secret markup when the host invalidates availability', async ({ pa
 		.getByRole('button', { name: 'Toggle availability', exact: true, includeHidden: true })
 		.evaluate((button: HTMLButtonElement) => button.click())
 	await expect(page.getByRole('textbox')).toHaveCount(0)
-	await expect(page.getByRole('status')).toHaveText(messages.unavailable)
+	await expect(page.getByText(messages.unavailable, { exact: true })).toHaveCount(0)
+	await expect(page.getByText(messages.description, { exact: true })).toHaveCount(0)
 	await page.getByRole('button', { name: 'Toggle availability', exact: true }).click()
 	await expect(page.getByRole('button', { name: messages.show, exact: true })).toBeEnabled()
 	await expect(page.getByRole('dialog')).toHaveCount(0)
