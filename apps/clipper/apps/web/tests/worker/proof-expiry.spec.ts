@@ -1,67 +1,10 @@
+import {
+	ageBroker,
+	elapsed
+} from '../../../../../../packages/local-first/fixtures/foundation/native-proof.js'
 import { test, closeSeedReplica } from '../seed-fixture.js'
-import { expect, type Browser, type Page } from '@playwright/test'
-import { z } from 'zod'
+import { expect, type Page } from '@playwright/test'
 import { openArticleActions } from '../article-actions.js'
-
-const elapsed = 2 * 60 * 60 * 1000
-
-/** Advance only this disposable browser's broker clock; keep the real OS clock untouched. */
-async function ageBroker(browser: Browser) {
-	const cdp = await browser.newBrowserCDPSession()
-	try {
-		const { targetInfos } = z
-			.object({
-				targetInfos: z.array(z.object({ targetId: z.string(), type: z.string(), url: z.string() }))
-			})
-			.parse(await cdp.send('Target.getTargets'))
-		const brokers = targetInfos.filter(
-			(target) =>
-				target.type === 'shared_worker' &&
-				target.url.startsWith('http://127.0.0.1:5480/') &&
-				target.url.includes('jazz-broker-worker')
-		)
-		expect(brokers).toHaveLength(1)
-		const target = brokers[0]
-		if (!target) throw new Error('Expected the disposable broker')
-		const { sessionId } = z
-			.object({ sessionId: z.string() })
-			.parse(await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: false }))
-		const result = Promise.withResolvers<void>()
-		const receive = (event: { sessionId: string; message: string }) => {
-			if (event.sessionId !== sessionId) return
-			const message = z
-				.object({
-					id: z.number().optional(),
-					error: z.unknown().optional(),
-					result: z.object({ exceptionDetails: z.unknown().optional() }).optional()
-				})
-				.parse(JSON.parse(event.message))
-			if (message.id !== 1) return
-			if (message.error || message.result?.exceptionDetails)
-				result.reject(new Error('Broker test clock failed'))
-			else result.resolve()
-		}
-		cdp.on('Target.receivedMessageFromTarget', receive)
-		try {
-			await cdp.send('Target.sendMessageToTarget', {
-				sessionId,
-				message: JSON.stringify({
-					id: 1,
-					method: 'Runtime.evaluate',
-					params: {
-						expression: `(() => { const now = Date.now.bind(Date); Date.now = () => now() + ${elapsed}; })()`
-					}
-				})
-			})
-			await result.promise
-		} finally {
-			cdp.off('Target.receivedMessageFromTarget', receive)
-			await cdp.send('Target.detachFromTarget', { sessionId })
-		}
-	} finally {
-		await cdp.detach()
-	}
-}
 
 /** The application stays real; vary only proof time/signature in the joining worker. */
 async function joiningWorker(
@@ -119,7 +62,7 @@ for (const mode of ['fresh', 'expired', 'forged', 'audience', 'identity'] as con
 				).supplied('https://example.com/long-lived-broker')
 			})
 			await expect(page.getByRole('link', { name: 'Supplied clip', exact: true })).toBeVisible()
-			await ageBroker(browser)
+			await ageBroker(browser, new URL(page.url()).origin)
 			const joining = await context.newPage()
 			const diagnostics: string[] = []
 			joining.on('console', (message) => {

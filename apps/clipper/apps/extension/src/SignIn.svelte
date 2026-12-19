@@ -9,7 +9,6 @@
 	let native: ReturnType<typeof accountWorker> | undefined
 	onMount(() => {
 		const client = openApplicationClient({
-			appId: __CLIPPER_APP_ID__,
 			serverUrl: __CLIPPER_SERVER__,
 			createWorker: () => {
 				native = accountWorker(
@@ -22,7 +21,6 @@
 				return native
 			},
 			publish: () => {},
-			recovery: () => {},
 			failed: () => {
 				view = { ...view, canRestore: false, canRetry: false }
 			}

@@ -1,5 +1,5 @@
 import type { ActorInstance, Snapshot } from 'xstate'
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import type { SyncReceipt, StoredAsset } from './storage.js'
 import type {
 	ArticleImage,
@@ -7,7 +7,7 @@ import type {
 	ReadyImageWrite,
 	FailedImageWrite
 } from '../images/schema.js'
-export type ImageStageResult = WorkspaceCreationResult<ImageWrite, SyncReceipt>
+export type ImageStageResult = DomainTransactionResult<ImageWrite, SyncReceipt>
 export type ImageStageRef = ActorInstance<
 	Snapshot<ImageStageResult>,
 	{ type: 'SHUTDOWN' | 'CANCEL' }

@@ -1,9 +1,7 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 
-export const workerAuthMessage = z.strictObject({
-	text: z.string(),
-	variant: z.enum(['info', 'loading', 'error'])
-})
+export const workerAuthMessage = workflowMessage
 export type FinanceAuthMessage = z.infer<typeof workerAuthMessage>
 export const workerAuthView = z.strictObject({
 	canBegin: z.boolean(),

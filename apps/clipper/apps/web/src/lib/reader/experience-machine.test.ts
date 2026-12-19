@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor, SimulatedClock } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { readerExperienceMachine, selectReaderExperience } from '../machines/reader/experience.js'
 import type { ReaderChange, ArticleReadingPosition, ReadingMeasurement } from './schema.js'
 import { defaultPreferences } from './preferences.js'
@@ -53,24 +53,22 @@ function fixture(local = async () => {}, global = async () => {}, clock?: Simula
 		dispose = vi.fn(),
 		observations = vi.fn()
 	const received: { change: ReaderChange; operationId: string }[] = []
-	const stage = createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>(
-		{
-			retainDetached: vi.fn(),
-			open: () => ({}),
-			readLocal: async (_resource, attempt) => {
-				received.push({ change: attempt.draft, operationId: attempt.operationId })
-				return null
-			},
-			assess: () => ({ outcome: 'eligible' }),
-			stage: (_resource, attempt) => {
-				writes.push(attempt.draft)
-				return { global }
-			},
-			commit: () => ({}),
-			persistLocal: local,
-			rollback: () => true
-		}
-	)
+	const stage = createTransaction<ReaderChange, object, null, SyncReceipt, object>({
+		retainDetached: vi.fn(),
+		open: () => ({}),
+		readLocal: async (_resource, attempt) => {
+			received.push({ change: attempt.draft, operationId: attempt.operationId })
+			return null
+		},
+		assess: () => ({ outcome: 'eligible' }),
+		stage: (_resource, attempt) => {
+			writes.push(attempt.draft)
+			return { global }
+		},
+		commit: () => ({}),
+		persistLocal: local,
+		rollback: () => true
+	})
 	const capability: ReaderCapability = {
 		isCurrent: () => current,
 		subscribe: (next) => {
@@ -85,7 +83,7 @@ function fixture(local = async () => {}, global = async () => {}, clock?: Simula
 		spawnWrite: (spawn, draft, operationId) =>
 			spawn(stage, {
 				input: {
-					attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+					attempt: { operationId, draft }
 				}
 			})
 	}

@@ -1,3 +1,4 @@
+import { expectUnansweredAuthority } from '../../../packages/local-first/fixtures/foundation/native-proof.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -213,8 +214,7 @@ for (const offline of [false, true]) {
 				const response = await cold.goto(target)
 				expect(response?.fromServiceWorker()).toBe(true)
 				if (!offline) {
-					await expect.poll(() => remote.observed.opened).toBeGreaterThan(0)
-					await expect.poll(() => remote.observed.clientBytes).toBeGreaterThan(0)
+					await expectUnansweredAuthority(remote)
 				}
 				expect(await cold.evaluate(() => navigator.onLine)).toBe(!offline)
 				await expect(cold.getByLabel('Amount', { exact: true })).toHaveValue('12.34')
@@ -514,8 +514,7 @@ test(
 			const stalled = current.pages()[0] ?? (await current.newPage())
 			await stalled.goto(target)
 			await expand(stalled)
-			await expect.poll(() => remote.observed.opened).toBeGreaterThan(0)
-			await expect.poll(() => remote.observed.clientBytes).toBeGreaterThan(0)
+			await expectUnansweredAuthority(remote)
 			await current.close()
 			current = undefined
 			current = await playwright.chromium.launchPersistentContext(profile, {

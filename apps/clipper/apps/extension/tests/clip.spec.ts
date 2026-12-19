@@ -654,6 +654,20 @@ test('restoring an account in options moves subsequent automatic clips to that l
 			await source.goto(`${sourceUrl}/after-restore`)
 			await clip(context, id, source)
 			await expect(source.getByRole('status')).toHaveText(saved)
+			const connection = connectionSchema.parse(
+				await worker.evaluate(
+					async () => (await chrome.storage.local.get('clipper.connection'))['clipper.connection']
+				)
+			)
+			await expect
+				.poll(async () =>
+					(
+						await auditDb.all(
+							app.libraryDocuments.where({ sourceUrl: `${sourceUrl}/after-restore` })
+						)
+					).map((row) => row.libraryId)
+				)
+				.toEqual([connection.accountId])
 			await reader.reload()
 			await expect(
 				reader.getByRole('link', { name: 'Rendered browser article', exact: true })

@@ -1,3 +1,4 @@
+import { qualifyColdOfflineWrite } from '../../../packages/local-first/fixtures/foundation/cold-offline.js'
 import { financeFixture } from './helpers/worker-fixture.js'
 import { chromium, expect, test, type Page } from '@playwright/test'
 import { seedTransaction } from './helpers/transactions.js'
@@ -60,65 +61,72 @@ test(
 			await expect
 				.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
 				.toBe(true)
-			await context.close()
-
-			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
-			page = await context.newPage()
-			await page.goto(route)
-			await page.getByRole('button', { name: 'Attachment details: first.pdf', exact: true }).click()
-			let dialog = page.getByRole('dialog', { name: 'first.pdf', exact: true })
-			let url = await dialog
-				.getByRole('link', { name: 'Open Attachment', exact: true })
-				.getAttribute('href')
-			if (!url) throw new Error('Missing cold offline PDF URL')
-			expect(
-				await page.evaluate(
-					async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
-					url
-				)
-			).toEqual([...bytes])
-			await page.keyboard.press('Escape')
-			await page
-				.getByLabel('Add Attachments', { exact: true })
-				.setInputFiles({ name: 'offline.pdf', mimeType: 'application/pdf', buffer: bytes })
-			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
-			await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(2)
-			await context.close()
-
-			context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
-			page = await context.newPage()
-			await page.goto(route)
-			const ordered = page.getByRole('button', { name: /^Attachment details:/ })
-			await expect(ordered).toHaveCount(2)
-			await expect(ordered.nth(0)).toHaveAccessibleName('Attachment details: first.pdf')
-			await expect(ordered.nth(1)).toHaveAccessibleName('Attachment details: offline.pdf')
-			await page
-				.getByRole('button', { name: 'Attachment details: offline.pdf', exact: true })
-				.click()
-			dialog = page.getByRole('dialog', { name: 'offline.pdf', exact: true })
-			url = await dialog
-				.getByRole('link', { name: 'Open Attachment', exact: true })
-				.getAttribute('href')
-			if (!url) throw new Error('Missing persisted offline PDF URL')
-			expect(
-				await page.evaluate(
-					async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
-					url
-				)
-			).toEqual([...bytes])
-			const rows = await attachmentState(page, seed.id)
-			const added = rows.find((row) => row.fileName === 'offline.pdf')
-			if (!added) throw new Error('Missing offline attachment after restart')
-			await context.setOffline(false)
-			// Reconnect can refuse a remote read while Jazz renews the credential.
-			// Retry the read and exact-byte assertion within the existing sync budget.
-			await expect(async () => {
-				const file = await financeFixture(page, 'transaction-attachments.e2e:104', added.fileId)
-				expect({ mimeType: file?.mimeType, bytes: Object.values(file?.data ?? {}) }).toEqual({
-					mimeType: 'application/pdf',
-					bytes: [...bytes]
-				})
-			}).toPass({ timeout: 15_000 })
+			await qualifyColdOfflineWrite({
+				close: () => context.close(),
+				reopenOffline: async () => {
+					context = await chromium.launchPersistentContext(profile, { baseURL, offline: true })
+					page = await context.newPage()
+				},
+				write: async () => {
+					await page.goto(route)
+					await page
+						.getByRole('button', { name: 'Attachment details: first.pdf', exact: true })
+						.click()
+					let dialog = page.getByRole('dialog', { name: 'first.pdf', exact: true })
+					let url = await dialog
+						.getByRole('link', { name: 'Open Attachment', exact: true })
+						.getAttribute('href')
+					if (!url) throw new Error('Missing cold offline PDF URL')
+					expect(
+						await page.evaluate(
+							async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
+							url
+						)
+					).toEqual([...bytes])
+					await page.keyboard.press('Escape')
+					await page
+						.getByLabel('Add Attachments', { exact: true })
+						.setInputFiles({ name: 'offline.pdf', mimeType: 'application/pdf', buffer: bytes })
+					await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+					await expect.poll(() => attachmentState(page, seed.id)).toHaveLength(2)
+				},
+				read: async () => {
+					await page.goto(route)
+					const ordered = page.getByRole('button', { name: /^Attachment details:/ })
+					await expect(ordered).toHaveCount(2)
+					await expect(ordered.nth(0)).toHaveAccessibleName('Attachment details: first.pdf')
+					await expect(ordered.nth(1)).toHaveAccessibleName('Attachment details: offline.pdf')
+					await page
+						.getByRole('button', { name: 'Attachment details: offline.pdf', exact: true })
+						.click()
+					const dialog = page.getByRole('dialog', { name: 'offline.pdf', exact: true })
+					const url = await dialog
+						.getByRole('link', { name: 'Open Attachment', exact: true })
+						.getAttribute('href')
+					if (!url) throw new Error('Missing persisted offline PDF URL')
+					expect(
+						await page.evaluate(
+							async (source) => [...new Uint8Array(await (await fetch(source)).arrayBuffer())],
+							url
+						)
+					).toEqual([...bytes])
+				},
+				reconnect: async () => {
+					const rows = await attachmentState(page, seed.id)
+					const added = rows.find((row) => row.fileName === 'offline.pdf')
+					if (!added) throw new Error('Missing offline attachment after restart')
+					await context.setOffline(false)
+					// Reconnect can refuse a remote read while Jazz renews the credential.
+					// Retry the read and exact-byte assertion within the existing sync budget.
+					await expect(async () => {
+						const file = await financeFixture(page, 'transaction-attachments.e2e:104', added.fileId)
+						expect({ mimeType: file?.mimeType, bytes: Object.values(file?.data ?? {}) }).toEqual({
+							mimeType: 'application/pdf',
+							bytes: [...bytes]
+						})
+					}).toPass({ timeout: 15_000 })
+				}
+			})
 		} finally {
 			await context.close()
 		}

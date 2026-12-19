@@ -44,7 +44,7 @@ const transaction = createWorkspaceCreationTransaction<
 	ReturnType<Transaction['commit']>
 >({
 	open: ({ draft }) => draft.db.beginTransaction(),
-	retainDetached: (receipt, { draft }) => retainFinanceTransaction(draft.db, receipt),
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(receipt),
 	readLocal: async (tx, { draft }) => {
 		const results = await Promise.allSettled([
 			relatedRead(() => tx.all(app.profiles.where({ userId: draft.userId }))),

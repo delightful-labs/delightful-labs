@@ -24,6 +24,7 @@ jobs:
       local_first: ${{ steps.selection.outputs.local_first }}
       finance: ${{ steps.selection.outputs.finance }}
       clipper: ${{ steps.selection.outputs.clipper }}
+      foundation_adapters: ${{ steps.selection.outputs.local_first == 'true' || steps.selection.outputs.finance == 'true' || steps.selection.outputs.clipper == 'true' }}
       markdown_only: ${{ steps.selection.outputs.markdown_only }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -119,7 +120,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       # Match the frozen Playwright version; browser libraries and binaries are preinstalled.
-      image: mcr.microsoft.com/playwright:v1.60.0-noble@sha256:9bd26ad900bb5e0f4dee75839e957a89ae89c2b7ab1e76050e559790e946b948
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:06a9939e57531807f8d5fd76ce44b53165ffb7d7501d87ab10e285c20b1e971f
       options: --init --shm-size=1g
     timeout-minutes: 15
     steps:
@@ -162,3 +163,25 @@ jobs:
           path: packages/local-first/.xstate-test/
           retention-days: 14
           if-no-files-found: ignore
+
+  foundation-adapters:
+    needs: plan
+    if: ${{ always() && (needs.plan.result != 'success' || needs.plan.outputs.foundation_adapters == 'true') }}
+    name: Common production adapter contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require successful check selection
+        if: ${{ needs.plan.result != 'success' }}
+        run: exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.22.2'
+      - run: npm install --global pnpm@10.28.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:libraries
+      - run: pnpm monorepo:check-links
+      - run: pnpm test:foundation-adapters

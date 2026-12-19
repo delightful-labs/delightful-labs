@@ -93,7 +93,9 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 						super(url, options)
 						if (!String(url).includes('application.worker')) return
 						let view: Extract<WorkerReply, { type: 'VIEW' }> | undefined
-						let previous: string | undefined
+						let previous:
+							| import('../../src/lib/runtime/worker/views.js').RuntimeView['scope']
+							| undefined
 						this.addEventListener('message', ({ data }: MessageEvent<WorkerReply>) => {
 							if (data.type === 'VIEW') view = data
 						})
@@ -107,7 +109,7 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 							})
 						}
 						window.viewportReplacementReady = () =>
-							!!view?.library && view.library.scope !== previous
+							!!view?.library && JSON.stringify(view.library.scope) !== JSON.stringify(previous)
 					}
 				}
 			}
@@ -198,7 +200,7 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 			closed = true
 		})
 		await worker.evaluate(() =>
-			self.dispatchEvent(new MessageEvent('message', { data: { type: 'SHUTDOWN' } }))
+			self.dispatchEvent(new MessageEvent('message', { data: { type: 'CLOSE' } }))
 		)
 		await expect.poll(() => draining).toBe(true)
 		expect(closed).toBe(false)

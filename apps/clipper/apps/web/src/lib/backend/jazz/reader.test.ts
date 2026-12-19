@@ -42,7 +42,7 @@ async function change(account: Awaited<ReturnType<typeof owner>>, draft: ReaderC
 	const result = await toPromise(
 		createActor(account.records.reader.stage, {
 			input: {
-				attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+				attempt: { operationId, draft }
 			}
 		}).start()
 	)
@@ -123,8 +123,6 @@ it('blocks missing reading parents and rejects invalid commands before staging a
 			input: {
 				attempt: {
 					operationId,
-					workspaceId: operationId,
-					membershipId: operationId,
 					draft: {
 						documentId: crypto.randomUUID(),
 						field: 'position',

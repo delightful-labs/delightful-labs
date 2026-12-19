@@ -1,3 +1,4 @@
+import type { TransactionIdentity } from '../../contracts/domain-transaction.js'
 import { createWorkspaceTransactionOperation } from './transaction.js'
 import type { TrackedWorkspaceTransactionCapability } from '../../contracts/workspace-transaction.js'
 import type {
@@ -65,14 +66,37 @@ export function createTransactionOperation<
 }
 
 /** Preserve the established native callback API through the same transaction owner. */
-export function createWorkspaceCreationTransaction<Draft, Transaction, Records, Receipt, Write>(
-	capability: WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Receipt, Write>
+export function createTransaction<
+	Draft,
+	Transaction,
+	Records,
+	Receipt,
+	Write,
+	Identity extends TransactionIdentity = TransactionIdentity
+>(
+	capability: WorkspaceCreationTransactionCapability<
+		Draft,
+		Transaction,
+		Records,
+		Receipt,
+		Write,
+		Identity
+	>
 ) {
-	return createTransactionOperation<Draft, Transaction, Records, Receipt, Write>({
+	return createTransactionOperation<Draft, Transaction, Records, Receipt, Write, Identity>({
 		...capability,
 		readLocal: (transaction, attempt, call) =>
 			call(() => capability.readLocal(transaction, attempt)),
 		stage: (transaction, attempt, records, call) =>
 			call(() => capability.stage(transaction, attempt, records))
 	})
+}
+
+/** Workspace creation keeps its explicit journal identity; ordinary operations do not fabricate one. */
+export function createWorkspaceCreationTransaction<Draft, Transaction, Records, Receipt, Write>(
+	capability: WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Receipt, Write>
+) {
+	return createTransaction<Draft, Transaction, Records, Receipt, Write, WorkspaceCreationIdentity>(
+		capability
+	)
 }

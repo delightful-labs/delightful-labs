@@ -41,9 +41,9 @@ export function createRecoveryPhraseMachine(
 	const actors = {
 		// One leaf plus result correlation. Availability and lifecycle decisions stay in guards.
 		reveal: createAsyncLogic<RevealedPhrase, AvailableRecoveryScope>({
-			run: async ({ input }) => ({
+			run: async ({ input, signal }) => ({
 				scope: input,
-				phrase: await capability.readPhrase(input)
+				phrase: await capability.readPhrase(input, signal)
 			})
 		})
 	}

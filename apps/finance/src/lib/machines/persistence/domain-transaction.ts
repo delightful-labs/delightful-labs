@@ -1,17 +1,18 @@
+export { retainDetachedTransaction as retainFinanceTransaction } from 'delightful-local-first/transactions/detached'
+import { createJazzTransactionLifecycle as createFinanceTransactionLifecycle } from 'delightful-local-first/backend/jazz/transaction'
+export { createJazzTransactionLifecycle as createFinanceTransactionLifecycle } from 'delightful-local-first/backend/jazz/transaction'
 import type { WorkspaceCreationTransactionCapability } from 'delightful-local-first/workspace/creation/contracts'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
-import { PersistedWriteRejectedError } from 'jazz-tools'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import type { Db } from 'jazz-tools'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { Snapshot, ActorInstance } from 'xstate'
 import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
 import type {
+	TransactionIdentity,
 	DomainTransactionResult,
 	TransactionDomainSpawner,
-	TransactionDomainInput,
-	DomainTransactionLifecycle
+	TransactionDomainInput
 } from 'delightful-local-first/transactions/contracts'
-import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
 import type {
 	FormInterruption,
 	FormSettlement,
@@ -28,32 +29,6 @@ export type FinancePersistenceCompletion = {
 	reason?: string
 }
 type Domain = ActorInstance<Snapshot<FinanceReceipt>, { type: 'STAGE' | 'CANCEL' | 'SHUTDOWN' }>
-const detached = new WeakMap<object, Set<DetachedTransaction<unknown, unknown>>>()
-export function retainFinanceTransaction(
-	db: object,
-	receipt: DetachedTransaction<unknown, unknown>
-) {
-	const retained = detached.get(db) ?? new Set()
-	retained.add(receipt)
-	detached.set(db, retained)
-}
-/** Retained native receipts share the admitted database lifetime; never replay or infer rollback safety. */
-export function createFinanceTransactionLifecycle<
-	Resource extends { commit(): Receipt; rollback(): Promise<boolean> },
-	Receipt
->(
-	db: { beginTransaction(): Resource },
-	persistLocal: (write: Receipt) => void | PromiseLike<void>
-): DomainTransactionLifecycle<Resource, Receipt> {
-	return {
-		open: () => db.beginTransaction(),
-		commit: (tx) => tx.commit(),
-		persistLocal,
-		rollback: (tx) => tx.rollback(),
-		isRejected: (error) => error instanceof PersistedWriteRejectedError,
-		retainDetached: (receipt) => retainFinanceTransaction(db, receipt)
-	}
-}
 export function financeTransactionLifecycle(db: FinanceTransactionDb) {
 	return createFinanceTransactionLifecycle(db, (write: Write) => write.wait({ tier: 'local' }))
 }
@@ -102,7 +77,7 @@ export function createFinancePersistence<
 	db: FinanceTransactionDb,
 	options: {
 		parse: (input: Draft) => Draft
-		identity: (input: Draft) => { operationId: string; workspaceId: string }
+		identity: (input: Draft) => TransactionIdentity
 		finish: (input: Draft, completion: FinancePersistenceCompletion) => Result
 		isCurrentObservation?: (input: Draft, observation: FormObservation<Observation>) => boolean
 	} & (
@@ -118,7 +93,8 @@ export function createFinancePersistence<
 						FinanceTransaction,
 						Records,
 						FinanceReceipt,
-						Write
+						Write,
+						TransactionIdentity
 					>,
 					'readLocal' | 'assess' | 'stage'
 				>
@@ -140,7 +116,7 @@ export function createFinancePersistence<
 					interruptDomain: (child, event) => child.send(event)
 				}
 			)
-		: createWorkspaceCreationTransaction({
+		: createTransaction<Draft, FinanceTransaction, Records, FinanceReceipt, Write>({
 				...financeTransactionLifecycle(db),
 				...options.transaction
 			})
@@ -256,7 +232,7 @@ export function createFinancePersistence<
 										const request = required(context.record.request),
 											identity = options.identity(request)
 										return {
-											attempt: { ...identity, membershipId: identity.operationId, draft: request }
+											attempt: { operationId: identity.operationId, draft: request }
 										}
 									},
 									onDone: (args) => ({

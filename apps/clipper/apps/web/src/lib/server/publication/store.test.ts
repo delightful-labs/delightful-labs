@@ -50,8 +50,6 @@ async function stage(
 		input: {
 			attempt: {
 				operationId,
-				workspaceId: publication.libraryId,
-				membershipId: publication.libraryId,
 				draft: publication
 			}
 		}

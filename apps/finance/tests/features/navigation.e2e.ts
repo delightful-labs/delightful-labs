@@ -22,8 +22,11 @@ test(
 		await openSidebarSection(page, 'Settings')
 		const link = navigation.getByRole('link', { name: 'Workspaces', exact: true })
 		await expect(link).toHaveAttribute('href', `/settings/workspace?workspace=${workspaceId}`)
+		await page.evaluate(() => window.financeFixture.holdViews())
 		await link.click()
 		await expect(page).toHaveURL(`/settings/workspace?workspace=${workspaceId}`)
+		await expect(page.getByRole('textbox', { name: 'Workspace name', exact: true })).toBeHidden()
+		await page.evaluate(() => window.financeFixture.releaseViews())
 		await expect(selector).toHaveValue(workspaceId)
 		await expect(page.getByRole('textbox', { name: 'Workspace name', exact: true })).toHaveValue(
 			'Navigation workspace'

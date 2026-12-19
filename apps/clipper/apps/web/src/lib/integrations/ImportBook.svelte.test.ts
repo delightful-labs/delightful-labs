@@ -1,3 +1,4 @@
+import { testWorkerScope } from '../runtime/worker/protocol.test-support.js'
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, unmount } from 'svelte'
 import ImportBook from './ImportBook.svelte'
@@ -26,8 +27,8 @@ function fixture(initial?: LibraryRender['view']['epubImport']) {
 	let current: LibraryRender = {
 		bookReader: selectBookReaderView(undefined),
 		bookRevision: '',
-		scope: crypto.randomUUID(),
-		accountScope: crypto.randomUUID(),
+		scope: testWorkerScope(),
+		accountScope: 1,
 		rows: [],
 		total: 0,
 		hasMore: false,

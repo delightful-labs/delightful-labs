@@ -558,8 +558,7 @@ export function createIndependentTransactionPersistenceMachine(db: TransactionDb
 	return createFinancePersistence(db, {
 		parse: (input: IndependentTransactionInput) => inputSchema.parse(input),
 		identity: (input) => ({
-			operationId: input.transactionId,
-			workspaceId: input.values.organizationId
+			operationId: input.transactionId
 		}),
 		spawnDomain: (spawn, input) => spawn(domain, { input }),
 		finish: (input, completion): IndependentTransactionResult =>

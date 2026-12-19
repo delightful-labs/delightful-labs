@@ -7,14 +7,13 @@ let failed = false
 let released = false
 
 const fixture = {
-	open(appId: string) {
+	open(_appId: string) {
 		client = openApplicationClient({
-			appId,
 			serverUrl: location.origin + '/jazz',
 			publish: (next) => {
 				view = next
 			},
-			recovery: () => {},
+
 			failed: () => {
 				failed = true
 			},

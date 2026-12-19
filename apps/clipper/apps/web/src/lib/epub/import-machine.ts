@@ -4,9 +4,9 @@ import type { BrowserJobWorker } from 'delightful-local-first/worker/browser-job
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
 import type { OwnedOperationSpawner } from 'delightful-local-first/lifecycle/operation/contracts'
 import type {
-	WorkspaceCreationAttempt,
-	WorkspaceCreationResult
-} from 'delightful-local-first/workspace/creation/contracts'
+	TransactionAttempt,
+	DomainTransactionResult
+} from 'delightful-local-first/transactions/contracts'
 import { defaultLimits, type PreparedBook } from 'delightful-epub/contracts'
 import type { Document } from '../capture/document-schema.js'
 import type { OrganizationRequest } from '../capture/organization.js'
@@ -28,8 +28,8 @@ import {
 } from './contracts.js'
 
 type Shutdown = { type: 'SHUTDOWN' }
-type StorageInput = { attempt: WorkspaceCreationAttempt<EpubStorageDraft> }
-type StorageResult = WorkspaceCreationResult<EpubStorageDraft, SyncReceipt>
+type StorageInput = { attempt: TransactionAttempt<EpubStorageDraft> }
+type StorageResult = DomainTransactionResult<EpubStorageDraft, SyncReceipt>
 export type EpubImportInput = EpubImportRequest & { generation: number }
 export type EpubImportCapability = {
 	libraryId: string
@@ -306,8 +306,6 @@ export function createEpubImportMachine(io: EpubImportCapability) {
 										input: {
 											attempt: {
 												operationId: required(context.draft).operationId,
-												workspaceId: io.libraryId,
-												membershipId: required(context.identity).documentId,
 												draft: required(context.draft)
 											}
 										}

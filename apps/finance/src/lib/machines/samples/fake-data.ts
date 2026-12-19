@@ -85,7 +85,7 @@ const transaction = createWorkspaceCreationTransaction<
 	Write
 >({
 	open: ({ draft }) => draft.scope.db.beginSerializableTransaction(),
-	retainDetached: (receipt, { draft }) => retainFinanceTransaction(draft.scope.db, receipt),
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(receipt),
 	commit: (tx) => tx.commit(),
 	rollback: (tx) => tx.rollback(),
 	readLocal: (tx, attempt) => readSnapshot(tx, attempt.draft.scope, ReadTier.LocalFirst),

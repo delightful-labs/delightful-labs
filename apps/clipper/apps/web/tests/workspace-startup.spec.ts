@@ -1,3 +1,8 @@
+import { expectUnansweredAuthority } from '../../../../../packages/local-first/fixtures/foundation/native-proof.js'
+import { chromium } from '@playwright/test'
+import { openAddLink } from './add-link.js'
+import { openArticleActions } from './article-actions.js'
+import { expectLibrarySynced, expectLibraryReady, readRecoveryPhrase } from './account-ui.js'
 import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { startLocalJazzServer } from './browser-core.js'
@@ -23,6 +28,95 @@ async function startAuthority() {
 test.beforeAll(async () => {
 	dataDir = await mkdtemp(join(tmpdir(), 'clipper-independent-startup-'))
 	await startAuthority()
+})
+
+test('production Worker cold reopening saves with an opened unanswered authority and reconciles', async ({
+	baseURL
+}, testInfo) => {
+	if (!baseURL) throw new Error('Missing isolated Clipper URL')
+	const profile = testInfo.outputPath('production-worker-profile')
+	let context = await chromium.launchPersistentContext(profile, { baseURL })
+	let silent: ReturnType<typeof createSilentJazzProxy> | undefined
+	try {
+		let page = await context.newPage()
+		await page.goto('/')
+		await expectLibraryReady(page)
+		const phrase = await readRecoveryPhrase(page)
+		// Capture failure is a domain fact; the actual Worker persists the article locally.
+		await page.route('**/api/capture/*', (route) => route.abort())
+		await openAddLink(page)
+		await page
+			.getByLabel('Article URL', { exact: true })
+			.fill('https://example.invalid/native-unanswered')
+		await page
+			.getByRole('dialog', { name: 'Add link', exact: true })
+			.getByRole('button', { name: 'Add link', exact: true })
+			.click()
+		const row = page.locator('[data-article-id]').first()
+		await expect(row).toBeVisible()
+		const id = await row.getAttribute('data-article-id')
+		if (!id) throw new Error('Missing production article identity')
+		await expectLibrarySynced(page)
+		await context.close()
+		await authority.stop()
+		silent = createSilentJazzProxy('http://127.0.0.1:5181')
+		silent.silence()
+		await silent.listen(5181)
+		context = await chromium.launchPersistentContext(profile, { baseURL })
+		page = await context.newPage()
+		await page.goto('/')
+		await expectLibraryReady(page)
+		const saved = page.locator(`[data-article-id="${id}"]`)
+		await expect(saved).toBeVisible()
+		await (
+			await openArticleActions(saved)
+		)
+			.getByRole('button', { name: 'Favorite', exact: true })
+			.click()
+		await expect(
+			(await openArticleActions(saved)).getByRole('button', {
+				name: 'Remove favorite',
+				exact: true
+			})
+		).toBeEnabled()
+		await expectUnansweredAuthority(silent)
+		await context.close()
+		await silent.close()
+		silent = undefined
+		await startAuthority()
+		context = await chromium.launchPersistentContext(profile, { baseURL })
+		page = await context.newPage()
+		await page.goto('/')
+		await expectLibraryReady(page)
+		await expect(
+			(await openArticleActions(page.locator(`[data-article-id="${id}"]`))).getByRole('button', {
+				name: 'Remove favorite',
+				exact: true
+			})
+		).toBeVisible()
+		const audit = createJazz({
+			app,
+			permissions,
+			store: remote({ url: authority.url, appId: authority.appId, secret: browserCoreSecret }),
+			authenticate: acceptDeviceAccounts
+		})
+		try {
+			await audit.ready()
+			const db = await getJazzBackendDb(audit)
+			await expect
+				.poll(() => db.one(app.libraryDocuments.where({ id })))
+				.toMatchObject({ favorite: true })
+		} finally {
+			await audit.close()
+		}
+		expect(await readRecoveryPhrase(page)).toBe(phrase)
+	} finally {
+		await context.close()
+		if (silent) {
+			await silent.close()
+			await startAuthority()
+		}
+	}
 })
 
 for (const connection of ['offline', 'unanswered']) {
@@ -89,8 +183,7 @@ for (const connection of ['offline', 'unanswered']) {
 			// An idle native client need not send application traffic. Qualify
 			// the unanswered connection after startup and the local write ask for it.
 			if (silent) {
-				await expect.poll(() => silent?.observed.opened ?? 0).toBeGreaterThan(0)
-				await expect.poll(() => silent?.observed.clientBytes ?? 0).toBeGreaterThan(0)
+				await expectUnansweredAuthority(silent)
 			}
 			await silent?.close()
 			silent = undefined

@@ -44,6 +44,14 @@ every SDK gap. On upgrades, look for custom code that native APIs can remove
 before extending existing wrappers. Preserve actual data and settlement
 requirements without generalizing them into hypothetical requirements.
 
+## Shared version ownership
+
+The root `pnpm-workspace.yaml` catalog owns exact runtime and shared tool versions.
+Workspace dependencies use `catalog:` for those entries; library peer ranges still
+express compatibility rather than selecting another installed runtime. Update the
+catalog and lock together, qualify both app adapters and retain SDK-owned internal
+dependency resolution. Do not pin a consumer independently to hide integration drift.
+
 ## Package integration
 
 At existing Zod boundaries, infer DTO types and compose canonical fields with

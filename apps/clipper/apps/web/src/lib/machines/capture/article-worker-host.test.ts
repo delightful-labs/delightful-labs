@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import { createActor, waitFor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import type { ArticleSaveResult } from '../../contracts/articles.js'
 import type {
 	QueueReport,
@@ -42,13 +42,7 @@ function fixture(
 	const saveShutdown = vi.fn()
 	const save = controlledSave(saved, saveShutdown)
 	const persistFailure = vi.fn(options.persistFailure ?? (async () => {}))
-	const failure = createWorkspaceCreationTransaction<
-		FailureDraft,
-		object,
-		boolean,
-		SyncReceipt,
-		object
-	>({
+	const failure = createTransaction<FailureDraft, object, boolean, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => true,

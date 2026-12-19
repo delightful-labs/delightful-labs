@@ -1,7 +1,7 @@
 import { fixtureDocument, fixtureAttachment } from '../../capture/fixtures.test-support.js'
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { createSaveArticleMachine } from './save-article.js'
 import { createSaveRecordMachine } from './save.js'
 import type { ArticleDraft } from '../../contracts/articles.js'
@@ -23,7 +23,7 @@ const draft: ArticleDraft = {
 	target: 'content'
 }
 function transaction<Draft>(blocked = false) {
-	return createWorkspaceCreationTransaction<Draft, object, null, SyncReceipt, object>({
+	return createTransaction<Draft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => null,
@@ -184,13 +184,7 @@ it.each([
 		const gate = Promise.withResolvers<void>()
 		const persistLocal = vi.fn(() => gate.promise)
 		const commit = vi.fn(() => ({}))
-		const stage = createWorkspaceCreationTransaction<
-			ArticleDraft,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<ArticleDraft, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open: () => ({}),
 			readLocal: async () => null,

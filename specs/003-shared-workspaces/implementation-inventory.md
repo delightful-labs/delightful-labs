@@ -1,5 +1,120 @@
 # Shared workspace implementation inventory
 
+## Foundation alignment implementation (2026-12-18)
+
+The implementation starts from main `0603b350` (PR #73). The user authorized the
+full alignment, tests and commits, with minimal added code, reuse and colocated
+coverage. The December 13 review below is the historical finding baseline.
+
+| Requirement | Shared owner and production adoption |
+| --- | --- |
+| FP-01 / FP-03 | `worker/realm-close` owns custody admission, acquisition/session deadlines, session/store/broker order and exact native close receipts. Both application Workers invoke it after their domain drains. `worker/window-client` owns command/view admission, pending requests, detach, overdue close and release after CLOSED in both Windows. |
+| FP-02 | Both apps use `recovery/coordination`, including validation before drain, held-write release, identity mutation and shutdown settlement. Navigation is optional. Clipper removes its restoration flow and Worker phrase actor; both Windows use the shared recovery interaction and private `recovery/worker-port` transport. Extension confirmation observes the same coordinator. |
+| FP-04 | `backend/jazz/account-store/binding` resolves configuration and existing registry keys. `worker/application-protocol`, `worker/scope` and `recovery/worker-port` own common OPEN/CLOSE/reload, bounded session/selection/lease/attachment correlation and private phrase requests. Clipper removes UUID-only command correlation and its ID-minting actor. Native host close schemas have one owner. |
+| FP-05 | `backend/jazz/transaction` owns native open/commit/rollback/local receipt/rejection and custody leaves. `transactions/workflow` accepts an operation-only identity. Both apps remove fabricated workspace/membership IDs from ordinary operations; real creation identities remain intact. |
+| FP-06 | `feedback` owns the ready-to-render message/variant and state metadata contract. Financial outcomes narrow the common variant schema where needed. The existing shared localization ownership rule remains authoritative; app copy/catalogs remain private and unchanged. The root exact-version catalog owns the common runtime/tool family. |
+| FP-07 / FP-08 | Native Jazz retains credential, storage and settlement authority. Existing shared XState owners coordinate lifetimes; no session facade, retry manager, schema migration, namespace reset or production Clipper sharing is added. Both production consumers replace the extracted orchestration together. |
+| FP-09 | `backend/jazz/worker-build` owns SDK/WASM resolution, one Worker module graph and one installed SSR SDK/provider/native-engine graph. Both apps use the existing shared hosted client. `testing/jazz-server` owns disposable native core/backend lifetimes; both use the existing shared transport proxy. The common browser fixtures own cold offline write/read/reconnect sequencing and unanswered-connection evidence. |
+| FP-10 | Lifecycle tests and the generated close model live beside shared owners. `fixtures/foundation` runs one contract against real Finance/Clipper production compositions, reusing colocated app fixtures. App tests retain domain and native wiring assertions. Redundant custody/configuration tests and replaced private owners are removed. |
+
+Retained app roots own actual features: Finance financial forms, routes, provider
+navigation and financial access rules; Clipper capture, reader/Window surface
+leases, content staging and extension connection confirmation. These supply domain
+drains and native effects to the shared owners. They do not implement another
+session, recovery, transaction or native-close lifecycle. Selection visibility and
+Clipper's canonical private root remain product policies. Existing stored account
+selection keys and deployment environments are preserved. SDK session configuration
+passes `scope` only for a real legacy account namespace; derived endpoint scope
+is storage/transport correlation and must not disable native founding discovery.
+Clipper's session generation follows the actual native binding, even when its
+recovery capability object remains stable across A → B → A.
+
+The localization boundary is explicitly retained from
+[shared guidance](../../.agents/guidance/localization.md#ownership-and-translation):
+machines select/translate workflow messages; static labels can translate in
+Svelte. Finance and Local First keep Paraglide and Clipper keeps its existing typed
+i18next catalog. Compiler 3 uses supported file-module output for Finance's Worker
+bundle. This is an integration setting, not a catalog or wording migration.
+
+The common production-composition suite covers invalid recovery without drain,
+held writes before recovery/close, A → B → A, duplicate close, retained native
+custody, overdue closure retaining the original native owner through its late
+receipt, and failed store release. Colocated shared suites cover unknown/rejected
+settlement, late native acquisition, exact broker receipts, detach, failure and
+overdue owners. The common browser sequence closes the entire browser twice,
+writes/reads offline and then requires authoritative acceptance after the
+fixture's supported five-second Jazz session lifetime has expired. Native broker
+proof expiry/signature/audience/identity cases remain separate qualification.
+Independent-replica tests supplement the production Worker cases.
+
+### Alignment qualification (2026-12-18)
+
+Commits `fcc3b782` and `d20db67d` implement FP-01 through FP-10 from main
+`0603b350`. A final CI correction aligns Local First's pinned browser container
+with the same Playwright 1.64.0 image/digest already used by the other jobs.
+The common production-adapter suite is a selected, fail-closed CI job for either
+app or Local First; its 14 cases typecheck and pass against both actual host
+compositions. It controls native effects through existing colocated fixtures,
+and does not replace the separate real-browser/native evidence below.
+
+| Qualification | Result |
+| --- | --- |
+| Local First unit/model suites | 1,576 tests, 85 files pass; library types and lint pass. |
+| Local First native fixtures | 20 capture/export, 60 IndexedDB account-store, 10 private-creation and 72 browser restore cases pass; 7 existing optional restore measurements remain skipped. |
+| Local First presentation/browser bindings | Storybook builds and all 63 browser scenarios pass. |
+| Finance unit/native-backup suites | 1,998 unit tests and 34 native backup tests pass; application/test types pass. |
+| Clipper unit/component suites | 1,002 unit tests and 40 component tests pass; web/extension types and lint pass. |
+| Common production adapters | 14 tests pass, including held writes, invalid recovery, stale A → B → A commands, retained custody, overdue native close and failed store release. |
+| Finance native browser bindings | 69 cases pass. |
+| Finance startup and attachments | 7 startup and 10 attachment scenarios pass, including complete offline browser restarts, expired native sessions, unanswered connections, later authority rejection and authoritative attachment bytes. |
+| Clipper production Worker and handover | 31 Worker scenarios and 6 handover cases pass, including native proof expiry, signature/audience/identity refusal and retained resource cleanup. |
+| Clipper workspace startup | 5 scenarios pass, including actual production-Worker demand through an opened connection with sent work and withheld replies, plus independent partial replicas and later permission rejection. |
+| Clipper extension and offline shell | 12 extension and 13 production offline scenarios pass; retained annotations and EPUB edits survive two complete offline browser restarts and authoritative reconciliation. |
+| EPUB integration | 4 convergence and 42 native storage tests pass; 15 package scenarios pass in each of Chromium, Firefox and WebKit. |
+| Other catalog consumers | UI 134, website 152 and Tags 6 tests pass; types pass. UI build and both Storybook builds pass, with 34 UI browser and 213 Storybook browser cases passing; 13 existing device-inapplicable cases skip. EPUB package verification passes. |
+| Public package/build boundaries | Frozen installation, library packaging/publint, packed consumer execution/types, native Worker packed-close fixture and physical injected peer links pass. |
+| Production app builds | Finance and Clipper Vercel-adapter builds complete locally with build-only preview configuration. No hosted build/deployment or production cutover is claimed. |
+| Monorepo integration | 26 tooling tests, physical dependency links and guidance/link/discovery checks in all six contexts pass. |
+
+The cold browser contract uses supported five-second native sessions on disposable
+authorities, waits past expiry and requires a fresh authoritative read after
+reconnect. It does not move the real authority's clock or substitute a transport
+double for native identity/credential behavior. The unanswered fixtures separately
+assert both connection establishment and sent application work. Extension
+confirmation is followed by an actual authority row check before web assertions.
+
+Code economy is measured against `0603b350`: across the two implementation commits,
+the tracked diff removes 421 net lines. Production `src` changes add 256 net lines
+(excluding tests, colocated test-support and the native test-server helper).
+This is consolidation plus newly shared lifecycle/correlation behavior, not a
+claim that runtime source shrank. Shared tests replace redundant app custody,
+configuration and close suites; app fixtures are extracted rather than copied.
+No third-party dependency, product copy, stored namespace or data migration is
+introduced.
+
+Local First and Clipper full formatting checks pass. Finance's touched files
+pass; its full formatter also reports four tracked files byte-identical to main
+(`README.md`, the pre-auth generated schema/permissions and Toshl backup helper)
+and three ignored Inlang metadata/readme files generated by the compiler. The
+four tracked failures reproduce when formatting main's bytes. They are outside
+the alignment diff and are not rewritten as part of qualification.
+
+### PR #74 CI follow-up (2026-12-19)
+
+The first hosted run passed Foundation, Clipper and EPUB qualification. Finance
+passed every job except one of 59 workspace browser cases: returning to settings
+could expose the previous form while the Worker acknowledged the new route.
+The deletion-panel visibility exception bypassed the existing navigation gate,
+so an early name edit carried a stale revision and was correctly rejected.
+Require the existing navigation acknowledgement for that exception too. The
+existing navigation scenario now holds actual Worker views until it verifies
+the stale form is hidden, then releases them and checks editing and the original
+database session. This reproduces the failure before the fix without adding a
+parallel test or changing command admission, timeouts or retry counts.
+The strengthened scenario fails against the previous build and passes with the
+gate correction. All 11 navigation/settings browser scenarios pass, along with
+Finance application and E2E types, touched-file formatting and shared guidance.
+
 ## Foundation parity review (2026-12-13)
 
 Reviewed the production Finance web, Clipper web and Clipper extension entry points
@@ -16,7 +131,57 @@ an SDK or a transaction factory does not establish identical lifecycle behavior.
 Neither app should become the copied template for the other: consolidate the
 best-qualified behavior into Local First and adopt it in both consumers together.
 
-### Already aligned
+### Historical first custody increment (2026-12-18, `fcc3b782`)
+
+The first increment moved realm-lifetime retention and close admission into
+Local First's `transactions/detached`. Finance domain writes, bootstrap and additional creation
+use that same retention; Clipper replaces its local Set and close check with the
+shared exports. Finance checks admission after domain drain and before session
+release, refusing session/store/broker closure when native custody remains.
+Settled promises alone do not clear custody or prove cleanup; no replay, rollback
+or automatic release is added. That increment initially kept the Finance database argument; the full alignment
+above removes it and centralizes close admission in `worker/realm-close`.
+
+Tests live beside the shared owner. Clipper's existing host test and a Finance
+host regression qualify app wiring without duplicating the transaction lifecycle
+suite. Finance fixtures use fresh shared retention instances to model separate
+Worker realms; production exposes no reset API. This is a bounded F1 increment,
+not completion of host/client, recovery or common production-adapter qualification.
+
+Qualification: 289 affected shared, Finance and Clipper tests pass, including
+native persistence and both host close bindings. Library builds, packed consumer
+checks, Local First/Finance/Clipper web and extension types, workspace links,
+guidance and whitespace checks pass. The final runtime source delta is +2 lines
+(excluding manifests, tests, fixtures and records). No browser restart, deployment
+or complete cross-app parity qualification is claimed by this increment.
+
+### Recovery convergence design adopted (2026-12-18)
+
+Clipper invokes the existing Local First session recovery coordinator in a
+region whose lifetime includes validation, library drain and native restoration.
+The owning library chart supplies its actual release receipt; invalid phrases do
+not withdraw its lease. The coordinator alone selects validation, drain permission,
+mutation and settlement. Navigation is an optional host continuation. Shutdown
+keeps both the domain and restoration owners until their real completion. Existing
+Finance coordination and extension existing-account admission remain in scope of
+the same contract. No new session manager, retry loop or product copy is introduced.
+
+### Runtime and tooling version selection (2026-12-18)
+
+The root pnpm catalog selects the newest versions already used in this workspace:
+Svelte 5.57.3, Kit 3.1.1, Vite 8.3.7, TypeScript 6.0.3, Vitest 4.1.11,
+Playwright 1.64.0 and Zod 4.6.7. Jazz 2.0.0-beta.11 and the existing pinned XState
+family remain common. Paraglide uses the existing library compiler 3.1.0 in both
+Finance and Local First; catalogs, keys, wording, locale strategies and formatter
+commands remain the same. Shared tools use the already installed exact Oxfmt,
+Oxlint and Node types versions in the catalog. SDK/auth internal dependencies keep
+their own native resolution. Shared checker, compiler, Storybook, icon and build
+tool declarations also use the exact catalog family already present in the
+workspace. pnpm injection remains explicit so app/library UI and SDK peers resolve
+to the same physical modules. This implements the user's direction to eliminate
+non-feature drift without adding a new third-party dependency.
+
+### Already aligned at the review baseline
 
 | Responsibility | Common implementation used by both apps |
 | --- | --- |
@@ -194,6 +359,9 @@ Evidence: the Finance, Clipper web/extension/root and Local First manifests and
 resolved local package versions. No dependency upgrade is part of this review.
 
 ### Beta.11 integration follow-up (2026-12-18)
+
+The findings in this subsection describe the integration baseline. The alignment
+implementation above records their replacements and qualification.
 
 The account-sharing integration exposes additional work under F2/F3/F4/F7 and
 FP-09. These are remaining normalization tasks, not new product differences or

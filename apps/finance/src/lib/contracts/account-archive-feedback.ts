@@ -1,6 +1,7 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 
-export const accountArchiveFeedback = z.strictObject({
+export const accountArchiveFeedback = workflowMessage.extend({
 	outcome: z.enum([
 		'succeeded',
 		'invalid',
@@ -13,7 +14,6 @@ export const accountArchiveFeedback = z.strictObject({
 	]),
 	settlement: z.enum(['notStarted', 'locallyPersisted', 'rejected', 'unknown']),
 	name: z.string(),
-	text: z.string(),
-	variant: z.enum(['success', 'error'])
+	variant: workflowMessage.shape.variant.extract(['success', 'error'])
 })
 export type AccountArchiveFeedback = z.infer<typeof accountArchiveFeedback>

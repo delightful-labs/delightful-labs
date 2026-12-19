@@ -62,11 +62,7 @@ export function createMachineObserver(logger: Logger, enabled: boolean) {
 		try {
 			const actor = event.actorRef
 			const machine = identifier(field(field(field(actor, 'logic'), 'config'), 'id'))
-			if (
-				machine === 'recovery-phrase' ||
-				machine === 'worker-recovery-owner' ||
-				String(field(actor, 'id')).includes('recovery-phrase')
-			)
+			if (machine === 'recovery-phrase' || String(field(actor, 'id')).includes('recovery-phrase'))
 				return
 			const snapshot: unknown = event.snapshot
 			const errorEvent = event.event.type === 'xstate.error.actor'

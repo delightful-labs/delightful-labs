@@ -17,9 +17,13 @@ export async function startJazzAuthority(input: {
 	port: number
 	origin: string
 	authenticate?: CreateJazzOptions['authenticate']
+	sessionTtlSeconds?: number
 	dataDir?: string
 }) {
 	const backend = createJazz({
+		...(input.sessionTtlSeconds === undefined
+			? {}
+			: { sessionTtlSeconds: input.sessionTtlSeconds }),
 		app,
 		permissions,
 		store: input.dataDir ? sqlite({ path: join(input.dataDir, 'core'), blobs: files() }) : memory(),

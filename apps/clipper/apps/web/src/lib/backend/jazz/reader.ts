@@ -111,8 +111,6 @@ export function createReaderRecords(
 					input: {
 						attempt: {
 							operationId,
-							workspaceId: operationId,
-							membershipId: operationId,
 							draft: change
 						}
 					}

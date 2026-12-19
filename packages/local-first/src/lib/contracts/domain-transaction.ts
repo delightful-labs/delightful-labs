@@ -2,23 +2,24 @@ import type { ActorInstance, EnqueueObject, Snapshot, SystemRegistry } from 'xst
 import type {
 	WorkspaceCreationAssessment,
 	WorkspaceCreationAttempt,
-	WorkspaceCreationIdentity,
 	WorkspaceCreationResult
 } from './workspace-creation.js'
 import type { RetainDetachedTransaction, NativeTransactionCall } from './transaction-custody.js'
+
+export type TransactionIdentity = Readonly<{ operationId: string }>
 
 export type { NativeTransactionCall } from './transaction-custody.js'
 
 /** Preserve existing workspace attempt identity while exposing domain-neutral composition. */
 export type TransactionAttempt<
 	Draft,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 > = WorkspaceCreationAttempt<Draft, Identity>
 export type TransactionAssessment<Receipt = never> = WorkspaceCreationAssessment<Receipt>
 export type DomainTransactionResult<
 	Draft,
 	Receipt,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 > = WorkspaceCreationResult<Draft, Receipt, Identity>
 export type TransactionPreparedPort<Receipt = never> = {
 	send: (event: { type: 'PREPARED'; assessment: TransactionAssessment<Receipt> }) => void
@@ -27,7 +28,7 @@ export type TransactionDomainInput<
 	Draft,
 	Resource,
 	Receipt = never,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 > = {
 	resource: Resource
 	/** Native receipts remain drainable when their actor is stopped. */
@@ -44,7 +45,7 @@ export type TransactionDomainSpawner<
 	Resource,
 	Receipt,
 	Child extends TransactionDomainChild<Receipt> = TransactionDomainChild<Receipt>,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 > = (
 	spawn: TransactionChildSpawner,
 	input: TransactionDomainInput<Draft, Resource, Receipt, Identity>
@@ -53,7 +54,7 @@ export type DomainTransactionLifecycle<
 	Resource,
 	Write,
 	Draft = unknown,
-	Identity extends object = WorkspaceCreationIdentity
+	Identity extends object = TransactionIdentity
 > = {
 	retainDetached: (
 		custody: Parameters<RetainDetachedTransaction<Resource, Write>>[0],

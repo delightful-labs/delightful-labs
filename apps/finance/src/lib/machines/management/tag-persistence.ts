@@ -32,8 +32,7 @@ export function createTagManagementPersistence(db: FinanceTransactionDb, isCurre
 			request: { ...input.request, values: tagArchiveSchema.parse(input.request.values) }
 		}),
 		identity: (input) => ({
-			operationId: input.request.values.tagId,
-			workspaceId: input.request.values.organizationId
+			operationId: input.request.values.tagId
 		}),
 		transaction: {
 			readLocal: (tx, { draft }: { draft: Input }) =>

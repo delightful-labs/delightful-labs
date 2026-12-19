@@ -9,7 +9,6 @@ import type { ApplicationSnapshot } from '../../machines/runtime/application-rea
 import type { libraryMachine } from '../../machines/capture/library.js'
 import type { tagFormMachine } from '../../machines/capture/tag-form.js'
 import type { RecoveryBinding } from '../../contracts/account.js'
-import type { RecoveryOwner } from './recovery-owner.js'
 import type { WorkspaceLibraryBinding } from '../../machines/runtime/workspace-library.js'
 import { selectBookReaderView } from '../../epub/reader-machine.js'
 
@@ -18,12 +17,17 @@ type Observable = {
 }
 type Library = ActorRefFrom<typeof libraryMachine>
 export type ApplicationBindingFacts = {
+	identity: object | undefined
 	library: Library | undefined
 	recovery: RecoveryBinding | undefined
 	commands: WorkspaceLibraryBinding | undefined
 }
 export function applicationBindingFacts(snapshot: ApplicationSnapshot): ApplicationBindingFacts {
 	return {
+		identity:
+			snapshot.context.observation.status === 'ready'
+				? snapshot.context.observation.binding
+				: undefined,
 		library: selectLibraryActor(snapshot),
 		recovery: selectRecoveryBinding(snapshot),
 		commands: selectLibraryCommandBinding(snapshot)
@@ -34,6 +38,7 @@ export function sameApplicationBinding(
 	right: ApplicationBindingFacts
 ) {
 	return (
+		left.identity === right.identity &&
 		left.library === right.library &&
 		left.commands?.owner === right.commands?.owner &&
 		left.commands?.lease === right.commands?.lease &&
@@ -66,7 +71,6 @@ export const bindingObservation = createCallbackLogic<
 	{
 		library: Library | undefined
 		tagForm: ActorRefFrom<typeof tagFormMachine> | undefined
-		recovery: RecoveryOwner | undefined
 		generation: number
 	}
 >(({ input, sendBack }) => {
@@ -81,9 +85,7 @@ export const bindingObservation = createCallbackLogic<
 			})
 		else sendBack({ type: 'RENDER' })
 	}
-	const roots: Observable[] = [input.library, input.tagForm, input.recovery].filter(
-		(ref) => ref !== undefined
-	)
+	const roots: Observable[] = [input.library, input.tagForm].filter((ref) => ref !== undefined)
 	const subscriptions = roots.map((root) =>
 		root.subscribe({
 			next: update,

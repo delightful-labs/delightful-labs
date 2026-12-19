@@ -1,4 +1,4 @@
-import { startLocalJazzServer as startCore } from 'jazz-tools/testing'
+import { startLocalJazzServer as startCore } from 'delightful-local-first/testing/jazz-server'
 
 // Only disposable browser fixtures use this authority. The web app's real SDK
 // backend fronts it, retaining registration, capture admission and sync policies.

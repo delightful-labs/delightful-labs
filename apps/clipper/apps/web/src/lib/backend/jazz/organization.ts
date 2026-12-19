@@ -1,4 +1,4 @@
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import {
 	tagChangeRefusal,
 	stageTagChange,
@@ -23,7 +23,7 @@ export function createOrganizationRecords(
 	libraryId: string,
 	isCurrent: () => boolean
 ) {
-	const stage = createWorkspaceCreationTransaction({
+	const stage = createTransaction({
 		...transactionLifecycle(db, isCurrent),
 		readLocal: async (resource, { draft }: { draft: OrganizationDraft }) => {
 			const [document, tags, assignments] = await Promise.all([

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +14,9 @@ const graphSchema = z.object({ entry: z.string() })
 const applicationEntry = 'src/lib/runtime/worker/application.worker.ts'
 const windowBinding = 'delightful-local-first/backend/jazz/worker-broker'
 const windowBindingEntry = require.resolve(windowBinding)
+const foundationRoot = realpathSync(
+	resolve(dirname(require.resolve('delightful-local-first/backend/jazz/session')), '../../..')
+)
 const windowBindingExports = ['serveBrowserWorkerHost']
 const publicEntries = [
 	'jazz-tools/client',
@@ -69,7 +72,16 @@ function workerGraphReport(): Plugin {
 			)
 			if (portable(clean(entry)) === applicationEntry) {
 				for (const expected of requiredImplementations) {
-					if (!rendered.some((module) => clean(module.id).endsWith(expected) && module.bytes > 0))
+					const physical = expected.startsWith('/delightful-local-first/')
+						? portable(resolve(foundationRoot, expected.slice('/delightful-local-first/'.length)))
+						: undefined
+					if (
+						!rendered.some(
+							(module) =>
+								(clean(module.id).endsWith(expected) || clean(module.id) === physical) &&
+								module.bytes > 0
+						)
+					)
 						this.error(`Worker proof omitted implementation: ${expected}`)
 				}
 			}

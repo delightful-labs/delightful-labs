@@ -153,7 +153,7 @@ export function createAccountAvailabilityMigrationMachine(db: Database) {
 		Identity
 	>({
 		open: () => db.beginSerializableTransaction(),
-		retainDetached: (custody) => retainFinanceTransaction(db, custody),
+		retainDetached: (custody) => retainFinanceTransaction(custody),
 		readLocal: (tx, attempt, call) => call(() => readMigrationScope(tx, attempt.workspaceId)),
 		assess: (records, attempt) => {
 			if (!sourceMatches(attempt.draft.source, records, attempt.workspaceId))

@@ -1,6 +1,6 @@
 import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
-import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
+import { retainFinanceTransaction } from '../persistence/domain-transaction.js'
 import { ReadTier, PersistedWriteRejectedError, type Db as JazzDb } from 'jazz-tools'
 import { setup, types, type OutputFrom } from 'xstate'
 import { app, type Organization } from '../../queries.js'
@@ -14,7 +14,6 @@ type Transaction = ReturnType<Db['beginSerializableTransaction']>
 type Write = ReturnType<Transaction['commit']>
 type Draft = { db: Db; request: WorkspaceCreationAttempt }
 type Input = { db: Db; attempt: WorkspaceCreationAttempt; purpose?: 'bootstrap' | 'additional' }
-const detached = new WeakMap<object, Set<DetachedTransaction<Transaction, Write>>>()
 
 // The canonical private profile is the initialization reservation. Its absence
 // is the serializable read guard; native inserts atomically protect every graph ID.
@@ -35,11 +34,7 @@ const transaction = createWorkspaceCreationTransaction<
 	Write
 >({
 	open: ({ draft }) => draft.db.beginSerializableTransaction(),
-	retainDetached: (receipt, { draft }) => {
-		const retained = detached.get(draft.db) ?? new Set()
-		retained.add(receipt)
-		detached.set(draft.db, retained)
-	},
+	retainDetached: (receipt, { draft }) => retainFinanceTransaction(receipt),
 	readLocal: read,
 	assess: (records) => {
 		if (records.profile) return { outcome: 'blocked', reason: 'profileUnavailable' }

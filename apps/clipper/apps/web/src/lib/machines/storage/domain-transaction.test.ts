@@ -11,8 +11,7 @@ it('passes Clipper domain input and local receipts through the shared transactio
 	const receipt: SyncReceipt = { global: vi.fn(async () => {}) }
 	const attempt = {
 		operationId: 'operation',
-		workspaceId: 'workspace',
-		membershipId: 'membership',
+
 		draft: { id: 'operation' }
 	}
 	type Input = TransactionDomainInput<typeof attempt.draft, object>

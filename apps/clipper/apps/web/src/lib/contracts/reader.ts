@@ -1,9 +1,9 @@
 import type { ActorLogic, ActorInstance, Snapshot } from 'xstate'
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import type { ReaderChange, ReaderDocumentState } from '../reader/schema.js'
 import type { ReaderPreferences } from '../reader/preferences.js'
 import type { SyncReceipt } from './storage.js'
-export type ReaderStageResult<Draft = ReaderChange> = WorkspaceCreationResult<Draft, SyncReceipt>
+export type ReaderStageResult<Draft = ReaderChange> = DomainTransactionResult<Draft, SyncReceipt>
 export type ReaderStage<S extends Snapshot<ReaderStageResult> = Snapshot<ReaderStageResult>> =
 	ActorLogic<
 		S,
@@ -11,8 +11,6 @@ export type ReaderStage<S extends Snapshot<ReaderStageResult> = Snapshot<ReaderS
 		{
 			attempt: {
 				operationId: string
-				workspaceId: string
-				membershipId: string
 				draft: ReaderChange
 			}
 		}

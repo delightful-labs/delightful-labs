@@ -17,6 +17,7 @@
 		"package": "pnpm paraglide && svelte-package --tsconfig tsconfig.library.json --input src/lib --output dist && publint --strict",
 		"check:consumer": "tsc --noEmit --project fixtures/package-consumer/tsconfig.json && node fixtures/package-consumer/backup.js && node fixtures/package-consumer/backup-envelope.js && node fixtures/package-consumer/restore-journal-runtime.js && node fixtures/package-consumer/import.js && vite build --config fixtures/package-consumer/vite.config.ts && vite build --config fixtures/package-consumer/envelope.vite.config.ts && vite build --config fixtures/package-consumer/journal.vite.config.ts && vite build --config fixtures/package-consumer/test-app.vite.config.ts && vite build --config tests/fixtures/avatar-selection/vite.config.ts && pnpm check:backup-reader && node --test fixtures/backup-reader/reader.test.mjs && pnpm check:test-app && node --experimental-strip-types fixtures/package-consumer/domain-transaction.ts && node --experimental-strip-types fixtures/package-consumer/owned-operation.ts && node --experimental-strip-types fixtures/package-consumer/worker-request.ts && node --experimental-strip-types fixtures/package-consumer/worker-channel.ts && node --experimental-strip-types fixtures/package-consumer/worker-effect-drain.ts && node --experimental-strip-types fixtures/package-consumer/ordered-sign-out.ts && node fixtures/package-consumer/worker-host-close-packed.mjs && node --experimental-strip-types fixtures/package-consumer/workspace-authority-http.ts",
 		"verify": "pnpm format:check && pnpm lint && pnpm check && pnpm test:unit --run && pnpm package && pnpm check:consumer && pnpm test:account-store && pnpm build-storybook",
+		"test:foundation-adapters": "tsc --project fixtures/foundation/tsconfig.json && vitest run --config fixtures/foundation/vitest.config.ts",
 		"test:unit": "pnpm paraglide && vitest --config vitest.config.ts",
 		"paraglide": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy baseLocale --emit-ts-declarations --no-emit-readme --no-emit-prettier-ignore --no-emit-git-ignore && node ../../scripts/monorepo/check-generated-messages.mjs ./src/lib/paraglide/messages.js recovery.description actions.share_subject nouns.link",
 		"backup:inspect": "node fixtures/backup-reader/inspect.mjs",
@@ -35,30 +36,30 @@
 	"devDependencies": {
 		"better-auth": "1.7.22",
 		"@kingironman2011/better-auth-bsky": "0.3.2",
-		"@inlang/paraglide-js": "3.1.0",
-		"@opentelemetry/api": "1.9.1",
-		"@playwright/test": "1.60.0",
-		"@poppanator/sveltekit-svg": "7.0.1",
-		"@storybook/addon-docs": "10.6.6",
-		"@storybook/addon-svelte-csf": "5.1.6",
-		"@storybook/svelte-vite": "10.6.6",
-		"@sveltejs/package": "3.0.2",
-		"@sveltejs/vite-plugin-svelte": "7.3.1",
-		"@types/node": "26.6.6",
-		"@xstate/test": "2.0.0-beta.0",
+		"@inlang/paraglide-js": "catalog:",
+		"@opentelemetry/api": "catalog:",
+		"@playwright/test": "catalog:",
+		"@poppanator/sveltekit-svg": "catalog:",
+		"@storybook/addon-docs": "catalog:",
+		"@storybook/addon-svelte-csf": "catalog:",
+		"@storybook/svelte-vite": "catalog:",
+		"@sveltejs/package": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"@types/node": "catalog:",
+		"@xstate/test": "catalog:",
 		"delightful-ui": "workspace:*",
-		"fast-check": "4.10.2",
-		"jazz-tools": "2.0.0-beta.11",
-		"oxfmt": "0.76.0",
-		"oxlint": "1.91.0",
-		"publint": "0.3.25",
-		"storybook": "10.6.6",
-		"svelte": "5.57.3",
-		"svelte-check": "4.7.8",
-		"typescript": "6.0.3",
-		"vite": "8.3.6",
-		"vitest": "4.1.8",
-		"xstate": "6.0.0-beta.1"
+		"fast-check": "catalog:",
+		"jazz-tools": "catalog:",
+		"oxfmt": "catalog:",
+		"oxlint": "catalog:",
+		"publint": "catalog:",
+		"storybook": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:",
+		"xstate": "catalog:"
 	},
 	"version": "0.0.0",
 	"description": "Reusable local-first identity and workspace foundations for Delightful apps.",
@@ -423,6 +424,26 @@
 			"types": "./dist/worker/callback-custody.d.ts",
 			"default": "./dist/worker/callback-custody.js"
 		},
+		"./feedback": {
+			"types": "./dist/presentation/feedback.d.ts",
+			"default": "./dist/presentation/feedback.js"
+		},
+		"./recovery/worker-port": {
+			"types": "./dist/worker/recovery-phrase.d.ts",
+			"default": "./dist/worker/recovery-phrase.js"
+		},
+		"./worker/application-protocol": {
+			"types": "./dist/worker/application-protocol.d.ts",
+			"default": "./dist/worker/application-protocol.js"
+		},
+		"./worker/window-client": {
+			"types": "./dist/worker/window-client.d.ts",
+			"default": "./dist/worker/window-client.js"
+		},
+		"./worker/realm-close": {
+			"types": "./dist/machines/lifecycle/realm-close.d.ts",
+			"default": "./dist/machines/lifecycle/realm-close.js"
+		},
 		"./worker/host-close": {
 			"types": "./dist/worker/host-close.d.ts",
 			"default": "./dist/worker/host-close.js"
@@ -447,6 +468,10 @@
 			"types": "./dist/contracts/domain-transaction.d.ts",
 			"default": "./dist/contracts/domain-transaction.js"
 		},
+		"./transactions/detached": {
+			"types": "./dist/transactions/detached.d.ts",
+			"default": "./dist/transactions/detached.js"
+		},
 		"./transactions/workflow": {
 			"types": "./dist/machines/workspaces/domain-transaction.d.ts",
 			"default": "./dist/machines/workspaces/domain-transaction.js"
@@ -464,9 +489,17 @@
 			"svelte": "./dist/components/identity/RecoveryPhraseView.svelte",
 			"default": "./dist/components/identity/RecoveryPhraseView.svelte"
 		},
+		"./backend/jazz/account-store/binding": {
+			"types": "./dist/backend/jazz/account-store-binding.d.ts",
+			"default": "./dist/backend/jazz/account-store-binding.js"
+		},
 		"./backend/jazz/account-store/indexeddb": {
 			"types": "./dist/backend/jazz/indexeddb-account-store.d.ts",
 			"default": "./dist/backend/jazz/indexeddb-account-store.js"
+		},
+		"./backend/jazz/transaction": {
+			"types": "./dist/backend/jazz/transaction.d.ts",
+			"default": "./dist/backend/jazz/transaction.js"
 		},
 		"./backend/jazz/worker-build": {
 			"types": "./dist/backend/jazz/worker-build.d.ts",
@@ -524,6 +557,14 @@
 		"./backend/jazz/hosted-client": {
 			"types": "./dist/backend/jazz/hosted-client.d.ts",
 			"default": "./dist/backend/jazz/hosted-client.js"
+		},
+		"./testing/jazz-server": {
+			"types": "./dist/backend/jazz/test-server.d.ts",
+			"default": "./dist/backend/jazz/test-server.js"
+		},
+		"./worker/scope": {
+			"types": "./dist/worker/scope.d.ts",
+			"default": "./dist/worker/scope.js"
 		}
 	},
 	"svelte": "./dist/index.js",
@@ -531,7 +572,8 @@
 	"files": [
 		"dist",
 		"!dist/**/*.test.*",
-		"!dist/**/*.spec.*"
+		"!dist/**/*.spec.*",
+		"!dist/**/*.test-support.*"
 	],
 	"peerDependencies": {
 		"better-auth": "1.7.22",
@@ -559,7 +601,7 @@
 		}
 	},
 	"dependencies": {
-		"zod": "4.1.11"
+		"zod": "catalog:"
 	},
 	"dependenciesMeta": {
 		"delightful-ui": {

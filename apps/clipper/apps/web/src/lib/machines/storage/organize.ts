@@ -11,7 +11,7 @@ import {
 	type StateValue
 } from 'xstate'
 
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import { tagNameSchema } from '../../capture/tags.js'
 import { isTagManagementRequest } from '../../capture/organization.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
@@ -25,14 +25,12 @@ export async function prepareOrganizationDraft(
 		return { ...request, value: tagNameSchema.parse(request.value) }
 	return request
 }
-export type OrganizationStageResult = WorkspaceCreationResult<OrganizationDraft, SyncReceipt>
+export type OrganizationStageResult = DomainTransactionResult<OrganizationDraft, SyncReceipt>
 export type OrganizationStage = (
 	spawn: import('../children.js').ChildSpawner,
 	input: {
 		attempt: {
 			operationId: string
-			workspaceId: string
-			membershipId: string
 			draft: OrganizationDraft
 		}
 	}
@@ -183,8 +181,6 @@ export function createOrganizationMachine(
 										input: {
 											attempt: {
 												operationId: context.operationId,
-												workspaceId: context.operationId,
-												membershipId: context.operationId,
 												draft: required(context.draft)
 											}
 										}

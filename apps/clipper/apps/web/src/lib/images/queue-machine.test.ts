@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActor, toPromise, waitFor, SimulatedClock } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { imageQueueMachine } from './queue-machine.js'
 import type { ImageCapability, ImageSpawner } from '../contracts/images.js'
 import type { ImageWrite, ArticleImage } from './schema.js'
 import type { SyncReceipt } from '../contracts/storage.js'
-import type { WorkspaceCreationAttempt } from 'delightful-local-first/workspace/creation/contracts'
+import type { TransactionAttempt } from 'delightful-local-first/transactions/contracts'
 const image: ArticleImage = {
 	id: crypto.randomUUID(),
 	libraryId: crypto.randomUUID(),
@@ -48,8 +48,8 @@ function fixture(
 	let current = true
 	const writes: ImageWrite[] = [],
 		dispose = vi.fn()
-	const received: WorkspaceCreationAttempt<ImageWrite>[] = []
-	const stage = createWorkspaceCreationTransaction<ImageWrite, object, null, SyncReceipt, object>({
+	const received: TransactionAttempt<ImageWrite>[] = []
+	const stage = createTransaction<ImageWrite, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async (_resource, attempt) => {
@@ -70,8 +70,6 @@ function fixture(
 			input: {
 				attempt: {
 					operationId: draft.image.id,
-					workspaceId: draft.image.id,
-					membershipId: draft.image.id,
 					draft
 				}
 			}
@@ -119,8 +117,7 @@ it.each(['ready', 'failed'] as const)(
 		expect(received).toHaveLength(1)
 		expect(received[0]).toMatchObject({
 			operationId: image.id,
-			workspaceId: image.id,
-			membershipId: image.id,
+
 			draft: { kind }
 		})
 		expect(received[0]!.draft.image).toBe(image)

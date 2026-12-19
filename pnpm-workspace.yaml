@@ -7,6 +7,9 @@ patchedDependencies:
   '@kingironman2011/better-auth-bsky@0.3.2': apps/clipper/patches/better-auth-bsky-0.3.2-better-auth-1.7.patch
   jazz-tools@2.0.0-beta.11: patches/jazz-tools@2.0.0-beta.11.patch
 
+# Keep consumer and library peers on the same packed module identity.
+dedupeInjectedDeps: false
+
 # Keep injected peer-specific UI copies current after packaging.
 syncInjectedDepsAfterScripts:
   - package
@@ -29,3 +32,36 @@ onlyBuiltDependencies:
 
 ignoredBuiltDependencies:
   - protobufjs
+
+# One exact runtime/tool family; peer ranges still describe consumer compatibility.
+catalog:
+  'svelte': '5.57.3'
+  'vite': '8.3.7'
+  'vitest': '4.1.11'
+  'xstate': '6.0.0-beta.1'
+  '@xstate/svelte': '6.0.0-beta.0'
+  '@xstate/test': '2.0.0-beta.0'
+  'fast-check': '4.10.2'
+  'jazz-tools': '2.0.0-beta.11'
+  'zod': '4.6.7'
+  '@sveltejs/kit': '3.1.1'
+  '@sveltejs/vite-plugin-svelte': '7.3.1'
+  'typescript': '6.0.3'
+  '@playwright/test': '1.64.0'
+  'oxfmt': '0.76.0'
+  'oxlint': '1.91.0'
+  '@types/node': '26.6.6'
+  '@inlang/paraglide-js': '3.1.0'
+  'ipaddr.js': '2.5.0'
+  'svelte-check': '4.7.8'
+  '@faker-js/faker': '10.6.0'
+  '@opentelemetry/api': '1.9.1'
+  'tdesign-icons-svg': '0.4.8'
+  '@poppanator/sveltekit-svg': '7.0.1'
+  '@storybook/addon-docs': '10.6.6'
+  '@storybook/addon-svelte-csf': '5.1.6'
+  '@storybook/svelte-vite': '10.6.6'
+  '@sveltejs/package': '3.0.2'
+  'publint': '0.3.25'
+  'storybook': '10.6.6'
+  'esbuild': '0.28.2'

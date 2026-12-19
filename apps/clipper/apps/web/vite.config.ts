@@ -4,8 +4,8 @@ import vercelAdapter from '@sveltejs/adapter-vercel'
 import { sveltekit } from '@sveltejs/kit/vite'
 import { defineConfig } from 'vite'
 import {
-	jazzWorkerOptions,
-	jazzWorkerAliases
+	jazzRuntimeBuildConfig,
+	localFirstBrowserDependencies
 } from 'delightful-local-first/backend/jazz/worker-build'
 import { jazzDev } from './tooling/jazz-dev.js'
 import svg from '@poppanator/sveltekit-svg'
@@ -23,8 +23,7 @@ export default defineConfig(({ command, mode }) => {
 	if (mode === 'agent' || process.env.CLIPPER_TEST === 'true')
 		process.env.CLIPPER_EPHEMERAL_JAZZ = 'true'
 	return {
-		worker: jazzWorkerOptions(),
-		envPrefix: ['VITE_', 'PUBLIC_'],
+		...jazzRuntimeBuildConfig(import.meta.url),
 		// Workers and account routes load dependencies lazily. Prebundle them
 		// so a cold optimizer cannot reload an active account or job.
 		optimizeDeps: {
@@ -37,9 +36,7 @@ export default defineConfig(({ command, mode }) => {
 				'minisearch',
 				'@mozilla/readability',
 				'@mozilla/readability/JSDOMParser.js',
-				'jazz-tools',
-				'jazz-tools/client',
-				'jazz-tools/local-first',
+				...localFirstBrowserDependencies,
 				'delightful-local-first/http/body',
 				'delightful-local-first/auth/atproto/workflow',
 				'delightful-local-first/recovery/view',
@@ -66,12 +63,10 @@ export default defineConfig(({ command, mode }) => {
 				'delightful-local-first/worker/effect-drain/workflow'
 			]
 		},
-		ssr: { external: ['jazz-tools', 'jazz-napi', '@vercel/functions', '@vercel/sandbox', 'ws'] },
 		build: {
 			// Bundle MicroLighter's lazy grammar imports into offline shell assets.
 			dynamicImportVarsOptions: { exclude: [/node_modules\/(?!.*microlighter)/] }
 		},
-		resolve: { alias: jazzWorkerAliases(import.meta.url) },
 		plugins: [
 			offlineAssets(),
 			jazzDev(command === 'serve' && (development || process.env.CLIPPER_TEST === 'true')),

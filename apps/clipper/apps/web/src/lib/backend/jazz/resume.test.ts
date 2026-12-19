@@ -46,8 +46,6 @@ async function change(
 			input: {
 				attempt: {
 					operationId,
-					workspaceId: operationId,
-					membershipId: operationId,
 					draft: { documentId: a.documentId, field: 'position', value: { ...value, progress } }
 				}
 			}

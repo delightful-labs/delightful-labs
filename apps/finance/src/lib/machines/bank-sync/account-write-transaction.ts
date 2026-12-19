@@ -399,8 +399,6 @@ export function createAccountWriteTransaction(db: FinanceTransactionDb) {
 					input: ({ context }) => ({
 						attempt: {
 							operationId: context.input.linkId,
-							membershipId: context.input.linkId,
-							workspaceId: context.input.request.work.scope.organizationId,
 							draft: context.input
 						}
 					}),

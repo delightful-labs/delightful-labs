@@ -3,7 +3,7 @@ import { sharingPreviewMachine, selectSharingPreview } from './sharing-preview.j
 import { setup, types, createAsyncLogic, createCallbackLogic, matchesState } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation/workflow'
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import { syncOwnerMachine } from '../machines/storage/sync-owner.js'
 import type { SyncReceipt, SyncReport } from '../contracts/storage.js'
 import { stateFeedback } from '../contracts/feedback.js'
@@ -65,7 +65,7 @@ type Event =
 	| { type: 'ROWS'; documentId: string; generation: number; rows: Partial<AnnotationRows> }
 	| { type: 'OBSERVATION_FAILED'; documentId: string; generation: number }
 	| { type: 'SHUTDOWN' }
-type StageResult = WorkspaceCreationResult<PreparedAnnotation, SyncReceipt>
+type StageResult = DomainTransactionResult<PreparedAnnotation, SyncReceipt>
 const writeOperation = createOwnedOperation<PreparedAnnotation, StageResult>()
 const actors = {
 	fingerprint: createAsyncLogic({
@@ -609,8 +609,6 @@ export const annotationsMachine = model.createMachine({
 											input: {
 												attempt: {
 													operationId: input.id,
-													workspaceId: input.id,
-													membershipId: input.id,
 													draft: input
 												}
 											}

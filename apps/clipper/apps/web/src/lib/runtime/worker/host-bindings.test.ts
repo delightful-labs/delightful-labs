@@ -10,13 +10,15 @@ import type { LibraryCapability } from '../../contracts/library.js'
 import type { SaveResult } from '../../contracts/storage.js'
 import { createWorkerHostFixture } from './host-machine.test-support.js'
 import { selectApplicationView } from '../../machines/runtime/application-readiness.js'
-import { selectIdentityCommandScope } from './host-machine.js'
-import { recoveryView } from './recovery-owner.js'
-import { commandSchema } from './protocol.js'
+import {
+	selectIdentityCommandScope,
+	selectWorkerRecoveryScope,
+	selectWorkerRecoveryReader
+} from './host-machine.js'
 
 const cleanups = new Set<() => void>()
 
-it('keeps an open identity recovery dialog closable through library admission and rejects the scope after identity replacement', async () => {
+it('keeps private recovery reads bound across library admission and rejects replaced identity scopes', async () => {
 	const original = readyAccount('A')
 	let allow: ((access: 'allowed') => void) | undefined
 	let currentAccess: 'allowed' | 'unknown' = 'unknown'
@@ -58,32 +60,25 @@ it('keeps an open identity recovery dialog closable through library admission an
 	const f = createWorkerHostFixture(undefined, undefined, undefined, { account: native })
 	try {
 		f.actor.start()
-		await waitFor(f.actor, (snapshot) => !!snapshot.context.recovery, { timeout: 1000 })
+		await waitFor(f.actor, (snapshot) => !!selectWorkerRecoveryScope(snapshot), { timeout: 1000 })
 		const first = f.actor.getSnapshot()
 		const identity = selectIdentityCommandScope(first)
-		f.actor.send(
-			commandSchema.parse({ type: 'RECOVERY', scope: identity, event: { type: 'REVEAL' } })
-		)
-		await vi.waitFor(() =>
-			expect(recoveryView(f.actor.getSnapshot().context.recovery).kind).toBe('revealed')
+		expect(await selectWorkerRecoveryReader(f.actor, identity)?.()).toBe(
+			'synthetic recovery phrase'
 		)
 		if (!allow) throw new Error('Missing native access observer')
 		allow('allowed')
 		await waitFor(f.actor, (snapshot) => !!snapshot.context.library, { timeout: 1000 })
 		expect(f.actor.getSnapshot().context.scope).not.toBe(first.context.scope)
-		expect(f.actor.getSnapshot().context.recovery).toBe(first.context.recovery)
-		f.actor.send(
-			commandSchema.parse({ type: 'RECOVERY', scope: identity, event: { type: 'HIDE' } })
+		expect(await selectWorkerRecoveryReader(f.actor, identity)?.()).toBe(
+			'synthetic recovery phrase'
 		)
-		expect(recoveryView(f.actor.getSnapshot().context.recovery).kind).toBe('hidden')
 		expect(selectIdentityCommandScope(f.actor.getSnapshot())).toBe(identity)
-		f.actor.send(
-			commandSchema.parse({
-				type: 'ACCOUNT',
-				scope: identity,
-				event: { type: 'RESTORE', phrase: 'invalid synthetic phrase' }
-			})
-		)
+		f.actor.send({
+			type: 'ACCOUNT',
+			scope: identity,
+			event: { type: 'RESTORE', phrase: 'invalid synthetic phrase' }
+		})
 		await vi.waitFor(() =>
 			expect(
 				selectApplicationView(f.actor.getSnapshot().children.application?.getSnapshot(), true)
@@ -99,8 +94,7 @@ it('keeps an open identity recovery dialog closable through library admission an
 			(snapshot) => !!snapshot.context.library && selectIdentityCommandScope(snapshot) !== identity,
 			{ timeout: 1000 }
 		)
-		f.actor.send({ type: 'RECOVERY', scope: identity, event: { type: 'REVEAL' } })
-		expect(recoveryView(f.actor.getSnapshot().context.recovery).kind).toBe('unavailable')
+		expect(selectWorkerRecoveryReader(f.actor, identity)).toBeUndefined()
 		f.actor.send({ type: 'SHUTDOWN' })
 		await waitFor(f.actor, (snapshot) => snapshot.status === 'done', { timeout: 1000 })
 	} finally {
@@ -226,7 +220,7 @@ function fixture() {
 		releaseRecovery
 	}
 }
-it('owns one recovery/tag/subscription set for duplicate native binding observations', async () => {
+it('retains one identity scope and tag subscription for duplicate native binding observations', async () => {
 	const native = fixture(),
 		f = createWorkerHostFixture(undefined, undefined, undefined, { account: native.account })
 	cleanups.add(() => {
@@ -234,18 +228,20 @@ it('owns one recovery/tag/subscription set for duplicate native binding observat
 		f.owner.stop()
 	})
 	f.actor.start()
-	await waitFor(f.actor, (s) => !!s.context.library && !!s.context.recovery, { timeout: 1000 })
+	await waitFor(f.actor, (s) => !!s.context.library && !!selectWorkerRecoveryScope(s), {
+		timeout: 1000
+	})
 	const before = f.actor.getSnapshot().context
 	for (let index = 0; index < 4; index++) native.emit({ ...native.current() })
 	await vi.waitFor(() => expect(f.actor.getSnapshot().context.library).toBe(before.library))
 	expect(f.actor.getSnapshot().context.scope).toBe(before.scope)
 	expect(f.actor.getSnapshot().context.tagForm).toBe(before.tagForm)
-	expect(f.actor.getSnapshot().context.recovery).toBe(before.recovery)
+	expect(f.actor.getSnapshot().context.identityGeneration).toBe(before.identityGeneration)
 	expect(native.adopt).toHaveBeenCalledOnce()
-	expect(native.observeRecovery).toHaveBeenCalledExactlyOnceWith('A')
+	expect(native.observeRecovery).not.toHaveBeenCalled()
 	f.actor.send({ type: 'SHUTDOWN' })
 	await waitFor(f.actor, (s) => s.status === 'done', { timeout: 1000 })
-	expect(native.releaseRecovery).toHaveBeenCalledExactlyOnceWith('A')
+	expect(native.releaseRecovery).not.toHaveBeenCalled()
 	expect(native.live[0]?.()).toBe(false)
 })
 it('A → B → C retires Window resources before publishing the latest binding and refuses stale scope/facts', async () => {
@@ -297,8 +293,8 @@ it('A → B → C retires Window resources before publishing the latest binding 
 		facts: { library: c.library, active: false, documentId: undefined, book: undefined, tags: {} }
 	})
 	expect(f.actor.getSnapshot().context.facts?.active).toBe(true)
-	expect(native.observeRecovery.mock.calls.map(([id]) => id)).toEqual(['A', 'C'])
-	expect(native.releaseRecovery).toHaveBeenCalledExactlyOnceWith('A')
+	expect(native.observeRecovery).not.toHaveBeenCalled()
+	expect(native.releaseRecovery).not.toHaveBeenCalled()
 })
 it('reports an overdue domain drain without closing the SDK or abandoning the original issued write', async () => {
 	const native = fixture(),
@@ -355,4 +351,39 @@ it('reports an overdue domain drain without closing the SDK or abandoning the or
 	await waitFor(f.actor, (s) => s.status === 'done', { timeout: 1000 })
 	expect(issued).toHaveBeenCalledOnce()
 	expect(f.close).toHaveBeenCalledOnce()
+})
+
+it('correlates session commands with native binding replacement when recovery capability stays stable', async () => {
+	const native = fixture()
+	const initial = native.current()
+	if (initial.status !== 'ready') throw new Error('Expected native ready binding')
+	const recovery = initial.capabilities.recovery
+	const f = createWorkerHostFixture(undefined, undefined, undefined, { account: native.account })
+	cleanups.add(() => {
+		f.actor.stop()
+		f.owner.stop()
+	})
+	f.actor.start()
+	await waitFor(
+		f.actor,
+		(snapshot) => !!snapshot.context.library && snapshot.context.facts?.active === true
+	)
+	const original = selectIdentityCommandScope(f.actor.getSnapshot())
+	for (const identityId of ['B', 'A']) {
+		const next = native.native(identityId)
+		native.emit({ ...next, capabilities: { ...next.capabilities, recovery } })
+		await waitFor(
+			f.actor,
+			(snapshot) =>
+				snapshot.context.activeBinding.identity === next.binding &&
+				snapshot.context.facts?.active === true
+		)
+	}
+	expect(selectIdentityCommandScope(f.actor.getSnapshot())).toBeGreaterThan(original)
+	f.actor.send({
+		type: 'ACCOUNT',
+		scope: original,
+		event: { type: 'RESTORE', phrase: 'invalid old request' }
+	})
+	expect(native.parsePhrase).not.toHaveBeenCalled()
 })

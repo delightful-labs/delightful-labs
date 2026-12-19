@@ -1,3 +1,4 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 import {
 	transactionLedgerRecordSchema,
@@ -8,11 +9,8 @@ import {
 export const workerSingleDeleteView = z.strictObject({
 	available: z.boolean(),
 	pending: z.boolean(),
-	feedback: z
-		.strictObject({
-			text: z.string(),
-			variant: z.enum(['success', 'error'])
-		})
+	feedback: workflowMessage
+		.extend({ variant: workflowMessage.shape.variant.extract(['success', 'error']) })
 		.nullable()
 })
 export type WorkerSingleDeleteView = z.output<typeof workerSingleDeleteView>
@@ -41,9 +39,8 @@ export const workerTransferPair = z.strictObject({
 /** Ready-to-render status selected by the workflow. */
 export const transferStatusMessage = z.string()
 export type TransferStatusLabel = z.output<typeof transferStatusMessage>
-export const transferDeleteFeedback = z.strictObject({
-	text: z.string(),
-	variant: z.enum(['loading', 'success', 'error'])
+export const transferDeleteFeedback = workflowMessage.extend({
+	variant: workflowMessage.shape.variant.exclude(['info'])
 })
 export type TransferDeleteFeedback = z.output<typeof transferDeleteFeedback>
 export type TransactionEditTransferState =

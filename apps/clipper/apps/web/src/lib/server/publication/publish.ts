@@ -559,8 +559,6 @@ export function createPublicationPublish(
 							input: {
 								attempt: {
 									operationId: input.operationId,
-									workspaceId: scope.libraryId,
-									membershipId: scope.libraryId,
 									draft: context.publication
 								}
 							},

@@ -61,8 +61,6 @@ it('reopens native note text without a sync server', async () => {
 					input: {
 						attempt: {
 							operationId: prepared.id,
-							workspaceId: prepared.id,
-							membershipId: prepared.id,
 							draft: prepared
 						}
 					}

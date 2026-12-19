@@ -1,3 +1,4 @@
+import type { WorkflowMessage } from 'delightful-local-first/feedback'
 import { promiseWorkerJob } from '../../web/src/lib/machines/browser-worker-job.test-support.js'
 import { extractionReplySchema } from './protocol.js'
 import { expect, it, vi } from 'vitest'
@@ -45,13 +46,7 @@ function fixture(
 	const issue = vi.fn(async (_capture: Capture, _accountId: string) => marker)
 	const report = vi.fn(async () => {})
 	const reload = vi.fn(async () => {})
-	const waiting = vi.fn(
-		async (
-			_ids: string[],
-			_message: { text: string; variant: 'info' | 'error' },
-			_revision: number
-		) => {}
-	)
+	const waiting = vi.fn(async (_ids: string[], _message: WorkflowMessage, _revision: number) => {})
 	const runtime = createActor(
 		createRuntimeMachine({
 			reload,
