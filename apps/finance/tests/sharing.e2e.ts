@@ -172,8 +172,7 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			const review = recipientPage.getByRole('dialog', { name: 'Shared checking', exact: true })
 			await expect(review).toBeVisible()
 			expect(new URL(recipientPage.url()).hash === '').toBe(true)
-			await expect(review.getByRole('checkbox')).not.toBeChecked()
-			await expect(review.getByRole('checkbox')).toBeDisabled()
+			await expect(review.getByRole('checkbox')).toHaveCount(0)
 			await expect(
 				recipientPage.getByRole('main').getByRole('cell', { name: 'Shared checking', exact: true })
 			).toHaveCount(0)
@@ -294,7 +293,8 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			await settingsOffer.getByRole('button', { name: 'Close', exact: true }).click()
 			await expect(manualLink).toHaveCount(0)
 			await recipientPage.goto(settingsLink)
-			await expect(review.getByRole('checkbox')).toBeChecked()
+			await expect(review).toBeVisible()
+			await expect(review.getByRole('checkbox')).toHaveCount(0)
 			await review.getByRole('button', { name: 'Accept Shared checking', exact: true }).click()
 			await expect(recipientPage).toHaveURL(
 				(url) => url.searchParams.get('workspace') === ownerIdentity.workspaceId
