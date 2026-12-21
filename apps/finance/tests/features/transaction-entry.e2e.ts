@@ -90,7 +90,11 @@ for (const scenario of formScenarios) {
 				'Select Account',
 				'Business checking · USD'
 			])
-			await expect(category.locator('option')).toHaveText(['Select Category', 'Business category'])
+			await expect(category.locator('option')).toHaveText([
+				'Select Category',
+				'Business category',
+				'Add Category'
+			])
 			await expect(page.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue('')
 			await account.selectOption({ label: 'Business checking · USD' })
 			await category.selectOption({ label: 'Business category' })
