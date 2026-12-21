@@ -11,6 +11,7 @@
 		supplemental,
 		controls,
 		controlsFill = false,
+		stickyControls = false,
 		feedback
 	}: {
 		view: View
@@ -21,22 +22,33 @@
 		supplemental?: Snippet<[View]>
 		controls?: Snippet<[View]> | undefined
 		controlsFill?: boolean
+		/** Keep actions at the bottom of the nearest scrolling container. */
+		stickyControls?: boolean
 		feedback?: Snippet<[View]> | undefined
 	} = $props()
 </script>
 
-<form {onsubmit} {onreset} {oninput} aria-busy={view.activity.kind !== 'idle'}>
+<form
+	class:sticky-controls={stickyControls}
+	{onsubmit}
+	{onreset}
+	{oninput}
+	aria-busy={view.activity.kind !== 'idle'}
+>
 	{#key view.draftRevision}
 		<fieldset class="form-fields" disabled={!view.fieldsEditable}>
 			{@render fields(view)}
 		</fieldset>
 	{/key}
 	{#if supplemental}{@render supplemental(view)}{/if}
+	{#if stickyControls && feedback}
+		<div class="form-feedback">{@render feedback(view)}</div>
+	{/if}
 	{#if controls}
 		<div class="form-controls" class:fill={controlsFill}>{@render controls(view)}</div>
 	{/if}
 	<!-- Future field feedback: docs/delightful-ui-integration.md#field-feedback -->
-	{#if feedback}
+	{#if !stickyControls && feedback}
 		<div class="form-feedback">{@render feedback(view)}</div>
 	{/if}
 </form>
@@ -64,6 +76,22 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--dui-spacing-xs);
+	}
+
+	.sticky-controls {
+		min-block-size: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sticky-controls .form-controls {
+		position: sticky;
+		inset-block-end: 0;
+		z-index: 1;
+		margin-block-start: auto;
+		padding-block: var(--dui-spacing-xs, 0.5rem);
+		padding-block-end: max(var(--dui-spacing-xs, 0.5rem), env(safe-area-inset-bottom, 0px));
+		background: var(--dui-color-background, Canvas);
 	}
 
 	.form-controls.fill :global {

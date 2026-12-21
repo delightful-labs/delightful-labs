@@ -845,3 +845,39 @@ pnpm pack
 Publishing requires explicit authorization. Run `pnpm publish` from the repository root when authorized; the package's `files` field includes `dist`. Do not publish the obsolete `package` directory.
 
 Use https://www.conventionalcommits.org/en/v1.0.0/ for PR titles.
+
+### Navigation actions
+
+`NavigationLink` renders an anchor by default. For an action within navigation,
+pass native button attributes through `button`; it renders a native button using
+the same spacing, icon sizing, typography and focus treatment. Anchor attributes
+are used only in anchor mode.
+
+```svelte
+<NavigationLink
+	icon={LogoutIcon}
+	button={{ onclick: onSignOut, disabled: busy, 'aria-busy': busy }}
+>
+	{signOutLabel}
+</NavigationLink>
+```
+
+### Inline form controls
+
+`InlineControls` places its `children` field beside an optional `actions` snippet,
+aligned to the bottom of the field. The field grows to fill the available width;
+the action wraps below it when space is limited. Labels and validation feedback
+remain caller-owned; place feedback after `InlineControls` to keep actions
+aligned with the input.
+
+```svelte
+<InlineControls>
+	<Select label={categoryLabel} name="categoryId"
+		>{#each categories as category}<option value={category.id}
+				>{category.name}</option
+			>{/each}</Select
+	>
+	{#snippet actions()}<Button onclick={onAddCategory}>{addCategoryLabel}</Button
+		>{/snippet}
+</InlineControls>
+```

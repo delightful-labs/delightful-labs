@@ -2,6 +2,16 @@ import { financeFixture } from './helpers/worker-fixture.js'
 import { expect, test, type Page } from '@playwright/test'
 import { seedTransaction, persisted } from './helpers/transactions.js'
 
+async function openInlineCategory(page: Page) {
+	const category = page.getByRole('main').getByLabel('Category', { exact: true })
+	const action = category.locator('option').last()
+	await expect(action).toHaveText('Add Category')
+	await expect(action).toBeEnabled()
+	const value = await action.getAttribute('value')
+	if (!value) throw new Error('Missing category creation option value')
+	await category.selectOption(value)
+}
+
 test(
 	'always-visible form supports reverted drafts, repeated offline saves and retained archived tags',
 	{ tag: ['@transactions', '@transaction-edit', '@tags'] },
@@ -54,7 +64,9 @@ for (const scenario of ['viewer', 'archived'] satisfies ('viewer' | 'archived')[
 			await expect(page.getByLabel('Amount', { exact: true })).toBeDisabled()
 			if (scenario === 'viewer')
 				await expect(
-					page.getByRole('main').getByRole('button', { name: 'Add Category', exact: true })
+					page
+						.getByLabel('Category', { exact: true })
+						.getByRole('option', { name: 'Add Category', exact: true })
 				).toBeDisabled()
 			await expect(page.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue(
 				'Original memo'
@@ -384,10 +396,10 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			const save = main.getByRole('button', { name: 'Save Transaction', exact: true })
 			await expect(category).toHaveValue(seed.categoryId)
 			await memo.fill('Unsaved category draft')
-			const add = main.getByRole('button', { name: 'Add Category', exact: true })
+			const add = category.locator('option').last()
 			await expect(add).toBeEnabled()
 			await context.setOffline(true)
-			await add.click()
+			await openInlineCategory(page)
 			const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
 			await expect(dialog).toBeVisible()
 			await expect(
@@ -399,7 +411,7 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			await expect(category).toHaveValue(seed.categoryId)
 			await expect(memo).toHaveValue('Unsaved category draft')
 			for (const name of ['First inline category', 'Second inline category']) {
-				await add.click()
+				await openInlineCategory(page)
 				await dialog.getByLabel('Category name', { exact: true }).fill(name)
 				// A forged hidden kind cannot override the transaction's observed kind.
 				await dialog.locator('input[name="kind"]').evaluate((input) => {
@@ -431,7 +443,7 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			await expect(category).toHaveValue(selectedId)
 			await expect(memo).toHaveValue('Still my chosen category')
 			await expect(save).toBeDisabled()
-			await add.click()
+			await openInlineCategory(page)
 			await dialog.getByLabel('Category name', { exact: true }).fill('Category only change')
 			await dialog.getByRole('button', { name: 'Add Category', exact: true }).click()
 			await expect(dialog.getByRole('status')).toContainText('Category only change')
@@ -456,7 +468,7 @@ test(
 	async ({ page }) => {
 		const seed = await seedTransaction(page)
 		await page.goto(`/expenses/${seed.id}`)
-		await page.getByRole('main').getByRole('button', { name: 'Add Category', exact: true }).click()
+		await openInlineCategory(page)
 		const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
 		await dialog.getByLabel('Category name', { exact: true }).fill('Editable category')
 		await dialog.getByRole('button', { name: 'Add Category', exact: true }).click()
@@ -498,16 +510,16 @@ for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 			await amount.fill('42.50')
 			await memo.fill('New transaction category draft')
 			const originalCategory = await category.inputValue()
-			const add = main.getByRole('button', { name: 'Add Category', exact: true })
+			const add = category.locator('option').last()
 			await expect(add).toBeEnabled()
 			await context.setOffline(true)
-			await add.click()
+			await openInlineCategory(page)
 			const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
 			await dialog.getByLabel('Category name', { exact: true }).fill('Cancelled new category')
 			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 			await expect(category).toHaveValue(originalCategory)
 			for (const name of ['First new category', 'Second new category']) {
-				await add.click()
+				await openInlineCategory(page)
 				await expect(dialog.getByRole('combobox')).toHaveCount(0)
 				await dialog.getByLabel('Category name', { exact: true }).fill(name)
 				await dialog.locator('input[name="kind"]').evaluate((input) => {

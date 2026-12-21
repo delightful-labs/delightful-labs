@@ -4,15 +4,17 @@
 	let {
 		navigation,
 		pageHeading,
-		children
+		children,
+		fillBody = false
 	}: {
 		navigation: Snippet
 		pageHeading: Snippet
 		children?: Snippet
+		fillBody?: boolean
 	} = $props()
 </script>
 
-<div class="page-layout">
+<div class="page-layout" class:fill-body={fillBody}>
 	<div class="page-navigation">{@render navigation()}</div>
 	<div class="page-heading">{@render pageHeading()}</div>
 	<div class="page-body">{@render children?.()}</div>
@@ -32,6 +34,10 @@
 		overflow: auto;
 		overscroll-behavior: contain;
 		row-gap: var(--dui-spacing-md);
+	}
+
+	.fill-body {
+		grid-template-rows: auto minmax(min-content, 1fr);
 	}
 
 	.page-navigation {

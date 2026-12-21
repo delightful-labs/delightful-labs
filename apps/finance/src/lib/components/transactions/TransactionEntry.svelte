@@ -20,7 +20,7 @@
 </script>
 
 <svelte:head><title>{title} · {m['app.name']()}</title></svelte:head>
-<PageLayout {navigation}>
+<PageLayout {navigation} fillBody>
 	{#snippet pageHeading()}<PageHeader {title} />{/snippet}
 	{#if state.current.transactionKind === kind}
 		<WorkerTransactionEntry

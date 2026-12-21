@@ -127,6 +127,28 @@
 	const categoryOptions = $derived(selectedAccountOptions?.categories ?? categories)
 	const suggestions = $derived(selectedAccountOptions?.tagSuggestions ?? tagSuggestions)
 
+	const formId = $props.id()
+	const createCategoryValue = `create-category-${formId}`
+	let selectedCategoryId = ''
+	function selectCategory(event: Event) {
+		const element = event.currentTarget
+		if (!(element instanceof HTMLSelectElement)) return
+		if (element.value !== createCategoryValue) {
+			selectedCategoryId = element.value
+			return
+		}
+		event.stopPropagation()
+		element.value = Array.from(element.options).some(
+			(option) => option.value === selectedCategoryId
+		)
+			? selectedCategoryId
+			: ''
+		if (onaddcategory && canAddCategory && selectedAccountId) {
+			element.focus()
+			onaddcategory(selectedAccountId)
+		}
+	}
+
 	let appliedCategoryId = $state<string>()
 	let categorySelect: HTMLSelectElement | undefined = $state()
 	$effect(() => {
@@ -141,6 +163,7 @@
 			return
 		untrack(() => {
 			appliedCategoryId = category.id
+			selectedCategoryId = category.id
 			element.value = category.id
 			element.dispatchEvent(new Event('input', { bubbles: true }))
 		})
@@ -151,6 +174,7 @@
 			activeCheckFieldsKey =
 				initialTransaction?.paymentMethod === PAYMENT_METHOD.CHECK ? PAYMENT_METHOD.CHECK : ''
 			selectedAccountId = initialTransaction?.accountId ?? defaultAccountId ?? ''
+			selectedCategoryId = initialTransaction?.categoryId ?? defaultCategoryId ?? ''
 		})
 	})
 	function syncPaymentMethod(element: HTMLSelectElement) {
@@ -175,10 +199,11 @@
 </script>
 
 {#key `${organizationId}:${kind}`}
-	<FormContent {view} {onsubmit} {onreset} {oninput}>
+	<FormContent stickyControls {view} {onsubmit} {onreset} {oninput}>
 		{#snippet fields(form)}
 			{#if form.content.kind !== 'success'}
 				<TransactionFields
+					inlineAmountDate
 					{accounts}
 					{initialTransaction}
 					{defaultAccountId}
@@ -198,6 +223,8 @@
 							aria-describedby="transaction-category-feedback"
 							aria-invalid={fieldInvalid(issues, 'categoryId') || undefined}
 							name="categoryId"
+							oninput={selectCategory}
+							onchange={selectCategory}
 							required
 							defaultValue={initialTransaction?.categoryId ?? defaultCategoryId ?? ''}
 						>
@@ -217,22 +244,30 @@
 									{category.name}
 								</option>
 							{/each}
+							{#if onaddcategory}
+								<option
+									value={createCategoryValue}
+									disabled={!canAddCategory || !selectedAccountId}
+								>
+									{m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
+								</option>
+							{/if}
 						</Select>
-						{#if onaddcategory}
-							<Button
-								type="button"
-								disabled={!canAddCategory || !selectedAccountId}
-								onclick={() => onaddcategory?.(selectedAccountId)}
-							>
-								{m['actions.add_subject']({ subject: m['nouns.category']({ count: 1 }) })}
-							</Button>
-						{/if}
 						<FieldFeedback
 							id="transaction-category-feedback"
 							errorMessage={fieldInvalid(issues, 'categoryId')
 								? m['forms.select_subject']({ subject: m['nouns.category']({ count: 1 }) })
 								: ''}
 						/>
+						{#if organizationId}
+							<TransactionTagInput
+								{organizationId}
+								{suggestions}
+								initialTags={initialTransaction?.tags ?? []}
+								initialOptions={initialTransaction?.tagOptions ?? []}
+								disabled={!form.fieldsEditable}
+							/>
+						{/if}
 					{/snippet}
 					{#snippet afterDate()}
 						{#if paymentEntry === 'inline'}
@@ -292,15 +327,6 @@
 									value={initialTransaction.checkId}
 								/>{/if}
 						{/if}
-						{#if organizationId}
-							<TransactionTagInput
-								{organizationId}
-								{suggestions}
-								initialTags={initialTransaction?.tags ?? []}
-								initialOptions={initialTransaction?.tagOptions ?? []}
-								disabled={!form.fieldsEditable}
-							/>
-						{/if}
 						{#if mode === 'edit' && onLinkCounterpart && transferEditorState !== 'linked' && transferEditorState !== 'conflicted' && !transferConflict}
 							<label>
 								<input
@@ -329,13 +355,16 @@
 							/>
 						{/if}
 					{/snippet}
+					{#snippet afterDescription()}
+						<Textarea
+							label={m['labels.memo']()}
+							id="transaction-memo"
+							name="memo"
+							rows={1}
+							defaultValue={initialTransaction?.memo ?? ''}
+						></Textarea>
+					{/snippet}
 				</TransactionFields>
-				<Textarea
-					label={m['labels.memo']()}
-					id="transaction-memo"
-					name="memo"
-					defaultValue={initialTransaction?.memo ?? ''}
-				></Textarea>
 			{/if}
 		{/snippet}
 		{#snippet supplemental(form)}

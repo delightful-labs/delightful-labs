@@ -97,3 +97,8 @@ See the [adapter qualification record](../../specs/002-monorepo-agent-guidance/a
 for source/consumer differences, fixture evidence and remaining patch/link gates.
 Consumer SDK patches and the recovery-view packaging patch remain separately
 owned until their source replacements and actual app builds are qualified.
+
+`forms/content` accepts `stickyControls` (default `false`) to keep its actions
+at the bottom of the nearest scrolling container. Its host must provide a bounded
+scrolling area; a full-height host also keeps actions at the bottom of short forms.
+In this mode result feedback appears before the actions so it stays readable.
