@@ -97,13 +97,7 @@
 	</div>
 	<div class="workspace" data-drawer-open={drawerOpen}>
 		<AppDrawer {drawerId} bind:drawerOpen {footer}>
-			<AppDrawerNavigation
-				{pathname}
-				{canSignOut}
-				{signOutBusy}
-				{onSignOut}
-				onNavigate={dismissMobileDrawer}
-			>
+			<AppDrawerNavigation {pathname} onNavigate={dismissMobileDrawer}>
 				<AppDrawerAccounts
 					{pathname}
 					onNavigate={dismissMobileDrawer}
@@ -123,6 +117,9 @@
 				/>
 				<AppDrawerSettings
 					{pathname}
+					{canSignOut}
+					{signOutBusy}
+					{onSignOut}
 					onNavigate={dismissMobileDrawer}
 					{organizations}
 					{organizationId}

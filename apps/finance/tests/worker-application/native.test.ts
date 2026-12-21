@@ -571,7 +571,15 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 						).map((row) => row.name)
 					)
 					.toContain('Phrase logout wallet')
-				let signOut = page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				const settings = await openDrawerSection(page, 'Settings')
+				let signOut = settings.getByRole('button', { name: 'Sign out', exact: true })
+				await browserExpect(signOut).toBeVisible()
+				await settings.locator('summary').click()
+				await browserExpect(
+					page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				).toBeHidden()
+				await settings.locator('summary').focus()
+				await settings.locator('summary').press('Enter')
 				await browserExpect(signOut).toBeVisible()
 				await browserExpect(
 					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
@@ -609,9 +617,16 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 					.toBe('signed-out')
 				expect(providerCalls).toBe(0)
 				await browserExpect(signOut).toHaveCount(0)
+				const login = settings.getByRole('link', { name: 'Login', exact: true })
+				await browserExpect(login).toBeVisible()
+				await settings.locator('summary').click()
 				await browserExpect(
 					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
-				).toBeVisible()
+				).toBeHidden()
+				await settings.locator('summary').press('Enter')
+				await browserExpect(login).toBeVisible()
+				await login.click()
+				await browserExpect.poll(() => new URL(page.url()).pathname).toBe('/login')
 				await close(page)
 				await context.close()
 				context = await engine.launchPersistentContext(profile, { headless: true })
@@ -1025,6 +1040,145 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await browser.close()
 			}
 		})
+
+		it('keeps transaction actions visible while scrolling and opens category creation from the dropdown without overflow', async () => {
+			const browser = await engine.launch({ headless: true })
+			const page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const workspaceId = crypto.randomUUID(),
+					accountId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Layout wallet'),
+						{ workspaceId, accountId }
+					)
+				).toEqual({ ok: true })
+				await selectWorkspaceUI(page, workspaceId)
+				await route(page, '/expenses/new')
+				const category = page.getByRole('combobox', { name: 'Category', exact: true })
+				const addCategory = category.getByRole('option', { name: 'Add Category', exact: true })
+				const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
+				const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+				const memo = page.getByRole('textbox', { name: 'Memo (additional notes)', exact: true })
+				await browserExpect(category).toBeVisible()
+				const fieldOrder = () =>
+					save.evaluate((button) => {
+						const form = button.closest('form')
+						if (!form) throw new Error('Missing transaction form')
+						return Array.from(form.elements).flatMap((control) => {
+							if (!(
+								control instanceof HTMLInputElement ||
+								control instanceof HTMLSelectElement ||
+								control instanceof HTMLTextAreaElement
+							))
+								return []
+							return [
+								'amount',
+								'bookedOn',
+								'paymentMethod',
+								'checkNumber',
+								'checkDate',
+								'accountId',
+								'categoryId',
+								'newTags',
+								'description',
+								'memo',
+								'attachments'
+							].includes(control.name)
+								? [control.name]
+								: []
+						})
+					})
+				expect(await fieldOrder()).toEqual([
+					'amount',
+					'bookedOn',
+					'accountId',
+					'categoryId',
+					'newTags',
+					'description',
+					'memo',
+					'attachments'
+				])
+				for (const width of [1280, 390, 320]) {
+					await page.setViewportSize({ width, height: 640 })
+					const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
+					if (width <= 768 && (await toggle.getAttribute('aria-expanded')) === 'true')
+						await toggle.click()
+					await category.evaluate((element) => {
+						for (let parent = element.parentElement; parent; parent = parent.parentElement)
+							parent.scrollTop = 0
+					})
+					await browserExpect(save).toBeInViewport()
+					await browserExpect(cancel).toBeInViewport()
+					if (width === 1280) {
+						const amountBounds = await page.getByLabel('Amount', { exact: true }).boundingBox()
+						const dateBounds = await page.getByLabel('Date', { exact: true }).boundingBox()
+						if (!amountBounds || !dateBounds) throw new Error('Missing amount/date controls')
+						expect(dateBounds.x).toBeGreaterThanOrEqual(amountBounds.x + amountBounds.width)
+						expect(Math.abs(dateBounds.y - amountBounds.y)).toBeLessThanOrEqual(2)
+					}
+					await memo.evaluate((element) => {
+						for (let parent = element.parentElement; parent; parent = parent.parentElement)
+							parent.scrollTop = parent.scrollHeight
+					})
+					await browserExpect(save).toBeInViewport()
+					await browserExpect(cancel).toBeInViewport()
+					await browserExpect(memo).toBeInViewport()
+					const memoBounds = await memo.boundingBox(),
+						saveBounds = await save.boundingBox()
+					if (!memoBounds || !saveBounds) throw new Error('Missing transaction controls')
+					expect(memoBounds.y + memoBounds.height).toBeLessThanOrEqual(saveBounds.y)
+					expect(
+						await page.evaluate(() => document.documentElement.scrollWidth)
+					).toBeLessThanOrEqual(width)
+				}
+				await page.setViewportSize({ width: 1280, height: 900 })
+				await browserExpect(
+					page.getByRole('button', { name: 'Add Category', exact: true })
+				).toHaveCount(0)
+				await browserExpect(category.locator('option').last()).toHaveText('Add Category')
+				const previousCategory = await category.inputValue()
+				await category.selectOption((await addCategory.getAttribute('value')) ?? '')
+				const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(category).toHaveValue(previousCategory)
+				await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+				await browserExpect(category).toBeFocused()
+				await browserExpect(category).toHaveValue(previousCategory)
+				await category.selectOption((await addCategory.getAttribute('value')) ?? '')
+				await browserExpect(dialog).toBeVisible()
+				await dialog.getByLabel('Category name', { exact: true }).fill('Dropdown category')
+				await dialog.getByRole('button', { name: 'Add Category', exact: true }).click()
+				await browserExpect(dialog.getByText(/Dropdown category.*saved/i)).toBeVisible()
+				await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+				await browserExpect(category.locator('option:checked')).toHaveText('Dropdown category')
+				await browserExpect(category).toBeFocused()
+				await cancel.click()
+				await browserExpect.poll(() => new URL(page.url()).pathname).toBe('/expenses')
+				await route(page, '/income/new')
+				const payment = page.getByRole('combobox', { name: 'Payment method', exact: true })
+				await payment.selectOption('check')
+				await browserExpect(page.getByLabel('Check number', { exact: true })).toBeVisible()
+				expect(await fieldOrder()).toEqual([
+					'amount',
+					'bookedOn',
+					'paymentMethod',
+					'checkNumber',
+					'checkDate',
+					'accountId',
+					'categoryId',
+					'newTags',
+					'description',
+					'memo',
+					'attachments'
+				])
+				await close(page)
+			} finally {
+				await browser.close()
+			}
+		}, 60_000)
 
 		it('creates and archives classifications through the shared UI and retains complete history offline', async () => {
 			onTestFailed(() => {

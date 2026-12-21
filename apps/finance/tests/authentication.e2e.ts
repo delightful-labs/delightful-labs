@@ -137,14 +137,22 @@ test(
 			await expect(otherPage.getByText('Previous identity checking', { exact: true })).toHaveCount(
 				0
 			)
-			await otherPage.goto(`/expenses/new?workspace=${workspaceId}`)
-			await expect(otherPage.getByLabel('Category', { exact: true }).locator('option')).toHaveCount(
-				6
-			)
-			await otherPage.goto(`/income/new?workspace=${workspaceId}`)
-			await expect(otherPage.getByLabel('Category', { exact: true }).locator('option')).toHaveCount(
-				4
-			)
+			const category = otherPage.getByLabel('Category', { exact: true })
+			for (const { path, categoryCount } of [
+				{ path: 'expenses', categoryCount: 5 },
+				{ path: 'income', categoryCount: 3 }
+			]) {
+				await otherPage.goto(`/${path}/new?workspace=${workspaceId}`)
+				// Preserve the category-record count, plus one placeholder and one creation action.
+				await expect(category.locator('option')).toHaveCount(categoryCount + 2)
+				await expect(
+					category.getByRole('option', { name: 'Select Category', exact: true })
+				).toHaveCount(1)
+				await expect(
+					category.getByRole('option', { name: 'Add Category', exact: true })
+				).toHaveCount(1)
+				await expect(category.locator('option').last()).toHaveText('Add Category')
+			}
 		} finally {
 			await otherContext.close()
 		}

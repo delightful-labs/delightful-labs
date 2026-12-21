@@ -71,7 +71,7 @@
 		]()}</title
 	></svelte:head
 >
-<PageLayout {navigation}>
+<PageLayout {navigation} fillBody>
 	{#snippet pageHeading()}<PageHeader
 			title={m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })}
 		/>{/snippet}

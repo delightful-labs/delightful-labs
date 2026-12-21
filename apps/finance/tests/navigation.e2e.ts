@@ -92,7 +92,11 @@ test(
 			`/account?workspace=${workspaceId}`
 		)
 		await expect(sidebar.getByRole('link', { name: 'Login', exact: true })).toHaveCount(0)
-		await expect(sidebar.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled()
+		await expect(settings.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled()
+		await settingsSummary.press('Enter')
+		await expect(sidebar.getByRole('button', { name: 'Sign out', exact: true })).toBeHidden()
+		await settingsSummary.press('Enter')
+		await expect(settings.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
 	}
 )
 

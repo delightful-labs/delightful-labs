@@ -3,6 +3,7 @@ import NavigationGroup from './Components/NavigationGroup.svelte'
 import NavigationLink from './Components/NavigationLink.svelte'
 import Text from './Components/Text.svelte'
 import Heading from './Components/Heading.svelte'
+import InlineControls from './Components/InlineControls.svelte'
 import Button from './Components/Button.svelte'
 import FloatingActionLink from './Components/FloatingActionLink.svelte'
 import FloatingActionButton from './Components/FloatingActionButton.svelte'
@@ -45,6 +46,7 @@ import InputDate from './Components/Inputs/InputDate.svelte'
 import TagInput from './Components/Inputs/TagInput.svelte'
 
 export {
+	InlineControls,
 	NavigationLink,
 	NavigationGroup,
 	DrawerSection,
