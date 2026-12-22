@@ -241,3 +241,11 @@ rename fields. It now uses the dialog, waits for saved feedback, dismisses it an
 checks focus returns to the renamed row before archiving. Both local-first and
 provider sharing scenarios passed locally through collaborator edits, access
 removal and leaving; the test TypeScript check passed.
+
+The hosted source rerun also passed the original workspace-deletion failure
+(13.2s), both navigation fixes and presentation coverage. Its remaining two
+application failures expected the detail Back to List link to disappear on
+desktop. The income/expense tests now verify one link aligned with Save at both
+390px and 1280px, preserved page/workspace navigation, and absence on index/create
+pages. Both updated scenarios passed locally. Production code was unchanged by
+these final sharing/back-link test corrections.
