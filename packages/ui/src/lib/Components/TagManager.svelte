@@ -25,8 +25,18 @@
 		allowDelete = true,
 		onchange,
 		details,
-		headers
+		headers,
+		actionContent,
+		rowName,
+		editPresentation = 'inline',
+		onedit,
+		feedback,
+		scope
 	}: {
+		editPresentation?: 'inline' | 'dialog'
+		onedit?: ((id: string) => void) | undefined
+		feedback?: Snippet
+		scope?: unknown
 		rows: readonly Row[]
 		normalizeTag?: (value: string) => string
 		labels: {
@@ -53,12 +63,21 @@
 			name?: string
 		}) => void
 		details?: Snippet<[string]>
+		rowName?: Snippet<[id: string, name: string]>
 		headers?: Snippet
+		actionContent?: Snippet<
+			[
+				action: 'edit' | 'save' | 'cancel' | 'archive' | 'restore' | 'delete',
+				label: string
+			]
+		>
 	} = $props()
 	let search = $state('')
 	let filter = $state('active')
 	let editing = $state<string>()
 	let name = $state('')
+	let editOpen = $state(false)
+	const editingRow = $derived(rows.find((row) => row.id === editing))
 	let deletingId = $state<string>()
 	const deleting = $derived(rows.find((row) => row.id === deletingId))
 	let confirmationOpen = $state(false)
@@ -102,8 +121,64 @@
 				searchInput.focus()
 		})
 	})
+	$effect(() => {
+		void scope
+		editing = undefined
+		editOpen = false
+	})
+	$effect(() => {
+		if (editOpen && (!editingRow || readonly || editingRow.readonly))
+			editOpen = false
+	})
+	function restoreSearchFocus() {
+		queueMicrotask(() => {
+			if (searchInput?.isConnected && document.activeElement === document.body)
+				searchInput.focus()
+		})
+	}
 </script>
 
+{#snippet renderAction(
+	action: 'edit' | 'save' | 'cancel' | 'archive' | 'restore' | 'delete',
+	label: string
+)}
+	{#if actionContent}
+		{@render actionContent(action, label)}
+	{:else}
+		{label}
+	{/if}
+{/snippet}
+
+{#snippet renameForm(row: Row, modal: boolean)}
+	<form
+		onsubmit={(event) => {
+			event.preventDefault()
+			onchange({ id: row.id, action: 'rename', name })
+		}}
+	>
+		<InputText label={labels.name} required bind:value={name} {disabled} />
+		<Button type="submit" {disabled}
+			>{#if modal}{labels.save}{:else}{@render renderAction(
+					'save',
+					labels.save
+				)}{/if}</Button
+		>
+		<Button
+			type="button"
+			onclick={() => {
+				if (modal) editOpen = false
+				else editing = undefined
+			}}
+			>{#if modal}{labels.cancel}{:else}{@render renderAction(
+					'cancel',
+					labels.cancel
+				)}{/if}</Button
+		>
+		{#if modal}{@render feedback?.()}{/if}
+	</form>
+{/snippet}
+
+{#if !editOpen}{@render feedback?.()}{/if}
 <InputText
 	{...searchAttachment}
 	label={labels.search}
@@ -128,28 +203,17 @@
 		<tbody>
 			{#each visible as row (row.id)}
 				<tr>
-					<th scope="row">{row.name}</th>
+					<th scope="row"
+						>{#if rowName}{@render rowName(
+								row.id,
+								row.name
+							)}{:else}{row.name}{/if}</th
+					>
 					{#if details}{@render details(row.id)}{/if}
 					<td>
 						{#if !readonly && !row.readonly}
-							{#if editing === row.id}
-								<form
-									onsubmit={(event) => {
-										event.preventDefault()
-										onchange({ id: row.id, action: 'rename', name })
-									}}
-								>
-									<InputText
-										label={labels.name}
-										required
-										bind:value={name}
-										{disabled}
-									/>
-									<Button type="submit" {disabled}>{labels.save}</Button>
-									<Button type="button" onclick={() => (editing = undefined)}
-										>{labels.cancel}</Button
-									>
-								</form>
+							{#if editing === row.id && editPresentation === 'inline'}
+								{@render renameForm(row, false)}
 							{:else}
 								<Button
 									type="button"
@@ -157,7 +221,10 @@
 									onclick={() => {
 										editing = row.id
 										name = row.name
-									}}>{labels.edit(row.name)}</Button
+										if (editPresentation === 'dialog') editOpen = true
+										onedit?.(row.id)
+									}}
+									>{@render renderAction('edit', labels.edit(row.name))}</Button
 								>
 							{/if}
 							<Button
@@ -171,9 +238,12 @@
 									})
 								}}
 							>
-								{row.archived
-									? labels.restore(row.name)
-									: labels.archive(row.name)}
+								{@render renderAction(
+									row.archived ? 'restore' : 'archive',
+									row.archived
+										? labels.restore(row.name)
+										: labels.archive(row.name)
+								)}
 							</Button>
 							{#if allowDelete}
 								<Button
@@ -182,7 +252,11 @@
 									onclick={() => {
 										deletingId = row.id
 										confirmationOpen = true
-									}}>{labels.delete(row.name)}</Button
+									}}
+									>{@render renderAction(
+										'delete',
+										labels.delete(row.name)
+									)}</Button
 								>
 							{/if}
 						{/if}
@@ -191,6 +265,21 @@
 			{/each}
 		</tbody>
 	</Table>
+{/if}
+{#if editPresentation === 'dialog'}
+	<Dialog
+		heading={editingRow ? labels.edit(editingRow.name) : labels.name}
+		bind:open={editOpen}
+		closedby="any"
+		onclose={(event) => {
+			if (!event.currentTarget.open) {
+				editing = undefined
+				restoreSearchFocus()
+			}
+		}}
+	>
+		{#if editingRow}{@render renameForm(editingRow, true)}{/if}
+	</Dialog>
 {/if}
 <Dialog
 	heading={deleting ? labels.delete(deleting.name) : labels.name}

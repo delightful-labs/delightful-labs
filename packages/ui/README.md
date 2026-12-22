@@ -335,6 +335,8 @@ intent. The caller owns persistence; the control performs no asynchronous writes
 Returning undefined refuses creation, preserves the draft, marks it invalid and
 announces optional `invalidMessage`.
 `onreset()` lets callers clear pending creation metadata after an uncanceled reset.
+Optional `selectedOptions` supplies label-only metadata for retained selections that
+are no longer eligible suggestions. These labels never enter the choice list.
 Without `options`, the existing string-value API is unchanged.
 
 Committed tags render as a named list. Additions and removals are announced through a polite status region; duplicate feedback is also visible and leaves the draft intact. Editing the draft or resetting clears feedback. After removal, focus moves to the next remove button, then the previous one if the last tag was removed, or to the input when no tags remain.
@@ -359,6 +361,28 @@ the caller updates the row or the user cancels; failed writes do not discard it.
 Row `readonly` hides mutation controls for protected entries while retaining the
 row and its details. The top-level `readonly` still applies to every row. These
 are presentation inputs; applications enforce permissions at their data boundary.
+
+`editPresentation="dialog"` renders the existing rename form in DUI Dialog instead
+of inside the row. The default remains `"inline"`. Dialog controls keep visible
+Save/Cancel labels; row actions still support `actionContent`. The optional
+`onedit(id)` callback lets an application reset its existing form feedback when
+opening, and `scope` closes editing when its identity changes. A `feedback()`
+snippet renders outside the table, moving into the open edit dialog so errors and
+results have one announcement owner. Save emits the existing rename intent and
+keeps the dialog/draft open for caller-owned validation and outcome feedback.
+Cancel, Escape and backdrop dismissal close editing without cancelling issued
+application work. Missing or protected records close the dialog; focus returns
+to the trigger or the search field when that trigger no longer exists.
+
+The optional `rowName(id, name)` snippet customizes the row heading, for example
+with a link to related records. Plain row names remain the default.
+
+The optional `actionContent(action, label)` snippet customizes row button contents
+for `edit`, `save`, `cancel`, `archive`, `restore` and `delete`. The component retains
+button behavior, disabled states and focus handling. By default, buttons display
+the localized label. Custom content must retain that label as an accessible name;
+icon-only content can use `Icon` with `ScreenReaderText`. Confirmation dialog
+buttons retain their visible labels.
 
 `delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
 `tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison

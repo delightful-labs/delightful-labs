@@ -40,6 +40,8 @@
 	{#if kind === 'category'}
 		{#if data.countsMessage}<StatusMessage variant="loading" text={data.countsMessage} />{/if}
 		<CategoryList
+			{scope}
+			onEditOpen={() => send('archiveCategory', { type: 'RESET' })}
 			categories={data.categories}
 			counts={new Map(data.counts)}
 			manageableCategoryIds={data.manageableCategoryIds}
@@ -67,6 +69,8 @@
 	{:else}
 		{#key scope}
 			<TagList
+				{scope}
+				onEditOpen={() => send('archiveTag', { type: 'RESET' })}
 				categoryNames={new Map(
 					data.categories
 						.filter((row) => !row.deleted)

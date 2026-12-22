@@ -19,6 +19,10 @@
 	import type { WorkerTransactionImageCommand } from '#lib/contracts/worker-images.js'
 	const { client } = getFinanceWorker()
 	const liveView = fromStore(client.view)
+	const location = fromStore(client.location)
+	const backHref = $derived(
+		`${transactionPages[liveView.current.transactionKind].path}${location.current.search}`
+	)
 	const navigation = getPageNavigation()
 	const entry = $derived(liveView.current.transactionEdit)
 	const transfer = $derived(liveView.current.transferEdit)
@@ -91,6 +95,7 @@
 					{#if entry.initialTransaction}
 						<TransactionForm
 							mode="edit"
+							{backHref}
 							kind={entry.kind}
 							paymentEntry={transactionPages[entry.kind].paymentEntry}
 							initialTransaction={entry.initialTransaction}

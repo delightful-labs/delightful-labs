@@ -9,11 +9,7 @@
 	import { setContext, type Snippet } from 'svelte'
 	import { queryLinksKey, type QueryLinkContext } from '../../filters/query-links.js'
 	import type { FinanceWorkerView, WorkerCommandScope } from '../../contracts/worker-application.js'
-	import type {
-		WorkerAccountOrderCommand,
-		WorkerFormCommand
-	} from '../../contracts/worker-forms.js'
-	import WorkerAccountCreation from './WorkerAccountCreation.svelte'
+	import type { WorkerAccountOrderCommand } from '../../contracts/worker-forms.js'
 	let {
 		view,
 		children: pageContent,
@@ -22,7 +18,6 @@
 		footer: hostFooter,
 		onRetryWorkspaceNavigation,
 		onSelectWorkspace,
-		onAccountCreation,
 		onAccountOrder,
 		onSelectAccount,
 		onSelectAllAccounts
@@ -37,7 +32,6 @@
 		footer?: Snippet | undefined
 		onSelectWorkspace: (id: string) => void
 		onAccountOrder: (command: WorkerAccountOrderCommand, scope: WorkerCommandScope) => void
-		onAccountCreation: (command: WorkerFormCommand, scope: WorkerCommandScope) => void
 	} = $props()
 	const client = getFinanceWorker().client
 	const live = $derived(fromStore(view))
@@ -106,9 +100,6 @@
 	onDoneAccountOrder={() => onAccountOrder({ type: 'DONE' }, live.current)}
 	onMoveAccount={(id, direction) => onAccountOrder({ type: 'MOVE', id, direction }, live.current)}
 >
-	{#snippet accountCreation(trigger)}
-		<WorkerAccountCreation view={live.current} onsend={onAccountCreation} {trigger} />
-	{/snippet}
 	{#snippet footer()}{@render hostFooter?.()}{/snippet}
 	{#snippet children()}
 		<div class="application-page">

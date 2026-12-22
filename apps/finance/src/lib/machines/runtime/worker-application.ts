@@ -2627,9 +2627,10 @@ export function selectFinanceWorkerView(
 		overviewFilters: snapshot.status === 'active' ? (context.overviewFilters ?? null) : null,
 		overview: selectWorkerOverview(
 			context.facts,
-			context.overviewFilters,
+			context.route ? context.ledgerFilters : context.overviewFilters,
 			context.ledgerPage,
-			context.selectedAccountIds
+			context.selectedAccountIds,
+			context.transactionKind
 		),
 		workspaceDeletion: {
 			canDelete:
@@ -2728,7 +2729,7 @@ export function selectFinanceWorkerView(
 			snapshot.status === 'active'
 				? selectWorkerLedger(
 						context.facts,
-						context.transactionKind,
+						context.route?.pathname === '/' ? null : context.transactionKind,
 						context.ledgerFilters,
 						context.ledgerPage,
 						context.selectedAccountIds

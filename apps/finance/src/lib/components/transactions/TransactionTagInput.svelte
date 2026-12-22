@@ -56,7 +56,8 @@
 				editedTags = undefined
 			}}
 			name="tags"
-			options={[...suggestions, ...initialOptions, ...creations].map((tag) => ({
+			selectedOptions={initialOptions.map((tag) => ({ value: tag.id, label: tag.name }))}
+			options={[...suggestions, ...creations].map((tag) => ({
 				value: tag.id,
 				label: tag.name
 			}))}

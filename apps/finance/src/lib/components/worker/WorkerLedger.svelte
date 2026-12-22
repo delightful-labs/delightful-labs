@@ -14,6 +14,8 @@
 		view,
 		filters,
 		showFilters = true,
+		showRangeError = true,
+		combined = false,
 		onOpen,
 		onPage,
 		onFilters
@@ -21,6 +23,8 @@
 		view: FinanceWorkerView
 		filters?: Filters | undefined
 		showFilters?: boolean
+		showRangeError?: boolean
+		combined?: boolean
 		onOpen: (id: string, scope: WorkerCommandScope) => void
 		onPage: (page: number, scope: WorkerCommandScope) => void
 		onFilters: (filters: Partial<Filters>, scope: WorkerCommandScope) => void
@@ -32,24 +36,38 @@
 	const tagNames = $derived(new Map(view.ledger?.tags ?? []))
 	const scope = $derived({ sessionRevision: view.sessionRevision, selection: view.selection })
 	function transactionHref(id: string) {
+		const kind = combined
+			? (view.ledger?.groups.flatMap((group) => group.transactions).find((row) => row.id === id)
+					?.kind ?? view.transactionKind)
+			: view.transactionKind
 		return withQueryParams(
 			workspaceHref(
 				view.selection.workspaceId,
-				`${transactionPages[view.transactionKind].path}/${encodeURIComponent(id)}`
+				`${transactionPages[kind].path}/${encodeURIComponent(id)}`
 			),
 			view.ledger ? transactionListQuery(view.ledger.filters, view.ledger.requestedPage) : {}
 		)
 	}
 
 	function open(event: MouseEvent, id: string) {
-		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+		if (
+			combined ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		)
 			return
 		event.preventDefault()
 		onOpen(id, scope)
 	}
 	function pageHref(page: number) {
 		return withQueryParams(
-			workspaceHref(view.selection.workspaceId, transactionPages[view.transactionKind].path),
+			workspaceHref(
+				view.selection.workspaceId,
+				combined ? '/' : transactionPages[view.transactionKind].path
+			),
 			view.ledger ? transactionListQuery(view.ledger.filters, page) : {}
 		)
 	}
@@ -62,7 +80,7 @@
 			onchange={(filters) => onFilters(filters, scope)}
 		/>{/if}
 	{#if !view.ledger.rangeValid}
-		<p role="status">{m['errors.date_range_invalid']()}</p>
+		{#if showRangeError}<p role="status">{m['errors.date_range_invalid']()}</p>{/if}
 	{:else}
 		<TransactionListView
 			{groups}
@@ -78,6 +96,7 @@
 			{#snippet item(transaction)}
 				<TransactionListItem
 					{transaction}
+					showKind={combined}
 					href={transactionHref(transaction.id)}
 					categoryName={categoryNames.get(transaction.categoryId)}
 					tagNames={tagNames.get(transaction.id) ?? []}

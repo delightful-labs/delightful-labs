@@ -25,6 +25,7 @@
 		defaultValue?: string[]
 		suggestions?: string[]
 		options?: readonly Option[]
+		selectedOptions?: readonly Option[]
 		oncreate?: (name: string) => Option | undefined
 		onreset?: () => void
 		normalizeTag?: (tag: string) => string
@@ -50,6 +51,7 @@
 		defaultValue = [],
 		suggestions = [],
 		options,
+		selectedOptions = [],
 		oncreate,
 		onreset,
 		normalizeTag = (tag: string) => tag.toLowerCase(),
@@ -106,6 +108,7 @@
 	function optionLabel(value: string) {
 		return (
 			choices.find((option) => option.value === value)?.label ??
+			selectedOptions.find((option) => option.value === value)?.label ??
 			addedOptions.find((option) => option.value === value)?.label ??
 			value
 		)
@@ -219,9 +222,12 @@
 			rect.right < left ||
 			rect.left > left + width
 		) {
-			dismissed = true
+			// Keyboard panning can move the anchor out of view temporarily.
+			// Preserve the user's open intent so resize/scroll can reveal it again.
+			popup.style.visibility = 'hidden'
 			return
 		}
+		popup.style.visibility = ''
 		const popupWidth = Math.min(rect.width, Math.max(0, width - margin * 2))
 		popup.style.width = `${popupWidth}px`
 		popup.style.left = `${Math.max(left + margin, Math.min(rect.left, left + width - popupWidth - margin))}px`

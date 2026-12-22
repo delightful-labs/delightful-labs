@@ -2,9 +2,11 @@ import type { TransactionRow } from '../queries.js'
 
 export type TransactionListRow = Pick<
 	TransactionRow,
-	'id' | 'bookedOn' | 'amountMinor' | 'currency' | 'categoryId' | 'description'
+	'kind' | 'id' | 'bookedOn' | 'amountMinor' | 'currency' | 'categoryId' | 'description'
 >
-type GroupRow = Pick<TransactionRow, 'bookedOn' | 'amountMinor' | 'currency'>
+type GroupRow = Pick<TransactionRow, 'bookedOn' | 'amountMinor' | 'currency'> & {
+	kind?: TransactionRow['kind']
+}
 export type TransactionDay<Row extends GroupRow = TransactionRow> = {
 	bookedOn: string
 	transactions: Row[]
@@ -12,7 +14,8 @@ export type TransactionDay<Row extends GroupRow = TransactionRow> = {
 }
 
 export function groupTransactionsByDate<Row extends GroupRow>(
-	transactions: readonly Row[]
+	transactions: readonly Row[],
+	signed = false
 ): TransactionDay<Row>[] {
 	const days = new Map<
 		string,
@@ -27,7 +30,8 @@ export function groupTransactionsByDate<Row extends GroupRow>(
 		day.transactions.push(transaction)
 		day.totals.set(
 			transaction.currency,
-			(day.totals.get(transaction.currency) ?? 0n) + BigInt(transaction.amountMinor)
+			(day.totals.get(transaction.currency) ?? 0n) +
+				BigInt(transaction.amountMinor) * (signed && transaction.kind === 'expense' ? -1n : 1n)
 		)
 		days.set(transaction.bookedOn, day)
 	}

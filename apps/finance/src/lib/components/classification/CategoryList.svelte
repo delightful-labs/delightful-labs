@@ -8,6 +8,10 @@
 		ManagementView,
 		ClassificationManagementValue
 	} from '#lib/contracts/management-contract.js'
+	import AppLink from '../navigation/AppLink.svelte'
+	import { transactionPages } from '#lib/domain/transaction-kind.js'
+	import { withQueryParams } from '#lib/domain/query-params.js'
+	import TableActionContent from '../shared/TableActionContent.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 
 	let {
@@ -15,12 +19,16 @@
 		counts,
 		manageableCategoryIds,
 		archiveView,
-		onManage
+		onManage,
+		onEditOpen,
+		scope
 	}: {
 		categories: readonly Category[]
 		counts: ReadonlyMap<string, { transactions: number; tags: number }>
 		manageableCategoryIds: readonly string[]
 		archiveView: ManagementView<ClassificationManagementValue>
+		onEditOpen?: (() => void) | undefined
+		scope?: unknown
 		onManage: (change: {
 			id: string
 			action: 'rename' | 'archive' | 'restore'
@@ -30,11 +38,13 @@
 	const numbers = $derived(new Intl.NumberFormat(getLocale()))
 </script>
 
-<FormFeedback view={archiveView} section="result" />
 {#if !categories.length}<p>
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.category']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	{scope}
+	editPresentation="dialog"
+	onedit={onEditOpen}
 	allowDelete={false}
 	normalizeTag={normalizedName}
 	rows={categories
@@ -65,6 +75,16 @@
 		if (change.action !== 'delete') onManage({ ...change, action: change.action })
 	}}
 >
+	{#snippet feedback()}<FormFeedback view={archiveView} section="all" />{/snippet}
+	{#snippet rowName(id, name)}
+		{@const row = categories.find((row) => row.id === id)}
+		{#if row}<AppLink href={withQueryParams(transactionPages[row.kind].path, { category: id })}
+				>{name}</AppLink
+			>{:else}{name}{/if}
+	{/snippet}
+	{#snippet actionContent(action, label)}
+		<TableActionContent {action} {label} />
+	{/snippet}
 	{#snippet headers()}
 		<th scope="col"
 			>{m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}</th

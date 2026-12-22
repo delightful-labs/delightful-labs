@@ -20,8 +20,13 @@
 
 <svelte:head><title>{m['nouns.account']({ count: 2 })} · {m['app.name']()}</title></svelte:head>
 <PageLayout {navigation}>
-	{#snippet pageHeading()}<PageHeader title={m['nouns.account']({ count: 2 })} />{/snippet}
-	<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
+	{#snippet pageHeading()}
+		<PageHeader title={m['nouns.account']({ count: 2 })}>
+			{#snippet actions()}
+				<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
+			{/snippet}
+		</PageHeader>
+	{/snippet}
 	{#if state.current.accountArchive}
 		<AccountList
 			view={state.current.accountArchive}

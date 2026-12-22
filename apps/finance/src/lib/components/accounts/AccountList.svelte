@@ -2,6 +2,9 @@
 	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Table, StatusMessage } from 'delightful-ui'
 	import type { WorkerAccountArchiveView } from '#lib/contracts/worker-accounts.js'
+	import AppLink from '../navigation/AppLink.svelte'
+	import { withQueryParams } from '#lib/domain/query-params.js'
+	import TableActionContent from '../shared/TableActionContent.svelte'
 	import AccountArchiveFeedback from './AccountArchiveFeedback.svelte'
 	import AccountActionsDialog from './AccountActionsDialog.svelte'
 	import { formatSignedMoney } from '#lib/domain/money.js'
@@ -69,7 +72,10 @@
 				{#each view.rows as row (row.account.id)}
 					{@const account = row.account}
 					<tr>
-						<td>{account.name}</td>
+						<td
+							><AppLink href={withQueryParams('/', { account: account.id })}>{account.name}</AppLink
+							></td
+						>
 						<td>
 							{accountKindLabel(account.kind)}
 						</td>
@@ -82,13 +88,15 @@
 						<td>
 							<Button
 								type="button"
-								aria-label={m['actions.manage_subject']({ subject: account.name })}
 								onclick={() => {
 									selectedAccountId = account.id
 									dialogOpen = true
 								}}
 							>
-								{m['actions.manage_subject']({ subject: account.name })}
+								<TableActionContent
+									action="manage"
+									label={m['actions.manage_subject']({ subject: account.name })}
+								/>
 							</Button>
 						</td>
 					</tr>

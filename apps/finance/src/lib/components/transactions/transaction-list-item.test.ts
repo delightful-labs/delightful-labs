@@ -67,9 +67,10 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 	const pairs: WorkerTransferListView['pairs'] = [
 		{
 			id: 'transfer',
-			expense: { ...transaction, tagNames: [] },
+			expense: { ...transaction, tagIds: [], tagNames: [] },
 			income: {
 				...transaction,
+				tagIds: [],
 				tagNames: [],
 				id: 'income',
 				kind: 'income',
@@ -115,4 +116,23 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 	expect(body).toContain('datetime="2026-10-24"')
 	expect(body).toContain('Weekly groceries')
 	expect(body).toContain('Received transfer')
+})
+
+it('distinguishes income and expenses and signs their amounts in combined activity', () => {
+	const expense = render(TransactionListItem, {
+		props: { transaction, href: '/expenses/expense', categoryName: 'Food', showKind: true }
+	}).body
+	const income = render(TransactionListItem, {
+		props: {
+			transaction: { ...transaction, kind: 'income' },
+			href: '/income/income',
+			categoryName: 'Salary',
+			showKind: true
+		}
+	}).body
+	expect(expense).toContain('Expense')
+	expect(expense).toContain('-$42.17')
+	expect(income).toContain('Income')
+	expect(income).toContain('$42.17')
+	expect(income).not.toContain('-$42.17')
 })

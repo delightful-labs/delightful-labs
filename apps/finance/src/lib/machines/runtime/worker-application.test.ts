@@ -494,6 +494,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				description: 'Rent ' + i,
 				memo: null,
 				internalTransferId: null,
+				tagIds: [],
 				tagNames: []
 			}))
 			last(f.ledgers).publish(records)
@@ -600,6 +601,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'From A',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				},
 				{
@@ -614,6 +616,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'From B',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				}
 			]
@@ -732,6 +735,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'Rent',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				}
 			])
@@ -886,6 +890,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				description: 'Record ' + i,
 				memo: null,
 				internalTransferId: null,
+				tagIds: [],
 				tagNames: i === 29 ? ['Tail'] : []
 			}))
 			last(f.ledgers).publish(values)

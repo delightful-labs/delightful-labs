@@ -13,7 +13,6 @@
 
 	let {
 		children,
-		accountCreation,
 		pathname,
 		canSignOut,
 		signOutBusy,
@@ -37,7 +36,6 @@
 		onMoveAccount
 	}: {
 		children: Snippet<[Snippet]>
-		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		pathname: string
 		canSignOut: boolean
 		signOutBusy: boolean
@@ -101,7 +99,6 @@
 				<AppDrawerAccounts
 					{pathname}
 					onNavigate={dismissMobileDrawer}
-					{accountCreation}
 					{accounts}
 					{accountBalances}
 					{selectedAccountIds}

@@ -85,3 +85,19 @@ it('keeps exact day totals above Number precision and retains them across page s
 	expect(last.groups[0]?.totals.get('USD')).toBe(270215977642229730n)
 	expect(values).toHaveLength(30)
 })
+
+it('computes daily net activity per currency while leaving single-kind totals unchanged', () => {
+	const rows: TransactionRow[] = [
+		row('out', '2026-10-01', 300),
+		{ ...row('in', '2026-10-01', 1000), kind: 'income' satisfies TransactionRow['kind'] },
+		row('tzs', '2026-10-01', 500, 'TZS')
+	]
+	expect([...(groupTransactionsByDate(rows, true)[0]?.totals ?? [])]).toEqual([
+		['USD', 700n],
+		['TZS', -500n]
+	])
+	expect([...(groupTransactionsByDate(rows)[0]?.totals ?? [])]).toEqual([
+		['USD', 1300n],
+		['TZS', 500n]
+	])
+})

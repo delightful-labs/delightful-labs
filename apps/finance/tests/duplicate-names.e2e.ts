@@ -124,7 +124,11 @@ test(
 		const seed = await financeFixture(page, 'duplicate-names.e2e:123')
 		await page.goto('/expenses')
 		await expect(
-			page.getByRole('main').getByText('Archived history', { exact: false })
+			page
+				.getByRole('main')
+				.getByRole('listitem')
+				.filter({ has: page.getByRole('link', { name: /^Transaction details:/ }) })
+				.getByText('Archived history', { exact: false })
 		).toBeVisible()
 		for (const kind of ['expense', 'income']) {
 			await page.goto(kind === 'expense' ? '/expenses/new' : '/income/new')

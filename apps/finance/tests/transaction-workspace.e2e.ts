@@ -62,6 +62,19 @@ for (const desktop of [true, false]) {
 				await add.click()
 				await expectWorkspaceUrl(page, `${path}/new`, workspaceId)
 				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('')
+				await expect(main.getByLabel('Amount', { exact: true })).toBeFocused()
+				const memo = main.getByLabel('Memo (additional notes)', { exact: true })
+				await memo.fill('Keep typing here')
+				await financeFixture(page, 'transaction-workspace.e2e:14', {
+					count: 0,
+					kind,
+					bookedOn: '2026-10-19'
+				})
+				await expect(
+					main.getByRole('option', { name: 'Workspace ledger · USD', exact: true })
+				).toHaveCount(2)
+				await expect(memo).toBeFocused()
+				await expect(memo).toHaveValue('Keep typing here')
 			}
 		)
 	}
@@ -92,7 +105,11 @@ for (const desktop of [true, false]) {
 				const path = kind === 'income' ? '/income' : '/expenses'
 				await page.goto(`${path}?workspace=${workspaceId}`)
 				const initialList = pageContent(page)
-				await expect(initialList.locator('.entries > li')).toHaveCount(25)
+				await expect(
+					initialList
+						.getByRole('listitem')
+						.filter({ has: page.getByRole('link', { name: /^Transaction details:/ }) })
+				).toHaveCount(25)
 				await initialList.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 				await expect(initialList.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked()
 				await expect(initialList.getByLabel('Start Date', { exact: true })).toHaveValue('')
@@ -107,11 +124,21 @@ for (const desktop of [true, false]) {
 				})
 				await page.goto(`${path}?workspace=${workspaceId}`)
 				const main = pageContent(page)
-				const rows = main.locator('.entries > li')
+				const rows = main
+					.getByRole('listitem')
+					.filter({ has: page.getByRole('link', { name: /^Transaction details:/ }) })
 				const search = main.getByRole('searchbox', { name: 'Search Transactions', exact: true })
 				await expect(rows).toHaveCount(25)
 				await main.getByRole('link', { name: 'Page 2', exact: true }).click()
 				await expect(rows).toHaveCount(3)
+				await main.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
+				const tagFilter = main.getByRole('combobox', { name: 'Filter Tag', exact: true })
+				await tagFilter.selectOption({ label: 'Business tag' })
+				const selectedTag = await tagFilter.inputValue()
+				await expect(page).toHaveURL(
+					(url) => !url.searchParams.has('page') && url.searchParams.get('tag') === selectedTag
+				)
+				await expect(rows).toHaveCount(1)
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('  CLIENT business TRAVEL ticket ')
 				await expect(page).toHaveURL(
@@ -142,6 +169,7 @@ for (const desktop of [true, false]) {
 				await expect(
 					main.getByRole('combobox', { name: 'Filter Currency', exact: true })
 				).toHaveValue('TZS')
+				await expect(tagFilter).toHaveValue(selectedTag)
 				await expect(rows).toHaveCount(1)
 				await main
 					.getByRole('combobox', { name: 'Filter Currency', exact: true })
@@ -149,6 +177,7 @@ for (const desktop of [true, false]) {
 				await expect(rows).toHaveCount(0)
 				await main.getByRole('combobox', { name: 'Filter Currency', exact: true }).selectOption('')
 				await main.getByRole('combobox', { name: 'Filter Category', exact: true }).selectOption('')
+				await tagFilter.selectOption('')
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('')
 				const datesGroup = main.getByRole('group', { name: 'Filter Dates', exact: true })

@@ -94,6 +94,8 @@ export const workerLedgerFilters = z.strictObject({
 	start: z.string(),
 	end: z.string(),
 	categoryId: z.string(),
+	tagId: z.string().optional(),
+	accountId: z.string().optional(),
 	currency: z.string(),
 	query: z.string()
 })
@@ -114,6 +116,7 @@ export const workerLedgerView = z.strictObject({
 	categories: z.array(z.tuple([z.string(), z.string()])),
 	tags: z.array(z.tuple([z.string(), z.array(z.string())])),
 	filterCategories: z.array(z.tuple([z.string(), z.string().nullable()])),
+	filterTags: z.array(z.tuple([z.string(), z.string().nullable()])),
 	currencies: z.array(z.string())
 })
 export const workerTransferListView = z.strictObject({
@@ -207,6 +210,8 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 			...(change.start !== undefined ? { start: change.start } : {}),
 			...(change.end !== undefined ? { end: change.end } : {}),
 			...(change.categoryId !== undefined ? { categoryId: change.categoryId } : {}),
+			...(change.tagId !== undefined ? { tagId: change.tagId } : {}),
+			...(change.accountId !== undefined ? { accountId: change.accountId } : {}),
 			...(change.currency !== undefined ? { currency: change.currency } : {}),
 			...(change.query !== undefined ? { query: change.query } : {})
 		}))

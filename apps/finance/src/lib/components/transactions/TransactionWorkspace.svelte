@@ -16,6 +16,7 @@
 		navigation,
 		children,
 		list,
+		summary,
 		index,
 		heading,
 		drawerHeading = heading,
@@ -24,6 +25,7 @@
 		navigation: Snippet
 		children: Snippet
 		list: Snippet<[boolean, Snippet, Snippet?]>
+		summary?: Snippet
 		index: boolean
 		heading: string
 		drawerHeading?: string
@@ -75,6 +77,7 @@
 				{#if desktop && index}
 					<PageLayout {navigation}>
 						{#snippet pageHeading()}<PageHeader title={heading} />{/snippet}
+						{@render summary?.()}
 					</PageLayout>
 				{/if}
 				{#if !desktop && listHref}
