@@ -198,3 +198,40 @@ Finance and DUI Svelte checks, test TypeScript checks, touched-file formatting
 and `git diff --check` passed. Existing shared-library builds and the native
 production fixture builds also passed. No production financial data or user
 servers were changed.
+
+### Dialog editing and CI follow-up
+
+The owner requested modal editing and fixes for the PR's failing CI. Category/tag
+lists opt into DUI TagManager's dialog presentation; other consumers retain inline
+editing. The existing DUI Dialog owns native focus, Escape/backdrop dismissal and
+teardown. TagManager owns the selected record, text draft and disclosure only.
+Existing worker classification forms own reset, validation, eligibility, writes
+and feedback. Opening editing sends their existing RESET event; submission still
+emits the existing rename intent. Busy submission disables fields/Save without
+closing the dialog or cancelling the write. Save keeps the modal open for errors
+or saved feedback. Cancel/dismissal closes editing; reopening starts from the
+current record name. Scope changes and record/access withdrawal close the editor.
+The same feedback snippet moves between the list and dialog rather than creating
+two announcement owners. No new asynchronous workflow or persistence is introduced.
+
+The follow-up moves the transaction detail Back to List link into the existing
+floating controls beside Save and retains the current workspace/account/filter
+query. New income/expense forms use native autofocus on Amount, the first field;
+DTO updates do not reapply focus. Browser coverage confirms focus and a memo
+draft survive a new account observation at desktop and mobile sizes.
+
+Tag autocomplete preserves its open intent across transient visual viewport
+panning while hiding an offscreen popup. Finance supplies historical tag labels
+through DUI's optional selectedOptions metadata, separate from eligible options.
+Removing a historical selection no longer makes it an eligible suggestion. Both
+regressions failed before the fix. Standalone mobile fixtures include the same
+viewport metadata as the app.
+
+Follow-up verification: 17 Finance native browser cases passed, including all
+previously failing navigation, tag-history and workspace-deletion cases; 17
+presentation cases passed; all 3 mobile WebKit tag regressions passed; and all 14
+existing DUI tag input cases passed in Chromium/mobile WebKit. Six DUI unit tests
+and four authority-confirmed workspace-deletion tests passed. Finance and DUI
+Svelte/type checks, test TypeScript checks and shared-library builds passed.
+The original CI workspace-deletion timeout did not reproduce in the isolated
+native run; the hosted rerun remains the check for that failure.

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 			// Shared form controllers now import the environment-gated inspector.
 			// This standalone document needs Kit's generated env bootstrap before
 			// importing those controllers, just as the normal app entry does.
-			body: `<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>Form fixture</title></head><body><script type="module">
+			body: `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Form fixture</title></head><body><script type="module">
 import '/.svelte-kit/generated/dev/env/service-worker.js';
 import '/src/lib/testing/form-presentation/form-presentation-entry.ts';
 </script></body></html>`
@@ -332,9 +332,12 @@ test.describe('active application locale', () => {
 		await expect(cells.nth(1)).toHaveText('1,234')
 		await expect(cells.nth(2)).toHaveText('0')
 		await expect(fixture.getByRole('listitem')).toContainText('Travel, Client, Project')
-		await expect(fixture.getByRole('link')).toHaveAccessibleName(
+		await expect(fixture.getByRole('link', { name: /^Transaction details:/ })).toHaveAccessibleName(
 			/Transaction details: User-owned category, User-owned description, \$1,234\.56/
 		)
+		await expect(
+			fixture.getByRole('link', { name: 'User-owned category', exact: true })
+		).toHaveAttribute('href', '/expenses?category=category')
 		await expect(fixture.getByText('User-owned description', { exact: true })).toBeVisible()
 	})
 })
@@ -372,4 +375,168 @@ test('renders static sample controls before runtime feedback is available', asyn
 	await expect(add).toBeVisible()
 	await expect(add).toBeDisabled()
 	await expect(fixture.getByRole('status')).toHaveCount(0)
+})
+
+async function mountTagDialogFixture(page: import('@playwright/test').Page) {
+	await page.goto(fixtureURL)
+	await page.evaluate(async () => {
+		const sveltePath = '/node_modules/svelte/src/index-client.js'
+		const { mount }: typeof import('svelte') = await import(sveltePath)
+		const fixturePath = '/src/lib/testing/form-presentation/TagManagerDialogFixture.svelte'
+		const {
+			default: Fixture
+		}: typeof import('../src/lib/testing/form-presentation/TagManagerDialogFixture.svelte') =
+			await import(fixturePath)
+		mount(Fixture, { target: document.body })
+	})
+	return page.locator('#tag-dialog-fixture')
+}
+
+for (const change of ['Replace editor scope', 'Protect edited row', 'Remove edited row']) {
+	test(`edit modal closes on ${change} without issuing a rename`, async ({ page }) => {
+		const fixture = await mountTagDialogFixture(page)
+		await fixture.getByRole('button', { name: 'Edit Work', exact: true }).click()
+		const dialog = fixture.getByRole('dialog', { name: 'Edit Work', exact: true })
+		await expect(dialog.getByRole('textbox', { name: 'Tags', exact: true })).toHaveValue('Work')
+		await dialog.getByRole('textbox').fill('Unsubmitted draft')
+		// Model an application observation while the native modal makes its background inert.
+		await fixture.getByRole('button', { name: change, exact: true }).evaluate((node) => {
+			if (!(node instanceof HTMLButtonElement)) throw new Error('Expected button')
+			node.click()
+		})
+		await expect(dialog).not.toBeVisible()
+		await expect(fixture.getByRole('dialog')).toHaveCount(0)
+		await expect(fixture.getByLabel('Edit mutations', { exact: true })).toHaveText('0')
+		if (change === 'Replace editor scope') {
+			const trigger = fixture.getByRole('button', { name: 'Edit Work', exact: true })
+			await expect(trigger).toBeFocused()
+			await trigger.click()
+			await expect(dialog.getByRole('textbox')).toHaveValue('Work')
+		} else
+			await expect(
+				fixture.getByRole('searchbox', { name: 'Search tags', exact: true })
+			).toBeFocused()
+	})
+}
+
+test('busy edit modal retains its draft, disables Save and has one feedback owner', async ({
+	page
+}) => {
+	const fixture = await mountTagDialogFixture(page)
+	await fixture.getByRole('button', { name: 'Edit Work', exact: true }).click()
+	const dialog = fixture.getByRole('dialog', { name: 'Edit Work', exact: true })
+	const field = dialog.getByRole('textbox', { name: 'Tags', exact: true })
+	await field.fill('Busy draft')
+	await fixture.getByRole('button', { name: 'Toggle edit busy', exact: true }).evaluate((node) => {
+		if (!(node instanceof HTMLButtonElement)) throw new Error('Expected button')
+		node.click()
+	})
+	await expect(dialog).toBeVisible()
+	await expect(field).toBeDisabled()
+	await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+	await expect(dialog.getByRole('status')).toHaveText('Caller-owned edit feedback')
+	await expect(
+		fixture.getByRole('status').filter({ hasText: 'Caller-owned edit feedback' })
+	).toHaveCount(1)
+	await page.keyboard.press('Escape')
+	await expect(dialog).not.toBeVisible()
+	await expect(
+		fixture.getByRole('status').filter({ hasText: 'Caller-owned edit feedback' })
+	).toHaveCount(1)
+	await expect(fixture.getByLabel('Edit mutations', { exact: true })).toHaveText('0')
+})
+
+async function mountTransactionTags(page: import('@playwright/test').Page) {
+	await page.goto(fixtureURL)
+	await page.evaluate(async () => {
+		const sveltePath = '/node_modules/svelte/src/index-client.js'
+		const { mount }: typeof import('svelte') = await import(sveltePath)
+		const tagsPath = '/src/lib/components/transactions/TransactionTagInput.svelte'
+		const {
+			default: Tags
+		}: typeof import('../src/lib/components/transactions/TransactionTagInput.svelte') =
+			await import(tagsPath)
+		const target = document.createElement('form')
+		target.id = 'touch-tag-fixture'
+		document.body.append(target)
+		mount(Tags, {
+			target,
+			props: {
+				organizationId: 'workspace',
+				suggestions: [
+					{ id: 'active', name: 'Available tag' },
+					{ id: 'other', name: 'Other tag' }
+				],
+				initialTags: ['historical'],
+				initialOptions: [{ id: 'historical', name: 'Archived history' }]
+			}
+		})
+	})
+	return page.locator('#touch-tag-fixture')
+}
+
+test.describe('tag autocomplete', () => {
+	test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+	test('tag autocomplete opens on first tap and filters before Add Tag is used', async ({
+		page
+	}) => {
+		const fixture = await mountTransactionTags(page)
+		const input = fixture.getByRole('combobox', { name: 'Tags', exact: true })
+		await input.tap()
+		await expect(fixture.getByRole('listbox', { name: 'Tags', exact: true })).toBeVisible()
+		await expect(fixture.getByRole('option')).toHaveCount(2)
+		await input.fill('Avail')
+		await expect(input).toBeFocused()
+		await expect(fixture.getByRole('option')).toHaveCount(1)
+		await fixture.getByRole('option', { name: 'Available tag', exact: true }).tap()
+		await expect(
+			fixture.getByRole('button', { name: 'Remove Available tag', exact: true })
+		).toBeVisible()
+		await expect(input).toHaveValue('')
+		await expect(input).toBeFocused()
+		await input.fill('Other')
+		await expect(fixture.getByRole('option', { name: 'Other tag', exact: true })).toBeVisible()
+	})
+
+	test('tag autocomplete does not offer removed historical tags as eligible choices', async ({
+		page
+	}) => {
+		const fixture = await mountTransactionTags(page)
+		await expect(
+			fixture.getByRole('button', { name: 'Remove Archived history', exact: true })
+		).toBeVisible()
+		await fixture.getByRole('button', { name: 'Remove Archived history', exact: true }).tap()
+		await fixture.getByRole('combobox', { name: 'Tags', exact: true }).tap()
+		await expect(fixture.getByRole('option', { name: 'Available tag', exact: true })).toBeVisible()
+		await expect(
+			fixture.getByRole('option', { name: 'Archived history', exact: true })
+		).toHaveCount(0)
+	})
+
+	test('tag autocomplete recovers after keyboard viewport movement without pressing Add Tag', async ({
+		page
+	}) => {
+		const fixture = await mountTransactionTags(page)
+		const input = fixture.getByRole('combobox', { name: 'Tags', exact: true })
+		await input.tap()
+		await expect(input).toHaveAttribute('aria-expanded', 'true')
+		await input.evaluate((node) => {
+			const viewport = window.visualViewport
+			if (!viewport) throw new Error('Expected visual viewport')
+			Object.defineProperty(viewport, 'offsetTop', {
+				configurable: true,
+				value: node.getBoundingClientRect().bottom + 100
+			})
+			viewport.dispatchEvent(new Event('resize'))
+		})
+		await page.evaluate(() => {
+			const viewport = window.visualViewport
+			if (!viewport) throw new Error('Expected visual viewport')
+			Reflect.deleteProperty(viewport, 'offsetTop')
+			viewport.dispatchEvent(new Event('resize'))
+		})
+		await expect(input).toHaveAttribute('aria-expanded', 'true')
+		await expect(fixture.getByRole('listbox', { name: 'Tags', exact: true })).toBeVisible()
+		await expect(fixture.getByRole('option', { name: 'Available tag', exact: true })).toBeVisible()
+	})
 })

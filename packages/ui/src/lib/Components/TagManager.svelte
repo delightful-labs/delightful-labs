@@ -27,8 +27,16 @@
 		details,
 		headers,
 		actionContent,
-		rowName
+		rowName,
+		editPresentation = 'inline',
+		onedit,
+		feedback,
+		scope
 	}: {
+		editPresentation?: 'inline' | 'dialog'
+		onedit?: ((id: string) => void) | undefined
+		feedback?: Snippet
+		scope?: unknown
 		rows: readonly Row[]
 		normalizeTag?: (value: string) => string
 		labels: {
@@ -68,6 +76,8 @@
 	let filter = $state('active')
 	let editing = $state<string>()
 	let name = $state('')
+	let editOpen = $state(false)
+	const editingRow = $derived(rows.find((row) => row.id === editing))
 	let deletingId = $state<string>()
 	const deleting = $derived(rows.find((row) => row.id === deletingId))
 	let confirmationOpen = $state(false)
@@ -111,6 +121,21 @@
 				searchInput.focus()
 		})
 	})
+	$effect(() => {
+		void scope
+		editing = undefined
+		editOpen = false
+	})
+	$effect(() => {
+		if (editOpen && (!editingRow || readonly || editingRow.readonly))
+			editOpen = false
+	})
+	function restoreSearchFocus() {
+		queueMicrotask(() => {
+			if (searchInput?.isConnected && document.activeElement === document.body)
+				searchInput.focus()
+		})
+	}
 </script>
 
 {#snippet renderAction(
@@ -124,6 +149,36 @@
 	{/if}
 {/snippet}
 
+{#snippet renameForm(row: Row, modal: boolean)}
+	<form
+		onsubmit={(event) => {
+			event.preventDefault()
+			onchange({ id: row.id, action: 'rename', name })
+		}}
+	>
+		<InputText label={labels.name} required bind:value={name} {disabled} />
+		<Button type="submit" {disabled}
+			>{#if modal}{labels.save}{:else}{@render renderAction(
+					'save',
+					labels.save
+				)}{/if}</Button
+		>
+		<Button
+			type="button"
+			onclick={() => {
+				if (modal) editOpen = false
+				else editing = undefined
+			}}
+			>{#if modal}{labels.cancel}{:else}{@render renderAction(
+					'cancel',
+					labels.cancel
+				)}{/if}</Button
+		>
+		{#if modal}{@render feedback?.()}{/if}
+	</form>
+{/snippet}
+
+{#if !editOpen}{@render feedback?.()}{/if}
 <InputText
 	{...searchAttachment}
 	label={labels.search}
@@ -157,26 +212,8 @@
 					{#if details}{@render details(row.id)}{/if}
 					<td>
 						{#if !readonly && !row.readonly}
-							{#if editing === row.id}
-								<form
-									onsubmit={(event) => {
-										event.preventDefault()
-										onchange({ id: row.id, action: 'rename', name })
-									}}
-								>
-									<InputText
-										label={labels.name}
-										required
-										bind:value={name}
-										{disabled}
-									/>
-									<Button type="submit" {disabled}
-										>{@render renderAction('save', labels.save)}</Button
-									>
-									<Button type="button" onclick={() => (editing = undefined)}
-										>{@render renderAction('cancel', labels.cancel)}</Button
-									>
-								</form>
+							{#if editing === row.id && editPresentation === 'inline'}
+								{@render renameForm(row, false)}
 							{:else}
 								<Button
 									type="button"
@@ -184,6 +221,8 @@
 									onclick={() => {
 										editing = row.id
 										name = row.name
+										if (editPresentation === 'dialog') editOpen = true
+										onedit?.(row.id)
 									}}
 									>{@render renderAction('edit', labels.edit(row.name))}</Button
 								>
@@ -226,6 +265,21 @@
 			{/each}
 		</tbody>
 	</Table>
+{/if}
+{#if editPresentation === 'dialog'}
+	<Dialog
+		heading={editingRow ? labels.edit(editingRow.name) : labels.name}
+		bind:open={editOpen}
+		closedby="any"
+		onclose={(event) => {
+			if (!event.currentTarget.open) {
+				editing = undefined
+				restoreSearchFocus()
+			}
+		}}
+	>
+		{#if editingRow}{@render renameForm(editingRow, true)}{/if}
+	</Dialog>
 {/if}
 <Dialog
 	heading={deleting ? labels.delete(deleting.name) : labels.name}

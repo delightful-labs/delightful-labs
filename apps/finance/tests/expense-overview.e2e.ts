@@ -80,6 +80,19 @@ for (const desktop of [true, false]) {
 					url.searchParams.get('account') === data.accountId
 			)
 			await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('500.00')
+			const back = page.getByRole('link', { name: 'Back to List', exact: true })
+			const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
+			await expect(back).toHaveCount(1)
+			await save.scrollIntoViewIfNeeded()
+			const backBox = await back.boundingBox(),
+				saveBox = await save.boundingBox()
+			if (!backBox || !saveBox) throw new Error('Missing floating controls')
+			expect(backBox.y).toBeLessThan(saveBox.y + saveBox.height)
+			expect(backBox.y + backBox.height).toBeGreaterThan(saveBox.y)
+			await expect(back).toHaveAttribute(
+				'href',
+				new RegExp(`/income\\?[^#]*account=${data.accountId}`)
+			)
 			await expect(
 				page.getByRole('region', { name: 'Income by Category', exact: true })
 			).toHaveCount(0)
@@ -276,59 +289,86 @@ for (const desktop of [true, false]) {
 }
 
 for (const entity of ['category', 'tag']) {
-	test(
-		`${entity} icon controls rename, cancel, archive and restore with retained accessible names`,
-		{ tag: ['@categories', '@tags'] },
-		async ({ page }) => {
-			const data = await seed(page)
-			const category = entity === 'category',
-				name = category ? 'Overview food' : 'Tracked'
-			const path = category ? '/settings/categories' : '/settings/tags'
-			await page.goto(`${path}?workspace=${data.workspaceId}`)
-			const row = page
-				.getByRole('row')
-				.filter({ has: page.getByRole('link', { name, exact: true }) })
-			const edit = row.getByRole('button', { name: `Edit ${name}`, exact: true })
-			await iconAction(edit, `Edit ${name}`)
-			await iconAction(
-				row.getByRole('button', { name: `Archive ${name}`, exact: true }),
-				`Archive ${name}`
-			)
-			await edit.click()
-			const field = row.getByRole('textbox', {
-				name: category ? 'Categories' : 'Tags',
-				exact: true
-			})
-			await field.fill('Discarded edit')
-			await iconAction(row.getByRole('button', { name: 'Cancel', exact: true }), 'Cancel')
-			await row.getByRole('button', { name: 'Cancel', exact: true }).click()
-			await expect(row.getByRole('link', { name, exact: true })).toBeVisible()
-			await edit.click()
-			await field.fill(`${name} updated`)
-			await iconAction(row.getByRole('button', { name: 'Save', exact: true }), 'Save')
-			await row.getByRole('button', { name: 'Save', exact: true }).click()
-			const updated = page
-				.getByRole('row')
-				.filter({ has: page.getByRole('link', { name: `${name} updated`, exact: true }) })
-			await expect(updated).toBeVisible()
-			await updated.getByRole('button', { name: 'Cancel', exact: true }).click()
-			await updated.getByRole('button', { name: `Archive ${name} updated`, exact: true }).click()
-			await expect(updated).toHaveCount(0)
-			await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
-			await expect(updated).toBeVisible()
-			await iconAction(
-				updated.getByRole('button', { name: `Restore ${name} updated`, exact: true }),
-				`Restore ${name} updated`
-			)
-			await updated.getByRole('link').click()
-			await expect(rows(page)).toHaveCount(category ? 4 : 1)
-			await page.goto(`${path}?workspace=${data.workspaceId}`)
-			await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
-			await page.getByRole('button', { name: `Restore ${name} updated`, exact: true }).click()
-			await page.getByRole('radio', { name: 'Default (not archived)', exact: true }).check()
-			await expect(page.getByRole('link', { name: `${name} updated`, exact: true })).toBeVisible()
-		}
-	)
+	for (const width of [1440, 390]) {
+		test(
+			`${entity} modal editing at ${width}px validates, saves, dismisses and preserves row actions`,
+			{ tag: ['@categories', '@tags'] },
+			async ({ page }) => {
+				await page.setViewportSize({ width, height: 1000 })
+				const data = await seed(page)
+				const category = entity === 'category',
+					name = category ? 'Overview food' : 'Tracked'
+				const path = category ? '/settings/categories' : '/settings/tags'
+				await page.goto(`${path}?workspace=${data.workspaceId}`)
+				const row = page
+					.getByRole('row')
+					.filter({ has: page.getByRole('link', { name, exact: true }) })
+				const edit = row.getByRole('button', { name: `Edit ${name}`, exact: true })
+				await iconAction(edit, `Edit ${name}`)
+				await iconAction(
+					row.getByRole('button', { name: `Archive ${name}`, exact: true }),
+					`Archive ${name}`
+				)
+				await edit.click()
+				const dialog = page.getByRole('dialog', { name: /^Edit / })
+				const field = dialog.getByRole('textbox', {
+					name: category ? 'Categories' : 'Tags',
+					exact: true
+				})
+				await expect(dialog).toBeVisible()
+				await expect(field).toHaveValue(name)
+				await expect(field).toBeFocused()
+				await field.fill('Discarded edit')
+				await page.keyboard.press('Escape')
+				await expect(dialog).not.toBeVisible()
+				await expect(edit).toBeFocused()
+				await expect(row.getByRole('textbox')).toHaveCount(0)
+				await edit.click()
+				await expect(field).toHaveValue(name)
+				await field.fill('Backdrop draft')
+				await page.mouse.click(2, 2)
+				await expect(dialog).not.toBeVisible()
+				await expect(edit).toBeFocused()
+				await edit.click()
+				await expect(field).toHaveValue(name)
+				await field.fill(category ? 'Overview travel' : 'Unused tag')
+				await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+				await expect(
+					dialog.getByText('An active item with this name already exists. Choose another name.', {
+						exact: true
+					})
+				).toBeVisible()
+				await expect(field).toHaveValue(category ? 'Overview travel' : 'Unused tag')
+				await field.fill(`${name} updated`)
+				await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+				await expect(dialog.getByRole('status')).toContainText(`${name} updated`)
+				await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+				const updated = page
+					.getByRole('row')
+					.filter({ has: page.getByRole('link', { name: `${name} updated`, exact: true }) })
+				await expect(updated).toBeVisible()
+				await expect(
+					updated.getByRole('button', { name: `Edit ${name} updated`, exact: true })
+				).toBeFocused()
+				await updated.getByRole('button', { name: `Archive ${name} updated`, exact: true }).click()
+				await expect(updated).toHaveCount(0)
+				await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
+				await expect(updated).toBeVisible()
+				await iconAction(
+					updated.getByRole('button', { name: `Restore ${name} updated`, exact: true }),
+					`Restore ${name} updated`
+				)
+				await updated.getByRole('link').click()
+				await expect(rows(page)).toHaveCount(category ? 4 : 1)
+				await page.goto(`${path}?workspace=${data.workspaceId}`)
+				await page.getByRole('radio', { name: 'Archived only', exact: true }).check()
+				await page.getByRole('button', { name: `Restore ${name} updated`, exact: true }).click()
+				await page.getByRole('radio', { name: 'Default (not archived)', exact: true }).check()
+				await expect(page.getByRole('link', { name: `${name} updated`, exact: true })).toBeVisible()
+				await withinViewport(page)
+			}
+		)
+	}
 }
 
 test(

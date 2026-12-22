@@ -17,12 +17,16 @@
 		categoryNames,
 		archiveView,
 		onManage,
+		onEditOpen,
+		scope,
 		manageableTagIds = []
 	}: {
 		tags: readonly Tag[]
 		categoryNames: ReadonlyMap<string, string>
 		manageableTagIds?: readonly string[] | undefined
 		archiveView: ManagementView<ClassificationManagementValue>
+		onEditOpen?: (() => void) | undefined
+		scope?: unknown
 		onManage: (change: {
 			id: string
 			action: 'rename' | 'archive' | 'restore'
@@ -31,11 +35,13 @@
 	} = $props()
 </script>
 
-<FormFeedback view={archiveView} section="result" />
 {#if !tags.length}<p>
 		{m['labels.no_subjects_yet']({ subjects: m['nouns.tag']({ count: 2 }) })}
 	</p>{/if}
 <TagManager
+	{scope}
+	editPresentation="dialog"
+	onedit={onEditOpen}
 	allowDelete={false}
 	normalizeTag={tagComparisonKey}
 	rows={tags.map((row) => ({
@@ -65,6 +71,7 @@
 		if (change.action !== 'delete') onManage({ ...change, action: change.action })
 	}}
 >
+	{#snippet feedback()}<FormFeedback view={archiveView} section="all" />{/snippet}
 	{#snippet rowName(id, name)}
 		{@const row = tags.find((row) => row.id === id)}
 		{#if row}<AppLink href={withQueryParams(transactionPages[row.kind].path, { tag: id })}

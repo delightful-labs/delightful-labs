@@ -25,6 +25,7 @@
 		dateLabel = m['nouns.date']({ count: 1 }),
 		issues = [],
 		inlineAmountDate = false,
+		autofocus = false,
 		afterAccount,
 		afterDate,
 		afterDescription
@@ -46,6 +47,7 @@
 		dateLabel?: string
 		issues?: readonly { path: readonly PropertyKey[] }[]
 		inlineAmountDate?: boolean
+		autofocus?: boolean
 		afterAccount?: Snippet
 		afterDate?: Snippet
 		afterDescription?: Snippet
@@ -64,6 +66,7 @@
 
 {#snippet accountField()}
 	<Select
+		autofocus={autofocus && !inlineAmountDate}
 		label={accountLabel}
 		id="{idPrefix}-account"
 		aria-describedby="{idPrefix}-account-feedback"
@@ -102,6 +105,7 @@
 		{...disabled && initialTransaction
 			? { value: minorUnitsToInput(initialTransaction.amountMinor, initialTransaction.currency) }
 			: {}}
+		autofocus={autofocus && inlineAmountDate}
 		label={amountLabel}
 		currencyLabel={disabled && initialTransaction
 			? initialTransaction.currency

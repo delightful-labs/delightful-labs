@@ -62,6 +62,19 @@ for (const desktop of [true, false]) {
 				await add.click()
 				await expectWorkspaceUrl(page, `${path}/new`, workspaceId)
 				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('')
+				await expect(main.getByLabel('Amount', { exact: true })).toBeFocused()
+				const memo = main.getByLabel('Memo (additional notes)', { exact: true })
+				await memo.fill('Keep typing here')
+				await financeFixture(page, 'transaction-workspace.e2e:14', {
+					count: 0,
+					kind,
+					bookedOn: '2026-10-19'
+				})
+				await expect(
+					main.getByRole('option', { name: 'Workspace ledger · USD', exact: true })
+				).toHaveCount(2)
+				await expect(memo).toBeFocused()
+				await expect(memo).toHaveValue('Keep typing here')
 			}
 		)
 	}

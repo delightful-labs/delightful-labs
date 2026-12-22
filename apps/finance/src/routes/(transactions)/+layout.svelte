@@ -20,7 +20,6 @@
 	const config = $derived(transactionPages[kind])
 	const heading = $derived(m[config.noun]({ count: config.count }))
 	const index = $derived(pathname === config.path)
-	const listHref = $derived(page.params.id ? `${config.path}${url.search}` : undefined)
 </script>
 
 <TransactionWorkspace
@@ -29,7 +28,6 @@
 	{index}
 	{heading}
 	drawerHeading={m['nouns.transaction']({ count: 2 })}
-	{listHref}
 >
 	{#snippet summary()}
 		<TransactionChart

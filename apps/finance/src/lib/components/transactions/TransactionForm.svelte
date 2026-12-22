@@ -16,6 +16,7 @@
 	import FormContent from '../forms/FormContent.svelte'
 	import TransactionFields from './TransactionFields.svelte'
 	import TransactionCheckFields from './TransactionCheckFields.svelte'
+	import AppLink from '../navigation/AppLink.svelte'
 	import TransactionTagInput from './TransactionTagInput.svelte'
 	import InternalTransferSuggestions from '../transfers/InternalTransferSuggestions.svelte'
 	import TransactionImageInput from './TransactionImageInput.svelte'
@@ -36,6 +37,7 @@
 		onsubmit,
 		onreset,
 		oncancel,
+		backHref,
 		oninput,
 		onattachmentschange,
 		attachmentsEnabled = true,
@@ -89,6 +91,7 @@
 		onsubmit: (event: SubmitEvent) => void
 		onreset: (event: Event) => void
 		oncancel?: (() => void) | undefined
+		backHref?: string | undefined
 		onaddcategory?: (accountId: string) => void
 		canAddCategory?: boolean
 		createdCategory?: Category | undefined
@@ -204,6 +207,7 @@
 			{#if form.content.kind !== 'success'}
 				<TransactionFields
 					inlineAmountDate
+					autofocus={mode === 'create'}
 					{accounts}
 					{initialTransaction}
 					{defaultAccountId}
@@ -389,6 +393,9 @@
 			{/if}
 		{/snippet}
 		{#snippet controls(form)}
+			{#if backHref}<AppLink href={backHref}
+					>{m['actions.back_to_subject']({ subject: m['nouns.list']({ count: 1 }) })}</AppLink
+				>{/if}
 			{#if mode === 'create' && oncancel}
 				<Button type="button" onclick={oncancel}>{m['actions.cancel']()}</Button>
 			{/if}
