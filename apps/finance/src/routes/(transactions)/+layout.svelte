@@ -5,9 +5,14 @@
 	import { m } from '#lib/paraglide/messages.js'
 	import type { Snippet } from 'svelte'
 	import { page } from '$app/state'
+	import { fromStore } from 'svelte/store'
+	import { getFinanceWorker } from '#lib/runtime/worker/context.js'
+	import TransactionChart from '#lib/components/reports/TransactionChart.svelte'
 	import TransactionWorkspace from '#lib/components/transactions/TransactionWorkspace.svelte'
 	import TransactionView from '#lib/components/transactions/TransactionView.svelte'
 
+	const client = getFinanceWorker().client
+	const state = fromStore(client.view)
 	let { children }: { children: Snippet } = $props()
 	const url = $derived(page.shallow?.url ?? page.url)
 	const pathname = $derived(url.pathname)
@@ -26,6 +31,13 @@
 	drawerHeading={m['nouns.transaction']({ count: 2 })}
 	{listHref}
 >
+	{#snippet summary()}
+		<TransactionChart
+			data={state.current.transactionKind === kind ? state.current.overview : null}
+			{kind}
+			onfilterschange={(change) => client.setLedgerFilters(change, state.current)}
+		/>
+	{/snippet}
 	{#snippet list(showHeading, navigation, closeControl)}
 		<TransactionView
 			{navigation}
@@ -33,6 +45,7 @@
 			{heading}
 			listPath={config.path}
 			{showHeading}
+			showChart={index}
 			{closeControl}
 		/>
 	{/snippet}

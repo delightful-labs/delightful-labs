@@ -12,6 +12,7 @@
 		headingLevel = 'h1',
 		value,
 		categories,
+		tags = new Map(),
 		currencies,
 		onchange
 	}: {
@@ -20,6 +21,7 @@
 		headingLevel?: 'h1' | 'h2'
 		value: TransactionListFilters
 		categories: ReadonlyMap<string, string>
+		tags?: ReadonlyMap<string, string>
 		currencies: readonly string[]
 		onchange: (change: Partial<TransactionListFilters>) => void
 	} = $props()
@@ -52,6 +54,16 @@
 					>{m['labels.all_subjects']({ subjects: m['nouns.category']({ count: 2 }) })}</option
 				>
 				{#each [...categories] as [id, name] (id)}<option value={id}>{name}</option>{/each}
+			</Select>
+			<Select
+				label={m['actions.filter_subject']({ subject: m['nouns.tag']({ count: 1 }) })}
+				value={value.tagId ?? ''}
+				onchange={(event) => onchange({ tagId: event.currentTarget.value })}
+			>
+				<option value=""
+					>{m['labels.all_subjects']({ subjects: m['nouns.tag']({ count: 2 }) })}</option
+				>
+				{#each [...tags] as [id, name] (id)}<option value={id}>{name}</option>{/each}
 			</Select>
 			{#if currencies.length > 1}
 				<Select

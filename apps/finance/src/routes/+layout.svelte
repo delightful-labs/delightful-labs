@@ -108,7 +108,6 @@
 			location={client.location}
 			onRetryWorkspaceNavigation={client.retryWorkspaceNavigation}
 			onSelectWorkspace={client.navigateWorkspace}
-			onAccountCreation={client.accountCreationCommand}
 			onAccountOrder={client.accountOrderCommand}
 			onSelectAccount={client.selectAccount}
 			onSelectAllAccounts={client.selectAllAccounts}

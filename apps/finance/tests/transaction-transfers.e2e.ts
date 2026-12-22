@@ -154,8 +154,8 @@ test(
 		await expect
 			.poll(() => persisted(page, seed.id))
 			.toMatchObject({ internalTransferId: null, amountMinor: 100, source: 'simplefin' })
-		await page.goto('/')
-		// The fixture is booked on October 25; it eventually falls outside the rolling default range.
+		await page.goto('/expenses')
+		// The restored transaction contributes to the expense chart on its transaction page.
 		await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 		await page.getByRole('radio', { name: 'Custom', exact: true }).check()
 		await page.getByLabel('Start Date', { exact: true }).fill('2026-10-01')
@@ -185,5 +185,40 @@ test(
 			})
 		).toBeVisible()
 		await expect(suggestions.getByRole('radio')).toHaveCount(1)
+	}
+)
+
+test(
+	'linked transfers remain in combined and account activity while both charts exclude their endpoints',
+	{ tag: ['@transactions', '@accounts'] },
+	async ({ page }) => {
+		const seed = await seedTransaction(page, 'transfer')
+		if (!seed.counterpartId) throw new Error('Missing transfer counterpart')
+		await seedLinkedTransfer(page, seed.id, seed.counterpartId)
+		const workspace = new URL(page.url()).searchParams.get('workspace')
+		if (!workspace) throw new Error('Missing workspace')
+		await page.goto(`/?workspace=${workspace}`)
+		const links = page.getByRole('link', { name: /^Transaction details:/ })
+		await expect(links).toHaveCount(3)
+		await expect(links.and(page.locator(`[href*="${seed.id}"]`))).toBeVisible()
+		await expect(links.and(page.locator(`[href*="${seed.counterpartId}"]`))).toBeVisible()
+		await expect(page.getByLabel('Daily total: $1.01', { exact: true })).toBeVisible()
+		await page.goto(`/expenses?workspace=${workspace}`)
+		await expect(
+			page.getByRole('region', { name: 'Expenses by Category', exact: true })
+		).toContainText('No Expenses in this time period.')
+		await expect(links).toHaveCount(1)
+		await page.goto(`/income?workspace=${workspace}`)
+		await expect(
+			page.getByRole('region', { name: 'Income by Category', exact: true })
+		).toContainText('Total Income: $1.01')
+		await expect(links).toHaveCount(2)
+		await page.goto(`/accounts?workspace=${workspace}`)
+		await page
+			.getByRole('table', { name: 'Accounts', exact: true })
+			.getByRole('link', { name: 'Editable ledger', exact: true })
+			.click()
+		await expect(links).toHaveCount(1)
+		await expect(page.getByLabel('Daily total: -$1.00', { exact: true })).toBeVisible()
 	}
 )

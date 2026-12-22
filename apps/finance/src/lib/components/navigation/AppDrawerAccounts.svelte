@@ -2,17 +2,15 @@
 	import { m } from '#lib/paraglide/messages.js'
 	import AccountSelection from '../accounts/AccountSelection.svelte'
 	import AppNavigationLink from './AppNavigationLink.svelte'
-	import { Button, ButtonContent, NavigationGroup, Navigation } from 'delightful-ui'
-	import { type ComponentProps, type Snippet } from 'svelte'
+	import { NavigationGroup, Navigation } from 'delightful-ui'
+	import { type ComponentProps } from 'svelte'
 	import AppDrawerContentSection from './AppDrawerContentSection.svelte'
 	import QueryContent from '../shared/QueryContent.svelte'
 	import AccountsIcon from 'tdesign-icons-svg/src/wallet.svg?component'
 	import EditIcon from 'tdesign-icons-svg/src/edit.svg?component'
-	import AddIcon from 'tdesign-icons-svg/src/add.svg?component'
 	let {
 		pathname,
 		onNavigate,
-		accountCreation,
 		accounts,
 		accountBalances = null,
 		selectedAccountIds,
@@ -28,7 +26,6 @@
 	}: {
 		pathname: string
 		onNavigate: () => void
-		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		accountBalances?: ReadonlyMap<string, bigint> | null
 		accounts: ComponentProps<typeof AccountSelection>['accounts']
 		selectedAccountIds: readonly string[] | null
@@ -44,14 +41,6 @@
 	} = $props()
 </script>
 
-{#snippet accountCreationTrigger(open: () => void, disabled: boolean)}
-	<Button type="button" {disabled} onclick={open} style="--dui-button-content-icon-size: 1.25rem;">
-		<ButtonContent
-			icon={AddIcon}
-			text={m['actions.add_subject']({ subject: m['nouns.account']({ count: 1 }) })}
-		/>
-	</Button>
-{/snippet}
 <li>
 	<NavigationGroup label={m['nouns.account']({ count: 2 })} icon={AccountsIcon}>
 		<section aria-label={m['nouns.account']({ count: 2 })}>
@@ -87,8 +76,6 @@
 						</p>
 					{/if}
 				</QueryContent>
-
-				{@render accountCreation(accountCreationTrigger)}
 			</AppDrawerContentSection>
 		</section>
 		<Navigation label={m['nouns.account']({ count: 2 })}>

@@ -5,6 +5,7 @@
 	import type { TransactionKind } from '#lib/domain/transaction-kind.js'
 	import PageLayout from '../navigation/PageLayout.svelte'
 	import WorkerLedgerFilters from '../worker/WorkerLedgerFilters.svelte'
+	import TransactionChart from '../reports/TransactionChart.svelte'
 	import FloatingActionLink from '../navigation/FloatingActionLink.svelte'
 	import WorkerLedger from '../worker/WorkerLedger.svelte'
 	import WorkerAccountCreation from '../worker/WorkerAccountCreation.svelte'
@@ -17,7 +18,8 @@
 		heading,
 		listPath,
 		closeControl,
-		showHeading = true
+		showHeading = true,
+		showChart = false
 	}: {
 		navigation: Snippet
 		kind: TransactionKind
@@ -25,6 +27,7 @@
 		listPath: string
 		closeControl?: Snippet | undefined
 		showHeading?: boolean
+		showChart?: boolean
 	} = $props()
 	const client = getFinanceWorker().client
 	const state = fromStore(client.view)
@@ -50,12 +53,20 @@
 		/>
 	{/snippet}
 	{#if state.current.transactionKind === kind}
+		{#if showChart && showHeading}
+			<TransactionChart
+				data={state.current.overview}
+				{kind}
+				onfilterschange={(change) => client.setLedgerFilters(change, state.current)}
+			/>
+		{/if}
 		{#if state.current.status === 'ready' && state.current.accounts.length === 0}
 			<p>{m['transactions.no_accounts']()}</p>
 			<WorkerAccountCreation view={state.current} onsend={client.accountCreationCommand} />
 		{/if}
 		<WorkerLedger
 			showFilters={false}
+			showRangeError={!showChart}
 			view={state.current}
 			filters={transactionListLocation(location.current.search).filters}
 			onOpen={client.navigateTransaction}

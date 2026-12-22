@@ -360,6 +360,16 @@ Row `readonly` hides mutation controls for protected entries while retaining the
 row and its details. The top-level `readonly` still applies to every row. These
 are presentation inputs; applications enforce permissions at their data boundary.
 
+The optional `rowName(id, name)` snippet customizes the row heading, for example
+with a link to related records. Plain row names remain the default.
+
+The optional `actionContent(action, label)` snippet customizes row button contents
+for `edit`, `save`, `cancel`, `archive`, `restore` and `delete`. The component retains
+button behavior, disabled states and focus handling. By default, buttons display
+the localized label. Custom content must retain that label as an accessible name;
+icon-only content can use `Icon` with `ScreenReaderText`. Confirmation dialog
+buttons retain their visible labels.
+
 `delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
 `tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison
 function to `TagInput.normalizeTag` and `TagManager.normalizeTag` so controls and

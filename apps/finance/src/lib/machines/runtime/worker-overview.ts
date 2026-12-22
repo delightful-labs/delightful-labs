@@ -1,4 +1,4 @@
-import { EXPENSE } from '../../domain/transaction-kind.js'
+import { EXPENSE, type TransactionKind } from '../../domain/transaction-kind.js'
 import { resolveInternalTransferLinks } from '../../domain/internal-transfer.js'
 import {
 	filterTransactions,
@@ -16,7 +16,8 @@ export function selectWorkerOverview(
 	facts: FinanceQueryFacts | undefined,
 	filters: TransactionListFilters | undefined,
 	requestedPage: number,
-	selectedAccounts: readonly string[] | null
+	selectedAccounts: readonly string[] | null,
+	kind: TransactionKind = EXPENSE
 ): WorkerOverviewView | null {
 	if (
 		!facts ||
@@ -34,34 +35,32 @@ export function selectWorkerOverview(
 	).suppressedTransactionIds
 	const rows = facts.transactions.filter(
 		(row) =>
-			row.kind === EXPENSE &&
+			row.kind === kind &&
+			(!filters.accountId || row.accountId === filters.accountId) &&
 			!suppressed.has(row.id) &&
-			(selectedAccounts === null || selectedAccounts.includes(row.accountId))
+			(!!filters.accountId || selectedAccounts === null || selectedAccounts.includes(row.accountId))
 	)
 	const tags = new Map(rows.map((row) => [row.id, row.tagNames]))
 	const searched = filterTransactions(
 		rows,
-		{ query: filters.query, start: '', end: '', categoryId: '', currency: '' },
+		{ ...filters, categoryId: '', currency: '' },
 		names,
-		tags
+		tags,
+		new Map(rows.map((row) => [row.id, row.tagIds]))
 	)
-	const rangeValid = !!filters.start && !!filters.end && filters.start <= filters.end
-	const period = rangeValid
-		? searched.filter((row) => row.bookedOn >= filters.start && row.bookedOn <= filters.end)
-		: []
+	const rangeValid = !filters.start || !filters.end || filters.start <= filters.end
+	const period = rangeValid ? searched : []
 	const currencies = [...new Set(period.map((row) => row.currency))].sort()
-	const currency = currencies.includes(filters.currency)
-		? filters.currency
-		: (currencies[0] ?? 'USD')
-	const expenses = period.filter((row) => row.currency === currency)
+	const currency = filters.currency || currencies[0] || 'USD'
+	const transactions = period.filter((row) => row.currency === currency)
 	const totals = new Map<string, bigint>()
-	for (const row of expenses)
+	for (const row of transactions)
 		totals.set(row.categoryId, (totals.get(row.categoryId) ?? 0n) + BigInt(row.amountMinor))
 	const slices = [...totals]
 		.map(([key, value]) => ({ key, value, name: names.get(key) ?? null }))
 		.sort((a, b) => (a.value === b.value ? a.key.localeCompare(b.key) : a.value > b.value ? -1 : 1))
 	const activeCategory = totals.has(filters.categoryId) ? filters.categoryId : null
-	const visible = expenses.filter(
+	const visible = transactions.filter(
 		(row) => activeCategory === null || row.categoryId === activeCategory
 	)
 	const page = paginateTransactionGroups(groupTransactionsByDate(visible), requestedPage)
@@ -72,8 +71,8 @@ export function selectWorkerOverview(
 		currency,
 		slices,
 		activeCategory,
-		hasExpenses: expenses.length > 0,
-		categoryIds: [...new Set(searched.map((row) => row.categoryId))].sort(),
+		hasExpenses: transactions.length > 0,
+		categoryIds: [...new Set(rows.map((row) => row.categoryId))].sort(),
 		categories: [...names],
 		tags: rendered.map((row) => [row.id, row.tagNames]),
 		total: slices.reduce((sum, row) => sum + row.value, 0n),
@@ -84,8 +83,9 @@ export function selectWorkerOverview(
 			bookedOn: group.bookedOn,
 			totals: [...group.totals],
 			transactions: group.transactions.map(
-				({ id, bookedOn, amountMinor, currency, categoryId, description }) => ({
+				({ id, kind, bookedOn, amountMinor, currency, categoryId, description }) => ({
 					id,
+					kind,
 					bookedOn,
 					amountMinor,
 					currency,

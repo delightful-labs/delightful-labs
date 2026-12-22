@@ -110,3 +110,43 @@ describe('transaction list filtering', () => {
 		expect(filter([], { query: 'anything' })).toEqual([])
 	})
 })
+
+it('matches tag IDs instead of duplicate labels and combines tag, category, date, currency and search', () => {
+	const rows = [
+		row('wanted', { description: 'Client dinner' }),
+		row('same-label', { description: 'Client dinner' }),
+		row('wrong-category', { categoryId: 'travel', description: 'Client dinner' }),
+		row('wrong-currency', { currency: 'EUR', description: 'Client dinner' }),
+		row('too-old', { bookedOn: '2026-09-01', description: 'Client dinner' }),
+		row('wrong-search', { description: 'Holiday' })
+	]
+	const ids = new Map(
+		rows.map((row) => [row.id, [row.id === 'same-label' ? 'other-tag' : 'chosen-tag']])
+	)
+	const names = new Map(rows.map((row) => [row.id, ['Shared name']]))
+	expect(
+		filterTransactions(
+			rows,
+			{
+				start: '2026-10-01',
+				end: '2026-10-31',
+				categoryId: 'food',
+				tagId: 'chosen-tag',
+				currency: 'USD',
+				query: 'client'
+			},
+			categories,
+			names,
+			ids
+		).map((row) => row.id)
+	).toEqual(['wanted'])
+	expect(
+		filterTransactions(
+			rows,
+			{ start: '', end: '', categoryId: '', currency: '', query: '', tagId: 'missing' },
+			categories,
+			names,
+			ids
+		)
+	).toEqual([])
+})

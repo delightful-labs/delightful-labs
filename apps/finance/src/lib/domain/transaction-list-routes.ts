@@ -10,6 +10,8 @@ export function transactionListLocation(search: string) {
 			start: params.get('start') ?? '',
 			end: params.get('end') ?? '',
 			categoryId: params.get('category') ?? '',
+			tagId: params.get('tag') ?? '',
+			accountId: params.get('account') ?? '',
 			currency: params.get('currency') ?? '',
 			query: params.get('q') ?? ''
 		},
@@ -23,6 +25,8 @@ export function transactionListQuery(filters: TransactionListFilters, page: numb
 		start: filters.start || null,
 		end: filters.end || null,
 		category: filters.categoryId || null,
+		tag: filters.tagId || null,
+		account: filters.accountId || null,
 		currency: filters.currency || null,
 		q: filters.query || null,
 		page: page > 1 ? page : null

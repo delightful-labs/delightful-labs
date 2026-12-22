@@ -490,6 +490,7 @@ export function createFinanceWorkerBinding({
 									description,
 									memo,
 									internalTransferId: internalTransferId ?? null,
+									tagIds: tags.map((link) => link.tagId),
 									tagNames:
 										transactionTagNames(
 											tags.flatMap((link) => (link.tag ? [link.tag] : [])),

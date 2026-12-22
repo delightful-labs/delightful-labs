@@ -25,7 +25,9 @@
 		allowDelete = true,
 		onchange,
 		details,
-		headers
+		headers,
+		actionContent,
+		rowName
 	}: {
 		rows: readonly Row[]
 		normalizeTag?: (value: string) => string
@@ -53,7 +55,14 @@
 			name?: string
 		}) => void
 		details?: Snippet<[string]>
+		rowName?: Snippet<[id: string, name: string]>
 		headers?: Snippet
+		actionContent?: Snippet<
+			[
+				action: 'edit' | 'save' | 'cancel' | 'archive' | 'restore' | 'delete',
+				label: string
+			]
+		>
 	} = $props()
 	let search = $state('')
 	let filter = $state('active')
@@ -104,6 +113,17 @@
 	})
 </script>
 
+{#snippet renderAction(
+	action: 'edit' | 'save' | 'cancel' | 'archive' | 'restore' | 'delete',
+	label: string
+)}
+	{#if actionContent}
+		{@render actionContent(action, label)}
+	{:else}
+		{label}
+	{/if}
+{/snippet}
+
 <InputText
 	{...searchAttachment}
 	label={labels.search}
@@ -128,7 +148,12 @@
 		<tbody>
 			{#each visible as row (row.id)}
 				<tr>
-					<th scope="row">{row.name}</th>
+					<th scope="row"
+						>{#if rowName}{@render rowName(
+								row.id,
+								row.name
+							)}{:else}{row.name}{/if}</th
+					>
 					{#if details}{@render details(row.id)}{/if}
 					<td>
 						{#if !readonly && !row.readonly}
@@ -145,9 +170,11 @@
 										bind:value={name}
 										{disabled}
 									/>
-									<Button type="submit" {disabled}>{labels.save}</Button>
+									<Button type="submit" {disabled}
+										>{@render renderAction('save', labels.save)}</Button
+									>
 									<Button type="button" onclick={() => (editing = undefined)}
-										>{labels.cancel}</Button
+										>{@render renderAction('cancel', labels.cancel)}</Button
 									>
 								</form>
 							{:else}
@@ -157,7 +184,8 @@
 									onclick={() => {
 										editing = row.id
 										name = row.name
-									}}>{labels.edit(row.name)}</Button
+									}}
+									>{@render renderAction('edit', labels.edit(row.name))}</Button
 								>
 							{/if}
 							<Button
@@ -171,9 +199,12 @@
 									})
 								}}
 							>
-								{row.archived
-									? labels.restore(row.name)
-									: labels.archive(row.name)}
+								{@render renderAction(
+									row.archived ? 'restore' : 'archive',
+									row.archived
+										? labels.restore(row.name)
+										: labels.archive(row.name)
+								)}
 							</Button>
 							{#if allowDelete}
 								<Button
@@ -182,7 +213,11 @@
 									onclick={() => {
 										deletingId = row.id
 										confirmationOpen = true
-									}}>{labels.delete(row.name)}</Button
+									}}
+									>{@render renderAction(
+										'delete',
+										labels.delete(row.name)
+									)}</Button
 								>
 							{/if}
 						{/if}

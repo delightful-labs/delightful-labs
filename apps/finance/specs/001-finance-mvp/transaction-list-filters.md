@@ -138,3 +138,63 @@ just-requested custom bounds, keeping the active field mounted during updates.
 Unit/static preparation also replaces SvelteKit's generated Jazz connection
 settings; the isolated agent was refreshed after those checks before the final
 browser run. The user's development server and data were not changed.
+
+## Combined activity and transaction charts (December 22, 2026)
+
+The owner approved name links from the account/category/tag management tables,
+a tag dropdown, charts on the income/expense index pages and a combined activity
+list on Overview. Transaction detail selection replaces the chart in the existing
+workspace; the desktop list drawer remains available and mobile index pages show
+the chart above the list. Native links retain workspace and URL filter scope.
+
+The existing application worker owns observed transaction/tag facts, URL-derived
+filters, grouping, pagination and chart projections. Svelte renders bounded views
+and sends existing scoped filter/page intents. No new asynchronous operation,
+resource lifetime or persistence owner is introduced. Existing read readiness,
+failed observations and scope retirement continue to bound these projections.
+Tag matching uses native tag IDs, including historical tags, rather than names.
+Filters combine before pagination and reset to page one on changes.
+
+Overview includes both transaction kinds, labels each kind, links to the matching
+detail route and computes daily net totals per currency. Account name links use
+an explicit account URL filter over authorized observations, replacing the sidebar's
+display selection for that link. Without that filter, sidebar selection applies.
+Transfers remain visible in activity; their linked rows are excluded from charts.
+Each chart uses one currency at a time, offers currency selection and retains
+integer totals. Empty date bounds mean all dates, matching transaction lists.
+Category/tag names open the matching kind's list with that stable-ID filter.
+
+Implementation and static verification are separate from browser qualification;
+existing historical verification above does not qualify this change.
+
+### Verification for the December 22 change
+
+The owner authorized testing of all changes. The focused Finance run passed 185
+unit/component tests in 12 files; DUI's TagManager contract tests passed all 3
+cases. Coverage includes combined integer totals per currency, URL round trips,
+page reset, exact tag-ID matching despite duplicate names, missing/historical
+choices, account display scope, report kind selection, unavailable observations,
+header composition, escaped accessible labels and default/custom DUI slots.
+
+Native Playwright coverage used the disposable backend on port 5191 with fresh
+browser contexts, preserving the protected 5173/5174 environment. The initial 20
+cases passed; a final 13-case run passed after strengthening pointer, tag-pagination
+and transfer checks (11 overlapping cases; 22 distinct passing scenarios overall).
+Desktop/mobile checks cover the moved account trigger and modal behavior, absent
+sidebar trigger, icon-only actions with translated text and decorative glyphs,
+rename/cancel/archive/restore, linked names, empty/archived filter choices, chart
+selection and persistent arc nodes, detail replacement, URL/reload retention,
+pagination, focus, date errors and viewport bounds. Native transfer tests confirm
+that activity retains linked endpoints, charts exclude both endpoints, and
+unlinking restores ordinary chart totals.
+
+Verification fixed duplicate date-range announcements by giving the index chart
+one feedback owner, and kept chart keys/order stable while filtering. Account
+name links retain the table's original cell semantics, avoiding unrelated changes
+to existing account-table consumers. The superseded ExpenseOverview component
+was removed; its rendering coverage now exercises TransactionChart.
+
+Finance and DUI Svelte checks, test TypeScript checks, touched-file formatting
+and `git diff --check` passed. Existing shared-library builds and the native
+production fixture builds also passed. No production financial data or user
+servers were changed.

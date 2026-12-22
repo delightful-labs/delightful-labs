@@ -8,6 +8,10 @@
 		ManagementView,
 		ClassificationManagementValue
 	} from '#lib/contracts/management-contract.js'
+	import AppLink from '../navigation/AppLink.svelte'
+	import { transactionPages } from '#lib/domain/transaction-kind.js'
+	import { withQueryParams } from '#lib/domain/query-params.js'
+	import TableActionContent from '../shared/TableActionContent.svelte'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 
 	let {
@@ -65,6 +69,15 @@
 		if (change.action !== 'delete') onManage({ ...change, action: change.action })
 	}}
 >
+	{#snippet rowName(id, name)}
+		{@const row = categories.find((row) => row.id === id)}
+		{#if row}<AppLink href={withQueryParams(transactionPages[row.kind].path, { category: id })}
+				>{name}</AppLink
+			>{:else}{name}{/if}
+	{/snippet}
+	{#snippet actionContent(action, label)}
+		<TableActionContent {action} {label} />
+	{/snippet}
 	{#snippet headers()}
 		<th scope="col"
 			>{m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })}</th

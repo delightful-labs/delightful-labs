@@ -29,6 +29,7 @@ export function switchedWorkspaceHref(
 	const safePath = pathname.replace(/^\/(expenses|income)\/[^/]+$/, '/$1')
 	return withQueryParams(`${safePath}${search}${safePath === pathname ? hash : ''}`, {
 		workspace: workspaceId,
+		account: null,
 		page: null
 	})
 }
