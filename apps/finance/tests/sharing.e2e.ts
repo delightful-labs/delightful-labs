@@ -89,14 +89,24 @@ async function renameAndArchive(
 		.getByRole('row')
 		.filter({ has: page.getByRole('rowheader', { name, exact: true }) })
 	await row.getByRole('button', { name: `Edit ${name}`, exact: true }).click()
-	await row
-		.getByRole('textbox', { name: kind === 'categories' ? 'Categories' : 'Tags', exact: true })
-		.fill(renamed)
-	await row.getByRole('button', { name: 'Save', exact: true }).click()
+	const dialog = page.getByRole('dialog', { name: /^Edit / })
+	const field = dialog.getByRole('textbox', {
+		name: kind === 'categories' ? 'Categories' : 'Tags',
+		exact: true
+	})
+	await expect(field).toBeFocused()
+	await field.fill(renamed)
+	await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+	await expect(dialog.getByRole('status')).toContainText(renamed)
+	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+	await expect(dialog).not.toBeVisible()
 	const renamedRow = page
 		.getByRole('row')
 		.filter({ has: page.getByRole('rowheader', { name: renamed, exact: true }) })
 	await expect(renamedRow).toBeVisible()
+	await expect(
+		renamedRow.getByRole('button', { name: `Edit ${renamed}`, exact: true })
+	).toBeFocused()
 	await expect(
 		renamedRow.getByRole('button', { name: `Delete ${renamed}`, exact: true })
 	).toHaveCount(0)

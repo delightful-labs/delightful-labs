@@ -235,3 +235,9 @@ and four authority-confirmed workspace-deletion tests passed. Finance and DUI
 Svelte/type checks, test TypeScript checks and shared-library builds passed.
 The original CI workspace-deletion timeout did not reproduce in the isolated
 native run; the hosted rerun remains the check for that failure.
+
+The hosted follow-up exposed a sharing-test helper that still addressed inline
+rename fields. It now uses the dialog, waits for saved feedback, dismisses it and
+checks focus returns to the renamed row before archiving. Both local-first and
+provider sharing scenarios passed locally through collaborator edits, access
+removal and leaving; the test TypeScript check passed.
