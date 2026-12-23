@@ -1,4 +1,4 @@
-export const MAX_TRANSACTION_ATTACHMENT_BYTES = 10 * 1024 * 1024
+export const MAX_TRANSACTION_ATTACHMENT_BYTES = 50 * 1024 * 1024
 export const MAX_TRANSACTION_ATTACHMENTS = 5
 export const TRANSACTION_IMAGE_TYPES: readonly ('image/jpeg' | 'image/png' | 'image/webp')[] = [
 	'image/jpeg',

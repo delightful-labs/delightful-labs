@@ -605,6 +605,16 @@
 	},
 	"attachments": {
 		"formats": "JPEG, PNG, WebP, or PDF files.",
-		"max_file_size": "Up to 10 MiB per file."
+		"max_file_size": "Up to 50 MiB per file."
+	},
+	"backup": {
+		"file_too_large_size_limit": "This backup is {size}; the maximum file size is {limit}.",
+		"attachment_too_large_name_size_limit": "Attachment “{name}” is {size}; the maximum attachment size is {limit}.",
+		"capacity_exceeded": "This backup exceeds the space available for restore and its recovery copy.",
+		"invalid_file": "This file is not a supported Finance backup.",
+		"password_required": "Enter the password for this backup.",
+		"integrity_failed": "The backup could not be verified. Check the password or select an undamaged copy.",
+		"read_failed": "The backup file could not be read. Select it again and retry.",
+		"resource_limit_exceeded": "The backup exceeds a supported size, record count, or data complexity limit."
 	}
 }

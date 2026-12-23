@@ -10,12 +10,12 @@ import re
 import sys
 
 from capture import read_json, inside_repository
-from backup import create_backup, write_backup
+from backup import create_backup, validate_output_extension, write_backup
 from mapping import map_records, mapped_key
 from media import identity
 
 
-MAX_FILE = 32 * 1024 * 1024
+MAX_FILE = 128 * 1024 * 1024
 PAGE = re.compile(r"[a-z0-9][a-z0-9-]*-[0-9]{4}\.json")
 MEDIA = re.compile(r"media/[a-f0-9]{64}\.(jpg|png|pdf|webp)")
 
@@ -35,7 +35,7 @@ def digest_file(path: Path) -> tuple[int, str]:
         while chunk := file.read(256 * 1024):
             size += len(chunk)
             if size > MAX_FILE:
-                raise ValueError("A bundle member exceeds the 32 MiB preparation limit.")
+                raise ValueError("A bundle member exceeds the 128 MiB preparation limit.")
             digest.update(chunk)
     if not size:
         raise ValueError("A bundle member is empty.")
@@ -46,7 +46,7 @@ def read_document(path: Path) -> tuple[object, bytes]:
     with path.open("rb") as file:
         body = file.read(MAX_FILE + 1)
     if len(body) > MAX_FILE:
-        raise ValueError("An input JSON document exceeds the 32 MiB preparation limit.")
+        raise ValueError("An input JSON document exceeds the 128 MiB preparation limit.")
     return read_json(body), body
 
 
@@ -176,6 +176,7 @@ def prepare_attachments(capture: dict, prepared: Path, transactions: list[dict])
 
 def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | None = None,
             name: str = "Toshl import") -> dict:
+    validate_output_extension(output)
     source, prepared, output = source.expanduser().resolve(), prepared.expanduser().resolve(), output.expanduser().resolve()
     if output.exists() or inside_repository(output) or any(output.is_relative_to(root) or root.is_relative_to(output) for root in (source, prepared)) or not output.parent.is_dir():
         raise ValueError("Use a new output file outside Git and the input directories, with an existing parent.")
@@ -223,6 +224,7 @@ def main() -> None:
     parser.add_argument("--account-kinds-file", type=Path)
     args = parser.parse_args()
     try:
+        validate_output_extension(args.output)
         mapping = {}
         if args.account_kind and args.account_kinds_file:
             raise ValueError("Choose one account-kind mapping option.")

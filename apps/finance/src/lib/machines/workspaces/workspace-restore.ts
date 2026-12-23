@@ -1,6 +1,14 @@
 import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
 import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { backupFeedbackText } from './workspace-backup.js'
+import { restoreFailureText } from '../../backup/restore-feedback.js'
+import { MAX_TRANSACTION_ATTACHMENT_BYTES } from '../../domain/transaction-attachments.js'
+import {
+	classifyRestoreFailure,
+	restoreFailure,
+	restoreFailureCode,
+	type WorkspaceRestoreFailure
+} from '../../backup/restore-failure.js'
 import { financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
@@ -1456,6 +1464,7 @@ export type WorkspaceRestoreView = {
 	canOpen: boolean
 	visibleOutsideSettings: boolean
 	message: WorkspaceRestoreMessage
+	failure: WorkspaceRestoreFailure | undefined
 	workspaceName: string | undefined
 	workspaceId: string | undefined
 	identityId: string | undefined
@@ -1474,6 +1483,7 @@ export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
 	visibleOutsideSettings: false,
 	message: undefined,
 	messageText: null,
+	failure: undefined,
 	workspaceName: undefined,
 	workspaceId: undefined,
 	identityId: undefined
@@ -1492,6 +1502,7 @@ type RestoreControllerContext = {
 		| 'passwordRequired'
 		| 'authenticationFailed'
 		| undefined
+	failure: WorkspaceRestoreFailure | undefined
 	name: string | undefined
 }
 type RestoreControllerEvent =
@@ -1540,15 +1551,25 @@ export function createWorkspaceRestoreController(
 		readFile: createAsyncLogic<void, WorkspaceRestoreFile>({
 			run: async ({ input }) => {
 				const value = restoreFile(input)
+				if (value.file.size > financeBackupFileBytes)
+					throw restoreFailure({
+						kind: 'fileTooLarge',
+						size: value.file.size,
+						limit: financeBackupFileBytes
+					})
 				if (
 					!Number.isSafeInteger(value.file.size) ||
 					value.file.size <= 0 ||
 					value.file.size > financeBackupFileBytes
 				)
-					throw new Error('Invalid restore file size')
-				const bytes = new Uint8Array(await value.file.arrayBuffer())
+					throw restoreFailure({ kind: 'invalidFile' })
+				const bytes = new Uint8Array(
+					await value.file.arrayBuffer().catch(() => {
+						throw restoreFailure({ kind: 'readFailed' })
+					})
+				)
 				value.bytes = bytes
-				if (bytes.length !== value.file.size) throw new Error('Restore file changed')
+				if (bytes.length !== value.file.size) throw restoreFailure({ kind: 'readFailed' })
 			}
 		}),
 		prepareEnvelope: createAsyncLogic<void, WorkspaceRestoreFile>({
@@ -1568,7 +1589,7 @@ export function createWorkspaceRestoreController(
 				const value = restoreFile(input),
 					archive = required(value.archive),
 					payload = archive.readPayload()
-				if (!validateFinanceBackup(payload)) throw new Error('Unsupported Finance backup')
+				if (!validateFinanceBackup(payload)) throw restoreFailure({ kind: 'invalidFile' })
 				const bytes = archive.copyPayloadBytes(),
 					size = bytes.length
 				bytes.fill(0)
@@ -1583,7 +1604,15 @@ export function createWorkspaceRestoreController(
 					files.length + 1 > payloadLimits.attachments ||
 					payload.records.length + 2 > payloadLimits.records
 				)
-					throw new Error('Restore exceeds backup capacity')
+					throw restoreFailure({ kind: 'capacityExceeded' })
+				for (const file of files)
+					if (file.sizeBytes > MAX_TRANSACTION_ATTACHMENT_BYTES)
+						throw restoreFailure({
+							kind: 'attachmentTooLarge',
+							name: file.fileName,
+							size: file.sizeBytes,
+							limit: MAX_TRANSACTION_ATTACHMENT_BYTES
+						})
 				const name = payload.records.find(
 					(row) => row.type === 'organizations' && row.id === payload.source.workspaceId
 				)?.fields.name
@@ -1737,6 +1766,7 @@ export function createWorkspaceRestoreController(
 			native: undefined,
 			interruption: undefined,
 			result: undefined,
+			failure: undefined,
 			name: undefined
 		},
 		on: {
@@ -1759,6 +1789,7 @@ export function createWorkspaceRestoreController(
 								native: undefined,
 								interruption: undefined,
 								result: undefined,
+								failure: undefined,
 								name: undefined
 							}
 						}
@@ -1784,7 +1815,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'preparingEnvelope'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					preparingEnvelope: {
@@ -1794,7 +1828,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'opening'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					opening: {
@@ -1845,13 +1882,34 @@ export function createWorkspaceRestoreController(
 								}, args)
 								if (!context.interruption && event.output.outcome === 'failed') {
 									if (event.output.code === 'invalidPassword')
-										return { target: 'cleaning', context: { result: 'passwordRequired' } }
+										return {
+											target: 'cleaning',
+											context: { result: 'passwordRequired', failure: { kind: 'passwordRequired' } }
+										}
 									if (event.output.code === 'authenticationFailed')
-										return { target: 'cleaning', context: { result: 'authenticationFailed' } }
+										return {
+											target: 'cleaning',
+											context: {
+												result: 'authenticationFailed',
+												failure: { kind: 'integrityFailed' }
+											}
+										}
 								}
-								return { target: 'cleaning', context: { result: 'failed' } }
+								return {
+									target: 'cleaning',
+									context: {
+										result: 'failed',
+										failure:
+											event.output.outcome === 'failed'
+												? restoreFailureCode(event.output.code)
+												: undefined
+									}
+								}
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					validating: {
@@ -1862,7 +1920,10 @@ export function createWorkspaceRestoreController(
 								target: args.guards.interrupted(args) ? 'cleaning' : 'deriving',
 								context: patchRememberName(args)
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					deriving: {
@@ -1873,7 +1934,10 @@ export function createWorkspaceRestoreController(
 								target: args.guards.interrupted(args) ? 'cleaning' : 'initializingJournal',
 								context: patchRememberBinding(args)
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					initializingJournal: {
@@ -1889,7 +1953,10 @@ export function createWorkspaceRestoreController(
 								if (event.output.outcome === 'initialized') return { target: 'discovering' }
 								return { target: 'cleaning', context: { result: 'failed' } }
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					discovering: {
@@ -1921,7 +1988,10 @@ export function createWorkspaceRestoreController(
 								}
 								return { target: 'cleaning', context: { result: 'failed' } }
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					preparingPlan: {
@@ -1934,7 +2004,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'planning'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					planning: {
@@ -1972,7 +2045,10 @@ export function createWorkspaceRestoreController(
 								!context.interruption && event.output.outcome === 'planned'
 									? { target: 'review' }
 									: { target: 'cleaning', context: { result: 'failed' } },
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					review: {
@@ -2024,7 +2100,10 @@ export function createWorkspaceRestoreController(
 									}
 								}
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					restoring: {
@@ -2215,6 +2294,7 @@ export function createWorkspaceRestoreController(
 								native: undefined,
 								interruption: undefined,
 								result: undefined,
+								failure: undefined,
 								name: undefined
 							}
 						}
@@ -2222,13 +2302,23 @@ export function createWorkspaceRestoreController(
 					DRAIN: () => {
 						return {
 							target: 'idle',
-							context: { result: undefined, name: undefined, binding: undefined }
+							context: {
+								result: undefined,
+								failure: undefined,
+								name: undefined,
+								binding: undefined
+							}
 						}
 					},
 					DISMISS: () => {
 						return {
 							target: 'idle',
-							context: { result: undefined, name: undefined, binding: undefined }
+							context: {
+								result: undefined,
+								failure: undefined,
+								name: undefined,
+								binding: undefined
+							}
 						}
 					},
 					OPEN: (args) => {
@@ -2326,11 +2416,18 @@ export function selectWorkspaceRestoreReport(
 				: result === 'authenticationFailed'
 					? 'failed'
 					: result,
+		failure:
+			!busy &&
+			(result === 'failed' || result === 'authenticationFailed' || result === 'passwordRequired')
+				? context.failure
+				: undefined,
 		workspaceName: context.name,
 		workspaceId: context.binding?.workspaceId,
 		identityId: context.binding?.identityId
 	}
-	view.messageText = backupFeedbackText(view.message)
+	view.messageText = view.failure
+		? restoreFailureText(view.failure)
+		: backupFeedbackText(view.message)
 	view.alert = view.message === 'failed' || view.message === 'conflict'
 	return { request: context.request, view }
 }

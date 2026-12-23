@@ -10,10 +10,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 import capture
+import backup
 import convert
 import mapping
 from test_capture import PDF, PNG, image, network, response, routes, reject
@@ -62,7 +64,7 @@ def fixture(*, multiple=False):
                             "decision": "unchanged-pdf" if row["mimeType"] == "application/pdf" else "original-smaller"})
         (prepared / "manifest.json").write_text(json.dumps({"format": "toshl-image-preparation-review", "version": 1,
             "status": "prepared", "sourceManifestSha256": hashlib.sha256(manifest_bytes).hexdigest(), "files": records}))
-        yield source, prepared, source.parent / "import.dlfbackup", calls
+        yield source, prepared, source.parent / "import.dlf", calls
 
 
 def open_backup(path):
@@ -239,6 +241,44 @@ def cli(source, prepared, output, *, terminal=True, answers=(), options=()):
         yield ask, stdout, stderr
 
 
+def test_invalid_extensions_stop_conversion_before_input_reads_or_output_writes():
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        for name in ("import.dlfbackup", "import", "import.json", "import.dlf.zip", "import.DLF"):
+            output = root / name
+            reject(lambda: convert.convert(root / "missing-capture", root / "missing-prepared", output),
+                   "output filename must end in .dlf")
+        assert list(root.iterdir()) == []
+
+
+def test_writer_rejects_invalid_extensions_without_publishing_or_leaving_partial_files():
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        for name in ("import.dlfbackup", "import", "import.json", "import.dlf.zip", "import.DLF"):
+            reject(lambda: backup.write_backup(root / name, {}), "output filename must end in .dlf")
+        assert list(root.iterdir()) == []
+
+
+def test_cli_rejects_invalid_extensions_before_prompts_or_mapping_file_reads():
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        for name in ("import.dlfbackup", "import", "import.json", "import.dlf.zip", "import.DLF"):
+            for terminal, options in ((True, ()), (False, ("--account-kind", "cash")),
+                                      (False, ("--account-kinds-file", str(root / "missing-mapping.json")))):
+                with cli(root / "missing-capture", root / "missing-prepared", root / name,
+                         terminal=terminal, options=options) as (ask, stdout, stderr):
+                    try:
+                        convert.main()
+                    except SystemExit as result:
+                        assert result.code == 1
+                    else:
+                        raise AssertionError("An invalid output extension must stop conversion")
+                    ask.assert_not_called()
+                    assert stdout.getvalue() == ""
+                    assert stderr.getvalue().strip() == "The output filename must end in .dlf."
+        assert list(root.iterdir()) == []
+
+
 def test_interactive_conversion_asks_for_selected_account_and_rejects_empty_or_invalid_choices():
     with fixture() as (source, prepared, output, _):
         with cli(source, prepared, output, answers=["", "custom", "0", " CaSh "]) as (ask, stdout, stderr):
@@ -350,6 +390,32 @@ def test_nonzero_opening_balance_stops_before_backup_creation():
         with patch.object(convert, "map_records", side_effect=nonzero):
             reject(lambda: convert.convert(source, prepared, output, {"selected": "cash"}), "Nonzero opening balances")
         assert not output.exists()
+
+
+def test_oversized_receipt_reports_filename_actual_size_and_limit_without_output():
+    with fixture() as (source, prepared, output, _):
+        with patch.object(backup, "MAX_ATTACHMENT_BYTES", len(PNG) - 1):
+            try:
+                convert.convert(source, prepared, output, {"selected": "cash"})
+            except ValueError as error:
+                assert 'Attachment “wrong.jpg”' in str(error)
+                assert f'is {len(PNG)} bytes' in str(error)
+                assert f'is {len(PNG) - 1} bytes' in str(error)
+            else:
+                raise AssertionError("Oversized receipt must stop conversion")
+        assert not output.exists() and not output.with_suffix('.dlf.part').exists()
+
+
+def test_backup_file_limit_is_checked_before_publication():
+    with fixture() as (source, prepared, output, _):
+        convert.convert(source, prepared, output, {"selected": "cash"})
+        size = output.stat().st_size
+        other = output.with_name('too-big.dlf')
+        with patch.object(backup, "MAX_BACKUP_BYTES", size - 1):
+            reject(lambda: convert.convert(source, prepared, other, {"selected": "cash"}),
+                   f"the maximum file size is {size - 1} bytes")
+        assert not other.exists() and not other.with_suffix('.dlf.part').exists()
+        assert output.stat().st_size == size
 
 
 def load_tests(loader, standard_tests, pattern):

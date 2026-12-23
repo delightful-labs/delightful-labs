@@ -45,6 +45,23 @@ export const workerBackupView = z
 		alert: z.boolean()
 	})
 	.transform((view) => ({ ...view, message: view.message }))
+const size = z.number().int().nonnegative()
+export const workspaceRestoreFailure = z.discriminatedUnion('kind', [
+	z.object({ kind: z.literal('fileTooLarge'), size, limit: size }),
+	z.object({ kind: z.literal('attachmentTooLarge'), name: z.string(), size, limit: size }),
+	z.object({
+		kind: z.enum([
+			'capacityExceeded',
+			'invalidFile',
+			'passwordRequired',
+			'integrityFailed',
+			'readFailed',
+			'resourceLimitExceeded'
+		])
+	})
+])
+export type WorkspaceRestoreFailure = z.output<typeof workspaceRestoreFailure>
+
 export const workerWorkspaceRestoreView = z
 	.strictObject({
 		messageText: z.string().nullable(),
@@ -62,6 +79,7 @@ export const workerWorkspaceRestoreView = z
 		message: z
 			.enum(['preparing', 'restoring', 'done', 'cancelled', 'failed', 'conflict', 'password'])
 			.optional(),
+		failure: workspaceRestoreFailure.optional(),
 		workspaceName: z.string().optional(),
 		workspaceId: z.uuid().optional(),
 		identityId: z.uuid().optional()
@@ -69,6 +87,7 @@ export const workerWorkspaceRestoreView = z
 	.transform((view) => ({
 		...view,
 		message: view.message,
+		failure: view.failure,
 		workspaceName: view.workspaceName,
 		workspaceId: view.workspaceId,
 		identityId: view.identityId
