@@ -153,8 +153,6 @@
 									/>{/if}
 							{/snippet}
 						</TransactionForm>
-					{:else if liveView.current.status === 'ready'}
-						<p>{m['transactions.unavailable']()}</p>
 					{/if}
 					{#if details?.transaction}
 						<TransactionDetails

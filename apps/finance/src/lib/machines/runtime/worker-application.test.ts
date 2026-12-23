@@ -29,6 +29,51 @@ import type {
 } from '../transfers/internal-transfer-mutation-owner.js'
 import { createActor, waitFor } from 'xstate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'svelte/server'
+import TransactionEditEntry from '../../components/transactions/TransactionEditEntry.svelte'
+import { m } from '../../paraglide/messages.js'
+import type { FinanceWorkerView } from '../../contracts/worker-application.js'
+
+const presentation = vi.hoisted(() => {
+	let view: FinanceWorkerView | undefined
+	return {
+		set(value: FinanceWorkerView) {
+			view = value
+		},
+		read() {
+			if (!view) throw new Error('Missing presentation fixture view')
+			return view
+		}
+	}
+})
+vi.mock('../../runtime/worker/context.js', () => ({
+	getFinanceWorker: () => ({
+		client: {
+			location: {
+				subscribe(run: (location: { pathname: string; search: string; hash: string }) => void) {
+					run({ pathname: '/expenses/transaction', search: '', hash: '' })
+					return () => {}
+				}
+			},
+			view: {
+				subscribe(run: (view: FinanceWorkerView) => void) {
+					run(presentation.read())
+					return () => {}
+				}
+			}
+		}
+	})
+}))
+vi.mock('../../components/navigation/page-navigation.js', async () => {
+	const { createRawSnippet } = await import('svelte')
+	return { getPageNavigation: () => createRawSnippet(() => ({ render: () => '<nav></nav>' })) }
+})
+
+function renderTransactionEdit(view: FinanceWorkerView) {
+	presentation.set(view)
+	return render(TransactionEditEntry).body
+}
+
 import {
 	type SessionRuntimeObservation,
 	type SessionRuntimeResource
@@ -1213,6 +1258,95 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
+	it('renders loading while the app is ready, then shows absence once and accepts a later record', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			const transactionId = '60000000-0000-4000-8000-000000000001'
+			f.actor.send({
+				type: 'SELECT_CONTEXT',
+				kind: 'expense',
+				transactionId,
+				selection: { workspaceId: a, revision: 1 }
+			})
+			last(f.queries).publish([row('Wallet')])
+			last(f.ledgers).publish([])
+			const loading = f.view()
+			expect(loading.status).toBe('ready')
+			expect(loading.transactionEdit?.form.readiness).toEqual({
+				kind: 'blocked',
+				reason: 'loading'
+			})
+			const pending = renderTransactionEdit(loading)
+			expect(pending).toContain(m['status.loading']())
+			expect(pending).not.toContain(m['transactions.unavailable']())
+			expect(loading.transactionEdit?.form.canSubmit).toBe(false)
+
+			last(f.details).publish(null)
+			const absent = renderTransactionEdit(f.view())
+			expect(absent.split(m['transactions.unavailable']())).toHaveLength(2)
+			expect(absent).not.toContain(m['status.loading']())
+
+			const author = { account: userId, identity: { issuer: 'fixture', subject: userId } }
+			last(f.details).publish({
+				id: transactionId,
+				organizationId: a,
+				accountId: row('Wallet').id,
+				categoryId: '50000000-0000-4000-8000-000000000001',
+				kind: 'expense',
+				amountMinor: 1234,
+				currency: 'USD',
+				bookedOn: '2026-11-18',
+				description: 'Delayed groceries',
+				memo: null,
+				source: 'manual',
+				externalId: null,
+				paymentMethod: null,
+				checkId: null,
+				checkDetailsId: null,
+				internalTransferId: null,
+				batchId: null,
+				account: null,
+				category: null,
+				check: null,
+				tags: [],
+				attachments: [],
+				$createdBy: author,
+				$updatedBy: author,
+				$createdAt: new Date('2026-11-18T12:00:00Z'),
+				$updatedAt: new Date('2026-11-18T12:00:00Z')
+			})
+			await vi.waitFor(() => expect(f.view().transactionEdit?.form.fieldsEditable).toBe(true))
+			const loaded = renderTransactionEdit(f.view())
+			expect(loaded).toContain('Delayed groceries')
+			expect(loaded).not.toContain(m['transactions.unavailable']())
+			expect(f.view().transactionEdit?.form.readiness).toEqual({ kind: 'ready' })
+		} finally {
+			f.stop()
+		}
+	})
+	it('renders transaction read failure without claiming the transaction is unavailable', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			f.actor.send({
+				type: 'SELECT_CONTEXT',
+				kind: 'expense',
+				transactionId: '60000000-0000-4000-8000-000000000001',
+				selection: { workspaceId: a, revision: 1 }
+			})
+			last(f.queries).publish([row('Wallet')])
+			last(f.ledgers).publish([])
+			last(f.details).failed()
+			const failed = renderTransactionEdit(f.view())
+			expect(failed).toContain(m['forms.load_failed']())
+			expect(failed).not.toContain(m['transactions.unavailable']())
+		} finally {
+			f.stop()
+		}
+	})
 	it('withdraws selected detail on A → B → A and rejects old edit commands and reports', async () => {
 		const f = fixture()
 		try {
@@ -1243,7 +1377,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			old.publish(null)
 			expect(f.view().transactionEdit?.form.readiness).toEqual({
 				kind: 'blocked',
-				reason: 'unavailableReference'
+				reason: 'transactionUnavailable'
 			})
 			open('60000000-0000-4000-8000-000000000002', 3)
 			open(firstId, 4)
