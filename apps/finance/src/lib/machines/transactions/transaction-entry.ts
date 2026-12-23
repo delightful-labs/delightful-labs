@@ -182,6 +182,9 @@ export function createTransactionEntryAvailability(binding: object) {
 					) {
 						return { target: 'loading' }
 					}
+					if (args.guards.transactionUnavailable(args)) {
+						return { target: 'transactionUnavailable' }
+					}
 					if (
 						(({
 							context: {
@@ -223,9 +226,6 @@ export function createTransactionEntryAvailability(binding: object) {
 						}) => applicableTransactionCategories(f).length === 0)(args)
 					) {
 						return { target: 'noCategories' }
-					}
-					if (args.guards.transactionUnavailable(args)) {
-						return { target: 'transactionUnavailable' }
 					}
 					if (
 						(({

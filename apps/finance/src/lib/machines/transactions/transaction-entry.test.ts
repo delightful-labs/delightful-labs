@@ -92,6 +92,27 @@ describe('transaction entry availability', () => {
 			reason: 'loadFailed'
 		})
 	})
+	it.each([
+		{ accounts: [] },
+		{ membership: null },
+		{ grants: [] },
+		{ categories: [] }
+	] satisfies Partial<TransactionEntryObservation>[])(
+		'reports an absent selected transaction before edit prerequisites (case %#)',
+		(prerequisites) => {
+			const missing = {
+				...facts(),
+				...prerequisites,
+				transactionId: 'transaction',
+				transaction: null
+			}
+			expect(readiness(missing)).toEqual({ kind: 'blocked', reason: 'transactionUnavailable' })
+			expect(readiness({ ...missing, loading: true })).toEqual({
+				kind: 'blocked',
+				reason: 'loading'
+			})
+		}
+	)
 	it('does not require a transaction record for creation', () => {
 		expect(readiness({ ...facts(), transactionId: null, transaction: null })).toEqual({
 			kind: 'ready'

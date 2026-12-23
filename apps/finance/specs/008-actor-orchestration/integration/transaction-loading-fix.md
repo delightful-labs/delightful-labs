@@ -17,8 +17,10 @@ scoped form's lifetime, with existing invalidation and shutdown ownership.
 
 - Preserve session/workspace checks and failure-before-loading precedence.
 - Preserve `loading` until the selected query and supporting observations resolve.
-- After the existing access/account/category checks, select `transactionUnavailable`
-  when an actual transaction ID is selected and its record is absent.
+- After loading and failure checks, select `transactionUnavailable` when an actual
+  transaction ID is selected and its record is absent. This takes precedence over
+  edit permissions and account/category requirements, including a viewer without
+  grants or a selected workspace with no accounts.
 - Keep malformed or incompatible record references in `unavailableReference`.
 - Translate the new outcome using the existing `transactions.unavailable` message
   through form feedback. Remove the page's independent unavailable paragraph.
@@ -39,9 +41,14 @@ are introduced. The worker schema derives reasons from `TRANSACTION_ENTRY_REASON
   enables editing, and read failure renders failure feedback without absence.
 - The existing A → B → A test retains its stale-report, stale-command and
   subscription-cleanup checks, using `transactionUnavailable` for resolved absence.
-- The three focused suites passed all 154 tests against the current main branch.
+- The three focused suites passed all 158 tests, including missing transactions
+  when accounts, membership, grants or categories are absent.
 - Temporarily restoring the old page paragraph made the rendering regression fail
   on the premature unavailable message. The fixed page was restored afterward.
 
-Rendering coverage uses Svelte's server renderer; no browser end-to-end test was
-run for this fix.
+- Both failing transaction browser cases reproduced before correcting the guard
+  order. All six transaction detail browser scenarios then passed, including
+  workspace isolation, missing IDs and viewer/member access.
+- The separate cold-offline CI trace showed navigation trying to close a dialog
+  that had already received Close but had not finished disappearing. The startup
+  test now awaits dialog closure before invoking the navigation helper.

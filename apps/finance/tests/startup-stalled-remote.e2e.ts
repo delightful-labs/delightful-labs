@@ -277,6 +277,7 @@ for (const offline of [false, true]) {
 					catalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
 				).toBeDisabled()
 				await catalog.getByRole('button', { name: 'Close', exact: true }).click()
+				await expect(catalog).not.toBeVisible()
 				expect(
 					await authority.all(
 						app.accountCategories.where({
