@@ -309,7 +309,7 @@ test.describe('workspace backup downloads', () => {
 						.getByRole('button', { name: 'Restore Workspace', exact: true })
 						.click()
 					await expect(restoreRegion.getByRole('alert')).toContainText(
-						'Couldn’t complete the request.'
+						'This file is not a supported Finance backup.'
 					)
 				}
 				if (protection === 'password') {
@@ -318,13 +318,15 @@ test.describe('workspace backup downloads', () => {
 					await restoreRegion
 						.getByRole('button', { name: 'Restore Workspace', exact: true })
 						.click()
-					await expect(restoreRegion.getByRole('status')).toHaveText('Enter Password')
+					await expect(restoreRegion.getByRole('status')).toHaveText(
+						'Enter the password for this backup.'
+					)
 					await restoreRegion.getByLabel('Password', { exact: true }).fill('wrong-password')
 					await restoreRegion
 						.getByRole('button', { name: 'Restore Workspace', exact: true })
 						.click()
 					await expect(restoreRegion.getByRole('alert')).toContainText(
-						'Couldn’t complete the request.'
+						'The backup could not be verified. Check the password or select an undamaged copy.'
 					)
 					expect(await financeFixture(page, 'features/workspace-settings.e2e:415')).toEqual(
 						beforeIds
