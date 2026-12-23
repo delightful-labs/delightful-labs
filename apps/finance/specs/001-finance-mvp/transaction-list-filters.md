@@ -249,3 +249,31 @@ desktop. The income/expense tests now verify one link aligned with Save at both
 390px and 1280px, preserved page/workspace navigation, and absence on index/create
 pages. Both updated scenarios passed locally. Production code was unchanged by
 these final sharing/back-link test corrections.
+
+### Home Screen tag autocomplete follow-up
+
+The owner reports iOS 26.6.2 in the Home Screen app: typing shows no suggestions
+until Add Tag is pressed. The prior ordinary mobile WebKit component and real
+transaction-form tests pass; those runs do not exercise an actual iOS software
+keyboard. A focused geometry regression reproduces the hidden list with a
+keyboard-sized visual viewport and WebKit's differing client/fixed origins
+([WebKit 257375](https://bugs.webkit.org/show_bug.cgi?id=257375)). Its input stays
+focused and visibly on screen, but the old clipping check hides its suggestions.
+
+DUI owns this synchronous placement operation and its existing observer lifetime.
+Focus/typing with eligible matches opens the list; viewport movement repositions
+it; blur, Escape, outside interaction and tag commitment retain their existing
+dismissal behavior. Positioning measures the open popup at CSS origin zero, then
+converts the input bounds to that same coordinate system before clipping and
+placing. This adds no browser-version detection, app state or dependency.
+
+Verification on the follow-up: the new keyboard-origin regression failed on the
+merged code (hidden suggestions while the input remained focused) and passed
+after the placement correction. All 18 Finance presentation cases, all four
+mobile WebKit tag cases, four real income/expense entry cases in touch Chromium
+and mobile WebKit, and all 14 shared DUI tag-input browser cases passed. Finance
+and DUI Svelte/type checks, test TypeScript checks, test-scope checks, shared
+library packaging and the native fixture build passed. The regression models
+WebKit's coordinate difference with real DOM geometry and visual-viewport
+offsets; it is not a physical iOS 26.6.2 Home Screen verification. That on-device
+confirmation remains pending.

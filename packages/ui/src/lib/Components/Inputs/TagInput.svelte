@@ -208,7 +208,20 @@
 
 	function position() {
 		if (!popup || !expanded) return
-		const rect = input.getBoundingClientRect()
+		const inputRect = input.getBoundingClientRect()
+		// WebKit can report client coordinates from a different origin than
+		// fixed positioning while the keyboard pans the visual viewport. Measure
+		// the popup's CSS origin before comparing against visualViewport offsets.
+		popup.style.left = '0px'
+		popup.style.top = '0px'
+		const origin = popup.getBoundingClientRect()
+		const rect = {
+			left: inputRect.left - origin.left,
+			right: inputRect.right - origin.left,
+			top: inputRect.top - origin.top,
+			bottom: inputRect.bottom - origin.top,
+			width: inputRect.width
+		}
 		const viewport = window.visualViewport
 		const left = viewport?.offsetLeft ?? 0
 		const top = viewport?.offsetTop ?? 0

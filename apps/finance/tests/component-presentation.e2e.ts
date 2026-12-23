@@ -513,6 +513,62 @@ test.describe('tag autocomplete', () => {
 		).toHaveCount(0)
 	})
 
+	test('tag autocomplete stays aligned when keyboard viewport and fixed popup origins differ', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 300 })
+		const fixture = await mountTransactionTags(page)
+		const input = fixture.getByRole('combobox', { name: 'Tags', exact: true })
+		await input.scrollIntoViewIfNeeded()
+		// Emulate WebKit's fixed/client coordinate difference while its keyboard
+		// pans the visual viewport. CSS creates the real geometry difference;
+		// the input remains visibly on screen throughout this scenario.
+		const origin = await page.addStyleTag({
+			content: '#touch-tag-fixture [role="listbox"] { transform: translate(-24px, -320px); }'
+		})
+		await input.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+		await page.evaluate(() => {
+			const viewport = window.visualViewport
+			if (!viewport) throw new Error('Expected visual viewport')
+			Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 320 })
+			Object.defineProperty(viewport, 'offsetLeft', { configurable: true, value: 24 })
+		})
+		await input.tap()
+		await input.pressSequentially('Avail')
+		const list = fixture.getByRole('listbox', { name: 'Tags', exact: true })
+		await expect(input).toBeFocused()
+		await expect(list).toBeVisible()
+		await expect(list.getByRole('option')).toHaveText(['Available tag'])
+		const inputBox = await input.boundingBox(),
+			listBox = await list.boundingBox()
+		if (!inputBox || !listBox) throw new Error('Missing tag suggestion geometry')
+		expect(Math.abs(listBox.x - inputBox.x)).toBeLessThan(2)
+		expect(
+			Math.min(
+				Math.abs(listBox.y - inputBox.y - inputBox.height),
+				Math.abs(inputBox.y - listBox.y - listBox.height)
+			)
+		).toBeLessThan(8)
+		expect(listBox.y).toBeGreaterThanOrEqual(0)
+		expect(listBox.y + listBox.height).toBeLessThanOrEqual(300)
+		await origin.evaluate((node) => {
+			if (!(node instanceof HTMLStyleElement)) throw new Error('Expected viewport fixture style')
+			node.remove()
+		})
+		await page.evaluate(() => {
+			const viewport = window.visualViewport
+			if (!viewport) throw new Error('Expected visual viewport')
+			Reflect.deleteProperty(viewport, 'offsetTop')
+			Reflect.deleteProperty(viewport, 'offsetLeft')
+			viewport.dispatchEvent(new Event('resize'))
+		})
+		await expect(list).toBeVisible()
+		await list.getByRole('option', { name: 'Available tag', exact: true }).tap()
+		await expect(
+			fixture.getByRole('button', { name: 'Remove Available tag', exact: true })
+		).toBeVisible()
+	})
+
 	test('tag autocomplete recovers after keyboard viewport movement without pressing Add Tag', async ({
 		page
 	}) => {
