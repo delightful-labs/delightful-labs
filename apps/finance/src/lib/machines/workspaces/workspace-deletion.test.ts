@@ -7,7 +7,7 @@ import permissions from '../../jazz.permissions.json' with { type: 'json' }
 import { createFinanceWorkspaceDeletion } from './workspace-deletion.js'
 
 describe('authority-confirmed workspace deletion', () => {
-	it('deletes the workspace graph, including system categories and native attachment bytes, while retaining another workspace', async () => {
+	it('deletes 545 transactions and 162 attachments over a slow connection while retaining another workspace', async () => {
 		const fixture = await createPolicyTestApp(app, permissions, expect)
 		const session = {
 			user_id: 'workspace-delete-owner',
@@ -129,10 +129,64 @@ describe('authority-confirmed workspace deletion', () => {
 			await fixture.seed((seed) =>
 				seed.insert(app.accountTags, { organizationId: workspaceId, accountId, tagId })
 			)
+			// Match the size of a real imported ledger without using private financial data.
+			for (let index = 1; index < 545; index++) {
+				const id = crypto.randomUUID()
+				await fixture.seed((seed) =>
+					seed.insert(
+						app.transactions,
+						{
+							organizationId: workspaceId,
+							accountId,
+							categoryId,
+							amountMinor: 100,
+							currency: 'USD',
+							kind: 'expense',
+							bookedOn: '2026-12-15',
+							source: 'manual'
+						},
+						{ id }
+					)
+				)
+				if (index < 162) {
+					const attachmentFileId = crypto.randomUUID()
+					await fixture.seed((seed) =>
+						seed.insert(
+							app.files,
+							{
+								transactionId: id,
+								fileName: 'Synthetic attachment',
+								mimeType: 'image/png',
+								sizeBytes: 1,
+								data: new Uint8Array([1])
+							},
+							{ id: attachmentFileId }
+						)
+					)
+					await fixture.seed((seed) =>
+						seed.insert(app.transactionAttachments, { transactionId: id, fileId: attachmentFileId })
+					)
+				}
+			}
 			// The new deletion path must preserve ordinary protection of system categories.
 			await db.expectDenied((target) => target.delete(app.categories, categoryId))
+			// A 500 ms authority read must cost one round trip per snapshot, not one per table.
+			const slowDb: Pick<Db, 'beginSerializableTransaction' | 'one' | 'all'> = {
+				beginSerializableTransaction: () => db.beginSerializableTransaction(),
+				one: async (query, options) => {
+					if (options?.tier === ReadTier.Remote)
+						await new Promise((resolve) => setTimeout(resolve, 500))
+					return db.one(query, options)
+				},
+				all: async (query, options) => {
+					if (options?.tier === ReadTier.Remote)
+						await new Promise((resolve) => setTimeout(resolve, 500))
+					return db.all(query, options)
+				}
+			}
+			const startedAt = performance.now()
 			const actor = createActor(
-				createFinanceWorkspaceDeletion(db, () => true),
+				createFinanceWorkspaceDeletion(slowDb, () => true),
 				{
 					input: {
 						request: {
@@ -145,6 +199,7 @@ describe('authority-confirmed workspace deletion', () => {
 			).start()
 			try {
 				const output = await toPromise(actor)
+				expect(performance.now() - startedAt).toBeLessThan(10_000)
 				expect(output.result).toMatchObject({
 					outcome: 'succeeded',
 					settlement: { kind: 'confirmed', workspace: workspaceId }
@@ -175,6 +230,8 @@ describe('authority-confirmed workspace deletion', () => {
 				await stored.all(app.transactionTags.where({ organizationId: workspaceId }), options)
 			).toEqual([])
 			expect(await stored.all(app.files.where({ id: fileId }), options)).toEqual([])
+			expect(await stored.all(app.files.select('id'), options)).toEqual([])
+			expect(await stored.all(app.transactionAttachments.select('id'), options)).toEqual([])
 			expect(await stored.all(app.uploads.where({ fileId }), options)).toEqual([])
 			expect(
 				await stored.all(app.transactionAttachments.where({ transactionId }), options)
@@ -188,7 +245,7 @@ describe('authority-confirmed workspace deletion', () => {
 		} finally {
 			await fixture.shutdown()
 		}
-	}, 30_000)
+	}, 60_000)
 
 	it.each(['admin', 'member', 'viewer'] satisfies ('admin' | 'member' | 'viewer')[])(
 		'refuses %s before recording deletion intent',

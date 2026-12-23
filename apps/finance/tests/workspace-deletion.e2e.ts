@@ -1,11 +1,17 @@
 import { test, expect } from '@playwright/test'
+import { financeFixture } from './helpers/worker-fixture.js'
 
 test(
-	'confirms deletion and does not recreate the final workspace after reload',
+	'confirms deletion of a populated workspace and does not recreate it after reload',
 	{ tag: ['@workspaces'] },
 	async ({ page }) => {
 		await page.goto('/settings/workspace')
 		await expect(page).toHaveURL((url) => Boolean(url.searchParams.get('workspace')))
+		await financeFixture(page, 'transaction-workspace.e2e:14', {
+			count: 60,
+			kind: 'expense',
+			bookedOn: '2026-12-15'
+		})
 		const trigger = page.getByRole('button', { name: 'Delete Workspace', exact: true })
 		await expect(trigger).toBeEnabled()
 		const nameInput = page.getByRole('textbox', { name: 'Workspace name', exact: true })
