@@ -1,3 +1,4 @@
+import { isRestoreJournalRepartition } from '../../backup/restore-journal-successor.js'
 import { types, setup } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'
@@ -211,7 +212,9 @@ export function createBrowserRestoreJournalMachine() {
 				const expected = command.mode === 'load' ? command.intent : command.record.intent
 				return (
 					matchesJournalBinding(context.observed, context.binding) &&
-					JSON.stringify(context.observed.intent) === JSON.stringify(expected)
+					(JSON.stringify(context.observed.intent) === JSON.stringify(expected) ||
+						(command.mode === 'update' &&
+							isRestoreJournalRepartition(context.observed, command.record)))
 				)
 			},
 			alreadyStored: ({ context }: { context: Context }) => {

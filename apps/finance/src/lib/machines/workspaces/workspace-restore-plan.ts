@@ -1,3 +1,4 @@
+import { partitionRestoreRows, selectRestoreRows } from './restore-batches.js'
 import { z } from 'zod'
 import type { RowOf } from 'jazz-tools'
 import type { IntegrityCheckedArchive } from 'delightful-local-first/backup/envelope'
@@ -102,6 +103,7 @@ type PlanRequestData = {
 	archive: IntegrityCheckedArchive
 	binding: BackupBinding
 	previous: RestoreJournalIntent | undefined
+	repartition: boolean
 	artifacts: Set<{ release(): void }>
 	plan?: FinanceRestorePlan
 }
@@ -137,7 +139,8 @@ function privateValue<Value>(
 export function prepareFinanceRestorePlan(
 	archive: IntegrityCheckedArchive,
 	binding: BackupBinding,
-	previous?: RestoreJournalIntent
+	previous?: RestoreJournalIntent,
+	repartition = false
 ): FinanceRestorePlanRequest {
 	const request: FinanceRestorePlanRequest = {
 		toJSON: () => ({ kind: 'financeRestorePlan' }),
@@ -151,7 +154,13 @@ export function prepareFinanceRestorePlan(
 			plans.delete(request)
 		}
 	}
-	plans.set(request, { archive, binding: { ...binding }, previous, artifacts: new Set() })
+	plans.set(request, {
+		archive,
+		binding: { ...binding },
+		previous,
+		repartition,
+		artifacts: new Set()
+	})
 	return request
 }
 const key = (kind: string, type: string, id: string) => JSON.stringify([kind, type, id])
@@ -481,12 +490,14 @@ function draft(
 	binding: BackupBinding,
 	mappings: RestoreJournalIntent['plan']['mappings'],
 	graphHash: string,
-	[preparation, financial, activation]: [string, string, string]
+	[preparation, financial, activation]: [
+		string,
+		{ writeId: string; mappingIndexes: number[]; expectedContentSha256: string }[],
+		string
+	]
 ): PlanDraft {
 	const indexes = mappings.map((row, index) => ({ row, index }))
-	const financialIndexes = indexes
-		.filter(({ row }) => !(row.kind === 'record' && row.type === 'organizations'))
-		.map(({ index }) => index)
+
 	return {
 		id: binding.operationId,
 		version: 1,
@@ -499,15 +510,7 @@ function draft(
 				.filter(({ row }) => row.kind === 'record' && row.type === 'organizations')
 				.map(({ index }) => index)
 		},
-		batches: financialIndexes.length
-			? [
-					{
-						writeId: 'financial-graph',
-						expectedContentSha256: financial,
-						mappingIndexes: financialIndexes
-					}
-				]
-			: [],
+		batches: financial,
 		activation: { writeId: 'activation', expectedContentSha256: activation },
 		requirements: { local: 'notRequired', remote: 'required' }
 	}
@@ -649,14 +652,33 @@ const actors = {
 		run: ({ input }) => digestRecovery(input.read())
 	}),
 	hashWrites: createAsyncLogic<
-		[string, string, string],
-		{ graph: PrivateValue<FinanceRestoreGraph>; payloadSha256: string }
+		[
+			string,
+			{ writeId: string; mappingIndexes: number[]; expectedContentSha256: string }[],
+			string
+		],
+		{
+			graph: PrivateValue<FinanceRestoreGraph>
+			payloadSha256: string
+			mappings: RestoreJournalIntent['plan']['mappings']
+			legacy: boolean
+		}
 	>({
 		run: ({ input }) => {
 			const graph = input.graph.read()
 			return Promise.all([
 				digestRecovery([graph.workspace, graph.source, input.payloadSha256]),
-				digestRecovery([financeGraphRows(graph), graph.source, input.payloadSha256]),
+				Promise.all(
+					partitionRestoreRows(graph, input.mappings, input.legacy).map(async (batch) => ({
+						writeId: batch.writeId,
+						mappingIndexes: batch.mappingIndexes,
+						expectedContentSha256: await digestRecovery([
+							financeGraphRows(selectRestoreRows(graph, batch.ids)),
+							graph.source,
+							input.payloadSha256
+						])
+					}))
+				),
 				digestRecovery(graph.member)
 			])
 		}
@@ -701,7 +723,8 @@ export const financeRestorePlanningMachine = setup({
 			),
 		rebuiltIntentMismatch: ({ context }: { context: PlanningContext }, intent) =>
 			context.previous !== undefined &&
-			canonicalRecovery(context.previous) !== canonicalRecovery(intent)
+			canonicalRecovery(context.previous) !== canonicalRecovery(intent) &&
+			!data(context.request).repartition
 	}
 }).createMachine({
 	context: ({ input }) => ({
@@ -853,7 +876,11 @@ export const financeRestorePlanningMachine = setup({
 				src: 'hashWrites',
 				input: ({ context }) => ({
 					graph: required(context.graph),
-					payloadSha256: required(context.source).read().payloadSha256
+					payloadSha256: required(context.source).read().payloadSha256,
+					mappings: required(context.mappings),
+					legacy:
+						context.previous?.plan.batches.some((batch) => batch.writeId === 'financial-graph') ===
+							true && !data(context.request).repartition
 				}),
 				onDone: (args) => {
 					const { context } = args

@@ -330,3 +330,30 @@ were introduced.
 After the fix, all 30 repeated runs and the full 51-case Chromium suite pass with CI settings/two
 workers. Svelte/strict TypeScript, lint, formatting and whitespace checks also pass. Remote CI for
 the follow-up commit is checked separately.
+
+### Repartitioning an explicitly rejected batch — 2026-12-23
+
+A large Finance restore exceeded Jazz's limit on policy reads of a transaction's pending
+writes. Finance now plans financial rows in dependency order with at most 64 rows per normal
+batch; file rows and their attachment links are staged together. Each accepted batch remains
+a journal checkpoint. Destination comparison requires the exact cumulative graph prefix,
+and activation still requires comparison of the complete graph and retained source.
+
+Existing single-batch journals retain their original plan unless their financial write was
+explicitly rejected remotely. Repartitioning requires one settled preparation, one rejected
+financial attempt with a transaction ID, unchanged archive/operation/destination/mappings,
+and a revision-checked update through the existing IndexedDB transaction owner. New batches
+must partition exactly the original mapping indexes. The original plan/content hashes and
+rejected receipt are retained in optional `repartitioned` metadata; subsequent successors
+cannot change or remove that evidence. An uncertain write cannot be repartitioned.
+
+Before requesting that journal update, Finance remotely verifies the incomplete operation's
+owner, workspace and graph/source digests, the absence of financial rows and membership,
+and the retained source bytes. Scope invalidation interrupts the controller. This consumer
+authority/absence proof remains outside the generic journal predicate. No permissions,
+policy checks, transaction settlement requirements or financial identities are weakened.
+
+Small and previously planned restores keep their deterministic single-batch representation.
+New optional journal metadata is fail-closed for older strict readers: an older client cannot
+resume the updated plan. The current client preserves that plan across reload and resumes
+from its persisted batch checkpoint.
