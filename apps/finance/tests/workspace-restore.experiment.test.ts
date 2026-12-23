@@ -1,3 +1,6 @@
+import { largeBackup } from './helpers/large-backup.js'
+import { stableUuid } from '../src/lib/domain/stable-uuid.js'
+import { digestRecovery } from '../src/lib/machines/workspaces/workspace-restore-plan.js'
 import { stageAccountAvailability } from '../src/lib/data/account-availability.js'
 import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest'
 import { dirname, resolve } from 'node:path'
@@ -3909,6 +3912,153 @@ describe('browser replica separation', () => {
 				await core.stop()
 			}
 		}, 60_000)
+
+		it('large rejected restore resumes with bounded batches and the original identities', async () => {
+			const input = largeBackup(payload),
+				file = await sealPlanPayload(input)
+			const core = await startLocalJazzServer({
+				appId: crypto.randomUUID(),
+				schema: isolationApp,
+				permissions: isolationPermissions,
+				inMemory: true
+			})
+			const browser = await chromium.launch({ channel: 'chromium' }),
+				page = await browser.newPage()
+			try {
+				const identity = await openOwner(page, core.appId, core.url, true)
+				const opening = prepareArchiveOpen(new Uint8Array(file))
+				const checked = await toPromise(
+					createActor(createArchiveEnvelopeMachine(), { input: { request: opening } }).start()
+				)
+				if (checked.outcome !== 'integrityChecked') throw new Error('Missing archive')
+				const operationId = await stableUuid(
+					identity,
+					JSON.stringify([core.appId, 'dev', checked.archive.payloadDigest()])
+				)
+				checked.archive.release()
+				opening.release()
+				const sample = await recoverySample(
+					file,
+					core.appId,
+					identity,
+					undefined,
+					undefined,
+					operationId
+				)
+				expect(sample.intent.plan.batches.length).toBeGreaterThan(1)
+				const batch = {
+					writeId: 'financial-graph',
+					mappingIndexes: sample.intent.plan.batches
+						.flatMap((batch) => [...batch.mappingIndexes])
+						.sort((a, b) => a - b),
+					expectedContentSha256: await digestRecovery([
+						financeGraphRows(sample.graph),
+						sample.graph.source,
+						sample.intent.archive.payloadSha256
+					])
+				}
+				const { sha256: _sha, ...draft } = sample.intent.plan
+				const legacyPlan = { ...draft, batches: [batch] }
+				const legacy = {
+					...sample,
+					intent: {
+						...sample.intent,
+						plan: { ...legacyPlan, sha256: await digestRecovery(legacyPlan) }
+					},
+					databaseName: 'finance-workspace-restores'
+				}
+				await startOwnedSession(page, legacy, core.url, 'new')
+				const rejected = await page.evaluate(() =>
+					window.financeRestoreRecovery.toPromise(window.financeRestoreSessionRuntime.actor)
+				)
+				expect(rejected.outcome).toBe('incomplete')
+				expect(rejected.record?.checkpoint).toMatchObject({
+					kind: 'writing',
+					current: {
+						status: 'issued',
+						writeId: 'financial-graph',
+						settlement: { remote: 'rejected' }
+					}
+				})
+				const restored = await page.evaluate(
+					async ({ file, appId, serverUrl }) => {
+						const api = window.financeRestoreRecovery,
+							request = api.prepareWorkspaceRestoreFile(
+								new File([new Uint8Array(file)], 'large.dlf'),
+								''
+							)
+						api.bindWorkspaceRestoreFile(request, window.financeRecoveryOwner, {
+							appId,
+							serverUrl,
+							environment: 'dev'
+						})
+						const actor = api.createActor(api.createWorkspaceRestoreController()).start()
+						try {
+							actor.send({ type: 'SUBMIT', request })
+							await api.waitFor(
+								actor,
+								(state) =>
+									api.selectWorkspaceRestoreReport(state).view.canConfirm ||
+									!api.selectWorkspaceRestoreReport(state).view.busy,
+								{ timeout: 60000 }
+							)
+							const review = api.selectWorkspaceRestoreReport(actor.getSnapshot()).view
+							if (!review.canConfirm) return { review, done: review }
+							actor.send({ type: 'CONFIRM' })
+							await api.waitFor(
+								actor,
+								(state) => !api.selectWorkspaceRestoreReport(state).view.busy,
+								{ timeout: 60000 }
+							)
+							const binding = actor.getSnapshot().context.binding
+							if (binding) {
+								const journal = await api.toPromise(
+									api
+										.createActor(api.createRestoreJournalStepMachine(), {
+											input: {
+												binding,
+												databaseName: 'finance-workspace-restores',
+												command: { mode: 'discover' }
+											}
+										})
+										.start()
+								)
+								return {
+									review,
+									done: api.selectWorkspaceRestoreReport(actor.getSnapshot()).view,
+									rejectedWrite: journal.record?.repartitioned?.attempt.transactionId,
+									checkpointKind: journal.record?.checkpoint.kind
+								}
+							}
+							return { review, done: api.selectWorkspaceRestoreReport(actor.getSnapshot()).view }
+						} finally {
+							actor.stop()
+							request.release()
+						}
+					},
+					{ file, appId: core.appId, serverUrl: core.url }
+				)
+				expect(restored.review.canConfirm).toBe(true)
+				expect(restored.done.message).toBe('done')
+				expect(restored).toMatchObject({ checkpointKind: 'complete' })
+				if (
+					rejected.record?.checkpoint.kind === 'writing' &&
+					rejected.record.checkpoint.current.status === 'issued'
+				)
+					expect(restored).toMatchObject({
+						rejectedWrite: rejected.record.checkpoint.current.transactionId
+					})
+				expect(restored.done.workspaceId).toBe(sample.graph.workspace.id)
+				expect(await retainedSource(page, sample)).toEqual({
+					file: sample.graph.source.file,
+					hash: sample.intent.archive.payloadSha256,
+					payload: input
+				})
+			} finally {
+				await browser.close()
+				await core.stop()
+			}
+		}, 120_000)
 		it('an empty workspace retains the original source and publishes without a financial batch', async () => {
 			const rootOnly = {
 				...payload,
@@ -4449,7 +4599,8 @@ async function recoverySample(
 	applicationId: string,
 	identityId: string,
 	previous?: RestoreJournalIntent,
-	observe?: (state: string) => void
+	observe?: (state: string) => void,
+	operationId: string = crypto.randomUUID()
 ): Promise<RecoverySample> {
 	const opened = prepareArchiveOpen(new Uint8Array(file))
 	const result = await toPromise(
@@ -4461,7 +4612,7 @@ async function recoverySample(
 		environment: 'dev',
 		identityId,
 		workspaceId: result.archive.readPayload().source.workspaceId,
-		operationId: previous?.operation.operationId ?? crypto.randomUUID(),
+		operationId: previous?.operation.operationId ?? operationId,
 		generation: 0
 	}
 	const request = prepareFinanceRestorePlan(result.archive, binding, previous)

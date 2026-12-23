@@ -211,6 +211,10 @@ const record = z
 		version: z.literal(1),
 		revision: count,
 		intent: restoreIntentSchema,
+		repartitioned: z
+			.strictObject({ planSha256: sha256, contentSha256: sha256, attempt: receipt })
+			.readonly()
+			.optional(),
 		checkpoint: z.union([checkpoint, conflict])
 	})
 	.readonly()

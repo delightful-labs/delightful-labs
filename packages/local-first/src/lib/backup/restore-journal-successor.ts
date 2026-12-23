@@ -56,11 +56,62 @@ export function isRestoreJournalSuccessor(previous: unknown, candidate: unknown)
 		parseRestoreJournalRecord(candidate)
 	)
 }
+/** A rejected single batch may be split, preserving identity, settled preparation and rejection evidence. */
+export function isRestoreJournalRepartition(
+	before: RestoreJournalRecord,
+	after: RestoreJournalRecord
+): boolean {
+	const old = before.checkpoint,
+		next = after.checkpoint
+	if (
+		before.repartitioned ||
+		after.revision !== before.revision + 1 ||
+		old.kind !== 'writing' ||
+		old.current.status !== 'issued' ||
+		old.current.settlement.remote !== 'rejected' ||
+		old.current.transactionId === null ||
+		before.intent.plan.batches.length !== 1 ||
+		after.intent.plan.batches.length < 2 ||
+		old.completed.length !== 1 ||
+		old.completed[0]?.writeId !== before.intent.plan.preparation.writeId ||
+		next.kind !== 'writing' ||
+		next.current.status !== 'notIssued' ||
+		next.current.issuance !== 0 ||
+		next.current.writeId !== after.intent.plan.batches[0]?.writeId ||
+		!unchanged(next.completed, old.completed)
+	)
+		return false
+	const batch = before.intent.plan.batches[0]
+	if (!batch || batch.writeId !== old.current.writeId) return false
+	const { batches: _a, sha256: _b, ...oldPlan } = before.intent.plan
+	const { batches: _c, sha256: _d, ...newPlan } = after.intent.plan
+	if (
+		!unchanged(before.intent.archive, after.intent.archive) ||
+		!unchanged(before.intent.operation, after.intent.operation) ||
+		!unchanged(oldPlan, newPlan)
+	)
+		return false
+	const prior = [...batch.mappingIndexes].sort((a, b) => a - b)
+	const partitioned = after.intent.plan.batches
+		.flatMap((row) => [...row.mappingIndexes])
+		.sort((a, b) => a - b)
+	const { status: _status, ...attempt } = old.current
+	return (
+		unchanged(prior, partitioned) &&
+		unchanged(after.repartitioned, {
+			planSha256: before.intent.plan.sha256,
+			contentSha256: batch.expectedContentSha256,
+			attempt
+		})
+	)
+}
 /** Internal boundary: both records have already been normalized and frozen by the codec. */
 export function isValidatedRestoreJournalSuccessor(
 	before: RestoreJournalRecord,
 	after: RestoreJournalRecord
 ): boolean {
+	if (isRestoreJournalRepartition(before, after)) return true
+	if (!unchanged(before.repartitioned, after.repartitioned)) return false
 	if (after.revision !== before.revision + 1 || !unchanged(after.intent, before.intent))
 		return false
 	if (before.checkpoint.kind === 'conflict') return unchanged(before.checkpoint, after.checkpoint)
