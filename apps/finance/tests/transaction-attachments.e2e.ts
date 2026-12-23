@@ -2,7 +2,7 @@ import { qualifyColdOfflineWrite } from '../../../packages/local-first/fixtures/
 import { financeFixture } from './helpers/worker-fixture.js'
 import { chromium, expect, test, type Page } from '@playwright/test'
 import { seedTransaction } from './helpers/transactions.js'
-import { readFile } from 'node:fs/promises'
+import { readFile, truncate, writeFile } from 'node:fs/promises'
 
 async function attachmentState(page: Page, transactionId: string) {
 	return financeFixture(page, 'transaction-attachments.e2e:5', transactionId)
@@ -311,7 +311,7 @@ test(
 		await main.getByLabel('Amount', { exact: true }).fill('12.34')
 		await expect(
 			main.getByText(
-				'JPEG, PNG, WebP, or PDF files. Up to five attachments per transaction. Up to 10 MiB per file.'
+				'JPEG, PNG, WebP, or PDF files. Up to five attachments per transaction. Up to 50 MiB per file.'
 			)
 		).toBeVisible()
 		await main.locator('input[type="file"]').setInputFiles(
@@ -331,29 +331,26 @@ test(
 test(
 	'shows shared form feedback for unsupported and oversized image selections',
 	{ tag: ['@transactions', '@transaction-edit', '@attachments'] },
-	async ({ page }) => {
+	async ({ page }, testInfo) => {
 		await seedTransaction(page)
+		// Playwright's in-memory uploads are capped at 50 MiB. Use a real file to
+		// exercise Finance's rejection of a receipt one byte over its own limit.
+		const oversized = testInfo.outputPath('oversized.png')
+		await writeFile(oversized, onePixelPng)
+		await truncate(oversized, 50 * 1024 * 1024 + 1)
 		const selections = [
 			{
 				name: 'receipt.svg',
 				mimeType: 'image/svg+xml',
 				buffer: Buffer.from('<svg></svg>')
 			},
-			{
-				name: 'oversized.png',
-				mimeType: 'image/png',
-				buffer: Buffer.alloc(10 * 1024 * 1024 + 1)
-			}
+			oversized
 		]
 		for (const selection of selections) {
 			await page.goto('/expenses/new')
 			const main = page.getByRole('main')
 			await main.getByLabel('Amount', { exact: true }).fill('12.34')
-			await main.locator('input[type="file"]').setInputFiles({
-				name: selection.name,
-				mimeType: selection.mimeType,
-				buffer: selection.buffer
-			})
+			await main.locator('input[type="file"]').setInputFiles(selection)
 			await main.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 			await expect(main.locator('#transaction-attachments-error')).toContainText(
 				'Check the form and try again.'
