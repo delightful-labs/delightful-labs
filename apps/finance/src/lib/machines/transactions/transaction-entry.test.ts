@@ -76,6 +76,28 @@ function readiness(observation: TransactionEntryObservation) {
 }
 
 describe('transaction entry availability', () => {
+	it.each([{}, { transaction: null }])(
+		'keeps a pending edit loading before a record is available (case %#)',
+		(selected) => {
+			expect(
+				readiness({ ...facts(), ...selected, transactionId: 'transaction', loading: true })
+			).toEqual({ kind: 'blocked', reason: 'loading' })
+		}
+	)
+	it('distinguishes a resolved empty transaction from a failed read', () => {
+		const missing = { ...facts(), transactionId: 'transaction', transaction: null }
+		expect(readiness(missing)).toEqual({ kind: 'blocked', reason: 'transactionUnavailable' })
+		expect(readiness({ ...missing, failed: true, loading: true })).toEqual({
+			kind: 'blocked',
+			reason: 'loadFailed'
+		})
+	})
+	it('does not require a transaction record for creation', () => {
+		expect(readiness({ ...facts(), transactionId: null, transaction: null })).toEqual({
+			kind: 'ready'
+		})
+	})
+
 	it('selects account availability and rejects a private category in a shared-account intent', () => {
 		const f = facts(),
 			account = f.accounts[0],

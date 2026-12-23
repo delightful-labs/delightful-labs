@@ -15,6 +15,7 @@ const formReasonText = {
 	loading: () => m['status.loading'](),
 	loadFailed: () => m['forms.load_failed'](),
 	readOnly: () => m['forms.read_only'](),
+	transactionUnavailable: () => m['transactions.unavailable'](),
 	unavailableReference: () => m['forms.unavailable_reference'](),
 	duplicateName: () => m['forms.duplicate_name'](),
 	protectedRecord: () => m['forms.protected_record'](),

@@ -130,6 +130,10 @@ export function createTransactionEntryAvailability(binding: object) {
 			context: types<{ observation: FormObservation<TransactionEntryObservation> }>(),
 			events: events0,
 			input: types<FormObservation<TransactionEntryObservation>>()
+		},
+		guards: {
+			transactionUnavailable: ({ context }) =>
+				Boolean(context.observation.facts.transactionId) && !context.observation.facts.transaction
 		}
 	}).createMachine({
 		initial: 'checking',
@@ -220,13 +224,15 @@ export function createTransactionEntryAvailability(binding: object) {
 					) {
 						return { target: 'noCategories' }
 					}
+					if (args.guards.transactionUnavailable(args)) {
+						return { target: 'transactionUnavailable' }
+					}
 					if (
 						(({
 							context: {
 								observation: { facts: f }
 							}
 						}) =>
-							(f.transactionId !== undefined && !f.transaction) ||
 							(f.intent !== undefined && !validTransactionReferences(f, f.intent)) ||
 							(f.transaction !== undefined &&
 								f.transaction !== null &&
@@ -286,6 +292,7 @@ export function createTransactionEntryAvailability(binding: object) {
 			readOnly: {},
 			noAccounts: {},
 			noCategories: {},
+			transactionUnavailable: {},
 			unavailableReference: {},
 			linkedTransferRequiresUnlink: {},
 			ready: {}

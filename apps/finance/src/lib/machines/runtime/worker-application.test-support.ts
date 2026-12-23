@@ -120,6 +120,7 @@ export function fixture(
 	const ledgers: { publish: (rows: WorkerLedgerRecord[]) => void; failed: () => void }[] = []
 	const details: {
 		publish: (row: TransactionEntryObservation['transaction']) => void
+		failed: () => void
 		release: ReturnType<typeof vi.fn>
 	}[] = []
 	const recoveryRead = vi.fn(async () => 'fixture phrase')
@@ -305,9 +306,9 @@ export function fixture(
 				order.push('ledger')
 			}
 		},
-		observeTransaction: (_workspaceId, _id, publish) => {
+		observeTransaction: (_workspaceId, _id, publish, failed) => {
 			const release = vi.fn()
-			details.push({ publish, release })
+			details.push({ publish, failed, release })
 			return release
 		},
 		readRecoveryPhrase: recoveryRead,
