@@ -180,10 +180,14 @@ const reconciled = z
 		writeId: id,
 		contentSha256: sha256,
 		localPersistence: z.enum(['unobserved', 'persisted']),
-		attempt: receipt
+		attempt: receipt.nullable()
 	})
 	.readonly()
-	.refine((value) => value.writeId === value.attempt.writeId)
+	.refine((value) =>
+		value.attempt === null
+			? value.localPersistence === 'unobserved'
+			: value.writeId === value.attempt.writeId
+	)
 const completion = z.union([receipt, reconciled])
 const completed = z
 	.array(completion)

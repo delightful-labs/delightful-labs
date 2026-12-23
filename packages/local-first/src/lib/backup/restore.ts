@@ -256,7 +256,14 @@ export function writeStepCanReconcile(
 	record: RestoreJournalRecord,
 	step: RestorePlannedWrite
 ): boolean {
-	if (!writeStepPending(record, step) || writeStepNotIssued(record, step)) return false
+	if (!writeStepPending(record, step)) return false
+	// Exact remote content may come from another device, without a local write receipt.
+	if (writeStepNotIssued(record, step))
+		return (
+			record.intent.plan.requirements.local === 'notRequired' &&
+			(record.checkpoint.kind === 'writing' || record.checkpoint.kind === 'activating') &&
+			record.checkpoint.current.issuance === 0
+		)
 	return (
 		record.intent.plan.requirements.local !== 'required' ||
 		writeStepAttempt(record, step).settlement.local === 'persisted'
@@ -266,12 +273,13 @@ export function reconcileWriteStep(
 	record: RestoreJournalRecord,
 	step: RestorePlannedWrite
 ): RestoreJournalRecord {
-	const attempt = writeStepAttempt(record, step)
+	if (!writeStepCanReconcile(record, step)) throw new Error('Expected reconcilable restore step')
+	const attempt = writeStepNotIssued(record, step) ? null : writeStepAttempt(record, step)
 	return completeWriteStep(record, step, {
 		basis: 'remoteContentMatch',
 		writeId: step.writeId,
 		contentSha256: step.expectedContentSha256,
-		localPersistence: attempt.settlement.local === 'persisted' ? 'persisted' : 'unobserved',
+		localPersistence: attempt?.settlement.local === 'persisted' ? 'persisted' : 'unobserved',
 		attempt
 	})
 }
