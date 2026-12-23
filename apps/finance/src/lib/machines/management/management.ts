@@ -19,6 +19,7 @@ import type {
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
 import {
 	canManageCategory,
+	selectAccountCatalog,
 	canManageTag,
 	categoriesForAccount
 } from '../../domain/account-availability.js'
@@ -82,6 +83,7 @@ export function managementAccounts(facts: ManagementObservation) {
 
 function canManageIntent(facts: ManagementObservation) {
 	const intent = facts.intent
+	if (intent?.kind === 'shareCatalog') return selectAccountCatalog(facts, intent) !== null
 	if (intent?.kind === 'archiveCategory') return canManageCategory(facts, intent.id)
 	if (intent?.kind === 'archiveTag') return canManageTag(facts, intent.id)
 	if (intent) return canCreateInAccount(facts, intent.accountId ?? null)

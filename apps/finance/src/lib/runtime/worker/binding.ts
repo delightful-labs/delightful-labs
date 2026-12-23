@@ -1,3 +1,4 @@
+import { createAccountCatalogFormOptions } from '../../machines/management/account-catalog-form.js'
 import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
 import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
 import { requestFinanceSharing } from './sharing.js'
@@ -636,6 +637,12 @@ export function createFinanceWorkerBinding({
 					...workspaceNamingWrites(db)
 				}),
 				classification: {
+					catalog: createAccountCatalogFormOptions({
+						binding,
+						db,
+						isCurrent,
+						observe: () => observe().classification
+					}),
 					categories: createCategoryManagementFormOptions({
 						binding,
 						observe: () => observe().classification,

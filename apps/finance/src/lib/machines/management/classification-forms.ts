@@ -180,7 +180,9 @@ function classificationFeedback<Result extends { name: string; action?: 'archive
 export function createClassificationOwner(options: {
 	categories: ReturnType<typeof createCategoryManagementFormOptions>
 	tags: ReturnType<typeof createTagManagementFormOptions>
+	catalog: ReturnType<typeof import('./account-catalog-form.js').createAccountCatalogFormOptions>
 }) {
+	const catalog = createScopedFormMachine(options.catalog)
 	const createCategory = createScopedFormMachine(options.categories.create)
 	const archiveCategory = createScopedFormMachine(options.categories.archive)
 	const createTag = createScopedFormMachine(options.tags.create)
@@ -198,13 +200,14 @@ export function createClassificationOwner(options: {
 				SHUTDOWN: types()
 			},
 			children: {
+				catalog: types<import('xstate').ActorRefFrom<typeof catalog>>(),
 				createCategory: types<import('xstate').ActorRefFrom<typeof createCategory>>(),
 				archiveCategory: types<import('xstate').ActorRefFrom<typeof archiveCategory>>(),
 				createTag: types<import('xstate').ActorRefFrom<typeof createTag>>(),
 				archiveTag: types<import('xstate').ActorRefFrom<typeof archiveTag>>()
 			}
 		},
-		actors: { createCategory, archiveCategory, createTag, archiveTag }
+		actors: { catalog, createCategory, archiveCategory, createTag, archiveTag }
 	}).createMachine({
 		id: 'classification',
 		initial: 'running',
@@ -242,6 +245,18 @@ export function createClassificationOwner(options: {
 							// Keep sibling resource owners alive after an unexpected failure.
 							failed: { id: 'classification-failed' }
 						}
+					},
+					catalog: {
+						initial: 'active',
+						invoke: {
+							id: 'catalog',
+							src: 'catalog',
+							input: ({ context }) => context.observation,
+							onSnapshot: {},
+							onDone: { target: '.closed' },
+							onError: { target: '#classification-failed' }
+						},
+						states: { active: {}, closed: { type: 'final' } }
 					},
 					createCategory: {
 						initial: 'active',
@@ -298,20 +313,23 @@ export function createClassificationOwner(options: {
 	})
 	/** Public projection of this owner's fixed invocations; no copied child lifecycle. */
 	function selectReport(snapshot: SnapshotFrom<typeof logic>) {
+		const catalog = snapshot.children.catalog?.getSnapshot()
 		const createCategory = snapshot.children.createCategory?.getSnapshot()
 		const archiveCategory = snapshot.children.archiveCategory?.getSnapshot()
 		const createTag = snapshot.children.createTag?.getSnapshot()
 		const archiveTag = snapshot.children.archiveTag?.getSnapshot()
 		const observation = snapshot.context.observation
 		const view =
+			catalog &&
 			createCategory &&
 			archiveCategory &&
 			createTag &&
 			archiveTag &&
-			[createCategory, archiveCategory, createTag, archiveTag].every(
+			[catalog, createCategory, archiveCategory, createTag, archiveTag].every(
 				(child) => selectScopedFormObservation(child) === observation
 			)
 				? workerClassificationForms.safeParse({
+						catalog: selectScopedFormView(catalog, options.catalog),
 						createCategory: selectScopedFormView(createCategory, options.categories.create),
 						archiveCategory: selectScopedFormView(archiveCategory, options.categories.archive),
 						createTag: selectScopedFormView(createTag, options.tags.create),

@@ -57,7 +57,7 @@ export function financialCompletion<Draft>(
 							: 'notStarted'
 	return {
 		outcome:
-			result.outcome === 'succeeded'
+			result.outcome === 'succeeded' || result.outcome === 'observed'
 				? 'succeeded'
 				: result.outcome === 'cancelled' || result.outcome === 'closed'
 					? result.outcome

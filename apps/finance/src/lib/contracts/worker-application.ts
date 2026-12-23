@@ -388,6 +388,8 @@ export const financeNavigationRequest = z.strictObject({
 export const financeNavigationReply = z.strictObject({ outcome: z.enum(['completed', 'failed']) })
 export const workerClassificationView = z.strictObject({
 	forms: workerClassificationForms,
+	accountCategories: z.array(z.strictObject({ accountId: z.uuid(), categoryId: z.uuid() })),
+	accountTags: z.array(z.strictObject({ accountId: z.uuid(), tagId: z.uuid() })),
 	creationAccounts: z
 		.array(
 			z.strictObject({

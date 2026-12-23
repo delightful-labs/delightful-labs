@@ -65,6 +65,24 @@ async function createCategory(page: Page, workspaceId: string, name: string) {
 	await expect(form.getByRole('status')).toHaveText(`Category ${name} saved.`)
 	await form.getByRole('button', { name: 'Close', exact: true }).click()
 }
+async function createTag(page: Page, workspaceId: string, name: string, category: string) {
+	await page.goto(`/settings/tags?workspace=${workspaceId}`)
+	const form = await openCreationModal(page, 'Add Tag')
+	await form.getByLabel('Tag name', { exact: true }).fill(name)
+	await form
+		.getByLabel('Category', { exact: true })
+		.selectOption({ label: `${category} (Expenses)` })
+	await form.getByRole('button', { name: 'Add Tag', exact: true }).click()
+	await expect(form.getByRole('status')).toHaveText(`Tag ${name} saved.`)
+	await form.getByRole('button', { name: 'Close', exact: true }).click()
+}
+async function openCatalog(dialog: ReturnType<Page['getByRole']>, name: 'Categories' | 'Tags') {
+	const disclosure = dialog.locator('details').filter({ hasText: name })
+	await disclosure.locator('summary').focus()
+	await disclosure.locator('summary').press('Enter')
+	await expect(disclosure).toHaveAttribute('open', '')
+	return disclosure
+}
 async function addExpense(page: Page, workspaceId: string, category: string, description: string) {
 	await page.goto(`/expenses/new?workspace=${workspaceId}`)
 	await page
@@ -154,19 +172,52 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			console.log('Sharing browser: creating source definitions')
 			await createCategory(ownerPage, ownerIdentity.workspaceId, 'Used category')
 			await createCategory(ownerPage, ownerIdentity.workspaceId, 'Private unused category')
+			await createCategory(ownerPage, ownerIdentity.workspaceId, 'Selected unused category')
+			await createCategory(ownerPage, ownerIdentity.workspaceId, 'Tag parent')
+			await createCategory(ownerPage, ownerIdentity.workspaceId, 'Later category')
+			await createTag(ownerPage, ownerIdentity.workspaceId, 'Selected unused tag', 'Tag parent')
+			// The account is still empty: availability does not require transaction use.
+			const emptySharing = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
+			await expect(
+				emptySharing.getByRole('checkbox', { name: 'Selected unused category', exact: true })
+			).not.toBeVisible()
+			await openCatalog(emptySharing, 'Categories')
+			await emptySharing
+				.getByRole('checkbox', { name: 'Selected unused category', exact: true })
+				.check()
+			await openCatalog(emptySharing, 'Tags')
+			await emptySharing.getByRole('checkbox', { name: 'Selected unused tag', exact: true }).check()
+			await expect(
+				emptySharing.getByRole('checkbox', { name: 'Tag parent', exact: true })
+			).toBeChecked()
+			await expect(
+				emptySharing.getByRole('checkbox', { name: 'Tag parent', exact: true })
+			).toBeDisabled()
+			await emptySharing.getByRole('button', { name: 'Save', exact: true }).click()
+			await expect(emptySharing.getByText('Account saved.', { exact: true })).toBeVisible()
+			await expect(
+				emptySharing.getByRole('checkbox', { name: 'Selected unused tag', exact: true })
+			).toBeDisabled()
+			await emptySharing.getByRole('button', { name: 'Close', exact: true }).click()
 			console.log('Sharing browser: creating source history')
 			await addExpense(ownerPage, ownerIdentity.workspaceId, 'Used category', 'Owner history')
 			console.log('Sharing browser: issuing invitation')
 			const sharing = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
-			await expect(sharing.getByRole('checkbox')).not.toBeChecked()
-			await sharing.getByRole('checkbox').check()
+			await expect(
+				sharing.getByRole('checkbox', { name: 'Allow changes to Account settings', exact: true })
+			).not.toBeChecked()
+			await sharing
+				.getByRole('checkbox', { name: 'Allow changes to Account settings', exact: true })
+				.check()
 			await ownerPage.keyboard.press('Escape')
 			await expect(sharing).not.toBeVisible()
 			await expect(
 				ownerPage.getByRole('button', { name: 'Manage Shared checking', exact: true })
 			).toBeFocused()
 			await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
-			await expect(sharing.getByRole('checkbox')).not.toBeChecked()
+			await expect(
+				sharing.getByRole('checkbox', { name: 'Allow changes to Account settings', exact: true })
+			).not.toBeChecked()
 			await sharing.getByRole('button', { name: 'Share Shared checking', exact: true }).click()
 			await expect(sharing.getByText('This link expires in 7 days.', { exact: true })).toBeVisible()
 			await sharing.getByRole('button', { name: 'Copy Link', exact: true }).click()
@@ -206,6 +257,39 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			await expect(
 				recipientPage.getByRole('rowheader', { name: 'Private unused category', exact: true })
 			).toHaveCount(0)
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Selected unused category', exact: true })
+			).toBeVisible()
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Tag parent', exact: true })
+			).toBeVisible()
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Later category', exact: true })
+			).toHaveCount(0)
+			// Extend an accepted share without issuing another invitation.
+			const existingSharing = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
+			await openCatalog(existingSharing, 'Categories')
+			await expect(
+				existingSharing.getByRole('checkbox', { name: 'Used category', exact: true })
+			).toBeChecked()
+			await expect(
+				existingSharing.getByRole('checkbox', { name: 'Used category', exact: true })
+			).toBeDisabled()
+			await existingSharing.getByRole('checkbox', { name: 'Later category', exact: true }).check()
+			await existingSharing.getByRole('button', { name: 'Save', exact: true }).click()
+			await expect(existingSharing.getByText('Account saved.', { exact: true })).toBeVisible()
+			await existingSharing.getByRole('button', { name: 'Close', exact: true }).click()
+			await recipientPage.reload()
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Later category', exact: true })
+			).toBeVisible()
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Private unused category', exact: true })
+			).toHaveCount(0)
+			await recipientPage.goto(`/settings/tags?workspace=${ownerIdentity.workspaceId}`)
+			await expect(
+				recipientPage.getByRole('rowheader', { name: 'Selected unused tag', exact: true })
+			).toBeVisible()
 			console.log('Sharing browser: editing shared definitions')
 			await createCategory(recipientPage, ownerIdentity.workspaceId, 'Collaborator category')
 			await recipientPage.goto(`/settings/tags?workspace=${ownerIdentity.workspaceId}`)
@@ -285,7 +369,9 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			await management.getByRole('button', { name: 'Close', exact: true }).click()
 			console.log('Sharing browser: accepting settings bundle')
 			const settingsOffer = await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
-			await settingsOffer.getByRole('checkbox').check()
+			await settingsOffer
+				.getByRole('checkbox', { name: 'Allow changes to Account settings', exact: true })
+				.check()
 			await settingsOffer
 				.getByRole('button', { name: 'Share Shared checking', exact: true })
 				.click()
