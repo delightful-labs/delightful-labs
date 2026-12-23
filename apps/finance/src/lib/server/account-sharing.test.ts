@@ -1,4 +1,7 @@
 import type { BackendClientSession } from 'jazz-tools/backend'
+import { createAccountCatalogFormOptions } from '../machines/management/account-catalog-form.js'
+import { createScopedFormMachine, selectScopedFormView } from '../machines/forms/scoped-form.js'
+import type { ManagementObservation } from '../contracts/management-contract.js'
 import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { createCategory, createTag } from '../data/classification.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -876,6 +879,150 @@ describe('Finance binding of shared online administration', () => {
 		)
 		expect(unsupported.status).toBe(400)
 	})
+	it.each(['beforeAcceptance', 'afterAcceptance'])(
+		'shares unused definitions with native permissions (%s)',
+		async (timing) => {
+			const seed = backend.db.beginTransaction()
+			const selected = seed.insert(app.categories, {
+				organizationId: workspaceId,
+				name: 'Selected unused',
+				kind: 'expense',
+				isSystem: false
+			})
+			const parent = seed.insert(app.categories, {
+				organizationId: workspaceId,
+				name: 'Unused tag parent',
+				kind: 'expense',
+				isSystem: false
+			})
+			const privateCategory = seed.insert(app.categories, {
+				organizationId: workspaceId,
+				name: 'Still private',
+				kind: 'expense',
+				isSystem: false
+			})
+			const selectedTag = seed.insert(app.tags, {
+				organizationId: workspaceId,
+				name: 'Selected unused tag',
+				kind: 'expense',
+				categoryId: parent.id
+			})
+			await seed.commit().wait({ tier: 'global' })
+			// The second account has no transactions. Acceptance may precede catalog selection.
+			if (timing === 'afterAcceptance') await redeem(secondOfferId)
+			const admin = await backend.forUser({ userId: 'owner' })
+			const [membership, accounts, categories, tags, accountCategories, accountTags] =
+				await Promise.all([
+					admin.one(app.organizationMembers.where({ id: ownerMembershipId })),
+					admin.all(app.accounts),
+					admin.all(app.categories),
+					admin.all(app.tags),
+					admin.all(app.accountCategories),
+					admin.all(app.accountTags)
+				])
+			const facts: ManagementObservation = {
+				binding: admin,
+				identityId: ownerId,
+				organizationId: workspaceId,
+				sessionReady: true,
+				loading: false,
+				failed: false,
+				grants: [],
+				membership,
+				accounts,
+				categories,
+				tags,
+				accountCategories,
+				accountTags
+			}
+			const options = createAccountCatalogFormOptions({
+				binding: admin,
+				db: admin,
+				observe: () => facts,
+				isCurrent: () => true
+			})
+			const actor = createActor(createScopedFormMachine(options), { input: facts }).start()
+			try {
+				await waitFor(actor, (snapshot) => selectScopedFormView(snapshot, options).canSubmit)
+				actor.send({
+					type: 'SUBMIT',
+					values: {
+						accountId: secondAccountId,
+						categoryIds: [selected.id],
+						tagIds: [selectedTag.id]
+					}
+				})
+				await waitFor(
+					actor,
+					(snapshot) =>
+						selectScopedFormView(snapshot, options).feedback.kind === 'result' &&
+						selectScopedFormView(snapshot, options).activity.kind === 'idle'
+				)
+				expect(selectScopedFormView(actor.getSnapshot(), options).feedback).toMatchObject({
+					kind: 'result',
+					result: { outcome: 'succeeded' }
+				})
+				if (timing === 'beforeAcceptance') await redeem(secondOfferId)
+				const recipient = await client()
+				await vi.waitFor(async () => {
+					const visible = await recipient.all(app.categories, { tier: 'remote' })
+					expect(visible.map((row) => row.id)).toContain(selected.id)
+					expect(visible.map((row) => row.id)).toContain(parent.id)
+					expect(visible.map((row) => row.id)).not.toContain(privateCategory.id)
+				})
+				expect((await recipient.all(app.tags, { tier: 'remote' })).map((row) => row.id)).toEqual([
+					selectedTag.id
+				])
+				expect(await recipient.all(app.transactions, { tier: 'remote' })).toEqual([])
+				expect(
+					(await recipient.all(app.accounts, { tier: 'remote' })).map((row) => row.id)
+				).toEqual([secondAccountId])
+				await expect(
+					recipient
+						.insert(app.accountCategories, {
+							organizationId: workspaceId,
+							accountId: secondAccountId,
+							categoryId: privateCategory.id
+						})
+						.wait({ tier: 'global' })
+				).rejects.toBeDefined()
+				// Repeating a selection reuses observed links and retains definition identity.
+				actor.send({
+					type: 'SUBMIT',
+					values: {
+						accountId: secondAccountId,
+						categoryIds: [selected.id],
+						tagIds: [selectedTag.id]
+					}
+				})
+				await waitFor(
+					actor,
+					(snapshot) =>
+						selectScopedFormView(snapshot, options).feedback.kind === 'result' &&
+						selectScopedFormView(snapshot, options).activity.kind === 'idle'
+				)
+				expect(selectScopedFormView(actor.getSnapshot(), options).feedback).toMatchObject({
+					kind: 'result',
+					result: { outcome: 'succeeded' }
+				})
+				expect(
+					(
+						await admin.all(app.accountTags.where({ accountId: secondAccountId }), {
+							tier: 'remote'
+						})
+					).filter((row) => row.tagId === selectedTag.id)
+				).toHaveLength(1)
+				expect(
+					(
+						await admin.all(app.categories.where({ name: 'Selected unused' }), { tier: 'remote' })
+					).map((row) => row.id)
+				).toEqual([selected.id])
+			} finally {
+				actor.send({ type: 'SHUTDOWN' })
+				await toPromise(actor)
+			}
+		}
+	)
 	it('issues a seven-day offer, makes used definitions available without copying, and requires explicit acceptance', async () => {
 		const seed = backend.db.beginTransaction()
 		seed.update(app.categories, categoryId, { deleted: true, archivedAt: new Date(2) })

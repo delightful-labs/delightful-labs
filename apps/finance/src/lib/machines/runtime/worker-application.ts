@@ -2682,6 +2682,13 @@ export function selectFinanceWorkerView(
 			group?.classification && observations.classification.binding
 				? {
 						forms: group.classification,
+						accountCategories: observations.classification.accountCategories.map(
+							({ accountId, categoryId }) => ({ accountId, categoryId })
+						),
+						accountTags: observations.classification.accountTags.map(({ accountId, tagId }) => ({
+							accountId,
+							tagId
+						})),
 						creationAccounts: managementAccounts(observations.classification),
 						countsLoading: context.facts?.transactions == null,
 						countsMessage:

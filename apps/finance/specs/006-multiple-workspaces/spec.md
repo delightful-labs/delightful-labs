@@ -514,3 +514,43 @@ native qualification and migration constraints are in
 and [research.md](research.md#shared-definition-permission-validation-2026-12-15).
 Array versus link storage is an engineering recommendation to review, not a new
 product decision delegated to the owner. There is no new generic catalog subsystem.
+
+### Add unused definitions to an account (2026-12-23)
+
+The owner requested explicit checkbox selection of existing workspace categories
+and tags for new and already-shared accounts before transaction use. Place the
+choices inside DUI Details disclosures in the existing sharing dialog. Reuse the
+same definition IDs; do not copy records or require another invitation. Save
+availability independently of invitation issuance. Existing availability remains
+checked and cannot be removed in this increment. Selecting a tag includes its
+same-kind category. Archived definitions cannot be newly selected.
+
+The workspace-bound classification owner invokes a scoped catalog form. Its
+existing form and native transaction workflows own readiness assessment,
+validation, local snapshot acquisition, eligibility, additive staging, commit,
+local persistence, interruption and rollback. Typed commands carry the account
+and selected IDs; session/workspace scope guards reject stale commands. Native
+availability-insert permissions remain authoritative. This follows ordinary
+admin definition reuse: local writes stay usable offline and sync through Jazz;
+it does not issue invitations or change membership/grants. UI feedback uses the
+existing translated form messages. No schema or permission change is required.
+
+The owner approved the implementation and focused testing in this session.
+Native sharing coverage verifies empty accounts before/after acceptance, original
+definition IDs, tag-parent inclusion, repeated selections, unselected-definition
+privacy and direct collaborator-insert denial. The shared transaction's observed
+receipt handles an already-complete selection without committing an empty write;
+the Finance completion adapter treats that outcome as successful observation.
+Targeted workflow coverage verifies archived/deleted/foreign/wrong-kind references,
+unavailable accounts, stale identities, lost membership, and cancellation/scope
+replacement during a pending read. Existing management, worker and persistence
+regressions pass. Sharing browser coverage passes with local-first and provider
+identities, keyboard disclosures, selected/locked checkboxes, empty-account saves
+and additions after acceptance. Both cold offline/unanswered-remote browser cases
+pass: save a selection without an authority answer, preserve it through a second
+full browser-process restart, then reconcile its original IDs with the authority.
+The final runs pass 206 focused workflow/persistence tests, 23 native sharing
+tests and four browser scenarios. Finance app/test types, production fixture
+builds, touched-file formatting and workspace dependency links are checked.
+Concurrent independent UUID links retain the native additive model; this
+increment does not claim global link uniqueness.

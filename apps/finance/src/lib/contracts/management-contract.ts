@@ -29,6 +29,12 @@ export type ManagementObservation = ManagementScope &
 		grants: import('./transaction-entry-contract.js').TransactionEntryObservation['grants']
 		intent?:
 			| {
+					kind: 'shareCatalog'
+					accountId: string
+					categoryIds: readonly string[]
+					tagIds: readonly string[]
+			  }
+			| {
 					kind: 'archiveCategory'
 					id: string
 					organizationId: string

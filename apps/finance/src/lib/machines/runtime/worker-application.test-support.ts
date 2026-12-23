@@ -1,3 +1,4 @@
+import { createAccountCatalogFormOptions } from '../management/account-catalog-form.js'
 import type { SharingCapability } from 'delightful-local-first/workspace/sharing/contracts'
 import type { AccountSharingBundle } from '../../validation/accounts.js'
 import { createTagManagementPersistence } from '../management/tag-persistence.js'
@@ -381,6 +382,12 @@ export function fixture(
 					binding,
 					accountOrderStorage,
 					classification: {
+						catalog: createAccountCatalogFormOptions({
+							binding,
+							observe: () => observe().classification,
+							db: formDb,
+							isCurrent: () => true
+						}),
 						categories: createCategoryManagementFormOptions({
 							binding,
 							observe: () => observe().classification,

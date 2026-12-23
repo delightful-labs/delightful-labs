@@ -77,6 +77,7 @@ export type AccountOrderStorage = {
 }
 
 export const classificationForm = z.enum([
+	'catalog',
 	'createCategory',
 	'archiveCategory',
 	'createTag',
@@ -99,6 +100,7 @@ export const workerClassificationArchiveView = createWorkerFormViewSchema(
 	z.enum(MANAGEMENT_REASON)
 )
 export const workerClassificationForms = z.strictObject({
+	catalog: createWorkerFormViewSchema(z.undefined(), z.enum(MANAGEMENT_REASON)),
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,

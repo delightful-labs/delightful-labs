@@ -120,6 +120,66 @@ export type AccountAvailabilityPlan = Readonly<{
 	tagIds: readonly string[]
 }>
 
+/** Owners explicitly expose existing definitions; linked tag categories travel with them. */
+export function selectAccountCatalog(
+	facts: Access & {
+		accounts: readonly { id: string; organizationId: string; archivedAt: Date | null }[]
+		categories: readonly Category[]
+		tags: readonly Tag[]
+	},
+	selection: { accountId: string; categoryIds: readonly string[]; tagIds: readonly string[] }
+): AccountAvailabilityPlan | null {
+	const organizationId = facts.organizationId
+	if (!organizationId || !isWorkspaceAdmin(facts.membership, organizationId)) return null
+	if (
+		!facts.accounts.some(
+			(row) =>
+				row.id === selection.accountId &&
+				row.organizationId === organizationId &&
+				row.archivedAt === null
+		)
+	)
+		return null
+	const tags = selection.tagIds.map((id) =>
+		facts.tags.find(
+			(row) => row.id === id && row.organizationId === organizationId && row.archivedAt === null
+		)
+	)
+	if (tags.some((row) => !row)) return null
+	const categoryIds = [
+		...new Set([
+			...selection.categoryIds,
+			...tags.flatMap((tag) => (tag?.categoryId ? [tag.categoryId] : []))
+		])
+	]
+	if (
+		!categoryIds.every((id) =>
+			facts.categories.some(
+				(row) =>
+					row.id === id &&
+					row.organizationId === organizationId &&
+					!row.deleted &&
+					row.archivedAt === null
+			)
+		)
+	)
+		return null
+	if (
+		!tags.every(
+			(tag) =>
+				!tag?.categoryId ||
+				facts.categories.some((row) => row.id === tag.categoryId && row.kind === tag.kind)
+		)
+	)
+		return null
+	return missingAccountAvailability(facts, {
+		organizationId,
+		accountId: selection.accountId,
+		categoryIds,
+		tagIds: selection.tagIds
+	})
+}
+
 /** Missing local links are safe additions, never evidence of global absence or authority. */
 export function missingAccountAvailability(
 	facts: AccountAvailability,

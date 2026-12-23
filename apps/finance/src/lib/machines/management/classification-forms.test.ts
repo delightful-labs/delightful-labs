@@ -1,3 +1,4 @@
+import { createAccountCatalogFormOptions } from './account-catalog-form.js'
 import { Transaction } from 'jazz-tools'
 import { app } from '../../queries.js'
 import { createTagManagementPersistence } from './tag-persistence.js'
@@ -94,6 +95,12 @@ function fixture(held = false) {
 	)
 	vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const owner = createClassificationOwner({
+		catalog: createAccountCatalogFormOptions({
+			binding,
+			observe: () => observation,
+			db: { beginTransaction: () => tx },
+			isCurrent: () => true
+		}),
 		categories: createCategoryManagementFormOptions({
 			binding,
 			observe: () => observation,

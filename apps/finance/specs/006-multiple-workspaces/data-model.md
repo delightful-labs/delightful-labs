@@ -141,8 +141,10 @@ stored workspace union. Native storage temporarily retains the old nullable scop
 columns as immutable migration provenance so an additive deployment cannot lose
 unused account associations. New inserts leave them null; app views and v3
 exports omit them. Remove them only after an authorized backfill is confirmed.
-Do not add an availability flag, unlink workflow or availability-management UI for
-the MVP. A future withdrawal of availability must not erase historical references.
+Do not add an availability flag or unlink workflow for the MVP. The owner
+authorized additive checkbox selection in the existing sharing dialog on
+2026-12-23; see the spec amendment. A future withdrawal of availability must not
+erase historical references.
 
 Link rows keep account IDs out of the shared definition. Read rules filter the
 links themselves by account access, so sharing a definition does not disclose

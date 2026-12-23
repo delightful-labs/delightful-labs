@@ -181,11 +181,21 @@ async function prepareSavedExpense(page: Page) {
 	return { target, workspace, transactionId }
 }
 
+async function openColdCatalog(page: Page, workspace: string) {
+	await page.goto(`/accounts?workspace=${workspace}`)
+	const actions = await openAccountActions(page, 'Silent remote ledger')
+	await actions.getByRole('button', { name: 'Share Silent remote ledger', exact: true }).click()
+	const dialog = page.getByRole('dialog', { name: 'Silent remote ledger', exact: true })
+	await expect(dialog).toBeVisible()
+	await dialog.locator('summary').filter({ hasText: 'Categories' }).click({ timeout: 15_000 })
+	return dialog
+}
+
 for (const offline of [false, true]) {
 	test(
 		`cold local reads and saves work ${offline ? 'offline' : 'while an open remote connection never answers'}`,
 		{ tag: [] },
-		async ({ playwright, browserName, baseURL, remote, profile }) => {
+		async ({ playwright, browserName, baseURL, remote, authority, profile }) => {
 			test.skip(browserName !== 'chromium', 'HTTP-cache isolation uses Chromium CDP')
 			if (!baseURL) throw new Error('Expected isolated production preview URL')
 			let current: BrowserContext | undefined
@@ -196,6 +206,34 @@ for (const offline of [false, true]) {
 				})
 				const warm = current.pages()[0] ?? (await current.newPage())
 				const { target, workspace } = await prepareSavedExpense(warm)
+				await warm.goto(`/settings/categories?workspace=${workspace}`)
+				const categoryForm = await openCreationModal(warm, 'Add Category')
+				await categoryForm
+					.getByLabel('Category name', { exact: true })
+					.fill('Cold selected category')
+				await categoryForm.getByRole('button', { name: 'Add Category', exact: true }).click()
+				await expect(categoryForm.getByRole('status')).toHaveText(
+					'Category Cold selected category saved.'
+				)
+				await closeCreationModal(warm)
+				await expect
+					.poll(() =>
+						authority.one(
+							app.categories.where({ organizationId: workspace, name: 'Cold selected category' }),
+							{ tier: 'remote' }
+						)
+					)
+					.not.toBeNull()
+				const selectedCategory = await authority.one(
+					app.categories.where({ organizationId: workspace, name: 'Cold selected category' }),
+					{ tier: 'remote' }
+				)
+				const selectedAccount = await authority.one(
+					app.accounts.where({ organizationId: workspace, name: 'Silent remote ledger' }),
+					{ tier: 'remote' }
+				)
+				if (!selectedCategory || !selectedAccount)
+					throw new Error('Missing cold catalog identities')
 				const cdp = await current.newCDPSession(warm)
 				await cdp.send('Network.enable')
 				await cdp.send('Network.clearBrowserCache')
@@ -230,6 +268,24 @@ for (const offline of [false, true]) {
 				expect(reload?.fromServiceWorker()).toBe(true)
 				await expect(cold.getByLabel('Amount', { exact: true })).toHaveValue('42.13')
 				await expect(cold).toHaveURL(new URL(target, baseURL).href)
+				console.log(`Cold catalog (${offline ? 'offline' : 'unanswered remote'}): saving selection`)
+				const catalog = await openColdCatalog(cold, workspace)
+				await catalog.getByRole('checkbox', { name: 'Cold selected category', exact: true }).check()
+				await catalog.getByRole('button', { name: 'Save', exact: true }).click()
+				await expect(catalog.getByText('Account saved.', { exact: true })).toBeVisible()
+				await expect(
+					catalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeDisabled()
+				await catalog.getByRole('button', { name: 'Close', exact: true }).click()
+				expect(
+					await authority.all(
+						app.accountCategories.where({
+							accountId: selectedAccount.id,
+							categoryId: selectedCategory.id
+						}),
+						{ tier: 'remote' }
+					)
+				).toEqual([])
 				await navigateSidebar(cold, 'Accounts')
 				const accountDialog = await openCreationModal(cold, 'Add Account')
 				await accountDialog.getByLabel('Account name').fill('Cold local cash')
@@ -312,6 +368,32 @@ for (const offline of [false, true]) {
 				await expect(retained.getByLabel('Select Workspace', { exact: true })).toHaveValue(
 					createdId
 				)
+				console.log('Cold catalog: verifying retained selection after second browser restart')
+				const retainedCatalog = await openColdCatalog(retained, workspace)
+				await expect(
+					retainedCatalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeChecked()
+				await expect(
+					retainedCatalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeDisabled()
+				await retainedCatalog.getByRole('button', { name: 'Close', exact: true }).click()
+				console.log('Cold catalog: reconciling with authority')
+				remote.resume()
+				await current.setOffline(false)
+				await expect
+					.poll(
+						async () =>
+							(
+								await authority.all(
+									app.accountCategories.where({
+										accountId: selectedAccount.id,
+										categoryId: selectedCategory.id
+									}),
+									{ tier: 'remote' }
+								)
+							).length
+					)
+					.toBe(1)
 				expect(errors).toEqual([])
 			} finally {
 				await current?.close()
