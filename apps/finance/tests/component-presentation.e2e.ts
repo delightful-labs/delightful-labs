@@ -333,7 +333,7 @@ test.describe('active application locale', () => {
 		await expect(cells.nth(2)).toHaveText('0')
 		await expect(fixture.getByRole('listitem')).toContainText('Travel, Client, Project')
 		await expect(fixture.getByRole('link', { name: /^Transaction details:/ })).toHaveAccessibleName(
-			/Transaction details: User-owned category, User-owned description, \$1,234\.56/
+			/Transaction details: User-owned category, User-owned description, USD\s1,234\.56/
 		)
 		await expect(
 			fixture.getByRole('link', { name: 'User-owned category', exact: true })

@@ -32,7 +32,7 @@ test(
 		await convertToTransfer.check()
 		const suggestions = page.getByRole('region', { name: 'Matching transactions' })
 		const counterpart = suggestions.getByRole('radio', {
-			name: 'Oct 25, 2026 · Destination ledger $1.00',
+			name: 'Oct 25, 2026 · Destination ledger USD 1.00',
 			exact: true
 		})
 		await expect(counterpart).toBeVisible()
@@ -161,7 +161,7 @@ test(
 		await page.getByLabel('Start Date', { exact: true }).fill('2026-10-01')
 		await page.getByLabel('End Date', { exact: true }).fill('2026-10-31')
 		await page.keyboard.press('Escape')
-		await expect(page.getByText('Total Expenses: $1.00', { exact: true })).toBeVisible()
+		await expect(page.getByText('Total Expenses: USD 1.00', { exact: true })).toBeVisible()
 	}
 )
 
@@ -180,7 +180,7 @@ test(
 		const suggestions = page.getByRole('region', { name: 'Matching transactions' })
 		await expect(
 			suggestions.getByRole('radio', {
-				name: 'Oct 25, 2026 · Destination ledger $1.00',
+				name: 'Oct 25, 2026 · Destination ledger USD 1.00',
 				exact: true
 			})
 		).toBeVisible()
@@ -202,7 +202,7 @@ test(
 		await expect(links).toHaveCount(3)
 		await expect(links.and(page.locator(`[href*="${seed.id}"]`))).toBeVisible()
 		await expect(links.and(page.locator(`[href*="${seed.counterpartId}"]`))).toBeVisible()
-		await expect(page.getByLabel('Daily total: $1.01', { exact: true })).toBeVisible()
+		await expect(page.getByLabel('Daily total: USD 1.01', { exact: true })).toBeVisible()
 		await page.goto(`/expenses?workspace=${workspace}`)
 		await expect(
 			page.getByRole('region', { name: 'Expenses by Category', exact: true })
@@ -211,7 +211,7 @@ test(
 		await page.goto(`/income?workspace=${workspace}`)
 		await expect(
 			page.getByRole('region', { name: 'Income by Category', exact: true })
-		).toContainText('Total Income: $1.01')
+		).toContainText('Total Income: USD 1.01')
 		await expect(links).toHaveCount(2)
 		await page.goto(`/accounts?workspace=${workspace}`)
 		await page
@@ -219,6 +219,6 @@ test(
 			.getByRole('link', { name: 'Editable ledger', exact: true })
 			.click()
 		await expect(links).toHaveCount(1)
-		await expect(page.getByLabel('Daily total: -$1.00', { exact: true })).toBeVisible()
+		await expect(page.getByLabel('Daily total: -USD 1.00', { exact: true })).toBeVisible()
 	}
 )

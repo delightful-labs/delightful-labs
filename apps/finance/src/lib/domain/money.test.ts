@@ -49,24 +49,28 @@ describe('parseAmountMinor', () => {
 
 describe('formatMoney', () => {
 	it.each([
-		['en-US', 'USD', 123456, '$1,234.56'],
-		['de-DE', 'EUR', 123456, '1.234,56\u00a0€'],
-		['fr-FR', 'USD', 123456, '1\u202f234,56\u00a0$US'],
-		['en-US', 'JPY', 1234, '¥1,234'],
+		['en-US', 'USD', 123456, 'USD 1,234.56'],
+		['de-DE', 'EUR', 123456, '1.234,56\u00a0EUR'],
+		['fr-FR', 'USD', 123456, '1\u202f234,56\u00a0USD'],
+		['en-US', 'JPY', 1234, 'JPY 1,234'],
 		['en-US', 'KWD', 1234, 'KWD\u00a01.234'],
 		[
 			'ar-EG',
 			'USD',
 			123456,
-			new Intl.NumberFormat('ar-EG', { style: 'currency', currency: 'USD' }).format(1234.56)
+			new Intl.NumberFormat('ar-EG', {
+				style: 'currency',
+				currency: 'USD',
+				currencyDisplay: 'code'
+			}).format(1234.56)
 		]
 	])('formats %s / %s using the currency fraction digits', (locale, currency, amount, expected) => {
 		expect(formatMoney(amount, currency, locale)).toBe(expected)
 	})
 
 	it('formats minor units as locale-aware currency', () => {
-		expect(formatMoney(1234, 'USD')).toBe('$12.34')
-		expect(formatMoney(6500000, 'TZS')).toBe('TSh\u00a065,000.00')
+		expect(formatMoney(1234, 'USD')).toBe('USD 12.34')
+		expect(formatMoney(6500000, 'TZS')).toBe('TZS\u00a065,000.00')
 	})
 
 	it('rejects negative or fractional minor units', () => {
@@ -77,22 +81,22 @@ describe('formatMoney', () => {
 
 describe('formatSignedMoney', () => {
 	it.each([
-		[123456n, 'en-US', 'USD', '$1,234.56'],
-		[-1234n, 'en-US', 'USD', '-$12.34'],
-		[-1n, 'en-US', 'USD', '-$0.01'],
-		[1234n, 'en-US', 'JPY', '¥1,234']
+		[123456n, 'en-US', 'USD', 'USD 1,234.56'],
+		[-1234n, 'en-US', 'USD', '-USD 12.34'],
+		[-1n, 'en-US', 'USD', '-USD 0.01'],
+		[1234n, 'en-US', 'JPY', 'JPY 1,234']
 	] as const)('formats %s minor units for %s / %s', (amount, locale, currency, expected) => {
 		expect(formatSignedMoney(amount, currency, locale)).toBe(expected)
 	})
 
-	it('uses the Tanzanian shilling symbol for account balances', () => {
-		expect(formatSignedMoney(6500000n, 'TZS')).toBe('TSh\u00a065,000.00')
+	it('uses the ISO currency code for account balances', () => {
+		expect(formatSignedMoney(6500000n, 'TZS')).toBe('TZS\u00a065,000.00')
 	})
 })
 
 describe('exact formatting boundaries', () => {
 	it('preserves every minor unit of the maximum safe numeric input', () => {
-		expect(formatMoney(Number.MAX_SAFE_INTEGER, 'USD')).toBe('$90,071,992,547,409.91')
+		expect(formatMoney(Number.MAX_SAFE_INTEGER, 'USD')).toBe('USD 90,071,992,547,409.91')
 		expect(formatMoney(Number.MAX_SAFE_INTEGER, 'KWD')).toBe('KWD\u00a09,007,199,254,740.991')
 	})
 	it.each([NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER + 1])(
@@ -105,7 +109,7 @@ describe('exact formatting boundaries', () => {
 		expect(formatSignedMoney(-123456789012345678901n, 'KWD')).toBe(
 			'-KWD\u00a0123,456,789,012,345,678.901'
 		)
-		expect(formatSignedMoney(123456789012345678901n, 'JPY')).toBe('¥123,456,789,012,345,678,901')
+		expect(formatSignedMoney(123456789012345678901n, 'JPY')).toBe('JPY 123,456,789,012,345,678,901')
 	})
 	it.each(['en-US', 'de-DE', 'ar-EG', 'fa-IR'])(
 		'preserves localized signs and negative subunits in %s',
@@ -113,14 +117,18 @@ describe('exact formatting boundaries', () => {
 			for (const currency of ['USD', 'KWD']) {
 				const value = currency === 'USD' ? -0.01 : -0.001
 				expect(formatSignedMoney(-1n, currency, locale)).toBe(
-					new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value)
+					new Intl.NumberFormat(locale, {
+						style: 'currency',
+						currency,
+						currencyDisplay: 'code'
+					}).format(value)
 				)
 			}
 		}
 	)
 	it('uses the requested locale independently on consecutive calls', () => {
-		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('€1,234.56')
-		expect(formatMoney(123456, 'EUR', 'de-DE')).toBe('1.234,56\u00a0€')
-		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('€1,234.56')
+		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('EUR 1,234.56')
+		expect(formatMoney(123456, 'EUR', 'de-DE')).toBe('1.234,56\u00a0EUR')
+		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('EUR 1,234.56')
 	})
 })

@@ -44,7 +44,7 @@ it('renders a native list item with one named link, row content and query inheri
 	})
 	expect([...body.matchAll(/<li\b/g)]).toHaveLength(1)
 	expect([...body.matchAll(/<a\b/g)]).toHaveLength(1)
-	expect(body).toContain('aria-label="Transaction details: Food, Weekly groceries, $42.17"')
+	expect(body).toContain('aria-label="Transaction details: Food, Weekly groceries, USD 42.17"')
 	expect(body).toContain('href="/expenses/expense?workspace=personal&amp;page=2&amp;account=cash"')
 	expect(body).toContain('Weekly groceries')
 	expect(body).toContain('Weekly, Home')
@@ -59,7 +59,7 @@ it('keeps a useful accessible name when category and description are unavailable
 		},
 		context
 	})
-	expect(body).toContain('aria-label="Transaction details: Category unavailable, $42.17"')
+	expect(body).toContain('aria-label="Transaction details: Category unavailable, USD 42.17"')
 	expect(body).toContain('href="/expenses/expense?page=3&amp;workspace=personal&amp;account=cash"')
 })
 
@@ -108,7 +108,7 @@ it('renders transfer rows with independent dates, currencies, descriptions and a
 	})
 	expect([...body.matchAll(/<li\b/g)]).toHaveLength(1)
 	expect([...body.matchAll(/<a\b/g)]).toHaveLength(1)
-	expect(body).toContain('aria-label="Transfer details: Checking → Savings, $42.17 → €40.00"')
+	expect(body).toContain('aria-label="Transfer details: Checking → Savings, USD 42.17 → EUR 40.00"')
 	expect(body).toContain(
 		'href="/transfers/transfer?workspace=personal&amp;page=2&amp;account=cash"'
 	)
@@ -131,8 +131,8 @@ it('distinguishes income and expenses and signs their amounts in combined activi
 		}
 	}).body
 	expect(expense).toContain('Expense')
-	expect(expense).toContain('-$42.17')
+	expect(expense).toContain('-USD 42.17')
 	expect(income).toContain('Income')
-	expect(income).toContain('$42.17')
-	expect(income).not.toContain('-$42.17')
+	expect(income).toContain('USD 42.17')
+	expect(income).not.toContain('-USD 42.17')
 })

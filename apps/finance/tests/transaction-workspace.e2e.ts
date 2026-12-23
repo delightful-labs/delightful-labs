@@ -148,7 +148,7 @@ for (const desktop of [true, false]) {
 				)
 				await expect(rows).toHaveCount(1)
 				await expect(rows).toContainText('Conference ticket')
-				await expect(main.getByLabel('Daily total: TSh 12.34', { exact: true })).toBeVisible()
+				await expect(main.getByLabel('Daily total: TZS 12.34', { exact: true })).toBeVisible()
 				await main.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 				await main
 					.getByRole('combobox', { name: 'Filter Category', exact: true })
@@ -223,7 +223,7 @@ for (const desktop of [true, false]) {
 				await month.check()
 				await expect(start).toHaveCount(0)
 				await expect(rows).toHaveCount(25)
-				await expect(main.getByLabel('Daily total: $27.00', { exact: true })).toBeVisible()
+				await expect(main.getByLabel('Daily total: USD 27.00', { exact: true })).toBeVisible()
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('Seed')
 				await page.keyboard.press('Escape')
@@ -432,7 +432,7 @@ test(
 		const rowLink = item.getByRole('link')
 		await expect(rowLink).toHaveCount(1)
 		await expect(item).not.toContainText('Workspace ledger')
-		await expect(rowLink).toHaveAccessibleName(/^Transaction details:.*\$1\.00$/)
+		await expect(rowLink).toHaveAccessibleName(/^Transaction details:.*USD\s1\.00$/)
 		await rowLink.focus()
 		await expect(rowLink).toBeFocused()
 		// The stretched native anchor includes the padding around the row content.

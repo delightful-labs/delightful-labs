@@ -71,7 +71,7 @@ for (const desktop of [true, false]) {
 			await expect(rows(page)).toHaveCount(5)
 			await expect(page.getByText('Recent salary', { exact: true })).toBeVisible()
 			await expect(page.getByText('Other salary', { exact: true })).toHaveCount(0)
-			await expect(page.getByText('-$10.00', { exact: true })).toBeVisible()
+			await expect(page.getByText('-USD 10.00', { exact: true })).toBeVisible()
 			await expect(page.getByRole('region', { name: /by Category$/ })).toHaveCount(0)
 			await rows(page).filter({ hasText: 'Recent salary' }).getByRole('link').click()
 			await expect(page).toHaveURL(
@@ -213,7 +213,7 @@ for (const desktop of [true, false]) {
 				await page.getByRole('radio', { name: 'Last month', exact: true }).check()
 				await page.keyboard.press('Escape')
 				await expect(chart).toContainText(
-					kind === 'expense' ? 'Total Expenses: $120.00' : 'Total Income: $750.00'
+					kind === 'expense' ? 'Total Expenses: USD 120.00' : 'Total Income: USD 750.00'
 				)
 				await expect(page.getByText('Outside range', { exact: true })).toHaveCount(0)
 				const image = chart.getByRole('img', { name: title, exact: true })
@@ -231,14 +231,14 @@ for (const desktop of [true, false]) {
 				await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 				await page.getByRole('radio', { name: 'Last week', exact: true }).check()
 				await expect(chart).toContainText(
-					kind === 'expense' ? 'Total Expenses: $30.00' : 'Total Income: $750.00'
+					kind === 'expense' ? 'Total Expenses: USD 30.00' : 'Total Income: USD 750.00'
 				)
 				expect(await arc?.evaluate((node) => node.isConnected)).toBe(true)
 				await page.getByRole('radio', { name: 'Last month', exact: true }).check()
 				await page.keyboard.press('Escape')
 				if (kind === 'expense') {
 					await chart.getByRole('combobox', { name: 'Currency', exact: true }).selectOption('TZS')
-					await expect(chart).toContainText('TSh 5.00')
+					await expect(chart).toContainText('TZS 5.00')
 					await expect(rows(page)).toHaveCount(1)
 					await expect(rows(page)).toContainText('TZS expense')
 					await chart.getByRole('combobox', { name: 'Currency', exact: true }).selectOption('USD')
@@ -252,7 +252,7 @@ for (const desktop of [true, false]) {
 				await expect(rows(page)).toHaveCount(kind === 'expense' ? 1 : 2)
 				await page.keyboard.press('Escape')
 				await expect(chart).toContainText(
-					kind === 'expense' ? 'Total Expenses: $10.00' : 'Total Income: $750.00'
+					kind === 'expense' ? 'Total Expenses: USD 10.00' : 'Total Income: USD 750.00'
 				)
 				await page.reload()
 				await expect(rows(page)).toHaveCount(kind === 'expense' ? 1 : 2)
@@ -392,7 +392,7 @@ test(
 		await page.goto(`/?workspace=${data.workspaceId}`)
 		await expect(rows(page)).toHaveCount(7)
 		await expect(page.getByText('Outside range', { exact: true })).toBeVisible()
-		await expect(page.getByText('$740.00', { exact: true })).toBeVisible()
+		await expect(page.getByText('USD 740.00', { exact: true })).toBeVisible()
 		await expect(page.getByRole('region', { name: /by Category$/ })).toHaveCount(0)
 		await page.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 		await page

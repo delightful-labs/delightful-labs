@@ -80,7 +80,7 @@ describe('transaction chart presentation', () => {
 		expect(
 			data?.groups.flatMap((group) => group.transactions).map((row) => row.description)
 		).toEqual(['included-end', 'included-start'])
-		expect(html).toContain('$0.30')
+		expect(html).toContain('USD 0.30')
 	})
 	it('aggregates integer category totals, includes zero entries and keeps currencies separate', () => {
 		const { html, data } = overview([
@@ -89,13 +89,13 @@ describe('transaction chart presentation', () => {
 			row('zero-entry', '2026-10-23', 0, 'travel'),
 			row('euro-entry', '2026-10-23', 500, 'food', 'EUR')
 		])
-		expect(html).toContain('$0.30')
+		expect(html).toContain('USD 0.30')
 		expect(data?.slices).toContainEqual({ key: 'travel', value: 0n, name: 'Travel' })
 		expect(
 			data?.groups.flatMap((group) => group.transactions).map((row) => row.description)
 		).not.toContain('euro-entry')
 		expect(html).toContain('EUR')
-		expect(html).not.toContain('$5.30')
+		expect(html).not.toContain('USD 5.30')
 	})
 	it('excludes linked movements from totals, categories, and transaction rows', () => {
 		const transactions = [
@@ -136,8 +136,8 @@ describe('transaction chart presentation', () => {
 				currency: null
 			}))
 		)
-		expect(html).toContain('$5.00')
-		expect(html).not.toContain('$10.00')
+		expect(html).toContain('USD 5.00')
+		expect(html).not.toContain('USD 10.00')
 		expect(
 			data?.groups.flatMap((group) => group.transactions).map((row) => row.description)
 		).toEqual(['ordinary-food'])
@@ -164,7 +164,7 @@ describe('transaction chart presentation', () => {
 			}
 		}).body
 		expect(html).toMatch(/aria-pressed="true"/)
-		expect(html).toContain('$12.34')
+		expect(html).toContain('USD 12.34')
 		expect(html).toContain('All Categories')
 	})
 })

@@ -145,7 +145,7 @@ for (const desktop of [true, false]) {
 			await expect(content.locator('.entries > li')).toContainText(
 				'Transfer checking → Transfer TZS account'
 			)
-			await expect(content.locator('.entries > li')).toContainText('$42.17')
+			await expect(content.locator('.entries > li')).toContainText('USD 42.17')
 			await expect(content.locator('.entries > li')).toContainText('65,000.00')
 			await expect(content.locator('[aria-label^="Daily total:"]')).toHaveCount(0)
 			const transferLink = content.getByRole('link', {
