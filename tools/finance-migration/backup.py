@@ -14,6 +14,10 @@ import uuid
 
 
 MIB = 1024 * 1024
+MAX_BACKUP_BYTES = 512 * MIB
+MAX_ATTACHMENT_BYTES = 50 * MIB
+MAX_PAYLOAD_BYTES = 1024 * MIB
+MAX_TOTAL_ATTACHMENT_BYTES = 768 * MIB
 RECORD_TYPES = [
     "sourceDocuments", "organizations", "organizationMembers", "profiles", "accounts",
     "accountMemberships", "categories", "tags", "transactions", "transactionTags",
@@ -95,8 +99,10 @@ def create_backup(mapped: dict, receipts: list[dict], members: list[tuple[Path, 
             body = path.read_bytes()
             if len(body) != metadata["sizeBytes"] or hashlib.sha256(body).hexdigest() != metadata["sha256"]:
                 raise ValueError("A receipt changed after input verification.")
-            if not 0 < len(body) <= 10 * MIB:
-                raise ValueError("A receipt exceeds Finance's 10 MiB attachment limit.")
+            if len(body) > MAX_ATTACHMENT_BYTES:
+                raise ValueError(f'Attachment “{receipt["originalFileName"]}” is {len(body)} bytes; the maximum attachment size is {MAX_ATTACHMENT_BYTES} bytes.')
+            if not body:
+                raise ValueError("An attachment is empty.")
             extension = {"image/webp": "webp", "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[metadata["mediaType"]]
             original_name = receipt["originalFileName"].replace("\\", "/").rsplit("/", 1)[-1] or "receipt"
             file_name = original_name.rsplit(".", 1)[0] + "." + extension
@@ -115,7 +121,14 @@ def create_backup(mapped: dict, receipts: list[dict], members: list[tuple[Path, 
     }
 
 
+def validate_output_extension(output: Path) -> None:
+    if output.suffix != ".dlf":
+        raise ValueError("The output filename must end in .dlf.")
+
+
 def write_backup(output: Path, payload: dict) -> int:
+    validate_output_extension(output)
+
     def value_count(value):
         children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
         return 1 + sum(value_count(child) for child in children)
@@ -126,11 +139,13 @@ def write_backup(output: Path, payload: dict) -> int:
     # later regular backup, including conservative native audit/metadata growth.
     if (value_count(payload) > 500_000
             or len(payload["records"]) + 4 > 50_000 or len(payload["attachments"]) + 1 > 5000
-            or receipt_bytes + len(body) > 192 * MIB
-            or len(body) + 4 * ((len(body) + 2) // 3) + len(payload["records"]) * 16384 > 256 * MIB):
+            or receipt_bytes + len(body) > MAX_TOTAL_ATTACHMENT_BYTES
+            or len(body) + 4 * ((len(body) + 2) // 3) + len(payload["records"]) * 16384 > MAX_PAYLOAD_BYTES):
         raise ValueError("The import exceeds Finance's backup/restore capacity.")
     envelope = json_bytes({"magic": "DLF-BACKUP", "version": 1, "protection": "none",
                            "payload": base64.b64encode(body).decode("ascii"), "sha256": hashlib.sha256(body).hexdigest()})
+    if len(envelope) > MAX_BACKUP_BYTES:
+        raise ValueError(f"This backup is {len(envelope)} bytes; the maximum file size is {MAX_BACKUP_BYTES} bytes.")
     temporary = output.with_name(output.name + ".part")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:

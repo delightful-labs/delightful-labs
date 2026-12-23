@@ -27,6 +27,11 @@ Use new output paths outside Git.
      --output "$HOME/Downloads/finance-toshl-prepared"
    ```
 
+   Source receipt files may be up to 128 MiB for preparation. Delivered receipts must fit
+   Finance’s 50 MiB per-attachment limit. Conversion stops with the filename, actual bytes
+   and allowed bytes for an oversized receipt; it never silently drops one. Import files
+   are limited to 512 MiB, with separate checks reserving capacity for restore and a later backup.
+
    JPEG uses WebP quality 85 with sharp YUV; PNG uses lossless exact WebP. Dimensions
    and supported ICC/EXIF/XMP remain intact. PDFs and images that would grow stay unchanged.
    Compare receipt text before importing. Full originals remain in the separate capture.
@@ -37,10 +42,12 @@ Use new output paths outside Git.
    python3 -B tools/finance-migration/convert.py \
      --capture "$HOME/Downloads/finance-toshl-capture" \
      --prepared "$HOME/Downloads/finance-toshl-prepared" \
-     --output "$HOME/Downloads/finance-toshl-import.dlfbackup" \
+     --output "$HOME/Downloads/finance-toshl-import.dlf" \
      --name "My imported finances"
    ```
 
+   The output filename must end in `.dlf`; other extensions and missing extensions are
+   rejected before reading inputs or asking for account types.
    In a terminal, the script asks Cash/Bank/Card for each selected account, with no default.
    For unattended use, supply `--account-kind cash` (or `bank` / `card`) for one account,
    or `--account-kinds-file` with an owner-only JSON object mapping exactly the selected
@@ -153,7 +160,7 @@ the API token is never forwarded to media hosts. Media addresses must use HTTPS
 on the standard port, without URL credentials or fragments. Hostnames are not
 hard-coded to the documentation's example, since Toshl can return CDN addresses.
 Redirects still stop capture. Pagination stays on the same metadata resource.
-Each metadata response and media file is limited to 32 MiB, and media totals are
+Each metadata response is limited to 32 MiB and each media file to 128 MiB, and media totals are
 limited to 2 GiB. Files stream in 256 KiB chunks, without buffering the collection.
 Authentication, rate-limit, request or disk failures stop the run. There are no
 automatic retries, persistent checkpoints or resume support. An incomplete

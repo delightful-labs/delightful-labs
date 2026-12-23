@@ -9,9 +9,10 @@ export type ArchiveAttachment = z.output<PayloadSchemas['attachment']>
 export type ArchivePayload = z.output<PayloadSchemas['payload']>
 
 export const payloadLimits = Object.freeze({
-	payloadBytes: 256 * 1024 * 1024,
-	attachmentBytes: 192 * 1024 * 1024,
-	totalAttachmentBytes: 192 * 1024 * 1024,
+	// Room for a 512 MiB input envelope, its retained recovery payload and live receipts.
+	payloadBytes: 1024 * 1024 * 1024,
+	attachmentBytes: 512 * 1024 * 1024,
+	totalAttachmentBytes: 768 * 1024 * 1024,
 	records: 50_000,
 	attachments: 5_000,
 	depth: 32,

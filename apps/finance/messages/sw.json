@@ -605,6 +605,16 @@
 	},
 	"attachments": {
 		"formats": "Faili za JPEG, PNG, WebP au PDF.",
-		"max_file_size": "Hadi MiB 10 kwa kila faili."
+		"max_file_size": "Hadi MiB 50 kwa kila faili."
+	},
+	"backup": {
+		"file_too_large_size_limit": "Nakala hii ya akiba ina ukubwa wa {size}; ukubwa wa juu unaoruhusiwa wa faili ni {limit}.",
+		"attachment_too_large_name_size_limit": "Kiambatisho “{name}” kina ukubwa wa {size}; ukubwa wa juu unaoruhusiwa wa kiambatisho ni {limit}.",
+		"capacity_exceeded": "Nakala hii ya akiba inazidi nafasi inayopatikana kwa urejeshaji na nakala yake ya kurejesha data.",
+		"invalid_file": "Faili hii si nakala ya akiba ya Finance inayotumika.",
+		"password_required": "Weka nenosiri la nakala hii ya akiba.",
+		"integrity_failed": "Nakala ya akiba haikuweza kuthibitishwa. Hakikisha nenosiri ni sahihi au chagua nakala isiyoharibika.",
+		"read_failed": "Faili ya nakala ya akiba haikuweza kusomwa. Ichague tena kisha ujaribu tena.",
+		"resource_limit_exceeded": "Nakala ya akiba inazidi kikomo kinachoruhusiwa cha ukubwa, idadi ya rekodi, au uchangamano wa data."
 	}
 }

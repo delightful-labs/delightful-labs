@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 export async function toshlBackupFixture() {
 	const root = await mkdtemp(resolve(tmpdir(), 'finance-toshl-backup-')),
-		file = resolve(root, 'import.dlfbackup')
+		file = resolve(root, 'import.dlf')
 	execFileSync(
 		'python3',
 		[

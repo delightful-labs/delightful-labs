@@ -30,8 +30,9 @@ are retained, and source order stays in the external capture.
 ## Conversion and output
 
 `convert.py` reads and verifies the existing capture/preparation inventories, invokes exact
-Toshl mapping, builds the ordinary records and writes one `.dlfbackup`. Interactive account
-kind choices occur before output; flags support unattended use. Missing mappings, nonzero
+Toshl mapping, builds the ordinary records and writes one `.dlf`. Output filenames must end
+in `.dlf`; invalid extensions stop before input reads, account prompts or output writes.
+Interactive account kind choices occur before output; flags support unattended use. Missing mappings, nonzero
 openings and unsupported financial semantics stop conversion. Unknown source attributes
 remain in the external capture; they are not invented as executable Finance behavior.
 
@@ -40,9 +41,11 @@ canonical JSON ordering and the exact envelope digest, then publishes a closed m
 file atomically without overwrite. File data and credentials are never logged. The importer
 uses no network after capture and needs no Finance credentials or app session.
 
-The shared limits are 256 MiB payload, 192 MiB per-file/aggregate attachments, 50,000 records,
-5,000 attachments and 500,000 JSON values. Ordinary transaction receipts stay at 10 MiB each
-and five per transaction. Delivery preflight also reserves capacity for Finance's existing
+The shared internal limits are 1 GiB payload, 512 MiB per-file and 768 MiB aggregate attachments, 50,000 records,
+5,000 attachments and 500,000 JSON values. Ordinary transaction receipts allow 50 MiB each
+and five per transaction. Importer output is capped at 512 MiB. Oversized receipts stop
+conversion with the filename, actual size and supported limit before output publication.
+Delivery preflight also reserves capacity for Finance's existing
 retained recovery payload and a subsequent normal backup. The codec remains whole-buffer
 JSON/base64; absolute-limit/mobile memory qualification is outside this dataset evidence.
 
@@ -67,3 +70,8 @@ exports a regular backup. No custom importer workflow is present in Finance.
 The user approved Cash and receipt readability for the selected account. Historical private
 capture-bearing deliveries and the former intermediate-bundle delivery are obsolete. No real
 financial import, production schema change, merge or deployment has run.
+
+The owner approved the 512 MiB backup target, 50 MiB transaction attachments and specific
+restore failure messages, including Swahili translations. Larger internal budgets account
+for the retained recovery payload and base64 expansion; these do not raise the ordinary
+transaction attachment limit. Existing Swahili translations remain intact.

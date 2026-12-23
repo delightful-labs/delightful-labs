@@ -16,8 +16,8 @@ from image_metadata import inspect
 
 def bounded_bytes(path):
     with path.open("rb") as file:
-        data = file.read(32 * 1024 * 1024 + 1)
-    if len(data) > 32 * 1024 * 1024:
+        data = file.read(128 * 1024 * 1024 + 1)
+    if len(data) > 128 * 1024 * 1024:
         raise ValueError("preparedFileLimit")
     return data
 
@@ -61,7 +61,7 @@ def prepare(source: Path, output: Path) -> dict:
             settings = evidence["settings"]["png" if original["mimeType"] == "image/png" else "jpeg"]
             run_encoder([encoder, "-quiet", *settings, "-metadata", "all", "-o", str(candidate), "--", str(incoming)])
             candidate.chmod(0o600)
-            if candidate.stat().st_size > 32 * 1024 * 1024:
+            if candidate.stat().st_size > 128 * 1024 * 1024:
                 raise ValueError("preparedFileLimit")
             encoded = bounded_bytes(candidate)
             run_encoder([decoder, "-quiet", str(candidate), "-ppm", "-o", "/dev/null"])
