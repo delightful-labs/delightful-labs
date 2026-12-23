@@ -592,7 +592,7 @@ test(
 			table.getByRole('cell', { name: 'Replacement checking', exact: true })
 		).toBeVisible()
 		const checkingRow = table.getByRole('row').filter({ hasText: 'Replacement checking' })
-		await expect(checkingRow.getByRole('cell').nth(3)).toHaveText('$0.00')
+		await expect(checkingRow.getByRole('cell').nth(3)).toHaveText('USD 0.00')
 	}
 )
 

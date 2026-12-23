@@ -47,7 +47,10 @@ test(
 			.getByText(/^(Recent expense|Older expense|Salary|Business expense|Live expense)$/)
 		await expect(memos).toHaveText(['Recent expense', 'Older expense'])
 		await expect(
-			main.locator('section ul.entries').getByRole('listitem').getByText('$12.34', { exact: true })
+			main
+				.locator('section ul.entries')
+				.getByRole('listitem')
+				.getByText('USD 12.34', { exact: true })
 		).toHaveCount(2)
 		await page.getByRole('checkbox', { name: 'Cash', exact: true }).uncheck()
 		await expect(memos).toHaveText(['Older expense'])
@@ -89,8 +92,8 @@ test(
 		const main = page.getByRole('main')
 		await expect(main.locator('time')).toHaveText(['Tue, Mar 10, 2026', 'Mon, Mar 9, 2026'])
 		const day = main.getByRole('region', { name: 'Tue, Mar 10, 2026', exact: true })
-		await expect(day.getByLabel('Daily total: $12.50', { exact: true })).toBeVisible()
-		await expect(day.getByLabel('Daily total: TSh 3.00', { exact: true })).toBeVisible()
+		await expect(day.getByLabel('Daily total: USD 12.50', { exact: true })).toBeVisible()
+		await expect(day.getByLabel('Daily total: TZS 3.00', { exact: true })).toBeVisible()
 		await expect(day.getByRole('listitem')).toHaveCount(3)
 		const first = day
 			.getByRole('listitem')
@@ -98,11 +101,11 @@ test(
 		await expect(first.getByText('Daily category', { exact: true })).toBeVisible()
 		await expect(first.getByText('Historical tag', { exact: true })).toBeVisible()
 		await expect(
-			day.getByRole('listitem').filter({ hasText: '$2.50' }).getByRole('link')
-		).toHaveAccessibleName('Transaction details: Daily category, $2.50')
+			day.getByRole('listitem').filter({ hasText: 'USD 2.50' }).getByRole('link')
+		).toHaveAccessibleName('Transaction details: Daily category, USD 2.50')
 		await page.getByRole('checkbox', { name: 'TZS account', exact: true }).uncheck()
-		await expect(day.getByLabel('Daily total: TSh 3.00', { exact: true })).toHaveCount(0)
-		await expect(day.getByLabel('Daily total: $12.50', { exact: true })).toBeVisible()
+		await expect(day.getByLabel('Daily total: TZS 3.00', { exact: true })).toHaveCount(0)
+		await expect(day.getByLabel('Daily total: USD 12.50', { exact: true })).toBeVisible()
 		await expect(day.getByRole('listitem')).toHaveCount(2)
 		await financeFixture(page, 'features/transaction-list.e2e:318', fixture)
 		await page.getByRole('checkbox', { name: 'All Accounts', exact: true }).check()

@@ -2453,11 +2453,11 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 					.toBe(-4000n)
 				await route(page, '/expenses')
 				await browserExpect(page.getByText(/^Ledger record \d+$/)).toHaveCount(25)
-				await browserExpect(page.getByText('$40.00', { exact: true })).toBeVisible()
+				await browserExpect(page.getByText('USD 40.00', { exact: true })).toBeVisible()
 				const originalUrl = new URL(page.url())
 				await page.getByRole('link', { name: /next page/i }).click()
 				await browserExpect(page.getByText(/^Ledger record \d+$/)).toHaveCount(15)
-				await browserExpect(page.getByText('$40.00', { exact: true })).toBeVisible()
+				await browserExpect(page.getByText('USD 40.00', { exact: true })).toBeVisible()
 				expect(new URL(page.url()).pathname).toBe(originalUrl.pathname)
 				expect(new URL(page.url()).searchParams.get('page')).toBe('2')
 				await page

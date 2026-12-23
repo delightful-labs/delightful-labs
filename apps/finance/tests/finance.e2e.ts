@@ -27,7 +27,7 @@ test(
 		await expect(main.getByText('Weekly market', { exact: true })).toBeVisible()
 		await expect(
 			main.getByRole('link', {
-				name: 'Transaction details: Uncategorized, Weekly market, $12.34',
+				name: 'Transaction details: Uncategorized, Weekly market, USD 12.34',
 				exact: true
 			})
 		).toBeVisible()
