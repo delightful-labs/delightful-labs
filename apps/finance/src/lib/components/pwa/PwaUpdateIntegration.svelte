@@ -30,9 +30,17 @@
 							if (registration.waiting && navigator.serviceWorker.controller) {
 								send({ type: 'READY', worker: registration.waiting })
 							}
+							for (const worker of workers) {
+								if (worker.state === 'redundant') send({ type: 'INSTALL_FAILED', worker })
+								if (worker.state !== 'installing') {
+									worker.removeEventListener('statechange', inspect)
+									workers.delete(worker)
+								}
+							}
 							const installing = registration.installing
-							if (installing && !workers.has(installing)) {
+							if (installing?.state === 'installing' && !workers.has(installing)) {
 								workers.add(installing)
+								send({ type: 'INSTALLING', worker: installing })
 								installing.addEventListener('statechange', inspect)
 							}
 						} catch {
