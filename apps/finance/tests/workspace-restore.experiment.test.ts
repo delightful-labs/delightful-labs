@@ -3913,6 +3913,88 @@ describe('browser replica separation', () => {
 			}
 		}, 60_000)
 
+		it.each(['preparation', 'activation'])(
+			'a fresh device journal resumes verified remote content after %s without reissuing it',
+			async (remoteStage) => {
+				const core = await startLocalJazzServer({
+					appId: crypto.randomUUID(),
+					schema: isolationApp,
+					permissions: isolationPermissions,
+					inMemory: true
+				})
+				const browser = await chromium.launch({ channel: 'chromium' })
+				try {
+					const first = await browser.newPage()
+					const identity = await openOwner(first, core.appId, core.url, true)
+					const key = await first.evaluate(() => window.financeRecoveryOwner.exportDeviceKey())
+					const sample = await recoverySample(retainedFile, core.appId, identity)
+					await attach(first, sample, core.url, 1)
+					expect((await journal(first, 'initialize')).outcome).toBe('initialized')
+					expect((await runWrite(first, 'preparation')).outcome).toBe('prepared')
+					if (remoteStage === 'activation') {
+						expect((await runWrite(first, 'financial-graph')).outcome).toBe('batchWritten')
+						expect(await compare(first)).toMatchObject({ checkpoint: { kind: 'activating' } })
+						expect((await runWrite(first, 'activation')).outcome).toBe('complete')
+					}
+					await first.evaluate(async () => {
+						const runtime = window.financeRecoveryRuntime
+						await runtime.client.shutdown()
+						runtime.archive.release()
+						runtime.opened.release()
+						await window.financeRecoveryOwner.close()
+					})
+					await first.close()
+					const second = await browser.newPage()
+					await openOwner(second, core.appId, core.url, true)
+					await second.evaluate(async (key) => {
+						await window.financeRecoveryOwner.restoreDeviceAccount(key)
+					}, key)
+					await attach(second, sample, core.url, 2)
+					expect((await journal(second, 'initialize')).outcome).toBe('initialized')
+					expect((await journal(second, 'load')).record).toBeUndefined()
+					const prepared = await runWrite(second, 'preparation')
+					expect(prepared.outcome).toBe('prepared')
+					expect(prepared.record?.checkpoint).toMatchObject({
+						kind: 'writing',
+						completed: [
+							{
+								basis: 'remoteContentMatch',
+								attempt: null,
+								localPersistence: 'unobserved'
+							}
+						]
+					})
+					expect(await second.evaluate(() => window.financeRecoveryRuntime.probe.commits)).toEqual(
+						[]
+					)
+					expect((await runWrite(second, 'financial-graph')).outcome).toBe('batchWritten')
+					expect(await compare(second)).toMatchObject({ checkpoint: { kind: 'activating' } })
+					const activated = await runWrite(second, 'activation')
+					expect(activated.outcome).toBe('complete')
+					expect(activated.record?.intent.operation.destinationWorkspaceId).toBe(
+						sample.graph.workspace.id
+					)
+					const commits = await second.evaluate(() => window.financeRecoveryRuntime.probe.commits)
+					expect(commits).toHaveLength(remoteStage === 'activation' ? 0 : 2)
+					if (remoteStage === 'activation') {
+						expect(activated.record?.checkpoint).toMatchObject({
+							kind: 'complete',
+							activation: { basis: 'remoteContentMatch', attempt: null }
+						})
+					}
+					expect(await retainedSource(second, sample)).toEqual({
+						file: sample.graph.source.file,
+						hash: sample.intent.archive.payloadSha256,
+						payload
+					})
+				} finally {
+					await browser.close()
+					await core.stop()
+				}
+			},
+			60_000
+		)
+
 		it('large rejected restore resumes with bounded batches and the original identities', async () => {
 			const input = largeBackup(payload),
 				file = await sealPlanPayload(input)

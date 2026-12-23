@@ -26,7 +26,7 @@ export function decodeExpectedRestoreRecord(
 }
 
 // Static examples for the additional inferred public types; no storage or workflow is executed.
-export function completionAttempt(value: RestoreJournalCompletion): RestoreJournalReceipt {
+export function completionAttempt(value: RestoreJournalCompletion): RestoreJournalReceipt | null {
 	return 'basis' in value ? value.attempt : value
 }
 export function rejectedAttempt(value: RestoreJournalReceipt): RestoreJournalAttempt | undefined {

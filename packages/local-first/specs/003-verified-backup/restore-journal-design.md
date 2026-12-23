@@ -357,3 +357,23 @@ Small and previously planned restores keep their deterministic single-batch repr
 New optional journal metadata is fail-closed for older strict readers: an older client cannot
 resume the updated plan. The current client preserves that plan across reload and resumes
 from its persisted batch checkpoint.
+
+### Resuming verified content from another device — 2026-12-23
+
+A device can have a new journal while the same owner's deterministic restore operation
+already has preparation or later steps on the authority. A remote content match may now
+complete a locally unissued step with issuance zero when local persistence is not required.
+The existing destination read still owns exact scope, content and retained-source verification;
+a match is recorded through the same revision-checked journal update before moving forward.
+
+Such a completion uses `basis: remoteContentMatch`, `attempt: null` and
+`localPersistence: unobserved`. It does not invent a local transaction, issuance, durability
+receipt or remote acceptance. Existing issued-attempt evidence cannot be replaced by null,
+and completed evidence remains immutable. Required local persistence still prevents adoption.
+Preparation, financial batches and activation retain their normal order; activation still
+requires the completed graph comparison and exact destination membership.
+
+The nullable public completion-attempt field requires callers to handle the absence of a
+local attempt. Earlier strict readers reject this new evidence rather than replaying a write.
+Native regression coverage uses independent browser storage contexts restored to the same
+disposable identity, both after preparation alone and after full remote activation.

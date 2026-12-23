@@ -130,13 +130,20 @@ export function isValidatedRestoreJournalSuccessor(
 			unchanged(old.activation, next.activation) &&
 			unchanged(old.comparison, next.comparison)
 		)
-	if (next.kind === 'complete' && !(old.kind === 'activating' && old.current.status === 'issued'))
-		return false
 	if (old.kind === 'comparing') {
 		if (next.kind !== 'activating') return next.kind === 'comparing'
 		return freshCurrent(next.current)
 	}
 	if (old.current.status === 'notIssued') {
+		const matched = evidence(old.current.writeId, next)
+		if (matched && 'basis' in matched && matched.attempt === null) {
+			if (old.current.issuance !== 0 || before.intent.plan.requirements.local === 'required')
+				return false
+			return old.kind === 'activating'
+				? next.kind === 'complete' && unchanged(old.comparison, next.comparison)
+				: next.completed.length === old.completed.length + 1 &&
+						(next.kind === 'comparing' || (next.kind === 'writing' && freshCurrent(next.current)))
+		}
 		if (next.kind !== 'writing' && next.kind !== 'activating')
 			return old.kind === 'activating' && next.kind === 'comparing'
 		if (next.current.writeId !== old.current.writeId) return false
@@ -146,6 +153,7 @@ export function isValidatedRestoreJournalSuccessor(
 					unobserved(next.current) &&
 					next.current.lastRejectedAttempt === undefined
 	}
+	if (next.kind === 'complete' && old.kind !== 'activating') return false
 	if (
 		(next.kind === 'writing' || next.kind === 'activating') &&
 		next.current.writeId !== old.current.writeId &&
@@ -156,7 +164,11 @@ export function isValidatedRestoreJournalSuccessor(
 	if (!retained) return false
 	if ('basis' in retained)
 		// Content comparison completes the step without changing the attempt's transaction facts.
-		return retains(old.current, retained.attempt) && retains(retained.attempt, old.current)
+		return (
+			retained.attempt !== null &&
+			retains(old.current, retained.attempt) &&
+			retains(retained.attempt, old.current)
+		)
 	if (retains(old.current, retained)) return true
 	// A new attempt only follows an explicit authority rejection. Uncertain writes stay unresolved.
 	const rejected: RestoreJournalAttempt = {
