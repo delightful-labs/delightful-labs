@@ -26,8 +26,15 @@ export type ManagementObservation = ManagementScope &
 		categories: readonly Category[]
 		tags: readonly Tag[]
 		accounts: readonly Account[]
-		grants: import('./transaction-entry-contract.js').TransactionEntryObservation['grants']
+		grants: readonly (import('./transaction-entry-contract.js').TransactionEntryObservation['grants'][number] & {
+			sharingBundle?: import('../validation/accounts.js').AccountSharingBundle | null
+		})[]
 		intent?:
+			| {
+					kind: 'renameAccount'
+					accountId: string
+					organizationId: string
+			  }
 			| {
 					kind: 'shareCatalog'
 					accountId: string

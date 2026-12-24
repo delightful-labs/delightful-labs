@@ -48,6 +48,7 @@ export const workerAccountArchiveView = z.strictObject({
 	rows: z.array(
 		z.strictObject({
 			account: persistedAccountSchema,
+			canRename: z.boolean().default(false),
 			action: z.enum(['available', 'archiving', 'disabled', 'unavailable']),
 			control: workerAccountArchiveControl
 		})

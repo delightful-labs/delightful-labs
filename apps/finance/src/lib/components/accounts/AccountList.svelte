@@ -9,17 +9,22 @@
 	import AccountActionsDialog from './AccountActionsDialog.svelte'
 	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
+	import type { WorkerClassificationForms, WorkerFormCommand } from '#lib/contracts/worker-forms.js'
 
 	let {
 		view,
 		onArchive,
 		canShare,
+		renameView,
+		onRenameCommand,
 		onShare,
 		balances
 	}: {
 		view: WorkerAccountArchiveView
 		onArchive: (accountId: string) => void
 		canShare: boolean
+		renameView?: WorkerClassificationForms['renameAccount'] | undefined
+		onRenameCommand?: ((command: WorkerFormCommand) => void) | undefined
 		onShare: (accountId: string) => void
 		balances: ReadonlyMap<string, bigint> | null
 	} = $props()
@@ -90,6 +95,7 @@
 								type="button"
 								onclick={() => {
 									selectedAccountId = account.id
+									onRenameCommand?.({ type: 'RESET' })
 									dialogOpen = true
 								}}
 							>
@@ -106,6 +112,9 @@
 		<AccountActionsDialog
 			account={selectedRow?.account}
 			archiveControl={selectedRow?.control}
+			canRename={selectedRow?.canRename ?? false}
+			{renameView}
+			{onRenameCommand}
 			{canShare}
 			bind:open={dialogOpen}
 			onArchive={() => selectedRow && onArchive(selectedRow.account.id)}

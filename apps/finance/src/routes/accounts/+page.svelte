@@ -28,12 +28,17 @@
 		</PageHeader>
 	{/snippet}
 	{#if state.current.accountArchive}
-		<AccountList
-			view={state.current.accountArchive}
-			{balances}
-			onArchive={(id) => client.archiveAccount(id, state.current)}
-			canShare={state.current.canOpenSharing}
-			onShare={(accountId) => client.sharingCommand({ type: 'OPEN', accountId }, state.current)}
-		/>
+		{#key `${state.current.sessionRevision}:${state.current.selection.revision}`}
+			<AccountList
+				view={state.current.accountArchive}
+				{balances}
+				onArchive={(id) => client.archiveAccount(id, state.current)}
+				canShare={state.current.canOpenSharing}
+				renameView={state.current.classification?.forms.renameAccount}
+				onRenameCommand={(command) =>
+					client.classificationCommand('renameAccount', command, state.current)}
+				onShare={(accountId) => client.sharingCommand({ type: 'OPEN', accountId }, state.current)}
+			/>
+		{/key}
 	{/if}
 </PageLayout>
