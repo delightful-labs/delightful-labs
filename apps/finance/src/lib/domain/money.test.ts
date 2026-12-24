@@ -132,3 +132,26 @@ describe('exact formatting boundaries', () => {
 		expect(formatMoney(123456, 'EUR', 'en-US')).toBe('EUR 1,234.56')
 	})
 })
+
+describe('grouped amount display patterns', () => {
+	it.each([
+		['USD', '1,234.56', true],
+		['USD', '12,345,678.90', true],
+		['USD', '1234.56', true],
+		['USD', '12,50', false],
+		['USD', '1,23,456', false],
+		['USD', '01,234.56', false],
+		['USD', '1,234.567', false],
+		['JPY', '1,234', true],
+		['JPY', '1,234.00', false],
+		['KWD', '1,234.567', true],
+		['KWD', '1,234.5678', false],
+		['TZS', '65,000.00', true]
+	])('validates %s display %s', (currency, input, valid) => {
+		expect(new RegExp(amountInputPattern(String(currency), true)).test(String(input))).toBe(valid)
+	})
+	it('keeps canonical parsing strict', () => {
+		expect(parseAmountMinor('1,234.56').kind).toBe('invalid')
+		expect(parseAmountMinor('1234.56')).toEqual({ kind: 'valid', amountMinor: 123456 })
+	})
+})

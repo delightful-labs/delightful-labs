@@ -10,12 +10,21 @@ export default defineConfig({
 		{ name: 'chromium', use: { ...devices['Desktop Chrome'] } },
 		{
 			name: 'webkit-mobile',
-			testMatch: ['**/tag-input.spec.js', '**/swipe-actions.spec.js'],
+			testMatch: [
+				'**/tag-input.spec.js',
+				'**/swipe-actions.spec.js',
+				'**/currency-grouping.spec.ts',
+				'**/input-currency.spec.js'
+			],
 			use: { ...devices['iPhone 13'] }
 		},
 		{
 			name: 'chromium-mobile',
-			testMatch: '**/swipe-actions.spec.js',
+			testMatch: [
+				'**/swipe-actions.spec.js',
+				'**/currency-grouping.spec.ts',
+				'**/input-currency.spec.js'
+			],
 			use: { ...devices['Pixel 7'], browserName: 'chromium' }
 		}
 	],

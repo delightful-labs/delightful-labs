@@ -9,10 +9,11 @@ export function currencyFractionDigits(currency: string): number {
 	)
 }
 
-export function amountInputPattern(currency = 'USD'): string {
+export function amountInputPattern(currency = 'USD', grouping = false): string {
 	const fractionDigits = currencyFractionDigits(currency)
 	const fraction = fractionDigits > 0 ? String.raw`(?:\.(\d{1,${fractionDigits}}))?` : ''
-	return String.raw`^(0|[1-9]\d*)${fraction}$`
+	const whole = grouping ? String.raw`0|[1-9]\d*|[1-9]\d{0,2}(?:,\d{3})+` : String.raw`0|[1-9]\d*`
+	return String.raw`^(${whole})${fraction}$`
 }
 
 /** Parse a non-negative amount using the currency's ISO minor-unit precision. */
