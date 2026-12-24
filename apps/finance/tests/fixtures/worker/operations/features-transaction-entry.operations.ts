@@ -114,9 +114,12 @@ export const operation278 = async ({
 	kind: 'expense' | 'income'
 }) => {
 	const { app, db, userId } = window.workspaceSettingsTest
-	const system = await db.one(app.categories.where({ organizationId, kind, isSystem: true }), {
-		tier: 'remote'
-	})
+	const system = await db.one(
+		app.categories.where({ organizationId, kind, isSystem: true, systemPurpose: { isNull: true } }),
+		{
+			tier: 'remote'
+		}
+	)
 	if (!system) throw new Error('System category is missing.')
 	const account = await db
 		.insert(app.accounts, {

@@ -243,7 +243,7 @@ test(
 		expect(state.transactions).toBe(0)
 		for (const organization of state.organizations) {
 			expect(state.categories.filter((row) => row.organizationId === organization.id)).toHaveLength(
-				8
+				10
 			)
 			expect(
 				state.memberships.some(
@@ -382,7 +382,7 @@ test(
 		).toHaveText('Edited after creation')
 		await harness(page)
 		expect(await financeFixture(page, 'multiple-workspaces.e2e:615', workspaceId(href))).toEqual({
-			count: 8,
+			count: 10,
 			archivedCount: 1,
 			profile: 'Preserved identity'
 		})

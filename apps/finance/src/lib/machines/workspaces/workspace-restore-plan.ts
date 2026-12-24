@@ -348,6 +348,7 @@ function project(
 				id: mapped('categories', row.id),
 				organizationId: workspaceId,
 				deleted: row.deleted ?? false,
+				systemPurpose: row.systemPurpose ?? null,
 				archivedAt: row.archivedAt?.toISOString() ?? null
 			}))
 		),

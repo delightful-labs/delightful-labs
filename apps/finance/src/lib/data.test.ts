@@ -184,6 +184,7 @@ describe('category persistence', () => {
 			name: 'Food',
 			kind: 'expense',
 			isSystem: false,
+			systemPurpose: null,
 			archivedAt: null,
 			deleted: false
 		})
