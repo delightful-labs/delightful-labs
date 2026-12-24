@@ -2,6 +2,7 @@ import { ReadTier, type Db } from 'jazz-tools'
 import { createWorkspaceDeletionTransaction } from 'delightful-local-first/workspace/deletion/workflow'
 import type { DetachedTransaction } from 'delightful-local-first/workspace/creation/contracts'
 import { app } from '../../queries.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 
 type Transaction = ReturnType<Db['beginSerializableTransaction']>
 type Write = ReturnType<Transaction['commit']>
@@ -11,7 +12,7 @@ const detached = new WeakMap<object, Set<DetachedTransaction<Transaction, Write>
 /** Related ID-only graph reads. Authority hydration precedes the transaction; the transaction
  * rereads the hydrated scopes and validates its read set at authority commit. No financial values or
  * attachment bytes are loaded into the deletion graph. Partial local replicas are not used.
- * Keep reads ordered so the browser worker completes each snapshot read before the next. */
+ * Dispatch independent reads together and drain every result before staging or rollback. */
 async function read(
 	transaction: Pick<Db, 'one' | 'all'>,
 	workspaceId: string,
@@ -19,100 +20,147 @@ async function read(
 	tier: 'local-first' | 'remote'
 ) {
 	const options = { tier }
-	const workspace = await transaction.one(app.organizations.where({ id: workspaceId }), options)
-	const membership = await transaction.one(
-		app.organizationMembers.where({
-			organizationId: workspaceId,
-			userId: identityId,
-			role: 'owner'
-		}),
-		options
-	)
-	const accounts = await transaction.all(
-		app.accounts.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const accountMemberships = await transaction.all(
-		app.accountMemberships.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const accountCategories = await transaction.all(
-		app.accountCategories.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const accountTags = await transaction.all(
-		app.accountTags.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const categories = await transaction.all(
-		app.categories.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const tags = await transaction.all(
-		app.tags.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const transactions = await transaction.all(
-		app.transactions.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const transactionTags = await transaction.all(
-		app.transactionTags.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const checkDetails = await transaction.all(
-		app.checkDetails.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const checks = await transaction.all(
-		app.checks.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const internalTransfers = await transaction.all(
-		app.internalTransfers.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const transactionBatches = await transaction.all(
-		app.transactionBatches.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const batchTemplates = await transaction.all(
-		app.batchTemplates.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const simplefinConnections = await transaction.all(
-		app.simplefinConnections.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const simplefinAccountLinks = await transaction.all(
-		app.simplefinAccountLinks.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const simplefinSyncAttempts = await transaction.all(
-		app.simplefinSyncAttempts.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const simplefinSyncAccountResults = await transaction.all(
-		app.simplefinSyncAccountResults.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const organizationMembers = await transaction.all(
-		app.organizationMembers.where({ organizationId: workspaceId }).select('id'),
-		options
-	)
-	const attachments = await transaction.all(
-		app.transactionAttachments.select('id', 'transactionId', 'fileId'),
-		options
-	)
-	const files = await transaction.all(
-		app.files.select('id', 'organizationId', 'transactionId', 'accountId'),
-		options
-	)
-	const uploads = await transaction.all(app.uploads.select('id', 'fileId'), options)
-	const restores = await transaction.all(
-		app.restoreOperations.where({ workspaceId }).select('id', 'sourceFileId'),
-		options
-	)
+	const [
+		workspace,
+		membership,
+		accounts,
+		accountMemberships,
+		accountCategories,
+		accountTags,
+		categories,
+		tags,
+		transactions,
+		transactionTags,
+		checkDetails,
+		checks,
+		internalTransfers,
+		transactionBatches,
+		batchTemplates,
+		simplefinConnections,
+		simplefinAccountLinks,
+		simplefinSyncAttempts,
+		simplefinSyncAccountResults,
+		organizationMembers,
+		attachments,
+		files,
+		uploads,
+		restores
+	] = await settledReads([
+		relatedRead(() => transaction.one(app.organizations.where({ id: workspaceId }), options)),
+		relatedRead(() =>
+			transaction.one(
+				app.organizationMembers.where({
+					organizationId: workspaceId,
+					userId: identityId,
+					role: 'owner'
+				}),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(app.accounts.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.accountMemberships.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.accountCategories.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(app.accountTags.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(app.categories.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(app.tags.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(app.transactions.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.transactionTags.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(app.checkDetails.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(app.checks.where({ organizationId: workspaceId }).select('id'), options)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.internalTransfers.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.transactionBatches.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.batchTemplates.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.simplefinConnections.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.simplefinAccountLinks.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.simplefinSyncAttempts.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.simplefinSyncAccountResults.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.organizationMembers.where({ organizationId: workspaceId }).select('id'),
+				options
+			)
+		),
+		relatedRead(() =>
+			transaction.all(app.transactionAttachments.select('id', 'transactionId', 'fileId'), options)
+		),
+		relatedRead(() =>
+			transaction.all(
+				app.files.select('id', 'organizationId', 'transactionId', 'accountId'),
+				options
+			)
+		),
+		relatedRead(() => transaction.all(app.uploads.select('id', 'fileId'), options)),
+		relatedRead(() =>
+			transaction.all(
+				app.restoreOperations.where({ workspaceId }).select('id', 'sourceFileId'),
+				options
+			)
+		)
+	])
 	return {
 		workspace: workspace ? { id: workspace.id, ownerId: workspace.ownerId } : null,
 		membership: membership ? { id: membership.id, role: membership.role } : null,
