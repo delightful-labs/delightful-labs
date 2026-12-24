@@ -212,7 +212,7 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			await ownerPage.keyboard.press('Escape')
 			await expect(sharing).not.toBeVisible()
 			await expect(
-				ownerPage.getByRole('button', { name: 'Manage Shared checking', exact: true })
+				ownerPage.getByRole('button', { name: 'Edit Shared checking', exact: true })
 			).toBeFocused()
 			await manage(ownerPage, ownerIdentity.workspaceId, 'Shared checking')
 			await expect(
@@ -227,7 +227,7 @@ for (const authentication of ['local-first', 'provider'] satisfies ('local-first
 			expect(new URL(link).hash.length === 44).toBe(true)
 			await sharing.getByRole('button', { name: 'Close', exact: true }).click()
 			await expect(
-				ownerPage.getByRole('button', { name: 'Manage Shared checking', exact: true })
+				ownerPage.getByRole('button', { name: 'Edit Shared checking', exact: true })
 			).toBeFocused()
 			await recipientPage.goto(link)
 			const review = recipientPage.getByRole('dialog', { name: 'Shared checking', exact: true })

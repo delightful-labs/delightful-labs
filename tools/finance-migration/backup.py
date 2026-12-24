@@ -79,6 +79,12 @@ def create_backup(mapped: dict, receipts: list[dict], members: list[tuple[Path, 
         row("accounts", identities[value["id"]], organizationId=workspace_id, name=value["name"], kind=value["kind"], currency=value["currency"], archivedAt=captured_at if value["archived"] else None)
     for value in mapped["categories"]:
         row("categories", identities[value["id"]], organizationId=workspace_id, name=value["name"], kind=value["kind"], isSystem=value["isSystem"], archivedAt=None)
+    # Finance needs an active system category for each transaction kind even
+    # when Toshl's selected history never referenced that kind's default.
+    for kind in ("expense", "income"):
+        if not any(value["isSystem"] and value["kind"] == kind for value in mapped["categories"]):
+            row("categories", str(uuid.uuid4()), organizationId=workspace_id,
+                name="Uncategorized", kind=kind, isSystem=True, archivedAt=None)
     for value in mapped["tags"]:
         row("tags", identities[value["id"]], organizationId=workspace_id, name=value["name"], kind=value["kind"], categoryId=identities[value["categoryId"]] if value["categoryId"] else None, archivedAt=None)
     receipt_index = {value["id"]: value for value in receipts}

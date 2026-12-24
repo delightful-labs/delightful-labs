@@ -78,6 +78,11 @@ stay outside Finance. There are no new schema tables, source types, schema migra
 importer-specific permissions, restore machinery or source extraction commands. Each run
 creates a new backup for a new workspace; there is no resumability or cross-run deduplication.
 
+The exported workspace includes an active system category for both expense and income,
+including when selected Toshl history never references one or both kinds. Existing mapped
+system categories retain their identities and labels; only missing kinds receive Finance's
+Uncategorized default. This is required for ordinary account creation after Restore.
+
 ## Verification
 
 ```sh

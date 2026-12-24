@@ -137,7 +137,7 @@ def test_converter_writes_regular_backup_with_only_selected_ledger_and_receipts(
         assert transaction["description"] == " Original receipt " and transaction["amountMinor"] == "1234"
         assert transaction["externalId"] == "toshl:entry" and transaction["source"] == "manual"
         assert rows(payload, "tags")[0]["name"] == "Café"
-        assert {row["name"] for row in rows(payload, "categories")} == {"Food", "Unsorted"}
+        assert {row["name"] for row in rows(payload, "categories")} == {"Food", "Unsorted", "Uncategorized"}
         assert len(payload["attachments"]) == 1 and payload["references"] == []
         assert base64.b64decode(payload["attachments"][0]["data"]) == PNG
         assert all(file["mediaType"] != "application/json" for file in payload["attachments"])
@@ -146,6 +146,22 @@ def test_converter_writes_regular_backup_with_only_selected_ledger_and_receipts(
         assert output.stat().st_mode & 0o077 == 0
         assert (source / "entries-0000.json").read_bytes() == original
         assert not output.with_name(output.name + ".part").exists()
+
+
+def test_backup_includes_both_finance_defaults_without_replacing_source_categories():
+    for system_kinds in ([], ["expense"], ["income"], ["expense", "income"]):
+        mapped = {"accounts": [{"id": "account", "name": "Cash", "kind": "cash", "currency": "USD",
+                                "archived": False, "openingBalanceMinor": "0"}],
+                  "categories": [{"id": "source-" + kind, "name": "Source " + kind,
+                                  "kind": kind, "isSystem": True} for kind in system_kinds],
+                  "tags": [], "transactions": []}
+        original = json.dumps(mapped, sort_keys=True)
+        payload = backup.create_backup(mapped, [], [], "Imported")
+        categories = rows(payload, "categories")
+        assert sorted(row["kind"] for row in categories if row["isSystem"]) == ["expense", "income"]
+        for kind in system_kinds:
+            assert any(row["name"] == "Source " + kind and row["kind"] == kind for row in categories)
+        assert json.dumps(mapped, sort_keys=True) == original
 
 
 def test_source_digest_failure_happens_before_output_creation():
