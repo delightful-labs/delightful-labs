@@ -185,16 +185,17 @@ test(
 		await page.goto(`/expenses/${seed.id}`)
 		const amount = page.getByLabel('Amount', { exact: true })
 		const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
-		for (const [text, amountMinor] of [
-			['21474836.48', 2_147_483_648],
-			['90071992547409.91', Number.MAX_SAFE_INTEGER]
-		] satisfies [string, number][]) {
+		for (const [text, display, amountMinor] of [
+			['21474836.48', '21,474,836.48', 2_147_483_648],
+			['90071992547409.91', '90,071,992,547,409.91', Number.MAX_SAFE_INTEGER]
+		] satisfies [string, string, number][]) {
 			await amount.fill(text)
+			await expect(amount).toHaveValue(display)
 			await save.click()
 			await expect(save).toBeDisabled()
 			await expect.poll(() => persisted(page, seed.id)).toMatchObject({ amountMinor })
 			await page.reload()
-			await expect(amount).toHaveValue(text)
+			await expect(amount).toHaveValue(display)
 		}
 		await amount.fill('90071992547409.92')
 		await save.click()
