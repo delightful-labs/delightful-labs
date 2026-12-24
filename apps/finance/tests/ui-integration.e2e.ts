@@ -22,6 +22,8 @@ test(
 		await expect(sidebar).toBeVisible()
 		const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
 		await expect(toggle).toBeVisible()
+		// Measure the ready header, after its loading feedback has been removed.
+		await expect(page.getByRole('button', { name: 'Add Account', exact: true })).toBeEnabled()
 		const toggleBounds = await bounds(toggle)
 		await prepareSidebar(page)
 		const pageContent = page
