@@ -28,6 +28,7 @@ function fixture(
 		submittedExpenseCurrency?: string
 		expenseAmountMinor?: number
 		incomeAmountMinor?: number
+		description?: string
 	} = {}
 ) {
 	const tx = new Transaction('mergeable', () => {
@@ -116,6 +117,7 @@ function fixture(
 			expenseCurrency: options.submittedExpenseCurrency ?? options.expenseCurrency ?? 'USD',
 			incomeCurrency: options.submittedIncomeCurrency ?? options.incomeCurrency ?? 'USD',
 			bookedOn: '2026-10-25',
+			description: options.description,
 			trackWrite
 		}
 	})
@@ -197,14 +199,46 @@ describe('internal transfer create machine', () => {
 		expect(f.rollback).not.toHaveBeenCalled()
 	})
 
+	it.each([
+		{ description: '  Move money to savings  ', expected: 'Move money to savings' },
+		{ description: '   ', expected: null },
+		{ description: '', expected: null },
+		{ description: undefined, expected: null }
+	])('writes description $description to both transactions', async ({ description, expected }) => {
+		const f = fixture({ ...(description === undefined ? {} : { description }) })
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+
+		expect(done.output).toMatchObject({ outcome: 'succeeded' })
+		expect(
+			f.inserted.filter(({ table }) => table === app.transactions).map(({ row }) => row)
+		).toEqual([
+			expect.objectContaining({ kind: 'expense', description: expected }),
+			expect.objectContaining({ kind: 'income', description: expected })
+		])
+		expect(f.commit).toHaveBeenCalledOnce()
+	})
+
 	it('records separately entered amounts and currencies for different-currency accounts', async () => {
-		const f = fixture({ incomeCurrency: 'TZS', expenseAmountMinor: 2500, incomeAmountMinor: 65000 })
+		const f = fixture({
+			incomeCurrency: 'TZS',
+			expenseAmountMinor: 2500,
+			incomeAmountMinor: 65000,
+			description: 'Currency exchange'
+		})
 		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
 
 		expect(done.output).toMatchObject({ outcome: 'succeeded' })
 		expect(f.inserted.map(({ row }) => row)).toEqual([
-			expect.objectContaining({ amountMinor: 2500, currency: 'USD' }),
-			expect.objectContaining({ amountMinor: 65000, currency: 'TZS' }),
+			expect.objectContaining({
+				amountMinor: 2500,
+				currency: 'USD',
+				description: 'Currency exchange'
+			}),
+			expect.objectContaining({
+				amountMinor: 65000,
+				currency: 'TZS',
+				description: 'Currency exchange'
+			}),
 			expect.objectContaining({
 				expenseAmountMinor: 2500,
 				expenseCurrency: 'USD',

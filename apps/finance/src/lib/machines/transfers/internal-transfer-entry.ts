@@ -19,6 +19,7 @@ import type {
 	InternalTransferEntryValues
 } from '#lib/contracts/transfer-create-contract.js'
 import {
+	independentTransactionSchema,
 	currencyText,
 	defaultTransactionCategory,
 	dateOnlyText
@@ -120,6 +121,7 @@ function createPersistence(dependencies: Dependencies) {
 								expenseCurrency: values.expenseCurrency,
 								incomeCurrency: values.incomeCurrency,
 								bookedOn: values.bookedOn,
+								description: values.description,
 								trackWrite: dependencies.trackWrite
 							}
 						}
@@ -507,7 +509,8 @@ const amountText = (currency: string) =>
 const transferEntryFields = {
 	expenseAccountId: z.uuid(),
 	incomeAccountId: z.uuid(),
-	bookedOn: dateOnlyText
+	bookedOn: dateOnlyText,
+	description: independentTransactionSchema.options[0].shape.description
 }
 
 export const internalTransferEntrySchema = z
@@ -541,7 +544,8 @@ export const internalTransferEntrySchema = z
 				incomeAmountMinor: amount.data,
 				expenseCurrency: values.currency,
 				incomeCurrency: values.currency,
-				bookedOn: values.bookedOn
+				bookedOn: values.bookedOn,
+				description: values.description
 			}
 		}
 		const expenseAmount = amountText(values.expenseCurrency).safeParse(values.expenseAmount)
@@ -568,7 +572,8 @@ export const internalTransferEntrySchema = z
 			incomeAmountMinor: incomeAmount.data,
 			expenseCurrency: values.expenseCurrency,
 			incomeCurrency: values.incomeCurrency,
-			bookedOn: values.bookedOn
+			bookedOn: values.bookedOn,
+			description: values.description
 		}
 	})
 

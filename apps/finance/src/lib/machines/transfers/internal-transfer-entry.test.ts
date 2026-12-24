@@ -8,6 +8,41 @@ const accounts = {
 }
 
 describe('internal transfer entry schema', () => {
+	for (const amounts of [
+		{ amountMode: 'shared', currency: 'USD', amount: '42.17' },
+		{
+			amountMode: 'separate',
+			expenseCurrency: 'USD',
+			incomeCurrency: 'TZS',
+			expenseAmount: '42.17',
+			incomeAmount: '65000.00'
+		}
+	]) {
+		it.each([
+			{ description: '  Savings transfer  ', expected: 'Savings transfer' },
+			{ description: '   ', expected: undefined },
+			{ description: '', expected: undefined },
+			{ description: undefined, expected: undefined }
+		])(
+			`normalizes description $description in ${amounts.amountMode} mode`,
+			({ description, expected }) => {
+				const result = internalTransferEntrySchema.parse({ ...accounts, ...amounts, description })
+				expect(result.description).toBe(expected)
+			}
+		)
+
+		it(`rejects a non-text description in ${amounts.amountMode} mode`, () => {
+			const result = internalTransferEntrySchema.safeParse({
+				...accounts,
+				...amounts,
+				description: 123
+			})
+			expect(result.success).toBe(false)
+			if (result.success) return
+			expect(result.error.issues.map(({ path }) => path)).toContainEqual(['description'])
+		})
+	}
+
 	it('parses independently entered amounts using each account currency', () => {
 		expect(
 			internalTransferEntrySchema.parse({

@@ -36,6 +36,7 @@ test(
 		await page.getByLabel('Source Account', { exact: true }).selectOption(accounts.checkingId)
 		await page.getByLabel('Destination Account', { exact: true }).selectOption(accounts.cardId)
 		await page.getByLabel('Amount', { exact: true }).fill('42.17')
+		await page.getByLabel('Description', { exact: true }).fill('  Pay off credit card  ')
 		await page.getByLabel('Date', { exact: true }).fill('2026-10-25')
 		await context.setOffline(true)
 		await page.getByRole('button', { name: 'Save Transfer', exact: true }).click()
@@ -48,7 +49,8 @@ test(
 						kind: 'expense',
 						amountMinor: 4217,
 						currency: 'USD',
-						bookedOn: '2026-10-25'
+						bookedOn: '2026-10-25',
+						description: 'Pay off credit card'
 					})
 				],
 				links: [
@@ -74,6 +76,7 @@ test(
 				amountMinor: 4217,
 				currency: 'USD',
 				bookedOn: '2026-10-25',
+				description: 'Pay off credit card',
 				internalTransferId: transfer.id
 			})
 		])
@@ -106,10 +109,20 @@ test(
 		const transfer = expense.links[0]
 		if (!transfer) throw new Error('Missing paired transfer link')
 		expect(expense.rows).toEqual([
-			expect.objectContaining({ kind: 'expense', amountMinor: 4217, currency: 'USD' })
+			expect.objectContaining({
+				kind: 'expense',
+				amountMinor: 4217,
+				currency: 'USD',
+				description: null
+			})
 		])
 		expect(income.rows).toEqual([
-			expect.objectContaining({ kind: 'income', amountMinor: 6500000, currency: 'TZS' })
+			expect.objectContaining({
+				kind: 'income',
+				amountMinor: 6500000,
+				currency: 'TZS',
+				description: null
+			})
 		])
 		expect(transfer).toMatchObject({
 			expenseAccountId: accounts.checkingId,
