@@ -50,13 +50,23 @@ export const operation66 = async (accountId: string) => {
 	const links = await db.all(app.internalTransfers)
 	return {
 		rows: rows.map(
-			({ id, organizationId, kind, amountMinor, currency, bookedOn, internalTransferId }) => ({
+			({
 				id,
 				organizationId,
 				kind,
 				amountMinor,
 				currency,
 				bookedOn,
+				description,
+				internalTransferId
+			}) => ({
+				id,
+				organizationId,
+				kind,
+				amountMinor,
+				currency,
+				bookedOn,
+				description,
 				internalTransferId
 			})
 		),

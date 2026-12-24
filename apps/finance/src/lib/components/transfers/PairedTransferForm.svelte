@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import { Button, FieldFeedback, InputCurrency, InputDate, Select } from 'delightful-ui'
+	import { Button, FieldFeedback, InputCurrency, InputDate, InputText, Select } from 'delightful-ui'
 	import { untrack } from 'svelte'
 	import type { Account } from '#lib/queries.js'
 	import type { InternalTransferEntryView } from '#lib/contracts/transfer-create-contract.js'
@@ -148,6 +148,7 @@
 						: ''}
 				/>
 			{/if}
+			<InputText label={m['labels.description']()} id="transfer-description" name="description" />
 			<InputDate
 				label={m['nouns.date']({ count: 1 })}
 				id="transfer-booked-on"

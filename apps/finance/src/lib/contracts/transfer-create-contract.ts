@@ -40,6 +40,7 @@ export type InternalTransferEntryValues = {
 	expenseCurrency: string
 	incomeCurrency: string
 	bookedOn: string
+	description?: string | undefined
 }
 
 export type InternalTransferCreated = {

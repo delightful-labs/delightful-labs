@@ -18,7 +18,11 @@ import {
 	type AccountCategory,
 	type OrganizationMember
 } from '#lib/queries.js'
-import { amountMinorValue, dateOnlyText } from '#lib/validation/transactions.js'
+import {
+	independentTransactionSchema,
+	amountMinorValue,
+	dateOnlyText
+} from '#lib/validation/transactions.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
 import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
@@ -53,6 +57,7 @@ export type InternalTransferCreateInput = {
 	expenseCurrency: string
 	incomeCurrency: string
 	bookedOn: string
+	description?: string | undefined
 }
 type Identifiers = {
 	expenseTransactionId: string
@@ -113,7 +118,8 @@ const requestSchema = z.strictObject({
 	incomeAmountMinor: amountMinorValue,
 	expenseCurrency: z.string().regex(/^[A-Z]{3}$/),
 	incomeCurrency: z.string().regex(/^[A-Z]{3}$/),
-	bookedOn: dateOnlyText
+	bookedOn: dateOnlyText,
+	description: independentTransactionSchema.options[0].shape.description
 })
 const validate = createAsyncLogic({
 	run: ({ input }: { input: InternalTransferCreateInput }) =>
@@ -127,7 +133,8 @@ const validate = createAsyncLogic({
 				incomeAmountMinor: input.incomeAmountMinor,
 				expenseCurrency: input.expenseCurrency,
 				incomeCurrency: input.incomeCurrency,
-				bookedOn: input.bookedOn
+				bookedOn: input.bookedOn,
+				description: input.description
 			})
 		)
 })
@@ -281,7 +288,7 @@ const stage = createAsyncLogic({
 			const common = {
 				organizationId: request.organizationId,
 				bookedOn: request.bookedOn,
-				description: null,
+				description: request.description?.trim() || null,
 				memo: null,
 				source: TRANSACTION_SOURCE.MANUAL,
 				paymentMethod: null,
