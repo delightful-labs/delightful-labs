@@ -5,10 +5,12 @@ import { createActor, waitFor } from 'xstate'
 function fixture() {
 	const original = { postMessage: vi.fn<(message: { type: 'ACTIVATE_UPDATE' }) => void>() }
 	const update = { postMessage: vi.fn<(message: { type: 'ACTIVATE_UPDATE' }) => void>() }
+	const checkUpdate = vi.fn<() => Promise<unknown>>(async () => undefined)
 	const registration: EventTarget & {
 		waiting: Extract<UpdateEvent, { type: 'READY' }>['worker'] | null
 		installing: ServiceWorker | null
-	} = Object.assign(new EventTarget(), { waiting: update, installing: null })
+		update: () => Promise<unknown>
+	} = Object.assign(new EventTarget(), { waiting: update, installing: null, update: checkUpdate })
 	let controller = original
 	let send: (event: UpdateEvent) => void = () => {}
 	const dispose = vi.fn()
@@ -35,6 +37,7 @@ function fixture() {
 		original,
 		update,
 		registration,
+		checkUpdate,
 		acquire,
 		observe,
 		dispose,
@@ -61,6 +64,85 @@ describe('PWA update lifecycle', () => {
 		await waitFor(f.actor, (s) => s.status === 'done')
 		expect(f.view()).toBe('hidden')
 		expect(f.observe).not.toHaveBeenCalled()
+	})
+
+	it('reports failed installation and only redownloads after an explicit retry', async () => {
+		const f = await start(fixture())
+		f.registration.waiting = null
+		f.notify({ type: 'INSTALLING', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.update })
+		expect(f.view()).toBe('failed')
+		expect(f.checkUpdate).not.toHaveBeenCalled()
+		expect(f.reload).not.toHaveBeenCalled()
+		f.actor.send({ type: 'RETRY' })
+		await waitFor(f.actor, (s) => s.matches({ watching: 'idle' }))
+		expect(f.checkUpdate).toHaveBeenCalledTimes(1)
+		f.notify({ type: 'READY', worker: f.update })
+		expect(f.view()).toBe('ready')
+		expect(f.update.postMessage).not.toHaveBeenCalled()
+		expect(f.reload).not.toHaveBeenCalled()
+		f.actor.send({ type: 'SHUTDOWN' })
+		expect(f.dispose).toHaveBeenCalledTimes(1)
+	})
+
+	it('ignores failed reports from replaced or successfully installed workers', async () => {
+		const f = await start(fixture())
+		f.notify({ type: 'INSTALLING', worker: f.original })
+		f.notify({ type: 'INSTALLING', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.original })
+		expect(f.view()).toBe('hidden')
+		f.notify({ type: 'READY', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.update })
+		expect(f.view()).toBe('ready')
+		f.actor.send({ type: 'SHUTDOWN' })
+	})
+
+	it('reports a rejected update check without automatically repeating it', async () => {
+		const f = await start(fixture())
+		f.checkUpdate.mockRejectedValueOnce(new Error('unavailable'))
+		f.notify({ type: 'INSTALLING', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.update })
+		f.actor.send({ type: 'RETRY' })
+		await waitFor(f.actor, (s) => s.matches({ watching: 'downloadFailed' }))
+		expect(f.view()).toBe('failed')
+		expect(f.checkUpdate).toHaveBeenCalledTimes(1)
+		f.actor.send({ type: 'SHUTDOWN' })
+	})
+
+	it('bounds an update check, ignores rapid retries and drops its result after shutdown', async () => {
+		vi.useFakeTimers()
+		const f = await start(fixture())
+		const pending = Promise.withResolvers<void>()
+		f.checkUpdate.mockImplementationOnce(() => pending.promise)
+		f.notify({ type: 'INSTALLING', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.update })
+		f.actor.send({ type: 'RETRY' })
+		f.actor.send({ type: 'RETRY' })
+		expect(f.view()).toBe('busy')
+		await vi.advanceTimersByTimeAsync(15000)
+		expect(f.view()).toBe('failed')
+		expect(f.checkUpdate).toHaveBeenCalledTimes(1)
+		f.actor.send({ type: 'SHUTDOWN' })
+		pending.resolve()
+		await vi.advanceTimersByTimeAsync(30000)
+		expect(f.actor.getSnapshot().status).toBe('done')
+		expect(f.reload).not.toHaveBeenCalled()
+		expect(f.checkUpdate).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps a newly ready update when the native update check resolves late', async () => {
+		const f = await start(fixture())
+		const pending = Promise.withResolvers<void>()
+		f.checkUpdate.mockImplementationOnce(() => pending.promise)
+		f.notify({ type: 'INSTALLING', worker: f.update })
+		f.notify({ type: 'INSTALL_FAILED', worker: f.update })
+		f.actor.send({ type: 'RETRY' })
+		f.notify({ type: 'READY', worker: f.update })
+		pending.resolve()
+		await Promise.resolve()
+		expect(f.view()).toBe('ready')
+		expect(f.reload).not.toHaveBeenCalled()
+		f.actor.send({ type: 'SHUTDOWN' })
 	})
 
 	it('supervises observer acquisition errors and offers retry', async () => {

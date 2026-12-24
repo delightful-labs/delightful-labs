@@ -15,10 +15,13 @@ type UpdateWorker = { postMessage: (message: { type: 'ACTIVATE_UPDATE' }) => voi
 type UpdateRegistration = EventTarget & {
 	waiting: UpdateWorker | null
 	installing: ServiceWorker | null
+	update: () => Promise<unknown>
 }
 
 export type UpdateEvent =
 	| { type: 'READY'; worker: UpdateWorker }
+	| { type: 'INSTALLING'; worker: UpdateWorker }
+	| { type: 'INSTALL_FAILED'; worker: UpdateWorker }
 	| { type: 'ACTIVATED' | 'ACCEPT' | 'LATER' | 'RETRY' | 'SHUTDOWN' | 'OBSERVER_FAILED' }
 
 export type PwaUpdateView = 'hidden' | 'ready' | 'reload' | 'busy' | 'failed'
@@ -34,6 +37,9 @@ export function createPwaUpdateMachine(platform: {
 		observe: createCallbackLogic<UpdateEvent, UpdateRegistration>(({ input, sendBack }) =>
 			platform.observe(input, sendBack)
 		),
+		checkUpdate: createAsyncLogic({
+			run: ({ input }: { input: UpdateRegistration }) => input.update()
+		}),
 		activate: createAsyncLogic<void, UpdateWorker>({
 			run: async ({ input }) => {
 				input.postMessage({ type: 'ACTIVATE_UPDATE' })
@@ -43,6 +49,8 @@ export function createPwaUpdateMachine(platform: {
 	}
 	const events0 = {
 		READY: types<EventPayload<UpdateEvent, 'READY'>>(),
+		INSTALLING: types<EventPayload<UpdateEvent, 'INSTALLING'>>(),
+		INSTALL_FAILED: types<EventPayload<UpdateEvent, 'INSTALL_FAILED'>>(),
 		ACTIVATED: types<EventPayload<UpdateEvent, 'ACTIVATED'>>(),
 		ACCEPT: types<EventPayload<UpdateEvent, 'ACCEPT'>>(),
 		LATER: types<EventPayload<UpdateEvent, 'LATER'>>(),
@@ -59,12 +67,14 @@ export function createPwaUpdateMachine(platform: {
 			context: types<{
 				registration: UpdateRegistration | undefined
 				worker: UpdateWorker | null
+				installing: UpdateWorker | null
 				originalController: UpdateWorker | null
 			}>(),
 			events: events0,
 			children: {
 				registration: types<import('xstate').ActorRefFrom<(typeof actors)['registration']>>(),
 				observe: types<import('xstate').ActorRefFrom<(typeof actors)['observe']>>(),
+				checkUpdate: types<import('xstate').ActorRefFrom<(typeof actors)['checkUpdate']>>(),
 				activate: types<import('xstate').ActorRefFrom<(typeof actors)['activate']>>(),
 				reload: types<import('xstate').ActorRefFrom<(typeof actors)['reload']>>()
 			}
@@ -75,6 +85,7 @@ export function createPwaUpdateMachine(platform: {
 		context: () => ({
 			registration: undefined,
 			worker: null,
+			installing: null,
 			originalController: platform.controller()
 		}),
 		initial: 'discovering',
@@ -108,12 +119,40 @@ export function createPwaUpdateMachine(platform: {
 					READY: (args) => {
 						const { event } = args
 						if (!(args.context.worker !== event.worker)) return
-						return { target: '.ready', context: { worker: event.worker } }
+						return { target: '.ready', context: { worker: event.worker, installing: null } }
 					},
-					ACTIVATED: { target: '.reloadReady' }
+					INSTALLING: ({ event }) => ({ context: { installing: event.worker } }),
+					INSTALL_FAILED: ({ context, event }) =>
+						event.worker === context.installing
+							? { target: '.downloadFailed', context: { installing: null } }
+							: undefined,
+					ACTIVATED: { target: '.reloadReady', context: { installing: null } }
 				},
 				states: {
 					idle: {},
+					downloadFailed: {
+						meta: { notice: retryNotice() },
+						on: { RETRY: { target: 'checkingDownload' }, LATER: { target: 'dismissed' } }
+					},
+					checkingDownload: {
+						meta: {
+							notice: {
+								text: m['status.loading'](),
+								action: 'RETRY',
+								actionLabel: m['actions.retry']()
+							}
+						},
+						after: { 15000: { target: 'downloadFailed' } },
+						invoke: {
+							src: 'checkUpdate',
+							input: ({ context }) => {
+								if (!context.registration) throw new Error('Missing service worker registration')
+								return context.registration
+							},
+							onDone: { target: 'idle' },
+							onError: { target: 'downloadFailed' }
+						}
+					},
 					ready: {
 						meta: { notice: acceptNotice(m['pwa_update.available']()) },
 						on: { ACCEPT: { target: 'checking' }, LATER: { target: 'dismissed' } }
@@ -186,9 +225,18 @@ export function selectPwaUpdateView(
 ): PwaUpdateView {
 	if (snapshot.matches({ watching: 'ready' })) return 'ready'
 	if (snapshot.matches({ watching: 'reloadReady' })) return 'reload'
-	if (snapshot.matches({ watching: 'activating' }) || snapshot.matches({ watching: 'reloading' }))
+	if (
+		snapshot.matches({ watching: 'activating' }) ||
+		snapshot.matches({ watching: 'reloading' }) ||
+		snapshot.matches({ watching: 'checkingDownload' })
+	)
 		return 'busy'
-	if (snapshot.matches({ watching: 'failed' }) || snapshot.matches('unavailable')) return 'failed'
+	if (
+		snapshot.matches({ watching: 'failed' }) ||
+		snapshot.matches({ watching: 'downloadFailed' }) ||
+		snapshot.matches('unavailable')
+	)
+		return 'failed'
 	return 'hidden'
 }
 

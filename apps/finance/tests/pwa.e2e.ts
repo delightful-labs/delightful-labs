@@ -412,6 +412,85 @@ test(
 	}
 )
 
+test('a failed asset download keeps the current app usable and Retry downloads the update again', async ({
+	page,
+	context,
+	browserName
+}) => {
+	test.skip(browserName !== 'chromium', 'Service-worker request interception uses Chromium')
+	await navigateSidebar(page, 'Accounts')
+	await openCreationModal(page, 'Add Account')
+	await creationDialog(page, 'Add Account')
+		.getByLabel('Account name')
+		.fill('Saved through a failed update')
+	await creationDialog(page, 'Add Account').getByLabel('Account type').selectOption('bank')
+	await creationDialog(page, 'Add Account')
+		.getByRole('button', { name: 'Add Account', exact: true })
+		.click()
+	await expect(creationDialog(page, 'Add Account').getByRole('status')).toContainText(
+		'Saved through a failed update'
+	)
+	await page.goto('/expenses/new')
+	const description = page.getByLabel('Description', { exact: true })
+	await description.fill('Draft retained during a failed download')
+	const originalController = await page.evaluateHandle(() => navigator.serviceWorker.controller)
+	const workerPath = '.svelte-kit/output/client/service-worker.js'
+	const original = await readFile(workerPath, 'utf8')
+	const assetRoute = '**/favicon-96x96.png'
+	let failedAssetRequests = 0
+	await context.route(assetRoute, async (route) => {
+		failedAssetRequests += 1
+		await route.fulfill({ status: 404, body: 'Temporary missing build asset' })
+	})
+	let navigations = 0
+	page.on('framenavigated', (frame) => {
+		if (frame === page.mainFrame()) navigations += 1
+	})
+	try {
+		// Fail a real precache request, then retry identical worker bytes when the asset recovers.
+		await writeFile(workerPath, `${original}\n// Download recovery fixture\n`)
+		await page.evaluate(async () => {
+			try {
+				await (await navigator.serviceWorker.ready).update()
+			} catch (error) {
+				if (!(error instanceof TypeError)) throw error
+			}
+		})
+		const sidebar = page.getByRole('complementary', { name: 'Main navigation', exact: true })
+		await expect(
+			sidebar.getByRole('status').filter({
+				hasText: 'The update could not be completed. You can try again.'
+			})
+		).toBeVisible()
+		await expect(sidebar.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled()
+		expect(failedAssetRequests).toBeGreaterThan(0)
+		expect(
+			await originalController.evaluate(
+				(controller) => controller === navigator.serviceWorker.controller
+			)
+		).toBe(true)
+		await expect(description).toHaveValue('Draft retained during a failed download')
+		expect(navigations).toBe(0)
+
+		await context.unroute(assetRoute)
+		await sidebar.getByRole('button', { name: 'Try again', exact: true }).click()
+		const accept = sidebar.getByRole('button', { name: 'Update and reload', exact: true })
+		await expect(accept).toBeVisible()
+		await expect(description).toHaveValue('Draft retained during a failed download')
+		expect(navigations).toBe(0)
+		await accept.click()
+		await expect(description).toHaveValue('')
+		await expect(page.getByRole('combobox', { name: 'Account', exact: true })).toContainText(
+			'Saved through a failed update'
+		)
+		expect(navigations).toBe(1)
+	} finally {
+		await context.unroute(assetRoute)
+		await writeFile(workerPath, original)
+		await originalController.dispose()
+	}
+})
+
 test('an activation error shows retry and retry activates the waiting update', async ({ page }) => {
 	await withReadyUpdate(page, async () => {
 		await expect(updateAction(page)).toBeVisible()
