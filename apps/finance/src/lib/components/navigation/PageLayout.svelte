@@ -59,6 +59,5 @@
 		grid-row: 2;
 		min-inline-size: 0;
 		min-block-size: 0;
-		overflow-x: auto;
 	}
 </style>

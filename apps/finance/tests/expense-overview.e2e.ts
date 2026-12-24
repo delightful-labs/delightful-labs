@@ -443,10 +443,22 @@ for (const path of ['/accounts', '/settings/categories', '/settings/tags']) {
 			expect(bounds).not.toBeNull()
 			expect(bounds?.x).toBeGreaterThanOrEqual(0)
 			expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390)
-			await region.focus()
+			await region.evaluate((element) => element.focus({ preventScroll: true }))
 			await region.press('ArrowRight')
 			await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
 			await withinViewport(page)
+			expect(
+				await region.evaluate((element) => {
+					const overflowingAncestors: string[] = []
+					for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+						const original = parent.scrollLeft
+						parent.scrollLeft = 1
+						if (parent.scrollLeft !== original) overflowingAncestors.push(parent.tagName)
+						parent.scrollLeft = original
+					}
+					return overflowingAncestors
+				})
+			).toEqual([])
 			expect((await heading.boundingBox())?.x).toBe(before?.x)
 			await expect(heading).toBeInViewport()
 		}
