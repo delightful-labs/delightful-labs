@@ -29,7 +29,8 @@ test(
 		await amount.fill('12.34')
 		await expect(save).toBeDisabled()
 		await context.setOffline(true)
-		await amount.fill('56.78')
+		await amount.fill('5678.90')
+		await expect(amount).toHaveValue('5,678.90')
 		await save.click()
 		await expect(page.getByText('Transaction saved.', { exact: true })).toBeVisible()
 		await expect(amount).toBeEnabled()
@@ -40,13 +41,13 @@ test(
 		await expect
 			.poll(() => persisted(page, seed.id))
 			.toMatchObject({
-				amountMinor: 5678,
+				amountMinor: 567890,
 				memo: 'Second save',
 				links: [{ id: seed.linkId, tagId: seed.tagId }]
 			})
 		await context.setOffline(false)
 		await page.reload()
-		await expect(amount).toHaveValue('56.78')
+		await expect(amount).toHaveValue('5,678.90')
 		await expect(page.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue(
 			'Second save'
 		)
@@ -184,16 +185,17 @@ test(
 		await page.goto(`/expenses/${seed.id}`)
 		const amount = page.getByLabel('Amount', { exact: true })
 		const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
-		for (const [text, amountMinor] of [
-			['21474836.48', 2_147_483_648],
-			['90071992547409.91', Number.MAX_SAFE_INTEGER]
-		] satisfies [string, number][]) {
+		for (const [text, display, amountMinor] of [
+			['21474836.48', '21,474,836.48', 2_147_483_648],
+			['90071992547409.91', '90,071,992,547,409.91', Number.MAX_SAFE_INTEGER]
+		] satisfies [string, string, number][]) {
 			await amount.fill(text)
+			await expect(amount).toHaveValue(display)
 			await save.click()
 			await expect(save).toBeDisabled()
 			await expect.poll(() => persisted(page, seed.id)).toMatchObject({ amountMinor })
 			await page.reload()
-			await expect(amount).toHaveValue(text)
+			await expect(amount).toHaveValue(display)
 		}
 		await amount.fill('90071992547409.92')
 		await save.click()

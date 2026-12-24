@@ -35,7 +35,8 @@ test(
 		await expect(page.getByLabel('Source Account', { exact: true })).toBeVisible()
 		await page.getByLabel('Source Account', { exact: true }).selectOption(accounts.checkingId)
 		await page.getByLabel('Destination Account', { exact: true }).selectOption(accounts.cardId)
-		await page.getByLabel('Amount', { exact: true }).fill('42.17')
+		await page.getByLabel('Amount', { exact: true }).pressSequentially('4242.17')
+		await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4,242.17')
 		await page.getByLabel('Description', { exact: true }).fill('  Pay off credit card  ')
 		await page.getByLabel('Date', { exact: true }).fill('2026-10-25')
 		await context.setOffline(true)
@@ -47,7 +48,7 @@ test(
 				rows: [
 					expect.objectContaining({
 						kind: 'expense',
-						amountMinor: 4217,
+						amountMinor: 424217,
 						currency: 'USD',
 						bookedOn: '2026-10-25',
 						description: 'Pay off credit card'
@@ -57,9 +58,9 @@ test(
 					expect.objectContaining({
 						expenseAccountId: accounts.checkingId,
 						incomeAccountId: accounts.cardId,
-						expenseAmountMinor: 4217,
+						expenseAmountMinor: 424217,
 						expenseCurrency: 'USD',
-						incomeAmountMinor: 4217,
+						incomeAmountMinor: 424217,
 						incomeCurrency: 'USD'
 					})
 				]
@@ -73,7 +74,7 @@ test(
 			expect.objectContaining({
 				id: transfer.incomeTransactionId,
 				kind: 'income',
-				amountMinor: 4217,
+				amountMinor: 424217,
 				currency: 'USD',
 				bookedOn: '2026-10-25',
 				description: 'Pay off credit card',
@@ -98,8 +99,10 @@ test(
 		const incomeAmount = page.getByLabel('Destination Amount', { exact: true })
 		await expect(expenseAmount).toBeVisible()
 		await expect(incomeAmount).toBeVisible()
-		await expenseAmount.fill('42.17')
-		await incomeAmount.fill('65000.00')
+		await expenseAmount.pressSequentially('4242.17')
+		await incomeAmount.pressSequentially('65000.00')
+		await expect(expenseAmount).toHaveValue('4,242.17')
+		await expect(incomeAmount).toHaveValue('65,000.00')
 		await page.getByLabel('Date', { exact: true }).fill('2026-10-25')
 		await context.setOffline(true)
 		await page.getByRole('button', { name: 'Save Transfer', exact: true }).click()
@@ -111,7 +114,7 @@ test(
 		expect(expense.rows).toEqual([
 			expect.objectContaining({
 				kind: 'expense',
-				amountMinor: 4217,
+				amountMinor: 424217,
 				currency: 'USD',
 				description: null
 			})
@@ -127,7 +130,7 @@ test(
 		expect(transfer).toMatchObject({
 			expenseAccountId: accounts.checkingId,
 			incomeAccountId: accounts.tanzanianAccountId,
-			expenseAmountMinor: 4217,
+			expenseAmountMinor: 424217,
 			expenseCurrency: 'USD',
 			incomeAmountMinor: 6500000,
 			incomeCurrency: 'TZS'
@@ -176,7 +179,7 @@ for (const desktop of [true, false]) {
 			)
 			await expect(content.getByLabel('Source Amount', { exact: true })).toHaveValue('42.17')
 			await expect(content.getByLabel('Destination Amount', { exact: true })).toHaveValue(
-				'65000.00'
+				'65,000.00'
 			)
 			await expect(content.getByLabel('Source Date', { exact: true })).toHaveValue('2026-10-25')
 			await expect(content.getByLabel('Destination Date', { exact: true })).toHaveValue(
@@ -209,7 +212,7 @@ for (const desktop of [true, false]) {
 			}
 			await incomeLink.click()
 			await expect(page).toHaveURL((url) => url.pathname === `/income/${pair.incomeId}`)
-			await expect(content.getByLabel('Amount', { exact: true })).toHaveValue('65000.00')
+			await expect(content.getByLabel('Amount', { exact: true })).toHaveValue('65,000.00')
 			await page.goBack()
 			await expenseLink.click()
 			await expect(page).toHaveURL((url) => url.pathname === `/expenses/${pair.expenseId}`)
