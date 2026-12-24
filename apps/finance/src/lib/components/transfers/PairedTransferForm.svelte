@@ -93,10 +93,11 @@
 					currencyLabel={expenseAccount?.currency ?? 'USD'}
 					id="transfer-expense-amount"
 					name="expenseAmount"
+					grouping
 					bind:value={expenseAmount}
 					inputmode="decimal"
 					autocomplete="off"
-					pattern={amountInputPattern(expenseAccount?.currency ?? 'USD')}
+					pattern={amountInputPattern(expenseAccount?.currency ?? 'USD', true)}
 					aria-invalid={fieldInvalid('expenseAmount') || undefined}
 					required
 				/>
@@ -111,10 +112,11 @@
 					currencyLabel={incomeAccount?.currency ?? 'USD'}
 					id="transfer-income-amount"
 					name="incomeAmount"
+					grouping
 					bind:value={incomeAmount}
 					inputmode="decimal"
 					autocomplete="off"
-					pattern={amountInputPattern(incomeAccount?.currency ?? 'USD')}
+					pattern={amountInputPattern(incomeAccount?.currency ?? 'USD', true)}
 					aria-invalid={fieldInvalid('incomeAmount') || undefined}
 					required
 				/>
@@ -131,10 +133,11 @@
 					currencyLabel={expenseAccount?.currency ?? 'USD'}
 					id="transfer-amount"
 					name="amount"
+					grouping
 					bind:value={sharedAmount}
 					inputmode="decimal"
 					autocomplete="off"
-					pattern={amountInputPattern(expenseAccount?.currency ?? 'USD')}
+					pattern={amountInputPattern(expenseAccount?.currency ?? 'USD', true)}
 					aria-invalid={fieldInvalid('amount') || undefined}
 					required
 				/>

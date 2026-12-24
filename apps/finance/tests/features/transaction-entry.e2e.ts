@@ -98,7 +98,8 @@ for (const scenario of formScenarios) {
 			await expect(page.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue('')
 			await account.selectOption({ label: 'Business checking · USD' })
 			await category.selectOption({ label: 'Business category' })
-			await page.getByLabel(/Amount/).fill('42.50')
+			await page.getByLabel(/Amount/).pressSequentially('4242.50')
+			await expect(page.getByLabel(/Amount/)).toHaveValue('4,242.50')
 			await page.getByLabel('Date', { exact: true }).fill('2026-10-13')
 			await page.getByLabel('Memo (additional notes)', { exact: true }).fill(scenario.memo)
 			if (scenario.kind === 'income') {
@@ -155,7 +156,7 @@ for (const scenario of formScenarios) {
 			expect(saved.rows).toHaveLength(1)
 			expect(saved.rows[0]).toMatchObject({
 				kind: scenario.kind,
-				amountMinor: 4250,
+				amountMinor: 424250,
 				bookedOn: '2026-10-13'
 			})
 			if (scenario.kind === 'income') {

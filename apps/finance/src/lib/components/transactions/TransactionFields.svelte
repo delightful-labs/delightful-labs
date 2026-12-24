@@ -115,9 +115,10 @@
 		aria-invalid={fieldInvalid(issues, 'amount') || undefined}
 		{disabled}
 		name="amount"
+		grouping
 		inputmode="decimal"
 		autocomplete="off"
-		pattern={amountInputPattern(selectedAccountCurrency)}
+		pattern={amountInputPattern(selectedAccountCurrency, true)}
 		defaultValue={initialTransaction
 			? minorUnitsToInput(initialTransaction.amountMinor, initialTransaction.currency)
 			: ''}
