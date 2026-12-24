@@ -1,3 +1,4 @@
+import { createAccountRenameFormOptions } from '../accounts/account-rename.js'
 import { createAccountCatalogFormOptions } from '../management/account-catalog-form.js'
 import type { SharingCapability } from 'delightful-local-first/workspace/sharing/contracts'
 import type { AccountSharingBundle } from '../../validation/accounts.js'
@@ -383,6 +384,12 @@ export function fixture(
 					binding,
 					accountOrderStorage,
 					classification: {
+						renameAccount: createAccountRenameFormOptions({
+							binding,
+							db: formDb,
+							isCurrent: () => true,
+							observe: () => observe().classification
+						}),
 						catalog: createAccountCatalogFormOptions({
 							binding,
 							observe: () => observe().classification,

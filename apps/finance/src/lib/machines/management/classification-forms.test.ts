@@ -1,3 +1,4 @@
+import { createAccountRenameFormOptions } from '../accounts/account-rename.js'
 import { createAccountCatalogFormOptions } from './account-catalog-form.js'
 import { Transaction } from 'jazz-tools'
 import { app } from '../../queries.js'
@@ -95,6 +96,12 @@ function fixture(held = false) {
 	)
 	vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const owner = createClassificationOwner({
+		renameAccount: createAccountRenameFormOptions({
+			binding,
+			observe: () => observation,
+			db: { beginTransaction: () => tx },
+			isCurrent: () => true
+		}),
 		catalog: createAccountCatalogFormOptions({
 			binding,
 			observe: () => observation,

@@ -1,3 +1,4 @@
+import { createAccountRenameFormOptions } from '../../machines/accounts/account-rename.js'
 import { createAccountCatalogFormOptions } from '../../machines/management/account-catalog-form.js'
 import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
 import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
@@ -637,6 +638,12 @@ export function createFinanceWorkerBinding({
 					...workspaceNamingWrites(db)
 				}),
 				classification: {
+					renameAccount: createAccountRenameFormOptions({
+						binding,
+						db,
+						isCurrent,
+						observe: () => observe().classification
+					}),
 					catalog: createAccountCatalogFormOptions({
 						binding,
 						db,

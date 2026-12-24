@@ -1,3 +1,4 @@
+import { canRenameAccount } from '../management/management.js'
 import { realmCloseMachine, selectRealmCloseIssue } from 'delightful-local-first/worker/realm-close'
 import { selectSampleTransactionsView } from '../samples/sample-transactions.js'
 import { m } from '../../paraglide/messages.js'
@@ -2617,6 +2618,7 @@ export function selectFinanceWorkerView(
 					statusText: archive.view.statusText,
 					rows: orderedAccounts.map((account) => ({
 						account,
+						canRename: canRenameAccount(observations.classification, account.id),
 						action: archiveRows.get(account.id)?.action ?? 'unavailable',
 						control: archiveRows.get(account.id)?.control ?? accountArchiveControl('unavailable')
 					})),

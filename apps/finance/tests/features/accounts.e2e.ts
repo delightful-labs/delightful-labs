@@ -240,8 +240,18 @@ for (const scenario of archiveScenarios) {
 					.filter({ has: subject.getByRole('cell', { name: 'Permission checking', exact: true }) })
 				await expect(row).toBeVisible()
 				const accountActions = await openAccountActions(subject, 'Permission checking')
+				await expect(
+					accountActions.getByRole('textbox', { name: 'Account name', exact: true })
+				).toHaveCount(scenario.canArchive ? 1 : 0)
 				const archive = accountActions.getByRole('button', { name: 'Archive', exact: true })
 				if (scenario.canArchive) {
+					const dialog = subject.getByRole('dialog')
+					await dialog.getByLabel('Account name').fill('Permission renamed')
+					await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+					await expect(dialog.getByRole('status')).toHaveText('Account Permission renamed saved.')
+					await dialog.getByLabel('Account name').fill('Permission checking')
+					await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+					await expect(dialog.getByRole('status')).toHaveText('Account Permission checking saved.')
 					await expect(archive).toBeEnabled()
 					await archive.click()
 					await expect(

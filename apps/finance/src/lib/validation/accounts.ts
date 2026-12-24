@@ -24,6 +24,10 @@ export const accountFormSchema = appAccountSchema
 
 export type AccountFormValues = z.output<typeof accountFormSchema>
 
+export const accountRenameSchema = appAccountSchema
+	.pick({ organizationId: true, name: true })
+	.extend({ accountId: z.uuid() })
+
 export const accountArchiveSchema = appAccountSchema
 	.pick({ organizationId: true })
 	.extend({ accountId: z.uuid() })

@@ -16,7 +16,7 @@ import type {
 	ManagementReason,
 	ManagementScope
 } from '#lib/contracts/management-contract.js'
-import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import { canWriteAccount, canEditAccountSettings } from '#lib/domain/organization-permissions.js'
 import {
 	canManageCategory,
 	selectAccountCatalog,
@@ -83,6 +83,10 @@ export function managementAccounts(facts: ManagementObservation) {
 
 function canManageIntent(facts: ManagementObservation) {
 	const intent = facts.intent
+	if (intent?.kind === 'renameAccount')
+		return (
+			intent.organizationId === facts.organizationId && canRenameAccount(facts, intent.accountId)
+		)
 	if (intent?.kind === 'shareCatalog') return selectAccountCatalog(facts, intent) !== null
 	if (intent?.kind === 'archiveCategory') return canManageCategory(facts, intent.id)
 	if (intent?.kind === 'archiveTag') return canManageTag(facts, intent.id)
@@ -90,6 +94,25 @@ function canManageIntent(facts: ManagementObservation) {
 	return (
 		canCreateInAccount(facts, null) ||
 		facts.accounts.some((account) => canCreateInAccount(facts, account.id))
+	)
+}
+
+export function canRenameAccount(facts: ManagementObservation, accountId: string) {
+	return (
+		facts.sessionReady &&
+		!!facts.binding &&
+		!!facts.identityId &&
+		!!facts.organizationId &&
+		!facts.loading &&
+		!facts.failed &&
+		facts.membership?.userId === facts.identityId &&
+		facts.accounts.some(
+			(account) =>
+				account.id === accountId &&
+				account.organizationId === facts.organizationId &&
+				account.archivedAt === null
+		) &&
+		canEditAccountSettings(facts.membership, facts.organizationId, accountId, facts.grants)
 	)
 }
 export function createManagementAvailability(binding: object) {
