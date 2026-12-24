@@ -210,9 +210,9 @@ it.each(['concurrent', 'edited-after-discovery', 'occupied-workspace'])(
 				app.categories.where({ organizationId: first.workspaceId }),
 				{ tier: ReadTier.Remote }
 			)
-			expect(categories.filter((row) => row.kind === 'expense')).toHaveLength(5)
-			expect(categories.filter((row) => row.kind === 'income')).toHaveLength(3)
-			expect(new Set(categories.map((row) => `${row.kind}:${row.name}`)).size).toBe(8)
+			expect(categories.filter((row) => row.kind === 'expense')).toHaveLength(6)
+			expect(categories.filter((row) => row.kind === 'income')).toHaveLength(4)
+			expect(new Set(categories.map((row) => `${row.kind}:${row.name}`)).size).toBe(10)
 			expect(profiles[0]).toMatchObject({
 				id: first.identityId,
 				initialWorkspaceId: first.workspaceId

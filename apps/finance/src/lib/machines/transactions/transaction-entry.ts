@@ -29,6 +29,7 @@ import {
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
 import {
 	independentTransactionFormSchema,
+	defaultTransactionCategory,
 	type TransactionSaveValues
 } from '#lib/validation/transactions.js'
 import type { AppTransaction, IncomePaymentMethod } from '#lib/domain/transaction.js'
@@ -109,7 +110,12 @@ export function transactionAccountOptions(facts: TransactionEntryObservation) {
 		return {
 			accountId: account.id,
 			categories,
-			defaultCategoryId: categories.find((row) => row.isSystem)?.id ?? null,
+			defaultCategoryId:
+				defaultTransactionCategory({
+					organizationId: facts.organizationId,
+					kind: facts.kind,
+					categories
+				})?.id ?? null,
 			tagSuggestions: applicableTransactionTags(facts, account.id).map(({ id, name }) => ({
 				id,
 				name

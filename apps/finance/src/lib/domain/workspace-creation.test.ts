@@ -17,7 +17,11 @@ describe('workspace creation payload', () => {
 			...input,
 			organizationId: '22222222-2222-4222-8222-222222222222'
 		})
-		expect(attempt.categories.map(({ id }) => id)).toEqual([
+		expect(
+			attempt.categories
+				.filter((category) => category.systemPurpose !== 'transfer')
+				.map(({ id }) => id)
+		).toEqual([
 			'9fd2bcfc-cdb4-5276-9fcb-b999077a3109',
 			'192c1d03-fa80-53bd-a950-91db19bfebbe',
 			'd5ea5f9c-6f10-56e9-a544-617ff479d553',
@@ -26,6 +30,13 @@ describe('workspace creation payload', () => {
 			'558276d3-f47e-58dc-b3c0-d2a4d09cb2dd',
 			'2ba045d6-cd27-55db-8962-a5b9d1ed2af0',
 			'be552916-de7d-5238-b7f9-1819cd54102c'
+		])
+	})
+	it('includes protected Transfer categories for both transaction kinds', async () => {
+		const attempt = await prepareWorkspaceCreation(input)
+		expect(attempt.categories.filter((category) => category.systemPurpose === 'transfer')).toEqual([
+			expect.objectContaining({ name: 'Transfer', kind: 'expense', isSystem: true }),
+			expect.objectContaining({ name: 'Transfer', kind: 'income', isSystem: true })
 		])
 	})
 	it('keeps attempt and seed identities stable across retries and label changes', async () => {
@@ -66,7 +77,7 @@ describe('workspace creation payload', () => {
 		).toBe(false)
 		expect(
 			attempt.categories
-				.filter((category) => category.isSystem)
+				.filter((category) => category.isSystem && category.systemPurpose !== 'transfer')
 				.map((category) => category.kind)
 				.sort()
 		).toEqual(['expense', 'income'])

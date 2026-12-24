@@ -251,6 +251,17 @@ describe('default category', () => {
 			).toBe(false)
 		}
 	)
+	it('keeps Uncategorized as the default when a Transfer system category appears first', () => {
+		const transfer = {
+			...system,
+			id: '55555555-5555-4555-8555-555555555555',
+			name: 'Transfer',
+			systemPurpose: 'transfer'
+		} satisfies Category
+		expect(defaultTransactionCategory({ ...options(), categories: [transfer, system] })?.id).toBe(
+			system.id
+		)
+	})
 	it('rejects an invalid explicit category rather than substituting the default', () => {
 		const current = { ...options(), categories: [category, system] }
 		expect(

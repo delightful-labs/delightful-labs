@@ -367,15 +367,27 @@ export function createFinanceWorkerBinding({
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTransactionCategory.array().safeParse(
-							rows.map(({ id, organizationId, name, kind, isSystem, deleted, archivedAt }) => ({
-								id,
-								organizationId,
-								name,
-								kind,
-								isSystem,
-								deleted,
-								archivedAt
-							}))
+							rows.map(
+								({
+									id,
+									organizationId,
+									name,
+									kind,
+									isSystem,
+									systemPurpose,
+									deleted,
+									archivedAt
+								}) => ({
+									id,
+									organizationId,
+									name,
+									kind,
+									isSystem,
+									systemPurpose,
+									deleted,
+									archivedAt
+								})
+							)
 						)
 						if (isCurrent() && decoded.success) publish(decoded.data)
 						else failed()
@@ -668,6 +680,7 @@ export function createFinanceWorkerBinding({
 								name: row.name,
 								kind: row.kind,
 								isSystem: row.isSystem,
+								systemPurpose: row.systemPurpose ?? null,
 								deleted: row.deleted,
 								archivedAt: row.archivedAt ?? null
 							})

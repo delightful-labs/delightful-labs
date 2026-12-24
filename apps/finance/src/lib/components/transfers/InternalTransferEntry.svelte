@@ -13,8 +13,18 @@
 	}
 	function formCommand(event: Event, type: 'SUBMIT' | 'CHANGE') {
 		if (type === 'SUBMIT') event.preventDefault()
-		if (event.currentTarget instanceof HTMLFormElement)
-			send({ type, values: Object.fromEntries(new FormData(event.currentTarget)) })
+		if (event.currentTarget instanceof HTMLFormElement) {
+			const data = new FormData(event.currentTarget)
+			send({
+				type,
+				values: {
+					...Object.fromEntries([...data].filter((entry) => typeof entry[1] === 'string')),
+					attachments: data
+						.getAll('attachments')
+						.filter((entry): entry is File => entry instanceof File && entry.size > 0)
+				}
+			})
+		}
 	}
 </script>
 

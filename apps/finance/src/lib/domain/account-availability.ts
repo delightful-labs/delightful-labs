@@ -80,6 +80,7 @@ export function tagsForAccount(facts: Access & { tags: readonly Tag[] }, account
 }
 
 type SystemCategory = Pick<Category, 'id' | 'organizationId' | 'kind' | 'isSystem' | 'deleted'> & {
+	systemPurpose?: 'transfer' | null | undefined
 	archivedAt: Date | number | null
 }
 
@@ -92,6 +93,7 @@ export function systemCategoriesForAccount(
 		(category) =>
 			category.organizationId === organizationId &&
 			category.isSystem &&
+			category.systemPurpose !== 'transfer' &&
 			!category.deleted &&
 			category.archivedAt === null
 	)

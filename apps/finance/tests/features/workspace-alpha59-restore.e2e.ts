@@ -31,7 +31,7 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 
 // Restored definitions have no creation-only availability nonce.
 const sharingDefaults: Record<string, Record<string, unknown>> = {
-	categories: { initialAvailabilityId: null, deleted: false },
+	categories: { initialAvailabilityId: null, deleted: false, systemPurpose: null },
 	tags: { initialAvailabilityId: null }
 }
 

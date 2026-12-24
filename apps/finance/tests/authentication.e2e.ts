@@ -139,8 +139,8 @@ test(
 			)
 			const category = otherPage.getByLabel('Category', { exact: true })
 			for (const { path, categoryCount } of [
-				{ path: 'expenses', categoryCount: 5 },
-				{ path: 'income', categoryCount: 3 }
+				{ path: 'expenses', categoryCount: 6 },
+				{ path: 'income', categoryCount: 4 }
 			]) {
 				await otherPage.goto(`/${path}/new?workspace=${workspaceId}`)
 				// Preserve the category-record count, plus one placeholder and one creation action.

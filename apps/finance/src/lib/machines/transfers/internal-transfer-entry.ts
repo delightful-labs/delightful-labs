@@ -1,3 +1,4 @@
+import { transactionAttachmentSelectionSchema } from '#lib/domain/transaction-attachments.js'
 import { m } from '../../paraglide/messages.js'
 import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
 import { canWriteAccount } from '#lib/domain/organization-permissions.js'
@@ -121,7 +122,8 @@ function createPersistence(dependencies: Dependencies) {
 								expenseCurrency: values.expenseCurrency,
 								incomeCurrency: values.incomeCurrency,
 								bookedOn: values.bookedOn,
-								description: values.description
+								description: values.description,
+								attachments: values.attachments
 							}
 						}
 					},
@@ -513,7 +515,8 @@ const transferEntryFields = {
 	expenseAccountId: z.uuid(),
 	incomeAccountId: z.uuid(),
 	bookedOn: dateOnlyText,
-	description: independentTransactionSchema.options[0].shape.description
+	description: independentTransactionSchema.options[0].shape.description,
+	attachments: transactionAttachmentSelectionSchema
 }
 
 export const internalTransferEntrySchema = z
@@ -548,7 +551,8 @@ export const internalTransferEntrySchema = z
 				expenseCurrency: values.currency,
 				incomeCurrency: values.currency,
 				bookedOn: values.bookedOn,
-				description: values.description
+				description: values.description,
+				attachments: values.attachments
 			}
 		}
 		const expenseAmount = amountText(values.expenseCurrency).safeParse(values.expenseAmount)
@@ -576,7 +580,8 @@ export const internalTransferEntrySchema = z
 			expenseCurrency: values.expenseCurrency,
 			incomeCurrency: values.incomeCurrency,
 			bookedOn: values.bookedOn,
-			description: values.description
+			description: values.description,
+			attachments: values.attachments
 		}
 	})
 

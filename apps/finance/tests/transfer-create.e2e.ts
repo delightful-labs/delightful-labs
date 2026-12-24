@@ -38,6 +38,13 @@ test(
 		await page.getByLabel('Amount', { exact: true }).pressSequentially('4242.17')
 		await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4,242.17')
 		await page.getByLabel('Description', { exact: true }).fill('  Pay off credit card  ')
+		const image = Buffer.from(
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+			'base64'
+		)
+		await page
+			.locator('input[name="attachments"]')
+			.setInputFiles({ name: 'transfer.png', mimeType: 'image/png', buffer: image })
 		await page.getByLabel('Date', { exact: true }).fill('2026-10-25')
 		await context.setOffline(true)
 		await page.getByRole('button', { name: 'Save Transfer', exact: true }).click()
@@ -51,7 +58,9 @@ test(
 						amountMinor: 424217,
 						currency: 'USD',
 						bookedOn: '2026-10-25',
-						description: 'Pay off credit card'
+						description: 'Pay off credit card',
+						categoryName: 'Transfer',
+						systemPurpose: 'transfer'
 					})
 				],
 				links: [
@@ -78,10 +87,31 @@ test(
 				currency: 'USD',
 				bookedOn: '2026-10-25',
 				description: 'Pay off credit card',
+				categoryName: 'Transfer',
+				systemPurpose: 'transfer',
 				internalTransferId: transfer.id
 			})
 		])
 		expect(transfer.expenseTransactionId).toBe(expense.rows[0]?.id)
+		const outgoingImages = await financeFixture(
+			page,
+			'transaction-attachments.e2e:5',
+			transfer.expenseTransactionId
+		)
+		const incomingImages = await financeFixture(
+			page,
+			'transaction-attachments.e2e:5',
+			transfer.incomeTransactionId
+		)
+		for (const images of [outgoingImages, incomingImages])
+			expect(images).toEqual([
+				expect.objectContaining({
+					fileName: 'transfer.png',
+					mimeType: 'image/png',
+					bytes: [...image]
+				})
+			])
+		expect(outgoingImages[0]?.fileId).not.toBe(incomingImages[0]?.fileId)
 	}
 )
 
@@ -116,7 +146,9 @@ test(
 				kind: 'expense',
 				amountMinor: 424217,
 				currency: 'USD',
-				description: null
+				description: null,
+				categoryName: 'Transfer',
+				systemPurpose: 'transfer'
 			})
 		])
 		expect(income.rows).toEqual([
@@ -124,7 +156,9 @@ test(
 				kind: 'income',
 				amountMinor: 6500000,
 				currency: 'TZS',
-				description: null
+				description: null,
+				categoryName: 'Transfer',
+				systemPurpose: 'transfer'
 			})
 		])
 		expect(transfer).toMatchObject({

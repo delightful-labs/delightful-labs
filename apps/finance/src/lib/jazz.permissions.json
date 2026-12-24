@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.permissions.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "828d241f4e4ec2fc42f977f885ecb0b7d22417c2a6e27f0f3d9cdbbc2173f631"
+    "sha256": "48a67e3bdee537bbc87874063631e66ad0aa05668db0bb7e46cc67912830685b"
   },
   "tables": {
     "accountCategories": {
@@ -138,7 +138,8 @@
                       }
                     ]
                   },
-                  "exists categories(id = this.categoryId, initialAvailabilityId = this.id)"
+                  "exists categories(id = this.categoryId, initialAvailabilityId = this.id)",
+                  "exists categories(id = this.categoryId, isSystem = true, systemPurpose = 'transfer', deleted = false)"
                 ]
               }
             ]
@@ -642,6 +643,17 @@
     "categories": {
       "read": {
         "anyOf": [
+          {
+            "allOf": [
+              {
+                "allOf": [
+                  "exists organizations(id = this.organizationId, deletionRequestedBy = null)",
+                  "exists organizationMembers(organizationId = this.organizationId, userId = session.user)"
+                ]
+              },
+              { "allOf": ["isSystem = true", "systemPurpose = 'transfer'", "deleted = false"] }
+            ]
+          },
           "exists organizations(id = this.organizationId, ownerId = session.user, deletionRequestedBy = session.user)",
           {
             "anyOf": [
@@ -681,7 +693,7 @@
           "allowedTo.read(tags)"
         ]
       },
-      "insert": "allOf((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) and deleted = false or (((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')) or (exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')))) and (isSystem = false and deleted = false) and initialAvailabilityId != null or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete'))",
+      "insert": "allOf((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) and deleted = false or (((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')) or (exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')))) and (isSystem = true and systemPurpose = 'transfer' and deleted = false) or (((exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'owner') or exists organizations(id = this.organizationId, deletionRequestedBy = null) and exists organizationMembers(organizationId = this.organizationId, userId = session.user, role = 'admin')) or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete')) or (exists (from accounts where accounts.organizationId = outer.organizationId join organizationMembers as entryMember on accounts.organizationId = entryMember.organizationId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('all')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') join organizationMembers as entryMember on entryGrant.membershipId = entryMember.id and entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')) or exists (from accounts where accounts.organizationId = outer.organizationId join accountMemberships as entryGrant on accounts.id = entryGrant.accountId and accounts.organizationId = entryGrant.organizationId where entryGrant.userId = session.user where entryGrant.access = text('write') where entryGrant.membershipId = null join organizationMembers as entryMember on entryGrant.organizationId = entryMember.organizationId and entryGrant.userId = entryMember.userId where entryMember.userId = session.user and entryMember.role in [text('member')] and entryMember.accountAccessMode = text('selected')))) and (isSystem = false and systemPurpose = null and deleted = false) and initialAvailabilityId != null or exists restoreOperations(workspaceId = this.organizationId, ownerId = session.user, status = 'incomplete'))",
       "update": {
         "old": {
           "allOf": [
@@ -754,7 +766,7 @@
                 }
               ]
             },
-            "exists categories(id = this.id, organizationId = this.organizationId, initialAvailabilityId = this.initialAvailabilityId, kind = this.kind, isSystem = this.isSystem, deleted = this.deleted)"
+            "exists categories(id = this.id, organizationId = this.organizationId, initialAvailabilityId = this.initialAvailabilityId, kind = this.kind, isSystem = this.isSystem, systemPurpose = this.systemPurpose, deleted = this.deleted)"
           ]
         }
       },

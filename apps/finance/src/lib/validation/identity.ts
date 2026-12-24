@@ -23,10 +23,12 @@ export const workspaceCreationAttemptSchema = z.strictObject({
 	workspace: appWorkspaceSchema,
 	categories: z
 		.array(
-			appCategorySchema.pick({ name: true, kind: true, isSystem: true }).extend({
-				id: z.uuid(),
-				isSystem: appCategorySchema.shape.isSystem.removeDefault()
-			})
+			appCategorySchema
+				.pick({ name: true, kind: true, isSystem: true, systemPurpose: true })
+				.extend({
+					id: z.uuid(),
+					isSystem: appCategorySchema.shape.isSystem.removeDefault()
+				})
 		)
 		.superRefine((categories, context) => {
 			if (new Set(categories.map((category) => category.id)).size !== categories.length) {
@@ -34,7 +36,10 @@ export const workspaceCreationAttemptSchema = z.strictObject({
 			}
 			for (const kind of [EXPENSE, INCOME]) {
 				if (
-					categories.filter((category) => category.kind === kind && category.isSystem).length !== 1
+					categories.filter(
+						(category) =>
+							category.kind === kind && category.isSystem && category.systemPurpose !== 'transfer'
+					).length !== 1
 				) {
 					context.addIssue({
 						code: 'custom',

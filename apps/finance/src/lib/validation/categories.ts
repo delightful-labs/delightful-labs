@@ -7,6 +7,7 @@ export const appCategorySchema = z.strictObject({
 	name: entityNameText,
 	kind: z.enum([EXPENSE, INCOME]),
 	isSystem: z.boolean().default(false),
+	systemPurpose: z.literal('transfer').nullable().optional(),
 	deleted: z.boolean().default(false),
 	archivedAt: z.date().nullable().default(null)
 })

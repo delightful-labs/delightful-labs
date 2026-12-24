@@ -655,6 +655,25 @@ describe('Finance native backup', { timeout: 30_000 }, () => {
 			await expect(h.request.release()).resolves.toBeUndefined()
 		}
 	)
+	it('preserves Transfer category purpose in a reopenable backup', async () => {
+		const graph = await seed()
+		await writer
+			.update(app.categories, graph.expenseCategory, {
+				name: 'Transfer',
+				systemPurpose: 'transfer'
+			})
+			.wait({ tier: 'global' })
+		const h = capture(graph)
+		expect(await toPromise(h.actor)).toMatchObject({ outcome: 'exported' })
+		const file = h.files[0]
+		if (!file) throw new Error('Missing backup')
+		const payload = await open(file)
+		expect(validateFinanceBackup(payload)).toBe(true)
+		expect(
+			decodeFinanceBackup(payload).categories.find((row) => row.id === graph.expenseCategory)
+		).toMatchObject({ name: 'Transfer', isSystem: true, systemPurpose: 'transfer' })
+	})
+
 	it('preserves a PDF attachment name, MIME and exact bytes in a reopenable backup', async () => {
 		const bytes = new TextEncoder().encode('%PDF-1.7\nunchanged source receipt\n%%EOF\n')
 		const graph = await seed('complete', {

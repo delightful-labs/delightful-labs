@@ -5,7 +5,8 @@ import {
 	transactionEntryScope,
 	sameTransactionEntryScope,
 	applicableTransactionTags,
-	applicableTransactionCategories
+	applicableTransactionCategories,
+	transactionAccountOptions
 } from './transaction-entry.js'
 import type { TransactionEntryObservation } from '#lib/contracts/transaction-entry-contract.js'
 import type { Tag } from '#lib/queries.js'
@@ -206,4 +207,28 @@ describe('transaction entry availability', () => {
 		}
 		expect(applicableTransactionTags(observation)).toEqual([compatible])
 	})
+})
+
+it('keeps the per-account ordinary default when Transfer is the first system category', () => {
+	const observation = facts()
+	const base = observation.categories[0]
+	if (!base) throw new Error('Missing category fixture')
+	const transfer = {
+		...base,
+		id: 'transfer',
+		isSystem: true,
+		systemPurpose: 'transfer'
+	} satisfies import('#lib/queries.js').Category
+	const ordinary = { ...base, id: 'uncategorized', isSystem: true, systemPurpose: null }
+	const accountId = observation.accounts[0]?.id ?? ''
+	const selected = transactionAccountOptions({
+		...observation,
+		categories: [transfer, ordinary],
+		accountCategories: [
+			{ id: 'transfer-link', organizationId, accountId, categoryId: transfer.id },
+			{ id: 'ordinary-link', organizationId, accountId, categoryId: ordinary.id }
+		]
+	})
+	expect(selected[0]?.defaultCategoryId).toBe(ordinary.id)
+	expect(selected[0]?.categories.map((category) => category.id)).toEqual([transfer.id, ordinary.id])
 })

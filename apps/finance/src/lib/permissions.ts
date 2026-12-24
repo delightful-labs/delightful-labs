@@ -711,6 +711,11 @@ export const permissions = definePermissions({
 	categories: {
 		read: (category) =>
 			anyOf(
+				allOf(isOrganizationMember(category.organizationId), {
+					isSystem: true,
+					systemPurpose: 'transfer',
+					deleted: false
+				}),
 				isDeletingWorkspaceOwner(category.organizationId),
 				definitionAdmin(category.organizationId),
 				definitionAvailability(
@@ -726,9 +731,14 @@ export const permissions = definePermissions({
 			allOf(
 				anyOf(
 					allOf(isAdmin(category.organizationId), { deleted: false }),
+					allOf(canCreateDefinition(category.organizationId), {
+						isSystem: true,
+						systemPurpose: 'transfer',
+						deleted: false
+					}),
 					allOf(
 						canCreateDefinition(category.organizationId),
-						{ isSystem: false, deleted: false },
+						{ isSystem: false, systemPurpose: null, deleted: false },
 						ne(category.initialAvailabilityId, null)
 					),
 					ownsIncompleteRestore(category.organizationId)
@@ -745,6 +755,7 @@ export const permissions = definePermissions({
 				initialAvailabilityId: old.initialAvailabilityId,
 				kind: old.kind,
 				isSystem: old.isSystem,
+				systemPurpose: old.systemPurpose,
 				deleted: old.deleted
 			}),
 		delete: (category) => isDeletingWorkspaceOwner(category.organizationId)
@@ -765,7 +776,8 @@ export const permissions = definePermissions({
 					exists.categories({ id: link.categoryId, organizationId: link.organizationId }),
 					anyOf(
 						isAdmin(link.organizationId),
-						link.category.where({ initialAvailabilityId: link.id })
+						link.category.where({ initialAvailabilityId: link.id }),
+						link.category.where({ isSystem: true, systemPurpose: 'transfer', deleted: false })
 					)
 				)
 			),

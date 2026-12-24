@@ -235,6 +235,7 @@ export function createTransactionImportMachine(dependencies: Dependencies) {
 								(row) =>
 									row.kind === context.kind &&
 									row.isSystem &&
+									row.systemPurpose !== 'transfer' &&
 									row.archivedAt === null &&
 									row.organizationId === context.account.organizationId
 							)
