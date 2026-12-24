@@ -389,7 +389,7 @@ async function selectWorkspaceUI(page: Page, id: string) {
 }
 async function archiveAccountUI(page: Page, name: string) {
 	await route(page, '/accounts')
-	await page.getByRole('button', { name: 'Manage ' + name, exact: true }).click()
+	await page.getByRole('button', { name: 'Edit ' + name, exact: true }).click()
 	await page
 		.getByRole('dialog', { name, exact: true })
 		.getByRole('button', { name: 'Archive', exact: true })

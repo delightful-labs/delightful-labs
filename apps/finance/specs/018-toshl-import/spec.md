@@ -44,6 +44,7 @@ existing envelope v2 files stay readable. The ordinary Finance profile remains v
 - Refuse unqualified FX, transfers, splits, recurrence, reminders and pending financial states.
 - Keep distinct identities; no fuzzy matching or cross-run deduplication.
 - Retain actual transaction categories with category-context tag mappings where necessary.
+- Include active system defaults for both expense and income independently of referenced source history; preserve existing mapped defaults. Verify account creation after Restore, including persistence after refresh.
 - Verify every captured and prepared member used by conversion; choose only approved receipts.
 - Enforce ordinary receipt, record and backup bounds, including room for normal Restore recovery
   and a later backup. Use atomic non-overwriting, owner-only output outside Git.

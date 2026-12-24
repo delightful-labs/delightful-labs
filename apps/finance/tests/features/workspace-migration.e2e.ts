@@ -5,7 +5,7 @@ import { toshlBackupFixture } from '../helpers/toshl-backup.js'
 import { installWorkspaceSettingsTest, start as startWorkspace } from '../helpers/workspace.js'
 import { financeFixture } from '../helpers/worker-fixture.js'
 import { persisted } from '../helpers/transactions.js'
-import { openCreationModal } from '../helpers/ui.js'
+import { openCreationModal, closeCreationModal } from '../helpers/ui.js'
 import { prepareArchiveOpen } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
 import { financeBackupLimits } from '../../src/lib/backup/limits.js'
@@ -69,6 +69,17 @@ test(
 			expect(actual.rows.transactionTags).toHaveLength(1)
 			expect(actual.rows.transactionAttachments).toHaveLength(2)
 			await restore.getByRole('button', { name: 'Open Workspace', exact: true }).click()
+			await page.goto(`/accounts?workspace=${actual.workspaceId}`)
+			const addAccount = await openCreationModal(page, 'Add Account')
+			await addAccount.getByLabel('Account name', { exact: true }).fill('After Toshl import')
+			await addAccount.getByLabel('Account type', { exact: true }).selectOption('bank')
+			await addAccount.getByRole('button', { name: 'Add Account', exact: true }).click()
+			await expect(addAccount.getByRole('status')).toHaveText('Account After Toshl import saved.')
+			await closeCreationModal(page)
+			await page.reload()
+			await expect(
+				page.getByRole('cell', { name: 'After Toshl import', exact: true })
+			).toBeVisible()
 			const route = `/expenses/${transaction.id}?workspace=${actual.workspaceId}`
 			await page.goto(route)
 			await installWorkspaceSettingsTest(page)

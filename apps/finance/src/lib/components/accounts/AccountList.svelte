@@ -100,8 +100,8 @@
 								}}
 							>
 								<TableActionContent
-									action="manage"
-									label={m['actions.manage_subject']({ subject: account.name })}
+									action="edit"
+									label={m['actions.edit_subject']({ subject: account.name })}
 								/>
 							</Button>
 						</td>

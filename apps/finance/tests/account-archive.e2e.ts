@@ -34,17 +34,13 @@ test(
 			'Account Archive checking archived.'
 		)
 		await expect(archive).toHaveCount(0)
-		await expect(
-			main.getByRole('button', { name: 'Manage Keep savings', exact: true })
-		).toBeEnabled()
+		await expect(main.getByRole('button', { name: 'Edit Keep savings', exact: true })).toBeEnabled()
 		await context.setOffline(false)
 		await page.reload()
 		await expect(main.getByRole('table', { name: 'Accounts', exact: true })).toBeVisible()
 		await expect(
-			main.getByRole('button', { name: 'Manage Archive checking', exact: true })
+			main.getByRole('button', { name: 'Edit Archive checking', exact: true })
 		).toHaveCount(0)
-		await expect(
-			main.getByRole('button', { name: 'Manage Keep savings', exact: true })
-		).toBeEnabled()
+		await expect(main.getByRole('button', { name: 'Edit Keep savings', exact: true })).toBeEnabled()
 	}
 )

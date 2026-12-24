@@ -189,7 +189,7 @@ def convert(source: Path, prepared: Path, output: Path, kinds: dict[str, str] | 
     payload = create_backup(records, attachments, capture["members"] + prepared_members, name)
     size = write_backup(output, payload)
     return {"status": "backup-written", "accounts": len(records["accounts"]),
-            "transactions": len(records["transactions"]), "categories": len(records["categories"]),
+            "transactions": len(records["transactions"]), "categories": sum(row["type"] == "categories" for row in payload["records"]),
             "tags": len(records["tags"]), "attachments": len(payload["attachments"]),
             "deletedEntriesExcluded": len(records["deletedEntries"]),
             "tagCategoryNormalizations": records["tagCategoryNormalizations"],

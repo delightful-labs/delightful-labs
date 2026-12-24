@@ -46,7 +46,7 @@ test('account duplicate names are rejected across account types offline, and arc
 	).toHaveCount(2)
 	const accountActions = await openAccountActions(page, 'Reserve')
 	await accountActions.getByRole('button', { name: 'Archive', exact: true }).click()
-	await expect(page.getByRole('button', { name: 'Manage Reserve', exact: true })).toHaveCount(0)
+	await expect(page.getByRole('button', { name: 'Edit Reserve', exact: true })).toHaveCount(0)
 	dialog = await openCreationModal(page, 'Add Account')
 	await dialog.getByLabel('Account name', { exact: true }).fill('reserve')
 	await saveDialog(dialog, 'Add Account')

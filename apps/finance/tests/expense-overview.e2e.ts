@@ -29,7 +29,7 @@ async function withinViewport(page: Page) {
 for (const desktop of [true, false]) {
 	const viewport = desktop ? 'desktop' : 'mobile'
 	test(
-		`${viewport} accounts header, icon action and account activity links`,
+		`${viewport} accounts header, edit button and account activity links`,
 		{ tag: ['@accounts', '@transactions'] },
 		async ({ page }) => {
 			await page.setViewportSize({ width: desktop ? 1440 : 390, height: 1000 })
@@ -49,8 +49,9 @@ for (const desktop of [true, false]) {
 			await expect(dialog.getByLabel('Account name', { exact: true })).toBeVisible()
 			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 			await expect(add).toBeFocused()
-			const manage = page.getByRole('button', { name: 'Manage Overview ledger', exact: true })
-			await iconAction(manage, 'Manage Overview ledger')
+			const manage = page.getByRole('button', { name: 'Edit Overview ledger', exact: true })
+			await expect(manage).toHaveText('Edit Overview ledger')
+			await expect(manage.locator('svg')).toHaveAttribute('aria-hidden', 'true')
 			await manage.click()
 			await expect(page.getByRole('dialog', { name: 'Overview ledger', exact: true })).toBeVisible()
 			await page.keyboard.press('Escape')
@@ -304,7 +305,8 @@ for (const entity of ['category', 'tag']) {
 					.getByRole('row')
 					.filter({ has: page.getByRole('link', { name, exact: true }) })
 				const edit = row.getByRole('button', { name: `Edit ${name}`, exact: true })
-				await iconAction(edit, `Edit ${name}`)
+				await expect(edit).toHaveText(`Edit ${name}`)
+				await expect(edit.locator('svg')).toHaveAttribute('aria-hidden', 'true')
 				await iconAction(
 					row.getByRole('button', { name: `Archive ${name}`, exact: true }),
 					`Archive ${name}`
@@ -418,3 +420,47 @@ test(
 		).toBeFocused()
 	}
 )
+
+for (const path of ['/accounts', '/settings/categories', '/settings/tags']) {
+	test(
+		`wide table scrolls without moving the page heading on ${path}`,
+		{ tag: ['@navigation'] },
+		async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 900 })
+			const data = await seed(page)
+			await page.goto(`${path}?workspace=${data.workspaceId}`)
+			const main = page.getByRole('main')
+			const table = main.getByRole('table')
+			await expect(table).toBeVisible()
+			// Exercise a table that must scroll, regardless of locale and font metrics.
+			await table.evaluate((element) => {
+				element.style.minWidth = '60rem'
+			})
+			const region = main.getByRole('region').filter({ has: page.getByRole('table') })
+			const heading = main.getByRole('heading', { level: 1 })
+			const before = await heading.boundingBox()
+			const bounds = await region.boundingBox()
+			expect(bounds).not.toBeNull()
+			expect(bounds?.x).toBeGreaterThanOrEqual(0)
+			expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(390)
+			await region.evaluate((element) => element.focus({ preventScroll: true }))
+			await region.press('ArrowRight')
+			await expect.poll(() => region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
+			await withinViewport(page)
+			expect(
+				await region.evaluate((element) => {
+					const overflowingAncestors: string[] = []
+					for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+						const original = parent.scrollLeft
+						parent.scrollLeft = 1
+						if (parent.scrollLeft !== original) overflowingAncestors.push(parent.tagName)
+						parent.scrollLeft = original
+					}
+					return overflowingAncestors
+				})
+			).toEqual([])
+			expect((await heading.boundingBox())?.x).toBe(before?.x)
+			await expect(heading).toBeInViewport()
+		}
+	)
+}

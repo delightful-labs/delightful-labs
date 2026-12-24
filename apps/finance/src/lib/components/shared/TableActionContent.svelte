@@ -21,4 +21,8 @@
 </script>
 
 <Icon icon={icons[action]} />
-<ScreenReaderText>{label}</ScreenReaderText>
+{#if action === 'edit'}
+	<span>{label}</span>
+{:else}
+	<ScreenReaderText>{label}</ScreenReaderText>
+{/if}

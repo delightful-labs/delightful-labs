@@ -50,7 +50,7 @@ export function creationDialog(page: Page, label: string) {
 export async function openAccountActions(page: Page, name: string) {
 	await page
 		.getByRole('main')
-		.getByRole('button', { name: `Manage ${name}`, exact: true })
+		.getByRole('button', { name: `Edit ${name}`, exact: true })
 		.click()
 	const dialog = page.getByRole('dialog', { name, exact: true })
 	await expect(dialog).toBeVisible()
