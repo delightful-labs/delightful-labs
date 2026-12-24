@@ -49,8 +49,8 @@ owner. Keep an announcement region mounted when updates need announcing rather t
 render text is announced. Label buttons explicitly; decorative icons/spinners remain hidden from
 assistive technology.
 
-All visible text and accessible labels follow localization.md. Views translate descriptors and use
-consumer-compatible localized messages. Never show recovery secrets in announcements or diagnostics.
+Copy ownership follows the [monorepo localization guide](../../../../.agents/guidance/localization.md).
+Never show recovery secrets in announcements or diagnostics.
 Recovery disclosure does not require a saved-phrase acknowledgement. Keep the Close control at
 the bottom; dismissal never records a successful backup. Clear sensitive material on every terminal/scope-change path.
 
@@ -65,7 +65,7 @@ approval. Follow this repository's Oxlint/Oxfmt policy, not copied reference-rep
 
 ## Extracted Finance compositions
 
-Shared form/profile compositions accept typed views, callbacks, snippets and caller-translated
+Shared form/profile compositions accept typed views, callbacks, snippets and ready-to-render
 labels. Their controllers and policy/resource machines are separate public imports. Finance
-retains its schema bindings, existing Paraglide callbacks, diagnostic sink, icons and cropper.
-Do not import Finance modules or its locale catalog into the library. See `docs/next-app.md`.
+retains its schema bindings, catalogs, diagnostic sink, icons and cropper.
+Do not import Finance modules or its locale catalog into the library. See `../../specs/001-local-first-foundation/contracts/next-app.md`.

@@ -1,6 +1,8 @@
+import type { BackendClientSession } from 'jazz-tools/backend'
+import { getJazzBackendClient } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -48,8 +50,6 @@ async function stage(
 		input: {
 			attempt: {
 				operationId,
-				workspaceId: publication.libraryId,
-				membershipId: publication.libraryId,
 				draft: publication
 			}
 		}
@@ -168,7 +168,7 @@ it('refuses foreign roots, attached Notes, wrong publishers, wrong owners and Tr
 		).outcome
 	).toBe('blocked')
 	await a.backend
-		.update(app.libraryDocuments, a.documentId, { status: 'trashed', previousStatus: 'inbox' })
+		.update(app.libraryDocuments, a.documentId, { status: 'inbox', trashed: true })
 		.wait({ tier: 'global' })
 	expect((await stage(a.store, requested(a))).outcome).toBe('blocked')
 	expect(await a.backend.all(app.publications.where({ libraryId: a.libraryId }))).toEqual([])
@@ -317,8 +317,10 @@ it('retains a valid timestamp spelling and keeps separate publisher choices on t
 
 it('retains requested/issued state, exact payload, native identity and history through backend restarts', async () => {
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-publications-'))
-	const open = () => createJazz({ app, permissions, store: sqlite({ path: directory }) })
+	const open = () =>
+		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let backend = open()
+	let client: BackendClientSession
 	const libraryId = crypto.randomUUID(),
 		documentId = crypto.randomUUID(),
 		noteId = crypto.randomUUID()
@@ -326,17 +328,18 @@ it('retains requested/issued state, exact payload, native identity and history t
 	const source = { libraryId, noteId }
 	try {
 		await backend.ready()
-		await backend.db
+		client = await getJazzBackendClient(backend)
+		await client.db
 			.upsert(app.libraries, libraryId, { ownerId: libraryId, bootstrapVersion: '1' })
 			.wait({ tier: 'global' })
-		await backend.db
+		await client.db
 			.insert(
 				app.libraryDocuments,
 				newDocumentValues(documentId, libraryId, 'https://example.org/article'),
 				{ id: documentId }
 			)
 			.wait({ tier: 'global' })
-		await backend.db
+		await client.db
 			.insert(
 				app.notes,
 				{
@@ -350,17 +353,18 @@ it('retains requested/issued state, exact payload, native identity and history t
 			)
 			.wait({ tier: 'global' })
 
-		expect(
-			(await stage(createPublicationStore(backend.db, scope), requested(source))).outcome
-		).toBe('succeeded')
-		const before = await backend.db.one(
+		expect((await stage(createPublicationStore(client.db, scope), requested(source))).outcome).toBe(
+			'succeeded'
+		)
+		const before = await client.db.one(
 			app.publications.where({ libraryId }).select('*', '$createdAt')
 		)
 		if (!before) throw new Error('Expected publication before restart')
 		await backend.close()
 		backend = open()
 		await backend.ready()
-		expect(await createPublicationStore(backend.db, scope).list({ noteId })).toEqual([
+		client = await getJazzBackendClient(backend)
+		expect(await createPublicationStore(client.db, scope).list({ noteId })).toEqual([
 			requested(source)
 		])
 		const allocator = createActor(allocatePublicationAddress, { input: publishingDid })
@@ -369,14 +373,15 @@ it('retains requested/issued state, exact payload, native identity and history t
 		const address = await allocation.finally(() => allocator.stop())
 		const key = address.slice(address.lastIndexOf('/') + 1)
 		const publication = issued(source, key, 'Retained')
-		expect((await stage(createPublicationStore(backend.db, scope), publication)).outcome).toBe(
+		expect((await stage(createPublicationStore(client.db, scope), publication)).outcome).toBe(
 			'succeeded'
 		)
 		await backend.close()
 		backend = open()
 		await backend.ready()
-		expect(await createPublicationStore(backend.db, scope).list({ noteId })).toEqual([publication])
-		const after = await backend.db.one(
+		client = await getJazzBackendClient(backend)
+		expect(await createPublicationStore(client.db, scope).list({ noteId })).toEqual([publication])
+		const after = await client.db.one(
 			app.publications.where({ libraryId }).select('*', '$createdAt')
 		)
 		expect(after?.id).toBe(before.id)
@@ -391,10 +396,10 @@ it('retains requested/issued state, exact payload, native identity and history t
 			record: 'record' in publication ? publication.record : undefined,
 			swapRecord: null
 		})
-		await backend.db
+		await client.db
 			.update(app.notes, noteId, { text: 'Accepted after issuance' })
 			.wait({ tier: 'global' })
-		const retained = await backend.db.one(app.publications.where({ id: before.id }))
+		const retained = await client.db.one(app.publications.where({ id: before.id }))
 		expect(toFirstPublicationWrite(publicationFromRow(retained))).toEqual(frozenWrite)
 		expect(
 			matchesIssuedContent(publicationFromRow(retained), {
@@ -403,7 +408,7 @@ it('retains requested/issued state, exact payload, native identity and history t
 			})
 		).toBe(true)
 		expect(
-			(await backend.db.all(app.$history.publications.where({ id: before.id }))).map(
+			(await client.db.all(app.$history.publications.where({ id: before.id }))).map(
 				publicationFromRow
 			)
 		).toEqual(expect.arrayContaining([requested(source), publication]))

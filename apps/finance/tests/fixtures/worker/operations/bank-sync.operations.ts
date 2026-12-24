@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { recordFixtureEffect } from '../effects.js'
 
 import { fixtureWindow as window } from '../state.js'
@@ -381,24 +382,23 @@ export const operation1509 = async ({
 		transactions.slice(0, 225).map(async (raw) => {
 			const externalId = JSON.stringify([providerAccountIdentity(provider), raw.id])
 			const id = await stableUuid(link.organizationId, `simplefin-transaction:${externalId}`)
-			await db
-				.insert(
-					app.transactions,
-					{
-						organizationId: link.organizationId,
-						accountId: link.accountId,
-						categoryId: category.id,
-						kind: 'expense',
-						bookedOn: '2026-10-14',
-						amountMinor: 100,
-						currency: 'USD',
-						description: raw.description,
-						source: 'simplefin',
-						externalId
-					},
-					{ id }
-				)
-				.wait({ tier: 'global' })
+			await fixtureTransaction(
+				db,
+				{
+					organizationId: link.organizationId,
+					accountId: link.accountId,
+					categoryId: category.id,
+					kind: 'expense',
+					bookedOn: '2026-10-14',
+					amountMinor: 100,
+					currency: 'USD',
+					description: raw.description,
+					source: 'simplefin',
+					externalId
+				},
+				{ id },
+				{ tier: 'global' }
+			)
 		})
 	)
 }

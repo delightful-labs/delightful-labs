@@ -93,7 +93,9 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 						super(url, options)
 						if (!String(url).includes('application.worker')) return
 						let view: Extract<WorkerReply, { type: 'VIEW' }> | undefined
-						let previous: string | undefined
+						let previous:
+							| import('../../src/lib/runtime/worker/views.js').RuntimeView['scope']
+							| undefined
 						this.addEventListener('message', ({ data }: MessageEvent<WorkerReply>) => {
 							if (data.type === 'VIEW') view = data
 						})
@@ -102,12 +104,12 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 							previous = view.library.scope
 							this.postMessage({
 								type: 'ACCOUNT',
-								scope: view.scope,
+								scope: view.accountScope,
 								event: { type: 'RESTORE', phrase }
 							})
 						}
 						window.viewportReplacementReady = () =>
-							!!view?.library && view.library.scope !== previous
+							!!view?.library && JSON.stringify(view.library.scope) !== JSON.stringify(previous)
 					}
 				}
 			}
@@ -135,7 +137,8 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 		}, wait)
 		let overdue = false,
 			draining = false,
-			leaseClosed = false
+			leaseClosed = false,
+			restored = false
 		page.on('console', (message) => {
 			const text = message.text()
 			if (text.includes('"machine":"reader-surface-viewport"') && text.includes('remote.overdue'))
@@ -144,6 +147,8 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 				draining = true
 			if (text.includes('"machine":"reader-surface-lease"') && text.includes('"closed"'))
 				leaseClosed = true
+			if (text.includes('"machine":"identity-restoration"') && text.includes('"restored"'))
+				restored = true
 		})
 		await page.goto('/')
 		await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
@@ -167,6 +172,9 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 				expect(leaseClosed).toBe(false)
 				expect(await page.evaluate(() => window.releaseViewportReceipt())).toBe(1)
 				await expect.poll(() => leaseClosed).toBe(true)
+				// Reader cleanup and native account restoration settle independently.
+				// Reload only after the selected replacement account is confirmed.
+				await expect.poll(() => restored).toBe(true)
 				// A host-level overdue warning permits the existing reload recovery;
 				// it must reopen B rather than expose A's old saved reader.
 				await page.goto(new URL(page.url()).origin)
@@ -192,7 +200,7 @@ for (const wait of ['open', 'detach', 'replacement'] as const) {
 			closed = true
 		})
 		await worker.evaluate(() =>
-			self.dispatchEvent(new MessageEvent('message', { data: { type: 'SHUTDOWN' } }))
+			self.dispatchEvent(new MessageEvent('message', { data: { type: 'CLOSE' } }))
 		)
 		await expect.poll(() => draining).toBe(true)
 		expect(closed).toBe(false)

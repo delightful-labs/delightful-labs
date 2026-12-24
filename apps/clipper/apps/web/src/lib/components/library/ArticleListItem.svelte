@@ -1,13 +1,16 @@
 <script lang="ts">
+	import type { selectArticleActionLabels } from '../../machines/capture/library.js'
+	import { t, action } from '../../localization/index.js'
 	import { Button, Heading } from 'delightful-ui'
 	import type { LibraryArticle } from '../../contracts/articles.js'
 	import type { OrganizationRequest } from '../../capture/organization.js'
 	import { articleHref } from '../../reader/routes.js'
-	import { t } from '../../localization/index.js'
+	import { bookHref } from '../../epub/routes.js'
 	import ReadingProgress from '../reader/ReadingProgress.svelte'
 	import ArticleActions from './ArticleActions.svelte'
 	import ArticleActionsPopover from './ArticleActionsPopover.svelte'
 	let {
+		labels,
 		row,
 		id,
 		readable,
@@ -17,6 +20,7 @@
 		ontags,
 		onretry
 	}: {
+		labels: ReturnType<typeof selectArticleActionLabels>
 		row: LibraryArticle
 		id: string
 		readable: boolean
@@ -31,14 +35,20 @@
 <li {id} data-article-id={row.id}>
 	<div class="article-header">
 		<Heading id={`${id}-title`} level="h3" size="xl">
-			{#if readable}<a href={articleHref(row.id)}>{row.title}</a>{:else}{row.title}{/if}
+			{#if readable}<a href={row.contentKind === 'epub' ? bookHref(row.id) : articleHref(row.id)}
+					>{row.title}</a
+				>{:else}{row.title}{/if}
 		</Heading>
 	</div>
 	<div class="article-metadata">
 		<ReadingProgress value={row.readingProgress} />
-		<ArticleActionsPopover label={t('library.article_actions')} descriptionId={`${id}-title`}>
+		<ArticleActionsPopover
+			label={row.contentKind === 'epub' ? action('manage', 'book') : t('library.article_actions')}
+			descriptionId={`${id}-title`}
+		>
 			{#snippet children(dismiss)}
 				<ArticleActions
+					{labels}
 					{row}
 					{enabled}
 					onorganize={(request) => {

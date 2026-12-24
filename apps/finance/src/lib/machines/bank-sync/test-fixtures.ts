@@ -1,3 +1,4 @@
+import type { Category } from '#lib/queries.js'
 import { vi } from 'vitest'
 import type { Account } from '#lib/queries.js'
 import type { BankSource, Connection, Dependencies, Observation } from './types.js'
@@ -23,14 +24,14 @@ export const connection: Connection = {
 	lastError: null,
 	claimedAt: new Date('2026-10-17T00:00:00Z')
 }
-export const account: Account = {
+export const account = {
 	id: id(4),
 	organizationId: id(2),
 	name: 'Checking',
 	kind: 'bank',
 	currency: 'USD',
 	archivedAt: null
-}
+} satisfies Account
 export const source: BankSource = {
 	userId: id(1),
 	organizationId: id(2),
@@ -60,3 +61,26 @@ export const dependencies = (observe = () => observation): Dependencies => ({
 	observe,
 	passkeyName: () => 'Test'
 })
+
+export const categories: Category[] = [
+	{
+		id: id(6),
+		organizationId: id(2),
+		name: 'Expense',
+		kind: 'expense',
+		isSystem: true,
+
+		archivedAt: null,
+		deleted: false
+	},
+	{
+		id: id(7),
+		organizationId: id(2),
+		name: 'Income',
+		kind: 'income',
+		isSystem: true,
+
+		archivedAt: null,
+		deleted: false
+	}
+]

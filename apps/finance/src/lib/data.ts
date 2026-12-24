@@ -57,4 +57,9 @@ export function workspaceNamingWrites(db: Pick<Db, 'update'>) {
 	}
 }
 
-export { createCategory, archiveCategory, createTag, archiveTag } from './data/classification.js'
+export {
+	createCategory,
+	archiveCategory,
+	manageCategory,
+	createTag
+} from './data/classification.js'

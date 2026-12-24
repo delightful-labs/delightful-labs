@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ReadTier } from 'jazz-tools'
 import type { Transaction } from 'jazz-tools'
-import type { Jazz } from 'jazz-tools/backend'
+import type { PublicationBackend } from './backend.js'
 import { createAsyncLogic, setup, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { app } from '../../backend/jazz/jazz.generated.js'
@@ -36,10 +36,7 @@ type Context = Input & { identity: Identity | undefined; access: PublicationAcce
 
 /** Read-only session/canonical-account verification shared by preview and consent.
  * The parent owns deadlines, cancellation and the domain operation it admits. */
-export function createPublicationAccess(
-	auth: PublicationAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>
-) {
+export function createPublicationAccess(auth: PublicationAuth, backend: PublicationBackend) {
 	const actors = {
 		session: createAsyncLogic({
 			run: async ({

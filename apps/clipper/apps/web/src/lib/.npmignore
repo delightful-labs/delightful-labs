@@ -1,0 +1,5 @@
+**/*.test.*
+**/*.spec.*
+**/fixtures/**
+**/*test-support.*
+server/**

@@ -17,9 +17,7 @@ for (const entity of ['category', 'tag']) {
 	const route = category ? '/settings/categories' : '/settings/tags'
 	const field = category ? 'Category name' : 'Tag name'
 	const caption = category ? 'Categories' : 'Tags'
-	const errors = category
-		? ['Enter Category name', 'Select an option for Transaction type']
-		: ['Enter Tag name']
+	const errors = category ? ['Enter Category name'] : ['Enter Tag name']
 
 	test(
 		`${entity} modal validates, saves, resets and persists`,
@@ -28,11 +26,21 @@ for (const entity of ['category', 'tag']) {
 			const { trigger, dialog } = await openCreation(page, route, label)
 
 			const name = dialog.getByLabel(field, { exact: true })
+			if (category)
+				await expect(dialog.getByLabel('Transaction type', { exact: true })).toHaveValue('expense')
 			await name.fill('   ')
 			await dialog.getByRole('button', { name: label, exact: true }).click()
 			await expect(dialog.getByRole('alert').locator('p')).toHaveText(errors)
 
-			const savedName = `${entity}-${'longname'.repeat(16)}`
+			const longName = `${entity}-${'longname'.repeat(16)}`
+			const savedName = category ? longName : longName.slice(0, 64)
+			if (!category) {
+				await name.fill(`${savedName}x`)
+				await dialog.getByRole('button', { name: label, exact: true }).click()
+				await expect(dialog.getByRole('alert').locator('p')).toHaveText(errors)
+				await expect(name).toHaveValue(`${savedName}x`)
+				await expect(dialog.getByRole('status')).toHaveCount(0)
+			}
 			await name.fill(savedName)
 			await dialog.getByRole('button', { name: label, exact: true }).click()
 			await expect(dialog.getByRole('status')).toContainText(savedName)
@@ -66,7 +74,7 @@ for (const route of ['/expenses', '/income', '/expenses/new', '/income/new']) {
 			if (entry !== route) await page.goto(entry)
 			const main = page.getByRole('main')
 			await expect(
-				main.getByLabel('Account', { exact: true }).locator('option:checked')
+				main.getByRole('combobox', { name: 'Account', exact: true }).locator('option:checked')
 			).toHaveText('First checking · USD')
 			await main.getByLabel('Amount', { exact: true }).fill('12.34')
 			const description = main.getByLabel('Description', { exact: true })

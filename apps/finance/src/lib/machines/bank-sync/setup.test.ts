@@ -3,6 +3,7 @@ import * as passkeys from '#lib/integrations/passkey.js'
 import * as provider from '#lib/integrations/simplefin.js'
 import { createBankTrace } from '#lib/integrations/diagnostics.js'
 import { createBankSetupMachine } from './setup.js'
+import { bankViewMetadata } from './types.js'
 import type { Dependencies, LockEvent } from './types.js'
 import type { bankLock } from './lock.js'
 import type { createPreparationMachine } from './preparation.js'
@@ -174,6 +175,31 @@ afterEach(() => {
 })
 
 describe('setup actor failure boundaries', () => {
+	it('publishes each setup instruction and next-action label from its active state', async () => {
+		const actor = start()
+		await waitFor(actor, (state) => state.matches('readyToEncrypt'))
+		expect(bankViewMetadata(actor.getSnapshot()).setupPanel).toMatchObject({
+			title: 'Step 3: Test encryption',
+			busy: false,
+			action: { kind: 'encrypt', label: 'Test encryption with my passkey' }
+		})
+		actor.send({ type: 'TEST_ENCRYPTION' })
+		await waitFor(actor, (state) => state.matches('readyToVerify'))
+		expect(bankViewMetadata(actor.getSnapshot()).setupPanel).toMatchObject({
+			title: 'Step 4: Test unlocking',
+			busy: false,
+			action: { kind: 'verify', label: 'Test unlocking with my passkey' }
+		})
+		actor.send({ type: 'VERIFY_DECRYPTION' })
+		await waitFor(actor, (state) => state.matches('readyToSave'))
+		expect(bankViewMetadata(actor.getSnapshot()).setupPanel).toMatchObject({
+			title: 'Step 5: Connect SimpleFIN',
+			busy: false,
+			action: { kind: 'save', label: 'Connect and save securely' }
+		})
+		expect(persist).not.toHaveBeenCalled()
+	})
+
 	it.each([
 		{ stage: 'creation', acquisition: 1 },
 		{ stage: 'encryption', acquisition: 2 },

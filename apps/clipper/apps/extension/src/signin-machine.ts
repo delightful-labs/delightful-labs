@@ -1,20 +1,20 @@
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import { types, setup, createAsyncLogic } from 'xstate'
 
-import type { WorkflowMessage } from '../../web/src/lib/contracts/feedback.js'
-import type { ApplicationSnapshot } from '../../web/src/lib/machines/runtime/application-readiness.js'
+import type { WorkflowMessage } from '@delightful-clipper/web/contracts/feedback'
+import type { ApplicationSnapshot } from '@delightful-clipper/web/workflow/application'
 import {
 	selectApplicationView,
 	selectLibraryActor
-} from '../../web/src/lib/machines/runtime/application-readiness.js'
-import { t } from '../../web/src/lib/localization/index.js'
+} from '@delightful-clipper/web/workflow/application'
+import { t } from '@delightful-clipper/web/localization'
 export type ConnectionObservation =
 	| { kind: 'restoring' | 'waiting' | 'signed-out' }
 	| { kind: 'ready'; accountId: string }
 	| { kind: 'failed' }
 /** Projection of the existing account owner; it carries no credentials or account objects. */
 export function connectionObservation(snapshot: ApplicationSnapshot): ConnectionObservation {
-	if (snapshot.matches({ active: { flow: { running: 'restoring' } } })) return { kind: 'restoring' }
+	if (snapshot.matches({ active: { recovery: 'running' } })) return { kind: 'restoring' }
 	if (
 		snapshot.matches({ active: { feedback: 'restoreFailed' } }) ||
 		snapshot.matches({ active: { feedback: 'restoreInvalid' } })

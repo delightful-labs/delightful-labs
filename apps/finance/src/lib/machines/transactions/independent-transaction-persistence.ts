@@ -1,19 +1,35 @@
+import {
+	missingAccountAvailability,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
+import { financeTagWriter } from '../../data/tag-writes.js'
 import type { PaymentMethod } from '#lib/domain/payment-method.js'
 import { TRANSACTION_SOURCE, type TransactionSource } from '#lib/domain/transaction-source.js'
 import type { TransactionKind } from '#lib/domain/transaction-kind.js'
-import { PersistedWriteRejectedError } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
-import { app, type Tag, type TransactionRow, type Check } from '#lib/queries.js'
-import { normalizedName } from '#lib/domain/names.js'
-import { appTagSchema } from '#lib/validation/tags.js'
+import {
+	app,
+	type AccountCategory,
+	type AccountTag,
+	type Tag,
+	type TransactionRow,
+	type Check
+} from '#lib/queries.js'
+import { prepareTagSelection, stageTagSelection, type SelectionPlan } from 'delightful-tags'
 import { independentTransactionSchema } from '#lib/validation/transactions.js'
 import type { IndependentTransaction } from '#lib/domain/transaction.js'
 import type { FormInterruption, FormSettlement } from '#lib/contracts/form-contract.js'
 import { transferEditRequiresUnlink } from '#lib/contracts/transaction-save-contract.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom } from 'xstate'
-import type { EventPayload } from '../../contracts/event-payload.js'
+import {
+	createFinancePersistence,
+	type FinanceDomainInput
+} from '../persistence/domain-transaction.js'
 
 type TransactionDb = Pick<JazzDb, 'beginTransaction'>
 type Transaction = ReturnType<TransactionDb['beginTransaction']>
@@ -34,6 +50,7 @@ export type IndependentTransactionResult =
 			reason?: 'linkedTransferRequiresUnlink'
 	  }
 type Plan = {
+	availability: AccountAvailabilityPlan
 	moveCheck?: { id: string; accountId: string } | undefined
 	row: {
 		organizationId: string
@@ -50,78 +67,20 @@ type Plan = {
 		paymentMethod: PaymentMethod | null
 		checkId: string | null
 	}
-	remove: string[]
-	tags: { id: string; values: ReturnType<typeof appTagSchema.parse> | undefined }[]
+	selection: Extract<SelectionPlan, { outcome: 'eligible' }>
 }
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing transaction resource')
 	return value
 }
-const validate = createAsyncLogic({
-	run: ({ input }: { input: IndependentTransactionInput }) =>
-		Promise.resolve(inputSchema.safeParse(input))
-})
-const open = createAsyncLogic({
-	run: ({ input }: { input: TransactionDb }) => Promise.resolve(input.beginTransaction())
-})
+
 function planTransaction(
 	values: IndependentTransaction,
 	tags: readonly Tag[],
-	retained: readonly Tag[] = []
+	links: readonly { id: string; tagId: string; assigned: boolean }[] = []
 ): Plan {
-	const names = values.tags ?? []
-	const retainedNames = new Set(retained.map((tag) => normalizedName(tag.name)))
-	if (
-		names.some(
-			(name) =>
-				!retainedNames.has(normalizedName(name)) &&
-				tags.some(
-					(tag) =>
-						tag.organizationId === values.organizationId &&
-						tag.kind === values.kind &&
-						Boolean(tag.archivedAt) &&
-						normalizedName(tag.name) === normalizedName(name)
-				)
-		)
-	)
-		throw new Error('An archived transaction tag cannot be selected')
-	if (
-		names.some(
-			(name) =>
-				!retained.some((tag) => normalizedName(tag.name) === normalizedName(name)) &&
-				tags.filter(
-					(tag) =>
-						tag.organizationId === values.organizationId &&
-						tag.kind === values.kind &&
-						!tag.archivedAt &&
-						normalizedName(tag.name) === normalizedName(name)
-				).length > 1
-		)
-	)
-		throw new Error('Ambiguous transaction tag')
-	const active = tags.filter(
-		(tag) =>
-			tag.organizationId === values.organizationId && tag.kind === values.kind && !tag.archivedAt
-	)
-	const additions = names.map((name) => {
-		const tag = [...retained, ...active].find(
-			(candidate) => normalizedName(candidate.name) === normalizedName(name)
-		)
-		return {
-			id: tag?.id ?? crypto.randomUUID(),
-			values: tag
-				? undefined
-				: appTagSchema.parse({
-						organizationId: values.organizationId,
-						kind: values.kind,
-						name,
-						categoryId: values.categoryId
-					})
-		}
-	})
-	const uniqueTags = additions.filter(
-		(tag, index) => additions.findIndex((candidate) => candidate.id === tag.id) === index
-	)
+	const selection = prepareTagSelection(tags, links, values.tags ?? [], values.newTags ?? [])
+	if (selection.outcome !== 'eligible') throw new Error(selection.reason)
 	const row: Plan['row'] = {
 		organizationId: values.organizationId,
 		accountId: values.accountId,
@@ -139,39 +98,91 @@ function planTransaction(
 		paymentMethod: values.paymentMethod,
 		checkId: values.checkId
 	}
-	return { row, tags: uniqueTags, remove: [] }
-}
-const read = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; values: IndependentTransaction } }) =>
-		input.tx.all(
-			app.tags.where({ organizationId: input.values.organizationId, kind: input.values.kind })
-		)
-})
-const readEdit = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; id: string } }) => {
-		const results = await Promise.allSettled([
-			Promise.resolve().then(() => input.tx.all(app.transactions.where({ id: input.id }))),
-			Promise.resolve().then(() =>
-				input.tx.all(app.transactionTags.where({ transactionId: input.id }))
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }))
-			),
-			Promise.resolve().then(() =>
-				input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }))
-			)
-		])
-		const [rows, links, expenseTransfers, incomeTransfers] = results
-		if (rows.status === 'rejected') throw rows.reason
-		if (links.status === 'rejected') throw links.reason
-		if (expenseTransfers.status === 'rejected') throw expenseTransfers.reason
-		if (incomeTransfers.status === 'rejected') throw incomeTransfers.reason
-		return {
-			existing: rows.value[0],
-			links: links.value,
-			transfers: [...expenseTransfers.value, ...incomeTransfers.value]
+	return {
+		row,
+		selection,
+		availability: {
+			organizationId: row.organizationId,
+			accountId: row.accountId,
+			categoryIds: [],
+			tagIds: []
 		}
 	}
+}
+const read = createAsyncLogic({
+	run: async ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; values: IndependentTransaction }
+	}) =>
+		input.call(async () => {
+			const [tags, category, accountCategories, accountTags] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(
+						app.tags.where({
+							organizationId: input.values.organizationId,
+							kind: input.values.kind
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.one(app.categories.where({ id: input.values.categoryId }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountCategories.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
+				),
+				relatedRead(() =>
+					input.tx.all(
+						app.accountTags.where({
+							organizationId: input.values.organizationId,
+							accountId: input.values.accountId
+						}),
+						{ tier: 'local-first' }
+					)
+				)
+			])
+			return { tags, category, accountCategories, accountTags }
+		})
+})
+
+const readEdit = createAsyncLogic({
+	run: async ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(async () => {
+			const [rows, links, expenseTransfers, incomeTransfers] = await settledReads([
+				relatedRead(() =>
+					input.tx.all(app.transactions.where({ id: input.id }), { tier: 'local-first' })
+				),
+				relatedRead(() =>
+					input.tx.all(app.transactionTags.where({ transactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ expenseTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				),
+				relatedRead(() =>
+					input.tx.all(app.internalTransfers.where({ incomeTransactionId: input.id }), {
+						tier: 'local-first'
+					})
+				)
+			])
+			return {
+				existing: rows[0],
+				links,
+				transfers: [...expenseTransfers, ...incomeTransfers]
+			}
+		})
 })
 type EditSnapshot = OutputFrom<typeof readEdit>
 function editable(existing: TransactionRow | undefined, values: IndependentTransaction) {
@@ -185,8 +196,8 @@ function editable(existing: TransactionRow | undefined, values: IndependentTrans
 	)
 }
 const readMoveCheck = createAsyncLogic({
-	run: ({ input }: { input: { tx: Transaction; id: string } }) =>
-		input.tx.all(app.checks.where({ id: input.id }))
+	run: ({ input }: { input: { call: NativeTransactionCall; tx: Transaction; id: string } }) =>
+		input.call(() => input.tx.all(app.checks.where({ id: input.id }), { tier: 'local-first' }))
 })
 const prepare = createAsyncLogic({
 	run: ({
@@ -195,521 +206,375 @@ const prepare = createAsyncLogic({
 		input: {
 			values: IndependentTransaction
 			tags: readonly Tag[]
+			accountCategories: readonly AccountCategory[]
+			accountTags: readonly AccountTag[]
 			edit: EditSnapshot | undefined
 			moveCheck: Check | undefined
 		}
 	}) => {
-		const retained = input.tags.filter(
-			(tag) =>
-				tag.organizationId === input.values.organizationId &&
-				tag.kind === input.values.kind &&
-				input.edit?.links.some((link) => link.tagId === tag.id)
-		)
-		const plan = planTransaction(input.values, input.tags, retained)
+		const plan = planTransaction(input.values, input.tags, input.edit?.links)
+		plan.availability = missingAccountAvailability(input, {
+			organizationId: input.values.organizationId,
+			accountId: input.values.accountId,
+			categoryIds: [input.values.categoryId],
+			tagIds: plan.selection.assignments
+				.filter(
+					(assignment) =>
+						assignment.assigned &&
+						!plan.selection.creations.some((tag) => tag.id === assignment.tagId)
+				)
+				.map((assignment) => assignment.tagId)
+		})
 		plan.moveCheck = input.moveCheck
 			? { id: input.moveCheck.id, accountId: input.values.accountId }
 			: undefined
-		const desired = new Set(plan.tags.map((tag) => tag.id))
-		plan.remove =
-			input.edit?.links.filter((link) => !desired.has(link.tagId)).map((link) => link.id) ?? []
-		plan.tags = plan.tags.filter((tag) => !input.edit?.links.some((link) => link.tagId === tag.id))
 		return Promise.resolve(plan)
 	}
 })
 type StageInput = {
+	call: NativeTransactionCall
 	tx: Transaction
 	plan: Plan
 	transactionId: string
 	edit?: EditSnapshot | undefined
 }
 function stageTags({ tx, plan, transactionId }: StageInput) {
-	for (const id of plan.remove) tx.delete(app.transactionTags, id)
-	for (const tag of plan.tags) {
-		if (tag.values) tx.insert(app.tags, tag.values, { id: tag.id })
-		tx.insert(app.transactionTags, {
-			organizationId: plan.row.organizationId,
-			transactionId,
-			tagId: tag.id
-		})
-	}
+	stageAccountAvailability(tx, plan.availability)
+	stageTagSelection(
+		plan.selection,
+		financeTagWriter(
+			tx,
+			{
+				organizationId: plan.row.organizationId,
+				kind: plan.row.kind,
+				categoryId: plan.row.categoryId,
+				accountId: plan.row.accountId
+			},
+			[],
+			transactionId
+		)
+	)
 }
 const stage = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
 const update = createAsyncLogic({
-	run: ({ input }: { input: StageInput }) => {
-		if (input.plan.moveCheck)
-			input.tx.update(app.checks, input.plan.moveCheck.id, {
-				accountId: input.plan.moveCheck.accountId
-			})
-		input.tx.update(app.transactions, input.transactionId, input.plan.row)
-		stageTags(input)
-		return Promise.resolve()
-	}
+	run: ({ input }: { input: StageInput }) =>
+		input.call(() => {
+			if (input.plan.moveCheck)
+				input.tx.update(app.checks, input.plan.moveCheck.id, {
+					accountId: input.plan.moveCheck.accountId
+				})
+			input.tx.update(app.transactions, input.transactionId, input.plan.row)
+			stageTags(input)
+			return Promise.resolve()
+		})
 })
-const commit = createAsyncLogic({
-	run: ({ input }: { input: Transaction }) => Promise.resolve(input.commit())
-})
-const settle = createAsyncLogic({
-	run: ({ input }: { input: OutputFrom<typeof commit> }) => input.wait({ tier: 'local' })
-})
-const rollback = createAsyncLogic({ run: ({ input }: { input: Transaction }) => input.rollback() })
+
+type DomainInput = FinanceDomainInput<IndependentTransactionInput>
 type Context = {
-	input: IndependentTransactionInput | undefined
+	call: NativeTransactionCall
+	input: IndependentTransactionInput
+	owner: DomainInput['owner']
+	tx: Transaction
 	transactionId: string
-	values: IndependentTransaction | undefined
-	tx: Transaction | undefined
+	values: IndependentTransaction
 	tags: readonly Tag[]
+	accountCategories: readonly AccountCategory[]
+	accountTags: readonly AccountTag[]
 	edit: EditSnapshot | undefined
 	moveCheck: Check | undefined
 	plan: Plan | undefined
-	handle: OutputFrom<typeof commit> | undefined
-	settlement: FormSettlement
-	failureReason: 'linkedTransferRequiresUnlink' | undefined
-	result: IndependentTransactionResult | undefined
+	blockedReason: string
 }
-const actors = {
-	validate,
-	open,
-	read,
-	prepare,
-	stage,
-	commit,
-	settle,
-	rollback,
-	readEdit,
-	readMoveCheck,
-	update
-}
-
-/** Owns the transaction and all tag writes for one caller-identified ledger entry. */
-export function createIndependentTransactionPersistenceMachine(db: TransactionDb) {
-	const events0 = {
-		CANCEL: types<EventPayload<IndependentTransactionEvent, 'CANCEL'>>(),
-		INVALIDATE: types<EventPayload<IndependentTransactionEvent, 'INVALIDATE'>>(),
-		SHUTDOWN: types<EventPayload<IndependentTransactionEvent, 'SHUTDOWN'>>()
-	}
-
-	const model = setup({
-		schemas: {
-			context: types<Context>(),
-			events: events0,
-			input: types<IndependentTransactionInput>(),
-			output: types<IndependentTransactionResult>(),
-			children: {
-				validate: types<import('xstate').ActorRefFrom<(typeof actors)['validate']>>(),
-				open: types<import('xstate').ActorRefFrom<(typeof actors)['open']>>(),
-				read: types<import('xstate').ActorRefFrom<(typeof actors)['read']>>(),
-				prepare: types<import('xstate').ActorRefFrom<(typeof actors)['prepare']>>(),
-				stage: types<import('xstate').ActorRefFrom<(typeof actors)['stage']>>(),
-				commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-				settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
-				rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>(),
-				readEdit: types<import('xstate').ActorRefFrom<(typeof actors)['readEdit']>>(),
-				readMoveCheck: types<import('xstate').ActorRefFrom<(typeof actors)['readMoveCheck']>>(),
-				update: types<import('xstate').ActorRefFrom<(typeof actors)['update']>>()
-			}
-		},
-		actors,
-		guards: {
-			interrupted: (args: { value: import('xstate').StateValue }) =>
-				matchesState({ running: { control: 'interrupted' } }, args.value)
+const actors = { read, readEdit, readMoveCheck, prepare, stage, update }
+const domain = setup({
+	schemas: {
+		context: types<Context>(),
+		input: types<DomainInput>(),
+		events: { STAGE: types(), CANCEL: types(), SHUTDOWN: types() },
+		output: types<{ id: string }>(),
+		children: {
+			read: types<import('xstate').ActorRefFrom<typeof read>>(),
+			readEdit: types<import('xstate').ActorRefFrom<typeof readEdit>>(),
+			readMoveCheck: types<import('xstate').ActorRefFrom<typeof readMoveCheck>>(),
+			prepare: types<import('xstate').ActorRefFrom<typeof prepare>>(),
+			stage: types<import('xstate').ActorRefFrom<typeof stage>>(),
+			update: types<import('xstate').ActorRefFrom<typeof update>>()
 		}
-	})
-	const terminal = (outcome: IndependentTransactionResult['outcome']) =>
-		model.createStateConfig({
-			type: 'final',
-			entry: (args: { context: Context }) => {
-				const { context } = args
-				return {
-					context: {
-						result: {
-							outcome,
-							transactionId: context.transactionId,
-							settlement: context.settlement,
-							...(outcome === 'failed' && context.failureReason
-								? { reason: context.failureReason }
-								: {})
+	},
+	actors,
+	guards: {
+		interrupted: ({ value }) => matchesState({ running: { control: 'interrupted' } }, value)
+	}
+}).createMachine({
+	id: 'independent-transaction-domain',
+	context: ({ input }) => ({
+		input: input.attempt.draft,
+		owner: input.owner,
+		tx: input.resource,
+		call: input.call,
+		transactionId: input.attempt.draft.transactionId,
+		values: input.attempt.draft.values,
+		tags: [],
+		accountCategories: [],
+		accountTags: [],
+		edit: undefined,
+		moveCheck: undefined,
+		plan: undefined,
+		blockedReason: 'unavailable'
+	}),
+	initial: 'running',
+	output: ({ context }) => ({ id: context.transactionId }),
+	states: {
+		running: {
+			type: 'parallel',
+			states: {
+				control: {
+					initial: 'active',
+					states: {
+						active: {
+							on: { CANCEL: { target: 'interrupted' }, SHUTDOWN: { target: 'interrupted' } }
 						},
-						input: undefined,
-						values: undefined,
-						tx: undefined,
-						tags: [],
-						edit: undefined,
-						moveCheck: undefined,
-						plan: undefined,
-						handle: undefined
+						interrupted: { on: { CANCEL: {}, SHUTDOWN: {} } }
 					}
-				}
-			}
-		})
-	return model.createMachine({
-		id: 'independent-transaction-persistence',
-		initial: 'running',
-		context: ({ input }) => ({
-			input,
-			transactionId: input.transactionId,
-			values: undefined,
-			tx: undefined,
-			tags: [],
-			edit: undefined,
-			moveCheck: undefined,
-			plan: undefined,
-			handle: undefined,
-			settlement: 'notStarted',
-			failureReason: undefined,
-			result: undefined
-		}),
-		output: ({ context }) => required(context.result),
-		states: {
-			running: {
-				type: 'parallel',
-				states: {
-					control: {
-						initial: 'active',
-						on: {
-							CANCEL: { target: '.interrupted.cancelled' },
-							INVALIDATE: { target: '.interrupted.scopeChanged' },
-							SHUTDOWN: { target: '.interrupted.closed' }
+				},
+				flow: {
+					initial: 'selecting',
+					states: {
+						selecting: {
+							type: 'choice',
+							choice: ({ context }) =>
+								context.input.mode === 'edit' ? { target: 'readingEdit' } : { target: 'reading' }
 						},
-						states: {
-							active: {},
-							interrupted: {
-								initial: 'cancelled',
-								states: {
-									cancelled: { on: { CANCEL: {} } },
-									scopeChanged: { on: { CANCEL: {}, INVALIDATE: {} } },
-									closed: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: {} } }
-								}
+						assessingTags: {
+							type: 'choice',
+							choice: (args) =>
+								args.guards.interrupted(args) ||
+								prepareTagSelection(
+									args.context.tags,
+									args.context.edit?.links ?? [],
+									args.context.values.tags ?? [],
+									args.context.values.newTags ?? []
+								).outcome === 'blocked'
+									? { target: 'blocked' }
+									: { target: 'planning' }
+						},
+						ready: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, { type: 'PREPARED', assessment: { outcome: 'eligible' } })
+							},
+							on: { STAGE: { target: 'selectingMutation' } }
+						},
+						selectingMutation: {
+							type: 'choice',
+							choice: (args) =>
+								args.guards.interrupted(args)
+									? { target: '#independent-transaction-domain.done' }
+									: args.context.input.mode === 'edit'
+										? { target: 'updating' }
+										: { target: 'staging' }
+						},
+						blocked: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, {
+									type: 'PREPARED',
+									assessment: { outcome: 'blocked', reason: context.blockedReason }
+								})
 							}
-						}
-					},
-					flow: {
-						initial: 'validating',
-						states: {
-							validating: {
-								invoke: {
-									src: 'validate',
-									input: ({ context }) => required(context.input),
-									onDone: (args) => {
-										const { event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'finishingFailure' }
-										}
-										if (event.output.success) {
-											return {
-												target: 'opening',
-												context: {
-													values: event.output.success ? event.output.data.values : undefined
-												}
-											}
-										}
-										return { target: 'finishingFailure' }
-									},
-									onError: { target: 'finishingFailure' }
+						},
+						readingEdit: {
+							invoke: {
+								src: 'readEdit',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									id: context.transactionId
+								}),
+								onDone: (args) => {
+									return { target: 'checkingEdit', context: { edit: args.event.output } }
+								},
+								onError: { target: 'blocked' }
+							}
+						},
+						checkingEdit: {
+							always: (args) => {
+								const { context } = args
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
 								}
-							},
-							opening: {
-								invoke: {
-									src: 'open',
-									input: () => db,
-									onDone: (args) => {
-										const { context, event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack', context: { tx: event.output } }
-										}
-										if (context.input?.mode === 'edit') {
-											return { target: 'readingEdit', context: { tx: event.output } }
-										}
-										if (Boolean(context.values?.tags?.length)) {
-											return { target: 'reading', context: { tx: event.output } }
-										}
-										return { target: 'planning', context: { tx: event.output } }
-									},
-									onError: { target: 'finishingFailure' }
+								if (
+									editable(context.edit?.existing, required(context.values)) &&
+									transferEditRequiresUnlink(
+										context.edit?.existing,
+										required(context.values),
+										(context.edit?.transfers.length ?? 0) > 0
+									)
+								) {
+									return {
+										target: 'blocked',
+										context: { blockedReason: 'linkedTransferRequiresUnlink' }
+									}
 								}
-							},
-							readingEdit: {
-								invoke: {
-									src: 'readEdit',
-									input: ({ context }) => ({ tx: required(context.tx), id: context.transactionId }),
-									onDone: (args) => {
-										return { target: 'checkingEdit', context: { edit: args.event.output } }
-									},
-									onError: { target: 'rollingBack' }
+								if (editable(context.edit?.existing, required(context.values))) {
+									return { target: 'assessingMove' }
 								}
-							},
-							checkingEdit: {
-								always: (args) => {
-									const { context } = args
-									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (
-										editable(context.edit?.existing, required(context.values)) &&
-										transferEditRequiresUnlink(
-											context.edit?.existing,
-											required(context.values),
-											(context.edit?.transfers.length ?? 0) > 0
-										)
-									) {
-										return {
-											target: 'rollingBack',
-											context: { failureReason: 'linkedTransferRequiresUnlink' }
-										}
-									}
-									if (editable(context.edit?.existing, required(context.values))) {
-										return { target: 'assessingMove' }
-									}
-									return { target: 'rollingBack' }
+								return { target: 'blocked' }
+							}
+						},
+						assessingMove: {
+							type: 'choice',
+							choice: (args) => {
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
 								}
-							},
-							assessingMove: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (args.context.input?.moveCheckFromAccountId !== undefined) {
-										return { target: 'readingMoveCheck' }
-									}
+								if (args.context.input?.moveCheckFromAccountId !== undefined) {
+									return { target: 'readingMoveCheck' }
+								}
+								return { target: 'reading' }
+							}
+						},
+						readingMoveCheck: {
+							invoke: {
+								src: 'readMoveCheck',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									id: required(required(context.values).checkId ?? undefined)
+								}),
+								onDone: (args) => {
+									return { target: 'checkingMove', context: { moveCheck: args.event.output[0] } }
+								},
+								onError: { target: 'blocked' }
+							}
+						},
+						checkingMove: {
+							type: 'choice',
+							choice: (args) => {
+								const { context } = args
+								if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
+									return { target: 'blocked' }
+								}
+								if (
+									context.moveCheck !== undefined &&
+									context.moveCheck.id === context.edit?.existing?.checkId &&
+									context.moveCheck.id === context.values?.checkId &&
+									context.moveCheck.organizationId === context.values?.organizationId &&
+									context.moveCheck.accountId === context.input?.moveCheckFromAccountId &&
+									context.moveCheck.accountId === context.edit?.existing?.accountId
+								) {
 									return { target: 'reading' }
 								}
-							},
-							readingMoveCheck: {
-								invoke: {
-									src: 'readMoveCheck',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										id: required(required(context.values).checkId ?? undefined)
-									}),
-									onDone: (args) => {
-										return { target: 'checkingMove', context: { moveCheck: args.event.output[0] } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							checkingMove: {
-								always: (args) => {
-									const { context } = args
+								return { target: 'blocked' }
+							}
+						},
+						reading: {
+							invoke: {
+								src: 'read',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									values: required(context.values)
+								}),
+								onDone: (args) => {
 									if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-										return { target: 'rollingBack' }
+										return { target: 'blocked' }
 									}
+									const category = args.event.output.category
 									if (
-										context.moveCheck !== undefined &&
-										context.moveCheck.id === context.edit?.existing?.checkId &&
-										context.moveCheck.id === context.values?.checkId &&
-										context.moveCheck.organizationId === context.values?.organizationId &&
-										context.moveCheck.accountId === context.input?.moveCheckFromAccountId &&
-										context.moveCheck.accountId === context.edit?.existing?.accountId
-									) {
-										return { target: 'reading' }
+										!category ||
+										category.organizationId !== args.context.values.organizationId ||
+										category.kind !== args.context.values.kind ||
+										category.deleted ||
+										category.archivedAt !== null
+									)
+										return { target: 'blocked' }
+
+									return {
+										target: 'assessingTags',
+										context: {
+											tags: args.event.output.tags,
+											accountCategories: args.event.output.accountCategories,
+											accountTags: args.event.output.accountTags
+										}
 									}
-									return { target: 'rollingBack' }
-								}
-							},
-							reading: {
-								invoke: {
-									src: 'read',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										values: required(context.values)
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'planning', context: { tags: args.event.output } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							planning: {
-								invoke: {
-									src: 'prepare',
-									input: ({ context }) => ({
-										values: required(context.values),
-										tags: context.tags,
-										edit: context.edit,
-										moveCheck: context.moveCheck
-									}),
-									onDone: (args) => {
-										const { event } = args
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										if (args.context.input?.mode === 'edit') {
-											return { target: 'updating', context: { plan: event.output } }
-										}
-										return { target: 'staging', context: { plan: event.output } }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							updating: {
-								invoke: {
-									src: 'update',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										plan: required(context.plan),
-										transactionId: context.transactionId,
-										edit: context.edit
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'committing' }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							staging: {
-								invoke: {
-									src: 'stage',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										plan: required(context.plan),
-										transactionId: context.transactionId
-									}),
-									onDone: (args) => {
-										if (matchesState({ running: { control: 'interrupted' } }, args.value)) {
-											return { target: 'rollingBack' }
-										}
-										return { target: 'committing' }
-									},
-									onError: { target: 'rollingBack' }
-								}
-							},
-							committing: {
-								entry: () => {
-									return { context: { settlement: 'unknown' } }
 								},
-								invoke: {
-									src: 'commit',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										return { target: 'settling', context: { handle: args.event.output } }
-									},
-									onError: (args) => {
-										if (args.event.error instanceof PersistedWriteRejectedError) {
-											return { target: 'rollingBack', context: { settlement: 'rejected' } }
-										}
-										return { target: 'rollingBack' }
-									}
-								}
-							},
-							settling: {
-								invoke: {
-									src: 'settle',
-									input: ({ context }) => required(context.handle),
-									onDone: () => {
-										return {
-											target: 'finishingSuccess',
-											context: { settlement: 'locallyPersisted' }
-										}
-									},
-									onError: (args) => {
-										if (args.event.error instanceof PersistedWriteRejectedError) {
-											return { target: 'rollingBack', context: { settlement: 'rejected' } }
-										}
-										return { target: 'rollingBack' }
-									}
-								}
-							},
-							rollingBack: {
-								always: (args) => {
-									if (args.context.tx === undefined) {
-										return { target: 'finishingFailure' }
-									}
-									return { target: 'rollbackTransaction' }
-								}
-							},
-							rollbackTransaction: {
-								invoke: {
-									src: 'rollback',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										const { context } = args
-										return {
-											target: 'finishingFailure',
-											context: {
-												settlement:
-													context.settlement === 'rejected' ||
-													(args.event.output && context.settlement === 'notStarted')
-														? 'rejected'
-														: 'unknown'
-											}
-										}
-									},
-									onError: (args) => {
-										return {
-											target: 'finishingFailure',
-											context: {
-												settlement: args.context.settlement === 'rejected' ? 'rejected' : 'unknown'
-											}
-										}
-									}
-								}
-							},
-							finishingSuccess: {
-								always: (args) => {
-									if (
-										matchesState({ running: { control: { interrupted: 'closed' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.closed' }
-									}
-									if (
-										matchesState(
-											{ running: { control: { interrupted: 'scopeChanged' } } },
-											args.value
-										)
-									) {
-										return { target: '#independent-transaction-persistence.scopeChanged' }
-									}
-									if (
-										matchesState({ running: { control: { interrupted: 'cancelled' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.cancelled' }
-									}
-									return { target: '#independent-transaction-persistence.succeeded' }
-								}
-							},
-							finishingFailure: {
-								always: (args) => {
-									if (
-										matchesState({ running: { control: { interrupted: 'closed' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.closed' }
-									}
-									if (
-										matchesState(
-											{ running: { control: { interrupted: 'scopeChanged' } } },
-											args.value
-										)
-									) {
-										return { target: '#independent-transaction-persistence.scopeChanged' }
-									}
-									if (
-										matchesState({ running: { control: { interrupted: 'cancelled' } } }, args.value)
-									) {
-										return { target: '#independent-transaction-persistence.cancelled' }
-									}
-									return { target: '#independent-transaction-persistence.failed' }
-								}
+								onError: { target: 'blocked' }
+							}
+						},
+						planning: {
+							invoke: {
+								src: 'prepare',
+								input: ({ context }) => ({
+									values: required(context.values),
+									tags: context.tags,
+									accountCategories: context.accountCategories,
+									accountTags: context.accountTags,
+									edit: context.edit,
+									moveCheck: context.moveCheck
+								}),
+								onDone: (args) => ({ target: 'ready', context: { plan: args.event.output } }),
+								onError: { target: 'blocked' }
+							}
+						},
+						updating: {
+							invoke: {
+								src: 'update',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									plan: required(context.plan),
+									transactionId: context.transactionId,
+									edit: context.edit
+								}),
+								onDone: { target: '#independent-transaction-domain.done' }
+							}
+						},
+						staging: {
+							invoke: {
+								src: 'stage',
+								input: ({ context }) => ({
+									tx: required(context.tx),
+									call: context.call,
+									plan: required(context.plan),
+									transactionId: context.transactionId
+								}),
+								onDone: { target: '#independent-transaction-domain.done' }
 							}
 						}
 					}
 				}
-			},
-			succeeded: terminal('succeeded'),
-			failed: terminal('failed'),
-			cancelled: terminal('cancelled'),
-			scopeChanged: terminal('scopeChanged'),
-			closed: terminal('closed')
-		}
+			}
+		},
+		done: { type: 'final' }
+	}
+})
+export function createIndependentTransactionPersistenceMachine(db: TransactionDb) {
+	return createFinancePersistence(db, {
+		parse: (input: IndependentTransactionInput) => inputSchema.parse(input),
+		identity: (input) => ({
+			operationId: input.transactionId
+		}),
+		spawnDomain: (spawn, input) => spawn(domain, { input }),
+		finish: (input, completion): IndependentTransactionResult =>
+			completion.outcome === 'failed'
+				? {
+						outcome: 'failed',
+						transactionId: input.transactionId,
+						settlement: completion.settlement,
+						...(completion.reason === 'linkedTransferRequiresUnlink'
+							? { reason: completion.reason }
+							: {})
+					}
+				: {
+						outcome: completion.outcome,
+						transactionId: input.transactionId,
+						settlement: completion.settlement
+					}
 	})
 }

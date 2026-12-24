@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { app } from '../../queries.js'
 import { createSampleTransactionsMachine } from './sample-transactions.js'
 import { creationFixture } from '../transactions/transaction-create.fixture.js'
 import { createTransactionEntryFormOptions } from '../transactions/transaction-entry.js'
@@ -99,13 +100,26 @@ describe('sample transaction batches', () => {
 		const actor = createActor(
 			createSampleTransactionsMachine({
 				logic: f.machine,
-				prepare: () => f.input({ ...f.input().request.values, tags: ['Garden'] }),
+				prepare: () =>
+					f.input({
+						...f.input().request.values,
+						tags: ['66666666-6666-4666-8666-666666666666'],
+						newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
+					}),
 				result: (output) => output,
 				recipient: (actor) => actor
 			})
 		).start()
 		actor.send({ type: 'ADD' })
-		await vi.waitFor(() => expect(f.all).toHaveBeenCalledOnce())
+		await vi.waitFor(() =>
+			expect(f.all).toHaveBeenCalledWith(
+				app.tags.where({
+					organizationId: f.input().request.values.organizationId,
+					kind: f.input().request.values.kind
+				}),
+				{ tier: 'local-first' }
+			)
+		)
 		actor.send({ type: 'SHUTDOWN' })
 		actor.send({ type: 'CANCEL' })
 		read.resolve([])

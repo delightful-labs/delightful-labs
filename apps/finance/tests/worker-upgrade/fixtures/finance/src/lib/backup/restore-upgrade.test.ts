@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { readFile } from 'node:fs/promises'
 import { createSilentJazzProxy } from '../../../tests/helpers/silent-jazz-proxy.js'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -132,33 +133,25 @@ it.each(engines)(
 			})
 			const workspaceId = result.view.workspaceId
 			if (!workspaceId) throw new Error('Missing restored workspace')
-			const transactions = await authority.jazz.db.all(
-				app.transactions.where({ organizationId: workspaceId })
-			)
+			const transactions = await (
+				await getJazzBackendDb(authority.jazz)
+			).all(app.transactions.where({ organizationId: workspaceId }))
 			expect(transactions).toMatchObject([
 				{ amountMinor: Number.MAX_SAFE_INTEGER, bookedOn: '2026-11-17', source: 'manual' }
 			])
-			const files = await authority.jazz.db.all(
-				app.files.where({ transactionId: { in: transactions.map((row) => row.id) } })
-			)
+			const files = await (
+				await getJazzBackendDb(authority.jazz)
+			).all(app.files.where({ transactionId: { in: transactions.map((row) => row.id) } }))
 			const attachment = files.find((item) => item.fileName === 'historical.bin')
 			if (!attachment) throw new Error('Missing restored attachment')
-			const parts = await authority.jazz.db.all(
-				app.fileParts.where({ fileId: attachment.id }).orderBy('partIndex')
-			)
-			expect(new Uint8Array(parts.flatMap((part) => [...(part.data ?? [])]))).toEqual(
-				new Uint8Array([0, 1, 127, 255])
-			)
-			const sources = await authority.jazz.db.all(app.files.where({ organizationId: workspaceId }))
+			expect(attachment.data).toEqual(new Uint8Array([0, 1, 127, 255]))
+			const sources = await (
+				await getJazzBackendDb(authority.jazz)
+			).all(app.files.where({ organizationId: workspaceId }))
 			expect(sources).toHaveLength(1)
 			const source = sources[0]
 			if (!source) throw new Error('Missing retained source document')
-			const sourceParts = await authority.jazz.db.all(
-				app.fileParts.where({ fileId: source.id }).orderBy('partIndex')
-			)
-			expect(new Uint8Array(sourceParts.flatMap((part) => [...(part.data ?? [])]))).toEqual(
-				sourcePayload
-			)
+			expect(source.data).toEqual(sourcePayload)
 			await page.evaluate(() => window.financeRestoreUpgradeSession.close())
 			await page.reload()
 			await page.waitForFunction(() => Boolean(window.financeRestoreUpgrade))
@@ -203,9 +196,11 @@ it.each(engines)(
 				identityId: result.identityId,
 				view: { message: 'done', busy: false, workspaceId }
 			})
-			expect(await authority.jazz.db.all(app.organizations)).toHaveLength(1)
+			expect(await (await getJazzBackendDb(authority.jazz)).all(app.organizations)).toHaveLength(1)
 			expect(
-				await authority.jazz.db.all(app.transactions.where({ organizationId: workspaceId }))
+				await (
+					await getJazzBackendDb(authority.jazz)
+				).all(app.transactions.where({ organizationId: workspaceId }))
 			).toEqual(transactions)
 		} finally {
 			try {
@@ -307,9 +302,9 @@ it.each(interruptions)(
 				view: { busy: false, canConfirm: false, canOpen: false }
 			})
 			if (mode === 'cancel') expect(result.view.message).toBe('cancelled')
-			expect(await authority.jazz.db.all(app.organizations)).toEqual([])
-			expect(await authority.jazz.db.all(app.restoreOperations)).toEqual([])
-			expect(await authority.jazz.db.all(app.transactions)).toEqual([])
+			expect(await (await getJazzBackendDb(authority.jazz)).all(app.organizations)).toEqual([])
+			expect(await (await getJazzBackendDb(authority.jazz)).all(app.restoreOperations)).toEqual([])
+			expect(await (await getJazzBackendDb(authority.jazz)).all(app.transactions)).toEqual([])
 		} finally {
 			try {
 				await browser.close()
@@ -434,7 +429,7 @@ it.each(
 			await page.goto(origin)
 			await page.waitForFunction(() => Boolean(window.financeRestoreUpgrade))
 			const admitted = await startOwnedDrain(page, file, transport.url, authority.appId, 'new')
-			const database = authority.jazz.db
+			const database = await getJazzBackendDb(authority.jazz)
 			await expect
 				.poll(
 					async () =>
@@ -598,9 +593,9 @@ it.each(engines)(
 				}
 			})
 			expect(blocked).toEqual({ status: 'active', releases: 0, releaseAttempts: 1, commits: 3 })
-			const accepted = await authority.jazz.db.all(
-				app.transactions.where({ organizationId: admitted.workspaceId })
-			)
+			const accepted = await (
+				await getJazzBackendDb(authority.jazz)
+			).all(app.transactions.where({ organizationId: admitted.workspaceId }))
 			expect(accepted).toMatchObject([{ amountMinor: Number.MAX_SAFE_INTEGER }])
 			const done = await page.evaluate(async () => {
 				const api = window.financeRestoreUpgrade,
@@ -622,11 +617,11 @@ it.each(engines)(
 				result: { outcome: 'cancelled' }
 			})
 			expect(
-				await authority.jazz.db.all(
-					app.transactions.where({ organizationId: admitted.workspaceId })
-				)
+				await (
+					await getJazzBackendDb(authority.jazz)
+				).all(app.transactions.where({ organizationId: admitted.workspaceId }))
 			).toEqual(accepted)
-			expect(await authority.jazz.db.all(app.organizations)).toHaveLength(1)
+			expect(await (await getJazzBackendDb(authority.jazz)).all(app.organizations)).toHaveLength(1)
 		} finally {
 			try {
 				await browser.close()

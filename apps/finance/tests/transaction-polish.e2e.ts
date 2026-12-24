@@ -119,6 +119,12 @@ test(
 		await savedTrigger.click()
 		const preview = page.getByRole('dialog', { name: 'avatar', exact: true })
 		await expect(preview.getByRole('button', { name: 'Remove Avatar', exact: true })).toBeEnabled()
+		// Loading the large preview changes the dialog bounds and Close button position.
+		await expect
+			.poll(() =>
+				preview.getByRole('img').evaluate((image: HTMLImageElement) => image.naturalWidth)
+			)
+			.toBe(8)
 		await preview.getByRole('button', { name: 'Close', exact: true }).click()
 		await expect(savedTrigger).toBeFocused()
 		await expect
@@ -170,36 +176,42 @@ test(
 
 for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 	test(
-		`mobile ${kind} back link preserves list scope and pagination and stays absent elsewhere`,
+		`${kind} back link shares floating Save controls and preserves list scope and pagination`,
 		{ tag: ['@transactions', '@workspaces'] },
 		async ({ page }) => {
 			const fixture = await seed(page)
 			const transaction = fixture.rows.find((row) => row.kind === kind)
 			if (!transaction) throw new Error('Missing back-link fixture')
 			const route = kind === 'expense' ? '/expenses' : '/income'
-			await page.setViewportSize({ width: 390, height: 900 })
-			await page.goto(`${route}/${transaction.id}?workspace=${fixture.organizationId}&page=2`)
-			await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1.00')
-			const back = page.getByRole('link', { name: 'Back to List', exact: true })
-			await expect(back).toHaveAttribute(
-				'href',
-				`${route}?workspace=${fixture.organizationId}&page=2`
-			)
-			await back.click()
-			await expect(page).toHaveURL(`${route}?workspace=${fixture.organizationId}&page=2`)
-			await expect(
-				page
-					.getByRole('navigation', { name: 'Transaction pages', exact: true })
-					.locator('[aria-current="page"]')
-			).toHaveText('2')
-			await expect(back).toHaveCount(0)
-			await page.goto(`${route}/new?workspace=${fixture.organizationId}&page=2`)
-			await expect(page.getByLabel('Amount', { exact: true })).toBeVisible()
-			await expect(back).toHaveCount(0)
-			await page.setViewportSize({ width: 1280, height: 900 })
-			await page.goto(`${route}/${transaction.id}?workspace=${fixture.organizationId}&page=2`)
-			await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1.00')
-			await expect(back).toHaveCount(0)
+			for (const width of [390, 1280]) {
+				await page.setViewportSize({ width, height: 900 })
+				await page.goto(`${route}/${transaction.id}?workspace=${fixture.organizationId}&page=2`)
+				await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1.00')
+				const back = page.getByRole('link', { name: 'Back to List', exact: true })
+				const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
+				await expect(back).toHaveCount(1)
+				await expect(back).toHaveAttribute(
+					'href',
+					`${route}?workspace=${fixture.organizationId}&page=2`
+				)
+				await save.scrollIntoViewIfNeeded()
+				const backBox = await back.boundingBox(),
+					saveBox = await save.boundingBox()
+				if (!backBox || !saveBox) throw new Error('Missing floating transaction controls')
+				expect(backBox.y).toBeLessThan(saveBox.y + saveBox.height)
+				expect(backBox.y + backBox.height).toBeGreaterThan(saveBox.y)
+				await back.click()
+				await expect(page).toHaveURL(`${route}?workspace=${fixture.organizationId}&page=2`)
+				await expect(
+					page
+						.getByRole('navigation', { name: 'Transaction pages', exact: true })
+						.locator('[aria-current="page"]')
+				).toHaveText('2')
+				await expect(back).toHaveCount(0)
+				await page.goto(`${route}/new?workspace=${fixture.organizationId}&page=2`)
+				await expect(page.getByLabel('Amount', { exact: true })).toBeVisible()
+				await expect(back).toHaveCount(0)
+			}
 		}
 	)
 }

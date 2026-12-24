@@ -7,6 +7,7 @@ import {
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom, SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../../contracts/event-payload.js'
+import { isTransactionImageType } from '#lib/domain/transaction-attachments.js'
 
 type ImageReference = { id: string; fileId: string; file: File }
 export type SavedImageObservation = {
@@ -34,6 +35,7 @@ function required<Value>(value: Value | undefined): Value {
 }
 function eligible(target: ImageReference, observation: SavedImageObservation): boolean {
 	return (
+		isTransactionImageType(target.file.type) &&
 		observation.editable &&
 		!observation.blockedIds.includes(target.id) &&
 		observation.images.some((image) => image.id === target.id && image.fileId === target.fileId)

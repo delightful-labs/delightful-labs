@@ -1,3 +1,4 @@
+import { expectLibraryReady } from './account-ui.js'
 import { test, closeSeedReplica } from './seed-fixture.js'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
@@ -27,7 +28,7 @@ test.afterAll(async () => {
 async function seed(page: Page) {
 	await closeSeedReplica(page)
 	await page.goto('/')
-	await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+	await expectLibraryReady(page)
 	const id = await page.evaluate(async () => {
 		const path = '/tests/reader-driver.ts'
 		return (await import(/* @vite-ignore */ path)).seedReader(

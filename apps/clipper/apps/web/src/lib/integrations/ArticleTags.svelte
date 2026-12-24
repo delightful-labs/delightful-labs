@@ -1,11 +1,16 @@
+<script module lang="ts">
+	import { newTag, type NewTag } from 'delightful-tags'
+</script>
+
 <script lang="ts">
+	import { noun, t, action } from '../localization/index.js'
 	import { untrack } from 'svelte'
 	import type { LibraryClient } from '../runtime/worker/client.js'
 	import { Button, Dialog, TagInput } from 'delightful-ui'
 	import type { LibraryArticle } from '../contracts/articles.js'
 	import { tagComparisonKey, type Tag } from '../capture/tags.js'
 
-	import { action, noun, t } from '../localization/index.js'
+	import { createArticleTagFeedback } from './tag-input.js'
 	let {
 		actor,
 		row,
@@ -25,12 +30,13 @@
 	const client = untrack(() => actor)
 	const send = (event: Parameters<LibraryClient['tags']>[0]) => client.tags(event)
 	const form = $derived($client.tagForm)
+	let creation: NewTag | undefined
 	let inputHost = $state<HTMLDivElement>()
 	let pendingFocus = $state<{ target: HTMLElement; keys: string[] }>()
 	$effect(() => {
 		if (!enabled || !pendingFocus) return
 		const pending = pendingFocus
-		const selected = (row?.tags ?? []).map((tag) => tagComparisonKey(tag.name)).sort()
+		const selected = (row?.tags ?? []).map((tag) => tag.id).sort()
 		if (
 			selected.length !== pending.keys.length ||
 			selected.some((key, index) => key !== pending.keys[index])
@@ -58,30 +64,39 @@
 		{#key article.id}
 			<div bind:this={inputHost} oninput={() => send({ type: 'RESET' })}>
 				<TagInput
-					normalizeTag={tagComparisonKey}
 					label={noun('tag', 2)}
 					addLabel={action('add', 'tag')}
-					removeLabel={(name) => t('actions.remove_name', { name })}
 					selectedTagsLabel={noun('tag', 2)}
-					addedMessage={(name) => t('status.selected_subject_name', { subject: noun('tag'), name })}
-					removedMessage={(name) =>
-						t('status.removed_subject_name', { subject: noun('tag'), name })}
-					duplicateMessage={(name) =>
-						t('errors.already_selected_subject_name', { subject: noun('tag'), name })}
-					suggestions={tags.map((tag) => tag.name)}
+					removeLabel={(name) => t('actions.remove_name', { name })}
+					normalizeTag={tagComparisonKey}
+					feedback={createArticleTagFeedback()}
+					options={[...tags, ...(row?.tags ?? [])].map((tag) => ({
+						value: tag.id,
+						label: tag.name
+					}))}
+					oncreate={(name) => {
+						creation = newTag(name)
+						return creation ? { value: creation.id, label: creation.name } : undefined
+					}}
 					readonly={!enabled}
 					{...form.message ? { errorMessage: form.message.text } : {}}
 					bind:value={
 						() => {
 							void form.revision
-							return article.tags?.map((tag) => tag.name) ?? []
+							return article.tags?.map((tag) => tag.id) ?? []
 						},
-						(names) => {
+						(ids) => {
 							pendingFocus =
 								document.activeElement instanceof HTMLElement
-									? { target: document.activeElement, keys: names.map(tagComparisonKey).sort() }
+									? { target: document.activeElement, keys: [...ids].sort() }
 									: undefined
-							send({ type: 'SELECT', id: article.id, names })
+							send({
+								type: 'SELECT',
+								id: article.id,
+								ids,
+								...(creation ? { newTag: creation } : {})
+							})
+							creation = undefined
 						}
 					}
 				/>

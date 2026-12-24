@@ -16,14 +16,14 @@ it('requires verified identity and explicit deployment qualification', async () 
 	expect((await capture(request(input()), 'owner', 'extract')).status).toBe(503)
 })
 it('rejects malformed and over-limit requests with private stable error responses', async () => {
-	for (const body of [
-		{},
-		{ ...input(), headers: { Cookie: 'secret' } },
-		{ ...input(), operationId: 'bad' },
-		'a'.repeat(17000)
+	for (const { body, status } of [
+		{ body: {}, status: 400 },
+		{ body: { ...input(), headers: { Cookie: 'secret' } }, status: 400 },
+		{ body: { ...input(), operationId: 'bad' }, status: 400 },
+		{ body: 'a'.repeat(17000), status: 413 }
 	]) {
 		const response = await capture(request(body), crypto.randomUUID(), 'extract', true)
-		expect([400, 413]).toContain(response.status)
+		expect(response.status).toBe(status)
 		expect(response.headers.get('Cache-Control')).toBe('private, no-store')
 		expect(await response.text()).not.toContain('secret')
 	}

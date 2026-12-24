@@ -26,23 +26,23 @@
     "@vercel/blob": "2.8.2",
     "delightful-ui": "workspace:*",
     "feed": "6.0.0",
-    "ipaddr.js": "2.5.0",
+    "ipaddr.js": "catalog:",
     "undici": "8.12.4",
     "xml-js": "1.6.11",
-    "xstate": "6.0.0-beta.1",
-    "zod": "4.6.7"
+    "xstate": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "catalog:",
     "@sveltejs/adapter-vercel": "7.0.2",
-    "@sveltejs/kit": "3.1.1",
-    "@sveltejs/vite-plugin-svelte": "7.3.1",
-    "@types/node": "^24.0.0",
-    "svelte": "5.57.3",
-    "svelte-check": "4.7.6",
-    "typescript": "6.0.3",
-    "vite": "8.3.7",
-    "vitest": "4.1.11"
+    "@sveltejs/kit": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/node": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "dependenciesMeta": {
     "delightful-ui": {

@@ -1,3 +1,4 @@
+import { stageFixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation21 = async () => {
@@ -129,8 +130,8 @@ export const operation219 = async ({
 		const expenseId = crypto.randomUUID()
 		const incomeId = crypto.randomUUID()
 		const write = await db.transaction((tx) => {
-			tx.insert(
-				app.transactions,
+			stageFixtureTransaction(
+				tx,
 				{
 					organizationId: account.organizationId,
 					accountId: accounts.checkingId,
@@ -145,8 +146,8 @@ export const operation219 = async ({
 				},
 				{ id: expenseId }
 			)
-			tx.insert(
-				app.transactions,
+			stageFixtureTransaction(
+				tx,
 				{
 					organizationId: account.organizationId,
 					accountId: accounts.tanzanianAccountId,

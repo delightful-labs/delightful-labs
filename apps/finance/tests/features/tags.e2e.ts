@@ -217,7 +217,9 @@ for (const kind of ['expense', 'income']) {
 				})
 				.click()
 			const main = page.getByRole('main')
-			await main.getByLabel('Account', { exact: true }).selectOption(fixture.accountId)
+			await main
+				.getByRole('combobox', { name: 'Account', exact: true })
+				.selectOption(fixture.accountId)
 			await main.getByLabel('Category', { exact: true }).selectOption(fixture.categoryId)
 			await main.getByLabel('Amount', { exact: true }).fill('12.34')
 			const tags = main
@@ -262,7 +264,9 @@ for (const kind of ['expense', 'income']) {
 				.click()
 			await expect(main.getByRole('button', { name: /^Remove / })).toHaveCount(0)
 			await expect(tags).toHaveValue('')
-			await main.getByLabel('Account', { exact: true }).selectOption(fixture.accountId)
+			await main
+				.getByRole('combobox', { name: 'Account', exact: true })
+				.selectOption(fixture.accountId)
 			await main.getByLabel('Amount', { exact: true }).fill('2')
 			await main.getByLabel('Memo (additional notes)', { exact: true }).fill('No tags entry')
 			await main.getByRole('button', { name: 'Save Transaction', exact: true }).click()
@@ -285,7 +289,7 @@ test(
 		await page.getByRole('link', { name: 'Add Expenses', exact: true }).click()
 		const main = page.getByRole('main')
 		await main
-			.getByLabel('Account', { exact: true })
+			.getByRole('combobox', { name: 'Account', exact: true })
 			.selectOption({ label: 'Retry tag account · USD' })
 		await main.getByLabel('Amount', { exact: true }).fill('5')
 		await main.getByLabel('Memo (additional notes)', { exact: true }).fill('Retry tagged entry')
@@ -300,8 +304,12 @@ test(
 		await financeFixture(page, 'features/tags.e2e:539', tagId)
 		await main.getByRole('button', { name: 'Save Transaction', exact: true }).click()
 		await expect(
-			main.getByRole('alert').filter({ hasText: 'Could not save Transaction.' })
-		).toHaveText('Could not save Transaction.')
+			main
+				.getByRole('alert')
+				.filter({ hasText: 'A selected record is no longer available in this workspace.' })
+		).toHaveText(
+			'A selected record is no longer available in this workspace. Select an available record and try again.'
+		)
 		const partial = await financeFixture(page, 'features/tags.e2e:547', organizationId)
 		expect(partial).toBe(0)
 		await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('5')
@@ -342,7 +350,9 @@ test(
 		await expect(
 			page.getByRole('option', { name: 'First workspace tag', exact: true })
 		).toHaveCount(0)
-		await main.getByLabel('Account', { exact: true }).selectOption(fixture.accountId)
+		await main
+			.getByRole('combobox', { name: 'Account', exact: true })
+			.selectOption(fixture.accountId)
 		await main.getByLabel('Category', { exact: true }).selectOption(fixture.categoryId)
 		await main.getByLabel('Amount', { exact: true }).fill('3')
 		await main.getByLabel('Memo (additional notes)', { exact: true }).fill('Offline tag entry')

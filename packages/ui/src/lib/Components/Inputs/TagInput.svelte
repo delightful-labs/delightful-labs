@@ -1,18 +1,22 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte'
+	import { tick, untrack, onMount } from 'svelte'
+	import { createActor } from 'xstate'
+	import {
+		selectTagInputFeedback,
+		type createTagInputFeedbackMachine
+	} from './tag-input-feedback.js'
 	import type { HTMLInputAttributes } from 'svelte/elements'
 	import ScreenReaderText from '../ScreenReaderText.svelte'
 	import Button from '../Button.svelte'
 	import InputWrapper from './InputWrapper.svelte'
 
+	type Option = { value: string; label: string }
 	type Props = {
+		feedback: ReturnType<typeof createTagInputFeedbackMachine>
 		label: string
 		addLabel: string
-		removeLabel: (tag: string) => string
 		selectedTagsLabel: string
-		addedMessage: (tag: string) => string
-		removedMessage: (tag: string) => string
-		duplicateMessage: (tag: string) => string
+		removeLabel: (name: string) => string
 		instructions?: string
 		errorMessage?: string
 		'aria-describedby'?: HTMLInputAttributes['aria-describedby']
@@ -20,6 +24,10 @@
 		value?: string[]
 		defaultValue?: string[]
 		suggestions?: string[]
+		options?: readonly Option[]
+		selectedOptions?: readonly Option[]
+		oncreate?: (name: string) => Option | undefined
+		onreset?: () => void
 		normalizeTag?: (tag: string) => string
 		name?: string
 		id?: string
@@ -30,13 +38,11 @@
 
 	const generatedId = $props.id()
 	let {
+		feedback,
 		label,
 		addLabel,
-		removeLabel,
 		selectedTagsLabel,
-		addedMessage,
-		removedMessage,
-		duplicateMessage,
+		removeLabel,
 		instructions,
 		errorMessage,
 		'aria-describedby': ariaDescribedby,
@@ -44,6 +50,10 @@
 		value = $bindable(),
 		defaultValue = [],
 		suggestions = [],
+		options,
+		selectedOptions = [],
+		oncreate,
+		onreset,
 		normalizeTag = (tag: string) => tag.toLowerCase(),
 		name,
 		id,
@@ -56,22 +66,31 @@
 		if (value === undefined) value = [...defaultValue]
 	})
 	let tagsList = $state<HTMLUListElement>()
-	let status = $state('')
-	let duplicate = $state(false)
-	let announcementVersion = 0
-	async function announce(message: string, isDuplicate = false) {
-		const version = ++announcementVersion
-		status = ''
-		duplicate = isDuplicate
-		await tick()
-		if (version === announcementVersion) status = message
+	const actor = createActor(untrack(() => feedback))
+	let snapshot = $state.raw(actor.getSnapshot())
+	onMount(() => {
+		const subscription = actor.subscribe((next) => (snapshot = next))
+		actor.start()
+		return () => {
+			subscription.unsubscribe()
+			actor.stop()
+		}
+	})
+	const feedbackView = $derived(selectTagInputFeedback(snapshot))
+	const status = $derived(feedbackView.status)
+	const duplicate = $derived(feedbackView.duplicate)
+	const invalidDraft = $derived(feedbackView.invalid)
+	function announce(
+		kind: 'added' | 'removed' | 'duplicate' | 'invalid',
+		name: string
+	) {
+		actor.send({ type: 'ANNOUNCE', notice: { kind, name } })
 	}
 	function clearFeedback() {
-		announcementVersion++
-		status = ''
-		duplicate = false
+		actor.send({ type: 'CLEAR' })
 	}
 	let draft = $state('')
+	let addedOptions = $state<Option[]>([])
 	let input: HTMLInputElement
 	let popup: HTMLDivElement
 	let focused = $state(false)
@@ -82,18 +101,35 @@
 	function comparisonKey(tag: string) {
 		return normalizeTag(tag.trim())
 	}
+	const choices = $derived(
+		options ??
+			suggestions.map((label) => ({ value: label.trim(), label: label.trim() }))
+	)
+	function optionLabel(value: string) {
+		return (
+			choices.find((option) => option.value === value)?.label ??
+			selectedOptions.find((option) => option.value === value)?.label ??
+			addedOptions.find((option) => option.value === value)?.label ??
+			value
+		)
+	}
 	const matches = $derived.by(() => {
-		const selected = (value ?? []).map(comparisonKey)
+		const selected = value ?? []
 		const seen: string[] = []
 		const query = comparisonKey(draft)
-		return suggestions
-			.map((tag) => tag.trim())
-			.filter((tag) => {
-				const key = comparisonKey(tag)
-				if (!tag || selected.includes(key) || seen.includes(key)) return false
-				seen.push(key)
-				return key.includes(query)
-			})
+		return choices.filter((option) => {
+			const key = options ? option.value : comparisonKey(option.value)
+			if (
+				!option.label ||
+				selected.some((id) =>
+					options ? id === option.value : comparisonKey(id) === key
+				) ||
+				seen.includes(key)
+			)
+				return false
+			seen.push(key)
+			return comparisonKey(option.label).includes(query)
+		})
 	})
 	const inputId = $derived(id ?? generatedId)
 	const listId = `${generatedId}-suggestions`
@@ -112,17 +148,45 @@
 	)
 	const locked = $derived(disabled || readonly)
 
-	function add(tagText = draft) {
+	function add(candidate: string | Option = draft) {
 		if (locked) return
-		const tag = tagText.trim()
-		if (!tag) return
-		const key = comparisonKey(tag)
-		if (value?.some((item) => comparisonKey(item) === key)) {
-			void announce(duplicateMessage(tag), true)
+		const text =
+			typeof candidate === 'string' ? candidate.trim() : candidate.label
+		if (!text) return
+		const key = comparisonKey(text)
+		const option =
+			typeof candidate !== 'string'
+				? candidate
+				: !options
+					? { value: text, label: text }
+					: (choices.find(
+							(option) =>
+								comparisonKey(option.label) === key &&
+								!value?.includes(option.value)
+						) ??
+						choices.find((option) => comparisonKey(option.label) === key) ??
+						oncreate?.(candidate))
+		if (!option) {
+			announce('invalid', text)
 			return
 		}
-		value = [...(value ?? []), tag]
-		void announce(addedMessage(tag))
+		if (
+			value?.some((item) =>
+				options
+					? item === option.value
+					: comparisonKey(item) === comparisonKey(option.value)
+			)
+		) {
+			announce('duplicate', text)
+			return
+		}
+		if (options)
+			addedOptions = [
+				...addedOptions.filter((item) => item.value !== option.value),
+				option
+			]
+		value = [...(value ?? []), option.value]
+		announce('added', option.label)
 		draft = ''
 		dismissed = true
 		activeIndex = -1
@@ -134,7 +198,7 @@
 		const tag = value?.[index]
 		if (tag === undefined) return
 		value = (value ?? []).filter((_, itemIndex) => itemIndex !== index)
-		void announce(removedMessage(tag))
+		announce('removed', optionLabel(tag))
 		await tick()
 		const buttons = tagsList?.querySelectorAll<HTMLButtonElement>('button')
 		const next = buttons?.[Math.min(index, buttons.length - 1)]
@@ -144,7 +208,20 @@
 
 	function position() {
 		if (!popup || !expanded) return
-		const rect = input.getBoundingClientRect()
+		const inputRect = input.getBoundingClientRect()
+		// WebKit can report client coordinates from a different origin than
+		// fixed positioning while the keyboard pans the visual viewport. Measure
+		// the popup's CSS origin before comparing against visualViewport offsets.
+		popup.style.left = '0px'
+		popup.style.top = '0px'
+		const origin = popup.getBoundingClientRect()
+		const rect = {
+			left: inputRect.left - origin.left,
+			right: inputRect.right - origin.left,
+			top: inputRect.top - origin.top,
+			bottom: inputRect.bottom - origin.top,
+			width: inputRect.width
+		}
 		const viewport = window.visualViewport
 		const left = viewport?.offsetLeft ?? 0
 		const top = viewport?.offsetTop ?? 0
@@ -158,9 +235,12 @@
 			rect.right < left ||
 			rect.left > left + width
 		) {
-			dismissed = true
+			// Keyboard panning can move the anchor out of view temporarily.
+			// Preserve the user's open intent so resize/scroll can reveal it again.
+			popup.style.visibility = 'hidden'
 			return
 		}
+		popup.style.visibility = ''
 		const popupWidth = Math.min(rect.width, Math.max(0, width - margin * 2))
 		popup.style.width = `${popupWidth}px`
 		popup.style.left = `${Math.max(left + margin, Math.min(rect.left, left + width - popupWidth - margin))}px`
@@ -244,7 +324,11 @@
 			)
 		} else if (event.key === 'Enter') {
 			event.preventDefault()
-			add(expanded && activeIndex >= 0 ? matches[activeIndex] : input.value)
+			add(
+				expanded && activeIndex >= 0
+					? (matches[activeIndex] ?? input.value)
+					: input.value
+			)
 		}
 	}
 
@@ -256,7 +340,11 @@
 		)
 			return
 		event.preventDefault()
-		add(expanded && activeIndex >= 0 ? matches[activeIndex] : input.value)
+		add(
+			expanded && activeIndex >= 0
+				? (matches[activeIndex] ?? input.value)
+				: input.value
+		)
 	}
 
 	function registerReset(node: HTMLInputElement) {
@@ -265,6 +353,8 @@
 			queueMicrotask(() => {
 				if (event.defaultPrevented) return
 				value = [...defaultValue]
+				addedOptions = []
+				onreset?.()
 				draft = ''
 				clearFeedback()
 				dismissed = true
@@ -287,11 +377,11 @@
 			>
 				{#each value as tag, index (index)}
 					<li class="tag">
-						<span>{tag}</span>
+						<span>{optionLabel(tag)}</span>
 						<button
 							type="button"
 							disabled={locked}
-							aria-label={removeLabel(tag)}
+							aria-label={removeLabel(optionLabel(tag))}
 							onclick={() => remove(index)}
 							><span aria-hidden="true">×</span></button
 						>
@@ -315,13 +405,14 @@
 				{disabled}
 				{readonly}
 				aria-describedby={describedby}
-				aria-invalid={ariaInvalid ?? (errorMessage ? true : undefined)}
-				role={suggestions.length ? 'combobox' : undefined}
+				aria-invalid={ariaInvalid ??
+					(errorMessage || invalidDraft ? true : undefined)}
+				role={choices.length ? 'combobox' : undefined}
 				autocomplete="off"
 				enterkeyhint="done"
-				aria-autocomplete={suggestions.length ? 'list' : undefined}
-				aria-expanded={suggestions.length ? expanded : undefined}
-				aria-controls={suggestions.length ? listId : undefined}
+				aria-autocomplete={choices.length ? 'list' : undefined}
+				aria-expanded={choices.length ? expanded : undefined}
+				aria-controls={choices.length ? listId : undefined}
 				aria-activedescendant={expanded && activeIndex >= 0
 					? `${listId}-${activeIndex}`
 					: undefined}
@@ -378,7 +469,7 @@
 			}
 		}}
 	>
-		{#each matches as suggestion, index (suggestion)}
+		{#each matches as suggestion, index (suggestion.value)}
 			<div
 				id={`${listId}-${index}`}
 				role="option"
@@ -397,7 +488,7 @@
 					}
 				}}
 			>
-				{suggestion}
+				{suggestion.label}
 			</div>
 		{/each}
 	</div>

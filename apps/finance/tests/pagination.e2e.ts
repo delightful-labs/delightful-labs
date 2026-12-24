@@ -1,6 +1,6 @@
 import { financeFixture } from './helpers/worker-fixture.js'
 import { expect, test, type Page } from '@playwright/test'
-import { openSidebarSection } from './helpers/ui.js'
+import { navigateSidebar, openSidebarSection } from './helpers/ui.js'
 
 async function seed(page: Page, count = 0, acrossDates = false) {
 	await page.goto('/accounts')
@@ -76,8 +76,8 @@ test('global keyboard developer menu saves both sample kinds and retains progres
 	await expect(
 		page.getByRole('main').getByRole('link', { name: /^Transaction details:/ })
 	).toHaveCount(25)
-	await page.locator('aside').getByRole('link', { name: 'Login', exact: true }).click()
-	await expect(page.getByRole('heading', { name: 'Login', exact: true })).toBeVisible()
+	await navigateSidebar(page, 'Account')
+	await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
 	await openMenu(page)
 	await expect(income).toBeVisible()
 	await expect(expense).toBeVisible()
@@ -92,7 +92,7 @@ test('URL pages preserve totals, five slots, history, reload and filter reset', 
 	const navigation = page.getByRole('navigation', { name: 'Transaction pages', exact: true })
 	const entries = page.getByRole('main').getByRole('link', { name: /Pagination fixture/ })
 	await expect(entries).toHaveCount(25)
-	await expect(page.getByLabel('Daily total: $201.00', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Daily total: USD 201.00', { exact: true })).toBeVisible()
 	await expect(navigation.getByRole('listitem')).toHaveCount(7)
 	await expect(navigation.getByLabel('Previous Page', { exact: true })).toHaveAttribute(
 		'aria-disabled',
@@ -125,7 +125,7 @@ test('URL pages preserve totals, five slots, history, reload and filter reset', 
 		'aria-disabled',
 		'true'
 	)
-	await expect(page.getByLabel('Daily total: $201.00', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Daily total: USD 201.00', { exact: true })).toBeVisible()
 	await navigation.getByRole('link', { name: 'Page 1', exact: true }).click()
 	await expect(page).toHaveURL(
 		(url) =>
@@ -162,19 +162,27 @@ test('pages span date groups while retaining full-day totals', async ({ page }) 
 	await expect(entries).toHaveCount(25)
 	await expect(day('2026-10-19').getByRole('link')).toHaveCount(10)
 	await expect(day('2026-10-18').getByRole('link')).toHaveCount(15)
-	await expect(day('2026-10-18').getByLabel('Daily total: $20.00', { exact: true })).toBeVisible()
+	await expect(
+		day('2026-10-18').getByLabel('Daily total: USD 20.00', { exact: true })
+	).toBeVisible()
 	await expect(day('2026-10-17')).toHaveCount(0)
 	await navigation.getByRole('link', { name: 'Page 2', exact: true }).click()
 	await expect(entries).toHaveCount(25)
 	await expect(day('2026-10-19')).toHaveCount(0)
 	await expect(day('2026-10-18').getByRole('link')).toHaveCount(5)
 	await expect(day('2026-10-17').getByRole('link')).toHaveCount(20)
-	await expect(day('2026-10-18').getByLabel('Daily total: $20.00', { exact: true })).toBeVisible()
-	await expect(day('2026-10-17').getByLabel('Daily total: $30.00', { exact: true })).toBeVisible()
+	await expect(
+		day('2026-10-18').getByLabel('Daily total: USD 20.00', { exact: true })
+	).toBeVisible()
+	await expect(
+		day('2026-10-17').getByLabel('Daily total: USD 30.00', { exact: true })
+	).toBeVisible()
 	await navigation.getByRole('link', { name: 'Page 3', exact: true }).click()
 	await expect(entries).toHaveCount(10)
 	await expect(day('2026-10-18')).toHaveCount(0)
-	await expect(day('2026-10-17').getByLabel('Daily total: $30.00', { exact: true })).toBeVisible()
+	await expect(
+		day('2026-10-17').getByLabel('Daily total: USD 30.00', { exact: true })
+	).toBeVisible()
 })
 
 test('five-page mobile navigation never truncates or changes its item count', async ({ page }) => {
@@ -271,12 +279,12 @@ test('live result shrink clamps pages without rewriting the requested URL', asyn
 	await retain(26)
 	await expect(navigation.locator('[aria-current="page"]')).toHaveText('2')
 	await expect(entries).toHaveCount(1)
-	await expect(page.getByLabel('Daily total: $26.00', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Daily total: USD 26.00', { exact: true })).toBeVisible()
 	await expect(page).toHaveURL((url) => url.searchParams.get('page') === '4')
 	await retain(25)
 	await expect(navigation).toHaveCount(0)
 	await expect(entries).toHaveCount(25)
-	await expect(page.getByLabel('Daily total: $25.00', { exact: true })).toBeVisible()
+	await expect(page.getByLabel('Daily total: USD 25.00', { exact: true })).toBeVisible()
 	await retain(0)
 	await expect(entries).toHaveCount(0)
 	await expect(navigation).toHaveCount(0)
@@ -312,10 +320,15 @@ test(
 			await expect(page).toHaveURL(
 				(url) => url.searchParams.get('workspace') === fixture.destinationId
 			)
-			await financeFixture(page, 'pagination.e2e:474')
 			await openMenu(page)
-			await expect(dialog.getByRole('status').filter({ hasText: /1 of 25/ })).toBeVisible()
+			await expect(add).toBeDisabled()
+			await expect(dialog.getByRole('status').filter({ hasText: /1 of 25/ })).toHaveCount(0)
+			await expect
+				.poll(() => financeFixture(page, 'pagination.e2e:480', fixture))
+				.toEqual({ source: 1, destination: 0 })
+			await financeFixture(page, 'pagination.e2e:474')
 			await expect(add).toBeEnabled()
+			await expect(dialog.getByRole('status').filter({ hasText: /1 of 25/ })).toHaveCount(0)
 			await expect
 				.poll(() => financeFixture(page, 'pagination.e2e:480', fixture))
 				.toEqual({ source: 1, destination: 0 })

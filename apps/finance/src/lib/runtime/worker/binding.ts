@@ -1,3 +1,10 @@
+import { createAccountRenameFormOptions } from '../../machines/accounts/account-rename.js'
+import { createAccountCatalogFormOptions } from '../../machines/management/account-catalog-form.js'
+import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
+import { requiredAccountCategoryIds } from '../../domain/account-availability.js'
+import { requestFinanceSharing } from './sharing.js'
+import { requestSharingClipboard } from './sharing-clipboard.js'
+import { createFinanceWorkspaceDeletion } from '../../machines/workspaces/workspace-deletion.js'
 import { workerTransferRecord } from '../../contracts/worker-transfers.js'
 import { createAccountDeleteGrantMachine } from '../../machines/accounts/account-delete-grants.js'
 import { workerWorkspaceMember, workerAccountGrant } from '../../contracts/worker-accounts.js'
@@ -15,12 +22,7 @@ import {
 	createCategoryManagementFormOptions,
 	createTagManagementFormOptions
 } from '../../machines/management/classification-forms.js'
-import {
-	createCategory,
-	archiveCategory,
-	createTag,
-	archiveTag
-} from '../../data/classification.js'
+import { createCategory, manageCategory, createTag } from '../../data/classification.js'
 import { createWorkspaceNavigationMachine } from '../../machines/workspaces/workspace-navigation.js'
 import type {
 	RecoveryScope,
@@ -37,6 +39,7 @@ import {
 } from '../../contracts/worker-application.js'
 import { observeRow, observeRows } from '../observations.js'
 import { archiveAccount, createAccount } from '../../data/accounts.js'
+import { createTagManagementPersistence } from '../../machines/management/tag-persistence.js'
 import { transactionTagNames } from '../../domain/transaction-tags.js'
 import { transactionLedgerRecordSchema } from '../../validation/transactions.js'
 import { persistedAccountSchema } from '../../validation/accounts.js'
@@ -54,10 +57,13 @@ export function createFinanceWorkerBinding({
 	db: Db
 	isCurrent: () => boolean
 	identityId: string
+	identityKind: 'device' | 'backend'
 	binding: object
 	recovery: { source: RecoveryScopeSource; capability: RecoveryPhraseCapability }
 }): FinanceWorkerCapabilities {
-	return {
+	const deletion = createFinanceWorkspaceDeletion(db, isCurrent)
+	const capabilities: FinanceWorkerCapabilities = {
+		workspaceDeletion: (spawn, request) => spawn(deletion, { input: { request } }),
 		prepareWorkspaceRestore: (file, password) => {
 			if (!isCurrent()) throw new Error('Finance restoration binding retired')
 			const config = db.getConfig()
@@ -118,7 +124,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeWorkspaceMembers: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.organizationMembers.where({ organizationId: workspaceId }),
+				app.organizationMembers.where({ organizationId: workspaceId }).include({ profile: true }),
 				{
 					onUpdate: (rows) => {
 						if (!isCurrent()) {
@@ -132,6 +138,7 @@ export function createFinanceWorkerBinding({
 									organizationId: row.organizationId,
 									userId: row.userId,
 									profileId: row.profileId,
+									displayName: row.profile?.userId === row.userId ? row.profile.displayName : null,
 									role: row.role,
 									accountAccessMode: row.accountAccessMode
 								}))
@@ -159,7 +166,9 @@ export function createFinanceWorkerBinding({
 									userId: row.userId,
 									accountId: row.accountId,
 									access: row.access,
-									canDelete: row.canDelete
+									canDelete: row.canDelete,
+									sharingBundle: row.sharingBundle,
+									membershipId: row.membershipId
 								}))
 							)
 						)
@@ -238,7 +247,8 @@ export function createFinanceWorkerBinding({
 										name: row.name,
 										kind: row.kind,
 										defaultCurrency: row.defaultCurrency,
-										ownerId: row.ownerId
+										ownerId: row.ownerId,
+										deletionRequestedBy: row.deletionRequestedBy
 									})
 								: null
 						)
@@ -272,10 +282,7 @@ export function createFinanceWorkerBinding({
 			),
 		observeAccounts: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.accounts
-					.where({ organizationId: workspaceId })
-					.select('id', 'organizationId', 'name', 'kind', 'currency', 'archivedAt')
-					.orderBy('name'),
+				accountQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						if (!isCurrent()) {
@@ -315,17 +322,38 @@ export function createFinanceWorkerBinding({
 			db.subscribe(
 				app.accountMemberships
 					.where({ organizationId: workspaceId, userId: identityId })
-					.select('organizationId', 'userId', 'accountId', 'access'),
+					.select(
+						'organizationId',
+						'userId',
+						'accountId',
+						'access',
+						'canDelete',
+						'sharingBundle',
+						'membershipId'
+					),
 				{
 					onUpdate: (rows) => {
 						if (isCurrent())
 							publish(
-								rows.map(({ organizationId, userId, accountId, access }) => ({
-									organizationId,
-									userId,
-									accountId,
-									access
-								}))
+								rows.map(
+									({
+										organizationId,
+										userId,
+										accountId,
+										access,
+										canDelete,
+										sharingBundle,
+										membershipId
+									}) => ({
+										organizationId,
+										userId,
+										accountId,
+										access,
+										canDelete,
+										sharingBundle,
+										membershipId
+									})
+								)
 							)
 						else failed()
 					},
@@ -335,16 +363,17 @@ export function createFinanceWorkerBinding({
 			),
 		observeCategories: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.categories.where({ organizationId: workspaceId }).orderBy('name'),
+				categoryQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTransactionCategory.array().safeParse(
-							rows.map(({ id, organizationId, name, kind, isSystem, archivedAt }) => ({
+							rows.map(({ id, organizationId, name, kind, isSystem, deleted, archivedAt }) => ({
 								id,
 								organizationId,
 								name,
 								kind,
 								isSystem,
+								deleted,
 								archivedAt
 							}))
 						)
@@ -355,9 +384,47 @@ export function createFinanceWorkerBinding({
 				},
 				{ tier: ReadTier.LocalFirst }
 			),
+		observeAccountCategories: (workspaceId, publish, failed) =>
+			db.subscribe(
+				app.accountCategories.where({ organizationId: workspaceId }),
+				{
+					onUpdate: (rows) => {
+						if (isCurrent())
+							publish(
+								rows.map(({ id, organizationId, accountId, categoryId }) => ({
+									id,
+									organizationId,
+									accountId,
+									categoryId
+								}))
+							)
+					},
+					onError: failed
+				},
+				{ tier: ReadTier.LocalFirst }
+			),
+		observeAccountTags: (workspaceId, publish, failed) =>
+			db.subscribe(
+				app.accountTags.where({ organizationId: workspaceId }),
+				{
+					onUpdate: (rows) => {
+						if (isCurrent())
+							publish(
+								rows.map(({ id, organizationId, accountId, tagId }) => ({
+									id,
+									organizationId,
+									accountId,
+									tagId
+								}))
+							)
+					},
+					onError: failed
+				},
+				{ tier: ReadTier.LocalFirst }
+			),
 		observeTags: (workspaceId, publish, failed) =>
 			db.subscribe(
-				app.tags.where({ organizationId: workspaceId }).orderBy('name'),
+				tagQuery.where({ organizationId: workspaceId }).orderBy('name'),
 				{
 					onUpdate: (rows) => {
 						const decoded = workerTagRecord.array().safeParse(
@@ -425,6 +492,7 @@ export function createFinanceWorkerBinding({
 									description,
 									memo,
 									internalTransferId: internalTransferId ?? null,
+									tagIds: tags.map((link) => link.tagId),
 									tagNames:
 										transactionTagNames(
 											tags.flatMap((link) => (link.tag ? [link.tag] : [])),
@@ -486,9 +554,25 @@ export function createFinanceWorkerBinding({
 			navigate,
 			accountOrderStorage,
 			transferDispatch,
-			routeObserved
+			routeObserved,
+			contentObserved,
+			reportDisposalFailure
 		) =>
 			createFinanceFormsMachine({
+				// This binding already belongs to a ready native identity, including recovery-phrase accounts.
+				sharingAuthenticated: true,
+				sharing: {
+					assess: (scope) =>
+						isCurrent() && scope.binding === binding && scope.identityId === identityId
+							? { kind: 'ready' }
+							: { kind: 'blocked', reason: 'sessionUnavailable' },
+					newOperationId: () => crypto.randomUUID(),
+					execute: (request) => requestFinanceSharing(request, db.getDeviceAccountProof()),
+					copy: requestSharingClipboard
+				},
+				content: capabilities,
+				contentObserved,
+				reportDisposalFailure,
 				transferDispatch,
 				binding,
 				db,
@@ -554,27 +638,47 @@ export function createFinanceWorkerBinding({
 					...workspaceNamingWrites(db)
 				}),
 				classification: {
+					renameAccount: createAccountRenameFormOptions({
+						binding,
+						db,
+						isCurrent,
+						observe: () => observe().classification
+					}),
+					catalog: createAccountCatalogFormOptions({
+						binding,
+						db,
+						isCurrent,
+						observe: () => observe().classification
+					}),
 					categories: createCategoryManagementFormOptions({
 						binding,
 						observe: () => observe().classification,
 						create: async (organizationId, values) => {
 							if (!isCurrent()) throw new Error('Finance classification binding retired')
-							const row = await createCategory(db, organizationId, values.name, values.kind)
+							const row = await createCategory(
+								db,
+								organizationId,
+								values.name,
+								values.kind,
+								values.accountId ?? null
+							)
 							return workerTransactionCategory.parse({
 								id: row.id,
 								organizationId: row.organizationId,
 								name: row.name,
 								kind: row.kind,
 								isSystem: row.isSystem,
+								deleted: row.deleted,
 								archivedAt: row.archivedAt ?? null
 							})
 						},
-						archive: (id) =>
+						manage: (id, values) =>
 							isCurrent()
-								? archiveCategory(db, id)
+								? manageCategory(db, id, values)
 								: Promise.reject(new Error('Finance classification binding retired'))
 					}),
 					tags: createTagManagementFormOptions({
+						persistence: createTagManagementPersistence(db, isCurrent),
 						binding,
 						observe: () => observe().classification,
 						create: async (organizationId, values) => {
@@ -584,7 +688,8 @@ export function createFinanceWorkerBinding({
 								organizationId,
 								values.name,
 								values.kind,
-								values.categoryId
+								values.categoryId,
+								values.accountId ?? null
 							)
 							return workerTagRecord.parse({
 								id: row.id,
@@ -594,11 +699,7 @@ export function createFinanceWorkerBinding({
 								categoryId: row.categoryId ?? null,
 								archivedAt: row.archivedAt ?? null
 							})
-						},
-						archive: (id) =>
-							isCurrent()
-								? archiveTag(db, id)
-								: Promise.reject(new Error('Finance classification binding retired'))
+						}
 					})
 				},
 				navigation: createWorkspaceNavigationMachine(db, (destination, signal, origin, replace) => {
@@ -614,7 +715,8 @@ export function createFinanceWorkerBinding({
 						workspaceId,
 						values.name,
 						values.kind,
-						values.currency
+						values.currency,
+						requiredAccountCategoryIds(observe().transaction.categories, workspaceId)
 					)
 					return persistedAccountSchema.parse({
 						id: row.id,
@@ -627,4 +729,5 @@ export function createFinanceWorkerBinding({
 				}
 			})
 	}
+	return capabilities
 }

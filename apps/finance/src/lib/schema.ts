@@ -1,6 +1,7 @@
 import { tables as authTables } from 'delightful-local-first/backend/jazz/auth-schema'
 import { schema as s } from 'jazz-tools'
 
+import { accountSharingSchema } from './schema/account-sharing.js'
 import { accountsSchema } from './schema/accounts.js'
 import { attachmentsSchema } from './schema/attachments.js'
 import { batchesSchema } from './schema/batches.js'
@@ -16,6 +17,7 @@ const baseDefinition = {
 	...authTables,
 	...identitySchema,
 	...accountsSchema,
+	...accountSharingSchema,
 	...categoriesSchema,
 	...tagsSchema,
 	...transactionsSchema,

@@ -49,6 +49,7 @@ export const workerAccountOrderView = z.strictObject({
 	moves: z.array(z.strictObject({ id: z.uuid(), up: z.boolean(), down: z.boolean() }))
 })
 export type FinanceFormsObservation = {
+	workspaceLease?: import('delightful-local-first/workspace/contracts').WorkspaceLease | undefined
 	sampleSelectedAccounts: readonly string[] | null
 	bank: BankSource
 	transferCreate: InternalTransferEntryObservation
@@ -76,6 +77,8 @@ export type AccountOrderStorage = {
 }
 
 export const classificationForm = z.enum([
+	'catalog',
+	'renameAccount',
 	'createCategory',
 	'archiveCategory',
 	'createTag',
@@ -91,10 +94,18 @@ export const workerTagFormView = createWorkerFormViewSchema(
 	z.enum(MANAGEMENT_REASON)
 )
 export const workerClassificationArchiveView = createWorkerFormViewSchema(
-	z.string(),
+	z.strictObject({
+		name: z.string(),
+		action: z.enum(['archived', 'saved'])
+	}),
 	z.enum(MANAGEMENT_REASON)
 )
 export const workerClassificationForms = z.strictObject({
+	renameAccount: createWorkerFormViewSchema(
+		z.strictObject({ name: z.string() }),
+		z.enum(MANAGEMENT_REASON)
+	),
+	catalog: createWorkerFormViewSchema(z.undefined(), z.enum(MANAGEMENT_REASON)),
 	createCategory: workerCategoryFormView,
 	archiveCategory: workerClassificationArchiveView,
 	createTag: workerTagFormView,
@@ -126,6 +137,24 @@ export type WorkerWorkspaceFormView = z.output<typeof workerWorkspaceFormView>
 
 export const workerWorkspaceCreationView = z
 	.strictObject({
+		dialog: z
+			.strictObject({
+				canOpen: z.boolean(),
+				canSubmit: z.boolean(),
+				canRetry: z.boolean(),
+				canCreateAnother: z.boolean(),
+				fieldsEditable: z.boolean(),
+				activity: z.enum(['idle', 'working']),
+				content: z.enum(['fields', 'complete']),
+				draftRevision: z.union([z.number(), z.string()]),
+				attemptName: z.string(),
+				feedback: z.strictObject({
+					text: z.string(),
+					priority: z.enum(['status', 'alert']),
+					visible: z.boolean()
+				})
+			})
+			.optional(),
 		draftRevision: z.number().int().nonnegative(),
 		mode: z.enum([
 			'unavailable',
@@ -178,6 +207,7 @@ export const workerTransferCreationView = createWorkerFormViewSchema(
 export type WorkerTransferCreationView = z.output<typeof workerTransferCreationView>
 
 export const workerSampleView = z.strictObject({
+	message: z.string().nullable(),
 	busy: z.boolean(),
 	saved: z.number().int().nonnegative(),
 	failed: z.boolean()

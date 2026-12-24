@@ -183,7 +183,8 @@ describe('completion by remote content comparison', () => {
 		expect(decoded.checkpoint.completed[0]).toEqual(matched(current))
 		expect(Object.isFrozen(decoded.checkpoint.completed[0])).toBe(true)
 		const entry = decoded.checkpoint.completed[0]
-		if (!entry || !('basis' in entry)) throw new Error('Expected content comparison')
+		if (!entry || !('basis' in entry) || entry.attempt === null)
+			throw new Error('Expected content comparison with an issued attempt')
 		expect(Object.isFrozen(entry.attempt)).toBe(true)
 		expect(Object.isFrozen(entry.attempt.settlement)).toBe(true)
 	})

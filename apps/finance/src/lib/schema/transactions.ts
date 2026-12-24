@@ -1,3 +1,4 @@
+import { assignmentFields } from 'delightful-tags/schema'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
@@ -50,12 +51,14 @@ export const transactionsSchema = {
 	transactionTags: s.table(
 		{
 			organizationId: s.uuid(),
+			accountId: s.uuid().optional(),
 			transactionId: s.uuid(),
-			tagId: s.uuid()
+			...assignmentFields(s)
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
 			transaction: s.rel('transactions', 'transactionId'),
+			account: s.rel('accounts', 'accountId'),
 			tag: s.rel('tags', 'tagId')
 		}
 	),

@@ -33,6 +33,12 @@
 		{closeControl}
 		value={value ?? view.ledger.filters}
 		{categories}
+		tags={new Map(
+			view.ledger.filterTags.map(([id, name]) => [
+				id,
+				name ?? m['status.unavailable_subject']({ subject: m['nouns.tag']({ count: 1 }) })
+			])
+		)}
 		currencies={view.ledger.currencies}
 		{onchange}
 	/>

@@ -3,13 +3,21 @@ import { afterEach, vi } from 'vitest'
 import { Transaction, type schema } from 'jazz-tools'
 import { app, type Account } from '#lib/queries.js'
 import { createAccountWriteMachine, type AccountWrite } from './account-write.js'
-import { accountWriteTransaction } from './account-write-transaction.js'
+import { createAccountWriteTransaction } from './account-write-transaction.js'
 import { createAccountCreationMachine } from './account-create.js'
 import { createAccountMappingMachine } from './accounts.js'
 import { createAccountUnlinkMachine } from './account-unlink.js'
 import { createAuthorizationMachine } from './authorization.js'
 import { createBankOperationMachine } from './operation.js'
-import { account, connection, dependencies, id, observation, source } from './test-fixtures.js'
+import {
+	account,
+	categories,
+	connection,
+	dependencies,
+	id,
+	observation,
+	source
+} from './test-fixtures.js'
 import type { BankCommand, LockEvent, OperationWork } from './types.js'
 import type { bankLock } from './lock.js'
 import { createActor, createCallbackLogic, createAsyncLogic } from 'xstate'
@@ -40,6 +48,7 @@ export const request: AccountWrite = {
 		name: provider.name,
 		kind: 'bank',
 		currency: 'USD',
+
 		archivedAt: null
 	}
 }
@@ -72,6 +81,7 @@ export function mappingFixture() {
 	const commit = vi.spyOn(tx, 'commit').mockImplementation(vi.fn().mockReturnValue({ wait }))
 	const beginTransaction = vi.fn(() => tx)
 	const db = { beginTransaction }
+	const transactionMachine = createAccountWriteTransaction(db)
 	function records(
 		providerLinks: Link[] = [],
 		destination: Link[] = [],
@@ -83,22 +93,15 @@ export function mappingFixture() {
 			.mockResolvedValueOnce(providerLinks)
 			.mockResolvedValueOnce(destination)
 			.mockResolvedValueOnce(current ? [current] : [])
+			.mockResolvedValueOnce(categories)
 	}
 	records()
-	function transaction(
-		input = request,
-		machine: import('xstate').ActorLogic<
-			import('xstate').SnapshotFrom<typeof accountWriteTransaction>,
-			import('xstate').EventFromLogic<typeof accountWriteTransaction>,
-			import('xstate').InputFrom<typeof accountWriteTransaction>,
-			import('xstate').AnyActorSystem,
-			import('xstate').EmittedFrom<typeof accountWriteTransaction>
-		> = accountWriteTransaction
-	) {
-		const actor = createActor(machine, { input: { db, request: input, linkId: link.id } })
+	function transaction(input = request, machine = transactionMachine) {
+		const actor = createActor(machine, { input: { request: input, linkId: link.id } })
 		cleanups.push(() => actor.stop())
 		return actor.start()
 	}
+
 	const observe = vi.fn(() => observation)
 	const deps = dependencies(observe)
 	const authorize = createAuthorizationMachine(deps).provide({
@@ -111,11 +114,6 @@ export function mappingFixture() {
 		}
 	})
 	// Compose the real chain. Only storage/platform leaves are replaced.
-	const transactionMachine = accountWriteTransaction.provide({
-		actors: {
-			open: createAsyncLogic({ run: async () => beginTransaction() })
-		}
-	})
 	const write = createAccountWriteMachine(deps).provide({
 		actors: {
 			providerLinks: createAsyncLogic({

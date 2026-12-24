@@ -1,3 +1,10 @@
+import {
+	fixtureTransaction,
+	fixtureTransactionTag,
+	stageFixtureTransaction,
+	stageFixtureTransactionTag
+} from '../classifications.js'
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import type { InsertOf } from 'jazz-tools'
 
 import type { OrganizationMember } from '#lib/queries.js'
@@ -86,8 +93,9 @@ export const operation177 = async ({
 		{ tier: 'remote' }
 	)
 	if (!category) throw new Error('Test expense category is missing.')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: first.id,
 			categoryId: category.id,
@@ -97,8 +105,10 @@ export const operation177 = async ({
 			bookedOn: '2026-10-13',
 			source: 'manual',
 			memo: 'Shared expense'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	const connection = await db
 		.insert(app.simplefinConnections, {
 			organizationId,
@@ -114,29 +124,26 @@ export const operation177 = async ({
 		})
 		.wait({ tier: 'global' })
 	if (role)
-		await db
-			.insert(app.organizationMembers, {
-				organizationId,
-				userId: subjectId,
-				role,
-				accountAccessMode: mode
-			})
-			.wait({ tier: 'global' })
+		await fixtureMember({
+			organizationId,
+			userId: subjectId,
+			role,
+			accountAccessMode: mode
+		})
 	if (grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				accountId: first.id,
-				userId: subjectId,
-				access: grant,
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			accountId: first.id,
+			userId: subjectId,
+			access: grant,
+			canDelete: false
+		})
 	return {
 		firstId: first.id,
 		secondId: second.id,
 		transactionId: transaction.id,
-		connectionId: connection.id
+		connectionId: connection.id,
+		categoryId: category.id
 	}
 }
 
@@ -170,30 +177,50 @@ export const operation263 = async ({
 export const operation298 = async ({
 	id,
 	organizationId,
-	read
+	read,
+	categoryId
 }: {
 	id: string
 	organizationId: string
 	read: boolean
+	categoryId: string
 }) => {
 	const { app, db } = window.workspacePermissionTest
-	try {
-		if (read) {
-			await db.update(app.accounts, id, { name: 'Changed by subject' }).wait({ tier: 'global' })
-		} else {
-			await db
-				.insert(app.accounts, {
-					organizationId,
-					name: 'Forbidden account',
-					kind: 'bank',
-					currency: 'USD'
-				})
-				.wait({ tier: 'global' })
+	const outcome = async (write: () => PromiseLike<unknown>) => {
+		try {
+			await write()
+			return 'accepted'
+		} catch (error) {
+			return error instanceof Error ? error.message : 'unknown-error'
 		}
-		return 'accepted'
-	} catch (error) {
-		return error instanceof Error ? error.message : 'unknown-error'
 	}
+	const transaction = await outcome(() =>
+		db
+			.insert(app.transactions, {
+				organizationId,
+				accountId: id,
+				categoryId,
+				kind: 'expense',
+				amountMinor: 200,
+				currency: 'USD',
+				bookedOn: '2026-10-13',
+				source: 'manual'
+			})
+			.wait({ tier: 'global' })
+	)
+	const settings = await outcome(() =>
+		read
+			? db.update(app.accounts, id, { name: 'Changed by subject' }).wait({ tier: 'global' })
+			: db
+					.insert(app.accounts, {
+						organizationId,
+						name: 'Forbidden account',
+						kind: 'bank',
+						currency: 'USD'
+					})
+					.wait({ tier: 'global' })
+	)
+	return { transaction, settings }
 }
 
 export const operation325 = async (id: string) => {
@@ -232,20 +259,18 @@ export const operation348 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: other.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: other.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const foreignTag = await db
 		.insert(app.tags, { organizationId: other.id, name: 'Foreign tag', kind: 'expense' })
 		.wait({ tier: 'global' })
 	// The transaction and assignment must be accepted together, in either write order.
 	const tx = await db.transaction((tx) => {
-		const transaction = tx.insert(app.transactions, {
+		const transaction = stageFixtureTransaction(tx, {
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -255,8 +280,9 @@ export const operation348 = async (organizationId: string) => {
 			bookedOn: '2026-10-13',
 			source: 'manual'
 		})
-		const link = tx.insert(app.transactionTags, {
+		const link = stageFixtureTransactionTag(tx, {
 			organizationId,
+			accountId: account.id,
 			transactionId: transaction.id,
 			tagId: tag.id
 		})
@@ -267,7 +293,12 @@ export const operation348 = async (organizationId: string) => {
 	async function insertLink(workspaceId: string, transactionId: string, tagId: string) {
 		try {
 			await db
-				.insert(app.transactionTags, { organizationId: workspaceId, transactionId, tagId })
+				.insert(app.transactionTags, {
+					organizationId: workspaceId,
+					accountId: account.id,
+					transactionId,
+					tagId
+				})
 				.wait({ tier: 'global' })
 			return 'accepted'
 		} catch (error) {
@@ -315,14 +346,12 @@ export const operation461 = async ({
 }) => {
 	const { app, db } = window.workspacePermissionTest
 	if (role)
-		await db
-			.insert(app.organizationMembers, {
-				organizationId,
-				userId: subjectId,
-				role,
-				accountAccessMode: mode
-			})
-			.wait({ tier: 'global' })
+		await fixtureMember({
+			organizationId,
+			userId: subjectId,
+			role,
+			accountAccessMode: mode
+		})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId,
@@ -332,22 +361,21 @@ export const operation461 = async ({
 		})
 		.wait({ tier: 'global' })
 	if (grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				userId: subjectId,
-				accountId: account.id,
-				access: grant,
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			userId: subjectId,
+			accountId: account.id,
+			access: grant,
+			canDelete: false
+		})
 	const category = await db.one(
 		app.categories.where({ organizationId, kind: 'expense', isSystem: true }),
 		{ tier: 'remote' }
 	)
 	if (!category) throw new Error('No expense category')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -356,19 +384,25 @@ export const operation461 = async ({
 			currency: 'USD',
 			bookedOn: '2026-10-13',
 			source: 'manual'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	const tag = await db
 		.insert(app.tags, { organizationId, name: 'Tag shared assignment', kind: 'expense' })
 		.wait({ tier: 'global' })
-	const link = await db
-		.insert(app.transactionTags, {
+	const link = await fixtureTransactionTag(
+		db,
+		{
 			organizationId,
+			accountId: account.id,
 			transactionId: transaction.id,
 			tagId: tag.id
-		})
-		.wait({ tier: 'global' })
-	return { transactionId: transaction.id, tagId: tag.id, linkId: link.id }
+		},
+		undefined,
+		{ tier: 'global' }
+	)
+	return { accountId: account.id, transactionId: transaction.id, tagId: tag.id, linkId: link.id }
 }
 
 export const operation528 = async ({
@@ -376,7 +410,7 @@ export const operation528 = async ({
 	fixture
 }: {
 	organizationId: string
-	fixture: { transactionId: string; tagId: string; linkId: string }
+	fixture: { accountId: string; transactionId: string; tagId: string; linkId: string }
 }) => {
 	const { app, db } = window.workspacePermissionTest
 	const read = Boolean(
@@ -387,6 +421,7 @@ export const operation528 = async ({
 		await db
 			.insert(app.transactionTags, {
 				organizationId,
+				accountId: fixture.accountId,
 				transactionId: fixture.transactionId,
 				tagId: fixture.tagId
 			})
@@ -455,8 +490,8 @@ export const operation581 = async () => {
 		paymentMethod: 'check',
 		checkId: check.id
 	} satisfies import('jazz-tools').InsertOf<typeof app.transactions>
-	const first = await db.insert(app.transactions, transactionValues).wait({ tier: 'global' })
-	const second = await db.insert(app.transactions, transactionValues).wait({ tier: 'global' })
+	const first = await fixtureTransaction(db, transactionValues, undefined, { tier: 'global' })
+	const second = await fixtureTransaction(db, transactionValues, undefined, { tier: 'global' })
 	const attempt = async (write: () => Promise<unknown>) => {
 		try {
 			await write()
@@ -550,6 +585,9 @@ export const operation682 = async ({
 	const wrongTag = await db
 		.insert(app.tags, { organizationId, name: 'Other kind', kind: opposite.kind })
 		.wait({ tier: 'global' })
+	await db
+		.insert(app.accountTags, { organizationId, accountId: account.id, tagId: wrongTag.id })
+		.wait({ tier: 'global' })
 	const values = {
 		organizationId,
 		accountId: account.id,
@@ -561,10 +599,13 @@ export const operation682 = async ({
 		source: 'manual',
 		...(kind === 'income' ? { paymentMethod: 'cash' } : {})
 	} satisfies import('jazz-tools').InsertOf<typeof app.transactions>
-	const row = await db.insert(app.transactions, values).wait({ tier: 'global' })
-	const link = await db
-		.insert(app.transactionTags, { organizationId, transactionId: row.id, tagId: tag.id })
-		.wait({ tier: 'global' })
+	const row = await fixtureTransaction(db, values, undefined, { tier: 'global' })
+	const link = await fixtureTransactionTag(
+		db,
+		{ organizationId, accountId: account.id, transactionId: row.id, tagId: tag.id },
+		undefined,
+		{ tier: 'global' }
+	)
 	denied.push(
 		await attempt(() =>
 			db
@@ -597,19 +638,22 @@ export const operation682 = async ({
 	let imported = null
 	let manualWithoutMethod = null
 	if (kind === 'income') {
-		const manual = await db
-			.insert(app.transactions, { ...values, paymentMethod: null })
-			.wait({ tier: 'global' })
+		const manual = await fixtureTransaction(db, { ...values, paymentMethod: null }, undefined, {
+			tier: 'global'
+		})
 		await db.update(app.transactions, row.id, { paymentMethod: null }).wait({ tier: 'global' })
 		manualWithoutMethod = manual.id
-		const saved = await db
-			.insert(app.transactions, {
+		const saved = await fixtureTransaction(
+			db,
+			{
 				...values,
 				source: 'simplefin',
 				externalId: 'permission-import',
 				paymentMethod: null
-			})
-			.wait({ tier: 'global' })
+			},
+			undefined,
+			{ tier: 'global' }
+		)
 		imported = saved.id
 	}
 	const retained = await db.one(app.transactionTags.where({ id: link.id }), {

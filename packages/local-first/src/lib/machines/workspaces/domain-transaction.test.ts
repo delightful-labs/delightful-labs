@@ -11,7 +11,14 @@ type SyncReceipt = { global: () => Promise<void> }
 
 type Phase = 'open' | 'read' | 'stage' | 'commit' | 'persist'
 function fixture(
-	options: { pause?: Phase; fail?: Phase; blocked?: boolean; rollbackFails?: boolean } = {}
+	options: {
+		pause?: Phase
+		fail?: Phase
+		blocked?: boolean
+		rollbackFails?: boolean
+		forwardDomainInterruption?: boolean
+		cleanupAfterIssue?: 'retain'
+	} = {}
 ) {
 	const entered = Promise.withResolvers<void>(),
 		release = Promise.withResolvers<void>()
@@ -31,20 +38,16 @@ function fixture(
 	type Input = TransactionDomainInput<Draft, object>
 	const actors = {
 		read: createAsyncLogic({
-			run: async () => {
-				await step('read')
-			}
+			run: ({ input }: { input: Input }) => input.call(() => step('read'))
 		}),
 		stage: createAsyncLogic({
-			run: async () => {
-				await step('stage')
-			}
+			run: ({ input }: { input: Input }) => input.call(() => step('stage'))
 		})
 	}
 	const domain = setup({
 		schemas: {
 			context: types<Input>(),
-			events: { STAGE: types(), STAGED: types() },
+			events: { STAGE: types(), STAGED: types(), CANCEL: types(), SHUTDOWN: types() },
 			input: types<Input>(),
 			output: types<SyncReceipt>(),
 			tags: types<string>(),
@@ -58,10 +61,25 @@ function fixture(
 		actions: {}
 	}).createMachine({
 		context: ({ input }) => input,
+		on: {
+			CANCEL: (_, enq) => {
+				enq(() => trace.push('domain:CANCEL'))
+			},
+			SHUTDOWN: (_, enq) => {
+				enq(() => trace.push('domain:SHUTDOWN'))
+			}
+		},
 		initial: 'reading',
 		output: () => receipt,
 		states: {
-			reading: { invoke: { id: 'read', src: 'read', onDone: { target: 'checking' } } },
+			reading: {
+				invoke: {
+					id: 'read',
+					src: 'read',
+					input: ({ context }) => context,
+					onDone: { target: 'checking' }
+				}
+			},
 			checking: {
 				type: 'choice',
 				choice: (args) => {
@@ -80,7 +98,14 @@ function fixture(
 				},
 				on: { STAGE: { target: 'staging' } }
 			},
-			staging: { invoke: { id: 'stage', src: 'stage', onDone: { target: 'done' } } },
+			staging: {
+				invoke: {
+					id: 'stage',
+					src: 'stage',
+					input: ({ context }) => context,
+					onDone: { target: 'done' }
+				}
+			},
 			blocked: {
 				entry: (args, enq) => {
 					enq.sendTo(args.context.owner, {
@@ -97,10 +122,17 @@ function fixture(
 		trace.push('rollback')
 		return !options.rollbackFails
 	})
-	const logic = createDomainTransaction<Draft, object, object, SyncReceipt>(
+	const logic = createDomainTransaction<
+		Draft,
+		object,
+		object,
+		SyncReceipt,
+		import('xstate').ActorFromLogic<typeof domain>
+	>(
 		(spawn, input) => spawn(domain, { input }),
 		{
 			retainDetached,
+			...(options.cleanupAfterIssue ? { cleanupAfterIssue: options.cleanupAfterIssue } : {}),
 			open: async () => {
 				await step('open')
 				return resource
@@ -115,7 +147,10 @@ function fixture(
 				await step('persist')
 			},
 			rollback
-		}
+		},
+		options.forwardDomainInterruption
+			? { interruptDomain: (child, event) => child.send(event) }
+			: {}
 	)
 	const attempt = {
 		operationId: 'operation',
@@ -204,6 +239,29 @@ it('retains an unresolved outcome when rollback is not confirmed', async () => {
 	expect((await f.result).settlement.kind).toBe('unresolved')
 })
 
+it.each(['commit', 'persist'] satisfies Phase[])(
+	'retains uncertain %s receipts without rollback when the consumer requires it',
+	async (phase) => {
+		const f = fixture({ fail: phase, cleanupAfterIssue: 'retain' })
+		const result = await f.result
+		expect(result.settlement).toEqual({ kind: 'unresolved', error: expect.any(Error) })
+		expect(result.rollback).toBeUndefined()
+		expect(f.rollback).not.toHaveBeenCalled()
+		expect(f.retainDetached).toHaveBeenCalledOnce()
+		const custody = f.retainDetached.mock.calls[0]![0]
+		expect(custody.acquisition).toBeInstanceOf(Promise)
+		expect(custody.commit).toBeInstanceOf(Promise)
+		expect(f.trace.filter((item) => item === 'stage')).toHaveLength(1)
+	}
+)
+
+it('still rolls back a pre-issue failure when issued receipts must be retained', async () => {
+	const f = fixture({ fail: 'stage', cleanupAfterIssue: 'retain' })
+	expect((await f.result).settlement.kind).toBe('notStarted')
+	expect(f.rollback).toHaveBeenCalledOnce()
+	expect(f.retainDetached).not.toHaveBeenCalled()
+})
+
 it('hands issued native work to detached custody when the public owner is force-stopped', async () => {
 	const f = fixture({ pause: 'commit' })
 	await f.entered.promise
@@ -217,6 +275,29 @@ it('hands issued native work to detached custody when the public owner is force-
 	await custody.commit
 	expect(f.trace.filter((value) => value === 'commit')).toHaveLength(1)
 })
+
+it.each(['read', 'stage'] satisfies Phase[])(
+	'retains the actual native %s promise after its domain actor stops',
+	async (phase) => {
+		const f = fixture({ pause: phase })
+		await f.entered.promise
+		f.actor.stop()
+		expect(f.retainDetached).toHaveBeenCalledOnce()
+		const custody = f.retainDetached.mock.calls[0]?.[0]
+		if (!custody?.pending) throw new Error('Missing native call custody')
+		let settled = false
+		void custody.pending.then(() => {
+			settled = true
+		})
+		await Promise.resolve()
+		expect(settled).toBe(false)
+		f.release.resolve()
+		await custody.pending
+		expect(await custody.acquisition).toBe(f.resource)
+		expect(f.rollback).not.toHaveBeenCalled()
+		expect(f.trace).not.toContain('commit')
+	}
+)
 
 it('keeps local persistence owned through shutdown after commit', async () => {
 	const f = fixture({ pause: 'persist' })
@@ -307,4 +388,21 @@ it('matches generated interruption contracts through the real composed transacti
 		failures: { key: 'domain-transaction-interruption' }
 	})
 	assertTestCoverage(coverage, { eventTypes: 1, stateNodes: 1 })
+})
+
+it('forwards interruption only to opted-in domain children and drains their issued read', async () => {
+	const f = fixture({ pause: 'read', forwardDomainInterruption: true })
+	await f.entered.promise
+	f.actor.send({ type: 'CANCEL' })
+	f.actor.send({ type: 'SHUTDOWN' })
+	expect(f.trace).toEqual(['open', 'read', 'domain:CANCEL', 'domain:SHUTDOWN'])
+	expect(f.actor.getSnapshot().status).toBe('active')
+	expect(f.rollback).not.toHaveBeenCalled()
+	f.release.resolve()
+	expect(await f.result).toMatchObject({
+		outcome: 'closed',
+		settlement: { kind: 'notStarted' },
+		rollback: { kind: 'confirmed' }
+	})
+	expect(f.trace).toEqual(['open', 'read', 'domain:CANCEL', 'domain:SHUTDOWN', 'rollback'])
 })

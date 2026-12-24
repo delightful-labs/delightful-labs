@@ -1,60 +1,59 @@
 <script lang="ts">
-	import { ACCOUNT_KIND } from '#lib/domain/account-kind.js'
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, Table, StatusMessage } from 'delightful-ui'
 	import type { WorkerAccountArchiveView } from '#lib/contracts/worker-accounts.js'
-	import type { AccountMembership, OrganizationMember } from '#lib/queries.js'
+	import AppLink from '../navigation/AppLink.svelte'
+	import { withQueryParams } from '#lib/domain/query-params.js'
+	import TableActionContent from '../shared/TableActionContent.svelte'
 	import AccountArchiveFeedback from './AccountArchiveFeedback.svelte'
 	import AccountActionsDialog from './AccountActionsDialog.svelte'
-	import { m } from '#lib/paraglide/messages.js'
 	import { formatSignedMoney } from '#lib/domain/money.js'
 	import { getLocale } from '#lib/paraglide/runtime.js'
-	import type { ComponentProps } from 'svelte'
+	import type { WorkerClassificationForms, WorkerFormCommand } from '#lib/contracts/worker-forms.js'
 
 	let {
 		view,
 		onArchive,
-		deleteGrantView,
-		onDeleteGrant,
-		balances,
-		grantQueries
+		canShare,
+		renameView,
+		onRenameCommand,
+		onShare,
+		balances
 	}: {
 		view: WorkerAccountArchiveView
 		onArchive: (accountId: string) => void
-		deleteGrantView: ComponentProps<typeof AccountActionsDialog>['deleteGrantView']
-		onDeleteGrant: (accountId: string, userId: string, canDelete: boolean) => void
+		canShare: boolean
+		renameView?: WorkerClassificationForms['renameAccount'] | undefined
+		onRenameCommand?: ((command: WorkerFormCommand) => void) | undefined
+		onShare: (accountId: string) => void
 		balances: ReadonlyMap<string, bigint> | null
-		grantQueries: ComponentProps<typeof AccountActionsDialog>['grantQueries']
 	} = $props()
 
 	let selectedAccountId = $state<string | null>(null)
 	let dialogOpen = $state(false)
-	const selectedAccount = $derived(
+	const selectedRow = $derived(
 		view.kind === 'ready'
-			? view.rows.find((row) => row.account.id === selectedAccountId)?.account
+			? view.rows.find((row) => row.account.id === selectedAccountId)
 			: undefined
 	)
 	$effect(() => {
-		if (selectedAccountId && !selectedAccount) {
-			selectedAccountId = null
-			dialogOpen = false
-		}
+		if (!selectedRow) dialogOpen = false
 	})
+	function accountKindLabel(kind: import('#lib/domain/account-kind.js').AccountKind) {
+		if (kind === 'cash') return m['labels.cash']()
+		if (kind === 'bank') return m['accounts.type.bank']()
+		return m['accounts.type.card']()
+	}
 </script>
 
 {#if view.kind === 'sessionUnavailable'}
-	<p role="status">{m['accounts.archive_session_unavailable']()}</p>
+	<p role="status">{view.statusText}</p>
 {:else if view.kind === 'loading'}
-	<StatusMessage
-		variant="loading"
-		text={m['status.loading_subject']({ subject: m['nouns.account']({ count: 2 }) })}
-	/>
+	<StatusMessage variant="loading" text={view.statusText} />
 {:else if view.kind === 'selectWorkspace'}
-	<p>{m['actions.select_subject']({ subject: m['nouns.workspace']({ count: 1 }) })}</p>
+	<p>{view.statusText}</p>
 {:else if view.kind === 'loadFailed'}
-	<StatusMessage
-		variant="error"
-		text={m['errors.load_subject']({ subject: m['nouns.account']({ count: 2 }) })}
-	/>
+	<StatusMessage variant="error" text={view.statusText} />
 {:else if view.kind === 'ready'}
 	<AccountArchiveFeedback feedback={view.feedback} />
 	{#if view.rows.length === 0}
@@ -78,13 +77,12 @@
 				{#each view.rows as row (row.account.id)}
 					{@const account = row.account}
 					<tr>
-						<td>{account.name}</td>
+						<td
+							><AppLink href={withQueryParams('/', { account: account.id })}>{account.name}</AppLink
+							></td
+						>
 						<td>
-							{account.kind === ACCOUNT_KIND.CASH
-								? m['labels.cash']()
-								: account.kind === ACCOUNT_KIND.BANK
-									? m['accounts.type.bank']()
-									: m['accounts.type.card']()}
+							{accountKindLabel(account.kind)}
 						</td>
 						<td>{account.currency}</td>
 						<td>
@@ -95,13 +93,16 @@
 						<td>
 							<Button
 								type="button"
-								aria-label={m['actions.manage_subject']({ subject: account.name })}
 								onclick={() => {
 									selectedAccountId = account.id
+									onRenameCommand?.({ type: 'RESET' })
 									dialogOpen = true
 								}}
 							>
-								{m['actions.manage_subject']({ subject: account.name })}
+								<TableActionContent
+									action="manage"
+									label={m['actions.manage_subject']({ subject: account.name })}
+								/>
 							</Button>
 						</td>
 					</tr>
@@ -109,15 +110,15 @@
 			</tbody>
 		</Table>
 		<AccountActionsDialog
-			account={selectedAccount}
-			archiveAction={selectedAccount
-				? view.rows.find((row) => row.account.id === selectedAccount.id)?.action
-				: undefined}
-			{deleteGrantView}
-			{grantQueries}
+			account={selectedRow?.account}
+			archiveControl={selectedRow?.control}
+			canRename={selectedRow?.canRename ?? false}
+			{renameView}
+			{onRenameCommand}
+			{canShare}
 			bind:open={dialogOpen}
-			onArchive={() => selectedAccount && onArchive(selectedAccount.id)}
-			{onDeleteGrant}
+			onArchive={() => selectedRow && onArchive(selectedRow.account.id)}
+			onShare={() => selectedRow && onShare(selectedRow.account.id)}
 		/>
 	{/if}
 {/if}

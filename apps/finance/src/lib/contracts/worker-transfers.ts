@@ -1,9 +1,19 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 import {
 	transactionLedgerRecordSchema,
 	amountMinorValue,
 	currencyText
 } from '../validation/transactions.js'
+
+export const workerSingleDeleteView = z.strictObject({
+	available: z.boolean(),
+	pending: z.boolean(),
+	feedback: workflowMessage
+		.extend({ variant: workflowMessage.shape.variant.extract(['success', 'error']) })
+		.nullable()
+})
+export type WorkerSingleDeleteView = z.output<typeof workerSingleDeleteView>
 
 export const workerTransferRecord = z.strictObject({
 	id: z.uuid(),
@@ -26,26 +36,11 @@ export const workerTransferPair = z.strictObject({
 	income: transactionLedgerRecordSchema
 })
 
-/** Semantic presentation selected by the workflow; localized only by the UI. */
-export const transferStatusMessage = z.enum([
-	'loadingTransactions',
-	'loadTransactionsFailed',
-	'settling',
-	'transferSaved',
-	'cancelled',
-	'saveTransferFailed',
-	'recoveryRequired'
-])
+/** Ready-to-render status selected by the workflow. */
+export const transferStatusMessage = z.string()
 export type TransferStatusLabel = z.output<typeof transferStatusMessage>
-export const transferDeleteFeedback = z.strictObject({
-	message: z.enum([
-		'settling',
-		'deletedBoth',
-		'deletedSelected',
-		'recoveryRequired',
-		'deleteFailed'
-	]),
-	variant: z.enum(['loading', 'success', 'error'])
+export const transferDeleteFeedback = workflowMessage.extend({
+	variant: workflowMessage.shape.variant.exclude(['info'])
 })
 export type TransferDeleteFeedback = z.output<typeof transferDeleteFeedback>
 export type TransactionEditTransferState =
@@ -58,7 +53,9 @@ export type WorkerTransferFacts = {
 	failed: boolean
 }
 export const workerTransferEditCommand = z.discriminatedUnion('type', [
-	z.strictObject({ type: z.enum(['ENABLE_SEARCH', 'DISABLE_SEARCH', 'UNLINK_TRANSFER']) }),
+	z.strictObject({
+		type: z.enum(['ENABLE_SEARCH', 'DISABLE_SEARCH', 'UNLINK_TRANSFER', 'DELETE_TRANSACTION'])
+	}),
 	z.strictObject({
 		type: z.enum(['SELECT_COUNTERPART', 'LINK_COUNTERPART']),
 		candidateId: z.uuid()
@@ -73,6 +70,7 @@ export const workerTransferEditCommand = z.discriminatedUnion('type', [
 ])
 export type WorkerTransferEditCommand = z.output<typeof workerTransferEditCommand>
 export const workerTransferEditView = z.strictObject({
+	singleDelete: workerSingleDeleteView.optional(),
 	state: z.enum(['unselected', 'searching', 'matches', 'empty', 'failed', 'linked', 'conflicted']),
 	searchEnabled: z.boolean(),
 	conflict: z.boolean(),

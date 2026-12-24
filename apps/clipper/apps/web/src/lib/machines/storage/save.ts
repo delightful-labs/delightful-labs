@@ -167,8 +167,6 @@ export function createSaveRecordMachine(capability: SaveCapabilities) {
 										input: {
 											attempt: {
 												operationId: context.operationId,
-												workspaceId: context.operationId,
-												membershipId: context.operationId,
 												draft: context.prepared
 											}
 										}
@@ -222,8 +220,6 @@ export function createSaveRecordMachine(capability: SaveCapabilities) {
 										input: {
 											attempt: {
 												operationId: context.operationId,
-												workspaceId: context.operationId,
-												membershipId: context.operationId,
 												draft: context.prepared
 											}
 										}

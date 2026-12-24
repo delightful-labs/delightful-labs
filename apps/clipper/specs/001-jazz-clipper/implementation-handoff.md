@@ -1,5 +1,15 @@
 # Article notes — implementation started
 
+**Reading-position correction (owner decision, 2026-11-30):** Implement the
+[single saved position plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30):
+one current native progress value with its matching JSON resume anchor, replaced
+on backward as well as forward reading using native Jazz conflict resolution.
+Remove collection/history/max-selection and custom position ordering. Historical
+furthest-progress/string-set qualification below is superseded and does not
+qualify this replacement. The working branch implements the correction with
+fresh unit/native, web and production offline qualification in the
+[cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md). No Clipper data migration is required.
+
 ## Historical isolated Jazz alpha.66 schema qualification — 2026-11-17
 
 Active Clipper remains on alpha.60. The Finance worker-upgrade branch now has an
@@ -23,7 +33,7 @@ Note document model. Active alpha.60 production repair is retained unchanged.
 The maintained alpha.67 candidate is now reconciled with that repair: a fresh native run passes
 61 cases, strict annotation/migration types, exact schema/permission identity and an actual
 alpha.60 historical production-store reopen with retained app ID. See the
-[reconciliation evidence](../../../finance/specs/013-local-first-startup/worker-session-resource-decision.md#reconcile-merged-pr51-before-further-coordinated-sdk-work).
+[reconciliation evidence](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/apps/finance/specs/013-local-first-startup/worker-session-resource-decision.md#reconcile-merged-pr51-before-further-coordinated-sdk-work).
 This supersedes the overlay conflict, while full session/backend adoption remains open.
 
 ## Production schema lineage repair — test profiles disposable
@@ -923,8 +933,8 @@ Jazz logout. The previous JWT source, selection record and manual connect/sign-i
 coordinator are removed. Earlier Netlify/Neon and token-integration entries below
 are historical and do not describe the current implementation.
 
-See [deployment instructions](../../docs/atproto-proof-deployment.md) for the two
-remaining auth variables and [qualification evidence](../../docs/reviews/atproto-native-alpha60.md).
+See [deployment instructions](atproto-proof-deployment.md) for the two
+remaining auth variables and [qualification evidence](reviews/atproto-native-alpha60.md).
 Existing disposable Neon auth records are neither imported nor deleted.
 
 ## Startup performance
@@ -1094,7 +1104,7 @@ The user requested environment-gated population following Finance, including Fak
 
 The library owns a parallel fake-data child, independently of local readiness. Automatic actor done/error events join its lifecycle; shutdown forwards to the seed owner and waits for completion. Before writing, unavailable authority is bounded/skipped and observation can be canceled. The existing DLF transaction owner manages an exclusive native transaction, rechecking emptiness/ownership in that transaction, staging all rows atomically, committing and waiting for authoritative settlement. Its result preserves failed/unknown outcomes without replay. Native `prepareSave` and an extracted content-insertion leaf are shared with normal saves. No journal or alternate storage API is introduced. Existing data, legacy documents and storage intents always suppress seeding. Extension startup never seeds.
 
-Validation so far: six real native policy/transaction cases and five actor/lifecycle cases pass, including concurrent seeders, private isolation, existing content and issued-write drain. Both enabled/offline browser cases pass with no capture requests, custom-action or stopped-actor warnings. All 43 ordinary web cases pass with the flag explicitly false. `pnpm verify` passes vendor integrity, formatting, lint, strict web/extension types, 509 unit tests with one platform skip across 75 files, and production build. All five production offline and eleven packaged extension cases pass. Fake-data browser coverage is added to CI after the existing suites; temporary local harnesses are removed. See [design](fake-data.md) and [usage](../../docs/tooling.md#optional-fake-data). The shared dev server remains unchanged; enable the flag in an empty test profile rather than restarting/resetting its in-memory authority.
+Validation so far: six real native policy/transaction cases and five actor/lifecycle cases pass, including concurrent seeders, private isolation, existing content and issued-write drain. Both enabled/offline browser cases pass with no capture requests, custom-action or stopped-actor warnings. All 43 ordinary web cases pass with the flag explicitly false. `pnpm verify` passes vendor integrity, formatting, lint, strict web/extension types, 509 unit tests with one platform skip across 75 files, and production build. All five production offline and eleven packaged extension cases pass. Fake-data browser coverage is added to CI after the existing suites; temporary local harnesses are removed. See [design](fake-data.md) and [usage](../../.specify/memory/tooling.md#optional-fake-data). The shared dev server remains unchanged; enable the flag in an empty test profile rather than restarting/resetting its in-memory authority.
 
 ## Current batch — search, article tags and Trash/restore
 
@@ -1140,7 +1150,7 @@ Local validation: `pnpm verify` passes (481 unit tests, one Linux-specific skip 
 
 ## Resume here after this thread
 
-Read the repository `AGENTS.md`, this handoff, [tasks.md](tasks.md), [spec.md](spec.md), [plan.md](plan.md) and [design-decisions.md](design-decisions.md). Read [localization memory](../../docs/memory/localization.md) before copy changes. Earlier batch descriptions below are historical implementation context, not the current outstanding task list.
+Read the repository `AGENTS.md`, this handoff, [tasks.md](tasks.md), [spec.md](spec.md), [plan.md](plan.md) and [design-decisions.md](design-decisions.md). Read the [monorepo localization guide](../../../../.agents/guidance/localization.md) before copy changes. Earlier batch descriptions below are historical implementation context, not the current outstanding task list.
 
 - Historical baseline: PR [#12](https://github.com/delightful-labs/delightful-clipper/pull/12) is merged into `main` at `3149ea4`. The browser-clipper batch is on `feat/browser-clipper`, PR [#13](https://github.com/delightful-labs/delightful-clipper/pull/13), branched from that baseline. Never push directly to `main` or merge without explicit authorization.
 - **Historical clipper runtime commit**: `dfc675c`. [Linux CI](https://github.com/delightful-labs/delightful-clipper/actions/runs/41916957144) passes source/build, web, offline and extension suites. [Netlify preview deploy](https://app.netlify.com/projects/delightful-clipper/deploys/6aeba44a6b6a9b64c1563876) is ready; [preview](https://deploy-preview-13--delightful-clipper.netlify.app/). This is the prior direct-clip baseline; the new sign-in gate has separate local validation below and awaits latest-head CI. Recheck the current PR/head before editing.
@@ -1157,7 +1167,7 @@ Read the repository `AGENTS.md`, this handoff, [tasks.md](tasks.md), [spec.md](s
 
 The user explicitly selected URL-first article saving and a dedicated serial worker. Preserve this design; do not reintroduce an intake subsystem. URL-only rows survive restart and failed fetching; Retry completes the same object. The main thread hosts trusted SDK/network leaves, while worker state owns capture sequencing. Preserve unknown-write non-replay and separate local/remote receipts. Images, annotations, richer reader controls, full retry scheduling and broader platform qualification remain open.
 
-Local development: `CAPTURE_GATEWAY_ENABLED=true pnpm dev` serves web 5173/Jazz 5174; confirm an old server is still running before reusing it. SvelteKit serves capture routes directly; no Netlify emulator is needed. `pnpm dev:agent` and integration tests use 5180/5181 and cannot run simultaneously. Run `pnpm verify`, `pnpm test:e2e`, then `pnpm test:offline` and `pnpm test:extension` sequentially because builds generate shared artifacts. Browser tests need permission to bind ports; the user authorized elevated test runs if necessary. See [tooling](../../docs/tooling.md). Netlify CLI is available; do not log credentials/recovery phrases or enable the production gateway without authorization.
+Local development: `CAPTURE_GATEWAY_ENABLED=true pnpm dev` serves web 5173/Jazz 5174; confirm an old server is still running before reusing it. SvelteKit serves capture routes directly; no Netlify emulator is needed. `pnpm dev:agent` and integration tests use 5180/5181 and cannot run simultaneously. Run `pnpm verify`, `pnpm test:e2e`, then `pnpm test:offline` and `pnpm test:extension` sequentially because builds generate shared artifacts. Browser tests need permission to bind ports; the user authorized elevated test runs if necessary. See [tooling](../../.specify/memory/tooling.md). Netlify CLI is available; do not log credentials/recovery phrases or enable the production gateway without authorization.
 
 ## Basic organization — 2026-11-05
 
@@ -1223,11 +1233,11 @@ The offscreen runtime uses DLF local-first identity, native persistence and the 
 
 Before native dispatch, a background-owned issued-reference marker prevents replay; native intent barriers remain authoritative. Chrome storage contains bounded source references, never captured HTML. A reference already marked issued cannot be overwritten as ready or admitted again. Restart does not automatically dispatch old references. Missing/oversized rendered content saves a URL article for the web worker to complete later. An extraction shutdown test uncovered competing parallel control transitions; clip states now abort unissued work, drain marking/writes and retain honest uncertain outcomes without that parallel region.
 
-See [tooling](../../docs/tooling.md#chromium-browser-clipper) for installation and configuration. Source validation passes 442 tests with one platform-specific skip across 63 files, plus vendor/format/lint/strict checks and production build. All 24 web integration tests, five production offline tests and eleven real Chromium extension tests pass sequentially. Extension cases cover direct saving with no new tab, rendered Unicode content and restored web reading without refetch, duplicates, document/sender restrictions, synthetic issued-reference restart, actual offline browser restart/sync, Close, account restoration and successive tab clicks. Chrome MCP separately checked the bar's layout, accessible controls and dismissal on an isolated page; native saves were exercised in disposable packaged-extension Chromium profiles. Firefox, store publication, annotations and images remain deferred. Full backoff scheduling is not required for this MVP.
+See [tooling](../../.specify/memory/tooling.md#chromium-browser-clipper) for installation and configuration. Source validation passes 442 tests with one platform-specific skip across 63 files, plus vendor/format/lint/strict checks and production build. All 24 web integration tests, five production offline tests and eleven real Chromium extension tests pass sequentially. Extension cases cover direct saving with no new tab, rendered Unicode content and restored web reading without refetch, duplicates, document/sender restrictions, synthetic issued-reference restart, actual offline browser restart/sync, Close, account restoration and successive tab clicks. Chrome MCP separately checked the bar's layout, accessible controls and dismissal on an isolated page; native saves were exercised in disposable packaged-extension Chromium profiles. Firefox, store publication, annotations and images remain deferred. Full backoff scheduling is not required for this MVP.
 
 ## First batch: application foundation and durable private root
 
-Items 1–5 are implemented for the session/private-root path; item 6 is implemented as a bounded repository capability in the current PR. Item 7 has storage/restart evidence; the production offline shell is qualified in Chromium; broader platform qualification remains open. See [session-implementation.md](session-implementation.md), [storage-implementation.md](storage-implementation.md) and [tasks.md](tasks.md) for evidence and remaining work. Tooling commands and scope are documented in [docs/tooling.md](../../docs/tooling.md).
+Items 1–5 are implemented for the session/private-root path; item 6 is implemented as a bounded repository capability in the current PR. Item 7 has storage/restart evidence; the production offline shell is qualified in Chromium; broader platform qualification remains open. See [session-implementation.md](session-implementation.md), [storage-implementation.md](storage-implementation.md) and [tasks.md](tasks.md) for evidence and remaining work. Tooling commands and scope are documented in [tooling guide](../../.specify/memory/tooling.md).
 
 Build only the new workspace/toolchain and the smallest browser session → canonical private library → local text/bytes → reopen path. Start from the spec-only `main`; the old prototype remains preserved on the archive branch. The canonical root remains domain-owned; storage transactions reuse DLF’s generic transaction resource owner without introducing workspaces.
 
@@ -1279,7 +1289,7 @@ Validation of the correction: `pnpm verify` passes 210 tests/28 files and all to
 
 ## Shared logging and outstanding browser failure
 
-DLF's previous pinned archive did not export the shared logger. Clipper now uses Finance's existing `delightful-local-first-aaf718d-logger.tgz`, with a verified SHA-256 and lockfile integrity. `PUBLIC_DEBUG=true` explicitly enables Clipper's small machine observer through DLF's `diagnostics/logger`; it is enabled only in the ignored local environment for this investigation. See [tooling](../../docs/tooling.md#diagnostics). No raw console wrapper, actor context/event dump or new user-visible strings are used.
+DLF's previous pinned archive did not export the shared logger. Clipper now uses Finance's existing `delightful-local-first-aaf718d-logger.tgz`, with a verified SHA-256 and lockfile integrity. `PUBLIC_DEBUG=true` explicitly enables Clipper's small machine observer through DLF's `diagnostics/logger`; it is enabled only in the ignored local environment for this investigation. See [tooling](../../.specify/memory/tooling.md#diagnostics). No raw console wrapper, actor context/event dump or new user-visible strings are used.
 
 The earlier statement that migration alone resolved the user's browser was too broad: diagnostics from the actual Firefox profile show `Protocol: invalid stored value: durable catalogue must have exactly one genesis schema` when root bootstrap reads. The extension's unrelated `trim` error did not identify it. The browser's native catalogue remains unresolved; do not clear IndexedDB, rotate identity or replay uncertain writes as a workaround. Preserve local data while investigating a supported catalogue repair. Shared logging is now operational and exposes this failure.
 
@@ -1555,7 +1565,7 @@ and exact auth/linking workflow decisions remain outstanding.
 
 The hosted database status check found no database branch for this proof branch.
 No hosted migration or deployment was attempted. See
-`docs/atproto-proof-deployment.md` for exact evidence, limitations and setup.
+[AT Protocol proof deployment](atproto-proof-deployment.md) for exact evidence, limitations and setup.
 
 ### Direct Neon preparation — 2026-11-06
 
@@ -1699,5 +1709,5 @@ Strict types, vendor/format/lint checks, all 661 unit/native tests and all eight
 production offline restart cases pass on the merged worktree. The 55 general web,
 eight historical-schema, six worker and two fake-data cases pass, as does the
 Vercel production build with a synthetic preview hostname. See
-`docs/reviews/atproto-native-alpha60.md` for qualification details and remaining
+[native AT Protocol qualification](reviews/atproto-native-alpha60.md) for qualification details and remaining
 hosted-consent/macOS-extension limitations.

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { FORM_FEEDBACK } from '../contracts/scoped-form.js'
 
 /** Validate bounded consumer views. Recovery checkpoints stay with their workflow owner. */
-export function createWorkerFormViewSchema<Result extends z.ZodType, Reason extends z.ZodType>(
+function createFormViewSchema<Result extends z.ZodType, Reason extends z.ZodType>(
 	result: Result,
 	reason: Reason
 ) {
@@ -51,9 +51,28 @@ export function createWorkerFormViewSchema<Result extends z.ZodType, Reason exte
 		})
 	])
 	return z.strictObject({
+		feedbackMessages: z
+			.array(
+				z.union([
+					z.strictObject({
+						text: z.string(),
+						role: z.enum(['status', 'alert']),
+						section: z.enum(['readiness', 'result'])
+					}),
+					z.strictObject({
+						paragraphs: z.array(z.string()),
+						role: z.literal('alert'),
+						section: z.enum(['readiness', 'result'])
+					})
+				])
+			)
+			.optional(),
 		feedbackDescriptors: z
 			.array(
-				z.strictObject({ section: z.enum(['readiness', 'result']), message: z.enum(FORM_FEEDBACK) })
+				z.strictObject({
+					section: z.enum(['readiness', 'result']),
+					message: z.enum(FORM_FEEDBACK)
+				})
 			)
 			.default([]),
 		readiness: z.discriminatedUnion('kind', [
@@ -80,4 +99,18 @@ export function createWorkerFormViewSchema<Result extends z.ZodType, Reason exte
 		canRetryReadiness: z.boolean(),
 		draftRevision: z.number().int().nonnegative().safe()
 	})
+}
+
+type FormViewSchema<Result extends z.ZodType, Reason extends z.ZodType> = ReturnType<
+	typeof createFormViewSchema<Result, Reason>
+>
+
+/** An explicit output contract keeps the packed generic Zod declaration stable. */
+export function createWorkerFormViewSchema<Result extends z.ZodType, Reason extends z.ZodType>(
+	result: Result,
+	reason: Reason
+): z.ZodType<Omit<z.output<FormViewSchema<Result, Reason>>, 'feedbackDescriptors'>> {
+	return createFormViewSchema(result, reason).transform(
+		({ feedbackDescriptors: _descriptors, ...view }) => view
+	)
 }

@@ -18,7 +18,7 @@ test(
 		await expect(
 			page.getByRole('main').getByRole('heading', { name: 'Accounts', exact: true })
 		).toBeVisible()
-		const sidebar = page.locator('aside.inline-drawer')
+		const sidebar = page.getByRole('complementary', { name: 'Main navigation', exact: true })
 		await expect(sidebar).toBeVisible()
 		const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
 		await expect(toggle).toBeVisible()
@@ -30,7 +30,6 @@ test(
 		const before = await bounds(pageContent)
 		const mainBefore = await bounds(page.getByRole('main'))
 		await expect(page.locator('header.site-header')).toHaveCount(0)
-		const panel = sidebar.locator('.inline-panel')
 		await toggle.click()
 		await expect(toggle).toHaveAttribute('aria-expanded', 'false')
 		await toggle.click()
@@ -46,17 +45,23 @@ test(
 		)
 		expect(sidebarBox.width).toBe(320)
 		expect((await bounds(page.getByRole('main'))).x).toBe(mainBefore.x)
-		await expect(sidebar.getByRole('button', { name: 'Add Account', exact: true })).toBeVisible()
-		const body = sidebar.locator('.drawer-body')
-		expect(await body.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
-		await sidebar.getByRole('button', { name: 'Add Account', exact: true }).focus()
-		expect(await body.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+		await expect(sidebar.getByRole('button', { name: 'Add Account', exact: true })).toHaveCount(0)
+		await expect(page.getByRole('button', { name: 'Add Account', exact: true })).toBeVisible()
+		expect(
+			await sidebar.evaluate((node) =>
+				[...node.querySelectorAll('div')].some((child) => child.scrollHeight > child.clientHeight)
+			)
+		).toBe(true)
+		await sidebar.getByRole('link', { name: 'Account', exact: true }).focus()
+		expect(
+			await sidebar.evaluate((node) =>
+				[...node.querySelectorAll('div')].some((child) => child.scrollTop > 0)
+			)
+		).toBe(true)
 		const open = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
 		await open.focus()
 		await expect(open).toBeFocused()
-		await expect
-			.poll(async () => await panel.evaluate((node) => getComputedStyle(node).transform))
-			.toBe('matrix(1, 0, 0, 1, 0, 0)')
+		await expect.poll(async () => (await bounds(sidebar)).x).toBe(0)
 		const openedToggleBounds = await bounds(open)
 		expect(openedToggleBounds.x).toBe(toggleBounds.x)
 		expect(openedToggleBounds.y).toBe(toggleBounds.y)

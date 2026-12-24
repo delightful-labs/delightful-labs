@@ -1,3 +1,7 @@
+import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
+import { tagNameCollision as sharedTagNameCollision } from 'delightful-tags'
+import type { Snapshot } from 'xstate'
+import type { FormPersistence } from '../forms/scoped-form-write.js'
 import { normalizedName } from '#lib/domain/names.js'
 import type { z } from 'zod'
 import { createSingleWriteFormOptions } from '../forms/scoped-form-policy.js'
@@ -12,10 +16,30 @@ import type {
 	ManagementReason,
 	ManagementScope
 } from '#lib/contracts/management-contract.js'
-import { canEditCategoriesAndTags } from '#lib/domain/organization-permissions.js'
+import { canWriteAccount, canEditAccountSettings } from '#lib/domain/organization-permissions.js'
+import {
+	canManageCategory,
+	selectAccountCatalog,
+	canManageTag,
+	categoriesForAccount
+} from '../../domain/account-availability.js'
 import { setup, types, initialTransition } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
+
+/** Finance selects its kind namespace; shared code owns name equivalence. */
+export function tagNameCollision(
+	tags: ManagementObservation['tags'],
+	kind: ManagementObservation['tags'][number]['kind'],
+	name: string,
+	excludeId?: string
+) {
+	return sharedTagNameCollision(
+		tags.filter((tag) => tag.kind === kind),
+		name,
+		excludeId
+	)
+}
 
 export function managementScope(facts: ManagementObservation): ManagementScope {
 	return {
@@ -29,6 +53,66 @@ export function sameManagementScope(a: ManagementScope, b: ManagementScope) {
 		a.identityId === b.identityId &&
 		a.organizationId === b.organizationId &&
 		a.binding === b.binding
+	)
+}
+
+function canCreateInAccount(facts: ManagementObservation, accountId: string | null) {
+	if (accountId === null) return isWorkspaceAdmin(facts.membership, facts.organizationId)
+	return (
+		facts.accounts.some(
+			(account) =>
+				account.id === accountId &&
+				account.organizationId === facts.organizationId &&
+				account.archivedAt === null
+		) && canWriteAccount(facts.membership, facts.organizationId, accountId, facts.grants)
+	)
+}
+
+export function managementAccounts(facts: ManagementObservation) {
+	if (isWorkspaceAdmin(facts.membership, facts.organizationId)) return []
+	return facts.accounts
+		.filter((account) => canCreateInAccount(facts, account.id))
+		.map((account) => ({
+			accountId: account.id,
+			name: account.name,
+			categories: categoriesForAccount(facts, account.id).filter(
+				(category) => !category.deleted && category.archivedAt === null
+			)
+		}))
+}
+
+function canManageIntent(facts: ManagementObservation) {
+	const intent = facts.intent
+	if (intent?.kind === 'renameAccount')
+		return (
+			intent.organizationId === facts.organizationId && canRenameAccount(facts, intent.accountId)
+		)
+	if (intent?.kind === 'shareCatalog') return selectAccountCatalog(facts, intent) !== null
+	if (intent?.kind === 'archiveCategory') return canManageCategory(facts, intent.id)
+	if (intent?.kind === 'archiveTag') return canManageTag(facts, intent.id)
+	if (intent) return canCreateInAccount(facts, intent.accountId ?? null)
+	return (
+		canCreateInAccount(facts, null) ||
+		facts.accounts.some((account) => canCreateInAccount(facts, account.id))
+	)
+}
+
+export function canRenameAccount(facts: ManagementObservation, accountId: string) {
+	return (
+		facts.sessionReady &&
+		!!facts.binding &&
+		!!facts.identityId &&
+		!!facts.organizationId &&
+		!facts.loading &&
+		!facts.failed &&
+		facts.membership?.userId === facts.identityId &&
+		facts.accounts.some(
+			(account) =>
+				account.id === accountId &&
+				account.organizationId === facts.organizationId &&
+				account.archivedAt === null
+		) &&
+		canEditAccountSettings(facts.membership, facts.organizationId, accountId, facts.grants)
 	)
 }
 export function createManagementAvailability(binding: object) {
@@ -64,10 +148,7 @@ export function createManagementAvailability(binding: object) {
 					if (!f.organizationId) return { target: 'selectWorkspace' }
 					if (f.failed) return { target: 'loadFailed' }
 					if (f.loading) return { target: 'loading' }
-					if (
-						f.membership?.userId !== f.identityId ||
-						!canEditCategoriesAndTags(f.membership, f.organizationId)
-					)
+					if (f.membership?.userId !== f.identityId || !canManageIntent(f))
 						return { target: 'readOnly' }
 					if (
 						intent?.kind === 'archiveCategory' &&
@@ -83,10 +164,29 @@ export function createManagementAvailability(binding: object) {
 								(c) =>
 									c.id === intent.id &&
 									c.organizationId === f.organizationId &&
-									c.archivedAt === null
+									!c.deleted &&
+									((intent.action ?? 'archive') !== 'archive' || c.archivedAt === null)
 							))
 					)
 						return { target: 'unavailableReference' }
+					if (
+						intent?.kind === 'archiveCategory' &&
+						(intent.action === 'rename' || intent.action === 'restore')
+					) {
+						const category = f.categories.find((row) => row.id === intent.id)
+						if (
+							category &&
+							f.categories.some(
+								(row) =>
+									row.id !== category.id &&
+									row.kind === category.kind &&
+									!row.deleted &&
+									row.archivedAt === null &&
+									normalizedName(row.name) === normalizedName(intent.name ?? category.name)
+							)
+						)
+							return { target: 'duplicateName' }
+					}
 					if (
 						intent?.kind === 'archiveTag' &&
 						(intent.organizationId !== f.organizationId ||
@@ -94,10 +194,18 @@ export function createManagementAvailability(binding: object) {
 								(t) =>
 									t.id === intent.id &&
 									t.organizationId === f.organizationId &&
-									t.archivedAt === null
+									((intent.action ?? 'archive') !== 'archive' || t.archivedAt === null)
 							))
 					)
 						return { target: 'unavailableReference' }
+					if (
+						intent?.kind === 'archiveTag' &&
+						(intent.action === 'rename' || intent.action === 'restore')
+					) {
+						const tag = f.tags.find((tag) => tag.id === intent.id)
+						if (tag && tagNameCollision(f.tags, tag.kind, intent.name ?? tag.name, tag.id))
+							return { target: 'duplicateName' }
+					}
 					if (
 						intent?.kind === 'createTag' &&
 						intent.categoryId !== null &&
@@ -112,12 +220,10 @@ export function createManagementAvailability(binding: object) {
 						return { target: 'unavailableReference' }
 					if (
 						intent?.kind === 'createTag' &&
-						f.tags.some(
-							(tag) =>
-								tag.organizationId === f.organizationId &&
-								tag.kind === intent.tagKind &&
-								tag.archivedAt === null &&
-								normalizedName(tag.name) === normalizedName(intent.name)
+						tagNameCollision(
+							f.tags.filter((tag) => tag.organizationId === f.organizationId),
+							intent.tagKind,
+							intent.name
 						)
 					)
 						return { target: 'duplicateName' }
@@ -163,7 +269,8 @@ export function selectManagementAvailability(
 export function selectManagementArchiveIds(
 	facts: ManagementObservation,
 	binding: object,
-	kind: 'archiveCategory' | 'archiveTag'
+	kind: 'archiveCategory' | 'archiveTag',
+	action: 'archive' | 'rename' = 'archive'
 ) {
 	// Pure projection of the same guards through a resource-free chart.
 	const machine = createManagementAvailability(binding)
@@ -172,7 +279,10 @@ export function selectManagementArchiveIds(
 			const snapshot = selectManagementAvailability(
 				initialTransition(machine, {
 					revision: 0,
-					facts: { ...facts, intent: { kind, id: row.id, organizationId: row.organizationId } }
+					facts: {
+						...facts,
+						intent: { kind, id: row.id, organizationId: row.organizationId, action }
+					}
 				})[0]
 			)
 			return snapshot.readiness.kind === 'ready'
@@ -186,23 +296,38 @@ export function createManagementFormOptions(dependencies: {
 	observe: () => ManagementObservation
 }) {
 	const availability = createManagementAvailability(dependencies.binding)
-	return function formOptions<Values, Result>(options: {
-		schema: z.ZodType<Values>
-		successContent: 'retain' | 'replace'
-		assessmentObservation?: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => ManagementObservation
-		write: (
-			input: FormOperationInput<Values, ManagementScope, ManagementObservation>
-		) => Promise<Result>
-	}) {
+	return function formOptions<
+		Values,
+		Result,
+		PersistenceSnapshot extends Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		> = Snapshot<
+			import('../../contracts/form-contract.js').FormOperationResult<Result, ManagementReason>
+		>
+	>(
+		options: {
+			schema: z.ZodType<Values>
+			successContent: 'retain' | 'replace'
+			assessmentObservation?: (
+				input: FormOperationInput<Values, ManagementScope, ManagementObservation>
+			) => ManagementObservation
+		} & FormPersistence<
+			Values,
+			Result,
+			ManagementReason,
+			ManagementScope,
+			ManagementObservation,
+			PersistenceSnapshot
+		>
+	) {
 		return createSingleWriteFormOptions<
 			Values,
 			Result,
 			ManagementReason,
 			ManagementScope,
 			ManagementObservation,
-			SnapshotFrom<typeof availability>
+			SnapshotFrom<typeof availability>,
+			PersistenceSnapshot
 		>({
 			...options,
 			mode: 'create',

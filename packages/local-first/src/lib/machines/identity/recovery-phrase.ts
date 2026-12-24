@@ -1,3 +1,6 @@
+import { createRecoveryMessages } from '../../localization/recovery.js'
+import type { RecoveryWorkflowMessages } from '../../contracts/recovery-messages.js'
+import type { RecoveryPresentation } from '../../contracts/recovery-phrase.js'
 import { types, createAsyncLogic, setup, type SnapshotFrom } from 'xstate'
 
 import type { EventPayload } from '../../contracts/machine-events.js'
@@ -21,28 +24,37 @@ type _Guards = {
 	unchangedObservation: undefined
 	availableObservation: undefined
 }
-function sameScope(left: RecoveryScope, right: RecoveryScope): boolean {
-	if (left.kind === 'unavailable' || right.kind === 'unavailable') return left.kind === right.kind
+function sameScope(currentScope: RecoveryScope, requestedScope: RecoveryScope): boolean {
+	if (currentScope.kind === 'unavailable' || requestedScope.kind === 'unavailable')
+		return currentScope.kind === requestedScope.kind
 	return (
-		left.identityId === right.identityId &&
-		left.binding === right.binding &&
-		left.generation === right.generation
+		currentScope.identityId === requestedScope.identityId &&
+		currentScope.binding === requestedScope.binding &&
+		currentScope.generation === requestedScope.generation
 	)
 }
 /** Sensitive actor: its context and invoke output must not enter inspection or snapshot history. */
-export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability) {
+export function createRecoveryPhraseMachine(
+	capability: RecoveryPhraseCapability,
+	messages?: () => RecoveryWorkflowMessages | undefined
+) {
 	const actors = {
 		// One leaf plus result correlation. Availability and lifecycle decisions stay in guards.
 		reveal: createAsyncLogic<RevealedPhrase, AvailableRecoveryScope>({
-			run: async ({ input }) => ({
+			run: async ({ input, signal }) => ({
 				scope: input,
-				phrase: await capability.readPhrase(input)
+				phrase: await capability.readPhrase(input, signal)
 			})
 		})
 	}
 	const model = setup({
 		schemas: {
 			context: types<Context>(),
+			meta: types<{
+				messages?: () => RecoveryWorkflowMessages
+				feedback?: (messages: RecoveryWorkflowMessages) => RecoveryPresentation['feedback']
+				revealLabel?: (messages: RecoveryWorkflowMessages) => string
+			}>(),
 			events: {
 				SHUTDOWN: types<EventPayload<RecoveryPhraseEvent, 'SHUTDOWN'>>(),
 				RETRY: types<EventPayload<RecoveryPhraseEvent, 'RETRY'>>(),
@@ -93,6 +105,7 @@ export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability
 
 	return model.createMachine({
 		id: 'recovery-phrase',
+		meta: { messages: () => workflowMessages(messages?.() ?? createRecoveryMessages('en')) },
 		initial: 'assessing',
 		context: ({ input }) => ({ scope: input, phrase: undefined }),
 		on: {
@@ -135,6 +148,7 @@ export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability
 				}
 			},
 			unavailable: {
+				meta: { feedback: (messages) => ({ text: messages.unavailable, variant: 'info' }) },
 				entry: (_args) => {
 					return {
 						context: {
@@ -155,6 +169,7 @@ export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability
 				}
 			},
 			revealing: {
+				meta: { feedback: (messages) => ({ text: messages.pending, variant: 'loading' }) },
 				invoke: {
 					src: actors.reveal,
 					input: ({ context }) => {
@@ -224,6 +239,10 @@ export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability
 				}
 			},
 			failed: {
+				meta: {
+					feedback: (messages) => ({ text: messages.failure, variant: 'error' }),
+					revealLabel: (messages) => messages.retry
+				},
 				entry: (_args) => {
 					return { context: { phrase: undefined } satisfies Partial<Context> }
 				},
@@ -246,16 +265,35 @@ export function createRecoveryPhraseMachine(capability: RecoveryPhraseCapability
 export function selectRecoveryPhraseView(
 	snapshot: SnapshotFrom<ReturnType<typeof createRecoveryPhraseMachine>>
 ): RecoveryPhraseView {
+	const meta = Object.values(snapshot.getMeta())
+	const labels =
+		meta.find((state) => state?.messages)?.messages?.() ??
+		workflowMessages(createRecoveryMessages('en'))
+	const presentation: RecoveryPresentation = {
+		revealLabel: meta.find((state) => state?.revealLabel)?.revealLabel?.(labels) ?? labels.show,
+		feedback: meta.find((state) => state?.feedback)?.feedback?.(labels) ?? null
+	}
 	if (snapshot.matches('revealed')) {
 		if (snapshot.context.phrase === undefined) throw new Error('Recovery phrase missing')
 		return {
 			kind: 'revealed',
+			presentation,
 			phrase: snapshot.context.phrase,
 			confirmation: snapshot.matches({ revealed: 'confirmed' }) ? 'confirmed' : 'unconfirmed'
 		}
 	}
-	if (snapshot.matches('closed')) return { kind: 'closed' }
-	if (snapshot.matches('revealing')) return { kind: 'revealing' }
-	if (snapshot.matches('failed')) return { kind: 'failed' }
-	return { kind: snapshot.matches('hidden') ? 'hidden' : 'unavailable' }
+	if (snapshot.matches('closed')) return { kind: 'closed', presentation }
+	if (snapshot.matches('revealing')) return { kind: 'revealing', presentation }
+	if (snapshot.matches('failed')) return { kind: 'failed', presentation }
+	return { kind: snapshot.matches('hidden') ? 'hidden' : 'unavailable', presentation }
+}
+
+function workflowMessages({
+	show,
+	pending,
+	failure,
+	unavailable,
+	retry
+}: RecoveryWorkflowMessages): RecoveryWorkflowMessages {
+	return { show, pending, failure, unavailable, retry }
 }

@@ -2,7 +2,7 @@ import { documentValues } from './document-values.js'
 import { retainDetachedTransaction } from './transaction.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db } from 'jazz-tools'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { createFakeDataMachine, canSeedLibrary } from '../../samples/machine.js'
 import type { SeedRows } from '../../samples/machine.js'
 import type { FakeDataPlan } from '../../samples/plan.js'
@@ -26,46 +26,44 @@ export function createFakeDataRecords(db: FakeDataDb, libraryId: string, isCurre
 	function admit() {
 		if (!isCurrent()) throw new Error('Library scope expired')
 	}
-	const stage = createWorkspaceCreationTransaction<FakeDataPlan, Resource, SeedRows, number, Write>(
-		{
-			retainDetached: retainDetachedTransaction<Resource, Write>,
-			open: () => {
-				admit()
-				return { tx: db.beginSerializableTransaction() }
-			},
-			readLocal: (resource) => presence(resource.tx),
-			assess: (rows) =>
-				canSeedLibrary(rows)
-					? { outcome: 'eligible' }
-					: { outcome: 'blocked', reason: 'Library is populated or unavailable' },
-			stage: ({ tx }, { draft }) => {
-				for (const item of draft) {
-					const { id: operationId, ...intent } = item.content.intent
-					tx.insert(app.storageOperations, intent, { id: operationId })
-					insertPreparedContent(tx, item.content)
-					const id = item.article.id
-					const article = documentValues(item.article)
-					tx.insert(app.libraryDocuments, article, { id })
-					tx.insert(
-						app.documentCaptures,
-						{ libraryId, documentId: id, operationId: item.content.intent.id, failure: null },
-						{ id }
-					)
-					for (const { id: propertyId, ...property } of item.properties)
-						tx.insert(app.organizationOperations, property, { id: propertyId })
-					const { id: tagId, ...tag } = item.tag
-					tx.insert(app.tagOperations, tag, { id: tagId })
-				}
-				return draft.length
-			},
-			commit: ({ tx }) => {
-				admit()
-				return tx.commit()
-			},
-			persistLocal: (write) => write.wait(),
-			rollback: ({ tx }) => tx.rollback()
-		}
-	)
+	const stage = createTransaction<FakeDataPlan, Resource, SeedRows, number, Write>({
+		retainDetached: retainDetachedTransaction<Resource, Write>,
+		open: () => {
+			admit()
+			return { tx: db.beginSerializableTransaction() }
+		},
+		readLocal: (resource) => presence(resource.tx),
+		assess: (rows) =>
+			canSeedLibrary(rows)
+				? { outcome: 'eligible' }
+				: { outcome: 'blocked', reason: 'Library is populated or unavailable' },
+		stage: ({ tx }, { draft }) => {
+			for (const item of draft) {
+				const { id: operationId, ...intent } = item.content.intent
+				tx.insert(app.storageOperations, intent, { id: operationId })
+				insertPreparedContent(tx, item.content)
+				const id = item.article.id
+				const article = documentValues(item.article)
+				tx.insert(app.libraryDocuments, article, { id })
+				tx.insert(
+					app.documentCaptures,
+					{ libraryId, documentId: id, operationId: item.content.intent.id, failure: null },
+					{ id }
+				)
+				const { id: tagId, ...tag } = item.tag
+				tx.upsert(app.tags, tagId, tag)
+				const { id: membershipId, ...membership } = item.membership
+				tx.upsert(app.documentTags, membershipId, membership)
+			}
+			return draft.length
+		},
+		commit: ({ tx }) => {
+			admit()
+			return tx.commit()
+		},
+		persistLocal: (write) => write.wait(),
+		rollback: ({ tx }) => tx.rollback()
+	})
 	return (enabled: boolean) =>
 		createFakeDataMachine({
 			enabled,

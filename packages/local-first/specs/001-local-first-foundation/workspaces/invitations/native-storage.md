@@ -1,5 +1,18 @@
 # Native invitation storage and qualification boundary
 
+> Current continuation (updated 2026-12-12): the alpha.59/exclusive-transaction
+> material below is historical. Beta.9 native request admission and shared owner
+> bindings have local Finance and Clipper fixture qualification. See the
+> [native sharing contract](../../contracts/foundation.md#native-jazz-sharing-boundary-2026-12-11),
+> [current client composition](redemption-owner.md#current-client-sharing-composition-2026-12-12)
+> and Finance's [delivery evidence and remaining gate](../../../../../../apps/finance/specs/006-multiple-workspaces/quickstart.md#sharing-qualification-target).
+> Those results qualify named native/headless boundaries, not complete UI,
+> session integration, browser acceptance or all concurrency schedules. Use
+> native serializable transactions and private records; explicitly authorize
+> attributed backend access. Do not implement a competing transaction owner,
+> infer authorization from attribution, or publish a production recipe from
+> the historical method names below.
+
 ## Ownership and scope
 
 This is the next review task after the qualified generic redemption owner. Keep the native

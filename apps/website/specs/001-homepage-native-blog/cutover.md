@@ -1,7 +1,11 @@
 # PR #6 hosting cutover
 
-Prepared November 9, 2026. DNS has not been changed. Canonical URL changes are
-explicitly deferred. No new homepage content or typography is included.
+Original runbook prepared November 9, 2026. The later [hosting closeout](../../../../specs/002-monorepo-agent-guidance/closeout.md)
+and [domain acceptance](../../../../specs/002-monorepo-agent-guidance/live-domain-repair-proposal.json)
+record the completed approved Vercel/DNS/HTTPS move; do not repeat it from the
+original prepared steps below. T017 in [tasks.md](tasks.md) retains the exact
+final-origin article/feed acceptance scope not established by generic domain checks.
+Canonical URL changes remain explicitly deferred. No new homepage content or typography is included.
 
 ## Prepared
 

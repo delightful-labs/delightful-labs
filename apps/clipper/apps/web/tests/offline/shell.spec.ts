@@ -4,9 +4,11 @@ import { closeLibraryPopovers, openLibrarySearch, openLibraryFilters } from '../
 import { openAddLink } from '../add-link.js'
 import { readingControls, closeReadingControls, visibleReadingParagraph } from '../reader-ui.js'
 import { app } from '../../src/lib/backend/jazz/jazz.generated.js'
-import { resumeObservationsSchema } from '../../src/lib/reader/schema.js'
+import { storedResumePositionSchema } from '../../src/lib/reader/schema.js'
+import { diagnosticText } from '../../src/lib/diagnostics/machines.js'
 import { test, expect, chromium, firefox, webkit } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Page, BrowserContext } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -136,26 +138,61 @@ test.afterAll(async () => {
 })
 
 for (const [engine, browserType] of Object.entries({ chromium, firefox, webkit })) {
-	test(`production worker opens the local library in ${engine}`, async () => {
+	test(`production worker provisions a fresh local library without authority in ${engine}`, async () => {
+		const existing = new Set((await authority.client.db.all(app.libraries)).map((row) => row.id))
+		// Stop the actual SDK authority before this empty browser profile exists.
+		await stopAuthority()
 		const browser = await browserType.launch({ headless: true })
 		try {
 			const page = await browser.newPage()
 			await page.goto('http://127.0.0.1:5190')
-			await expectLibrarySynced(page)
 			await ready(page)
+			await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
 			await expect(page.getByRole('button', { name: 'Create account', exact: true })).toHaveCount(0)
+			const phrase = await readRecoveryPhrase(page)
+			expect(
+				phrase.trim().length,
+				'Fresh native identity exposes recovery material'
+			).toBeGreaterThan(0)
+			await page.reload()
+			await expect(page.getByRole('region', { name: 'Saved articles', exact: true })).toBeVisible()
+			const retained = await readRecoveryPhrase(page)
+			expect(retained === phrase, 'Offline first-use must retain its native identity').toBe(true)
+			await startAuthority()
+			// Reloading existing provenance has no new bootstrap-success announcement.
+			// Observe the serving authority's actual new root instead.
+			await expect
+				.poll(async () =>
+					(await authority.client.db.all(app.libraries))
+						.filter((row) => !existing.has(row.id))
+						.map((row) => ({ canonical: row.id === row.ownerId, version: row.bootstrapVersion }))
+				)
+				.toEqual([{ canonical: true, version: '1' }])
 		} finally {
 			await browser.close()
+			await startAuthority()
 		}
 	})
 }
 
 test('production shell survives abrupt application worker termination and a full offline restart, then syncs to a restored profile', async ({
 	browser
-}) => {
+}, info) => {
 	const profile = await mkdtemp(join(tmpdir(), 'clipper-full-offline-'))
 	let context = await chromium.launchPersistentContext(profile, { headless: true })
 	const independent = await browser.newContext()
+	const diagnostics: { realm: string; message: string }[] = []
+	const observe = (context: BrowserContext, realm: string) => {
+		context.on('console', (message) => {
+			if (message.type() === 'error' || message.type() === 'warning')
+				diagnostics.push({ realm, message: diagnosticText(message.text()) })
+		})
+		context.on('weberror', (error) =>
+			diagnostics.push({ realm, message: diagnosticText(error.error().message) })
+		)
+	}
+	observe(context, 'source')
+	observe(independent, 'restored')
 	try {
 		// Retain only the test's real application worker so termination skips its
 		// SHUTDOWN protocol. Production asset caching remains completely unchanged.
@@ -180,12 +217,18 @@ test('production shell survives abrupt application worker termination and a full
 		const preparedMs = Math.round(performance.now() - started)
 		await expectLibrarySynced(page)
 		const wasmRequests = ui.requests.filter((request) => request.path.endsWith('.wasm'))
-		expect(wasmRequests).toHaveLength(1)
+		expect(wasmRequests.map((request) => request.path)).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/jazz_wasm_bg[.][^/]+[.]wasm$/),
+				expect.stringMatching(/jazz_wasm_plain_bg[.][^/]+[.]wasm$/)
+			])
+		)
+		expect(wasmRequests).toHaveLength(2)
 		console.info(
 			JSON.stringify({
 				coldShellPreparedMs: preparedMs,
 				wasmNetworkRequests: wasmRequests.length,
-				wasmBytes: wasmRequests[0]?.bytes
+				wasmBytes: wasmRequests.reduce((total, request) => total + request.bytes, 0)
 			})
 		)
 		const phrase = await readRecoveryPhrase(page)
@@ -228,7 +271,9 @@ test('production shell survives abrupt application worker termination and a full
 				'/web-app-manifest-512x512.png'
 			].sort()
 		)
-		expect(cachePaths.filter((path) => path.endsWith('.wasm'))).toHaveLength(1)
+		expect(cachePaths.filter((path) => path.endsWith('.wasm')).sort()).toEqual(
+			wasmRequests.map((request) => request.path).sort()
+		)
 
 		const readerPath = await page
 			.getByRole('link', { name: 'Completely offline article', exact: true })
@@ -321,6 +366,7 @@ test('production shell survives abrupt application worker termination and a full
 		await context.close()
 		await ui.stop()
 		context = await chromium.launchPersistentContext(profile, { headless: true })
+		observe(context, 'source-reopened')
 		await context.setOffline(true)
 		const reopened = await context.newPage()
 		await clearHttpCache(reopened)
@@ -470,11 +516,14 @@ test('production shell survives abrupt application worker termination and a full
 		const documentId = readerPath!.split('/').pop()!
 		await expect
 			.poll(async () => {
-				const document = await authority.backend.db.one(
+				const document = await authority.client.db.one(
 					app.libraryDocuments.where({ id: documentId }).include({ attachment: { site: true } })
 				)
 				return document
-					? { ...document, resumePosition: resumeObservationsSchema.parse(document.resumePosition) }
+					? {
+							...document,
+							resumePosition: storedResumePositionSchema.parse(document.resumePosition)
+						}
 					: document
 			})
 			.toMatchObject({
@@ -488,14 +537,14 @@ test('production shell survives abrupt application worker termination and a full
 					site: { name: savedMetadata.siteName }
 				}
 			})
-		const savedDocument = await authority.backend.db.one(
+		const savedDocument = await authority.client.db.one(
 			app.libraryDocuments.where({ id: documentId }).include({ attachment: true })
 		)
 		const attachmentId = savedDocument?.attachment?.id
 		if (!attachmentId) throw new Error('Missing Article attachment')
 		await expect
 			.poll(() =>
-				authority.backend.db.one(
+				authority.client.db.one(
 					app.articleImages.where({
 						articleId: attachmentId,
 						sourceUrl: savedMetadata.featuredImageUrl
@@ -503,15 +552,14 @@ test('production shell survives abrupt application worker termination and a full
 				)
 			)
 			.toMatchObject({ status: 'ready' })
-		const cover = await authority.backend.db.one(
+		const cover = await authority.client.db.one(
 			app.articleImages.where({
 				articleId: attachmentId,
 				sourceUrl: savedMetadata.featuredImageUrl
 			})
 		)
 		expect(
-			(await authority.backend.db.one(app.assets.where({ id: cover!.assetId! })))?.payload
-				.byteLength
+			(await authority.client.db.one(app.assets.where({ id: cover!.assetId! })))?.payload.byteLength
 		).toBeGreaterThan(0)
 		await restored.getByRole('article').locator('summary').click()
 		await expect(restored.getByRole('article').locator('svg')).toBeVisible()
@@ -520,6 +568,11 @@ test('production shell survives abrupt application worker termination and a full
 			restored.getByRole('article').getByRole('heading', { name: 'Offline structure' })
 		).toBeVisible()
 	} finally {
+		if (diagnostics.length)
+			await info.attach('offline-reconnect-diagnostics', {
+				body: JSON.stringify(diagnostics),
+				contentType: 'application/json'
+			})
 		await independent.close()
 		await context.close()
 		await rm(profile, { recursive: true, force: true })
@@ -632,10 +685,17 @@ test('failed update installation discards its partial cache and keeps the old bu
 	}
 })
 
-test('production outputs contain only one WASM binary per build', async () => {
+test('production outputs contain exactly the native full and plain WASM binaries per build', async () => {
 	for (const root of [buildA, buildB]) {
 		const names = await readdir(root, { recursive: true })
-		expect(names.filter((name) => name.endsWith('.wasm'))).toHaveLength(1)
+		const binaries = names.filter((name) => name.endsWith('.wasm'))
+		expect(binaries).toHaveLength(2)
+		expect(binaries).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/jazz_wasm_bg[.][^/]+[.]wasm$/),
+				expect.stringMatching(/jazz_wasm_plain_bg[.][^/]+[.]wasm$/)
+			])
+		)
 	}
 })
 
@@ -767,6 +827,192 @@ test('native annotations survive two complete offline browser restarts and recon
 		await expect(restored.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
 			'An offline café 🦊 edit survives another process restart.'
 		)
+	} finally {
+		await context.close()
+		await independent.close()
+		await rm(profile, { recursive: true, force: true })
+		await ui.start()
+		await startAuthority()
+	}
+})
+
+async function visibleBookParagraph(page: Page) {
+	return page.getByRole('main').evaluate((main) => {
+		const bounds = main.getBoundingClientRect()
+		return Array.from(main.querySelectorAll('article p')).find((paragraph) => {
+			const range = document.createRange()
+			range.selectNodeContents(paragraph)
+			return Array.from(range.getClientRects()).some(
+				(rect) => rect.bottom > bounds.top && rect.top < bounds.bottom
+			)
+		})?.textContent
+	})
+}
+
+test('EPUB positions, highlights and notes survive two cold offline browser restarts and reconcile to a restored profile', async ({
+	browser
+}) => {
+	const response = await fetch(
+		'https://raw.githubusercontent.com/futurepress/epub.js/eee359d0790002115a1156a9833c54f4bcd44c1d/test/fixtures/alice.epub'
+	)
+	if (!response.ok) throw new Error('Pinned EPUB fixture unavailable')
+	const archive = Buffer.from(await response.arrayBuffer())
+	expect(createHash('sha256').update(archive).digest('hex')).toBe(
+		'deeca92b3705f7a23dad92f2d59d37369450a4336d7931aa5a28d5641f5f4f3c'
+	)
+	const profile = await mkdtemp(join(tmpdir(), 'clipper-epub-offline-'))
+	let context = await chromium.launchPersistentContext(profile, { headless: true })
+	const independent = await browser.newContext()
+	try {
+		const page = await context.newPage()
+		await page.goto('http://127.0.0.1:5190')
+		await ready(page)
+		await expectLibrarySynced(page)
+		const phrase = await readRecoveryPhrase(page)
+		await page
+			.getByLabel('Import book', { exact: true })
+			.setInputFiles({ name: 'alice.epub', mimeType: 'application/epub+zip', buffer: archive })
+		await expect(page).toHaveURL(/\/books\/[0-9a-f-]+$/u)
+		const route = new URL(page.url()).pathname,
+			id = route.split('/')[2]
+		if (!id) throw new Error('Missing book route')
+		await page.goto('http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml')
+		await expect(page.getByRole('button', { name: 'Add note', exact: true })).toBeEnabled()
+		await page.getByRole('button', { name: 'Add note', exact: true }).click()
+		const region = page.getByRole('region', { name: 'highlights', exact: true })
+		await region
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('A private EPUB book note.')
+		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+		const paragraph = page
+			.getByRole('article')
+			.getByRole('paragraph')
+			.filter({ hasText: 'Alice was beginning' })
+			.first()
+		await paragraph.scrollIntoViewIfNeeded()
+		const quote = await paragraph.evaluate((node) => {
+			const text = node.firstChild
+			if (!text) throw new Error('Missing paragraph text')
+			const range = document.createRange()
+			range.setStart(text, 2)
+			range.setEnd(text, 52)
+			const selected = document.getSelection()
+			if (!selected) throw new Error('Missing selection')
+			selected.removeAllRanges()
+			selected.addRange(range)
+			return range.toString()
+		})
+		await page.getByRole('button', { name: 'Add highlight', exact: true }).click()
+		const group = page.getByRole('group', { name: 'highlight', exact: true })
+		await expect(group.getByRole('blockquote')).toHaveText(quote)
+		await group.getByRole('button', { name: 'Add note', exact: true }).click()
+		await group
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('Original EPUB passage note.')
+		await expect(page.getByText('note synced', { exact: true })).toBeVisible()
+		await expect(region).toHaveAttribute('aria-busy', 'false')
+		await page.goto('http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml')
+		await expect(
+			page.getByRole('heading', { name: 'Down The Rabbit-Hole', exact: true })
+		).toBeVisible()
+		const previous = (await authority.client.db.one(app.libraryDocuments.where({ id })))
+			?.epubResumePosition?.interactedAt
+		await page.getByRole('main').hover({ position: { x: 2, y: 100 } })
+		await page.mouse.wheel(0, 2400)
+		await expect
+			.poll(() => page.getByRole('main').evaluate((main) => main.scrollTop))
+			.toBeGreaterThan(1500)
+		await expect
+			.poll(async () => {
+				const position = (await authority.client.db.one(app.libraryDocuments.where({ id })))
+					?.epubResumePosition
+				return (
+					position?.interactedAt !== previous &&
+					position?.version === 2 &&
+					position.path === 'OPS/chapter_001.xhtml'
+				)
+			})
+			.toBe(true)
+		const visible = await visibleBookParagraph(page)
+		expect(visible).toBeTruthy()
+		await clearHttpCache(page)
+		await context.close()
+		await ui.stop()
+		await stopAuthority()
+
+		context = await chromium.launchPersistentContext(profile, { headless: true })
+		await context.setOffline(true)
+		const offline = await context.newPage()
+		await clearHttpCache(offline)
+		const reopened = await offline.goto('http://127.0.0.1:5190' + route)
+		expect(reopened?.fromServiceWorker()).toBe(true)
+		await expect.poll(() => visibleBookParagraph(offline)).toBe(visible)
+		const offlineGroup = offline.getByRole('group', { name: 'highlight', exact: true })
+		await expect(offlineGroup.getByRole('blockquote')).toHaveText(quote)
+		await expect(offlineGroup.getByRole('textbox', { name: 'note', exact: true })).toHaveValue(
+			'Original EPUB passage note.'
+		)
+		await expect
+			.poll(() => offline.evaluate(() => CSS.highlights.get('clipper-annotations')?.size))
+			.toBe(1)
+		await offlineGroup
+			.getByRole('textbox', { name: 'note', exact: true })
+			.fill('An offline EPUB café 🦊 edit.')
+		await expect(
+			offline.getByRole('region', { name: 'highlights', exact: true }).getByRole('status')
+		).toHaveText('Sync pending.')
+		await expect(offline.getByRole('region', { name: 'highlights', exact: true })).toHaveAttribute(
+			'aria-busy',
+			'false'
+		)
+		await context.close()
+
+		context = await chromium.launchPersistentContext(profile, { headless: true })
+		await context.setOffline(true)
+		const second = await context.newPage()
+		await clearHttpCache(second)
+		const again = await second.goto(
+			'http://127.0.0.1:5190' + route + '?chapter=OPS%2Fchapter_001.xhtml'
+		)
+		expect(again?.fromServiceWorker()).toBe(true)
+		await expect(
+			second
+				.getByRole('group', { name: 'highlight', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+		).toHaveValue('An offline EPUB café 🦊 edit.')
+		await expect(
+			second
+				.getByRole('region', { name: 'highlights', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+				.first()
+		).toHaveValue('A private EPUB book note.')
+		await startAuthority()
+		await ui.start()
+		await context.setOffline(false)
+		await second.reload()
+		const restored = await independent.newPage()
+		await restored.goto('http://127.0.0.1:5190')
+		await ready(restored)
+		await restoreAccount(restored, phrase)
+		await restored
+			.getByRole('link', { name: "Alice's Adventures in Wonderland", exact: true })
+			.click()
+		await expect(
+			restored
+				.getByRole('group', { name: 'highlight', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+		).toHaveValue('An offline EPUB café 🦊 edit.')
+		await expect(
+			restored
+				.getByRole('region', { name: 'highlights', exact: true })
+				.getByRole('textbox', { name: 'note', exact: true })
+				.first()
+		).toHaveValue('A private EPUB book note.')
+		expect(
+			(await authority.client.db.all(app.notes.where({ documentId: id }))).map(
+				(note) => note.source
+			)
+		).toEqual(['', ''])
 	} finally {
 		await context.close()
 		await independent.close()

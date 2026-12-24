@@ -2,12 +2,15 @@ import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
+import { isValidTagName, normalizeTagName } from 'delightful-tags'
 import { appTagSchema } from './tags.js'
-import { checkNumberText } from './checks.js'
+import { checkValuesSchema } from './checks.js'
+import { dateOnlyText } from './values.js'
 import { parseAmountMinor } from '../domain/money.js'
 import type { Account, Category, TransactionRow } from '../queries.js'
 
 export { checkNumberText } from './checks.js'
+export { dateOnlyText } from './values.js'
 
 export const amountMinorValue = z.number().int().nonnegative()
 const supportedCurrencies = new Set(Intl.supportedValuesOf('currency'))
@@ -15,7 +18,6 @@ export const currencyText = z
 	.string()
 	.regex(/^[A-Z]{3}$/)
 	.refine((currency) => supportedCurrencies.has(currency))
-export const dateOnlyText = z.iso.date()
 export const externalIdText = z.string().trim().min(1)
 
 /** Direction-neutral persisted payment/check reference contract for independent checks. */
@@ -31,16 +33,34 @@ export const transactionPaymentSchema = z.union([
 	})
 ])
 
-const tagNames = z
-	.array(appTagSchema.shape.name)
-	.transform((names) => {
-		const unique = new Map(names.map((name) => [name.toLowerCase(), name]))
-		return [...unique.values()]
-	})
+const tagIds = z
+	.array(z.uuid())
+	.transform((ids) => [...new Set(ids)])
+	.optional()
+const newTagValues = z
+	.preprocess(
+		(value) => {
+			if (typeof value !== 'string') return value
+			try {
+				return JSON.parse(value)
+			} catch {
+				return value
+			}
+		},
+		z
+			.array(
+				z.object({
+					id: z.uuid(),
+					name: z.string().refine(isValidTagName).transform(normalizeTagName)
+				})
+			)
+			.optional()
+	)
 	.optional()
 
 const transactionBaseShape = {
-	tags: tagNames,
+	tags: tagIds,
+	newTags: newTagValues,
 	accountId: z.string(),
 	organizationId: z.string(),
 	categoryId: z.string(),
@@ -78,19 +98,12 @@ export const independentTransactionSchema = z.union([
 	otherPayment.extend(independentTransactionShape)
 ])
 
-const checkValues = z.strictObject({
-	checkNumber: checkNumberText,
-	checkDate: dateOnlyText,
-	payerName: z.string().optional(),
-	bankName: z.string().optional(),
-	memoOnCheck: z.string().optional()
-})
-
 type TransactionFormOptions = {
 	organizationId: string | null
 	kind: TransactionRow['kind']
 	accounts: readonly Account[]
 	categories: readonly Category[]
+	accountOptions: readonly { accountId: string; categories: readonly Category[] }[]
 	transaction?: Pick<TransactionRow, 'source' | 'externalId'> | null
 }
 
@@ -114,12 +127,12 @@ export const transactionSaveSchema = z.union([
 		...independentTransactionShape,
 		paymentMethod: z.literal(PAYMENT_METHOD.CHECK),
 		check: z.discriminatedUnion('kind', [
-			z.strictObject({ kind: z.literal('new'), values: checkValues }),
+			z.strictObject({ kind: z.literal('new'), values: checkValuesSchema }),
 			z.strictObject({
 				kind: z.literal('existing'),
 				id: z.uuid(),
 				// Omission preserves Check metadata; supplied values are an explicit metadata edit.
-				values: checkValues.optional()
+				values: checkValuesSchema.optional()
 			})
 		])
 	}),
@@ -141,7 +154,8 @@ export function independentTransactionFormSchema(
 		amount: amountText,
 		description: transactionBaseShape.description,
 		memo: transactionBaseShape.memo,
-		tags: tagNames,
+		tags: tagIds,
+		newTags: newTagValues,
 		paymentMethod: z
 			.enum([
 				'',
@@ -160,8 +174,19 @@ export function independentTransactionFormSchema(
 		.transform<unknown>((fields, context) => {
 			const options = getOptions()
 			const account = options.accounts.find((row) => row.id === fields.accountId)
-			const category = options.categories.find(
-				(row) => row.id === (fields.categoryId || defaultTransactionCategory(options)?.id)
+			const availableIds = new Set(
+				options.accountOptions
+					.find((option) => option.accountId === fields.accountId)
+					?.categories.map((category) => category.id) ?? []
+			)
+			const accountCategories = options.categories.filter((category) =>
+				availableIds.has(category.id)
+			)
+			const category = accountCategories.find(
+				(row) =>
+					row.id ===
+					(fields.categoryId ||
+						defaultTransactionCategory({ ...options, categories: accountCategories })?.id)
 			)
 			if (
 				!account ||
@@ -190,6 +215,7 @@ export function independentTransactionFormSchema(
 				description: fields.description,
 				memo: fields.memo,
 				tags: fields.tags,
+				newTags: fields.newTags,
 				source:
 					options.transaction?.source === TRANSACTION_SOURCE.SIMPLEFIN
 						? { source: TRANSACTION_SOURCE.SIMPLEFIN, externalId: options.transaction.externalId }
@@ -236,10 +262,15 @@ export const transactionLedgerRecordSchema = z.strictObject({
 	description: z.string().nullable(),
 	memo: z.string().nullable(),
 	internalTransferId: z.uuid().nullable().default(null),
+	tagIds: z.array(z.uuid()),
 	tagNames: z.array(appTagSchema.shape.name)
+})
+export const transactionDeleteSchema = z.strictObject({
+	transactionId: transactionLedgerRecordSchema.shape.id
 })
 export const transactionListRowSchema = transactionLedgerRecordSchema.pick({
 	id: true,
+	kind: true,
 	bookedOn: true,
 	amountMinor: true,
 	currency: true,

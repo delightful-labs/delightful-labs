@@ -69,7 +69,11 @@ describe('tag validation', () => {
 		)
 	})
 	it('accepts archive identifiers', () => {
-		expect(tagArchiveSchema.parse({ organizationId, tagId })).toEqual({ organizationId, tagId })
+		expect(tagArchiveSchema.parse({ organizationId, tagId })).toEqual({
+			organizationId,
+			tagId,
+			action: 'archive'
+		})
 	})
 	it.each([
 		{ organizationId: '' },

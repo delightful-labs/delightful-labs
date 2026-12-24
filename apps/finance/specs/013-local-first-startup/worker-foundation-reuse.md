@@ -71,7 +71,7 @@ listener with native host closure.
 ### R2. Jazz broker transport; retire account-storage RPC
 
 Sources:
-[`scoped-storage-channel.ts`](../../../clipper/apps/web/src/lib/runtime/worker/scoped-storage-channel.ts)
+[`scoped-storage-channel.ts`](https://github.com/delightful-labs/delightful-labs/blob/455b1ca4dec38b6413d191e8596117538ce958b4/apps/clipper/apps/web/src/lib/runtime/worker/scoped-storage-channel.ts)
 and [`broker-channel.ts`](../../../clipper/apps/web/src/lib/runtime/worker/broker-channel.ts)
 compose Local First's worker-channel machine and R1.
 
@@ -100,8 +100,8 @@ scope. The new store never reads legacy account-selection records.
 ### R3. Reuse receipt custody; add the IndexedDB AccountStore
 
 Sources:
-[`account-write-custody.ts`](../../../clipper/apps/web/src/lib/runtime/worker/account-write-custody.ts)
-and [`scoped-account-store.ts`](../../../clipper/apps/web/src/lib/runtime/worker/scoped-account-store.ts).
+[`account-write-custody.ts`](https://github.com/delightful-labs/delightful-labs/blob/455b1ca4dec38b6413d191e8596117538ce958b4/apps/clipper/apps/web/src/lib/runtime/worker/account-write-custody.ts)
+and [`scoped-account-store.ts`](https://github.com/delightful-labs/delightful-labs/blob/455b1ca4dec38b6413d191e8596117538ce958b4/apps/clipper/apps/web/src/lib/runtime/worker/scoped-account-store.ts).
 The receipt-before-issue ledger, total stop/error handoff and reentrant-disposal
 scenarios remain useful. Compare them with Local First's existing transaction
 custody before extracting another keeper. Extract only a concrete missing
@@ -132,7 +132,7 @@ regressions or mixed-version compatibility machinery are planned.
 ### R4. Disposable browser-worker job
 
 Source:
-[`machines/browser-worker-job.ts`](../../../clipper/apps/web/src/lib/machines/browser-worker-job.ts),
+[`machines/browser-worker-job.ts`](https://github.com/delightful-labs/delightful-labs/blob/2513621bdd87322b3d3511e1ea827fb9208767c6/apps/clipper/apps/web/src/lib/machines/browser-worker-job.ts),
 with focused tests, generated/model coverage and native caller integration.
 It is already generic over request/reply and accepts worker construction, decoder,
 transferables, cancellation signal and timing. The only app import is the

@@ -1,6 +1,7 @@
+import { defaultPreferences } from '../../reader/preferences.js'
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
 import { libraryMachine, selectLibraryView } from './library.js'
 import { testLibraryCapability } from './library.test-support.js'
 import type { ReaderChange } from '../../reader/schema.js'
@@ -10,21 +11,19 @@ it('keeps the main library alive until its reader write drains and rejects new r
 		local = Promise.withResolvers<void>(),
 		commit = vi.fn(() => ({})),
 		dispose = vi.fn()
-	const stage = createWorkspaceCreationTransaction<ReaderChange, object, null, SyncReceipt, object>(
-		{
-			retainDetached: vi.fn(),
-			open: () => ({}),
-			readLocal: async () => null,
-			assess: () => ({ outcome: 'eligible' }),
-			stage: () => ({ global: async () => {} }),
-			commit,
-			persistLocal: async () => {
-				entered.resolve()
-				await local.promise
-			},
-			rollback: () => true
-		}
-	)
+	const stage = createTransaction<ReaderChange, object, null, SyncReceipt, object>({
+		retainDetached: vi.fn(),
+		open: () => ({}),
+		readLocal: async () => null,
+		assess: () => ({ outcome: 'eligible' }),
+		stage: () => ({ global: async () => {} }),
+		commit,
+		persistLocal: async () => {
+			entered.resolve()
+			await local.promise
+		},
+		rollback: () => true
+	})
 	const candidate = {
 		id: crypto.randomUUID(),
 		title: '',
@@ -40,7 +39,7 @@ it('keeps the main library alive until its reader write drains and rejects new r
 			reader: {
 				isCurrent: () => true,
 				subscribe: (next) => {
-					next([])
+					next({ ...defaultPreferences })
 					return dispose
 				},
 				subscribeDocuments: (next) => {
@@ -50,7 +49,7 @@ it('keeps the main library alive until its reader write drains and rejects new r
 				spawnWrite: (spawn, draft, operationId) =>
 					spawn(stage, {
 						input: {
-							attempt: { operationId, workspaceId: operationId, membershipId: operationId, draft }
+							attempt: { operationId, draft }
 						}
 					})
 			}

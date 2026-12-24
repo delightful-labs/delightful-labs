@@ -1,10 +1,11 @@
+import { retainFinanceTransaction } from '../persistence/domain-transaction.js'
+import { uncreatedWorkspaceResult } from './workspace-creation-contracts.js'
 import { ReadTier } from 'jazz-tools'
 import type { Db as JazzDb } from 'jazz-tools'
 import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
 import type {
 	WorkspaceCreationAttempt as SharedAttempt,
-	WorkspaceCreationResult,
-	DetachedTransaction
+	WorkspaceCreationResult
 } from 'delightful-local-first/workspace/creation/contracts'
 import { ACCOUNT_ACCESS } from '../../domain/account-access.js'
 import { ORGANIZATION_ROLE } from '../../domain/organization-role.js'
@@ -14,20 +15,13 @@ import { workspaceCreationAttemptSchema } from '../../validation/identity.js'
 import type {
 	WorkspacePersistenceEvent,
 	WorkspacePersistenceResult
-} from './workspace-creation-transaction.js'
+} from './workspace-creation-contracts.js'
 import { setup, types } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 type Db = Pick<JazzDb, 'beginTransaction'>
 type Transaction = ReturnType<Db['beginTransaction']>
 type Attempt = SharedAttempt<WorkspaceCreationAttempt>
-// Keep uncertain native receipts with their database lifetime; never roll back an issued commit
-// or replay a detached write. The existing creation journal remains the recovery evidence.
-const detached = new WeakMap<
-	object,
-	Set<DetachedTransaction<Transaction, ReturnType<Transaction['commit']>>>
->()
-
 /** One related snapshot from the same mergeable transaction, with no remote preflight. */
 async function readLocal(transaction: Transaction, { draft: attempt }: Attempt) {
 	const options = { tier: ReadTier.LocalFirst }
@@ -46,9 +40,13 @@ async function readLocal(transaction: Transaction, { draft: attempt }: Attempt) 
 /** Unconditional staging only. The shared statechart has already assessed snapshot eligibility. */
 function stage(transaction: Transaction, { draft }: Attempt) {
 	const attempt = workspaceCreationAttemptSchema.parse(draft)
-	const workspace = transaction.insert(app.organizations, attempt.workspace, {
-		id: attempt.organizationId
-	})
+	const workspace = transaction.insert(
+		app.organizations,
+		{ ...attempt.workspace, initialMembershipId: attempt.membershipId },
+		{
+			id: attempt.organizationId
+		}
+	)
 	transaction.insert(
 		app.organizationMembers,
 		{
@@ -83,9 +81,24 @@ function domainResult(
 			outcome: result.reason === 'profileUnavailable' ? 'profileUnavailable' : 'conflict',
 			settlement: 'notStarted'
 		}
+	if (result.outcome === 'observed') return uncreatedWorkspaceResult()
+	// This adapter uses local mode; project the wider shared receipt union into
+	// its existing durable or definitively unpersisted domain outcomes.
 	if (result.outcome === 'failed')
-		return { outcome: 'failed', settlement: result.settlement.kind, error: result.error }
-	return { outcome: result.outcome, settlement: result.settlement.kind }
+		return {
+			outcome: 'failed',
+			settlement: result.settlement.kind === 'rejected' ? 'notStarted' : result.settlement.kind,
+			error: result.error
+		}
+	return {
+		outcome: result.outcome,
+		settlement:
+			result.settlement.kind === 'authorityAccepted'
+				? 'locallyPersisted'
+				: result.settlement.kind === 'rejected'
+					? 'notStarted'
+					: result.settlement.kind
+	}
 }
 
 /** Bind once per creation owner. Finance retains schemas/journals; the library owns resource lifetime. */
@@ -98,11 +111,7 @@ export function createAdditionalWorkspaceTransaction(db: Db) {
 		Awaited<ReturnType<Transaction['commit']>>
 	>({
 		open: () => db.beginTransaction(),
-		retainDetached: (receipt) => {
-			const retained = detached.get(db) ?? new Set()
-			retained.add(receipt)
-			detached.set(db, retained)
-		},
+		retainDetached: (receipt) => retainFinanceTransaction(receipt),
 		readLocal,
 		assess: (records) => {
 			if (!records.profile) return { outcome: 'blocked', reason: 'profileUnavailable' }

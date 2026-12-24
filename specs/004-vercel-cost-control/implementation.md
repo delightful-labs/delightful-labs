@@ -23,7 +23,7 @@ lockfile, application behavior, or the existing full development/CI install.
 
 ## Deployment selection and the first-preview correction
 
-The [shared release guide](../../docs/engineering/releases.md#check-selection)
+The [shared release guide](../../.agents/guidance/releases.md#check-selection)
 owns the exact policy. Markdown, tests, recognized verification/editor settings
 and unaffected applications skip before installation. Runtime, production build
 configuration, dependencies and unknown inputs retain conservative coverage.

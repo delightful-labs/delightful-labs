@@ -14,7 +14,7 @@ the original specification remains the reviewed requirements baseline.
   recorded in [the handoff](app-preview-handoff.json).
 - The [production extension package](extension-release-handoff.json) is qualified
   in isolated Chromium profiles against a synthetic production account. The
-  [release guide](../../apps/clipper/docs/extension-release.md) and opt-in check
+  [release guide](../../apps/clipper/specs/001-jazz-clipper/extension-release.md) and opt-in check
   are merged in PR #14. Public release is out of scope for now.
 - Finance's application-worker migration is deferred. PR #67 remains a reference;
   see the [salvage review](finance-worker-pr67-review.md). Finance continues to run
@@ -22,6 +22,25 @@ the original specification remains the reviewed requirements baseline.
 - The [refreshed upstream inventory](upstream-review.json) records Clipper source
   PR #38 as merged, Finance draft #67 as deferred and Finance issue #61 as retained
   cleanup work. Old repositories remain available and unarchived.
+
+## Shared localization authority (2026-12-13)
+
+The user superseded the retained Finance/Local First versus Clipper translation
+boundary. The [monorepo localization guide](../../.agents/guidance/localization.md)
+owns the common rule, clarified on December 14: machines translate text selected
+by workflow state; static labels may translate directly in Svelte. App/package entries link to that
+guide; their separate localization profiles are retired. Catalog locations and
+compiler details remain integration facts in the shared guide.
+
+The disposition ledger retains original source text as migration evidence and
+marks the retired profiles accordingly. Historical presentation-translation
+wording does not override current guidance. At this documentation checkpoint, runtime adoption remained outstanding. The
+subsequent [machine-owned localization change](../005-code-quality-jazz-adoption/spec.md#machine-owned-localization-boundary)
+records conversion and qualification of the affected shared workflows and consumers.
+
+Qualification: shared guidance/link discovery passes in all six contexts, all 26
+monorepo tooling tests pass, workspace peer links pass, and whitespace checks pass.
+No application code, catalog wording or dependencies changed.
 
 ## Historical slice checkpoints
 

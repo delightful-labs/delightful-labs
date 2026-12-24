@@ -6,16 +6,49 @@ and [contract research](../../../../specs/003-shared-workspaces/research.md) cov
 Clipper's automatic hidden workspace and shared Local First lifecycle. This is
 design work; it does not mark workspace adoption implemented.
 
-**Document model implementation (2026-11-12):** [Document model](data-model.md#accepted-document-model-2026-11-12) is authoritative. Document owns saved-item state, sourceUrl and a Jazz attachment relationship. Article owns its metadata/content and relates to reusable Site/favicon records. Attachments share optional CaptureSource (resolvedUrl, canonicalUrl); URLs are capture evidence, not identity. ReadingPosition.interactedAt is a Date. Progress is required and initialized to 0. Jazz owns creation metadata. Trash retains previousStatus. Development data is disposable; historical schema migrations/snapshots and legacy conversion are unnecessary. The runtime now follows these relationships. Native offline replicas prove furthest-progress reconciliation independently of the latest resume location; qualification is recorded in tasks.md. PDF/EPUB ingestion remains deferred.
+**Document model implementation (2026-11-12):** [Document model](data-model.md#accepted-document-model-2026-11-12) is authoritative. Document owns saved-item state, sourceUrl and a Jazz attachment relationship. Article owns its metadata/content and relates to reusable Site/favicon records. Attachments share optional CaptureSource (resolvedUrl, canonicalUrl); URLs are capture evidence, not identity. ReadingPosition.interactedAt is a Date. Progress is required and initialized to 0. Jazz owns creation metadata. Trash retains previousStatus. Development data is disposable; historical schema migrations/snapshots and legacy conversion are unnecessary. The runtime now follows these relationships. The earlier offline qualification covered a now-superseded progress history; the November 30 single-position implementation supersedes it, with fresh qualification recorded in tasks.md. PDF/EPUB ingestion remains deferred.
 
 **AT Protocol status (2026-11-10):** [Merged implementation, accepted publication decisions and remaining work](atproto.md). This checkpoint supersedes historical JWT/Neon, alpha.59 and Netlify-only AT Protocol notes below; it does not mark annotation/publication requirements implemented.
 
 **Baseline**: `main` (implementation through feature branches/PRs) · **Updated**: 2026-11-05 · **Spec**: [spec.md](spec.md)
 **Status**: Foundation, URL-first capture, saved reader/offline shell and Chromium direct extension clipping are implemented. PR #13 is merged and user-verified. Basic organization is merged in PR #14 and DUI radio/list refinements in PR #15 (`72b6fc9`). The merged PR #16 search/article-tags/Trash batch is described in [search-tags-trash.md](search-tags-trash.md), including approved action/noun composition and silent search preparation; see [library-organization.md](library-organization.md) for the state/resource model and the handoff for qualification. Reader experience is merged in PR #17 (`89ad4e7`); the bounded image batch follows [offline-images.md](offline-images.md), reusing native byte assets and the existing authenticated public-source gateway. Full runtime/release qualification remains open; see [tasks.md](tasks.md) and [implementation-handoff.md](implementation-handoff.md) for delivered evidence and the next-thread entry point.
 
-## Document-owned reading progress
+## Shared collaboration structure (2026-12-11)
 
-The implementation follows the [cleanup plan](data-model.md#reading-progress-cleanup-plan-implementation-deferred) across creation, native persistence, worker observation and rendering. Every creation writes numeric progress 0; attachment/retry preserve it. The reader worker computes progress once from viewport measurements. Native set merges preserve the furthest observation across independent offline replicas; resume location independently selects the latest interaction Date with a deterministic tie break. Preference operations contain settings only. DLF retains transaction and settlement ownership. Qualification is recorded in tasks.md.
+Finance account sharing must follow the same
+[cross-app structure and acceptance gate](../../../../specs/003-shared-workspaces/spec.md#shared-structure-for-sharing-and-access-changes-2026-12-11)
+as Clipper's workspace foundation. Future Clipper collaboration consumes the same
+Local First invitation/access/transaction owners and protocols; app-specific table
+names, scope and feature availability do not authorize separate lifecycle charts.
+Before the Finance sharing slice is complete, qualify a Clipper library/document
+native binding of those public owners in isolation and run affected actual Clipper
+web/extension worker/native regressions. Generic notebook fixtures alone do not
+prove compatibility with this app.
+
+Current startup/resource ownership already uses shared Local First exports in
+`root-bootstrap.ts` and `workspace-library.ts`. Preserve this structure. Private
+library ownership in `backend/jazz/library-binding.ts` and `permissions.ts` remains
+current product policy; future membership changes, record construction and the
+remaining identity-equals-library assumptions require an explicit feature design.
+Any sharing extension in qualification fixtures must remain isolated and must not
+weaken production private access or migrate existing roots. Web no-signup startup,
+confirmed extension sign-in, capture/reader drains and their actual lifetimes remain
+app feature/host bindings to the common owners. This adds an architectural gate,
+not Clipper collaboration UI or a change to its MVP scope.
+
+## Document-owned reading position
+
+Follow the [November 30 owner decision](data-model.md#single-saved-reading-position-owner-decision-2026-11-30):
+one native scalar progress and one matching native JSON resume anchor, replaced
+together on save. Backward reading can decrease progress. Use native Jazz conflict
+resolution; remove observation sets, historical maxima, string codecs and custom
+position winner selection from schema, reader state and projections. Keep creation
+at 0/null, attachment/retry preservation, debounce, offline persistence, DLF
+transaction/settlement ownership and restoration without moving an open reader.
+Clipper data may be reset; no conversion or old-client compatibility is needed.
+The working branch implements this change. Replacement actor/native tests, all
+71 web scenarios and all 12 production offline scenarios pass; see the
+[cleanup ledger](../../../../specs/005-code-quality-jazz-adoption/spec.md) for the current batch.
 
 ## Summary
 
@@ -146,3 +179,13 @@ See [research.md](research.md), [data-model.md](data-model.md), [contracts/runti
 ## Current reader implementation batch
 
 Start from merged main `b21691f` on `feat/reader-experience`. [Reader design](reader-experience.md) records inspected DUI reuse, the parent shutdown join, native additive readerOperations migration (`86d3840835d8 → 3d99c179e109`), causal preference/position semantics, native fullscreen lifecycle and explicit copy approval. Existing schema and immutable content remain intact. The user approved @poppanator/sveltekit-svg 7.0.1 as a development dependency to use DUI's default caret, matching Finance; no runtime dependency or custom palette is introduced. Viewport observation and restoration are invoked XState children with explicit frame, measurement, resize and failure/resource ownership. Source/build, web, production offline, rebuilt extension and sample-data qualification pass; hosted CI and broader platform/release qualification remain separate.
+
+
+### Publication input cancellation ownership
+
+The preview and publication request owners retain their input invocation in
+`readingInput` while child states record waiting, deadline cancellation or
+client disconnection. Their native abort controller cancels the selected read;
+completion/error is consumed only after native stream settlement releases its
+lock. Disconnection takes priority over deadline failure. The shared HTTP body
+leaf uses native `pipeTo`; it owns no publication or authorization policy.

@@ -1,3 +1,5 @@
+import { stageAccountAvailability } from '#lib/data/account-availability.js'
+import { fixtureMember } from '../authority.js'
 import { recordFixtureEffect } from '../effects.js'
 import { fixtureWindow as window } from '../state.js'
 
@@ -18,14 +20,12 @@ export const operation93 = async ({
 	await db
 		.update(app.organizations, organizationId, { name: 'Shared workspace' })
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
 }
 
 export const operation148 = async (organizationId: string) => {
@@ -86,6 +86,7 @@ export const operation240 = async () => {
 		{ organizationId, name: 'Backup category', kind: 'expense', isSystem: false },
 		{ id: categoryId }
 	)
+	stageAccountAvailability(tx, { organizationId, accountId, categoryIds: [categoryId], tagIds: [] })
 	for (let index = 0; index < 521; index++)
 		tx.insert(
 			app.transactions,
@@ -110,17 +111,12 @@ export const operation240 = async () => {
 			transactionId,
 			fileName: 'exact-receipt.bin',
 			mimeType: 'application/octet-stream',
-			sizeBytes: 8
+			sizeBytes: 8,
+			data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
 		},
 		{ id: fileId }
 	)
 	attachment.insert(app.transactionAttachments, { transactionId, fileId })
-	attachment.insert(app.fileParts, {
-		fileId,
-		partIndex: 0,
-		sizeBytes: 8,
-		data: new Uint8Array([0, 1, 127, 255, 9, 8, 7, 6])
-	})
 	await attachment.commit().wait({ tier: 'global' })
 	const records = await db.all(
 		app.transactions
@@ -187,10 +183,6 @@ export const operation478 = async (beforeIds: string[]) => {
 	const files = await db.all(app.files.where({ transactionId: first.id }), {
 		tier: 'remote'
 	})
-	const parts = await db.all(
-		app.fileParts.where({ fileId: { in: files.map((row) => row.id) } }).orderBy('partIndex'),
-		{ tier: 'remote' }
-	)
 	return {
 		id: root.id,
 		roots: roots.length,
@@ -206,7 +198,7 @@ export const operation478 = async (beforeIds: string[]) => {
 				source: row.source
 			}))
 			.toSorted((a, b) => a.amountMinor - b.amountMinor),
-		attachment: parts.flatMap((part) => [...(part.data ?? [])]),
+		attachment: files.flatMap((file) => [...(file.data ?? [])]),
 		members: members.map((row) => ({ role: row.role, userId: row.userId })),
 		operationCount: operations.length
 	}

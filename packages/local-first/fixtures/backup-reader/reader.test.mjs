@@ -9,6 +9,7 @@ import { fileSource } from './io.mjs'
 import { Readable } from 'node:stream'
 import { createActor, toPromise, waitFor } from 'xstate'
 import { boundedReadMachine } from './machines/read.mjs'
+import { archiveEnvelopeByteLimit } from 'delightful-local-first/backup/envelope'
 
 const vector = JSON.parse(await readFile('tests/fixtures/archive-envelope-v1.json', 'utf8'))
 const directory = await mkdtemp(join(tmpdir(), 'dlf-reader-'))
@@ -95,6 +96,16 @@ test('requests a password independently of login and opens with exact stdin byte
 	assert.equal(JSON.parse(result.stdout).outcome, 'integrityValidProfileUnsupported')
 	assert.ok(!result.stdout.includes(vector.password))
 })
+test('reads an existing version-two envelope without login or network', async () => {
+	const path = join(directory, 'extended.dlfbackup')
+	const original = JSON.stringify({ ...JSON.parse(plain), version: 2 })
+	await writeFile(path, original)
+	const result = await execute([path])
+	assert.equal(result.code, 0)
+	assert.equal(result.stderr, '')
+	assert.equal(JSON.parse(result.stdout).summary.payloadSha256, vector.payloadSha256)
+	assert.equal(await readFile(path, 'utf8'), original)
+})
 test('does not strip password newlines, expose invalid UTF-8 or accept oversized stdin', async () => {
 	for (const input of [
 		vector.password + '\n',
@@ -156,7 +167,7 @@ test('keeps a concurrent file growth read inside its byte budget', async () => {
 test('rejects a file beyond the public outer limit', async () => {
 	const path = join(directory, 'oversized.dlfbackup')
 	await writeFile(path, '')
-	await truncate(path, 64 * 1024 * 1024 + 1)
+	await truncate(path, archiveEnvelopeByteLimit() + 1)
 	const result = await execute([path])
 	assert.equal(result.code, 1)
 	assert.equal(result.stderr, '')

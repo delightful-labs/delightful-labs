@@ -54,7 +54,13 @@ const transport = createCallbackLogic<{ type: 'DETACH' | 'REFLOW' }, SurfaceView
 			if (event.type === 'DETACH') startedAt = now()
 			post(event)
 		})
-		post({ type: 'VIEWPORT_OPEN', surfaceId: input.surfaceId, position: input.position })
+		post({
+			type: 'VIEWPORT_OPEN',
+			surfaceId: input.surfaceId,
+			position: input.position,
+			...(input.textMode ? { textMode: input.textMode } : {}),
+			...(input.preserveInitialScroll ? { preserveInitialScroll: true } : {})
+		})
 		return () => {
 			port.removeEventListener('message', report)
 			port.removeEventListener('messageerror', failed)
@@ -140,7 +146,9 @@ export const surfaceViewportMachine = setup({
 					return {
 						...context.input.native,
 						surfaceId: context.input.surfaceId,
-						position: context.input.position
+						position: context.input.position,
+						...(context.input.textMode ? { textMode: context.input.textMode } : {}),
+						...(context.input.preserveInitialScroll ? { preserveInitialScroll: true } : {})
 					}
 				},
 				onDone: ({ context, event }) => ({

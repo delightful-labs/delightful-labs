@@ -96,8 +96,8 @@ export function transactionCustodian<Transaction, Commit>() {
 			}
 		}
 	>(({ input }) => {
-		// XState 5.33.2 may orphan invoked children when a machine transition throws.
-		// Observe that terminal fact directly; do not depend on a disposer running afterward.
+		// Observe unexpected owner failure directly as well as native teardown.
+		// Issued work remains owned even when its actor cannot report completion.
 		const subscription = input.owner.subscribe({ error: () => handoff(input.custody) })
 		return () => {
 			subscription.unsubscribe()

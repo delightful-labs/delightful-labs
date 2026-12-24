@@ -50,15 +50,14 @@ export type BankEvent =
 	| { type: 'CANCEL' }
 	| { type: 'RESET' }
 export type ProgressEvent = { type: 'IMPORT_PROGRESS'; counts: ImportCounts }
-export { bankSetupSteps } from '#lib/contracts/bank-presentation-contract.js'
 export type {
 	BankSetupView,
 	BankStatus,
-	BankStatusKey,
 	LastSync
 } from '#lib/contracts/bank-presentation-contract.js'
 import type { BankSetupView, BankStatus } from '#lib/contracts/bank-presentation-contract.js'
 export type BankViewMeta = {
+	setupPanel?: import('../../contracts/bank-presentation-contract.js').BankSetupPanel
 	status?: BankStatus
 	setupStep?: number
 	setupView?: BankSetupView

@@ -13,14 +13,16 @@ import {
 import { createScopedFormMachine, selectScopedFormView } from '../forms/scoped-form.js'
 import { createActor, waitFor } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
-import {
-	formatFormFeedback,
-	type FormFeedbackMessages
-} from 'delightful-local-first/forms/feedback'
+import type {
+	FormFeedbackBinding,
+	FormFeedbackMessages
+} from 'delightful-local-first/forms/contracts'
+import { createWorkerFormViewSchema } from 'delightful-local-first/forms/worker'
+import { z } from 'zod'
 
 const cleanups: (() => void)[] = []
 afterEach(() => cleanups.splice(0).forEach((fn) => fn()))
-function fixture() {
+function fixture(feedback?: FormFeedbackBinding<Account, AccountCreationReason>) {
 	const binding = {}
 	let facts: AccountCreationObservation = {
 		accounts: [],
@@ -41,7 +43,10 @@ function fixture() {
 	}
 	const saved = Promise.withResolvers<Account>()
 	const create = vi.fn(() => saved.promise)
-	const options = createAccountCreationFormOptions({ binding, observe: () => facts, create })
+	const options = {
+		...createAccountCreationFormOptions({ binding, observe: () => facts, create }),
+		...(feedback ? { feedback } : {})
+	}
 	const machine = createScopedFormMachine<
 		{ name: string; kind: 'cash' | 'bank' | 'card'; currency: 'USD' | 'TZS' },
 		Account,
@@ -87,8 +92,7 @@ const account: Account = {
 }
 
 describe('account creation scoped adoption', () => {
-	it('keeps state-selected form feedback cloneable and translates it after a locale change without another workflow', async () => {
-		const f = fixture()
+	it('publishes cloneable translated feedback and refreshes locale without repeating work', async () => {
 		let locale = 'en'
 		const fallback = () => locale
 		const messages: FormFeedbackMessages = {
@@ -102,28 +106,29 @@ describe('account creation scoped adoption', () => {
 			saveFailed: fallback,
 			settling: fallback
 		}
-		const render = (view: ReturnType<typeof f.view>) =>
-			(view.feedbackDescriptors ?? []).flatMap((descriptor) =>
-				formatFormFeedback(
-					descriptor,
-					{
-						view,
-						subject: 'Account',
-						reasonText: (reason) => locale + ':' + reason,
-						validationMessages: [],
-						successMessage: (value) => locale + ':' + value.name,
-						action: 'save',
-						messages: {},
-						blockedRole: () => 'status'
-					},
-					messages
-				)
-			)
+		const f = fixture({
+			subject: () => 'Account',
+			defaults: messages,
+			reasonText: (reason) => locale + ':' + reason,
+			successMessage: (value) => locale + ':' + value.name
+		})
+		const rendered = () =>
+			structuredClone(createWorkerFormViewSchema(z.unknown(), z.string()).parse(f.view()))
+
 		f.patch({ membership: null })
-		const blocked = structuredClone(f.view())
-		expect(render(blocked)).toContainEqual({ text: 'en:readOnly', role: 'status' })
+		const blocked = rendered()
+		expect(blocked).not.toHaveProperty('feedbackDescriptors')
+		expect(blocked.feedbackMessages).toContainEqual({
+			text: 'en:readOnly',
+			role: 'status',
+			section: 'readiness'
+		})
 		locale = 'fr'
-		expect(render(blocked)).toContainEqual({ text: 'fr:readOnly', role: 'status' })
+		expect(rendered().feedbackMessages).toContainEqual({
+			text: 'fr:readOnly',
+			role: 'status',
+			section: 'readiness'
+		})
 		f.patch({
 			membership: {
 				id: 'member',
@@ -138,10 +143,18 @@ describe('account creation scoped adoption', () => {
 		f.actor.send({ type: 'SUBMIT', values: { name: 'Wallet', kind: 'cash', currency: 'USD' } })
 		f.saved.resolve(account)
 		await waitFor(f.actor, () => f.view().content.kind === 'success')
-		const saved = structuredClone(f.view())
-		expect(render(saved)).toContainEqual({ text: 'fr:Wallet', role: 'status' })
+		expect(rendered().feedbackMessages).toContainEqual({
+			text: 'fr:Wallet',
+			role: 'status',
+			section: 'result'
+		})
 		locale = 'en'
-		expect(render(saved)).toContainEqual({ text: 'en:Wallet', role: 'status' })
+		expect(rendered().feedbackMessages).toContainEqual({
+			text: 'en:Wallet',
+			role: 'status',
+			section: 'result'
+		})
+		expect(f.create).toHaveBeenCalledTimes(1)
 	})
 
 	it.each([

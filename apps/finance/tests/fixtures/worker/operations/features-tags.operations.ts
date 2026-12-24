@@ -1,3 +1,5 @@
+import { fixtureClassificationAccount } from '../classifications.js'
+import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation17 = async (organizationId: string) => {
@@ -54,14 +56,12 @@ export const operation110 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	await db
 		.insert(app.categories, {
 			organizationId: org.id,
@@ -102,23 +102,21 @@ export const operation221 = async ({
 }) => {
 	const { app, db } = window.workspaceSettingsTest
 	if (role !== 'admin' && role !== 'member' && role !== 'viewer') throw new Error('Invalid role')
-	await db
-		.insert(app.organizationMembers, {
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role,
+		accountAccessMode: 'all'
+	})
+	const definition = await db
+		.insert(app.tags, {
 			organizationId,
-			userId: subjectId,
-			role,
-			accountAccessMode: 'all'
+			name: 'Permission tag',
+			kind: 'expense'
 		})
 		.wait({ tier: 'global' })
-	return (
-		await db
-			.insert(app.tags, {
-				organizationId,
-				name: 'Permission tag',
-				kind: 'expense'
-			})
-			.wait({ tier: 'global' })
-	).id
+	await fixtureClassificationAccount(db, organizationId, [], [definition.id])
+	return definition.id
 }
 
 export const operation266 = async ({
@@ -233,11 +231,14 @@ export const operation425 = async ({
 	const tags = await db.all(app.tags.where({ organizationId }), { tier: 'remote' })
 	return {
 		transactions: transactions.length,
-		links: links.length,
+		links: links.filter((link) => link.assigned).length,
 		existingCategory: tags.find((tag) => tag.id === fixture.tagId)?.categoryId,
 		newCategory: tags.find((tag) => tag.name === 'New tag')?.categoryId,
 		removed: tags.some((tag) => tag.name === 'Removed tag'),
-		linkedNames: links.map((link) => tags.find((tag) => tag.id === link.tagId)?.name).sort()
+		linkedNames: links
+			.filter((link) => link.assigned)
+			.map((link) => tags.find((tag) => tag.id === link.tagId)?.name)
+			.sort()
 	}
 }
 
@@ -301,7 +302,10 @@ export const operation564 = async (organizationId: string) => {
 		tier: 'remote'
 	})
 	const tags = await db.all(app.tags.where({ organizationId }), { tier: 'remote' })
-	return links.map((link) => tags.find((tag) => tag.id === link.tagId)?.name).sort()
+	return links
+		.filter((link) => link.assigned)
+		.map((link) => tags.find((tag) => tag.id === link.tagId)?.name)
+		.sort()
 }
 
 export const operation588 = async (organizationId: string) => {
@@ -325,14 +329,12 @@ export const operation588 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: org.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: org.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const account = await db
 		.insert(app.accounts, {
 			organizationId: org.id,
@@ -373,5 +375,8 @@ export const operation669 = async (fixture: {
 	const links = await db.all(app.transactionTags.where({ transactionId: transaction.id }), {
 		tier: 'remote'
 	})
-	return { categoryId: tag.categoryId, tags: links.map((link) => link.tagId) }
+	return {
+		categoryId: tag.categoryId,
+		tags: links.filter((link) => link.assigned).map((link) => link.tagId)
+	}
 }

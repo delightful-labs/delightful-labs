@@ -3,9 +3,8 @@ import { app } from '../../queries.js'
 import { creationFixture, attempt, workspace } from './workspace-creation.fixture.js'
 import { waitFor } from 'xstate'
 
-describe.each(['native', 'shared'])('%s workspace transaction ownership', (owner) => {
-	const transaction = (f: ReturnType<typeof creationFixture>) =>
-		owner === 'native' ? f.transaction() : f.additionalTransaction()
+describe('shared workspace transaction ownership', () => {
+	const transaction = (f: ReturnType<typeof creationFixture>) => f.additionalTransaction()
 	it('stages one complete workspace and reports success only after local persistence', async () => {
 		const f = creationFixture()
 		const pending = Promise.withResolvers<void>()
@@ -15,9 +14,14 @@ describe.each(['native', 'shared'])('%s workspace transaction ownership', (owner
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(f.beginTransaction).toHaveBeenCalledTimes(1)
 		expect(f.insert).toHaveBeenCalledTimes(4)
-		expect(f.insert).toHaveBeenNthCalledWith(1, app.organizations, attempt.workspace, {
-			id: attempt.organizationId
-		})
+		expect(f.insert).toHaveBeenNthCalledWith(
+			1,
+			app.organizations,
+			{ ...attempt.workspace, initialMembershipId: attempt.membershipId },
+			{
+				id: attempt.organizationId
+			}
+		)
 		expect(f.insert).toHaveBeenNthCalledWith(
 			2,
 			app.organizationMembers,
@@ -31,10 +35,8 @@ describe.each(['native', 'shared'])('%s workspace transaction ownership', (owner
 			{ id: attempt.membershipId }
 		)
 		expect(f.wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
-		if (owner === 'shared') {
-			expect(f.one.mock.calls.every((call) => call[1]?.tier === 'local-first')).toBe(true)
-			expect(f.all.mock.calls.every((call) => call[1]?.tier === 'local-first')).toBe(true)
-		}
+		expect(f.one.mock.calls.every((call) => call[1]?.tier === 'local-first')).toBe(true)
+		expect(f.all.mock.calls.every((call) => call[1]?.tier === 'local-first')).toBe(true)
 		pending.resolve()
 		const done = await waitFor(actor, (s) => s.status === 'done')
 		expect(done.output).toEqual({ outcome: 'succeeded', settlement: 'locallyPersisted', workspace })

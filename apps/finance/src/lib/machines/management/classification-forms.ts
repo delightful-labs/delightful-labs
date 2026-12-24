@@ -1,3 +1,7 @@
+import { classificationSubject } from '../../localization/classification.js'
+import type { FormIssue } from '../../contracts/form-contract.js'
+import { createFinanceFormFeedback, financeFormReasonText } from '../forms/localization.js'
+import { m } from '../../paraglide/messages.js'
 import { setup, types, type SnapshotFrom } from 'xstate'
 import {
 	createScopedFormMachine,
@@ -15,16 +19,21 @@ import { createManagementFormOptions } from './management.js'
 import { categoryFormSchema, categoryArchiveSchema } from '../../validation/categories.js'
 import { tagFormSchema, tagArchiveSchema } from '../../validation/tags.js'
 import type { Category, Tag } from '../../queries.js'
-import type { ManagementObservation } from '../../contracts/management-contract.js'
+import type {
+	ManagementObservation,
+	ManagementReason,
+	ClassificationManagementValue
+} from '../../contracts/management-contract.js'
 import type { z } from 'zod'
 type Dependencies<Result, Values> = {
 	binding: object
 	observe: () => ManagementObservation
 	create: (organizationId: string, values: Values) => Promise<Result>
-	archive: (id: string) => Promise<unknown>
 }
 export function createCategoryManagementFormOptions(
-	dependencies: Dependencies<Category, z.output<typeof categoryFormSchema>>
+	dependencies: Dependencies<Category, z.output<typeof categoryFormSchema>> & {
+		manage: (id: string, values: z.output<typeof categoryArchiveSchema>) => Promise<unknown>
+	}
 ) {
 	const formOptions = createManagementFormOptions(dependencies)
 
@@ -36,7 +45,8 @@ export function createCategoryManagementFormOptions(
 			intent: {
 				kind: 'createCategory',
 				name: request.values.name,
-				categoryKind: request.values.kind
+				categoryKind: request.values.kind,
+				accountId: request.values.accountId ?? null
 			}
 		}),
 		write: async ({ request }) => {
@@ -53,21 +63,34 @@ export function createCategoryManagementFormOptions(
 			intent: {
 				kind: 'archiveCategory',
 				id: request.values.categoryId,
-				organizationId: request.values.organizationId
+				organizationId: request.values.organizationId,
+				...(request.values.action ? { action: request.values.action } : {}),
+				...(request.values.name !== undefined ? { name: request.values.name } : {})
 			}
 		}),
 		write: async ({ request, observation }) => {
 			const row = observation.facts.categories.find((row) => row.id === request.values.categoryId)
 			if (!row) throw new Error('Missing authorized record')
-			await dependencies.archive(row.id)
-			return row.name
+			await dependencies.manage(row.id, request.values)
+			return {
+				name: request.values.name ?? row.name,
+				action: (request.values.action ?? 'archive') === 'archive' ? 'archived' : 'saved'
+			} satisfies import('../../contracts/management-contract.js').ClassificationManagementValue
 		}
 	})
-	return { create: options, archive: archiveOptions }
+	return {
+		create: { ...options, feedback: classificationFeedback<Category>('category', true) },
+		archive: {
+			...archiveOptions,
+			feedback: classificationFeedback<ClassificationManagementValue>('category', false)
+		}
+	}
 }
 
 export function createTagManagementFormOptions(
-	dependencies: Dependencies<Tag, z.output<typeof tagFormSchema>>
+	dependencies: Dependencies<Tag, z.output<typeof tagFormSchema>> & {
+		persistence: ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>
+	}
 ) {
 	const formOptions = createManagementFormOptions(dependencies)
 
@@ -80,7 +103,8 @@ export function createTagManagementFormOptions(
 				kind: 'createTag',
 				name: request.values.name,
 				tagKind: request.values.kind,
-				categoryId: request.values.categoryId
+				categoryId: request.values.categoryId,
+				accountId: request.values.accountId ?? null
 			}
 		}),
 		write: async ({ request }) => {
@@ -89,7 +113,11 @@ export function createTagManagementFormOptions(
 			return dependencies.create(id, request.values)
 		}
 	})
-	const archiveOptions = formOptions({
+	const archiveOptions = formOptions<
+		z.output<typeof tagArchiveSchema>,
+		import('../../contracts/management-contract.js').ClassificationManagementValue,
+		SnapshotFrom<ReturnType<typeof import('./tag-persistence.js').createTagManagementPersistence>>
+	>({
 		schema: tagArchiveSchema,
 		successContent: 'retain',
 		assessmentObservation: ({ request, observation }) => ({
@@ -97,24 +125,68 @@ export function createTagManagementFormOptions(
 			intent: {
 				kind: 'archiveTag',
 				id: request.values.tagId,
-				organizationId: request.values.organizationId
+				organizationId: request.values.organizationId,
+				action: request.values.action,
+				...(request.values.name !== undefined ? { name: request.values.name } : {})
 			}
 		}),
-		write: async ({ request, observation }) => {
-			const row = observation.facts.tags.find((row) => row.id === request.values.tagId)
-			if (!row) throw new Error('Missing authorized record')
-			await dependencies.archive(row.id)
-			return row.name
+		persistence: dependencies.persistence
+	})
+	return {
+		create: { ...options, feedback: classificationFeedback<Tag>('tag', true) },
+		archive: {
+			...archiveOptions,
+			feedback: classificationFeedback<ClassificationManagementValue>('tag', false)
+		}
+	}
+}
+
+function classificationValidation(
+	kind: 'category' | 'tag',
+	creating: boolean,
+	issues: readonly FormIssue[]
+): readonly string[] {
+	const subject = classificationSubject(kind)
+	if (kind === 'tag')
+		return creating
+			? [m['forms.enter_subject']({ subject: m['labels.subject_name']({ subject }) })]
+			: []
+	const name = m['forms.enter_subject']({ subject: m['labels.subject_name']({ subject }) })
+	if (!creating || !issues.some((issue) => issue.path[0] === 'kind')) return [name]
+	return [
+		name,
+		m['forms.select_subject']({
+			subject: m['labels.subject_type']({ subject: m['nouns.transaction']({ count: 1 }) })
+		})
+	]
+}
+function classificationFeedback<Result extends { name: string; action?: 'archived' | 'saved' }>(
+	kind: 'category' | 'tag',
+	creating: boolean
+) {
+	return createFinanceFormFeedback<Result, ManagementReason>({
+		subject: () => classificationSubject(kind),
+		reasonText: financeFormReasonText,
+		invalidMessages: (issues) => classificationValidation(kind, creating, issues),
+		successMessage: (value) => {
+			const input = { subject: classificationSubject(kind), name: value.name }
+			if (value.action === 'archived') return m['status.archived_subject_name'](input)
+			return m['status.saved_subject_name'](input)
 		}
 	})
-	return { create: options, archive: archiveOptions }
 }
 
 /** One workspace-bound classification feature; scoped forms retain policy and writes. */
 export function createClassificationOwner(options: {
+	renameAccount: ReturnType<
+		typeof import('../accounts/account-rename.js').createAccountRenameFormOptions
+	>
 	categories: ReturnType<typeof createCategoryManagementFormOptions>
 	tags: ReturnType<typeof createTagManagementFormOptions>
+	catalog: ReturnType<typeof import('./account-catalog-form.js').createAccountCatalogFormOptions>
 }) {
+	const renameAccount = createScopedFormMachine(options.renameAccount)
+	const catalog = createScopedFormMachine(options.catalog)
 	const createCategory = createScopedFormMachine(options.categories.create)
 	const archiveCategory = createScopedFormMachine(options.categories.archive)
 	const createTag = createScopedFormMachine(options.tags.create)
@@ -132,13 +204,15 @@ export function createClassificationOwner(options: {
 				SHUTDOWN: types()
 			},
 			children: {
+				renameAccount: types<import('xstate').ActorRefFrom<typeof renameAccount>>(),
+				catalog: types<import('xstate').ActorRefFrom<typeof catalog>>(),
 				createCategory: types<import('xstate').ActorRefFrom<typeof createCategory>>(),
 				archiveCategory: types<import('xstate').ActorRefFrom<typeof archiveCategory>>(),
 				createTag: types<import('xstate').ActorRefFrom<typeof createTag>>(),
 				archiveTag: types<import('xstate').ActorRefFrom<typeof archiveTag>>()
 			}
 		},
-		actors: { createCategory, archiveCategory, createTag, archiveTag }
+		actors: { renameAccount, catalog, createCategory, archiveCategory, createTag, archiveTag }
 	}).createMachine({
 		id: 'classification',
 		initial: 'running',
@@ -176,6 +250,30 @@ export function createClassificationOwner(options: {
 							// Keep sibling resource owners alive after an unexpected failure.
 							failed: { id: 'classification-failed' }
 						}
+					},
+					renameAccount: {
+						initial: 'active',
+						invoke: {
+							id: 'renameAccount',
+							src: 'renameAccount',
+							input: ({ context }) => context.observation,
+							onSnapshot: {},
+							onDone: { target: '.closed' },
+							onError: { target: '#classification-failed' }
+						},
+						states: { active: {}, closed: { type: 'final' } }
+					},
+					catalog: {
+						initial: 'active',
+						invoke: {
+							id: 'catalog',
+							src: 'catalog',
+							input: ({ context }) => context.observation,
+							onSnapshot: {},
+							onDone: { target: '.closed' },
+							onError: { target: '#classification-failed' }
+						},
+						states: { active: {}, closed: { type: 'final' } }
 					},
 					createCategory: {
 						initial: 'active',
@@ -232,20 +330,26 @@ export function createClassificationOwner(options: {
 	})
 	/** Public projection of this owner's fixed invocations; no copied child lifecycle. */
 	function selectReport(snapshot: SnapshotFrom<typeof logic>) {
+		const renameAccount = snapshot.children.renameAccount?.getSnapshot()
+		const catalog = snapshot.children.catalog?.getSnapshot()
 		const createCategory = snapshot.children.createCategory?.getSnapshot()
 		const archiveCategory = snapshot.children.archiveCategory?.getSnapshot()
 		const createTag = snapshot.children.createTag?.getSnapshot()
 		const archiveTag = snapshot.children.archiveTag?.getSnapshot()
 		const observation = snapshot.context.observation
 		const view =
+			renameAccount &&
+			catalog &&
 			createCategory &&
 			archiveCategory &&
 			createTag &&
 			archiveTag &&
-			[createCategory, archiveCategory, createTag, archiveTag].every(
+			[renameAccount, catalog, createCategory, archiveCategory, createTag, archiveTag].every(
 				(child) => selectScopedFormObservation(child) === observation
 			)
 				? workerClassificationForms.safeParse({
+						renameAccount: selectScopedFormView(renameAccount, options.renameAccount),
+						catalog: selectScopedFormView(catalog, options.catalog),
 						createCategory: selectScopedFormView(createCategory, options.categories.create),
 						archiveCategory: selectScopedFormView(archiveCategory, options.categories.archive),
 						createTag: selectScopedFormView(createTag, options.tags.create),

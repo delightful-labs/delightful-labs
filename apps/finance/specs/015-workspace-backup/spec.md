@@ -1,12 +1,12 @@
 # Finance workspace backup and restore (T008/T009)
 
-Finance uses merged DLF `ad99117` and Jazz `2.0.0-alpha.59` for owner-authorized
-workspace downloads and explicit restoration into a new workspace. PRs #54/#57 are merged;
-the qualified application revision is Finance `ab6c850`. T007 inventory is complete.
-T010's deployed fake-data rehearsal is complete for the workload below. Finance's delivered scope
-is complete with the accepted limitation below; T004 is closed by the user's decision. The current
-uncommitted capacity change still needs review/publication. The separate shared DLF task T014
-(explicit same-operation retry after confirmed rejection and repaired authority) remains open.
+**Current source status — 2026-12-02:** Finance consumes the workspace Local First
+backup/export/restore APIs in `src/lib/backup/workspace.ts`. Shared confirmed-rejection
+retry is implemented; [the shared backup spec](../../../../packages/local-first/specs/003-verified-backup/spec.md)
+owns that contract and its limitations. The original delivery and deployed fake-data
+qualification below used DLF `ad99117` and Jazz alpha.59. Those snapshots remain evidence,
+not current dependency pins or uncommitted work. Package publication, hosted-data
+recovery and production rollout require their separate recorded authorization.
 
 ## Accepted limitation and closure — 2026-11-07
 
@@ -523,15 +523,15 @@ install a fresh non-null binding or reopen an incomplete workspace.
 
 ## Retained source and subsequent backups
 
-The exact checked portable payload is retained as an immutable document in existing files/fileParts,
+The exact checked portable payload is retained as an immutable document in one native files byte value,
 bound by immutable `restoreOperations.sourceFileId`. It includes original audit, collaborator and
-sanitized bank metadata without making those records live. Parts are at most 256 KiB. The graph stores
+sanitized bank metadata without making those records live. The graph stores
 source metadata; staging borrows bytes from the checked archive rather than expanding them for hashes.
 
 Source access checks actual tenancy, null transaction/account associations, operation binding and phase;
 a pointer alone grants nothing. Only the recovering owner reads it before publication; afterward only
 current owners/admins can. Viewers retain normal attachment access but cannot read this source.
-Mutation, deletion, rebinding and late part insertion are denied. Missing, malformed or hash-mismatched
+Mutation, deletion and rebinding are denied. Missing, malformed or hash-mismatched
 source bytes block comparison/publication and subsequent export.
 
 V2 exports include one inert sourceDocuments reference and its bounded attachment. Its checked payload

@@ -22,7 +22,7 @@ test(
 		const accountsTable = main.getByRole('table', { name: 'Accounts', exact: true })
 		for (const name of ['Archive checking', 'Keep savings']) {
 			const row = accountsTable.getByRole('row').filter({ hasText: name })
-			await expect(row.getByRole('cell').nth(3)).toHaveText('$0.00')
+			await expect(row.getByRole('cell').nth(3)).toHaveText('USD 0.00')
 		}
 		const actions = await openAccountActions(page, 'Archive checking')
 		const archive = actions.getByRole('button', { name: 'Archive', exact: true })

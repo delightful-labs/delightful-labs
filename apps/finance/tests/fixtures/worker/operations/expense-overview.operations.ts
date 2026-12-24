@@ -1,3 +1,4 @@
+import { fixtureTransaction, fixtureTransactionTag } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation8 = async () => {
@@ -45,6 +46,7 @@ export const operation8 = async () => {
 		d.setDate(d.getDate() - days)
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 	}
+	const transactions = new Map<string, string>()
 	for (const row of [
 		{
 			description: 'Recent food',
@@ -81,14 +83,131 @@ export const operation8 = async () => {
 			bookedOn: date(0),
 			currency: 'TZS'
 		}
-	])
-		await db
-			.insert(app.transactions, {
+	]) {
+		const transaction = await fixtureTransaction(
+			db,
+			{
 				...row,
 				organizationId: org.id,
 				accountId: row.currency === 'TZS' ? tzsAccount.id : account.id,
 				kind: 'expense',
 				source: 'manual'
-			})
-			.wait({ tier: 'local' })
+			},
+			undefined,
+			{ tier: 'local' }
+		)
+		transactions.set(row.description, transaction.id)
+	}
+	const salary = await db
+		.insert(app.categories, {
+			organizationId: org.id,
+			name: 'Overview salary',
+			kind: 'income',
+			isSystem: false
+		})
+		.wait({ tier: 'local' })
+	const other = await db
+		.insert(app.accounts, {
+			organizationId: org.id,
+			name: 'Other ledger',
+			kind: 'cash',
+			currency: 'USD'
+		})
+		.wait({ tier: 'local' })
+	const tracked = await db
+		.insert(app.tags, {
+			organizationId: org.id,
+			name: 'Tracked',
+			kind: 'expense',
+			categoryId: food.id
+		})
+		.wait({ tier: 'local' })
+	const payday = await db
+		.insert(app.tags, {
+			organizationId: org.id,
+			name: 'Payday',
+			kind: 'income',
+			categoryId: salary.id
+		})
+		.wait({ tier: 'local' })
+	const emptyTag = await db
+		.insert(app.tags, {
+			organizationId: org.id,
+			name: 'Unused tag',
+			kind: 'expense',
+			categoryId: food.id
+		})
+		.wait({ tier: 'local' })
+	const emptyCategory = await db
+		.insert(app.categories, {
+			organizationId: org.id,
+			name: 'Unused category',
+			kind: 'expense',
+			isSystem: false
+		})
+		.wait({ tier: 'local' })
+	for (const item of [
+		{ accountId: account.id, description: 'Recent salary', amountMinor: 50000 },
+		{ accountId: other.id, description: 'Other salary', amountMinor: 25000 }
+	]) {
+		const transaction = await fixtureTransaction(
+			db,
+			{
+				...item,
+				organizationId: org.id,
+				categoryId: salary.id,
+				kind: 'income',
+				source: 'manual',
+				currency: 'USD',
+				bookedOn: date(0)
+			},
+			undefined,
+			{ tier: 'local' }
+		)
+		transactions.set(item.description, transaction.id)
+		await fixtureTransactionTag(
+			db,
+			{
+				organizationId: org.id,
+				accountId: item.accountId,
+				transactionId: transaction.id,
+				tagId: payday.id
+			},
+			undefined,
+			{ tier: 'local' }
+		)
+	}
+	const recent = transactions.get('Recent food')
+	if (!recent) throw new Error('Missing seeded food')
+	await fixtureTransactionTag(
+		db,
+		{ organizationId: org.id, accountId: account.id, transactionId: recent, tagId: tracked.id },
+		undefined,
+		{ tier: 'local' }
+	)
+	// Empty definitions are intentionally available to the account, so links can show an empty result.
+	const { stageAccountAvailability } = await import('#lib/data/account-availability.js')
+	const availability = await db.transaction((tx) =>
+		stageAccountAvailability(tx, {
+			organizationId: org.id,
+			accountId: account.id,
+			categoryIds: [emptyCategory.id],
+			tagIds: [emptyTag.id]
+		})
+	)
+	await availability.wait({ tier: 'local' })
+	return {
+		workspaceId: org.id,
+		accountId: account.id,
+		otherAccountId: other.id,
+		foodId: food.id,
+		travelId: travel.id,
+		salaryId: salary.id,
+		trackedId: tracked.id,
+		paydayId: payday.id,
+		emptyTagId: emptyTag.id,
+		emptyCategoryId: emptyCategory.id,
+		expenseId: recent,
+		incomeId: transactions.get('Recent salary')
+	}
 }

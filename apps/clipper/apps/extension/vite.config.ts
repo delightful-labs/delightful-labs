@@ -3,11 +3,10 @@ import { defineConfig, loadEnv } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import {
 	jazzWorkerOptions,
-	resolveJazzWorkerAssets
+	jazzWorkerAliases
 } from 'delightful-local-first/backend/jazz/worker-build'
 import { resolve } from 'node:path'
 import { z } from 'zod'
-const assets = resolveJazzWorkerAssets(import.meta.url)
 
 export default defineConfig(({ mode }) => {
 	const env = {
@@ -73,14 +72,7 @@ export default defineConfig(({ mode }) => {
 				}
 			}
 		],
-		resolve: {
-			alias: [
-				{ find: /^#jazz-broker-worker/, replacement: assets.brokerEntry },
-				{ find: /^jazz-wasm$/, replacement: assets.wasmEntry },
-				{ find: /^#jazz-wasm-binary/, replacement: assets.wasmBinary },
-				{ find: '$app/env/public', replacement: resolve('src/environment.ts') }
-			]
-		},
+		resolve: { alias: jazzWorkerAliases(import.meta.url) },
 		define: {
 			'import.meta.env.PUBLIC_DEBUG': JSON.stringify(env.PUBLIC_DEBUG ?? 'false'),
 			__CLIPPER_APP_ID__: JSON.stringify(appId ?? ''),

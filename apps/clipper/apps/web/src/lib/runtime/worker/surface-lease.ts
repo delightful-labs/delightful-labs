@@ -15,8 +15,9 @@ type Input = {
 	id: string
 	port: MessagePort
 	fullscreen: { supported: boolean; active: boolean }
-	library: ActorRef<Snapshot<unknown>, LibraryEvent> | undefined
+	library: Pick<ActorRef<Snapshot<unknown>, LibraryEvent>, 'send'> | undefined
 	documentId: string
+	book?: import('../../epub/reader-contracts.js').BookAttachmentIdentity
 	sources: string[]
 	deadlineMs: number
 	onOverdue: () => void
@@ -83,7 +84,16 @@ export const readerSurfaceLeaseMachine = setup({
 		offering: {
 			entry: ({ context }, enq) => {
 				if (!context.input.library) throw new Error('Library unavailable')
-				enq.sendTo(context.input.library, {
+				if (context.input.book) {
+					enq(context.input.library.send, {
+						type: 'ATTACH_BOOK',
+						documentId: context.input.documentId,
+						target: context.input.book,
+						surface: required(context.surface)
+					})
+					return
+				}
+				enq(context.input.library.send, {
 					type: 'READER_EVENT',
 					event: {
 						type: 'ATTACH_SURFACE',

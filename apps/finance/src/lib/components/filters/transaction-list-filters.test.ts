@@ -36,3 +36,22 @@ describe('transaction list filter controls', () => {
 		expect(html).toContain('value="TZS"')
 	})
 })
+
+it('renders a translated tag dropdown with stable IDs and the selected tag', () => {
+	const html = render(TransactionListFilters, {
+		props: {
+			value: { start: '', end: '', categoryId: '', currency: '', query: '', tagId: 'tag-b' },
+			categories: new Map(),
+			currencies: [],
+			tags: new Map([
+				['tag-a', 'Shared'],
+				['tag-b', 'Shared']
+			]),
+			onchange: () => {}
+		}
+	}).body
+	expect(html).toContain('Filter Tag')
+	expect(html).toContain('All Tags')
+	expect(html).toMatch(/<option value="tag-b" selected(?:="")?>Shared<\/option>/)
+	expect(html).toContain('<option value="tag-a">Shared</option>')
+})

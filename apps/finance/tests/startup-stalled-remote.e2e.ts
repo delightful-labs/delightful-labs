@@ -1,3 +1,4 @@
+import { expectUnansweredAuthority } from '../../../packages/local-first/fixtures/foundation/native-proof.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,8 +15,7 @@ import {
 	creationDialog,
 	openCreationModal,
 	navigateSidebar,
-	openAccountActions,
-	selectWorkspace
+	openAccountActions
 } from './helpers/ui.js'
 
 const test = base.extend<{
@@ -56,157 +56,35 @@ const test = base.extend<{
 	}
 })
 
-test('account permission dialog receives live grants and closing preserves an issued change', async ({
+test('local-first accounts can open sharing and closing returns to ordinary account actions', async ({
 	playwright,
 	baseURL,
-	authority,
+	remote,
 	profile
 }) => {
 	if (!baseURL) throw new Error('Expected isolated production preview URL')
 	const context = await playwright.chromium.launchPersistentContext(profile, { baseURL })
 	try {
 		const page = context.pages()[0] ?? (await context.newPage())
-		const { workspace } = await prepareSavedExpense(page)
-		const account = await authority.one(
-			app.accounts.where({ organizationId: workspace, name: 'Silent remote ledger' }),
-			{ tier: 'remote' }
-		)
-		if (!account) throw new Error('Expected fixture account')
-		const userId = crypto.randomUUID()
-		await authority
-			.insert(app.organizationMembers, {
-				organizationId: workspace,
-				userId,
-				role: 'member',
-				accountAccessMode: 'selected'
-			})
-			.wait({ tier: 'global' })
-		const grant = await authority
-			.insert(app.accountMemberships, {
-				organizationId: workspace,
-				accountId: account.id,
-				userId,
-				access: 'read',
-				canDelete: true
-			})
-			.wait({ tier: 'global' })
+		await prepareSavedExpense(page)
+		remote.silence()
 		await navigateSidebar(page, 'Accounts')
-		const dialog = await openAccountActions(page, account.name)
-		const checkbox = dialog.getByRole('checkbox', {
-			name: `Allow ${userId} to delete transactions`,
-			exact: true
-		})
-		await expect(checkbox).toBeChecked()
-		await authority
-			.update(app.accountMemberships, grant.id, { canDelete: false })
-			.wait({ tier: 'global' })
-		await expect(checkbox).not.toBeChecked()
-		// Issue the change and close the native dialog in the same JavaScript task,
-		// before the asynchronous local write can settle.
-		await checkbox.evaluate((element) => {
-			if (!(element instanceof HTMLInputElement)) throw new Error('Expected grant checkbox')
-			const dialog = element.closest('dialog')
-			if (!(dialog instanceof HTMLDialogElement)) throw new Error('Expected native dialog')
-			element.click()
-			dialog.close()
-		})
-		await expect(dialog).not.toBeVisible()
-		await expect
-			.poll(
-				async () =>
-					(await authority.one(app.accountMemberships.where({ id: grant.id }), { tier: 'remote' }))
-						?.canDelete
-			)
-			.toBe(true)
-		await openAccountActions(page, account.name)
-		await expect(checkbox).toBeChecked()
+		const actions = await openAccountActions(page, 'Silent remote ledger')
+		await actions.getByRole('button', { name: 'Share Silent remote ledger', exact: true }).click()
+		const sharing = page.getByRole('dialog', { name: 'Silent remote ledger', exact: true })
+		await expect(sharing.getByRole('link', { name: 'Login', exact: true })).toHaveCount(0)
+		await expect(sharing.getByRole('checkbox')).not.toBeChecked()
+		const issue = sharing.getByRole('button', { name: 'Share Silent remote ledger', exact: true })
+		await expect(issue).toBeEnabled()
+		await expect(sharing.getByRole('button', { name: 'Copy Link', exact: true })).toHaveCount(0)
+		await context.setOffline(true)
+		await expect(issue).toHaveCount(0)
+		await expect(sharing.getByRole('checkbox')).toHaveCount(0)
+		await expect(sharing.getByRole('status')).toHaveText('Offline')
 		await page.keyboard.press('Escape')
-		await expect(dialog).not.toBeVisible()
-		await openAccountActions(page, account.name)
-		await expect(checkbox).toBeChecked()
-		await page.keyboard.press('Escape')
-		const organization = await authority.one(app.organizations.where({ id: workspace }), {
-			tier: 'remote'
-		})
-		if (!organization) throw new Error('Expected fixture workspace')
-		const secondWorkspace = crypto.randomUUID()
-		const secondAccount = crypto.randomUUID()
-		const secondUser = crypto.randomUUID()
-		const secondOwnerMember = crypto.randomUUID()
-		const second = await authority.transaction((tx) => {
-			tx.insert(
-				app.organizations,
-				{
-					ownerId: organization.ownerId,
-					name: 'Other permission scope',
-					kind: 'personal',
-					defaultCurrency: 'USD'
-				},
-				{ id: secondWorkspace }
-			)
-			tx.insert(
-				app.organizationMembers,
-				{
-					organizationId: secondWorkspace,
-					userId: organization.ownerId,
-					role: 'owner',
-					accountAccessMode: 'all'
-				},
-				{ id: secondOwnerMember }
-			)
-			tx.insert(app.organizationMembers, {
-				organizationId: secondWorkspace,
-				userId: secondUser,
-				role: 'member',
-				accountAccessMode: 'selected'
-			})
-			tx.insert(
-				app.accounts,
-				{
-					organizationId: secondWorkspace,
-					name: 'Other scope cash',
-					kind: 'cash',
-					currency: 'USD'
-				},
-				{ id: secondAccount }
-			)
-			tx.insert(app.accountMemberships, {
-				organizationId: secondWorkspace,
-				accountId: secondAccount,
-				userId: secondUser,
-				access: 'read',
-				canDelete: false
-			})
-		})
-		await second.wait({ tier: 'global' })
-		await selectWorkspace(page.getByLabel('Current Workspace', { exact: true }), secondWorkspace)
-		const otherDialog = await openAccountActions(page, 'Other scope cash')
-		const otherCheckbox = otherDialog.getByRole('checkbox', {
-			name: `Allow ${secondUser} to delete transactions`,
-			exact: true
-		})
-		await expect(otherCheckbox).toBeVisible()
-		await expect(otherCheckbox).not.toBeChecked()
-		await expect(
-			otherDialog.getByRole('checkbox', {
-				name: `Allow ${userId} to delete transactions`,
-				exact: true
-			})
-		).toHaveCount(0)
-		await authority
-			.update(app.organizationMembers, secondOwnerMember, { role: 'viewer' })
-			.wait({ tier: 'global' })
-		await expect(
-			otherDialog.getByText('Only workspace owners and admins can manage this permission.', {
-				exact: true
-			})
-		).toBeVisible()
-		await expect(otherCheckbox).toHaveCount(0)
-		await authority
-			.update(app.organizationMembers, secondOwnerMember, { role: 'owner' })
-			.wait({ tier: 'global' })
-		await expect(otherCheckbox).toBeVisible()
-		await expect(otherCheckbox).not.toBeChecked()
+		await expect(sharing).not.toBeVisible()
+		const reopened = await openAccountActions(page, 'Silent remote ledger')
+		await expect(reopened.getByRole('button', { name: 'Archive', exact: true })).toBeEnabled()
 	} finally {
 		await context.close()
 	}
@@ -281,7 +159,7 @@ async function prepareSavedExpense(page: Page) {
 	if (!workspace) throw new Error('Expected scoped workspace')
 	await page.goto(`/expenses/new?workspace=${workspace}`)
 	await page
-		.getByLabel('Account', { exact: true })
+		.getByRole('combobox', { name: 'Account', exact: true })
 		.selectOption({ label: 'Silent remote ledger · USD' })
 	await page.getByLabel('Amount', { exact: true }).fill('12.34')
 	await page.getByLabel('Date', { exact: true }).fill('2026-03-10')
@@ -303,11 +181,21 @@ async function prepareSavedExpense(page: Page) {
 	return { target, workspace, transactionId }
 }
 
+async function openColdCatalog(page: Page, workspace: string) {
+	await page.goto(`/accounts?workspace=${workspace}`)
+	const actions = await openAccountActions(page, 'Silent remote ledger')
+	await actions.getByRole('button', { name: 'Share Silent remote ledger', exact: true }).click()
+	const dialog = page.getByRole('dialog', { name: 'Silent remote ledger', exact: true })
+	await expect(dialog).toBeVisible()
+	await dialog.locator('summary').filter({ hasText: 'Categories' }).click({ timeout: 15_000 })
+	return dialog
+}
+
 for (const offline of [false, true]) {
 	test(
 		`cold local reads and saves work ${offline ? 'offline' : 'while an open remote connection never answers'}`,
 		{ tag: [] },
-		async ({ playwright, browserName, baseURL, remote, profile }) => {
+		async ({ playwright, browserName, baseURL, remote, authority, profile }) => {
 			test.skip(browserName !== 'chromium', 'HTTP-cache isolation uses Chromium CDP')
 			if (!baseURL) throw new Error('Expected isolated production preview URL')
 			let current: BrowserContext | undefined
@@ -318,6 +206,34 @@ for (const offline of [false, true]) {
 				})
 				const warm = current.pages()[0] ?? (await current.newPage())
 				const { target, workspace } = await prepareSavedExpense(warm)
+				await warm.goto(`/settings/categories?workspace=${workspace}`)
+				const categoryForm = await openCreationModal(warm, 'Add Category')
+				await categoryForm
+					.getByLabel('Category name', { exact: true })
+					.fill('Cold selected category')
+				await categoryForm.getByRole('button', { name: 'Add Category', exact: true }).click()
+				await expect(categoryForm.getByRole('status')).toHaveText(
+					'Category Cold selected category saved.'
+				)
+				await closeCreationModal(warm)
+				await expect
+					.poll(() =>
+						authority.one(
+							app.categories.where({ organizationId: workspace, name: 'Cold selected category' }),
+							{ tier: 'remote' }
+						)
+					)
+					.not.toBeNull()
+				const selectedCategory = await authority.one(
+					app.categories.where({ organizationId: workspace, name: 'Cold selected category' }),
+					{ tier: 'remote' }
+				)
+				const selectedAccount = await authority.one(
+					app.accounts.where({ organizationId: workspace, name: 'Silent remote ledger' }),
+					{ tier: 'remote' }
+				)
+				if (!selectedCategory || !selectedAccount)
+					throw new Error('Missing cold catalog identities')
 				const cdp = await current.newCDPSession(warm)
 				await cdp.send('Network.enable')
 				await cdp.send('Network.clearBrowserCache')
@@ -336,8 +252,7 @@ for (const offline of [false, true]) {
 				const response = await cold.goto(target)
 				expect(response?.fromServiceWorker()).toBe(true)
 				if (!offline) {
-					await expect.poll(() => remote.observed.opened).toBeGreaterThan(0)
-					await expect.poll(() => remote.observed.clientBytes).toBeGreaterThan(0)
+					await expectUnansweredAuthority(remote)
 				}
 				expect(await cold.evaluate(() => navigator.onLine)).toBe(!offline)
 				await expect(cold.getByLabel('Amount', { exact: true })).toHaveValue('12.34')
@@ -353,6 +268,25 @@ for (const offline of [false, true]) {
 				expect(reload?.fromServiceWorker()).toBe(true)
 				await expect(cold.getByLabel('Amount', { exact: true })).toHaveValue('42.13')
 				await expect(cold).toHaveURL(new URL(target, baseURL).href)
+				console.log(`Cold catalog (${offline ? 'offline' : 'unanswered remote'}): saving selection`)
+				const catalog = await openColdCatalog(cold, workspace)
+				await catalog.getByRole('checkbox', { name: 'Cold selected category', exact: true }).check()
+				await catalog.getByRole('button', { name: 'Save', exact: true }).click()
+				await expect(catalog.getByText('Account saved.', { exact: true })).toBeVisible()
+				await expect(
+					catalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeDisabled()
+				await catalog.getByRole('button', { name: 'Close', exact: true }).click()
+				await expect(catalog).not.toBeVisible()
+				expect(
+					await authority.all(
+						app.accountCategories.where({
+							accountId: selectedAccount.id,
+							categoryId: selectedCategory.id
+						}),
+						{ tier: 'remote' }
+					)
+				).toEqual([])
 				await navigateSidebar(cold, 'Accounts')
 				const accountDialog = await openCreationModal(cold, 'Add Account')
 				await accountDialog.getByLabel('Account name').fill('Cold local cash')
@@ -403,7 +337,7 @@ for (const offline of [false, true]) {
 				const settingsForm = cold.locator('form').filter({
 					has: cold.getByRole('textbox', { name: 'Workspace name', exact: true })
 				})
-				await settingsForm.getByLabel('Currency', { exact: true }).selectOption('TZS')
+				await settingsForm.getByLabel('Default Currency', { exact: true }).selectOption('TZS')
 				await cold.getByRole('button', { name: 'Save', exact: true }).click()
 				await expect(
 					cold
@@ -430,11 +364,37 @@ for (const offline of [false, true]) {
 					retained
 						.locator('form')
 						.filter({ has: retained.getByRole('textbox', { name: 'Workspace name', exact: true }) })
-						.getByLabel('Currency', { exact: true })
+						.getByLabel('Default Currency', { exact: true })
 				).toHaveValue('TZS')
 				await expect(retained.getByLabel('Select Workspace', { exact: true })).toHaveValue(
 					createdId
 				)
+				console.log('Cold catalog: verifying retained selection after second browser restart')
+				const retainedCatalog = await openColdCatalog(retained, workspace)
+				await expect(
+					retainedCatalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeChecked()
+				await expect(
+					retainedCatalog.getByRole('checkbox', { name: 'Cold selected category', exact: true })
+				).toBeDisabled()
+				await retainedCatalog.getByRole('button', { name: 'Close', exact: true }).click()
+				console.log('Cold catalog: reconciling with authority')
+				remote.resume()
+				await current.setOffline(false)
+				await expect
+					.poll(
+						async () =>
+							(
+								await authority.all(
+									app.accountCategories.where({
+										accountId: selectedAccount.id,
+										categoryId: selectedCategory.id
+									}),
+									{ tier: 'remote' }
+								)
+							).length
+					)
+					.toBe(1)
 				expect(errors).toEqual([])
 			} finally {
 				await current?.close()
@@ -637,8 +597,7 @@ test(
 			const stalled = current.pages()[0] ?? (await current.newPage())
 			await stalled.goto(target)
 			await expand(stalled)
-			await expect.poll(() => remote.observed.opened).toBeGreaterThan(0)
-			await expect.poll(() => remote.observed.clientBytes).toBeGreaterThan(0)
+			await expectUnansweredAuthority(remote)
 			await current.close()
 			current = undefined
 			current = await playwright.chromium.launchPersistentContext(profile, {

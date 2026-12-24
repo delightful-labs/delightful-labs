@@ -1,4 +1,7 @@
+import { fixtureTransaction } from '../classifications.js'
+import { fixtureMember, fixtureGrant } from '../authority.js'
 import type { OrganizationMember } from '#lib/queries.js'
+import type { AccountSharingBundle } from '#lib/validation/accounts.js'
 
 import { fixtureWindow as window } from '../state.js'
 
@@ -12,14 +15,24 @@ export const operation68 = async () => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: workspace.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
+	for (const kind of [
+		'expense',
+		'income'
+	] satisfies import('#lib/domain/transaction-kind.js').TransactionKind[])
+		await db
+			.insert(app.categories, {
+				organizationId: workspace.id,
+				name: 'Uncategorized',
+				kind,
+				isSystem: true
+			})
+			.wait({ tier: 'global' })
 	return workspace.id
 }
 
@@ -33,14 +46,12 @@ export const operation124 = async (organizationId: string) => {
 			ownerId: userId
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: second.id,
-			userId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: second.id,
+		userId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	const accounts = [
 		{ organizationId, name: 'Zebra checking', kind: 'bank', archivedAt: null },
 		{ organizationId, name: 'Alpha cash', kind: 'cash', archivedAt: null },
@@ -85,8 +96,9 @@ export const operation189 = async (organizationId: string) => {
 		{ tier: 'remote' }
 	)
 	if (!category) throw new Error('Expense category is missing.')
-	const transaction = await db
-		.insert(app.transactions, {
+	const transaction = await fixtureTransaction(
+		db,
+		{
 			organizationId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -96,8 +108,10 @@ export const operation189 = async (organizationId: string) => {
 			bookedOn: '2026-10-13',
 			source: 'manual',
 			description: 'Retained archived history'
-		})
-		.wait({ tier: 'global' })
+		},
+		undefined,
+		{ tier: 'global' }
+	)
 	return { accountId: account.id, transactionId: transaction.id }
 }
 
@@ -129,7 +143,8 @@ export const operation304 = async ({
 		role: NonNullable<OrganizationMember['role']>
 		mode: OrganizationMember['accountAccessMode']
 		grant?: 'read' | 'write'
-		write: boolean
+		canArchive: boolean
+		sharingBundle?: AccountSharingBundle
 	}
 }) => {
 	const { app, db } = window.workspaceSettingsTest
@@ -141,24 +156,21 @@ export const operation304 = async ({
 			currency: 'USD'
 		})
 		.wait({ tier: 'global' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId,
-			userId: subjectId,
-			role: scenario.role,
-			accountAccessMode: scenario.mode
-		})
-		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId,
+		userId: subjectId,
+		role: scenario.role,
+		accountAccessMode: scenario.mode
+	})
 	if (scenario.grant)
-		await db
-			.insert(app.accountMemberships, {
-				organizationId,
-				accountId: account.id,
-				userId: subjectId,
-				access: scenario.grant,
-				canDelete: false
-			})
-			.wait({ tier: 'global' })
+		await fixtureGrant({
+			organizationId,
+			accountId: account.id,
+			userId: subjectId,
+			access: scenario.grant,
+			canDelete: false,
+			sharingBundle: scenario.sharingBundle ?? null
+		})
 	return account.id
 }
 

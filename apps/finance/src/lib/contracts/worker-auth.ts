@@ -1,14 +1,7 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
 
-export const workerAuthMessage = z.strictObject({
-	key: z.enum([
-		'login.atproto_working',
-		'login.atproto_failed',
-		'login.sign_out_failed',
-		'actions.sign_out'
-	]),
-	variant: z.enum(['info', 'loading', 'error'])
-})
+export const workerAuthMessage = workflowMessage
 export type FinanceAuthMessage = z.infer<typeof workerAuthMessage>
 export const workerAuthView = z.strictObject({
 	canBegin: z.boolean(),
@@ -16,6 +9,7 @@ export const workerAuthView = z.strictObject({
 	confirmationRequired: z.boolean(),
 	canRetryNavigation: z.boolean(),
 	canSignOut: z.boolean(),
+	signOutRequiresRecovery: z.boolean(),
 	signOutBusy: z.boolean(),
 	message: workerAuthMessage.optional(),
 	signOutMessage: workerAuthMessage.optional()

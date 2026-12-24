@@ -22,10 +22,17 @@ function business(row: Record<string, unknown>, translate: (value: unknown) => u
 					!key.startsWith('$') &&
 					key !== '_restoreOperationId' &&
 					key !== 'restoreOperationId' &&
+					key !== 'initialMembershipId' &&
 					key !== 'originalBytes'
 			)
 			.map(([key, value]) => [key, translate(value)])
 	)
+}
+
+// Restored definitions have no creation-only availability nonce.
+const sharingDefaults: Record<string, Record<string, unknown>> = {
+	categories: { initialAvailabilityId: null, deleted: false },
+	tags: { initialAvailabilityId: null }
 }
 
 for (const version of [1, 2]) {
@@ -46,14 +53,16 @@ for (const version of [1, 2]) {
 	if (!sourceOwner || sourceOwner.kind !== 'text') throw new Error('Missing synthetic source owner')
 
 	test(
-		`restores an actual alpha.59 v${version} Finance archive into alpha.60 without losing its graph or bytes`,
+		`restores an actual alpha.59 v${version} Finance archive with canonical names and unchanged financial graph and bytes`,
 		{ tag: ['@workspaces', '@backup'] },
 		async ({ page }) => {
 			test.setTimeout(120_000)
 			await startWorkspace(page)
 			await expect(page.getByLabel('Current Workspace', { exact: true })).not.toHaveValue('')
 			await installWorkspaceSettingsTest(page)
-			const restore = page.getByRole('region', { name: 'Restore Workspace', exact: true })
+			await page.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
+			const restore = page.getByRole('dialog', { name: 'Restore Workspace', exact: true })
+			await expect(restore.getByLabel('Password', { exact: true })).toHaveCount(0)
 			await restore.getByLabel('Backup', { exact: true }).setInputFiles(fixture)
 			await restore.getByRole('button', { name: 'Restore Workspace', exact: true }).click()
 			await restore.getByRole('button', { name: 'Create Workspace', exact: true }).click()
@@ -61,7 +70,10 @@ for (const version of [1, 2]) {
 
 			const actual = await financeFixture(page, 'features/workspace-alpha59-restore.e2e:61')
 			expect(actual.status).toBe('active')
-			expect(actual.rows.organizations[0]).toMatchObject({ restoreOperationId: actual.operationId })
+			expect(actual.rows.organizations[0]).toMatchObject({
+				restoreOperationId: actual.operationId,
+				initialMembershipId: actual.members[0]?.id
+			})
 			expect(parseArchivePayload(new Uint8Array(actual.sourceBytes))).toEqual(source)
 			const opening = prepareArchiveOpen(new Uint8Array(await readFile(fixture)))
 			const checked = await toPromise(
@@ -69,6 +81,7 @@ for (const version of [1, 2]) {
 			)
 			if (checked.outcome !== 'integrityChecked')
 				throw new Error('Legacy fixture failed independent reopening')
+			expect(actual.sourceBytes).toEqual([...checked.archive.copyPayloadBytes()])
 			const planning = prepareFinanceRestorePlan(checked.archive, {
 				applicationId: actual.applicationId,
 				environment: actual.environment,
@@ -121,8 +134,28 @@ for (const version of [1, 2]) {
 								(value) => value
 							)
 						)
+					// Legacy workspaces start without deletion intent; tags normalize and default to selected.
+					if (type === 'tags') expect(expected.map((row) => row.name)).toEqual(['  exact tag  '])
+					const targetExpected =
+						type === 'organizations'
+							? expected.map((row) => ({ ...row, deletionRequestedBy: null }))
+							: type === 'tags'
+								? expected.map((row) => ({ ...row, name: 'exact tag' }))
+								: type === 'transactionTags'
+									? expected.map((row) => {
+											const transaction = source.records.find(
+												(transaction) =>
+													transaction.type === 'transactions' &&
+													transaction.id === row.transactionId
+											)
+											const account = transaction?.fields.accountId
+											if (account?.kind !== 'reference')
+												throw new Error('Missing historical account')
+											return { ...row, assigned: true, accountId: account.id }
+										})
+									: expected
 					expect(sorted(rows.map((row) => business(row, translate))), type).toEqual(
-						sorted(expected)
+						sorted(targetExpected.map((row) => ({ ...sharingDefaults[type], ...row })))
 					)
 				}
 				expect(actual.attachment).toEqual([...Buffer.from(source.attachments[0]!.data, 'base64')])

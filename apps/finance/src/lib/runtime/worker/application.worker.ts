@@ -1,3 +1,8 @@
+import { jazzSessionConfiguration } from 'delightful-local-first/backend/jazz/account-store/binding'
+import { selectFinanceWorkerView } from '../../machines/runtime/worker-application.js'
+import { financeSharingReviewRequest } from '../../contracts/worker-sharing.js'
+import { captureInvitationSecret } from 'delightful-local-first/workspace/sharing/secrets'
+import { selectFinanceSharingAdmission } from '../../machines/runtime/worker-application.js'
 import { clearAtprotoAppSession } from 'delightful-local-first/auth/atproto/workflow'
 import { debugEnabled } from '../../diagnostics/logger.js'
 import { projectInspection } from '../../diagnostics/inspection-projection.js'
@@ -42,7 +47,6 @@ import {
 import {
 	createFinanceWorkerMachine,
 	selectFinanceFormObservations,
-	selectFinanceWorkerView,
 	selectFinanceRestorationAdmission,
 	selectFinanceNavigationRetry,
 	selectFinanceRecoveryReader,
@@ -71,6 +75,20 @@ function publishView() {
 }
 const sessionMachine = createSessionRuntimeMachine<FinanceWorkerCapabilities>()
 self.addEventListener('message', (event: MessageEvent<unknown>) => {
+	const sharing = financeSharingReviewRequest.safeParse(event.data)
+	if (sharing.success) {
+		for (const port of event.ports) port.close()
+		const owner = selectFinanceSharingAdmission(application?.getSnapshot(), sharing.data)
+		if (owner)
+			owner.send({
+				type: 'REVIEW_INVITATION',
+				link: {
+					invitationId: sharing.data.invitationId,
+					secret: captureInvitationSecret(sharing.data.code)
+				}
+			})
+		return
+	}
 	const bankConnect = financeBankConnectRequest.safeParse(event.data)
 	if (bankConnect.success) {
 		for (const port of event.ports) port.close()
@@ -92,7 +110,11 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 					type: 'START_BACKUP',
 					sessionRevision: backup.data.sessionRevision,
 					selection: backup.data.selection,
-					submission: prepareBackupSubmission(backup.data.protection, backup.data.password)
+					submission: prepareBackupSubmission(
+						backup.data.protection,
+						backup.data.password,
+						backup.data.targetWorkspaceId
+					)
 				})
 			else if (importFile.success)
 				application.send({
@@ -223,11 +245,10 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 			})
 			const native = createJazzSessionRuntime(
 				{
-					serverUrl,
-					scope,
-					env: environment,
+					...jazzSessionConfiguration(open.data),
 					store,
 					initial: 'device',
+					onNewerBuild: () => application?.send({ type: 'NEWER_BUILD', build: self.location.href }),
 					runtimeSources: {
 						wasmUrl,
 						brokerWorkerUrl: brokerUrl,
@@ -271,8 +292,13 @@ self.addEventListener('message', (event: MessageEvent<unknown>) => {
 				next: publishView,
 				error: () => self.postMessage({ type: 'FAILED' }),
 				complete: () => {
-					if (application?.getSnapshot().output?.outcome === 'closed')
-						self.postMessage({ type: 'CLOSED' })
+					const result = application?.getSnapshot().output
+					if (result?.outcome === 'closed')
+						self.postMessage(
+							result.reloadFrom
+								? { type: 'RELOAD_PAGE', build: result.reloadFrom }
+								: { type: 'CLOSED' }
+						)
 				}
 			})
 			application.start()

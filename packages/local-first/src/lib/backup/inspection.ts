@@ -2,7 +2,7 @@ import { createPayloadSchemas } from './schemas.js'
 import {
 	isArchiveEnvelopeError,
 	parseEnvelope,
-	envelopeBytesLimit,
+	envelopeByteLimit,
 	type EnvelopeErrorCode
 } from './envelope.js'
 import {
@@ -149,7 +149,8 @@ function sourceBytes(value: unknown): Uint8Array {
 export function inspectSourceHeader(request: ArchiveInspectionRequest): 'none' | 'password' {
 	const data = inspectionData(request)
 	const bytes = sourceBytes(data.bytes)
-	if (bytes.byteLength > envelopeBytesLimit) throw createArchivePayloadError('limitExceeded')
+	if (bytes.byteLength > envelopeByteLimit(data.limits))
+		throw createArchivePayloadError('limitExceeded')
 	return parseEnvelope(bytes, data.limits).protection
 }
 /** Synchronous construction and early ownership registration, not an envelope workflow. */

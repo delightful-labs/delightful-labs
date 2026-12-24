@@ -1,12 +1,11 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import { Button, FieldFeedback, InputCurrency, InputDate, InputText, Select } from 'delightful-ui'
 	import { untrack } from 'svelte'
 	import type { Account } from '#lib/queries.js'
 	import type { InternalTransferEntryView } from '#lib/contracts/transfer-create-contract.js'
 	import { amountInputPattern } from '#lib/domain/money.js'
 	import { todayDateOnly } from '#lib/domain/date-only.js'
-	import { m } from '#lib/paraglide/messages.js'
-	import { internalTransferEntryReasonLabels } from '#lib/forms/form-messages.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
 	import FormContent from '../forms/FormContent.svelte'
 
@@ -54,7 +53,9 @@
 	{#snippet fields(form)}
 		{#if form.content.kind !== 'success'}
 			<Select
-				label={m['transfers.source_subject']({ subject: m['nouns.account']({ count: 1 }) })}
+				label={m['transfers.source_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
 				id="transfer-expense-account"
 				name="expenseAccountId"
 				required
@@ -68,7 +69,9 @@
 				{/each}
 			</Select>
 			<Select
-				label={m['transfers.destination_subject']({ subject: m['nouns.account']({ count: 1 }) })}
+				label={m['transfers.destination_subject']({
+					subject: m['nouns.account']({ count: 1 })
+				})}
 				id="transfer-income-account"
 				name="incomeAccountId"
 				required
@@ -156,7 +159,9 @@
 	{#snippet controls(form)}
 		{#if form.content.kind === 'success'}
 			<Button type="reset"
-				>{m['actions.add_another_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}</Button
+				>{m['actions.add_another_subject']({
+					subject: m['nouns.transfer']({ count: 1 })
+				})}</Button
 			>
 		{:else}
 			<Button type="submit" variant="primary" disabled={!form.canSubmit}>
@@ -165,11 +170,6 @@
 		{/if}
 	{/snippet}
 	{#snippet feedback()}
-		<FormFeedback
-			{view}
-			subject={m['nouns.transfer']({ count: 1 })}
-			reasonText={(reason) => internalTransferEntryReasonLabels[reason]()}
-			invalidMessage={m['forms.validation_error']()}
-		/>
+		<FormFeedback {view} />
 	{/snippet}
 </FormContent>

@@ -1,19 +1,17 @@
 <script lang="ts">
+	import { m } from '#lib/paraglide/messages.js'
 	import Icon from '../navigation/AppIcon.svelte'
 	import { Button } from 'delightful-ui'
 	import LoadingContent from '../shared/LoadingContent.svelte'
 	import RefreshIcon from 'tdesign-icons-svg/src/refresh.svg?component'
-	import { m } from '#lib/paraglide/messages.js'
 
 	let {
 		error = false,
-		workspace = false,
 		message,
 		onRetry
 	}: {
 		error?: boolean
-		workspace?: boolean
-		message?: string | undefined
+		message: string
 		onRetry?: () => void
 	} = $props()
 </script>
@@ -22,14 +20,7 @@
 	<LoadingContent
 		style={error && onRetry ? '--dui-loading-screen-min-height: auto' : undefined}
 		variant={error ? 'error' : 'loading'}
-		text={message ??
-			(workspace && error
-				? m['workspace.setup_error']()
-				: workspace
-					? m['workspace.loading']()
-					: error
-						? m['database.start_error']()
-						: m['database.starting']())}
+		text={message}
 	/>
 	{#if error && onRetry}
 		<Button type="button" onclick={onRetry}>

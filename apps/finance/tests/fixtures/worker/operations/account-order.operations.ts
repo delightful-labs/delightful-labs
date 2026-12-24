@@ -1,3 +1,4 @@
+import { fixtureMember } from '../authority.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation9 = async (name: string) => {
@@ -29,15 +30,13 @@ export const operation139 = async () => {
 			defaultCurrency: 'USD',
 			ownerId: snapshot.user.accountId
 		})
-		.wait({ tier: 'local' })
-	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId: snapshot.user.accountId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
-		.wait({ tier: 'local' })
+		.wait({ tier: 'global' })
+	await fixtureMember({
+		organizationId: workspace.id,
+		userId: snapshot.user.accountId,
+		role: 'owner',
+		accountAccessMode: 'all'
+	})
 	for (const name of ['Delta', 'Echo']) {
 		await db
 			.insert(app.accounts, {

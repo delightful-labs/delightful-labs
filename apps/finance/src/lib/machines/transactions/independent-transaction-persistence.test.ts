@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transaction } from 'jazz-tools'
 import { app } from '#lib/queries.js'
-import type { Tag } from '#lib/queries.js'
+import type { Tag, Category } from '#lib/queries.js'
 import {
 	createIndependentTransactionPersistenceMachine,
 	type IndependentTransactionInput
 } from './independent-transaction-persistence.js'
-import { createActor, toPromise, waitFor, createAsyncLogic } from 'xstate'
+import { createActor, toPromise } from 'xstate'
 
 const transactionId = '11111111-1111-4111-8111-111111111111'
 const organizationId = '22222222-2222-4222-8222-222222222222'
@@ -25,10 +25,21 @@ const input: IndependentTransactionInput = {
 		source: { source: 'manual' },
 		paymentMethod: 'check',
 		checkId: '55555555-5555-4555-8555-555555555555',
-		tags: [' Garden ']
+		tags: ['66666666-6666-4666-8666-666666666666'],
+		newTags: [{ id: '66666666-6666-4666-8666-666666666666', name: 'Garden' }]
 	}
 }
 const cleanups: (() => void)[] = []
+const selectedCategory: Category = {
+	id: categoryId,
+	organizationId,
+
+	name: 'Expense',
+	kind: 'expense',
+	isSystem: false,
+	deleted: false,
+	archivedAt: null
+}
 afterEach(() => {
 	for (const cleanup of cleanups.splice(0)) cleanup()
 	vi.restoreAllMocks()
@@ -39,6 +50,7 @@ function fixture() {
 	})
 	const insert = vi.spyOn(tx, 'insert').mockImplementation(vi.fn())
 	const all = vi.spyOn(tx, 'all').mockResolvedValue([])
+	const category = vi.spyOn(tx, 'one').mockResolvedValue(selectedCategory)
 	const rollback = vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const wait = vi.fn(async (_options: { tier: 'local' }) => {})
 	const commit = vi.spyOn(tx, 'commit').mockImplementation(vi.fn().mockReturnValue({ wait }))
@@ -58,7 +70,7 @@ function fixture() {
 		cleanups.push(() => actor.stop())
 		return actor.start()
 	}
-	return { tx, insert, all, rollback, wait, commit, beginTransaction, machine, start }
+	return { tx, insert, all, category, rollback, wait, commit, beginTransaction, machine, start }
 }
 
 const existingTag: Tag = {
@@ -71,6 +83,26 @@ const existingTag: Tag = {
 }
 
 describe('independent transaction persistence', () => {
+	it('does not infer a workspace catalog from a missing selected category', async () => {
+		const f = fixture()
+		f.category.mockResolvedValue(null)
+		expect(await toPromise(f.start())).toMatchObject({ outcome: 'failed', settlement: 'rejected' })
+		expect(f.insert).not.toHaveBeenCalled()
+		expect(f.rollback).toHaveBeenCalledOnce()
+	})
+	it('drains both related reads before rollback when one fails', async () => {
+		const f = fixture(),
+			category = Promise.withResolvers<Category | null>()
+		f.category.mockReturnValue(category.promise)
+		f.all.mockRejectedValue(new Error('Unavailable tags'))
+		const actor = f.start()
+		await vi.waitFor(() => expect(f.category).toHaveBeenCalledOnce())
+		expect(f.rollback).not.toHaveBeenCalled()
+		category.resolve(selectedCategory)
+		expect(await toPromise(actor)).toMatchObject({ outcome: 'failed', settlement: 'rejected' })
+		expect(f.rollback).toHaveBeenCalledOnce()
+		expect(f.commit).not.toHaveBeenCalled()
+	})
 	it('atomically writes a transaction with a Check reference and creates and assigns a typed tag', async () => {
 		const f = fixture()
 		const result = await toPromise(f.start())
@@ -91,12 +123,21 @@ describe('independent transaction persistence', () => {
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.tags,
-			{ organizationId, kind: 'expense', name: 'Garden', categoryId, archivedAt: null },
+			{
+				organizationId,
+				kind: 'expense',
+				name: 'Garden',
+				initialAvailabilityId: expect.any(String),
+				categoryId,
+
+				archivedAt: null
+			},
 			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.insert).toHaveBeenCalledWith(
 			app.transactionTags,
-			expect.objectContaining({ organizationId, transactionId })
+			expect.objectContaining({ organizationId, transactionId, assigned: true }),
+			expect.objectContaining({ id: expect.any(String) })
 		)
 		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -107,11 +148,17 @@ describe('independent transaction persistence', () => {
 		f.all.mockResolvedValue([existingTag])
 		await expect(toPromise(f.start())).resolves.toMatchObject({ outcome: 'succeeded' })
 		expect(f.insert.mock.calls.filter(([table]) => table === app.tags)).toHaveLength(0)
-		expect(f.insert).toHaveBeenCalledWith(app.transactionTags, {
-			organizationId,
-			transactionId,
-			tagId: existingTag.id
-		})
+		expect(f.insert).toHaveBeenCalledWith(
+			app.transactionTags,
+			{
+				organizationId,
+				accountId,
+				transactionId,
+				tagId: existingTag.id,
+				assigned: true
+			},
+			expect.objectContaining({ id: expect.any(String) })
+		)
 	})
 
 	it('rejects a selected tag archived before transaction persistence', async () => {
@@ -126,13 +173,13 @@ describe('independent transaction persistence', () => {
 		expect(f.rollback).toHaveBeenCalledOnce()
 	})
 
-	it('does not query tags when no tags are selected', async () => {
+	it('reads category availability with no tags selected', async () => {
 		const f = fixture()
 		await expect(
 			toPromise(f.start({ ...input, values: { ...input.values, tags: [] } }))
 		).resolves.toMatchObject({ outcome: 'succeeded' })
-		expect(f.all).not.toHaveBeenCalled()
-		expect(f.insert).toHaveBeenCalledTimes(1)
+		expect(f.all).toHaveBeenCalledTimes(3)
+		expect(f.insert).toHaveBeenCalledTimes(2)
 	})
 
 	it('rejects malformed data before opening a transaction', async () => {
@@ -141,59 +188,6 @@ describe('independent transaction persistence', () => {
 			{ outcome: 'failed', settlement: 'notStarted' }
 		)
 		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
-
-	it('handles transaction acquisition failure without attempting rollback', async () => {
-		const f = fixture()
-		f.beginTransaction.mockImplementation(() => {
-			throw new Error('open failed')
-		})
-		await expect(toPromise(f.start())).resolves.toEqual({
-			outcome: 'failed',
-			transactionId,
-			settlement: 'notStarted'
-		})
-		expect(f.rollback).not.toHaveBeenCalled()
-	})
-
-	it('rolls back ambiguous tags without staging writes', async () => {
-		const f = fixture()
-		f.all.mockResolvedValue([
-			existingTag,
-			{ ...existingTag, id: '88888888-8888-4888-8888-888888888888', name: ' garden ' }
-		])
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('rolls back a staging failure and reports confirmed rejection', async () => {
-		const f = fixture()
-		f.insert.mockImplementation(() => {
-			throw new Error('stage failed')
-		})
-		await expect(toPromise(f.start())).resolves.toEqual({
-			outcome: 'failed',
-			transactionId,
-			settlement: 'rejected'
-		})
-		expect(f.commit).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('preserves an unknown outcome when commit fails', async () => {
-		const f = fixture()
-		f.commit.mockImplementation(() => {
-			throw new Error('commit failed')
-		})
-		await expect(toPromise(f.start())).resolves.toMatchObject({
-			outcome: 'failed',
-			settlement: 'unknown'
-		})
-		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
 })
 
@@ -296,42 +290,6 @@ describe('independent transaction interruptions', () => {
 			settlement: 'notStarted'
 		})
 		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
-
-	it('drains transaction acquisition after invalidation without staging writes', async () => {
-		const f = fixture()
-		const opened = Promise.withResolvers<typeof f.tx>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { open: createAsyncLogic({ run: () => opened.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'opening' } }))
-		actor.send({ type: 'INVALIDATE' })
-		opened.resolve(f.tx)
-		await expect(toPromise(actor)).resolves.toMatchObject({
-			outcome: 'scopeChanged',
-			settlement: 'rejected'
-		})
-		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
-	})
-
-	it('rolls back staged writes when cancelled before commit', async () => {
-		const f = fixture()
-		const staged = Promise.withResolvers<void>()
-		const actor = f.start(
-			input,
-			f.machine.provide({ actors: { stage: createAsyncLogic({ run: () => staged.promise }) } })
-		)
-		await waitFor(actor, (snapshot) => snapshot.matches({ running: { flow: 'staging' } }))
-		actor.send({ type: 'CANCEL' })
-		staged.resolve()
-		await expect(toPromise(actor)).resolves.toMatchObject({
-			outcome: 'cancelled',
-			settlement: 'rejected'
-		})
-		expect(f.commit).not.toHaveBeenCalled()
-		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
 })
 

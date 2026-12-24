@@ -2,7 +2,7 @@ import { createOwnedOperation } from 'delightful-local-first/lifecycle/operation
 import type { EventPayload } from '../machines/events.js'
 import { types, setup, createAsyncLogic, matchesState, type Snapshot } from 'xstate'
 
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import type { FakeDataPlan } from './plan.js'
 export type FakeDataOutcome = 'seeded' | 'skipped' | 'failed' | 'unknown' | 'closed'
 export type SeedRows = { hasData: boolean; owned: boolean }
@@ -20,13 +20,11 @@ export function createFakeDataMachine(cap: {
 		input: {
 			attempt: {
 				operationId: string
-				workspaceId: string
-				membershipId: string
 				draft: FakeDataPlan
 			}
 		}
 	) => import('xstate').ActorInstance<
-		Snapshot<WorkspaceCreationResult<FakeDataPlan, number>>,
+		Snapshot<DomainTransactionResult<FakeDataPlan, number>>,
 		{ type: 'SHUTDOWN' | 'CANCEL' }
 	>
 }) {
@@ -38,7 +36,7 @@ export function createFakeDataMachine(cap: {
 		}),
 		stage: createOwnedOperation<
 			Parameters<typeof cap.stage>[1],
-			WorkspaceCreationResult<FakeDataPlan, number>,
+			DomainTransactionResult<FakeDataPlan, number>,
 			{ type: 'SHUTDOWN' }
 		>()
 	}
@@ -151,8 +149,6 @@ export function createFakeDataMachine(cap: {
 						input: {
 							attempt: {
 								operationId: cap.libraryId,
-								workspaceId: cap.libraryId,
-								membershipId: cap.libraryId,
 								draft: context.plan
 							}
 						}

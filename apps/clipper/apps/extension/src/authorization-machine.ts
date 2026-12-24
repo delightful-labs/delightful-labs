@@ -1,4 +1,4 @@
-import type { EventPayload } from '../../web/src/lib/machines/events.js'
+import type { EventPayload } from '@delightful-clipper/web/workflow/events'
 import { types, createCallbackLogic, setup } from 'xstate'
 
 import type { RuntimeSnapshot } from './runtime-machine.js'

@@ -1,3 +1,4 @@
+import { financeBackupLimits } from '../../src/lib/backup/limits.js'
 import { bindWorkspaceRestoreFile } from '../../src/lib/runtime/jazz-session-binding.js'
 import {
 	createJazzClient as createSession,
@@ -82,8 +83,7 @@ import {
 	financeGraphRows,
 	type FinanceRestoreGraph,
 	financeRestorePlanningMachine,
-	prepareFinanceRestorePlan,
-	restorePartBytes
+	prepareFinanceRestorePlan
 } from '../../src/lib/machines/workspaces/workspace-restore-plan.js'
 export { canonicalRecovery }
 export type RecoveryGraph = FinanceRestoreGraph
@@ -96,6 +96,7 @@ export type RecoverySample = {
 import { createRecoveryProbe, type RecoveryInput } from '../../tests/helpers/restore-probe.js'
 
 const recovery = {
+	financeBackupLimits,
 	bindWorkspaceRestoreFile,
 	financeBackupReader,
 	financeBackupProfile,
@@ -120,8 +121,7 @@ const recovery = {
 	canonicalRecovery,
 	financeGraphRows,
 	financeRestorePlanningMachine,
-	prepareFinanceRestorePlan,
-	restorePartBytes
+	prepareFinanceRestorePlan
 }
 declare global {
 	interface Window {

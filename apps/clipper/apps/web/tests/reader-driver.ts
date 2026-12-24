@@ -29,7 +29,7 @@ let reading: ReturnType<typeof observeReading> | undefined
 function observeReading() {
 	const records = currentLibraryRecords()
 	const ready = Promise.withResolvers<void>()
-	let rows: import('../src/lib/reader/schema.js').ReaderOperation[] | undefined
+	let rows: import('../src/lib/reader/schema.js').ReaderPreferences | undefined
 	let documents: import('../src/lib/reader/schema.js').ReaderDocumentState[] | undefined
 	let failed = false
 	const updated = () => {

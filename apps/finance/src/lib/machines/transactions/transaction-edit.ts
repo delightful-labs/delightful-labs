@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js'
+import { createTransactionDeleteOwner, type TransactionDeleteView } from './transaction-delete.js'
 import { transactionTransferObservation } from './transfer-observation.js'
 import type { WorkerTransferFacts } from '../../contracts/worker-transfers.js'
 import type {
@@ -15,7 +17,7 @@ import {
 	findInternalTransferCounterparts,
 	type InternalTransferCandidate
 } from '#lib/domain/internal-transfer.js'
-import type { InternalTransfer } from '#lib/queries.js'
+import { app, type InternalTransfer } from '#lib/queries.js'
 import type {
 	TransactionEntryObservation,
 	TransactionEntryScope,
@@ -36,14 +38,13 @@ import {
 	type InternalTransferUnlinkResult,
 	type InternalTransferDeleteChoice,
 	type InternalTransferDeleteInput,
-	type InternalTransferDeleteResult,
-	type TransferWriteTracking
+	type InternalTransferDeleteResult
 } from '../transfers/internal-transfer.js'
 import {
 	type TransferMutationGateway,
 	type TransferMutationRequestInput
 } from '../transfers/internal-transfer-mutation-request.js'
-import { createTransferMutationRequestMachine } from '../transfers/internal-transfer-mutation-request.js'
+import { createTransferOperationAttachment } from './transfer-operation-attachment.js'
 import type { TransferMutationResult } from '../transfers/internal-transfer-mutation-owner.js'
 import { setup, types, matchesState } from 'xstate'
 import type { EventFrom, SnapshotFrom } from 'xstate'
@@ -109,14 +110,20 @@ function deleteResult(result: TransferMutationResult): InternalTransferDeleteRes
 export function createTransactionEditMachine(
 	options: TransactionEditOptions,
 	db: Pick<JazzDb, 'all' | 'one' | 'beginTransaction' | 'transaction' | 'delete'>,
-	trackTransferWrite: ((write: TransferWriteTracking) => void) | undefined,
 	mutationGateway: TransferMutationGateway
 ) {
 	const formMachine = createScopedFormMachine(options)
+	const deleteOwner = createTransactionDeleteOwner(
+		(id) => db.delete(app.transactions, id).wait({ tier: 'local' }),
+		options.observe
+	)
+	const singleDelete = deleteOwner.logic
 	type FormEvent = import('xstate').SendableEventFromLogic<typeof formMachine>
 	type LinkActorInput = InternalTransferLinkInput
 	type UnlinkActorInput = InternalTransferUnlinkInput
 	type Context = {
+		singleDeleteView: TransactionDeleteView | undefined
+		singleDeleteObservation: TransactionEntryObservation | undefined
 		observation: FormObservation<TransactionEntryObservation>
 		scopeGeneration: number
 		formView: TransactionEntryView
@@ -143,14 +150,16 @@ export function createTransactionEditMachine(
 		| { type: 'SELECT_COUNTERPART'; candidateId: string }
 		| { type: 'LINK_COUNTERPART'; candidateId: string }
 		| { type: 'UNLINK_TRANSFER' }
+		| { type: 'DELETE_TRANSACTION' }
 		| { type: 'DELETE_LINKED_TRANSFER'; choice: InternalTransferDeleteChoice }
 		| { type: 'SCOPE_CHANGED' }
 		| { type: 'LINK_SUCCEEDED' }
 		| { type: 'UNLINK_SUCCEEDED' }
 		| { type: 'SHUTDOWN' }
-	const mutationRequest = createTransferMutationRequestMachine(mutationGateway)
+	const mutationRequest = createTransferOperationAttachment(mutationGateway)
 	const actors = {
 		form: formMachine,
+		singleDelete,
 		linkOperation: mutationRequest,
 		unlinkOperation: mutationRequest,
 		deleteOperation: mutationRequest
@@ -165,6 +174,7 @@ export function createTransactionEditMachine(
 		SELECT_COUNTERPART: types<EventPayload<Event, 'SELECT_COUNTERPART'>>(),
 		LINK_COUNTERPART: types<EventPayload<Event, 'LINK_COUNTERPART'>>(),
 		UNLINK_TRANSFER: types<EventPayload<Event, 'UNLINK_TRANSFER'>>(),
+		DELETE_TRANSACTION: types<EventPayload<Event, 'DELETE_TRANSACTION'>>(),
 		DELETE_LINKED_TRANSFER: types<EventPayload<Event, 'DELETE_LINKED_TRANSFER'>>(),
 		SCOPE_CHANGED: types<EventPayload<Event, 'SCOPE_CHANGED'>>(),
 		LINK_SUCCEEDED: types<EventPayload<Event, 'LINK_SUCCEEDED'>>(),
@@ -188,6 +198,7 @@ export function createTransactionEditMachine(
 			input: types<TransactionEntryObservation>(),
 			children: {
 				form: types<import('xstate').ActorRefFrom<(typeof actors)['form']>>(),
+				singleDelete: types<import('xstate').ActorRefFrom<typeof singleDelete>>(),
 				linkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['linkOperation']>>(),
 				unlinkOperation: types<import('xstate').ActorRefFrom<(typeof actors)['unlinkOperation']>>(),
 				deleteOperation: types<import('xstate').ActorRefFrom<(typeof actors)['deleteOperation']>>(),
@@ -230,6 +241,7 @@ export function createTransactionEditMachine(
 				context.unlinkInput === undefined &&
 				context.deleteInput === undefined,
 			canForwardForm: ({ context }: { context: Context }) =>
+				!context.singleDeleteView?.pending &&
 				context.linkInput === undefined &&
 				context.unlinkInput === undefined &&
 				context.deleteInput === undefined,
@@ -240,6 +252,7 @@ export function createTransactionEditMachine(
 				transferCandidates(context.observation.facts, event.observation).length > 0,
 			canLink: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 				event.type === 'LINK_COUNTERPART' &&
+				!context.singleDeleteView?.pending &&
 				context.selectedCandidateId === event.candidateId &&
 				context.candidates.some(({ id }) => id === event.candidateId) &&
 				context.writableCandidateIds.has(event.candidateId) &&
@@ -249,6 +262,7 @@ export function createTransactionEditMachine(
 				Boolean(context.observation.facts.binding) &&
 				!context.observation.facts.transaction?.internalTransferId,
 			canUnlink: ({ context }: { context: Context }) =>
+				!context.singleDeleteView?.pending &&
 				Boolean(
 					context.linkedTransfer &&
 					context.unlinkWritable &&
@@ -262,6 +276,7 @@ export function createTransactionEditMachine(
 				),
 			canDelete: ({ context, event }: { context: Context; event: NativeEvent0 }) =>
 				event.type === 'DELETE_LINKED_TRANSFER' &&
+				!context.singleDeleteView?.pending &&
 				Boolean(
 					context.linkedTransfer &&
 					context.formView.fieldsEditable &&
@@ -295,6 +310,8 @@ export function createTransactionEditMachine(
 		id: 'transaction-edit-form',
 		context: ({ input }) => ({
 			observation: { revision: 0, facts: input },
+			singleDeleteView: undefined,
+			singleDeleteObservation: undefined,
 			scopeGeneration: 0,
 			formView: observingFormView,
 			transferObservation: undefined,
@@ -379,6 +396,7 @@ export function createTransactionEditMachine(
 								}
 								context = { ...args.context, ...patch }
 								enq.sendTo('scopedForm', { type: 'OBSERVE', observation: event.observation })
+								enq.sendTo('singleDelete', { type: 'OBSERVE', observation: event.observation })
 								if (changed) enq.raise({ type: 'SCOPE_CHANGED' })
 							}
 						}
@@ -397,6 +415,7 @@ export function createTransactionEditMachine(
 						return { context: { selectedCandidateId: args.event.candidateId } }
 					},
 					FORM: (args, enq) => {
+						if (args.context.singleDeleteView?.pending) return
 						const { event } = args
 						if (
 							matchesState({ running: { lifecycle: 'active' } }, args.value) &&
@@ -458,6 +477,54 @@ export function createTransactionEditMachine(
 								}
 							},
 							formClosed: { type: 'final' }
+						}
+					},
+					singleDeletion: {
+						initial: 'active',
+						invoke: {
+							id: 'singleDelete',
+							src: 'singleDelete',
+							input: ({ context }) => context.observation.facts,
+							onSnapshot: ({ context, event }) => {
+								const report = deleteOwner.selectReport(event.snapshot)
+								const observation = report.facts
+								return observation === context.observation.facts
+									? {
+											context: {
+												singleDeleteView: report.view,
+												singleDeleteObservation: observation
+											}
+										}
+									: undefined
+							},
+							onDone: { target: '.closed' },
+							onError: { target: '.closed', context: { singleDeleteView: undefined } }
+						},
+						states: {
+							active: {
+								on: {
+									DELETE_TRANSACTION: ({ context }, enq) => {
+										const id = context.observation.facts.transactionId
+										if (
+											!id ||
+											context.formView.activity.kind !== 'idle' ||
+											context.linkInput ||
+											context.unlinkInput ||
+											context.deleteInput ||
+											context.singleDeleteObservation !== context.observation.facts ||
+											!context.singleDeleteView?.available
+										)
+											return
+										enq.sendTo('singleDelete', { type: 'DELETE' })
+									},
+									SHUTDOWN: (_args, enq) => {
+										enq.sendTo('singleDelete', { type: 'SHUTDOWN' })
+										return { target: 'closing' }
+									}
+								}
+							},
+							closing: {},
+							closed: { type: 'final' }
 						}
 					},
 					transfer: {
@@ -816,7 +883,9 @@ export function createTransactionEditMachine(
 							conflicted: {},
 							searching: {
 								meta: {
-									transferStatus: 'loadingTransactions',
+									transferStatus: m['status.loading_subject']({
+										subject: m['nouns.transaction']({ count: 2 })
+									}),
 									priority: 3
 								},
 								on: {
@@ -844,7 +913,9 @@ export function createTransactionEditMachine(
 							},
 							failed: {
 								meta: {
-									transferStatus: 'loadTransactionsFailed',
+									transferStatus: m['errors.load_subject']({
+										subject: m['nouns.transaction']({ count: 2 })
+									}),
 									priority: 3
 								},
 								on: {
@@ -866,7 +937,7 @@ export function createTransactionEditMachine(
 									LINK_COUNTERPART: (args) => {
 										if (!(args.guards.canLink(args) && args.guards.transferMatches(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'LINK_COUNTERPART') return {}
 												const source = context.observation.facts.transaction
@@ -883,9 +954,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -912,8 +981,7 @@ export function createTransactionEditMachine(
 								}
 							},
 							operating: {
-								meta: { transferStatus: 'settling', priority: 1 },
-								initial: 'active',
+								meta: { transferStatus: m['forms.settling'](), priority: 1 },
 								invoke: {
 									id: 'linkOperation',
 									src: 'linkOperation',
@@ -926,44 +994,34 @@ export function createTransactionEditMachine(
 									}),
 									onDone: (args, enq) => {
 										const { event } = args
-										if (matchesState({ running: { link: { operating: 'closing' } } }, args.value)) {
+										if (event.output.intent === 'closed') {
 											return { target: '#transaction-edit-form.running.link.linkClosed' }
 										}
-										if (
-											matchesState({ running: { link: { operating: 'replacing' } } }, args.value)
-										) {
+										if (event.output.intent === 'replaced') {
 											return {
 												target: '#transaction-edit-form.running.link.idle',
 												context: { linkInput: undefined, linkResult: null }
 											}
 										}
 										if (
-											event.output.operation === 'link' &&
-											event.output.result.outcome === 'succeeded'
+											event.output.result.operation === 'link' &&
+											event.output.result.result.outcome === 'succeeded'
 										) {
 											enq.raise({ type: 'LINK_SUCCEEDED' })
 											return {
 												target: '#transaction-edit-form.running.link.succeeded',
-												context: { linkResult: linkResult(event.output), linkInput: undefined }
+												context: {
+													linkResult: linkResult(event.output.result),
+													linkInput: undefined
+												}
 											}
 										}
 										return {
 											target: '#transaction-edit-form.running.link.rejected',
-											context: { linkResult: linkResult(event.output), linkInput: undefined }
+											context: { linkResult: linkResult(event.output.result), linkInput: undefined }
 										}
 									},
 									onError: (args) => {
-										if (matchesState({ running: { link: { operating: 'closing' } } }, args.value)) {
-											return { target: '#transaction-edit-form.running.link.linkClosed' }
-										}
-										if (
-											matchesState({ running: { link: { operating: 'replacing' } } }, args.value)
-										) {
-											return {
-												target: '#transaction-edit-form.running.link.idle',
-												context: { linkInput: undefined, linkResult: null }
-											}
-										}
 										return {
 											target: '#transaction-edit-form.running.link.rejected',
 											context: {
@@ -977,52 +1035,27 @@ export function createTransactionEditMachine(
 										}
 									}
 								},
-								states: {
-									active: {
-										on: {
-											SCOPE_CHANGED: (args, enq) => {
-												{
-													const child = args.children.linkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'replacing' }
-											},
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.linkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+								on: {
+									SCOPE_CHANGED: (_, enq) => {
+										enq.sendTo('linkOperation', { type: 'SCOPE_CHANGED' })
 									},
-									closing: {},
-									replacing: {
-										on: {
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.linkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+									SHUTDOWN: (_, enq) => {
+										enq.sendTo('linkOperation', { type: 'SHUTDOWN' })
 									}
 								}
 							},
 							succeeded: {
 								meta: {
-									transferStatus: 'transferSaved',
+									transferStatus: m['status.saved_subject']({
+										subject: m['nouns.transfer']({ count: 1 })
+									}),
 									priority: 1
 								},
 								on: {
 									LINK_COUNTERPART: (args) => {
 										if (!(args.guards.canLink(args) && args.guards.transferMatches(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'LINK_COUNTERPART') return {}
 												const source = context.observation.facts.transaction
@@ -1039,9 +1072,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -1084,11 +1115,13 @@ export function createTransactionEditMachine(
 										}
 									},
 									cancelled: {
-										meta: { transferStatus: 'cancelled', priority: 1 }
+										meta: { transferStatus: m['status.cancelled'](), priority: 1 }
 									},
 									failed: {
 										meta: {
-											transferStatus: 'saveTransferFailed',
+											transferStatus: m['errors.save_subject']({
+												subject: m['nouns.transfer']({ count: 1 })
+											}),
 											priority: 1
 										}
 									}
@@ -1097,7 +1130,7 @@ export function createTransactionEditMachine(
 									LINK_COUNTERPART: (args) => {
 										if (!(args.guards.canLink(args) && args.guards.transferMatches(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'LINK_COUNTERPART') return {}
 												const source = context.observation.facts.transaction
@@ -1114,9 +1147,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														expenseTransactionId:
 															source.kind === 'expense' ? source.id : candidate.id,
-														incomeTransactionId:
-															source.kind === 'income' ? source.id : candidate.id,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: source.kind === 'income' ? source.id : candidate.id
 													},
 													linkResult: null
 												}
@@ -1154,7 +1185,7 @@ export function createTransactionEditMachine(
 									UNLINK_TRANSFER: (args) => {
 										if (!(args.guards.canUnlink(args) && args.guards.transferLinked(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'UNLINK_TRANSFER' || !context.linkedTransfer) return {}
 												const identityId = context.observation.facts.identityId
@@ -1167,8 +1198,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1195,8 +1225,7 @@ export function createTransactionEditMachine(
 								}
 							},
 							operating: {
-								meta: { transferStatus: 'settling', priority: 2 },
-								initial: 'active',
+								meta: { transferStatus: m['forms.settling'](), priority: 2 },
 								invoke: {
 									id: 'unlinkOperation',
 									src: 'unlinkOperation',
@@ -1209,51 +1238,37 @@ export function createTransactionEditMachine(
 									}),
 									onDone: (args, enq) => {
 										const { event } = args
-										if (
-											matchesState({ running: { unlink: { operating: 'closing' } } }, args.value)
-										) {
+										if (event.output.intent === 'closed') {
 											return { target: '#transaction-edit-form.running.unlink.unlinkClosed' }
 										}
-										if (
-											matchesState({ running: { unlink: { operating: 'replacing' } } }, args.value)
-										) {
+										if (event.output.intent === 'replaced') {
 											return {
 												target: '#transaction-edit-form.running.unlink.idle',
 												context: { unlinkInput: undefined, unlinkResult: null }
 											}
 										}
 										if (
-											event.output.operation === 'unlink' &&
-											event.output.result.outcome === 'succeeded'
+											event.output.result.operation === 'unlink' &&
+											event.output.result.result.outcome === 'succeeded'
 										) {
 											enq.raise({ type: 'UNLINK_SUCCEEDED' })
 											return {
 												target: '#transaction-edit-form.running.unlink.succeeded',
 												context: {
-													unlinkResult: unlinkResult(event.output),
+													unlinkResult: unlinkResult(event.output.result),
 													unlinkInput: undefined
 												}
 											}
 										}
 										return {
 											target: '#transaction-edit-form.running.unlink.rejected',
-											context: { unlinkResult: unlinkResult(event.output), unlinkInput: undefined }
+											context: {
+												unlinkResult: unlinkResult(event.output.result),
+												unlinkInput: undefined
+											}
 										}
 									},
 									onError: (args) => {
-										if (
-											matchesState({ running: { unlink: { operating: 'closing' } } }, args.value)
-										) {
-											return { target: '#transaction-edit-form.running.unlink.unlinkClosed' }
-										}
-										if (
-											matchesState({ running: { unlink: { operating: 'replacing' } } }, args.value)
-										) {
-											return {
-												target: '#transaction-edit-form.running.unlink.idle',
-												context: { unlinkInput: undefined, unlinkResult: null }
-											}
-										}
 										return {
 											target: '#transaction-edit-form.running.unlink.rejected',
 											context: {
@@ -1267,52 +1282,27 @@ export function createTransactionEditMachine(
 										}
 									}
 								},
-								states: {
-									active: {
-										on: {
-											SCOPE_CHANGED: (args, enq) => {
-												{
-													const child = args.children.unlinkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'replacing' }
-											},
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.unlinkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+								on: {
+									SCOPE_CHANGED: (_, enq) => {
+										enq.sendTo('unlinkOperation', { type: 'SCOPE_CHANGED' })
 									},
-									closing: {},
-									replacing: {
-										on: {
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.unlinkOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+									SHUTDOWN: (_, enq) => {
+										enq.sendTo('unlinkOperation', { type: 'SHUTDOWN' })
 									}
 								}
 							},
 							succeeded: {
 								meta: {
-									transferStatus: 'transferSaved',
+									transferStatus: m['status.saved_subject']({
+										subject: m['nouns.transfer']({ count: 1 })
+									}),
 									priority: 2
 								},
 								on: {
 									UNLINK_TRANSFER: (args) => {
 										if (!(args.guards.canUnlink(args) && args.guards.transferLinked(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'UNLINK_TRANSFER' || !context.linkedTransfer) return {}
 												const identityId = context.observation.facts.identityId
@@ -1325,8 +1315,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1372,14 +1361,16 @@ export function createTransactionEditMachine(
 										}
 									},
 									cancelled: {
-										meta: { transferStatus: 'cancelled', priority: 2 }
+										meta: { transferStatus: m['status.cancelled'](), priority: 2 }
 									},
 									recoveryRequired: {
-										meta: { transferStatus: 'recoveryRequired', priority: 2 }
+										meta: { transferStatus: m['transfers.recovery_required'](), priority: 2 }
 									},
 									failed: {
 										meta: {
-											transferStatus: 'saveTransferFailed',
+											transferStatus: m['errors.save_subject']({
+												subject: m['nouns.transfer']({ count: 1 })
+											}),
 											priority: 2
 										}
 									}
@@ -1388,7 +1379,7 @@ export function createTransactionEditMachine(
 									UNLINK_TRANSFER: (args) => {
 										if (!(args.guards.canUnlink(args) && args.guards.transferLinked(args))) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'UNLINK_TRANSFER' || !context.linkedTransfer) return {}
 												const identityId = context.observation.facts.identityId
@@ -1401,8 +1392,7 @@ export function createTransactionEditMachine(
 														organizationId,
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
-														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														trackWrite: trackTransferWrite
+														incomeTransactionId: context.linkedTransfer.incomeTransactionId
 													},
 													unlinkResult: null
 												}
@@ -1440,7 +1430,7 @@ export function createTransactionEditMachine(
 									DELETE_LINKED_TRANSFER: (args) => {
 										if (!args.guards.canDelete(args)) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'DELETE_LINKED_TRANSFER' || !context.linkedTransfer)
 													return {}
@@ -1455,8 +1445,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}
@@ -1484,9 +1473,8 @@ export function createTransactionEditMachine(
 							},
 							operating: {
 								meta: {
-									deleteFeedback: { message: 'settling', variant: 'loading' }
+									deleteFeedback: { text: m['forms.settling'](), variant: 'loading' }
 								},
-								initial: 'active',
 								invoke: {
 									id: 'deleteOperation',
 									src: 'deleteOperation',
@@ -1499,56 +1487,36 @@ export function createTransactionEditMachine(
 									}),
 									onDone: (args) => {
 										const { event } = args
-										if (
-											matchesState({ running: { deletion: { operating: 'closing' } } }, args.value)
-										) {
+										if (event.output.intent === 'closed') {
 											return { target: '#transaction-edit-form.running.deletion.deletionClosed' }
 										}
-										if (
-											matchesState(
-												{ running: { deletion: { operating: 'replacing' } } },
-												args.value
-											)
-										) {
+										if (event.output.intent === 'replaced') {
 											return {
 												target: '#transaction-edit-form.running.deletion.idle',
 												context: { deleteInput: undefined, deleteResult: null }
 											}
 										}
 										if (
-											event.output.operation === 'delete' &&
-											event.output.result.outcome === 'succeeded'
+											event.output.result.operation === 'delete' &&
+											event.output.result.result.outcome === 'succeeded'
 										) {
 											return {
 												target: '#transaction-edit-form.running.deletion.succeeded',
 												context: {
-													deleteResult: deleteResult(event.output),
+													deleteResult: deleteResult(event.output.result),
 													deleteInput: undefined
 												}
 											}
 										}
 										return {
 											target: '#transaction-edit-form.running.deletion.rejected',
-											context: { deleteResult: deleteResult(event.output), deleteInput: undefined }
+											context: {
+												deleteResult: deleteResult(event.output.result),
+												deleteInput: undefined
+											}
 										}
 									},
 									onError: (args) => {
-										if (
-											matchesState({ running: { deletion: { operating: 'closing' } } }, args.value)
-										) {
-											return { target: '#transaction-edit-form.running.deletion.deletionClosed' }
-										}
-										if (
-											matchesState(
-												{ running: { deletion: { operating: 'replacing' } } },
-												args.value
-											)
-										) {
-											return {
-												target: '#transaction-edit-form.running.deletion.idle',
-												context: { deleteInput: undefined, deleteResult: null }
-											}
-										}
 										return {
 											target: '#transaction-edit-form.running.deletion.rejected',
 											context: {
@@ -1562,39 +1530,12 @@ export function createTransactionEditMachine(
 										}
 									}
 								},
-								states: {
-									active: {
-										on: {
-											SCOPE_CHANGED: (args, enq) => {
-												{
-													const child = args.children.deleteOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'replacing' }
-											},
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.deleteOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+								on: {
+									SCOPE_CHANGED: (_, enq) => {
+										enq.sendTo('deleteOperation', { type: 'SCOPE_CHANGED' })
 									},
-									closing: {},
-									replacing: {
-										on: {
-											SHUTDOWN: (args, enq) => {
-												{
-													const child = args.children.deleteOperation
-													if (child?.getSnapshot().status === 'active')
-														enq.sendTo(child, { type: 'SHUTDOWN' })
-												}
-												return { target: 'closing' }
-											}
-										}
+									SHUTDOWN: (_, enq) => {
+										enq.sendTo('deleteOperation', { type: 'SHUTDOWN' })
 									}
 								}
 							},
@@ -1616,7 +1557,7 @@ export function createTransactionEditMachine(
 									both: {
 										meta: {
 											deleteFeedback: {
-												message: 'deletedBoth',
+												text: m['transfers.delete_saved_both'](),
 												variant: 'success'
 											}
 										}
@@ -1624,7 +1565,7 @@ export function createTransactionEditMachine(
 									selected: {
 										meta: {
 											deleteFeedback: {
-												message: 'deletedSelected',
+												text: m['transfers.delete_saved_selected'](),
 												variant: 'success'
 											}
 										}
@@ -1634,7 +1575,7 @@ export function createTransactionEditMachine(
 									DELETE_LINKED_TRANSFER: (args) => {
 										if (!args.guards.canDelete(args)) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'DELETE_LINKED_TRANSFER' || !context.linkedTransfer)
 													return {}
@@ -1649,8 +1590,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}
@@ -1699,7 +1639,7 @@ export function createTransactionEditMachine(
 									recoveryRequired: {
 										meta: {
 											deleteFeedback: {
-												message: 'recoveryRequired',
+												text: m['transfers.recovery_required'](),
 												variant: 'error'
 											}
 										}
@@ -1707,7 +1647,9 @@ export function createTransactionEditMachine(
 									failed: {
 										meta: {
 											deleteFeedback: {
-												message: 'deleteFailed',
+												text: m['errors.save_subject']({
+													subject: m['nouns.transaction']({ count: 2 })
+												}),
 												variant: 'error'
 											}
 										}
@@ -1717,7 +1659,7 @@ export function createTransactionEditMachine(
 									DELETE_LINKED_TRANSFER: (args) => {
 										if (!args.guards.canDelete(args)) return
 										return {
-											target: 'operating.active',
+											target: 'operating',
 											context: (({ context, event }) => {
 												if (event.type !== 'DELETE_LINKED_TRANSFER' || !context.linkedTransfer)
 													return {}
@@ -1732,8 +1674,7 @@ export function createTransactionEditMachine(
 														transferId: context.linkedTransfer.id,
 														expenseTransactionId: context.linkedTransfer.expenseTransactionId,
 														incomeTransactionId: context.linkedTransfer.incomeTransactionId,
-														choice: event.choice,
-														trackWrite: trackTransferWrite
+														choice: event.choice
 													},
 													deleteResult: null
 												}
@@ -1770,6 +1711,7 @@ export function createTransactionEditMachine(
 	type EditSnapshot = SnapshotFrom<typeof logic>
 	const selectFormView = (snapshot: EditSnapshot): TransactionEntryView => {
 		const operationPending =
+			snapshot.context.singleDeleteView?.pending ||
 			snapshot.context.linkInput !== undefined ||
 			snapshot.context.unlinkInput !== undefined ||
 			snapshot.context.deleteInput !== undefined
@@ -1799,6 +1741,10 @@ export function createTransactionEditMachine(
 		logic,
 		selectReport: (snapshot: EditSnapshot) => ({
 			observation: snapshot.context.observation.facts,
+			singleDelete:
+				snapshot.context.singleDeleteObservation === snapshot.context.observation.facts
+					? snapshot.context.singleDeleteView
+					: undefined,
 			form: selectFormView(snapshot),
 			state: selectTransferState(snapshot),
 			candidates: snapshot.context.candidates,

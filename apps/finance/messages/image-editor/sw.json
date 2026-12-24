@@ -1,0 +1,27 @@
+{
+	"image_editor": {
+		"instructions": "Sogeza eneo la kupunguza au kona zake ili kuchagua sehemu ya kubaki. Tumia vitufe vya mishale kusogeza kishikio kilichochaguliwa; shikilia Shift ili kusogeza kwa hatua kubwa zaidi.",
+		"crop_mode": "Umbo la eneo la kupunguza",
+		"square": "Mraba",
+		"rectangle": "Mstatili wa vipimo huru",
+		"perspective": "Marekebisho ya mtazamo",
+		"black_white": "Nyeusi na nyeupe",
+		"contrast": "Utofauti wa mwangaza",
+		"failed": "Picha hii haikuweza kuhaririwa. Ghairi na ujaribu tena.",
+		"loading": "Inapakia picha…",
+		"rendering": "Inaandaa hakiki…",
+		"exporting": "Inaandaa picha iliyohaririwa…",
+		"closing": "Inafunga kihariri cha picha…",
+		"image": "Picha",
+		"edit": "Hariri picha",
+		"reset": "Rejesha picha ya awali",
+		"preview": "Hakiki picha",
+		"cancel": "Ghairi",
+		"apply_changes": "Tumia mabadiliko",
+		"resize_top_left": "Badili ukubwa wa eneo la kupunguza kutoka kona ya juu kushoto",
+		"resize_top_right": "Badili ukubwa wa eneo la kupunguza kutoka kona ya juu kulia",
+		"resize_bottom_left": "Badili ukubwa wa eneo la kupunguza kutoka kona ya chini kushoto",
+		"resize_bottom_right": "Badili ukubwa wa eneo la kupunguza kutoka kona ya chini kulia",
+		"reposition": "Sogeza eneo la kupunguza kwa vitufe vya mishale"
+	}
+}

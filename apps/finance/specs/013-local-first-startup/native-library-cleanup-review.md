@@ -35,12 +35,12 @@ visual bug was confirmed by that old note.
   facts in `startWork`. Do not reopen those historical findings without evidence.
 - [Original orchestration map](../008-actor-orchestration/architecture.md):
   responsibility and resource lifetimes, not a mandate to restore its old roots.
-- [Shared state/resource guide](../../../../docs/engineering/state-machines.md)
-  and [dependency guidance](../../../../docs/engineering/dependencies.md): common
+- [Shared state/resource guide](../../../../.agents/guidance/state-machines.md)
+  and [dependency guidance](../../../../.agents/guidance/dependencies.md): common
   authority for both apps and libraries. App memories retain domain rules.
-- [Clipper workflow memory](../../../clipper/docs/memory/xstate.md),
-  [Local First design review](../../../../packages/local-first/specs/003-verified-backup/xstate-v6-design-review.md)
-  and [UI design review](../../../../packages/ui/docs/xstate-v6-design-review.md)
+- [Clipper workflow memory](../../../clipper/.specify/memory/xstate.md),
+  [Local First design review](../../../../packages/local-first/specs/001-local-first-foundation/migrations/xstate-v6-design-review.md)
+  and [UI design review](../../../../specs/005-code-quality-jazz-adoption/ui/xstate-v6-design-review.md)
   qualify their respective boundaries.
 
 The `xstate-v6-worker-host`, `legacy-host`, `host-drain` and account-store review
@@ -298,7 +298,7 @@ complete deletion batch; it needs no new behavior tests or generated tooling.
 
 **Confirmed.** [WorkerAccounts.svelte](../../src/lib/components/worker/WorkerAccounts.svelte)
 contains a substantial `else` UI for callers without `pageContent`. The normal
-[root layout](../../src/routes/+layout.svelte) supplies route content; the other
+[root layout](../../src/routes/%2Blayout.svelte) supplies route content; the other
 caller is [the worker application fixture](../../tests/worker-application/client.ts).
 The old generic Accounts heading is in that fallback.
 
@@ -313,7 +313,7 @@ admission/drain assertions; removing an alternate UI is not removing that covera
 ### C03 — Give SDK build-asset knowledge one owner
 
 **Confirmed, foundational.** Finance's [jazz-wasm.ts](../../tooling/jazz-wasm.ts),
-Clipper's [jazz-wasm.ts](../../../clipper/apps/web/tooling/jazz-wasm.ts) and Local
+Clipper's [jazz-wasm.ts](https://github.com/delightful-labs/delightful-labs/blob/c505acea7543776c3048d5be41e34826dd323342/apps/clipper/apps/web/tooling/jazz-wasm.ts) and Local
 First's [fixture asset configuration](../../../../packages/local-first/fixtures/test-app/jazz-vite.ts)
 repeat SDK-relative WASM/package resolution. Both apps separately know the private
 `dist/worker/jazz-broker-worker.js` path. Local First already owns

@@ -1,52 +1,85 @@
+import type {
+	WorkspaceTransactionIdentity,
+	WorkspaceTransactionAttempt,
+	WorkspaceTransactionAssessment,
+	WorkspaceTransactionSettlement,
+	WorkspaceTransactionOutcome,
+	WorkspaceTransactionResult,
+	WorkspaceTransactionEvent
+} from './workspace-transaction.js'
 import type { RetainDetachedTransaction } from './transaction-custody.js'
+export type { TransactionRollbackEvidence } from './workspace-transaction.js'
 export type { DetachedTransaction } from './transaction-custody.js'
-/** Prepared explicit intent. Preserve this identity in the host's durable recovery journal. */
-export type WorkspaceCreationAttempt<Draft> = Readonly<{
-	operationId: string
-	workspaceId: string
-	membershipId: string
-	draft: Draft
-}>
-export type WorkspaceCreationAssessment =
-	| Readonly<{ outcome: 'eligible' }>
-	| Readonly<{ outcome: 'blocked'; reason: string }>
-export type WorkspaceCreationSettlement<Workspace> =
-	| Readonly<{ kind: 'notStarted' }>
-	| Readonly<{ kind: 'locallyPersisted'; workspace: Workspace }>
-	| Readonly<{ kind: 'unresolved'; error: unknown }>
-export type WorkspaceCreationOutcome<Workspace> =
-	| Readonly<{
-			outcome: 'succeeded'
-			settlement: { kind: 'locallyPersisted'; workspace: Workspace }
-	  }>
-	| Readonly<{ outcome: 'blocked'; reason: string; settlement: { kind: 'notStarted' } }>
-	| Readonly<{
-			outcome: 'failed'
-			error: unknown
-			settlement: { kind: 'notStarted' } | { kind: 'unresolved'; error: unknown }
-	  }>
-	| Readonly<{
-			outcome: 'cancelled' | 'closed'
-			settlement: WorkspaceCreationSettlement<Workspace>
-	  }>
-export type WorkspaceCreationResult<Draft, Workspace> = WorkspaceCreationOutcome<Workspace> &
-	Readonly<{ attempt: WorkspaceCreationAttempt<Draft> }>
-export type WorkspaceCreationEvent = Readonly<{ type: 'CANCEL' | 'SHUTDOWN' }>
+
+export type WorkspaceCreationIdentity = WorkspaceTransactionIdentity
+export type WorkspaceCreationAttempt<
+	Draft,
+	Identity extends object = WorkspaceCreationIdentity
+> = WorkspaceTransactionAttempt<Draft, Identity>
+export type WorkspaceCreationAssessment<Receipt = never> = WorkspaceTransactionAssessment<Receipt>
+export type WorkspaceCreationSettlement<Workspace> = WorkspaceTransactionSettlement<
+	Workspace,
+	'locallyPersisted' | 'authorityAccepted'
+>
+export type WorkspaceCreationOutcome<Workspace> = WorkspaceTransactionOutcome<
+	Workspace,
+	'locallyPersisted' | 'authorityAccepted'
+>
+export type WorkspaceCreationResult<
+	Draft,
+	Workspace,
+	Identity extends object = WorkspaceCreationIdentity
+> = WorkspaceTransactionResult<Draft, Workspace, 'locallyPersisted' | 'authorityAccepted', Identity>
+export type WorkspaceCreationEvent = WorkspaceTransactionEvent
 type Leaf<Value> = Value | PromiseLike<Value>
 /** Each operation is one leaf; business decisions belong in the owning statechart. */
-export type WorkspaceCreationTransactionCapability<Draft, Transaction, Records, Workspace, Write> =
-	Readonly<{
-		open: () => Leaf<Transaction>
-		/** Retain uncertain native receipts after abrupt teardown or unresolved completion. */
-		retainDetached: RetainDetachedTransaction<Transaction, Write>
-		readLocal: (transaction: Transaction, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<Records>
-		assess: (
-			records: Records,
-			attempt: WorkspaceCreationAttempt<Draft>
-		) => WorkspaceCreationAssessment
-		stage: (transaction: Transaction, attempt: WorkspaceCreationAttempt<Draft>) => Leaf<Workspace>
-		commit: (transaction: Transaction) => Leaf<Write>
-		/** Must confirm local durability only; authority acceptance is a separate observation. */
-		persistLocal: (write: Write) => Leaf<void>
-		rollback: (transaction: Transaction) => Leaf<boolean>
-	}>
+export type WorkspaceCreationTransactionCapability<
+	Draft,
+	Transaction,
+	Records,
+	Workspace,
+	Write,
+	Identity extends object = WorkspaceCreationIdentity
+> = Readonly<{
+	open: (attempt: WorkspaceCreationAttempt<Draft, Identity>) => Leaf<Transaction>
+	/** Retain uncertain native receipts after abrupt teardown or unresolved completion. */
+	retainDetached: (
+		receipt: Parameters<RetainDetachedTransaction<Transaction, Write>>[0],
+		attempt: WorkspaceCreationAttempt<Draft, Identity>
+	) => void
+	readLocal: (
+		transaction: Transaction,
+		attempt: WorkspaceCreationAttempt<Draft, Identity>
+	) => Leaf<Records>
+	assess: (
+		records: Records,
+		attempt: WorkspaceCreationAttempt<Draft, Identity>
+	) => WorkspaceCreationAssessment<Workspace>
+	/** Stage against the same records that passed assessment. */
+	stage: (
+		transaction: Transaction,
+		attempt: WorkspaceCreationAttempt<Draft, Identity>,
+		records: Records
+	) => Leaf<Workspace>
+	commit: (transaction: Transaction) => Leaf<Write>
+	rollback: (transaction: Transaction) => Leaf<boolean>
+	/** Classify explicit native rejection; unknown issue/settlement remains unresolved. */
+	isRejected?: (error: unknown) => boolean
+	/** Retain uncertain issued writes instead of attempting local rollback. */
+	cleanupAfterIssue?: 'retain'
+}> &
+	(
+		| Readonly<{
+				/** Confirm local durability; later authority acceptance is a separate observation. */
+				persistLocal: (write: Write) => Leaf<void>
+				authority?: never
+		  }>
+		| Readonly<{
+				persistLocal?: never
+				/** For authority-required operations, retain custody through the actual global receipt. */
+				authority: Readonly<{
+					confirm: (write: Write) => Leaf<void>
+					isRejected: (error: unknown) => boolean
+				}>
+		  }>
+	)

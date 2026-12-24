@@ -1,27 +1,38 @@
 <script module lang="ts">
 	import { defineMeta } from '@storybook/addon-svelte-csf'
+	import { newTag, tagComparisonKey } from 'delightful-tags'
+	import { createTagInputFeedbackMachine } from '#lib/Components/Inputs/tag-input-feedback.js'
 	import TagInput from '#lib/Components/Inputs/TagInput.svelte'
 	import Button from '#lib/Components/Button.svelte'
+
+	function feedback(invalid = 'Enter a tag') {
+		return createTagInputFeedbackMachine({
+			invalid: () => invalid,
+			added: (tag: string) => `${tag} added`,
+			removed: (tag: string) => `${tag} removed`,
+			duplicate: (tag: string) => `${tag} is already added`
+		})
+	}
 
 	const { Story } = defineMeta({
 		title: 'Inputs/Tags',
 		component: TagInput,
 		tags: ['autodocs'],
 		args: {
-			label: 'Tags',
 			name: 'tags',
+			label: 'Tags',
 			addLabel: 'Add tag',
-			removeLabel: (tag: string) => `Remove ${tag}`,
 			selectedTagsLabel: 'Selected tags',
-			addedMessage: (tag: string) => `${tag} added`,
-			removedMessage: (tag: string) => `${tag} removed`,
-			duplicateMessage: (tag: string) => `${tag} is already added`,
+			removeLabel: (tag: string) => `Remove ${tag}`,
 			placeholder: 'Enter a tag'
 		}
 	})
 </script>
 
 <script lang="ts">
+	const originalId = '00000000-0000-4000-8000-000000000001'
+	let choices = $state([{ value: originalId, label: 'Work' }])
+	let selectedIds = $state([originalId])
 	let tags = $state<string[] | undefined>()
 	let submitted = $state('No submission yet.')
 
@@ -32,8 +43,15 @@
 	}
 </script>
 
-<Story name="Default" />
+{#snippet template(
+	args: Omit<import('svelte').ComponentProps<typeof TagInput>, 'feedback'>
+)}
+	<TagInput {...args} feedback={feedback()} />
+{/snippet}
+
+<Story {template} name="Default" />
 <Story
+	{template}
 	name="Instructions"
 	args={{
 		instructions:
@@ -42,14 +60,17 @@
 	}}
 />
 <Story
+	{template}
 	name="Error"
 	args={{ errorMessage: 'Add at least one tag before continuing.' }}
 />
 <Story
+	{template}
 	name="Remove several tags"
 	args={{ defaultValue: ['Work', 'Personal', 'Recipes'] }}
 />
 <Story
+	{template}
 	name="Suggestions"
 	args={{
 		suggestions: [
@@ -64,6 +85,7 @@
 	}}
 />
 <Story
+	{template}
 	name="Custom normalization"
 	args={{
 		// Example policy only; applications can supply their own Unicode implementation.
@@ -81,9 +103,18 @@
 		]
 	}}
 />
-<Story name="Disabled" args={{ disabled: true, defaultValue: ['Work'] }} />
-<Story name="Readonly" args={{ readonly: true, defaultValue: ['Personal'] }} />
 <Story
+	{template}
+	name="Disabled"
+	args={{ disabled: true, defaultValue: ['Work'] }}
+/>
+<Story
+	{template}
+	name="Readonly"
+	args={{ readonly: true, defaultValue: ['Personal'] }}
+/>
+<Story
+	{template}
 	name="Wrapping"
 	args={{
 		defaultValue: [
@@ -97,7 +128,7 @@
 <Story name="Binding and form submission" args={{ defaultValue: ['Work'] }}>
 	{#snippet template(args)}
 		<form onsubmit={submit} onreset={() => (submitted = 'No submission yet.')}>
-			<TagInput {...args} bind:value={tags} />
+			<TagInput {...args} feedback={feedback()} bind:value={tags} />
 			<div class="controls">
 				<Button onclick={() => (tags = ['Personal'])}
 					>Set tags from parent</Button
@@ -106,6 +137,44 @@
 				<Button type="reset">Reset</Button>
 			</div>
 			<output aria-label="Current tags">{JSON.stringify(tags)}</output>
+			<pre aria-live="polite">{submitted}</pre>
+		</form>
+	{/snippet}
+</Story>
+
+<Story name="Stable IDs">
+	{#snippet template(args)}
+		<form onsubmit={submit}>
+			<TagInput
+				{...args}
+				feedback={feedback('Enter tag')}
+				options={choices}
+				bind:value={selectedIds}
+				defaultValue={[originalId]}
+				normalizeTag={tagComparisonKey}
+				oncreate={(name) => {
+					const tag = newTag(name)
+					if (!tag) return
+					const option = { value: tag.id, label: tag.name }
+					choices = [...choices, option]
+					return option
+				}}
+				onreset={() => {
+					choices = choices.filter((option) => option.value === originalId)
+				}}
+			/>
+			<Button
+				type="button"
+				onclick={() => {
+					choices = choices.map((option) =>
+						option.value === originalId
+							? { ...option, label: 'Travel' }
+							: option
+					)
+				}}>Rename Work</Button
+			>
+			<Button type="submit">Submit</Button><Button type="reset">Reset</Button>
+			<output aria-label="Selected IDs">{JSON.stringify(selectedIds)}</output>
 			<pre aria-live="polite">{submitted}</pre>
 		</form>
 	{/snippet}

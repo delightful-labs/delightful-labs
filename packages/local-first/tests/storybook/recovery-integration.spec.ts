@@ -89,10 +89,10 @@ test('clears an already revealed phrase on a host scope invalidation', async ({ 
 		.getByRole('button', { name: 'Invalidate scope', includeHidden: true })
 		.evaluate((button: HTMLButtonElement) => button.click())
 	await expect(page.getByRole('textbox')).toHaveCount(0)
-	await expect(show(page)).toBeDisabled()
-	await expect(page.getByRole('status')).toHaveText(
-		'A recovery phrase is not available for this account.'
-	)
+	await expect(show(page)).toHaveCount(0)
+	await expect(
+		page.getByText('A recovery phrase is not available for this account.', { exact: true })
+	).toHaveCount(0)
 	await expect(page.getByText(counters(1, 0, 1), { exact: true })).toBeVisible()
 })
 

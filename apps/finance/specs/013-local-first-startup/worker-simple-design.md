@@ -146,7 +146,7 @@ framework. The existing Window application remains active until qualified cutove
   supplies the three SDK callbacks through the existing channel.
 - [Channel lifecycle](../../../../packages/local-first/src/lib/machines/lifecycle/worker-channel.ts)
   owns request admission, faults, custody and native close.
-- [Existing SDK patch](../../../../patches/jazz-tools@2.0.0-alpha.60.patch)
+- [Existing SDK patch](https://github.com/delightful-labs/delightful-labs/blob/51b8e8780526eef299c2093e7528ae013515eca7/patches/jazz-tools%402.0.0-alpha.60.patch)
   supplies `browserWorkerHost` and dedicated-worker persistence support. Installed
   source was checked for SDK generation fallback and SharedWorker shutdown.
 

@@ -1,6 +1,7 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
-import { normalizedSource } from '../../web/src/lib/capture/source.js'
-import { articleContentSchema } from '../../web/src/lib/contracts/articles.js'
+import { normalizedSource } from '@delightful-clipper/web/capture/source'
+import { articleContentSchema } from '@delightful-clipper/web/contracts/articles'
 export const sourceUrlSchema = z
 	.string()
 	.max(8192)
@@ -90,7 +91,7 @@ export const progressSchema = z.strictObject({
 	type: z.literal('PROGRESS'),
 	capture: captureSchema,
 	revision: z.number().int().nonnegative(),
-	message: z.strictObject({ text: z.string().max(4096), variant: z.enum(['info', 'error']) }),
+	message: workflowMessage.extend({ text: z.string().max(4096) }),
 	documentId: z.uuid().optional()
 })
 export function backgroundSender(sender: chrome.runtime.MessageSender, id: string, page: string) {

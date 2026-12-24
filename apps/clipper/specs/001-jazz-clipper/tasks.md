@@ -1,3 +1,16 @@
+# Single saved reading position — owner decision 2026-11-30
+
+The [current position plan](data-model.md#single-saved-reading-position-owner-decision-2026-11-30)
+supersedes historical maximum-progress and position-history work below. Those
+checked tasks and test counts record the old implementation only.
+
+- [x] Replace progress observation sets/transforms with one native scalar; keep one matching native JSON resume anchor and save both together.
+- [x] Remove maximum accumulation from reader state, pending writes and live/library projections; backward reading replaces current progress.
+- [x] Remove resume observation history and application timestamp/operation-ID conflict ordering; use native Jazz resolution.
+- [x] Replace maximum-retention assertions with backward-save, matching resume/progress, debounce and final-flush coverage.
+- [x] Qualify native device convergence and full offline restart/reconnect, plus remote updates that leave an open reader in place.
+- [x] Run affected type, lint, unit/native and browser/offline checks. No legacy conversion or old-client compatibility is required.
+
 # Document and attachment model — implementation and qualification
 
 The [accepted model](data-model.md#accepted-document-model-2026-11-12) supersedes
@@ -223,7 +236,8 @@ Historical clipper baseline: URL-first saving and serial missing-content process
 - [x] Implement bounded public raster-image acquisition and inline offline reading in the current batch. Wider image-format/device qualification and full capture retry scheduling remain open.
 - [x] Implement Chromium direct capture with sender/document validation, packaged runtime assets, native save ownership and restart non-replay.
 - [ ] Add Firefox packaging/lifecycle evidence and source/reader annotation anchoring; neither follows from the Chromium capture proof.
-- [ ] Complete notes/highlights, global tag management, annotation search and permanent deletion. Reader/organization/article search and bounded inline images have separate implemented batches above.
+- [x] Implement local document notes/highlights and reader anchoring through `annotations/`, `notes/`, the library actor and the saved-reader route; native annotation/selectors and draft tests cover these boundaries.
+- [ ] Complete global tag management, annotation search and permanent deletion. Margin-originated discovery and broader source/browser annotation qualification remain separate from implemented local annotations.
 - [x] Qualify the production service-worker shell in Chromium with web and Jazz stopped, HTTP cache cleared and a complete browser-process restart. Keep broader platform qualification open.
 - [x] Emit one browser WASM binary, verify one initial network transfer and immutable reuse across updates; record local startup measurements in offline-shell-implementation.md.
 - [x] Qualify the current web deploy preview and Linux source/web/offline/extension suites at `dfc675c`; see the handoff for immutable run/deploy links.

@@ -1,9 +1,11 @@
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { accountCurrencySchema } from './accounts.js'
+import { appCategorySchema } from './categories.js'
+import { entityNameText } from './values.js'
 import { z } from 'zod'
 
 export const appWorkspaceSchema = z.strictObject({
-	name: z.string().trim().min(1),
+	name: entityNameText,
 	kind: z.enum(['personal', 'business']),
 	defaultCurrency: accountCurrencySchema.default('USD'),
 	ownerId: z.uuid()
@@ -21,11 +23,9 @@ export const workspaceCreationAttemptSchema = z.strictObject({
 	workspace: appWorkspaceSchema,
 	categories: z
 		.array(
-			z.strictObject({
+			appCategorySchema.pick({ name: true, kind: true, isSystem: true }).extend({
 				id: z.uuid(),
-				name: z.string().trim().min(1),
-				kind: z.enum([EXPENSE, INCOME]),
-				isSystem: z.boolean()
+				isSystem: appCategorySchema.shape.isSystem.removeDefault()
 			})
 		)
 		.superRefine((categories, context) => {
@@ -52,7 +52,7 @@ export const avatarMimeType = z.enum(['image/png', 'image/jpeg', 'image/webp'])
 export const appProfileSchema = z.strictObject({
 	userId: z.uuid(),
 	initialWorkspaceId: z.uuid().nullable().optional(),
-	displayName: z.string().trim().min(1).nullable().optional(),
+	displayName: entityNameText.nullable().optional(),
 	avatarData: z
 		.instanceof(Uint8Array)
 		.check(z.property('byteLength', z.number().int().min(1).max(MAX_AVATAR_BYTES)))

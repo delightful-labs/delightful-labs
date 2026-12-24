@@ -1,5 +1,7 @@
+import { createPublicationInput, publicationInputTransition } from './input.js'
+import { publicationAdmission } from './http.js'
 import { z } from 'zod'
-import type { Jazz } from 'jazz-tools/backend'
+import type { PublicationBackend } from './backend.js'
 import { createActor, createAsyncLogic, setup, toPromise, types } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import { publicationPreviewSchema } from '../../annotations/publication-preview.js'
@@ -10,13 +12,7 @@ import { highlightSourceGateway } from './highlight-preview.js'
 import { createPublicationPreview } from './annotation-preview.js'
 import { createPublicationAccess } from './access.js'
 import type { PublicationAccess, PublicationAuth } from './access.js'
-import {
-	isJsonRequest,
-	isPublicationPost,
-	readPublicationInput,
-	publicationHeaders,
-	publicationFailure
-} from './http.js'
+import { publicationHeaders, publicationFailure } from './http.js'
 
 const inputSchema = publicationPreviewSchema.pick({ libraryId: true, source: true })
 type Selection = z.infer<typeof inputSchema>
@@ -31,7 +27,7 @@ type Context = Input & {
 
 export function createPreviewRequest(
 	auth: PreviewAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	sourceGateway = highlightSourceGateway
 ) {
 	const actors = {
@@ -50,10 +46,7 @@ export function createPreviewRequest(
 					isCurrent: () => !input.request.signal.aborted
 				}).list(input.selection.source)
 		}),
-		input: createAsyncLogic({
-			run: ({ input, signal }: { input: Request; signal: AbortSignal }) =>
-				readPublicationInput(input, signal, inputSchema, 2048)
-		})
+		input: createPublicationInput(inputSchema, 2048)
 	}
 	const model = setup({
 		schemas: {
@@ -61,6 +54,7 @@ export function createPreviewRequest(
 			context: types<Context>(),
 			output: types<Response>(),
 			events: { DISCONNECT: types() },
+			internalEvents: { REQUEST_DEADLINE: types() },
 			children: {
 				input: types<ActorRefFrom<typeof actors.input>>(),
 				current: types<ActorRefFrom<typeof actors.current>>(),
@@ -107,30 +101,27 @@ export function createPreviewRequest(
 			preview: undefined
 		}),
 		timeout: 45_000,
-		onTimeout: { target: '.failed', context: { preview: undefined } },
-		on: { DISCONNECT: { target: '.disconnected', context: { preview: undefined } } },
+		onTimeout: (_, enq) => enq.raise({ type: 'REQUEST_DEADLINE' }),
+		on: {
+			REQUEST_DEADLINE: { target: '.failed', context: { preview: undefined } },
+			DISCONNECT: { target: '.disconnected', context: { preview: undefined } }
+		},
 		states: {
 			admitting: {
 				type: 'choice',
-				choice: ({ context }) =>
-					context.request.signal.aborted
-						? { target: 'disconnected' }
-						: !isPublicationPost(context.request, context.origin)
-							? { target: 'forbidden' }
-							: !isJsonRequest(context.request)
-								? { target: 'invalid' }
-								: { target: 'readingInput' }
+				choice: ({ context }) => ({ target: publicationAdmission(context.request, context.origin) })
 			},
 			readingInput: {
+				on: {
+					REQUEST_DEADLINE: (_, enq) => enq.sendTo('input', { type: 'REQUEST_DEADLINE' }),
+					DISCONNECT: (_, enq) => enq.sendTo('input', { type: 'DISCONNECT' })
+				},
 				invoke: {
 					id: 'input',
 					src: 'input',
-					input: ({ context }) => context.request,
-					onDone: ({ event }) => ({
-						target: 'readingAccess',
-						context: { selection: event.output }
-					}),
-					onError: { target: 'invalid' }
+					input: ({ context }) => ({ request: context.request }),
+					onDone: ({ event }) => publicationInputTransition(event.output),
+					onError: { target: 'failed' }
 				}
 			},
 			readingAccess: {
@@ -225,7 +216,7 @@ export function createPreviewRequest(
 /** Actual HTTP boundary owns this root, abort listener and final response. */
 export async function handlePreviewRequest(
 	auth: PreviewAuth,
-	backend: Pick<Jazz, 'accountFor' | 'db'>,
+	backend: PublicationBackend,
 	request: Request,
 	origin: string,
 	sourceGateway = highlightSourceGateway

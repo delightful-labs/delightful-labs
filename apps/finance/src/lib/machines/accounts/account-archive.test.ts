@@ -3,6 +3,7 @@ import { required } from '../bank-sync/identity.js'
 import { createAccountArchiveMachine, selectAccountArchiveView } from './account-archive.js'
 import {
 	createAccountArchiveOperation,
+	archiveAllowed,
 	type ArchiveObservation,
 	type ArchiveRequest
 } from './account-archive-operation.js'
@@ -46,17 +47,97 @@ function fixture() {
 	}
 	return { observation, request }
 }
-function deferred() {
-	let resolve!: () => void
-	let reject!: (reason: Error) => void
-	const promise = new Promise<void>((yes, no) => {
-		resolve = yes
-		reject = no
-	})
-	return { promise, resolve, reject }
-}
 
 describe('account archive ownership and view', () => {
+	it('requires settings opt-in for a collaborator and withdraws it on observation', async () => {
+		const { observation } = fixture()
+		const member = {
+			...required(observation.membership),
+			role: 'member',
+			accountAccessMode: 'selected'
+		} satisfies NonNullable<ArchiveObservation['membership']>
+		const grant = {
+			organizationId: id(2),
+			userId: id(1),
+			accountId: id(3),
+			access: 'write'
+		} satisfies ArchiveObservation['grants'][number]
+		const disabled: ArchiveObservation = { ...observation, membership: member, grants: [grant] }
+		const enabled: ArchiveObservation = {
+			...disabled,
+			grants: [{ ...grant, sharingBundle: 'collaboratorWithSettings' }]
+		}
+		expect(archiveAllowed(disabled, id(3))).toBe(false)
+		expect(archiveAllowed(enabled, id(3))).toBe(true)
+		const write = Promise.withResolvers<void>()
+		let current = enabled
+		const persist = vi.fn(() => write.promise)
+		const actor = createActor(createAccountArchiveMachine(persist, () => current)).start()
+		try {
+			actor.send({ type: 'ARCHIVE', accountId: id(3) })
+			await waitFor(
+				actor,
+				(snapshot) => selectAccountArchiveView(snapshot).rows[0]?.action === 'archiving'
+			)
+			current = disabled
+			actor.send({ type: 'OBSERVE', observation: current })
+			write.resolve()
+			await waitFor(actor, (snapshot) => snapshot.context.result !== undefined)
+			expect(actor.getSnapshot().context.result?.outcome).toBe('scopeChanged')
+			expect(selectAccountArchiveView(actor.getSnapshot()).rows[0]?.action).toBe('unavailable')
+			expect(persist).toHaveBeenCalledOnce()
+		} finally {
+			actor.stop()
+		}
+	})
+
+	it('withdraws settings eligibility when membership is replaced before the old grant observation changes', async () => {
+		const { observation } = fixture()
+		const membership = {
+			...required(observation.membership),
+			role: 'member',
+			accountAccessMode: 'selected'
+		} satisfies NonNullable<ArchiveObservation['membership']>
+		const enabled: ArchiveObservation = {
+			...observation,
+			membership,
+			grants: [
+				{
+					organizationId: id(2),
+					userId: id(1),
+					accountId: id(3),
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings',
+					membershipId: membership.id
+				}
+			]
+		}
+		const replaced: ArchiveObservation = { ...enabled, membership: { ...membership, id: id(9) } }
+		expect(archiveAllowed(enabled, id(3))).toBe(true)
+		expect(archiveAllowed(replaced, id(3))).toBe(false)
+		const write = Promise.withResolvers<void>()
+		let current = enabled
+		const actor = createActor(
+			createAccountArchiveMachine(
+				() => write.promise,
+				() => current
+			)
+		).start()
+		try {
+			actor.send({ type: 'ARCHIVE', accountId: id(3) })
+			await waitFor(
+				actor,
+				(snapshot) => selectAccountArchiveView(snapshot).rows[0]?.action === 'archiving'
+			)
+			current = replaced
+			actor.send({ type: 'OBSERVE', observation: current })
+			write.resolve()
+			await waitFor(actor, (snapshot) => snapshot.context.result !== undefined)
+			expect(actor.getSnapshot().context.result?.outcome).toBe('scopeChanged')
+		} finally {
+			actor.stop()
+		}
+	})
 	it('distinguishes blocked readiness and rejects direct submissions', () => {
 		const { observation } = fixture()
 		const persist = vi.fn(async () => {})
@@ -113,7 +194,7 @@ describe('account archive ownership and view', () => {
 	it('rejects duplicate requests and hides results from replacement workspaces', async () => {
 		const { observation } = fixture()
 		let current = observation
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const persist = vi.fn(() => write.promise)
 		const actor = createActor(createAccountArchiveMachine(persist, () => current)).start()
 		try {
@@ -137,7 +218,7 @@ describe('account archive ownership and view', () => {
 	})
 	it('waits for issued writes on shutdown and never returns to ready', async () => {
 		const { observation } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const actor = createActor(
 			createAccountArchiveMachine(
 				() => write.promise,
@@ -189,7 +270,7 @@ describe('account archive operation', () => {
 		'records actual %s settlement after cancellation',
 		async (settlement) => {
 			const { observation, request } = fixture()
-			const write = deferred()
+			const write = Promise.withResolvers<void>()
 			const actor = createActor(
 				createAccountArchiveOperation(
 					() => write.promise,
@@ -210,7 +291,7 @@ describe('account archive operation', () => {
 	)
 	it('gives shutdown priority over scope changes and cancellation', async () => {
 		const { observation, request } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const persist = vi.fn(() => write.promise)
 		const actor = createActor(
 			createAccountArchiveOperation(persist, () => observation),
@@ -230,7 +311,7 @@ describe('account archive operation', () => {
 	})
 	it('does not misclassify its optimistic account removal as cancellation', async () => {
 		const { observation, request } = fixture()
-		const write = deferred()
+		const write = Promise.withResolvers<void>()
 		const actor = createActor(
 			createAccountArchiveOperation(
 				() => write.promise,

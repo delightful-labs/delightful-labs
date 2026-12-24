@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest'
 import { createActor, toPromise } from 'xstate'
-import { createWorkspaceCreationTransaction } from 'delightful-local-first/workspace/creation/workflow'
-import { createOrganizationMachine, type OrganizationDraft } from './organize.js'
+import { createTransaction } from 'delightful-local-first/transactions/workflow'
+import {
+	createOrganizationMachine,
+	prepareOrganizationDraft,
+	type OrganizationDraft
+} from './organize.js'
 import type { OrganizationRequest } from '../../capture/organization.js'
 import type { SyncReceipt } from '../../contracts/storage.js'
 const request: OrganizationRequest = { id: crypto.randomUUID(), field: 'status', value: 'later' }
@@ -22,13 +26,7 @@ it.each(['open', 'read', 'stage', 'commit', 'local', 'unknown', 'scope'] as cons
 				return {}
 			}),
 			rollback = vi.fn(() => true)
-		const stage = createWorkspaceCreationTransaction<
-			OrganizationDraft,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open: async () => {
 				await hold('open')
@@ -50,7 +48,8 @@ it.each(['open', 'read', 'stage', 'commit', 'local', 'unknown', 'scope'] as cons
 		const actor = createActor(
 			createOrganizationMachine(
 				(spawn, input) => spawn(stage, { input }),
-				() => current
+				() => current,
+				(request) => prepareOrganizationDraft('library', request)
 			),
 			{ input: request }
 		).start()
@@ -68,13 +67,7 @@ it.each(['open', 'read', 'stage', 'commit', 'local', 'unknown', 'scope'] as cons
 )
 it('rejects stale admission before opening a transaction', async () => {
 	const open = vi.fn(() => ({}))
-	const stage = createWorkspaceCreationTransaction<
-		OrganizationDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open,
 		readLocal: async () => null,
@@ -90,7 +83,8 @@ it('rejects stale admission before opening a transaction', async () => {
 				createActor(
 					createOrganizationMachine(
 						(spawn, input) => spawn(stage, { input }),
-						() => false
+						() => false,
+						(request) => prepareOrganizationDraft('library', request)
 					),
 					{ input: request }
 				).start()
@@ -104,13 +98,7 @@ it('snapshots the desired scalar before asynchronous transaction work', async ()
 		gate = Promise.withResolvers<void>()
 	const observed: string[] = []
 	const input: OrganizationRequest = { id: crypto.randomUUID(), field: 'status', value: 'later' }
-	const stage = createWorkspaceCreationTransaction<
-		OrganizationDraft,
-		object,
-		null,
-		SyncReceipt,
-		object
-	>({
+	const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 		retainDetached: vi.fn(),
 		open: () => ({}),
 		readLocal: async () => {
@@ -130,7 +118,8 @@ it('snapshots the desired scalar before asynchronous transaction work', async ()
 	const actor = createActor(
 		createOrganizationMachine(
 			(spawn, input) => spawn(stage, { input }),
-			() => true
+			() => true,
+			(request) => prepareOrganizationDraft('library', request)
 		),
 		{ input }
 	).start()
@@ -141,19 +130,13 @@ it('snapshots the desired scalar before asynchronous transaction work', async ()
 	expect(observed).toEqual(['later'])
 })
 it.each(['shutdown', 'scope', 'failure'] as const)(
-	'drains immutable history observation on %s before admitting a transaction',
+	'drains tag identity preparation on %s before admitting a transaction',
 	async (mode) => {
-		const observation = Promise.withResolvers<never[]>(),
+		const observation = Promise.withResolvers<OrganizationDraft>(),
 			entered = Promise.withResolvers<void>()
 		let current = true
 		const open = vi.fn(() => ({}))
-		const stage = createWorkspaceCreationTransaction<
-			OrganizationDraft,
-			object,
-			null,
-			SyncReceipt,
-			object
-		>({
+		const stage = createTransaction<OrganizationDraft, object, null, SyncReceipt, object>({
 			retainDetached: vi.fn(),
 			open,
 			readLocal: async () => null,
@@ -172,17 +155,25 @@ it.each(['shutdown', 'scope', 'failure'] as const)(
 					return observation.promise
 				}
 			),
-			{ input: request }
+			{ input: { id: request.id, field: 'tag', value: 'Reading', assigned: true } }
 		).start()
 		await entered.promise
 		if (mode === 'scope') current = false
 		else if (mode === 'shutdown') actor.send({ type: 'SHUTDOWN' })
 		expect(actor.getSnapshot().status).toBe('active')
 		if (mode === 'failure') observation.reject(new Error('history unavailable'))
-		else observation.resolve([])
+		else
+			observation.resolve(
+				await prepareOrganizationDraft('library', {
+					id: request.id,
+					field: 'tag',
+					value: 'Reading',
+					assigned: true
+				})
+			)
 		expect((await toPromise(actor)).kind).toBe(mode === 'failure' ? 'failed' : 'interrupted')
 		expect(open).not.toHaveBeenCalled()
-		expect(actor.getSnapshot().context.operations).toEqual([])
+		expect(actor.getSnapshot().context.draft).toBeUndefined()
 	}
 )
 
@@ -191,7 +182,11 @@ it('retains the issued identity when shutdown precedes operation admission', asy
 		throw new Error('Shutdown must precede native writes')
 	})
 	const actor = createActor(
-		createOrganizationMachine(stage, () => true),
+		createOrganizationMachine(
+			stage,
+			() => true,
+			(request) => prepareOrganizationDraft('library', request)
+		),
 		{ input: request }
 	).start()
 	actor.send({ type: 'SHUTDOWN' })
@@ -200,5 +195,23 @@ it('retains the issued identity when shutdown precedes operation admission', asy
 	expect(result.operationId).toMatch(
 		/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 	)
+	expect(stage).not.toHaveBeenCalled()
+})
+
+it('returns actionable invalid-name feedback without issuing a global write', async () => {
+	const stage = vi.fn<import('./organize.js').OrganizationStage>(() => {
+		throw new Error('Invalid names must not reach native staging')
+	})
+	const machine = createOrganizationMachine(
+		stage,
+		() => true,
+		(request) => prepareOrganizationDraft('library', request)
+	)
+	const result = await toPromise(
+		createActor(machine, {
+			input: { id: crypto.randomUUID(), field: 'tagCreate', value: '   ' }
+		}).start()
+	)
+	expect(result).toMatchObject({ kind: 'blocked', reason: 'invalidName' })
 	expect(stage).not.toHaveBeenCalled()
 })

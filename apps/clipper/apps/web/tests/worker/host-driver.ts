@@ -1,6 +1,6 @@
-import { serveScopedAccountStorage } from '../../src/lib/runtime/worker/scoped-storage-channel.js'
+import { jazzAccountConfiguration } from 'delightful-local-first/backend/jazz/account-store/binding'
+import { CLIPPER_ENVIRONMENT } from '../../src/lib/contracts/account.js'
 import { serveBrokerHost } from '../../src/lib/runtime/worker/broker-channel.js'
-import { accountStorageKey } from '../../src/lib/runtime/worker/storage-channel.js'
 import { z } from 'zod'
 import { fixtureServerUrl } from '../browser-account-store.js'
 const { PUBLIC_JAZZ_APP_ID } = z.object({ PUBLIC_JAZZ_APP_ID: z.string() }).parse(import.meta.env)
@@ -15,22 +15,12 @@ function serveNativeBroker(data: MessagePort, control: MessagePort, scope: strin
 export async function qualifyHost() {
 	const { currentLibraryRecords } = await import('../fixture-records.js')
 	const expected = currentLibraryRecords().articles.libraryId
-	const key = accountStorageKey(PUBLIC_JAZZ_SERVER_URL)
 	const worker = new Worker(new URL('./host.worker.ts', import.meta.url), { type: 'module' })
-	const channel = new MessageChannel(),
-		storageControl = new MessageChannel()
-	const storageScope = crypto.randomUUID()
 	const broker = new MessageChannel(),
 		brokerControl = new MessageChannel()
 	const brokerScope = crypto.randomUUID()
 	const stopBroker = serveNativeBroker(broker.port1, brokerControl.port1, brokerScope)
-	const stop = serveScopedAccountStorage(
-		channel.port1,
-		storageControl.port1,
-		storageScope,
-		localStorage,
-		key
-	)
+
 	try {
 		return await new Promise((resolve, reject) => {
 			let result: Record<string, unknown> = {}
@@ -47,45 +37,30 @@ export async function qualifyHost() {
 			}
 			worker.postMessage(
 				{
-					port: channel.port2,
-					storageControl: storageControl.port2,
-					storageScope,
 					broker: broker.port2,
 					brokerControl: brokerControl.port2,
 					brokerScope,
 					appId: PUBLIC_JAZZ_APP_ID,
 					serverUrl: PUBLIC_JAZZ_SERVER_URL
 				},
-				[channel.port2, storageControl.port2, broker.port2, brokerControl.port2]
+				[broker.port2, brokerControl.port2]
 			)
 		})
 	} finally {
 		stopBroker()
-		stop()
 		worker.terminate()
 	}
 }
 
 /** Exercise the real application startup/domain machine in a dedicated worker. */
 export async function qualifyApplicationHost(shutdownImmediately = false) {
-	const key = accountStorageKey(PUBLIC_JAZZ_SERVER_URL)
 	const worker = new Worker(
 		new URL('../../src/lib/runtime/worker/application.worker.ts', import.meta.url),
 		{ type: 'module' }
 	)
-	const storage = new MessageChannel(),
-		storageControl = new MessageChannel(),
-		broker = new MessageChannel(),
+	const broker = new MessageChannel(),
 		brokerControl = new MessageChannel()
 	const brokerScope = crypto.randomUUID()
-	const storageScope = crypto.randomUUID()
-	const stopStorage = serveScopedAccountStorage(
-		storage.port1,
-		storageControl.port1,
-		storageScope,
-		localStorage,
-		key
-	)
 	const stopBroker = serveNativeBroker(broker.port1, brokerControl.port1, brokerScope)
 	try {
 		return await new Promise((resolve, reject) => {
@@ -95,28 +70,28 @@ export async function qualifyApplicationHost(shutdownImmediately = false) {
 				if (data.type === 'FAILED') reject(new Error('Application worker refused'))
 				if (data.type === 'VIEW' && data.library && !shutdownImmediately) {
 					result = data
-					worker.postMessage({ type: 'SHUTDOWN' })
+					worker.postMessage({ type: 'CLOSE' })
 				}
 				if (data.type === 'CLOSED') resolve(shutdownImmediately ? { closed: true } : result)
 			}
 			worker.postMessage(
 				{
-					type: 'INITIALIZE',
-					appId: PUBLIC_JAZZ_APP_ID,
-					serverUrl: PUBLIC_JAZZ_SERVER_URL,
-					storage: storage.port2,
-					storageControl: storageControl.port2,
-					storageScope,
-					broker: broker.port2,
-					brokerControl: brokerControl.port2,
-					brokerScope
+					type: 'OPEN',
+					hostId: brokerScope,
+					...jazzAccountConfiguration(
+						{ serverUrl: PUBLIC_JAZZ_SERVER_URL },
+						{
+							scope: 'endpoint',
+							environment: CLIPPER_ENVIRONMENT,
+							error: 'Invalid test configuration'
+						}
+					)
 				},
-				[storage.port2, storageControl.port2, broker.port2, brokerControl.port2]
+				[broker.port2, brokerControl.port2]
 			)
-			if (shutdownImmediately) worker.postMessage({ type: 'SHUTDOWN' })
+			if (shutdownImmediately) worker.postMessage({ type: 'CLOSE' })
 		})
 	} finally {
-		stopStorage()
 		stopBroker()
 		worker.terminate()
 	}
@@ -128,25 +103,14 @@ export async function workerIntentExists(id: string) {
 }
 
 export async function qualifyScopedCommands() {
-	const key = accountStorageKey(PUBLIC_JAZZ_SERVER_URL)
 	const worker = new Worker(
 		new URL('../../src/lib/runtime/worker/application.worker.ts', import.meta.url),
 		{ type: 'module' }
 	)
-	const storage = new MessageChannel(),
-		storageControl = new MessageChannel(),
-		broker = new MessageChannel(),
+	const broker = new MessageChannel(),
 		brokerControl = new MessageChannel()
 	const brokerScope = crypto.randomUUID()
-	const storageScope = crypto.randomUUID()
-	const stopStorage = serveScopedAccountStorage(
-			storage.port1,
-			storageControl.port1,
-			storageScope,
-			localStorage,
-			key
-		),
-		stopBroker = serveNativeBroker(broker.port1, brokerControl.port1, brokerScope)
+	const stopBroker = serveNativeBroker(broker.port1, brokerControl.port1, brokerScope)
 	try {
 		return await new Promise((resolve, reject) => {
 			let sent = false
@@ -174,7 +138,7 @@ export async function qualifyScopedCommands() {
 					urls = data.library.rows.map((row: { url: string }) => row.url)
 					if (urls.includes('https://example.com/current-binding')) {
 						closing = true
-						worker.postMessage({ type: 'SHUTDOWN' })
+						worker.postMessage({ type: 'CLOSE' })
 					}
 				}
 				if (data.type === 'CLOSED')
@@ -185,21 +149,21 @@ export async function qualifyScopedCommands() {
 			}
 			worker.postMessage(
 				{
-					type: 'INITIALIZE',
-					appId: PUBLIC_JAZZ_APP_ID,
-					serverUrl: PUBLIC_JAZZ_SERVER_URL,
-					storage: storage.port2,
-					storageControl: storageControl.port2,
-					storageScope,
-					broker: broker.port2,
-					brokerControl: brokerControl.port2,
-					brokerScope
+					type: 'OPEN',
+					hostId: brokerScope,
+					...jazzAccountConfiguration(
+						{ serverUrl: PUBLIC_JAZZ_SERVER_URL },
+						{
+							scope: 'endpoint',
+							environment: CLIPPER_ENVIRONMENT,
+							error: 'Invalid test configuration'
+						}
+					)
 				},
-				[storage.port2, storageControl.port2, broker.port2, brokerControl.port2]
+				[broker.port2, brokerControl.port2]
 			)
 		})
 	} finally {
-		stopStorage()
 		stopBroker()
 		worker.terminate()
 	}

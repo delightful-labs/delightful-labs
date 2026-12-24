@@ -15,3 +15,17 @@ Use the native service worker with public-shell-only caching. Do not alter Jazz 
 ## Review cycle
 
 Implementation files: update machine, browser integration, pure update notice, drawer composition, service worker activation message, and English messages. The shell needs no update wiring. Run formatting and application/service-worker type checks only. Present implementation before adding focused machine and production PWA browser tests.
+
+## Download failure recovery
+
+The update owner observes each installing worker by native handle. A transition
+from installing to redundant reports a failed download; a successful installation
+releases that observation and follows the existing ready notice. Reports from
+replaced or already installed workers cannot withdraw a ready update.
+
+A failed download uses the existing English/Swahili failure notice. Explicit Retry
+owns one native registration.update() call with the existing 15-second request
+bound. It does not activate or reload. A newly downloaded update follows normal
+explicit acceptance. Failure, timeout and shutdown discard late check results;
+the browser retains ownership of any download already started. Existing active
+shells, local finance data and observer cleanup retain their current owners.

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Document } from '../capture/document-schema.js'
 import { extractedContentSchema } from './capture-response.js'
 import { webUrlSchema, lowercaseUuidSchema } from '../validation/values.js'
-import type { WorkspaceCreationResult } from 'delightful-local-first/workspace/creation/contracts'
+import type { DomainTransactionResult } from 'delightful-local-first/transactions/contracts'
 import type { SaveRequest, SaveResult, SyncReceipt } from './storage.js'
 export type { CaptureDocument } from '../capture/capture-document-schema.js'
 import type { CaptureDocument } from '../capture/capture-document-schema.js'
@@ -24,9 +24,9 @@ export type ArticleSaveResult =
 	| (SaveResult & { ready?: boolean })
 	| { kind: 'duplicate'; operationId: string; ready: boolean; receipts: SyncReceipt[] }
 export type ArticleDraft = { article: CaptureDocument; content?: SaveRequest; target: string }
-export type ArticleStageResult = WorkspaceCreationResult<ArticleDraft, SyncReceipt>
+export type ArticleStageResult = DomainTransactionResult<ArticleDraft, SyncReceipt>
 export type ArticleStageInput = {
-	attempt: { operationId: string; workspaceId: string; membershipId: string; draft: ArticleDraft }
+	attempt: { operationId: string; draft: ArticleDraft }
 }
 export type ArticleStageOperation = (
 	spawn: import('../machines/children.js').ChildSpawner,
@@ -46,12 +46,14 @@ export type ArticleSaveCapability = {
 	attach: ArticleStageOperation
 	content: ContentOperation
 }
+export type LibraryDocument = Document & { createdAt: Date; failure: string | null }
 export type LibraryArticle = Pick<Document, 'id' | 'readingProgress'> & {
+	contentKind?: 'article' | 'epub'
 	excerpt?: string
 	trashed?: boolean
 	tags?: import('../capture/tags.js').Tag[]
 	tagVocabulary?: import('../capture/tags.js').Tag[]
-	status?: 'inbox' | 'later' | 'archive'
+	status?: z.output<typeof import('../capture/document-schema.js').documentReadingStatusSchema>
 	favorite?: boolean
 	title: string
 	url: string | null

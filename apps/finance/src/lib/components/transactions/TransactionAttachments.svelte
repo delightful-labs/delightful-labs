@@ -1,10 +1,17 @@
 <script module lang="ts">
-	export type AttachmentImage = { id: string; fileId: string; name: string; source: string }
+	export type AttachmentImage = {
+		id: string
+		fileId: string
+		name: string
+		source: string
+		mimeType: string
+	}
 </script>
 
 <script lang="ts">
 	import { AvatarImageTile, Button } from 'delightful-ui'
 	import { m } from '#lib/paraglide/messages.js'
+	import { isTransactionImageType } from '#lib/domain/transaction-attachments.js'
 	let {
 		images,
 		canEdit = false,
@@ -29,17 +36,22 @@
 		<AvatarImageTile
 			name={image.name}
 			preview={image.source}
+			mediaType={image.mimeType}
+			openLabel={m['actions.open_subject']({ subject: m['nouns.attachment']({ count: 1 }) })}
+			downloadLabel={image.mimeType === 'application/pdf'
+				? m['actions.download_subject']({ subject: m['nouns.attachment']({ count: 1 }) })
+				: undefined}
 			downloadUrl={image.source}
 			alt={m['images.preview_name']({ name: image.name })}
-			infoLabel={m['labels.subject_details']({ subject: m['nouns.image']({ count: 1 }) })}
+			infoLabel={m['labels.subject_details']({ subject: m['nouns.attachment']({ count: 1 }) })}
 			closeLabel={m['actions.close']()}
-			removeLabel={m['actions.remove_subject']({ subject: m['nouns.image']({ count: 1 }) })}
+			removeLabel={m['actions.remove_subject']({ subject: m['nouns.attachment']({ count: 1 }) })}
 			removeAccessibleLabel={m['actions.remove_name']({ name: image.name })}
 			disabled={removingIds.includes(image.id)}
 			onremove={canEdit && onremove ? () => onremove?.(image.id) : undefined}
 		>
 			{#snippet actions(closePreview)}
-				{#if canEdit && onedit}
+				{#if canEdit && onedit && isTransactionImageType(image.mimeType)}
 					<Button
 						type="button"
 						disabled={!editableIds.includes(image.id)}

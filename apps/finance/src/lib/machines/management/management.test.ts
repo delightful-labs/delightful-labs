@@ -20,7 +20,9 @@ const category = {
 	name: 'Food',
 	kind: 'expense',
 	isSystem: false,
-	archivedAt: null
+	archivedAt: null,
+
+	deleted: false
 } satisfies ManagementObservation['categories'][number]
 const tag = {
 	id: 'tag',
@@ -32,6 +34,10 @@ const tag = {
 } satisfies ManagementObservation['tags'][number]
 function facts(): ManagementObservation {
 	return {
+		accounts: [],
+		accountCategories: [],
+		accountTags: [],
+		grants: [],
 		binding,
 		identityId: 'user',
 		organizationId: 'org',
@@ -56,6 +62,76 @@ function policy(f: ManagementObservation) {
 	).readiness
 }
 describe('category/tag policy', () => {
+	it('lets a collaborator manage available definitions and rejects stale membership scope', () => {
+		const f = facts()
+		if (!f.membership) throw new Error('Missing membership')
+		const account = {
+			id: 'account',
+			organizationId: 'org',
+			name: 'Shared',
+			kind: 'cash',
+			currency: 'USD',
+			archivedAt: null
+		} satisfies ManagementObservation['accounts'][number]
+		const observation: ManagementObservation = {
+			...f,
+			membership: { ...f.membership, role: 'member', accountAccessMode: 'selected' },
+			accounts: [account],
+			grants: [{ accountId: account.id, access: 'write', membershipId: f.membership.id }],
+			categories: [category],
+			accountCategories: [
+				{
+					id: 'category-link',
+					organizationId: 'org',
+					accountId: account.id,
+					categoryId: category.id
+				}
+			],
+			tags: [tag],
+			accountTags: [
+				{ id: 'tag-link', organizationId: 'org', accountId: account.id, tagId: tag.id }
+			],
+			intent: { kind: 'archiveTag', id: tag.id, organizationId: 'org', action: 'archive' }
+		}
+		expect(policy(observation)).toEqual({ kind: 'ready' })
+		expect(
+			policy({
+				...observation,
+				grants: [{ accountId: account.id, access: 'write', membershipId: 'retired' }]
+			})
+		).toEqual({ kind: 'blocked', reason: 'readOnly' })
+		expect(
+			policy({
+				...observation,
+				intent: { kind: 'createCategory', categoryKind: 'expense', name: 'Food' }
+			})
+		).toEqual({ kind: 'blocked', reason: 'readOnly' })
+		expect(
+			policy({
+				...observation,
+				intent: {
+					kind: 'createTag',
+					tagKind: 'expense',
+					name: 'New',
+					categoryId: category.id,
+					accountId: account.id
+				}
+			})
+		).toEqual({ kind: 'ready' })
+		expect(
+			policy({
+				...observation,
+				categories: [],
+				intent: {
+					kind: 'createTag',
+					tagKind: 'expense',
+					name: 'New',
+					categoryId: category.id,
+					accountId: account.id
+				}
+			})
+		).toEqual({ kind: 'blocked', reason: 'unavailableReference' })
+	})
 	it.each([
 		[{ sessionReady: false }, 'sessionUnavailable'],
 		[{ binding: {} }, 'sessionUnavailable'],
@@ -93,7 +169,7 @@ describe('category/tag policy', () => {
 		const f = facts()
 		if (!f.membership) throw new Error('fixture')
 		f.membership = { ...f.membership, role }
-		expect(policy(f).kind).toBe(role === 'viewer' ? 'blocked' : 'ready')
+		expect(policy(f).kind).toBe(role === 'owner' || role === 'admin' ? 'ready' : 'blocked')
 	})
 	it('rejects mismatched membership identities and archived references', () => {
 		const f = facts()
@@ -296,5 +372,42 @@ describe('category/tag policy', () => {
 			settlement: 'locallyPersisted'
 		})
 		active.stop()
+	})
+})
+
+describe('global tag management policy', () => {
+	it('blocks full-fold rename collisions only within the matching transaction kind', () => {
+		const source = { ...tag, name: 'Straße' },
+			other = { ...tag, id: 'other', name: 'Other' }
+		const observation = {
+			...facts(),
+			tags: [source, other],
+			intent: {
+				kind: 'archiveTag',
+				id: 'other',
+				organizationId: 'org',
+				action: 'rename',
+				name: 'STRASSE'
+			}
+		} satisfies ManagementObservation
+		expect(policy(observation)).toEqual({ kind: 'blocked', reason: 'duplicateName' })
+		expect(policy({ ...observation, tags: [{ ...source, kind: 'income' }, other] })).toEqual({
+			kind: 'ready'
+		})
+	})
+	it('requires writable availability for ordinary member management', () => {
+		const f = facts()
+		if (!f.membership) throw new Error('fixture')
+		const intent = {
+			kind: 'archiveTag',
+			id: tag.id,
+			organizationId: 'org',
+			action: 'archive'
+		} satisfies NonNullable<ManagementObservation['intent']>
+		expect(policy({ ...f, intent })).toEqual({ kind: 'ready' })
+		expect(policy({ ...f, intent, membership: { ...f.membership, role: 'member' } })).toEqual({
+			kind: 'blocked',
+			reason: 'readOnly'
+		})
 	})
 })

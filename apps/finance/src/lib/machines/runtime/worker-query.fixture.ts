@@ -17,6 +17,8 @@ export function queryFacts(overrides: Partial<FinanceQueryFacts> = {}): FinanceQ
 		grants: [],
 		categories: [],
 		tags: [],
+		accountCategories: [],
+		accountTags: [],
 		transaction: undefined,
 		transactions: [],
 		...overrides

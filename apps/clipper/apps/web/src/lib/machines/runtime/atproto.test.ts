@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 function fixture(
 	callbackAttempt: string | null = null,
 	clock?: SimulatedClock,
-	now?: () => number
+	now: (() => number) | undefined = clock ? () => clock.now() : undefined
 ) {
 	const redirect = vi.fn(),
 		returned = vi.fn()
@@ -218,6 +218,8 @@ it.each([
 )
 
 it('ignores a late completion result and only admits a new authorization attempt on explicit BEGIN', async () => {
+	let hostTime = 0
+	vi.spyOn(performance, 'now').mockImplementation(() => (hostTime += 10))
 	const body = Promise.withResolvers<unknown>(),
 		first = new Response(),
 		clock = new SimulatedClock(),
@@ -239,7 +241,11 @@ it('ignores a late completion result and only admits a new authorization attempt
 			Response.json({ url: 'https://provider.example.invalid/new-attempt' })
 		)
 		f.actor.send({ type: 'BEGIN', handle: 'reader.example.invalid' })
-		await waitFor(f.actor, (snapshot) => snapshot.matches('redirecting'))
+		await waitFor(
+			f.actor,
+			(snapshot) => snapshot.matches('redirecting') || snapshot.matches('failed')
+		)
+		expect(f.actor.getSnapshot().matches('redirecting')).toBe(true)
 		expect(fetch).toHaveBeenCalledTimes(2)
 		expect(f.redirect).toHaveBeenCalledExactlyOnceWith(
 			'https://provider.example.invalid/new-attempt'

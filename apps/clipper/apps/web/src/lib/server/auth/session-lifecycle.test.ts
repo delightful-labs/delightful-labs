@@ -1,9 +1,10 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeSignature } from 'better-auth/crypto'
-import { createJazz, sqlite } from 'jazz-tools/backend'
+import { createJazz, files, sqlite } from 'jazz-tools/backend'
 import { z } from 'zod'
 import { app } from '../../backend/jazz/jazz.generated.js'
 import permissions from '../../backend/jazz/jazz.permissions.json' with { type: 'json' }
@@ -19,9 +20,11 @@ afterEach(() => vi.unstubAllGlobals())
 
 async function fixture() {
 	const directory = await mkdtemp(join(tmpdir(), 'clipper-auth-lifecycle-'))
-	const open = () => createJazz({ app, permissions, store: sqlite({ path: directory }) })
+	const open = () =>
+		createJazz({ app, permissions, store: sqlite({ path: directory, blobs: files() }) })
 	let jazz = open()
-	const configure = () => createAuthServer({ db: () => jazz.db, schema: app }, { origin, secret })
+	let database = await getJazzBackendDb(jazz)
+	const configure = () => createAuthServer({ db: () => database, schema: app }, { origin, secret })
 	let auth = configure()
 	try {
 		const context = await auth.$context
@@ -38,7 +41,7 @@ async function fixture() {
 			userId: user.id,
 			session,
 			config: context.sessionConfig,
-			db: () => jazz.db,
+			db: () => database,
 			request: (path = '/get-session', body?: { token?: string }) =>
 				auth.handler(
 					new Request(origin + '/api/auth' + path, {
@@ -50,6 +53,7 @@ async function fixture() {
 			reopen: async () => {
 				await jazz.close()
 				jazz = open()
+				database = await getJazzBackendDb(jazz)
 				auth = configure()
 			},
 			close: async () => {

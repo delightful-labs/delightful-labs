@@ -42,7 +42,9 @@ const input: Input = {
 			name: 'Expense',
 			kind: 'expense',
 			isSystem: true,
-			archivedAt: null
+
+			archivedAt: null,
+			deleted: false
 		},
 		{
 			id: id(7),
@@ -50,7 +52,9 @@ const input: Input = {
 			name: 'Income',
 			kind: 'income',
 			isSystem: true,
-			archivedAt: null
+
+			archivedAt: null,
+			deleted: false
 		}
 	],
 	raw: { id: 'transaction', amount: '-12.34', posted: 1792000000, description: 'Imported expense' }
@@ -80,6 +84,12 @@ function start(current: Input = input, rows: TransactionRow[] = []) {
 }
 
 describe('transaction import decisions', () => {
+	it('uses the workspace system definition without copying its identity', async () => {
+		const { actor, persist } = start(input)
+		await expect(toPromise(actor)).resolves.toEqual({ kind: 'imported' })
+		expect(actor.getSnapshot().context.values?.categoryId).toBe(input.categories[0]?.id)
+		expect(persist).toHaveBeenCalledOnce()
+	})
 	it.each([
 		{ reason: 'invalidSchema', change: { raw: {} } },
 		{ reason: 'pending', change: { raw: { ...raw, pending: true } } },

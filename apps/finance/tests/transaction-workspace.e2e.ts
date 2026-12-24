@@ -18,6 +18,71 @@ async function seed(
 for (const desktop of [true, false]) {
 	for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
 		test(
+			`${desktop ? 'desktop' : 'mobile'} ${kind} Add stays clickable over transaction rows`,
+			{ tag: ['@transactions'] },
+			async ({ page }) => {
+				await page.setViewportSize({ width: desktop ? 1440 : 390, height: 900 })
+				const workspaceId = await seed(page, 25, kind)
+				const path = kind === 'income' ? '/income' : '/expenses'
+				await page.goto(`${path}?workspace=${workspaceId}`)
+				const main = pageContent(page)
+				const rows = main.getByRole('listitem').filter({
+					has: page.getByRole('link', { name: /^Transaction details:/ })
+				})
+				await expect(rows).toHaveCount(25)
+				// Keep the row-wide link working as well as the overlapping Add control.
+				await rows.first().click({ position: { x: 2, y: 2 } })
+				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('1.00')
+				if (!desktop) await page.goto(`${path}?workspace=${workspaceId}`)
+				const add = main.getByRole('link', {
+					name: kind === 'income' ? 'Add Income' : 'Add Expenses',
+					exact: true
+				})
+				await expect(add).toBeVisible()
+				await expect
+					.poll(async () => {
+						const box = await add.boundingBox()
+						if (!box) return false
+						const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+						return rows.evaluateAll(
+							(items, point) =>
+								items.some((item) => {
+									const bounds = item.getBoundingClientRect()
+									return (
+										bounds.left < point.x &&
+										bounds.right > point.x &&
+										bounds.top < point.y &&
+										bounds.bottom > point.y
+									)
+								}),
+							center
+						)
+					})
+					.toBe(true)
+				await add.click()
+				await expectWorkspaceUrl(page, `${path}/new`, workspaceId)
+				await expect(main.getByLabel('Amount', { exact: true })).toHaveValue('')
+				await expect(main.getByLabel('Amount', { exact: true })).toBeFocused()
+				const memo = main.getByLabel('Memo (additional notes)', { exact: true })
+				await memo.fill('Keep typing here')
+				await financeFixture(page, 'transaction-workspace.e2e:14', {
+					count: 0,
+					kind,
+					bookedOn: '2026-10-19'
+				})
+				await expect(
+					main.getByRole('option', { name: 'Workspace ledger · USD', exact: true })
+				).toHaveCount(2)
+				await expect(memo).toBeFocused()
+				await expect(memo).toHaveValue('Keep typing here')
+			}
+		)
+	}
+}
+
+for (const desktop of [true, false]) {
+	for (const kind of ['expense', 'income'] satisfies ('expense' | 'income')[]) {
+		test(
 			`${desktop ? 'desktop' : 'mobile'} ${kind} list filters combine and retain search across reloads`,
 			{ tag: ['@transactions'] },
 			async ({ page }) => {
@@ -40,7 +105,11 @@ for (const desktop of [true, false]) {
 				const path = kind === 'income' ? '/income' : '/expenses'
 				await page.goto(`${path}?workspace=${workspaceId}`)
 				const initialList = pageContent(page)
-				await expect(initialList.locator('.entries > li')).toHaveCount(25)
+				await expect(
+					initialList
+						.getByRole('listitem')
+						.filter({ has: page.getByRole('link', { name: /^Transaction details:/ }) })
+				).toHaveCount(25)
 				await initialList.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 				await expect(initialList.getByRole('radio', { name: 'Custom', exact: true })).toBeChecked()
 				await expect(initialList.getByLabel('Start Date', { exact: true })).toHaveValue('')
@@ -55,11 +124,21 @@ for (const desktop of [true, false]) {
 				})
 				await page.goto(`${path}?workspace=${workspaceId}`)
 				const main = pageContent(page)
-				const rows = main.locator('.entries > li')
+				const rows = main
+					.getByRole('listitem')
+					.filter({ has: page.getByRole('link', { name: /^Transaction details:/ }) })
 				const search = main.getByRole('searchbox', { name: 'Search Transactions', exact: true })
 				await expect(rows).toHaveCount(25)
 				await main.getByRole('link', { name: 'Page 2', exact: true }).click()
 				await expect(rows).toHaveCount(3)
+				await main.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
+				const tagFilter = main.getByRole('combobox', { name: 'Filter Tag', exact: true })
+				await tagFilter.selectOption({ label: 'Business tag' })
+				const selectedTag = await tagFilter.inputValue()
+				await expect(page).toHaveURL(
+					(url) => !url.searchParams.has('page') && url.searchParams.get('tag') === selectedTag
+				)
+				await expect(rows).toHaveCount(1)
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('  CLIENT business TRAVEL ticket ')
 				await expect(page).toHaveURL(
@@ -69,7 +148,7 @@ for (const desktop of [true, false]) {
 				)
 				await expect(rows).toHaveCount(1)
 				await expect(rows).toContainText('Conference ticket')
-				await expect(main.getByLabel('Daily total: TSh 12.34', { exact: true })).toBeVisible()
+				await expect(main.getByLabel('Daily total: TZS 12.34', { exact: true })).toBeVisible()
 				await main.getByRole('button', { name: 'Filter Transactions', exact: true }).click()
 				await main
 					.getByRole('combobox', { name: 'Filter Category', exact: true })
@@ -90,6 +169,7 @@ for (const desktop of [true, false]) {
 				await expect(
 					main.getByRole('combobox', { name: 'Filter Currency', exact: true })
 				).toHaveValue('TZS')
+				await expect(tagFilter).toHaveValue(selectedTag)
 				await expect(rows).toHaveCount(1)
 				await main
 					.getByRole('combobox', { name: 'Filter Currency', exact: true })
@@ -97,6 +177,7 @@ for (const desktop of [true, false]) {
 				await expect(rows).toHaveCount(0)
 				await main.getByRole('combobox', { name: 'Filter Currency', exact: true }).selectOption('')
 				await main.getByRole('combobox', { name: 'Filter Category', exact: true }).selectOption('')
+				await tagFilter.selectOption('')
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('')
 				const datesGroup = main.getByRole('group', { name: 'Filter Dates', exact: true })
@@ -142,7 +223,7 @@ for (const desktop of [true, false]) {
 				await month.check()
 				await expect(start).toHaveCount(0)
 				await expect(rows).toHaveCount(25)
-				await expect(main.getByLabel('Daily total: $27.00', { exact: true })).toBeVisible()
+				await expect(main.getByLabel('Daily total: USD 27.00', { exact: true })).toBeVisible()
 				await main.getByRole('button', { name: 'Search Transactions', exact: true }).click()
 				await search.fill('Seed')
 				await page.keyboard.press('Escape')
@@ -213,15 +294,13 @@ for (const desktop of [true, false]) {
 					if (valid) await amount.fill('12.34')
 					expect(
 						await main
-							.locator('form')
-							.evaluate((form) => form instanceof HTMLFormElement && form.checkValidity())
+							.getByRole('button', { name: 'Save Transaction', exact: true })
+							.evaluate(
+								(button) => button instanceof HTMLButtonElement && button.form?.checkValidity()
+							)
 					).toBe(valid)
 					const cancel = main.getByRole('button', { name: 'Cancel', exact: true })
 					await expect(cancel).toHaveAttribute('type', 'button')
-					await expect(cancel).not.toHaveClass(/\bprimary\b/)
-					await expect(
-						main.getByRole('button', { name: 'Save Transaction', exact: true })
-					).toHaveClass(/\bprimary\b/)
 					await cancel.click()
 					await expectWorkspaceUrl(page, base, workspaceId)
 					await expect(
@@ -342,10 +421,16 @@ test(
 		await expect(reopen).toBeFocused()
 		await reopen.click()
 		const day = drawer.locator('details').first()
+		const firstDayEntry = day
+			.getByRole('link', { name: /^Transaction details:/, includeHidden: true })
+			.first()
 		await expect(day).toHaveAttribute('open', '')
 		await day.locator('summary').click()
 		await expect(day).not.toHaveAttribute('open', '')
+		await expect(firstDayEntry).toBeHidden()
 		await day.locator('summary').click()
+		await expect(day).toHaveAttribute('open', '')
+		await expect(firstDayEntry).toBeVisible()
 		await drawer.getByRole('link', { name: 'Page 2', exact: true }).click()
 		await expectWorkspaceUrl(page, '/expenses', workspaceId, '2')
 		await expect(rows).toHaveCount(1)
@@ -353,7 +438,7 @@ test(
 		const rowLink = item.getByRole('link')
 		await expect(rowLink).toHaveCount(1)
 		await expect(item).not.toContainText('Workspace ledger')
-		await expect(rowLink).toHaveAccessibleName(/^Transaction details:.*\$1\.00$/)
+		await expect(rowLink).toHaveAccessibleName(/^Transaction details:.*USD\s1\.00$/)
 		await rowLink.focus()
 		await expect(rowLink).toBeFocused()
 		// The stretched native anchor includes the padding around the row content.

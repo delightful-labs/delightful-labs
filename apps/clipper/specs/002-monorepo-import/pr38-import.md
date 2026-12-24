@@ -22,7 +22,7 @@ bounded library previews in the worker, and queues featured images through the
 existing offline image workflow. The original two additive migrations and
 snapshots are retained unchanged, with no refetch, destructive reset or backfill.
 The source authorization and migration contract remain in
-[the metadata memory](../../docs/memory/article-metadata.md).
+[the metadata memory](../../.specify/memory/article-metadata.md).
 
 All implementation files match the source PR byte for byte. Import adaptations
 retain the enabled Linux sign-in cases and exact offline icon expectations, and

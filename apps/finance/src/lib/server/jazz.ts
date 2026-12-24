@@ -1,14 +1,16 @@
+import { vercel, perBranch } from 'jazz-tools/vercel'
 import { createJazzAuthHandlers } from 'delightful-local-first/backend/jazz/auth'
 import { configuredAuth } from './auth.js'
 import type { CreateJazzOptions, Jazz } from 'jazz-tools/backend'
 import { developmentJazz } from './jazz-development.js'
-import { createJazz, memory, sqlite, vercel, perBranch } from 'jazz-tools/backend'
+import { createJazz, memory, files, sqlite } from 'jazz-tools/backend'
 import { app } from '../queries.js'
 import permissions from '../jazz.permissions.json' with { type: 'json' }
 
 // Keep the qualified local store; Vercel uses the SDK's native environment/branch namespace.
 const store = process.env.VERCEL
 	? vercel({
+			region: 'iad1',
 			namespace: ({ environment, branch }) =>
 				environment === 'production' ? 'production' : perBranch(branch),
 			vcpus: 1,
@@ -18,7 +20,7 @@ const store = process.env.VERCEL
 		})
 	: process.env.FINANCE_EPHEMERAL_JAZZ === 'true' || process.env.VITEST
 		? memory()
-		: sqlite({ path: '.jazz/alpha60/finance' })
+		: sqlite({ path: '.jazz/alpha60/finance', blobs: files() })
 const publicUrl = process.env.VERCEL
 	? [
 			process.env.VERCEL_URL,

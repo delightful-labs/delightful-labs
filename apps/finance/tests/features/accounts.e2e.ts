@@ -8,6 +8,7 @@ import {
 	selectWorkspace
 } from '../helpers/ui.js'
 import type { OrganizationMember } from '../../src/lib/queries.js'
+import type { AccountSharingBundle } from '../../src/lib/validation/accounts.js'
 
 test(
 	'account list shows an empty result and newly created accounts',
@@ -162,32 +163,47 @@ const archiveScenarios: {
 	role: NonNullable<OrganizationMember['role']>
 	mode: OrganizationMember['accountAccessMode']
 	grant?: 'read' | 'write'
-	write: boolean
+	canArchive: boolean
+	sharingBundle?: AccountSharingBundle
 }[] = [
-	{ name: 'admin', role: 'admin', mode: 'selected', write: true },
-	{ name: 'member with all access', role: 'member', mode: 'all', write: true },
+	{ name: 'admin', role: 'admin', mode: 'selected', canArchive: true },
+	{ name: 'member with all access', role: 'member', mode: 'all', canArchive: false },
 	{
 		name: 'member with a write grant',
 		role: 'member',
 		mode: 'selected',
 		grant: 'write',
-		write: true
+		canArchive: false
+	},
+	{
+		name: 'member with settings opt-in',
+		role: 'member',
+		mode: 'selected',
+		grant: 'write',
+		sharingBundle: 'collaboratorWithSettings',
+		canArchive: true
 	},
 	{
 		name: 'member with a read grant',
 		role: 'member',
 		mode: 'selected',
 		grant: 'read',
-		write: false
+		canArchive: false
 	},
-	{ name: 'viewer with a write grant', role: 'viewer', mode: 'all', grant: 'write', write: false }
+	{
+		name: 'viewer with a write grant',
+		role: 'viewer',
+		mode: 'all',
+		grant: 'write',
+		canArchive: false
+	}
 ]
 
 for (const scenario of archiveScenarios) {
 	test(
 		`account archive permissions: ${scenario.name}`,
 		{ tag: ['@account-archive', '@permissions', '@accounts'] },
-		async ({ page, browser, baseURL }) => {
+		async ({ page, browser, baseURL }, testInfo) => {
 			await start(page)
 			const organizationId = await page
 				.getByLabel('Current Workspace', { exact: true })
@@ -195,8 +211,15 @@ for (const scenario of archiveScenarios) {
 			const subjectContext = await browser.newContext({
 				baseURL: baseURL ?? 'http://127.0.0.1:5173'
 			})
+			const diagnostics: Promise<unknown>[] = []
 			try {
 				const subject = await subjectContext.newPage()
+				subject.on('console', (message) => {
+					if (message.text().startsWith('[state-machine]'))
+						diagnostics.push(
+							Promise.allSettled(message.args().map((argument) => argument.jsonValue()))
+						)
+				})
 				await start(subject)
 				const subjectId = await financeFixture(subject, 'features/accounts.e2e:303')
 				const accountId = await financeFixture(page, 'features/accounts.e2e:304', {
@@ -217,8 +240,18 @@ for (const scenario of archiveScenarios) {
 					.filter({ has: subject.getByRole('cell', { name: 'Permission checking', exact: true }) })
 				await expect(row).toBeVisible()
 				const accountActions = await openAccountActions(subject, 'Permission checking')
+				await expect(
+					accountActions.getByRole('textbox', { name: 'Account name', exact: true })
+				).toHaveCount(scenario.canArchive ? 1 : 0)
 				const archive = accountActions.getByRole('button', { name: 'Archive', exact: true })
-				if (scenario.write) {
+				if (scenario.canArchive) {
+					const dialog = subject.getByRole('dialog')
+					await dialog.getByLabel('Account name').fill('Permission renamed')
+					await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+					await expect(dialog.getByRole('status')).toHaveText('Account Permission renamed saved.')
+					await dialog.getByLabel('Account name').fill('Permission checking')
+					await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+					await expect(dialog.getByRole('status')).toHaveText('Account Permission checking saved.')
 					await expect(archive).toBeEnabled()
 					await archive.click()
 					await expect(
@@ -235,8 +268,12 @@ for (const scenario of archiveScenarios) {
 				}
 				await expect
 					.poll(() => financeFixture(page, 'features/accounts.e2e:378', accountId))
-					.toEqual({ exists: true, archived: scenario.write })
+					.toEqual({ exists: true, archived: scenario.canArchive })
 			} finally {
+				await testInfo.attach('machine-diagnostics', {
+					body: JSON.stringify(await Promise.allSettled(diagnostics)),
+					contentType: 'application/json'
+				})
 				await subjectContext.close()
 			}
 		}

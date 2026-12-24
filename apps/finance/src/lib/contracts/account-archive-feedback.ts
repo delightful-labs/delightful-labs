@@ -1,7 +1,7 @@
+import { workflowMessage } from 'delightful-local-first/feedback'
 import { z } from 'zod'
-import type { ArchiveResult } from '../machines/accounts/account-archive-operation.js'
 
-export const accountArchiveFeedback = z.strictObject({
+export const accountArchiveFeedback = workflowMessage.extend({
 	outcome: z.enum([
 		'succeeded',
 		'invalid',
@@ -13,13 +13,7 @@ export const accountArchiveFeedback = z.strictObject({
 		'closed'
 	]),
 	settlement: z.enum(['notStarted', 'locallyPersisted', 'rejected', 'unknown']),
-	name: z.string()
+	name: z.string(),
+	variant: workflowMessage.shape.variant.extract(['success', 'error'])
 })
 export type AccountArchiveFeedback = z.infer<typeof accountArchiveFeedback>
-export function projectAccountArchiveFeedback(
-	result: ArchiveResult | undefined
-): AccountArchiveFeedback | null {
-	return result
-		? { outcome: result.outcome, settlement: result.settlement, name: result.request.name }
-		: null
-}

@@ -48,3 +48,7 @@ export function recoveryMessages(): RecoveryMessages {
 		retry: t('actions.retry')
 	}
 }
+
+/** Existing action templates applied to a concrete user-owned label. */
+export const namedAction = (verb: Action, subject: string) =>
+	i18n.t(`actions.${verb}_subject`, { subject })

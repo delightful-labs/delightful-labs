@@ -24,7 +24,7 @@ export function transactionDomainModel<Draft, Facts>(
 	const actors = {
 		read: createAsyncLogic({
 			run: ({ input }: { input: TransactionDomainInput<Draft> }) =>
-				read(input.resource, input.attempt.draft, input.attempt.operationId)
+				input.call(() => read(input.resource, input.attempt.draft, input.attempt.operationId))
 		})
 	}
 	return setup({

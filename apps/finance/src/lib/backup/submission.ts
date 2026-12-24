@@ -3,6 +3,7 @@ import type { prepareJazzArchiveExport } from 'delightful-local-first/backend/ja
 type Protection = Parameters<typeof prepareJazzArchiveExport>[0]['protection']
 export type BackupSubmission = Readonly<{
 	validPassword: boolean
+	targetWorkspaceId?: string | undefined
 	release(): void
 	toJSON(): { type: 'finance-backup-submission' }
 }>
@@ -11,9 +12,11 @@ const submissions = new WeakMap<BackupSubmission, Protection>()
 /** Integration-boundary capability. Raw passwords never become actor input or context. */
 export function prepareBackupSubmission(
 	protection: 'none' | 'password',
-	password: string
+	password: string,
+	targetWorkspaceId?: string
 ): BackupSubmission {
 	const submission: BackupSubmission = {
+		targetWorkspaceId,
 		validPassword:
 			protection === 'none' ||
 			(password.length > 0 && new TextEncoder().encode(password).length <= 1024),

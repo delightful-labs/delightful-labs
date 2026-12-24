@@ -1,3 +1,4 @@
+import { getJazzBackendDb } from 'delightful-local-first/backend/jazz/hosted-client'
 import type { Socket } from 'node:net'
 import {
 	createAtprotoAuthServer,
@@ -15,15 +16,19 @@ import { app } from '../../src/lib/queries.js'
 import permissions from '../../src/lib/jazz.permissions.json' with { type: 'json' }
 import svg from '@poppanator/sveltekit-svg'
 import { createServer } from 'node:http'
-import { glob, mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { cp, glob, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { extname, join, resolve } from 'node:path'
-import { build } from 'vite'
+import { build, type InlineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
 import { expect as playwrightExpect, chromium, firefox, webkit, type Page } from '@playwright/test'
 import { workerRuntimeBuildConfig } from '../../tooling/jazz-wasm.js'
 import type {} from './client.js'
 
+// These tests handle disposable recovery phrases; keep failure snapshots from copying them.
+process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1'
 const browserExpect = playwrightExpect.configure({ timeout: 15000 })
 
 let directory = '',
@@ -33,6 +38,7 @@ let server: ReturnType<typeof createServer> | undefined
 const fixtureSockets = new Set<Socket>()
 let fixtureJazz: ReturnType<typeof createJazz> | undefined
 let fixtureAuth: ((request: Request) => Promise<Response>) | undefined
+let handoverDocument: 'old' | 'new' | undefined
 async function relayAuth(
 	request: IncomingMessage,
 	response: ServerResponse,
@@ -71,7 +77,9 @@ beforeAll(async () => {
 	await mkdir('.svelte-kit', { recursive: true })
 	directory = await mkdtemp(resolve('.svelte-kit/finance-worker-read-'))
 	const output = join(directory, 'build')
-	await build({
+	let futureBindings: string | undefined
+	let futureBindingsUsed = false
+	const configuration = {
 		...workerRuntimeBuildConfig(),
 		configFile: false,
 		resolve: {
@@ -118,6 +126,12 @@ beforeAll(async () => {
 				{
 					name: 'finance-native-read-controls',
 					enforce: 'pre',
+					load(id) {
+						if (futureBindings && id === resolve('src/lib/jazz.generated.ts')) {
+							futureBindingsUsed = true
+							return futureBindings
+						}
+					},
 					resolveId(source, importer) {
 						if (
 							source === './binding.js' &&
@@ -128,6 +142,8 @@ beforeAll(async () => {
 					},
 					transform(code, id) {
 						if (!/\/runtime\/worker\/application\.worker\.ts$/.test(id)) return
+						const inspection = /application = createActor\(machine, \{\s*inspect,/
+						if (!inspection.test(code)) throw new Error('Native worker inspection hook missing')
 						return code
 							.replace(
 								'import { createFinanceWorkerBinding }',
@@ -135,8 +151,8 @@ beforeAll(async () => {
 							)
 							.replace('input: native', 'input: traceSessionInput(native)')
 							.replace(
-								'application = createActor(machine, {',
-								'application = createActor(machine, { inspect: inspectWorkerFailure,'
+								inspection,
+								'application = createActor(machine, { inspect: event => { inspect(event); inspectWorkerFailure(event) },'
 							)
 					},
 					generateBundle() {
@@ -161,13 +177,64 @@ beforeAll(async () => {
 			minify: false,
 			rolldownOptions: { input: resolve('tests/worker-application/index.html') }
 		}
-	})
+	} satisfies InlineConfig
+	await build(configuration)
 	const assets = new Map<string, { bytes: Buffer; type: string }>()
 	for await (const file of glob('**/*', { cwd: output })) {
 		const path = join(output, file)
 		if (!(await stat(path)).isFile()) continue
 		assets.set('/' + file, {
 			bytes: await readFile(path),
+			type:
+				extname(file) === '.html'
+					? 'text/html'
+					: extname(file) === '.js'
+						? 'application/javascript'
+						: extname(file) === '.css'
+							? 'text/css'
+							: 'application/octet-stream'
+		})
+	}
+	// Generate an actual descendant schema in an owned copy. No application
+	// schema/migration or SDK build-order decision is replaced by the fixture.
+	const futureSource = join(directory, 'future-source')
+	await cp('src', join(futureSource, 'src'), { recursive: true })
+	const schemaPath = join(futureSource, 'src/lib/schema.ts')
+	const schema = await readFile(schemaPath, 'utf8')
+	const anchor = 'export const schema = s.defineSchema(restoreDefinition)'
+	if (!schema.includes(anchor)) throw new Error('Handover schema fixture anchor missing')
+	await writeFile(
+		schemaPath,
+		schema.replace(
+			anchor,
+			'export const schema = s.defineSchema({ ...restoreDefinition, accounts: s.table({ ...restoreDefinition.accounts.columns, upgradeFixture: s.string().optional() }, restoreDefinition.accounts.relations) })'
+		)
+	)
+	const require = createRequire(import.meta.url)
+	const cli = join(require.resolve('jazz-tools/package.json'), '../bin/jazz-tools.js')
+	for (const args of [
+		['migrations', 'create', '--name', 'worker-handover-fixture'],
+		['generate'],
+		['generate', '--check']
+	])
+		execFileSync(process.execPath, [cli, ...args, '--schema-dir', join(futureSource, 'src/lib')], {
+			stdio: 'pipe'
+		})
+	futureBindings = await readFile(join(futureSource, 'src/lib/jazz.generated.ts'), 'utf8')
+	const futureOutput = join(directory, 'future-build')
+	await build({ ...configuration, build: { ...configuration.build, outDir: futureOutput } })
+	if (!futureBindingsUsed) throw new Error('Descendant schema was not included in the worker')
+	futureBindings = undefined
+	for await (const file of glob('**/*', { cwd: futureOutput })) {
+		const path = join(futureOutput, file)
+		if (!(await stat(path)).isFile()) continue
+		const key = file === 'tests/worker-application/index.html' ? '/future.html' : '/' + file
+		const bytes = await readFile(path)
+		const existing = assets.get(key)
+		if (existing && !existing.bytes.equals(bytes))
+			throw new Error('Fixture asset collision: ' + key)
+		assets.set(key, {
+			bytes,
 			type:
 				extname(file) === '.html'
 					? 'text/html'
@@ -226,7 +293,15 @@ beforeAll(async () => {
 			void relayAuth(request, response, fixtureAuth)
 			return
 		}
-		const asset = assets.get(path === '/' ? '/tests/worker-application/index.html' : path)
+		const document =
+			path === '/accounts' && handoverDocument
+				? handoverDocument === 'new'
+					? '/future.html'
+					: '/tests/worker-application/index.html'
+				: path === '/'
+					? '/tests/worker-application/index.html'
+					: path
+		const asset = assets.get(document)
 		response.writeHead(asset ? 200 : 404, {
 			'Content-Type': asset?.type ?? 'text/plain',
 			'Cache-Control': 'no-store'
@@ -275,18 +350,23 @@ async function openDrawerSection(page: Page, name: string) {
 	if ((await section.getAttribute('open')) === null) await section.locator('summary').click()
 	return section
 }
-async function open(page: Page, scope: string, serverUrl = origin + '/jazz') {
-	await page.goto(origin)
+async function configure(page: Page, scope: string, serverUrl = origin + '/jazz') {
 	await page.waitForFunction(() => !!window.financeWorkerReadFixture)
 	await page.evaluate(
-		({ scope, serverUrl }) =>
+		({ scope, serverUrl }) => {
 			window.financeWorkerReadFixture.open({
 				scope,
 				serverUrl,
 				environment: 'worker-read-proof'
-			}),
+			})
+		},
 		{ scope, serverUrl }
 	)
+}
+async function open(page: Page, scope: string, serverUrl = origin + '/jazz', document = '/') {
+	await page.goto(origin + document)
+	if (document !== '/') await page.evaluate(() => history.replaceState(null, '', '/'))
+	await configure(page, scope, serverUrl)
 	await browserExpect
 		.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
 		.toBe('ready')
@@ -317,6 +397,13 @@ async function archiveAccountUI(page: Page, name: string) {
 }
 async function createAccountUI(page: Page, name: string) {
 	await route(page, '/accounts')
+	// Wait for scoped navigation after the Window route has reached its worker.
+	// Startup can still be replacing the automatic workspace selection here.
+	await browserExpect
+		.poll(() =>
+			page.evaluate(() => window.financeWorkerReadFixture.state().workspaceNavigation?.status)
+		)
+		.toBe('scoped')
 	await openDrawerSection(page, 'Accounts')
 	await page
 		.locator('aside')
@@ -343,6 +430,243 @@ async function enterExpenseUI(page: Page, accountId: string, description: string
 }
 for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 	describe(name, () => {
+		it.each(['new', 'old'] satisfies ('new' | 'old')[])(
+			'hands a schema-ordered build to a %s document after pending work and bounds cached reloads',
+			async (document) => {
+				onTestFailed(() => {
+					retained = true
+				})
+				const browser = await engine.launch({ headless: true })
+				const context = await browser.newContext()
+				const old = await context.newPage()
+				let reloads = 0
+				try {
+					const scope = crypto.randomUUID(),
+						workspaceId = crypto.randomUUID(),
+						accountId = crypto.randomUUID()
+					await open(old, scope)
+					const identity = await old.evaluate(
+						() => window.financeWorkerReadFixture.state().identityId
+					)
+					expect(identity).not.toBeNull()
+					expect(
+						await old.evaluate(
+							({ workspaceId, accountId }) =>
+								window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Handover account'),
+							{ workspaceId, accountId }
+						)
+					).toEqual({ ok: true })
+					await selectWorkspaceUI(old, workspaceId)
+					expect(
+						await old.evaluate(
+							({ workspaceId, accountId }) =>
+								window.financeWorkerReadFixture.seedLedger(workspaceId, accountId),
+							{ workspaceId, accountId }
+						)
+					).toEqual({ ok: true })
+					const before = await old.evaluate(
+						(id) => window.financeWorkerReadFixture.transactions(id),
+						workspaceId
+					)
+					expect(before.transactions).toHaveLength(40)
+					expect(await old.evaluate(() => window.financeWorkerReadFixture.holdArchive())).toEqual({
+						ok: true
+					})
+					await archiveAccountUI(old, 'Handover account')
+					await browserExpect(
+						old.getByRole('cell', { name: 'Handover account', exact: true })
+					).toHaveCount(0)
+					old.on('framenavigated', (frame) => {
+						if (frame === old.mainFrame()) reloads++
+					})
+					handoverDocument = document
+					const future = await context.newPage()
+					await open(future, scope, origin + '/jazz', '/future.html')
+					await browserExpect
+						.poll(() => old.evaluate(() => window.financeWorkerReadFixture.state().status))
+						.toBe('closing')
+					expect(reloads).toBe(0)
+					expect(
+						await future.evaluate(() => window.financeWorkerReadFixture.state().identityId)
+					).toBe(identity)
+					const reloaded = old.waitForEvent('domcontentloaded')
+					expect(
+						await old.evaluate(() => window.financeWorkerReadFixture.releaseArchive())
+					).toEqual({ ok: true })
+					await reloaded
+					expect(reloads).toBe(1)
+					await configure(old, scope)
+					await browserExpect
+						.poll(() => old.evaluate(() => window.financeWorkerReadFixture.state().status))
+						.toBe(document === 'new' ? 'ready' : 'failed')
+					expect(reloads).toBe(1)
+					const after = await future.evaluate(
+						(id) => window.financeWorkerReadFixture.transactions(id),
+						workspaceId
+					)
+					expect(after.transactions?.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
+						before.transactions?.toSorted((a, b) => a.id.localeCompare(b.id))
+					)
+					if (document === 'new') {
+						expect(
+							await old.evaluate(() => window.financeWorkerReadFixture.state().identityId)
+						).toBe(identity)
+						await close(old)
+					} else {
+						await browserExpect
+							.poll(() =>
+								old.evaluate(() => window.financeWorkerReadFixture.state().canRetrySession)
+							)
+							.toBe(false)
+					}
+					await close(future)
+				} finally {
+					handoverDocument = undefined
+					await browser.close()
+				}
+			}
+		)
+		it('signs out a phrase account from the sidebar, retains signed-out state after restart and restores its data', async () => {
+			onTestFailed(() => {
+				retained = true
+			})
+			const authority = createJazz({
+				app,
+				permissions,
+				store: memory(),
+				authenticate: acceptDeviceAccounts,
+				basePath: '/logout-' + name + '-jazz',
+				allowedOrigins: [origin]
+			})
+			if (!server) throw new Error('Missing fixture server')
+			fixtureJazz = authority
+			await authority.attach(server)
+			await authority.ready()
+			const serverUrl = origin + authority.basePath,
+				scope = crypto.randomUUID()
+			const profile = await mkdtemp(join(directory, 'phrase-logout-'))
+			let context = await engine.launchPersistentContext(profile, { headless: true })
+			let providerCalls = 0
+			await context.route('**/api/auth/sign-out', async (request) => {
+				providerCalls++
+				await request.fulfill({ status: 503, body: '{}' })
+			})
+			try {
+				let page = await context.newPage()
+				await open(page, scope, serverUrl)
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().workspaceStartup))
+					.toBe('ready')
+				const initial = await page.evaluate(() => window.financeWorkerReadFixture.state())
+				const workspace = initial.workspaces?.[0]
+				if (!workspace) throw new Error('Missing logout workspace')
+				await selectWorkspaceUI(page, workspace.id)
+				await createAccountUI(page, 'Phrase logout wallet')
+				await browserExpect
+					.poll(async () =>
+						(
+							await (
+								await getJazzBackendDb(authority)
+							).all(app.accounts.where({ organizationId: workspace.id }))
+						).map((row) => row.name)
+					)
+					.toContain('Phrase logout wallet')
+				const settings = await openDrawerSection(page, 'Settings')
+				let signOut = settings.getByRole('button', { name: 'Sign out', exact: true })
+				await browserExpect(signOut).toBeVisible()
+				await settings.locator('summary').click()
+				await browserExpect(
+					page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				).toBeHidden()
+				await settings.locator('summary').focus()
+				await settings.locator('summary').press('Enter')
+				await browserExpect(signOut).toBeVisible()
+				await browserExpect(
+					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
+				).toHaveCount(0)
+				await signOut.focus()
+				await signOut.press('Enter')
+				let confirmation = page.getByRole('dialog', { name: 'Sign out', exact: true })
+				await browserExpect(confirmation).toBeVisible()
+				await browserExpect(
+					confirmation.getByRole('button', { name: 'Cancel', exact: true })
+				).toBeFocused()
+				await confirmation.getByRole('button', { name: /show recovery phrase/i }).click()
+				const recovery = page.getByRole('dialog', { name: /account recovery/i })
+				const phrase = await recovery
+					.getByRole('textbox', { name: /your recovery phrase/i })
+					.inputValue()
+				await recovery.getByRole('button', { name: 'Close', exact: true }).click()
+				await browserExpect(confirmation).toBeVisible()
+				await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
+				await browserExpect(confirmation).not.toBeVisible()
+				await browserExpect(signOut).toBeFocused()
+				await browserExpect(
+					page.getByRole('textbox', { name: /your recovery phrase/i })
+				).toHaveCount(0)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.state().identityId)).toBe(
+					initial.identityId
+				)
+				await signOut.click()
+				await page.keyboard.press('Escape')
+				await browserExpect(confirmation).not.toBeVisible()
+				await signOut.click()
+				await confirmation.getByRole('button', { name: 'Sign out', exact: true }).click()
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
+					.toBe('signed-out')
+				expect(providerCalls).toBe(0)
+				await browserExpect(signOut).toHaveCount(0)
+				const login = settings.getByRole('link', { name: 'Login', exact: true })
+				await browserExpect(login).toBeVisible()
+				await settings.locator('summary').click()
+				await browserExpect(
+					page.locator('aside').getByRole('link', { name: 'Login', exact: true })
+				).toBeHidden()
+				await settings.locator('summary').press('Enter')
+				await browserExpect(login).toBeVisible()
+				await login.click()
+				await browserExpect.poll(() => new URL(page.url()).pathname).toBe('/login')
+				await close(page)
+				await context.close()
+				context = await engine.launchPersistentContext(profile, { headless: true })
+				page = await context.newPage()
+				await page.goto(origin + '/')
+				await configure(page, scope, serverUrl)
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
+					.toBe('signed-out')
+				await route(page, '/login')
+				await page.getByRole('textbox', { name: 'Recovery phrase', exact: true }).fill(phrase)
+				await page.getByRole('button', { name: 'Login', exact: true }).click()
+				await browserExpect
+					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().identityId))
+					.toBe(initial.identityId)
+				await openDrawerSection(page, 'Settings')
+				await openDrawerSection(page, 'Accounts')
+				await selectWorkspaceUI(page, workspace.id)
+				await route(page, '/accounts')
+				await browserExpect(
+					page.getByRole('cell', { name: 'Phrase logout wallet', exact: true })
+				).toBeVisible()
+				signOut = page.locator('aside').getByRole('button', { name: 'Sign out', exact: true })
+				confirmation = page.getByRole('dialog', { name: 'Sign out', exact: true })
+				await page.setViewportSize({ width: 390, height: 844 })
+				const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
+				if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+				await signOut.click()
+				await browserExpect(confirmation).toBeVisible()
+				await page.keyboard.press('Escape')
+				await browserExpect(confirmation).not.toBeVisible()
+				await browserExpect(toggle).toBeFocused()
+				await close(page)
+			} finally {
+				fixtureJazz = undefined
+				await context.close()
+				await authority.close()
+			}
+		}, 120_000)
+
 		it('switches to an existing provider account, signs out, recovers local work and reopens offline', async () => {
 			onTestFailed(() => {
 				retained = true
@@ -358,7 +682,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				...createJazzAuthHandlers(() => auth)
 			})
 			auth = createAtprotoAuthServer(
-				{ db: () => authority.db, schema: app },
+				{ db: () => getJazzBackendDb(authority), schema: app },
 				{ origin, secret },
 				{ clientName: 'Delightful Finance', cookiePrefix: 'finance.auth' }
 			)
@@ -571,7 +895,13 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 					})
 				)
 				await route(page, '/account')
-				await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+				await browserExpect(
+					page.getByRole('button', { name: /show recovery phrase/i })
+				).toHaveCount(0)
+				await browserExpect(
+					page.getByText('A recovery phrase is not available for this account.', { exact: true })
+				).toHaveCount(0)
+				await page.locator('aside').getByRole('button', { name: 'Sign out', exact: true }).click()
 				await browserExpect
 					.poll(() => page.evaluate(() => window.financeWorkerReadFixture.state().status))
 					.toBe('signed-out')
@@ -632,9 +962,11 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await open(page, scope, serverUrl)
 				await browserExpect
 					.poll(async () =>
-						(await authority.db.all(app.accounts.where({ organizationId: workspace.id }))).map(
-							(account) => account.name
-						)
+						(
+							await (
+								await getJazzBackendDb(authority)
+							).all(app.accounts.where({ organizationId: workspace.id }))
+						).map((account) => account.name)
 					)
 					.toContain('Created offline after login')
 				await close(page)
@@ -701,13 +1033,152 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await route(page, '/account')
 				await browserExpect(
 					page.getByRole('button', { name: 'Sign out', exact: true })
-				).toHaveCount(0)
+				).toBeVisible()
 				await close(page)
 			} finally {
 				await context.close()
 				await browser.close()
 			}
 		})
+
+		it('keeps transaction actions visible while scrolling and opens category creation from the dropdown without overflow', async () => {
+			const browser = await engine.launch({ headless: true })
+			const page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const workspaceId = crypto.randomUUID(),
+					accountId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Layout wallet'),
+						{ workspaceId, accountId }
+					)
+				).toEqual({ ok: true })
+				await selectWorkspaceUI(page, workspaceId)
+				await route(page, '/expenses/new')
+				const category = page.getByRole('combobox', { name: 'Category', exact: true })
+				const addCategory = category.getByRole('option', { name: 'Add Category', exact: true })
+				const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
+				const cancel = page.getByRole('button', { name: 'Cancel', exact: true })
+				const memo = page.getByRole('textbox', { name: 'Memo (additional notes)', exact: true })
+				await browserExpect(category).toBeVisible()
+				const fieldOrder = () =>
+					save.evaluate((button) => {
+						const form = button.closest('form')
+						if (!form) throw new Error('Missing transaction form')
+						return Array.from(form.elements).flatMap((control) => {
+							if (!(
+								control instanceof HTMLInputElement ||
+								control instanceof HTMLSelectElement ||
+								control instanceof HTMLTextAreaElement
+							))
+								return []
+							return [
+								'amount',
+								'bookedOn',
+								'paymentMethod',
+								'checkNumber',
+								'checkDate',
+								'accountId',
+								'categoryId',
+								'newTags',
+								'description',
+								'memo',
+								'attachments'
+							].includes(control.name)
+								? [control.name]
+								: []
+						})
+					})
+				expect(await fieldOrder()).toEqual([
+					'amount',
+					'bookedOn',
+					'accountId',
+					'categoryId',
+					'newTags',
+					'description',
+					'memo',
+					'attachments'
+				])
+				for (const width of [1280, 390, 320]) {
+					await page.setViewportSize({ width, height: 640 })
+					const toggle = page.getByRole('button', { name: 'Toggle Main navigation', exact: true })
+					if (width <= 768 && (await toggle.getAttribute('aria-expanded')) === 'true')
+						await toggle.click()
+					await category.evaluate((element) => {
+						for (let parent = element.parentElement; parent; parent = parent.parentElement)
+							parent.scrollTop = 0
+					})
+					await browserExpect(save).toBeInViewport()
+					await browserExpect(cancel).toBeInViewport()
+					if (width === 1280) {
+						const amountBounds = await page.getByLabel('Amount', { exact: true }).boundingBox()
+						const dateBounds = await page.getByLabel('Date', { exact: true }).boundingBox()
+						if (!amountBounds || !dateBounds) throw new Error('Missing amount/date controls')
+						expect(dateBounds.x).toBeGreaterThanOrEqual(amountBounds.x + amountBounds.width)
+						expect(Math.abs(dateBounds.y - amountBounds.y)).toBeLessThanOrEqual(2)
+					}
+					await memo.evaluate((element) => {
+						for (let parent = element.parentElement; parent; parent = parent.parentElement)
+							parent.scrollTop = parent.scrollHeight
+					})
+					await browserExpect(save).toBeInViewport()
+					await browserExpect(cancel).toBeInViewport()
+					await browserExpect(memo).toBeInViewport()
+					const memoBounds = await memo.boundingBox(),
+						saveBounds = await save.boundingBox()
+					if (!memoBounds || !saveBounds) throw new Error('Missing transaction controls')
+					expect(memoBounds.y + memoBounds.height).toBeLessThanOrEqual(saveBounds.y)
+					expect(
+						await page.evaluate(() => document.documentElement.scrollWidth)
+					).toBeLessThanOrEqual(width)
+				}
+				await page.setViewportSize({ width: 1280, height: 900 })
+				await browserExpect(
+					page.getByRole('button', { name: 'Add Category', exact: true })
+				).toHaveCount(0)
+				await browserExpect(category.locator('option').last()).toHaveText('Add Category')
+				const previousCategory = await category.inputValue()
+				await category.selectOption((await addCategory.getAttribute('value')) ?? '')
+				const dialog = page.getByRole('dialog', { name: 'Add Category', exact: true })
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(category).toHaveValue(previousCategory)
+				await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+				await browserExpect(category).toBeFocused()
+				await browserExpect(category).toHaveValue(previousCategory)
+				await category.selectOption((await addCategory.getAttribute('value')) ?? '')
+				await browserExpect(dialog).toBeVisible()
+				await dialog.getByLabel('Category name', { exact: true }).fill('Dropdown category')
+				await dialog.getByRole('button', { name: 'Add Category', exact: true }).click()
+				await browserExpect(dialog.getByText(/Dropdown category.*saved/i)).toBeVisible()
+				await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+				await browserExpect(category.locator('option:checked')).toHaveText('Dropdown category')
+				await browserExpect(category).toBeFocused()
+				await cancel.click()
+				await browserExpect.poll(() => new URL(page.url()).pathname).toBe('/expenses')
+				await route(page, '/income/new')
+				const payment = page.getByRole('combobox', { name: 'Payment method', exact: true })
+				await payment.selectOption('check')
+				await browserExpect(page.getByLabel('Check number', { exact: true })).toBeVisible()
+				expect(await fieldOrder()).toEqual([
+					'amount',
+					'bookedOn',
+					'paymentMethod',
+					'checkNumber',
+					'checkDate',
+					'accountId',
+					'categoryId',
+					'newTags',
+					'description',
+					'memo',
+					'attachments'
+				])
+				await close(page)
+			} finally {
+				await browser.close()
+			}
+		}, 60_000)
 
 		it('creates and archives classifications through the shared UI and retains complete history offline', async () => {
 			onTestFailed(() => {
@@ -816,6 +1287,87 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await close(page)
 			} finally {
 				await context.close()
+			}
+		})
+		it('retains an open account draft while the same workspace lease receives a route revision', async () => {
+			const browser = await engine.launch({ headless: true }),
+				page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const workspaceId = crypto.randomUUID(),
+					accountId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Route wallet'),
+						{ workspaceId, accountId }
+					)
+				).toEqual({ ok: true })
+				await page.evaluate(
+					(id) => window.financeWorkerReadFixture.route('/accounts?workspace=' + id),
+					workspaceId
+				)
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => window.financeWorkerReadFixture.state().workspaceNavigation?.status)
+					)
+					.toBe('scoped')
+				await page
+					.locator('aside')
+					.getByRole('button', { name: /add account/i, exact: true })
+					.click()
+				const dialog = page.getByRole('dialog', { name: /add account/i })
+				await browserExpect(dialog).toBeVisible()
+				await dialog.getByLabel(/account name/i).fill('Retained route draft')
+				const original = await page.evaluate(
+					() => window.financeWorkerReadFixture.state().selection
+				)
+				await route(page, '/income')
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => window.financeWorkerReadFixture.state().selection.revision)
+					)
+					.toBeGreaterThan(original.revision)
+				expect(
+					(await page.evaluate(() => window.financeWorkerReadFixture.state().selection)).activation
+				).toEqual(original.activation)
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(dialog.getByLabel(/account name/i)).toHaveValue('Retained route draft')
+				const replacementId = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ workspaceId, accountId }) =>
+							window.financeWorkerReadFixture.seed(workspaceId, accountId, 'Replacement wallet'),
+						{ workspaceId: replacementId, accountId: crypto.randomUUID() }
+					)
+				).toEqual({ ok: true })
+				await page.evaluate(
+					(id) => window.financeWorkerReadFixture.route('/accounts?workspace=' + id),
+					replacementId
+				)
+				await browserExpect
+					.poll(() =>
+						page.evaluate(() => {
+							const view = window.financeWorkerReadFixture.state()
+							return view.workspaceNavigation?.status === 'scoped'
+								? view.selection.workspaceId
+								: null
+						})
+					)
+					.toBe(replacementId)
+				await browserExpect(dialog).toBeHidden()
+				expect(
+					(await page.evaluate(() => window.financeWorkerReadFixture.state().selection)).activation
+				).not.toEqual(original.activation)
+				await page
+					.locator('aside')
+					.getByRole('button', { name: /add account/i, exact: true })
+					.click()
+				await browserExpect(dialog).toBeVisible()
+				await browserExpect(dialog.getByLabel(/account name/i)).toHaveValue('')
+				await close(page)
+			} finally {
+				await browser.close()
 			}
 		})
 		it('binds the shared drawer to worker navigation, scoped links and retained native history', async () => {
@@ -1557,6 +2109,102 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 				await browser.close()
 			}
 		})
+		it('refuses a retired activation through the real client even when packet route metadata matches the current workspace', async () => {
+			onTestFailed(() => {
+				retained = true
+			})
+			const browser = await engine.launch({ headless: true }),
+				page = await browser.newPage()
+			try {
+				await open(page, crypto.randomUUID())
+				const a = crypto.randomUUID(),
+					b = crypto.randomUUID(),
+					accountA = crypto.randomUUID(),
+					accountB = crypto.randomUUID()
+				expect(
+					await page.evaluate(
+						({ a, accountA }) =>
+							window.financeWorkerReadFixture.seed(a, accountA, 'Activation wallet'),
+						{ a, accountA }
+					)
+				).toEqual({ ok: true })
+				expect(
+					await page.evaluate(
+						({ b, accountB }) =>
+							window.financeWorkerReadFixture.seed(b, accountB, 'Other activation wallet'),
+						{ b, accountB }
+					)
+				).toEqual({ ok: true })
+				await selectWorkspaceUI(page, a)
+				const wallet = page.getByRole('cell', { name: 'Activation wallet', exact: true })
+				await browserExpect(wallet).toBeVisible()
+				const original = await page.evaluate(() => {
+					const view = window.financeWorkerReadFixture.state()
+					return { sessionRevision: view.sessionRevision, selection: view.selection }
+				})
+				await selectWorkspaceUI(page, b)
+				await browserExpect(
+					page.getByRole('cell', { name: 'Other activation wallet', exact: true })
+				).toBeVisible()
+				await selectWorkspaceUI(page, a)
+				await browserExpect(wallet).toBeVisible()
+				await browserExpect
+					.poll(() =>
+						page.evaluate(
+							(accountA) =>
+								window.financeWorkerReadFixture
+									.state()
+									.accounts.find((account) => account.id === accountA)?.archiveAction,
+							accountA
+						)
+					)
+					.toBe('available')
+				const fresh = await page.evaluate(() => {
+					const view = window.financeWorkerReadFixture.state()
+					return { sessionRevision: view.sessionRevision, selection: view.selection }
+				})
+				if (!original.selection.activation || !fresh.selection.activation)
+					throw new Error('Missing native activation envelope')
+				expect(fresh.selection.activation.epoch).toBeGreaterThan(
+					original.selection.activation.epoch
+				)
+				const delayed = {
+					sessionRevision: fresh.sessionRevision,
+					selection: { ...fresh.selection, activation: original.selection.activation }
+				}
+				const originalUrl = page.url()
+				await page.evaluate(
+					(delayed) => window.financeWorkerReadFixture.filtersWithScope(delayed),
+					delayed
+				)
+				expect(page.url()).toBe(originalUrl)
+
+				await page.evaluate(
+					({ accountA, delayed }) =>
+						window.financeWorkerReadFixture.archiveWithScope(accountA, delayed),
+					{ accountA, delayed }
+				)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.archiveCalls())).toEqual({
+					ok: true,
+					archiveCalls: 0
+				})
+				await browserExpect(wallet).toBeVisible()
+				await page.evaluate(
+					({ accountA, fresh }) =>
+						window.financeWorkerReadFixture.archiveWithScope(accountA, fresh),
+					{ accountA, fresh }
+				)
+				await browserExpect(wallet).toHaveCount(0)
+				expect(await page.evaluate(() => window.financeWorkerReadFixture.archiveCalls())).toEqual({
+					ok: true,
+					archiveCalls: 1
+				})
+				await close(page)
+			} finally {
+				await browser.close()
+			}
+		})
+
 		it('saves expense and income through the real transaction form in the application Worker', async () => {
 			onTestFailed(() => {
 				retained = true
@@ -1805,11 +2453,11 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
 					.toBe(-4000n)
 				await route(page, '/expenses')
 				await browserExpect(page.getByText(/^Ledger record \d+$/)).toHaveCount(25)
-				await browserExpect(page.getByText('$40.00', { exact: true })).toBeVisible()
+				await browserExpect(page.getByText('USD 40.00', { exact: true })).toBeVisible()
 				const originalUrl = new URL(page.url())
 				await page.getByRole('link', { name: /next page/i }).click()
 				await browserExpect(page.getByText(/^Ledger record \d+$/)).toHaveCount(15)
-				await browserExpect(page.getByText('$40.00', { exact: true })).toBeVisible()
+				await browserExpect(page.getByText('USD 40.00', { exact: true })).toBeVisible()
 				expect(new URL(page.url()).pathname).toBe(originalUrl.pathname)
 				expect(new URL(page.url()).searchParams.get('page')).toBe('2')
 				await page

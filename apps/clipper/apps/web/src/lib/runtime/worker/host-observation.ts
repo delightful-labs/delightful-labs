@@ -2,37 +2,53 @@ import { createCallbackLogic } from 'xstate'
 import type { ActorRefFrom } from 'xstate'
 import {
 	selectLibraryActor,
+	selectLibraryCommandBinding,
 	selectRecoveryBinding
 } from '../../machines/runtime/application-readiness.js'
 import type { ApplicationSnapshot } from '../../machines/runtime/application-readiness.js'
 import type { libraryMachine } from '../../machines/capture/library.js'
 import type { tagFormMachine } from '../../machines/capture/tag-form.js'
 import type { RecoveryBinding } from '../../contracts/account.js'
-import type { RecoveryOwner } from './recovery-owner.js'
+import type { WorkspaceLibraryBinding } from '../../machines/runtime/workspace-library.js'
+import { selectBookReaderView } from '../../epub/reader-machine.js'
 
 type Observable = {
 	subscribe(observer: { next: () => void; error: () => void }): { unsubscribe: () => void }
 }
 type Library = ActorRefFrom<typeof libraryMachine>
 export type ApplicationBindingFacts = {
+	identity: object | undefined
 	library: Library | undefined
 	recovery: RecoveryBinding | undefined
+	commands: WorkspaceLibraryBinding | undefined
 }
 export function applicationBindingFacts(snapshot: ApplicationSnapshot): ApplicationBindingFacts {
-	return { library: selectLibraryActor(snapshot), recovery: selectRecoveryBinding(snapshot) }
+	return {
+		identity:
+			snapshot.context.observation.status === 'ready'
+				? snapshot.context.observation.binding
+				: undefined,
+		library: selectLibraryActor(snapshot),
+		recovery: selectRecoveryBinding(snapshot),
+		commands: selectLibraryCommandBinding(snapshot)
+	}
 }
 export function sameApplicationBinding(
 	left: ApplicationBindingFacts,
 	right: ApplicationBindingFacts
 ) {
 	return (
+		left.identity === right.identity &&
 		left.library === right.library &&
+		left.commands?.owner === right.commands?.owner &&
+		left.commands?.lease === right.commands?.lease &&
 		left.recovery?.capability === right.recovery?.capability &&
 		left.recovery?.source === right.recovery?.source
 	)
 }
 export function libraryBindingFacts(library: Library) {
 	const snapshot = library.getSnapshot()
+	const book = selectBookReaderView(snapshot.children.bookReader?.getSnapshot())
 	return {
 		library,
 		active:
@@ -41,7 +57,10 @@ export function libraryBindingFacts(library: Library) {
 		documentId:
 			snapshot.context.reader?.kind === 'available'
 				? snapshot.context.reader.document.id
-				: undefined,
+				: book.kind === 'available'
+					? book.content.book.id
+					: undefined,
+		book: book.kind === 'available' ? book.attachment : undefined,
 		tags: Object.fromEntries(snapshot.context.rows.map((row) => [row.id, row.tags]))
 	}
 }
@@ -52,7 +71,6 @@ export const bindingObservation = createCallbackLogic<
 	{
 		library: Library | undefined
 		tagForm: ActorRefFrom<typeof tagFormMachine> | undefined
-		recovery: RecoveryOwner | undefined
 		generation: number
 	}
 >(({ input, sendBack }) => {
@@ -67,9 +85,7 @@ export const bindingObservation = createCallbackLogic<
 			})
 		else sendBack({ type: 'RENDER' })
 	}
-	const roots: Observable[] = [input.library, input.tagForm, input.recovery].filter(
-		(ref) => ref !== undefined
-	)
+	const roots: Observable[] = [input.library, input.tagForm].filter((ref) => ref !== undefined)
 	const subscriptions = roots.map((root) =>
 		root.subscribe({
 			next: update,

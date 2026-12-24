@@ -1,10 +1,12 @@
+import { jazzSessionConfiguration } from 'delightful-local-first/backend/jazz/account-store/binding'
+import { sameWorkerAttachmentScope } from 'delightful-local-first/worker/scope'
+import { workerOpenConfiguration } from 'delightful-local-first/worker/application-protocol'
 import type { AccountCapabilities } from '../../contracts/account.js'
 import { imageUrlSchema } from '../../images/schema.js'
 import { bindWorkerConnectivity } from '../../offline/connectivity.js'
 /// <reference lib="webworker" />
 import { createActor } from 'xstate'
 
-import { z } from 'zod'
 import {
 	createSessionRuntimeMachine,
 	createSessionRuntimeConnection
@@ -12,39 +14,42 @@ import {
 import { accountInput } from '../../backend/jazz/account.js'
 import { projectRuntime } from './views.js'
 import { commandSchema } from './protocol.js'
-import { recoveryView } from './recovery-owner.js'
+import {
+	replyWithRecoveryPhrase,
+	workerRecoveryRead
+} from 'delightful-local-first/recovery/worker-port'
 import { machineDiagnostics } from '../../diagnostics/inspect.js'
-import { workerHostMachine } from './host-machine.js'
+import {
+	workerHostMachine,
+	selectWorkerRecoveryScope,
+	selectWorkerRecoveryReader
+} from './host-machine.js'
 import type { WorkerHost } from './host-machine.js'
-import { createScopedWorkerAccountStore } from './scoped-account-store.js'
-import { accountStorageKey } from './storage-channel.js'
-import { createScopedAccountStorage } from './scoped-storage-channel.js'
-import { hostScopeSchema } from './host-close-channel.js'
+import { createClipperAccountStore } from './account-store.js'
 import { brokerHostClient } from './broker-channel.js'
 
 export function serveApplicationWorker(options: {
 	account: typeof accountInput
-	storageKey?: typeof accountStorageKey
 	attach?: (host: WorkerHost) => { publish: () => void; close: () => void }
 }) {
 	let updateConnectivity: ((online: boolean) => void) | undefined
-	const initialize = z.object({
-		online: z.boolean().optional(),
-		callbackAttempt: z.string().max(256).nullable().optional(),
-		type: z.literal('INITIALIZE'),
-		appId: z.string().uuid(),
-		serverUrl: z.string().url(),
-		storage: z.instanceof(MessagePort),
-		storageControl: z.instanceof(MessagePort),
-		storageScope: hostScopeSchema,
-		broker: z.instanceof(MessagePort),
-		brokerControl: z.instanceof(MessagePort),
-		brokerScope: hostScopeSchema
-	})
+	const initialize = workerOpenConfiguration
 	let host: WorkerHost | undefined
 	let sentReader = ''
 
-	self.onmessage = ({ data }: MessageEvent<unknown>) => {
+	self.onmessage = (event: MessageEvent<unknown>) => {
+		const data = event.data
+		const recovery = workerRecoveryRead.safeParse(data)
+		if (recovery.success) {
+			const port = event.ports[0]
+			if (port && event.ports.length === 1)
+				void replyWithRecoveryPhrase(
+					port,
+					host ? selectWorkerRecoveryReader(host, recovery.data.sessionRevision) : undefined
+				)
+			else for (const resource of event.ports) resource.close()
+			return
+		}
 		if (host) {
 			const decoded = commandSchema.safeParse(data)
 			if (decoded.success) {
@@ -52,7 +57,7 @@ export function serveApplicationWorker(options: {
 				if (message.type === 'CONNECTIVITY') updateConnectivity?.(message.online)
 				else if (message.type === 'ATTACH') {
 					if (
-						message.scope !== host.getSnapshot().context.scope ||
+						!sameWorkerAttachmentScope(host.getSnapshot().context.scope, message.scope) ||
 						!host.getSnapshot().matches({ running: 'accepting' })
 					) {
 						message.port.postMessage({ type: 'DISPOSE', id: crypto.randomUUID() })
@@ -65,6 +70,7 @@ export function serveApplicationWorker(options: {
 						port: message.port,
 						fullscreen: message.fullscreen,
 						documentId: message.documentId,
+						...(message.book ? { book: message.book } : {}),
 						sources: [
 							...new Set(
 								message.images.flatMap((value) => {
@@ -80,7 +86,8 @@ export function serveApplicationWorker(options: {
 					} satisfies Parameters<WorkerHost['send']>[0]
 					host.send(event)
 				} else {
-					host.send(message)
+					if (message.type === 'CLOSE') host.send({ type: 'SHUTDOWN' })
+					else host.send(message)
 					if (message.type === 'LIBRARY' || message.type === 'TAG_FORM')
 						self.postMessage({
 							type: 'RECEIVED',
@@ -93,34 +100,18 @@ export function serveApplicationWorker(options: {
 		}
 		const decoded = initialize.safeParse(data)
 		if (!decoded.success) return
-		const { serverUrl, storage: storagePort, broker: brokerPort } = decoded.data
+		const { serverUrl, scope, environment, hostId } = decoded.data
+		const [brokerPort, brokerControl] = event.ports
+		if (!brokerPort || !brokerControl || event.ports.length !== 2) return
 		updateConnectivity = bindWorkerConnectivity(decoded.data.online ?? navigator.onLine)
-		const storage = createScopedAccountStorage(
-			storagePort,
-			decoded.data.storageControl,
-			decoded.data.storageScope,
-			{
-				onOverdue: () => self.postMessage({ type: 'FAILED' }),
-				onBlocked: () => self.postMessage({ type: 'FAILED' })
-			}
-		)
-		const broker = brokerHostClient(
-			brokerPort,
-			decoded.data.brokerControl,
-			decoded.data.brokerScope,
-			{
-				onOverdue: () => self.postMessage({ type: 'FAILED' }),
-				onBlocked: () => self.postMessage({ type: 'FAILED' })
-			}
-		)
-		const key = (options.storageKey ?? accountStorageKey)(serverUrl)
-		self.postMessage({ type: 'STORAGE_NAMESPACE', key })
-		const accountStore = createScopedWorkerAccountStore(key, storage, {
-			onOverdue: () => self.postMessage({ type: 'FAILED' })
+		const broker = brokerHostClient(brokerPort, brokerControl, hostId, {
+			onOverdue: () => self.postMessage({ type: 'FAILED' }),
+			onBlocked: () => self.postMessage({ type: 'FAILED' })
 		})
+		const accountStore = createClipperAccountStore({ serverUrl, scope, environment })
 		const input = options.account({
-			serverUrl,
-			env: 'clipper',
+			...jazzSessionConfiguration(decoded.data),
+			onNewerBuild: () => host?.send({ type: 'NEWER_BUILD', build: self.location.href }),
 			store: accountStore,
 			runtimeSources: { browserWorkerHost: broker }
 		})
@@ -133,9 +124,9 @@ export function serveApplicationWorker(options: {
 				session: createSessionRuntimeConnection(runtime, input.native.binding),
 				parsePhrase: input.parsePhrase,
 				signOut: input.signOut,
-				scope: crypto.randomUUID(),
 				closeAccountStore: accountStore.close,
 				closeBroker: broker.close,
+				brokerIdentity: broker.host.identity,
 				callbackAttempt: decoded.data.callbackAttempt,
 				authReturned: () => self.postMessage({ type: 'AUTH_RETURNED' })
 			},
@@ -149,16 +140,13 @@ export function serveApplicationWorker(options: {
 				self.postMessage({ type: 'FAILED', issue: actor.getSnapshot().context.closeIssue })
 				return
 			}
-			const recovery = actor.getSnapshot().context.recovery
 			self.postMessage({
-				type: 'RECOVERY',
-				scope: actor.getSnapshot().context.scope,
-				available: !!recovery,
-				view: recoveryView(recovery)
+				type: 'RECOVERY_SCOPE',
+				recovery: selectWorkerRecoveryScope(actor.getSnapshot())
 			})
 			const projection = projectRuntime(actor.getSnapshot())
 			const revision = projection.library
-				? projection.library.scope + ':' + projection.library.readerRevision
+				? JSON.stringify(projection.library.scope) + ':' + projection.library.readerRevision
 				: ''
 			if (projection.library && revision === sentReader) projection.library.reader = undefined
 			sentReader = revision
@@ -174,7 +162,13 @@ export function serveApplicationWorker(options: {
 					return
 				}
 				const url = result.redirect
-				self.postMessage(url ? { type: 'NAVIGATE', url } : { type: 'CLOSED' })
+				self.postMessage(
+					result.reloadFrom
+						? { type: 'RELOAD_PAGE', build: result.reloadFrom }
+						: url
+							? { type: 'NAVIGATE', url }
+							: { type: 'CLOSED' }
+				)
 			},
 			error: () => self.postMessage({ type: 'FAILED' })
 		})

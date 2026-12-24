@@ -1,3 +1,16 @@
+import { restoreBatchIds, selectRestoreRows, restoreBatchRows } from './restore-batches.js'
+import { accountQuery, categoryQuery, tagQuery } from '../../queries.js'
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
+import { backupFeedbackText } from './workspace-backup.js'
+import { restoreFailureText } from '../../backup/restore-feedback.js'
+import { MAX_TRANSACTION_ATTACHMENT_BYTES } from '../../domain/transaction-attachments.js'
+import {
+	classifyRestoreFailure,
+	restoreFailure,
+	restoreFailureCode,
+	type WorkspaceRestoreFailure
+} from '../../backup/restore-failure.js'
+import { financeBackupFileBytes } from '../../backup/limits.js'
 import type { ActorFromLogic } from 'xstate'
 import type { Db, Transaction, WriteHandle } from 'jazz-tools'
 import { sameBackupBinding, type BackupBinding } from 'delightful-local-first/backup/binding'
@@ -27,7 +40,6 @@ import {
 import {
 	prepareArchiveOpen,
 	type ArchiveEnvelopeRequest,
-	type ArchiveEnvelopeResult,
 	type IntegrityCheckedArchive
 } from 'delightful-local-first/backup/envelope'
 import { createArchiveEnvelopeMachine } from 'delightful-local-first/backup/envelope/workflow'
@@ -39,7 +51,6 @@ import {
 	canonicalRecovery,
 	digestRecovery,
 	financeGraphRows,
-	restorePartBytes,
 	type FinanceRestoreGraph,
 	type FinanceRestorePlan,
 	type FinanceRestorePlanRequest
@@ -49,7 +60,7 @@ import {
 	financeRestorePlanningMachine
 } from './workspace-restore-plan.js'
 import { createCallbackLogic, setup, types, createAsyncLogic, isMachineSnapshot } from 'xstate'
-import type { ActorRefFrom, SnapshotFrom, ActorLogic, EventObject, Snapshot } from 'xstate'
+import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type FinanceRestoreDb = Pick<Db, 'all' | 'getAuthState' | 'beginTransaction'>
@@ -652,13 +663,14 @@ export function createFinanceRestoreSession<
 type RecoveryInput = RestoreDestinationInput<Transaction<'mergeable'>>
 export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string) {
 	const workspaceId = graph.workspace.id,
-		files = graph.files.map((file) => file.id),
 		transactions = graph.transactions.map((row) => row.id)
 	return {
 		operation: app.restoreOperations.where({ id: operationId }),
-		accounts: app.accounts.where({ organizationId: workspaceId }).orderBy('id'),
-		categories: app.categories.where({ organizationId: workspaceId }).orderBy('id'),
-		tags: app.tags.where({ organizationId: workspaceId }).orderBy('id'),
+		accounts: accountQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		categories: categoryQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		tags: tagQuery.where({ organizationId: workspaceId }).orderBy('id'),
+		accountCategories: app.accountCategories.where({ organizationId: workspaceId }).orderBy('id'),
+		accountTags: app.accountTags.where({ organizationId: workspaceId }).orderBy('id'),
 		checks: app.checks.where({ organizationId: workspaceId }).orderBy('id'),
 		batches: app.transactionBatches.where({ organizationId: workspaceId }).orderBy('id'),
 		templates: app.batchTemplates.where({ organizationId: workspaceId }).orderBy('id'),
@@ -667,39 +679,70 @@ export function recoveryQueries(graph: FinanceRestoreGraph, operationId: string)
 		transfers: app.internalTransfers.where({ organizationId: workspaceId }).orderBy('id'),
 		files: app.files.where({ transactionId: { in: transactions } }).orderBy('id'),
 		links: app.transactionAttachments.where({ transactionId: { in: transactions } }).orderBy('id'),
-		parts: app.fileParts
-			.where({ fileId: { in: files } })
-			.orderBy('fileId')
-			.orderBy('partIndex'),
 		source: app.files.where({ id: graph.source.file.id }),
-		sourceParts: app.fileParts.where({ fileId: graph.source.file.id }).orderBy('partIndex'),
 		members: app.organizationMembers.where({ organizationId: workspaceId }).orderBy('id')
 	}
 }
-export function readRecovery(
+export async function readRecovery(
 	db: Pick<Db, 'all'>,
 	queries: ReturnType<typeof recoveryQueries>,
 	tier: 'remote' | 'local-first'
 ) {
-	return Promise.all([
-		db.all(queries.operation, { tier }),
-		db.all(queries.accounts, { tier }),
-		db.all(queries.categories, { tier }),
-		db.all(queries.tags, { tier }),
-		db.all(queries.checks, { tier }),
-		db.all(queries.batches, { tier }),
-		db.all(queries.templates, { tier }),
-		db.all(queries.transactions, { tier }),
-		db.all(queries.transactionTags, { tier }),
-		db.all(queries.transfers, { tier }),
-		db.all(queries.files, { tier }),
-		db.all(queries.links, { tier }),
-		db.all(queries.parts, { tier }),
-		db.all(queries.members, { tier }),
-		db.all(queries.source, { tier }),
-		db.all(queries.sourceParts, { tier })
+	const [
+		operation,
+		accounts,
+		categories,
+		tags,
+		accountCategories,
+		accountTags,
+		checks,
+		batches,
+		templates,
+		transactions,
+		transactionTags,
+		transfers,
+		files,
+		links,
+		members,
+		source
+	] = await settledReads([
+		relatedRead(() => db.all(queries.operation, { tier })),
+		relatedRead(() => db.all(queries.accounts, { tier })),
+		relatedRead(() => db.all(queries.categories, { tier })),
+		relatedRead(() => db.all(queries.tags, { tier })),
+		relatedRead(() => db.all(queries.accountCategories, { tier })),
+		relatedRead(() => db.all(queries.accountTags, { tier })),
+		relatedRead(() => db.all(queries.checks, { tier })),
+		relatedRead(() => db.all(queries.batches, { tier })),
+		relatedRead(() => db.all(queries.templates, { tier })),
+		relatedRead(() => db.all(queries.transactions, { tier })),
+		relatedRead(() => db.all(queries.transactionTags, { tier })),
+		relatedRead(() => db.all(queries.transfers, { tier })),
+		relatedRead(() => db.all(queries.files, { tier })),
+		relatedRead(() => db.all(queries.links, { tier })),
+		relatedRead(() => db.all(queries.members, { tier })),
+		relatedRead(() => db.all(queries.source, { tier }))
 	])
+	return {
+		operation,
+		accounts,
+		categories,
+		tags,
+		accountCategories,
+		accountTags,
+		checks,
+		batches,
+		templates,
+		transactions,
+		transactionTags,
+		transfers,
+		files,
+		links,
+		members,
+		source
+	}
 }
+
 type RecoveryObservation = Awaited<ReturnType<typeof readRecovery>>
 function stageRecovery(
 	tx: Transaction<'mergeable'>,
@@ -707,12 +750,20 @@ function stageRecovery(
 	writeId: string,
 	archive: IntegrityCheckedArchive
 ) {
-	const { graph, intent } = sample
+	const { intent } = sample
+	const graph =
+		writeId === intent.plan.preparation.writeId || writeId === intent.plan.activation.writeId
+			? sample.graph
+			: selectRestoreRows(sample.graph, restoreBatchIds(intent, writeId))
 	if (writeId === intent.plan.preparation.writeId) {
 		const { id, ...root } = graph.workspace
 		tx.insert(
 			app.organizations,
-			{ ...root, restoreOperationId: intent.operation.operationId },
+			{
+				...root,
+				restoreOperationId: intent.operation.operationId,
+				initialMembershipId: graph.member.id
+			},
 			{ id }
 		)
 		tx.insert(
@@ -731,21 +782,9 @@ function stageRecovery(
 			{ id: intent.operation.operationId }
 		)
 		const { id: sourceFileId, ...source } = graph.source.file
-		tx.insert(app.files, source, { id: sourceFileId })
 		const bytes = archive.copyPayloadBytes()
 		try {
-			for (const { id, ...part } of graph.source.parts)
-				tx.insert(
-					app.fileParts,
-					{
-						...part,
-						data: bytes.slice(
-							part.partIndex * restorePartBytes,
-							part.partIndex * restorePartBytes + part.sizeBytes
-						)
-					},
-					{ id }
-				)
+			tx.insert(app.files, { ...source, data: bytes }, { id: sourceFileId })
 		} finally {
 			bytes.fill(0)
 		}
@@ -760,21 +799,34 @@ function stageRecovery(
 	for (const { id, archivedAt, ...row } of graph.accounts)
 		tx.insert(
 			app.accounts,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.categories)
 		tx.insert(
 			app.categories,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				deleted: row.deleted ?? false,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
 	for (const { id, archivedAt, ...row } of graph.tags)
 		tx.insert(
 			app.tags,
-			{ ...row, archivedAt: archivedAt === null ? null : new Date(archivedAt) },
+			{
+				...row,
+				archivedAt: archivedAt === null ? null : new Date(archivedAt)
+			},
 			{ id }
 		)
+	for (const { id, ...row } of graph.accountCategories)
+		tx.insert(app.accountCategories, row, { id })
+	for (const { id, ...row } of graph.accountTags) tx.insert(app.accountTags, row, { id })
 	for (const { id, ...row } of graph.checks) tx.insert(app.checks, row, { id })
 	for (const { id, ...row } of graph.batches) tx.insert(app.transactionBatches, row, { id })
 	for (const { id, ...row } of graph.templates) tx.insert(app.batchTemplates, row, { id })
@@ -805,10 +857,9 @@ function stageRecovery(
 			},
 			{ id }
 		)
-	for (const { id, ...row } of graph.files) tx.insert(app.files, row, { id })
+	for (const { id, data, ...row } of graph.files)
+		tx.insert(app.files, { ...row, data: new Uint8Array(data) }, { id })
 	for (const { id, ...row } of graph.links) tx.insert(app.transactionAttachments, row, { id })
-	for (const { id, data, ...row } of graph.parts)
-		tx.insert(app.fileParts, { ...row, data: new Uint8Array(data) }, { id })
 }
 /** Native Finance destination; DLF owns the journal, lock and transaction lifetime. */
 export function createFinanceRestoreAdapter(
@@ -820,8 +871,6 @@ export function createFinanceRestoreAdapter(
 ) {
 	const payload = archive.readPayload(),
 		{ intent, graph } = sample
-	if (intent.plan.batches.length > 1)
-		throw new Error('Restore adapter supports one financial batch')
 	if (
 		!validateFinanceBackup(payload) ||
 		archive.payloadDigest() !== intent.archive.payloadSha256 ||
@@ -844,36 +893,38 @@ export function createFinanceRestoreAdapter(
 	}
 	const expectedRows = financeGraphRows(graph)
 	const matchesScope = (observed: RecoveryObservation) => {
-		const row = observed[0][0]
-		if (!row || observed[0].length !== 1) return false
+		const row = observed.operation[0]
+		if (!row || observed.operation.length !== 1) return false
 		const { status: _status, ...rest } = row
 		return canonicalRecovery(rest) === canonicalRecovery(control)
 	}
 	const sourceDigests = new WeakMap<RecoveryObservation, string>()
-	const sourceLayout = (observed: RecoveryObservation | undefined) =>
-		observed !== undefined &&
-		canonicalRecovery(observed[14]) === canonicalRecovery([graph.source.file]) &&
-		canonicalRecovery(observed[15].map(({ data: _data, ...part }) => part)) ===
-			canonicalRecovery(graph.source.parts) &&
-		observed[15].every((part) => part.data?.byteLength === part.sizeBytes)
+	const sourceLayout = (observed: RecoveryObservation | undefined) => {
+		const source = observed?.source[0]
+		if (!source || observed?.source.length !== 1) return false
+		const { data, ...metadata } = source
+		return (
+			canonicalRecovery(metadata) === canonicalRecovery(graph.source.file) &&
+			data?.byteLength === graph.source.file.sizeBytes
+		)
+	}
 	const matchesGraph = (observed: RecoveryObservation) =>
-		canonicalRecovery(observed.slice(1, 13)) === canonicalRecovery(expectedRows) &&
+		canonicalRecovery(financeGraphRows(observed)) === canonicalRecovery(expectedRows) &&
 		sourceLayout(observed) &&
 		sourceDigests.get(observed) === intent.archive.payloadSha256
-	const noFinancialRows = (observed: RecoveryObservation) =>
-		observed.slice(1, 13).every((rows) => rows.length === 0)
+
 	const presence = (
 		observed: RecoveryObservation,
 		input: RecoveryInput
 	): RestoreDestinationResult => {
-		const phase = observed[0][0]?.status
+		const phase = observed.operation[0]?.status
 		if (input.step.writeId === intent.plan.preparation.writeId)
 			return matchesScope(observed) &&
 				sourceLayout(observed) &&
 				sourceDigests.get(observed) === intent.archive.payloadSha256 &&
 				(intent.plan.batches.length > 0 || matchesGraph(observed))
 				? 'match'
-				: observed.every((rows) => rows.length === 0)
+				: Object.values(observed).every((rows) => rows.length === 0)
 					? 'missingOrHidden'
 					: 'conflict'
 		if (!matchesScope(observed)) return 'conflict'
@@ -881,25 +932,43 @@ export function createFinanceRestoreAdapter(
 			if (!matchesGraph(observed)) return 'conflict'
 			if (
 				phase === 'active' &&
-				canonicalRecovery(observed[13]) === canonicalRecovery([graph.member])
+				canonicalRecovery(observed.members) === canonicalRecovery([graph.member])
 			)
 				return 'match'
-			return phase === 'incomplete' && observed[13].length === 0 ? 'missingOrHidden' : 'conflict'
-		}
-		return matchesGraph(observed)
-			? 'match'
-			: phase === 'incomplete' &&
-				  noFinancialRows(observed) &&
-				  sourceLayout(observed) &&
-				  sourceDigests.get(observed) === intent.archive.payloadSha256
+			return phase === 'incomplete' && observed.members.length === 0
 				? 'missingOrHidden'
 				: 'conflict'
+		}
+		const index = intent.plan.batches.findIndex((batch) => batch.writeId === input.step.writeId)
+		const batch = intent.plan.batches[index]
+		if (
+			!batch ||
+			!sourceLayout(observed) ||
+			sourceDigests.get(observed) !== intent.archive.payloadSha256
+		)
+			return 'conflict'
+		const after = selectRestoreRows(graph, restoreBatchIds(intent, batch.writeId, true))
+		const before =
+			index === 0
+				? selectRestoreRows(graph, new Set())
+				: selectRestoreRows(
+						graph,
+						restoreBatchIds(intent, required(intent.plan.batches[index - 1]).writeId, true)
+					)
+		const actual = canonicalRecovery(financeGraphRows(observed))
+		if (actual === canonicalRecovery(financeGraphRows(after))) return 'match'
+		return phase === 'incomplete' &&
+			observed.members.length === 0 &&
+			actual === canonicalRecovery(financeGraphRows(before))
+			? 'missingOrHidden'
+			: 'conflict'
 	}
 	const authority = (observed: RecoveryObservation | undefined, input: RecoveryInput) =>
 		observed !== undefined &&
 		(input.step.writeId === intent.plan.preparation.writeId
-			? observed.every((rows) => rows.length === 0)
-			: observed[0][0]?.status === 'incomplete' && presence(observed, input) === 'missingOrHidden')
+			? Object.values(observed).every((rows) => rows.length === 0)
+			: observed.operation[0]?.status === 'incomplete' &&
+				presence(observed, input) === 'missingOrHidden')
 	type Handle = { toJSON(): { kind: 'financeRecoveryObservation' } }
 	const observations = new WeakMap<Handle, RecoveryObservation | undefined>()
 
@@ -942,12 +1011,10 @@ export function createFinanceRestoreAdapter(
 			run: async ({ input: { handle } }) => {
 				const observed = observations.get(handle)
 				if (!observed) throw new Error('Missing source snapshot')
-				const bytes = new Uint8Array(graph.source.file.sizeBytes)
+				const source = observed.source[0]?.data
+				if (!source) throw new Error('Missing source bytes')
+				const bytes = new Uint8Array(source)
 				try {
-					for (const part of observed[15]) {
-						if (!part.data) throw new Error('Missing source bytes')
-						bytes.set(part.data, part.partIndex * restorePartBytes)
-					}
 					const digest = await crypto.subtle.digest('SHA-256', bytes)
 					if (observations.get(handle) === observed)
 						sourceDigests.set(
@@ -1240,7 +1307,7 @@ export function createFinanceRestoreAdapter(
 						binding: context.binding,
 						databaseName: context.databaseName,
 						intent,
-						step: intent.plan.batches[0] ?? intent.plan.preparation,
+						step: intent.plan.batches.at(-1) ?? intent.plan.preparation,
 						operation: 'remote'
 					}),
 					onDone: (args) => {
@@ -1349,6 +1416,50 @@ export type WorkspaceRestoreBinding = {
 	subscribe(notify: () => void): () => void
 	db: FinanceRestoreDb
 }
+function needsRepartition(record: RestoreJournalRecord | undefined) {
+	return (
+		record !== undefined &&
+		record.repartitioned === undefined &&
+		record.checkpoint.kind === 'writing' &&
+		record.checkpoint.current.status === 'issued' &&
+		record.checkpoint.current.settlement.remote === 'rejected' &&
+		record.intent.plan.batches.length === 1 &&
+		record.checkpoint.current.writeId === record.intent.plan.batches[0]?.writeId &&
+		(record.intent.plan.batches[0]?.mappingIndexes.length ?? 0) > restoreBatchRows
+	)
+}
+function repartitionedRecord(request: WorkspaceRestoreFile) {
+	const value = restoreFile(request),
+		previous = required(value.previous),
+		plan = required(value.plan).read()
+	const checkpoint = previous.checkpoint
+	if (
+		!needsRepartition(previous) ||
+		checkpoint.kind !== 'writing' ||
+		checkpoint.current.status !== 'issued'
+	)
+		throw new Error('Restore is not eligible for repartition')
+	const { status: _status, ...attempt } = checkpoint.current
+	return parseRestoreJournalRecord({
+		...previous,
+		revision: previous.revision + 1,
+		intent: plan.intent,
+		repartitioned: {
+			planSha256: previous.intent.plan.sha256,
+			contentSha256: required(previous.intent.plan.batches[0]).expectedContentSha256,
+			attempt
+		},
+		checkpoint: {
+			kind: 'writing',
+			completed: checkpoint.completed,
+			current: {
+				status: 'notIssued',
+				issuance: 0,
+				writeId: required(plan.intent.plan.batches[0]).writeId
+			}
+		}
+	})
+}
 type RestoreScope = WorkspaceRestoreConfiguration & WorkspaceRestoreBinding
 type RestoreFileData = {
 	file: File
@@ -1399,8 +1510,10 @@ export type WorkspaceRestoreCommand = {
 	type: 'CONFIRM' | 'CANCEL' | 'DRAIN' | 'RETRY_RELEASE' | 'DISMISS' | 'OPEN' | 'RELOAD'
 }
 export type WorkspaceRestoreMessage =
-	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | undefined
+	'preparing' | 'restoring' | 'done' | 'cancelled' | 'failed' | 'conflict' | 'password' | undefined
 export type WorkspaceRestoreView = {
+	messageText: string | null
+	needsPassword: boolean
 	alert: boolean
 	busy: boolean
 	editable: boolean
@@ -1412,11 +1525,13 @@ export type WorkspaceRestoreView = {
 	canOpen: boolean
 	visibleOutsideSettings: boolean
 	message: WorkspaceRestoreMessage
+	failure: WorkspaceRestoreFailure | undefined
 	workspaceName: string | undefined
 	workspaceId: string | undefined
 	identityId: string | undefined
 }
 export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
+	needsPassword: false,
 	alert: false,
 	busy: false,
 	editable: true,
@@ -1428,6 +1543,8 @@ export const emptyWorkspaceRestoreView: WorkspaceRestoreView = {
 	canOpen: false,
 	visibleOutsideSettings: false,
 	message: undefined,
+	messageText: null,
+	failure: undefined,
 	workspaceName: undefined,
 	workspaceId: undefined,
 	identityId: undefined
@@ -1438,7 +1555,15 @@ type RestoreControllerContext = {
 	previous: RestoreJournalRecord | undefined
 	native: ActorFromLogic<ReturnType<typeof createFinanceWorkspaceRestore>> | undefined
 	interruption: 'cancelled' | 'invalidated' | undefined
-	result: 'done' | 'cancelled' | 'failed' | 'conflict' | undefined
+	result:
+		| 'done'
+		| 'cancelled'
+		| 'failed'
+		| 'conflict'
+		| 'passwordRequired'
+		| 'authenticationFailed'
+		| undefined
+	failure: WorkspaceRestoreFailure | undefined
 	name: string | undefined
 }
 type RestoreControllerEvent =
@@ -1487,15 +1612,25 @@ export function createWorkspaceRestoreController(
 		readFile: createAsyncLogic<void, WorkspaceRestoreFile>({
 			run: async ({ input }) => {
 				const value = restoreFile(input)
+				if (value.file.size > financeBackupFileBytes)
+					throw restoreFailure({
+						kind: 'fileTooLarge',
+						size: value.file.size,
+						limit: financeBackupFileBytes
+					})
 				if (
 					!Number.isSafeInteger(value.file.size) ||
 					value.file.size <= 0 ||
-					value.file.size > 64 * 1024 * 1024
+					value.file.size > financeBackupFileBytes
 				)
-					throw new Error('Invalid restore file size')
-				const bytes = new Uint8Array(await value.file.arrayBuffer())
+					throw restoreFailure({ kind: 'invalidFile' })
+				const bytes = new Uint8Array(
+					await value.file.arrayBuffer().catch(() => {
+						throw restoreFailure({ kind: 'readFailed' })
+					})
+				)
 				value.bytes = bytes
-				if (bytes.length !== value.file.size) throw new Error('Restore file changed')
+				if (bytes.length !== value.file.size) throw restoreFailure({ kind: 'readFailed' })
 			}
 		}),
 		prepareEnvelope: createAsyncLogic<void, WorkspaceRestoreFile>({
@@ -1515,7 +1650,7 @@ export function createWorkspaceRestoreController(
 				const value = restoreFile(input),
 					archive = required(value.archive),
 					payload = archive.readPayload()
-				if (!validateFinanceBackup(payload)) throw new Error('Unsupported Finance backup')
+				if (!validateFinanceBackup(payload)) throw restoreFailure({ kind: 'invalidFile' })
 				const bytes = archive.copyPayloadBytes(),
 					size = bytes.length
 				bytes.fill(0)
@@ -1530,7 +1665,15 @@ export function createWorkspaceRestoreController(
 					files.length + 1 > payloadLimits.attachments ||
 					payload.records.length + 2 > payloadLimits.records
 				)
-					throw new Error('Restore exceeds backup capacity')
+					throw restoreFailure({ kind: 'capacityExceeded' })
+				for (const file of files)
+					if (file.sizeBytes > MAX_TRANSACTION_ATTACHMENT_BYTES)
+						throw restoreFailure({
+							kind: 'attachmentTooLarge',
+							name: file.fileName,
+							size: file.sizeBytes,
+							limit: MAX_TRANSACTION_ATTACHMENT_BYTES
+						})
 				const name = payload.records.find(
 					(row) => row.type === 'organizations' && row.id === payload.source.workspaceId
 				)?.fields.name
@@ -1578,12 +1721,56 @@ export function createWorkspaceRestoreController(
 				value.plan = prepareFinanceRestorePlan(
 					archive,
 					{ ...binding, workspaceId: archive.readPayload().source.workspaceId },
-					input.previous?.intent
+					input.previous?.intent,
+					needsRepartition(input.previous)
 				)
 				return Promise.resolve()
 			}
 		}),
 		plan: financeRestorePlanningMachine,
+
+		verifyRepartition: createAsyncLogic<boolean, WorkspaceRestoreFile>({
+			run: async ({ input }) => {
+				const value = restoreFile(input),
+					scope = required(value.scope),
+					plan = required(value.plan).read()
+				const observed = await readRecovery(
+					scope.db,
+					recoveryQueries(plan.graph, plan.intent.operation.operationId),
+					'remote'
+				)
+				const row = observed.operation[0],
+					source = observed.source[0]
+				if (
+					!scope.isCurrent() ||
+					observed.operation.length !== 1 ||
+					!row ||
+					row.status !== 'incomplete' ||
+					row.ownerId !== scope.identityId ||
+					row.workspaceId !== plan.graph.workspace.id ||
+					row.payloadSha256 !== plan.intent.archive.payloadSha256 ||
+					row.graphSha256 !== plan.intent.plan.expectedGraphSha256 ||
+					observed.members.length ||
+					!financeGraphRows(observed).every((rows) => rows.length === 0) ||
+					observed.source.length !== 1 ||
+					!source?.data
+				)
+					return false
+				const bytes = new Uint8Array(source.data)
+				try {
+					const digest = await crypto.subtle.digest('SHA-256', bytes)
+					return (
+						scope.isCurrent() &&
+						[...new Uint8Array(digest)]
+							.map((byte) => byte.toString(16).padStart(2, '0'))
+							.join('') === plan.intent.archive.payloadSha256
+					)
+				} finally {
+					bytes.fill(0)
+				}
+			}
+		}),
+
 		prepareNative: createAsyncLogic<void, WorkspaceRestoreFile>({
 			run: ({ input }) => {
 				const value = restoreFile(input),
@@ -1659,6 +1846,8 @@ export function createWorkspaceRestoreController(
 				preparePlan: types<import('xstate').ActorFromLogic<(typeof actors)['preparePlan']>>(),
 				plan: types<import('xstate').ActorFromLogic<(typeof actors)['plan']>>(),
 				prepareNative: types<import('xstate').ActorFromLogic<(typeof actors)['prepareNative']>>(),
+				verifyRepartition:
+					types<import('xstate').ActorFromLogic<(typeof actors)['verifyRepartition']>>(),
 				cleanup: types<import('xstate').ActorFromLogic<(typeof actors)['cleanup']>>(),
 				navigate: types<import('xstate').ActorFromLogic<(typeof actors)['navigate']>>(),
 				planner: types<import('xstate').ActorFromLogic<(typeof actors)['plan']>>(),
@@ -1684,6 +1873,7 @@ export function createWorkspaceRestoreController(
 			native: undefined,
 			interruption: undefined,
 			result: undefined,
+			failure: undefined,
 			name: undefined
 		},
 		on: {
@@ -1706,6 +1896,7 @@ export function createWorkspaceRestoreController(
 								native: undefined,
 								interruption: undefined,
 								result: undefined,
+								failure: undefined,
 								name: undefined
 							}
 						}
@@ -1731,7 +1922,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'preparingEnvelope'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					preparingEnvelope: {
@@ -1741,7 +1935,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'opening'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					opening: {
@@ -1790,9 +1987,36 @@ export function createWorkspaceRestoreController(
 									if (event.output.outcome === 'integrityChecked')
 										restoreFile(context.request).archive = event.output.archive
 								}, args)
-								return { target: 'cleaning', context: { result: 'failed' } }
+								if (!context.interruption && event.output.outcome === 'failed') {
+									if (event.output.code === 'invalidPassword')
+										return {
+											target: 'cleaning',
+											context: { result: 'passwordRequired', failure: { kind: 'passwordRequired' } }
+										}
+									if (event.output.code === 'authenticationFailed')
+										return {
+											target: 'cleaning',
+											context: {
+												result: 'authenticationFailed',
+												failure: { kind: 'integrityFailed' }
+											}
+										}
+								}
+								return {
+									target: 'cleaning',
+									context: {
+										result: 'failed',
+										failure:
+											event.output.outcome === 'failed'
+												? restoreFailureCode(event.output.code)
+												: undefined
+									}
+								}
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					validating: {
@@ -1803,7 +2027,10 @@ export function createWorkspaceRestoreController(
 								target: args.guards.interrupted(args) ? 'cleaning' : 'deriving',
 								context: patchRememberName(args)
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					deriving: {
@@ -1814,7 +2041,10 @@ export function createWorkspaceRestoreController(
 								target: args.guards.interrupted(args) ? 'cleaning' : 'initializingJournal',
 								context: patchRememberBinding(args)
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					initializingJournal: {
@@ -1830,7 +2060,10 @@ export function createWorkspaceRestoreController(
 								if (event.output.outcome === 'initialized') return { target: 'discovering' }
 								return { target: 'cleaning', context: { result: 'failed' } }
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					discovering: {
@@ -1862,7 +2095,10 @@ export function createWorkspaceRestoreController(
 								}
 								return { target: 'cleaning', context: { result: 'failed' } }
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					preparingPlan: {
@@ -1875,7 +2111,10 @@ export function createWorkspaceRestoreController(
 							onDone: (args) => ({
 								target: args.guards.interrupted(args) ? 'cleaning' : 'planning'
 							}),
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					planning: {
@@ -1911,11 +2150,52 @@ export function createWorkspaceRestoreController(
 							input: ({ context }) => ({ request: required(restoreFile(context.request).plan) }),
 							onDone: ({ context, event }) =>
 								!context.interruption && event.output.outcome === 'planned'
-									? { target: 'review' }
+									? {
+											target: needsRepartition(context.previous) ? 'checkingRepartition' : 'review'
+										}
+									: { target: 'cleaning', context: { result: 'failed' } },
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
+						}
+					},
+
+					checkingRepartition: {
+						invoke: {
+							src: 'verifyRepartition',
+							input,
+							onDone: ({ context, event }) =>
+								!context.interruption && event.output
+									? { target: 'savingRepartition' }
 									: { target: 'cleaning', context: { result: 'failed' } },
 							onError: { target: 'cleaning', context: { result: 'failed' } }
 						}
 					},
+					savingRepartition: {
+						invoke: {
+							src: 'journal',
+							input: ({ context }) => ({
+								binding: required(context.binding),
+								databaseName: restoreJournalName,
+								command: {
+									mode: 'update',
+									expectedRevision: required(context.previous).revision,
+									record: repartitionedRecord(required(context.request))
+								}
+							}),
+							onDone: ({ context, event }) => {
+								if (event.output.outcome !== 'updated' || !event.output.record)
+									return { target: 'cleaning', context: { result: 'failed' } }
+								return {
+									target: context.interruption ? 'cleaning' : 'review',
+									context: { previous: event.output.record }
+								}
+							},
+							onError: { target: 'cleaning', context: { result: 'failed' } }
+						}
+					},
+
 					review: {
 						on: {
 							CONFIRM: { target: 'preparingNative' },
@@ -1965,7 +2245,10 @@ export function createWorkspaceRestoreController(
 									}
 								}
 							},
-							onError: { target: 'cleaning', context: { result: 'failed' } }
+							onError: ({ event }) => ({
+								target: 'cleaning',
+								context: { result: 'failed', failure: classifyRestoreFailure(event.error) }
+							})
 						}
 					},
 					restoring: {
@@ -2156,6 +2439,7 @@ export function createWorkspaceRestoreController(
 								native: undefined,
 								interruption: undefined,
 								result: undefined,
+								failure: undefined,
 								name: undefined
 							}
 						}
@@ -2163,13 +2447,23 @@ export function createWorkspaceRestoreController(
 					DRAIN: () => {
 						return {
 							target: 'idle',
-							context: { result: undefined, name: undefined, binding: undefined }
+							context: {
+								result: undefined,
+								failure: undefined,
+								name: undefined,
+								binding: undefined
+							}
 						}
 					},
 					DISMISS: () => {
 						return {
 							target: 'idle',
-							context: { result: undefined, name: undefined, binding: undefined }
+							context: {
+								result: undefined,
+								failure: undefined,
+								name: undefined,
+								binding: undefined
+							}
 						}
 					},
 					OPEN: (args) => {
@@ -2239,6 +2533,7 @@ export function selectWorkspaceRestoreReport(
 					: context.result
 	const view: WorkspaceRestoreView = {
 		...emptyWorkspaceRestoreView,
+		needsPassword: !busy && (result === 'passwordRequired' || result === 'authenticationFailed'),
 		busy,
 		editable: !busy,
 		canConfirm: review,
@@ -2261,11 +2556,23 @@ export function selectWorkspaceRestoreReport(
 					: snapshot.matches({ operation: 'restoring' })
 						? 'restoring'
 						: 'preparing'
-			: result,
+			: result === 'passwordRequired'
+				? 'password'
+				: result === 'authenticationFailed'
+					? 'failed'
+					: result,
+		failure:
+			!busy &&
+			(result === 'failed' || result === 'authenticationFailed' || result === 'passwordRequired')
+				? context.failure
+				: undefined,
 		workspaceName: context.name,
 		workspaceId: context.binding?.workspaceId,
 		identityId: context.binding?.identityId
 	}
+	view.messageText = view.failure
+		? restoreFailureText(view.failure)
+		: backupFeedbackText(view.message)
 	view.alert = view.message === 'failed' || view.message === 'conflict'
 	return { request: context.request, view }
 }

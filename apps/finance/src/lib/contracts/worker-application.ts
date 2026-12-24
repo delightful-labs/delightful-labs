@@ -1,3 +1,13 @@
+import { workerCommandScope } from 'delightful-local-first/worker/scope'
+import {
+	workerOpenConfiguration,
+	workerCloseCommand,
+	workerClosedReply,
+	workerReloadReply
+} from 'delightful-local-first/worker/application-protocol'
+import { workerSharingCommand, workerSharingView, workerSharingMessage } from './worker-sharing.js'
+import type { WorkspaceDeletionSpawner } from 'delightful-local-first/workspace/deletion/workflow'
+import type { WorkspaceDeletionScope } from '../machines/workspaces/workspace-deletion.js'
 import { workerAuthView } from './worker-auth.js'
 import { projectedInspection } from '../diagnostics/inspection-projection.js'
 import { workerSamplesView } from './worker-forms.js'
@@ -37,7 +47,7 @@ import type { WorkspaceNavigate } from './workspace-orchestration-contract.js'
 import { z } from 'zod'
 import type { AccountOrderStorage } from './worker-forms.js'
 import { appAccountSchema, persistedAccountSchema } from '../validation/accounts.js'
-import { appWorkspaceSchema, appProfileSchema } from '../validation/identity.js'
+import { appWorkspaceSchema } from '../validation/identity.js'
 import type { SessionRuntimeConnection } from 'delightful-local-first/session/runtime'
 import type { ArchiveObservation } from '../machines/accounts/account-archive-operation.js'
 import { accountArchiveFeedback } from './account-archive-feedback.js'
@@ -84,6 +94,8 @@ export const workerLedgerFilters = z.strictObject({
 	start: z.string(),
 	end: z.string(),
 	categoryId: z.string(),
+	tagId: z.string().optional(),
+	accountId: z.string().optional(),
 	currency: z.string(),
 	query: z.string()
 })
@@ -104,6 +116,7 @@ export const workerLedgerView = z.strictObject({
 	categories: z.array(z.tuple([z.string(), z.string()])),
 	tags: z.array(z.tuple([z.string(), z.array(z.string())])),
 	filterCategories: z.array(z.tuple([z.string(), z.string().nullable()])),
+	filterTags: z.array(z.tuple([z.string(), z.string().nullable()])),
 	currencies: z.array(z.string())
 })
 export const workerTransferListView = z.strictObject({
@@ -145,6 +158,11 @@ export type WorkerOverviewView = z.output<typeof workerOverviewView>
 export type WorkerLedgerRecord = z.output<typeof transactionLedgerRecordSchema>
 export type WorkerLedgerView = z.output<typeof workerLedgerView>
 export const financeWorkerCommand = z.discriminatedUnion('type', [
+	workerCommandScope.extend({
+		type: z.literal('SHARING'),
+
+		command: workerSharingCommand
+	}),
 	z.strictObject({
 		type: z.literal('BEGIN_AUTH'),
 		sessionRevision,
@@ -154,105 +172,85 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 		type: z.enum(['CONFIRM_AUTH', 'CANCEL_AUTH', 'RETRY_AUTH', 'SIGN_OUT']),
 		sessionRevision
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('ADD_SAMPLES'),
-		kind: workerTransactionKind,
-		sessionRevision,
-		selection: workerSelection
+		kind: workerTransactionKind
 	}),
-	z.strictObject({
-		type: z.enum(['RETRY_INITIALIZATION', 'RETRY_INTEGRITY', 'DISMISS_MUTATION_NOTICE']),
-		sessionRevision,
-		selection: workerSelection
+	workerCommandScope.extend({
+		type: z.enum(['RETRY_INITIALIZATION', 'RETRY_INTEGRITY', 'DISMISS_MUTATION_NOTICE'])
 	}),
 	z.strictObject({ type: z.literal('RETRY_SESSION') }),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('BANK'),
-		command: workerBankCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerBankCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('BANK_HISTORY'),
-		command: workerBankHistoryCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerBankHistoryCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('TRANSACTION_IMAGE'),
-		command: workerTransactionImageCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerTransactionImageCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('TRANSFER_ENTRY'),
-		command: workerFormCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('TRANSFER_EDIT'),
-		command: workerTransferEditCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerTransferEditCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
+		type: z.literal('INITIALIZE_OVERVIEW_FILTERS'),
+		filters: workerLedgerFilters
+	}),
+	workerCommandScope.extend({
 		type: z.literal('SET_OVERVIEW_FILTERS'),
-		filters: workerLedgerFilters,
-		sessionRevision,
-		selection: workerSelection
+		filters: workerLedgerFilters.partial().transform((change) => ({
+			...(change.start !== undefined ? { start: change.start } : {}),
+			...(change.end !== undefined ? { end: change.end } : {}),
+			...(change.categoryId !== undefined ? { categoryId: change.categoryId } : {}),
+			...(change.tagId !== undefined ? { tagId: change.tagId } : {}),
+			...(change.accountId !== undefined ? { accountId: change.accountId } : {}),
+			...(change.currency !== undefined ? { currency: change.currency } : {}),
+			...(change.query !== undefined ? { query: change.query } : {})
+		}))
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('SET_ACCOUNT_DELETE_GRANT'),
 		accountId: z.uuid(),
 		userId: z.uuid(),
-		canDelete: z.boolean(),
-		sessionRevision,
-		selection: workerSelection
+		canDelete: z.boolean()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('BACKUP_COMMAND'),
-		command: z.enum(['CANCEL', 'RELOAD']),
-		sessionRevision,
-		selection: workerSelection
+		command: z.enum(['CANCEL', 'RELOAD'])
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('WORKSPACE_RESTORE_COMMAND'),
-		command: z.enum(['CONFIRM', 'CANCEL', 'DRAIN', 'RETRY_RELEASE', 'DISMISS', 'OPEN', 'RELOAD']),
-		sessionRevision,
-		selection: workerSelection
+		command: z.enum(['CONFIRM', 'CANCEL', 'DRAIN', 'RETRY_RELEASE', 'DISMISS', 'OPEN', 'RELOAD'])
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('WORKSPACE_CREATION'),
-		command: workerWorkspaceCreationCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerWorkspaceCreationCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('PROFILE'),
 		form: z.enum(['name', 'avatar']),
-		command: workerFormCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('WORKSPACE_SETTINGS'),
-		command: workerFormCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('CLASSIFICATION'),
 		form: classificationForm,
-		command: workerFormCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('ACCOUNT_ORDER'),
-		command: workerAccountOrderCommand,
-		sessionRevision,
-		selection: workerSelection
+		command: workerAccountOrderCommand
 	}),
 	workerContextCommand,
 	z.strictObject({
@@ -262,98 +260,85 @@ export const financeWorkerCommand = z.discriminatedUnion('type', [
 		hash: z.string().max(8192),
 		revision: z.number().int().positive().safe()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('NAVIGATE_WORKSPACE'),
-		workspaceId: z.uuid(),
-		sessionRevision,
-		selection: workerSelection
+		workspaceId: z.uuid()
 	}),
-	z.strictObject({
-		type: z.literal('RETRY_WORKSPACE_NAVIGATION'),
-		sessionRevision,
-		selection: workerSelection
+	workerCommandScope.extend({
+		type: z.literal('RETRY_WORKSPACE_NAVIGATION')
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('OPEN_TRANSACTION'),
-		transactionId: z.uuid().nullable(),
-		sessionRevision,
-		selection: workerSelection
+		transactionId: z.uuid().nullable()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('SET_ACCOUNT_SELECTED'),
 		accountId: z.uuid(),
-		checked: z.boolean(),
-		sessionRevision,
-		selection: workerSelection
+		checked: z.boolean()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('SET_ALL_ACCOUNTS_SELECTED'),
-		checked: z.boolean(),
-		sessionRevision,
-		selection: workerSelection
+		checked: z.boolean()
 	}),
 	z.strictObject({ type: z.literal('OBSERVE_LOCATION'), href: z.string().max(8192) }),
 	z.strictObject({ type: z.literal('OBSERVE_NETWORK'), offline: z.boolean() }),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('ARCHIVE_ACCOUNT'),
-		sessionRevision,
-		selection: workerSelection,
+
 		accountId: z.uuid()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('ACCOUNT_CREATION'),
-		sessionRevision,
-		selection: workerSelection,
+
 		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('TRANSACTION_ENTRY'),
-		sessionRevision,
-		selection: workerSelection,
+
 		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('TRANSACTION_EDIT'),
-		sessionRevision,
-		selection: workerSelection,
+
 		command: workerFormCommand
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('SET_LEDGER_PAGE'),
-		sessionRevision,
-		selection: workerSelection,
+
 		page: z.number().int().positive().safe()
 	}),
-	z.strictObject({
+	workerCommandScope.extend({
 		type: z.literal('SET_LEDGER_FILTERS'),
-		sessionRevision,
-		selection: workerSelection,
+
 		filters: workerLedgerFilters
 	}),
-	z.strictObject({ type: z.literal('CLOSE') })
+	workerCommandScope.extend({
+		type: z.literal('DELETE_WORKSPACE')
+	}),
+	workerCommandScope.extend({
+		type: z.literal('RETRY_DELETE_NAVIGATION')
+	}),
+	workerCloseCommand
 ])
-export const financeRecoveryRead = z.strictObject({
-	type: z.literal('READ_RECOVERY_PHRASE'),
-	sessionRevision
+export { workerRecoveryRead as financeRecoveryRead } from 'delightful-local-first/recovery/worker-port'
+
+export { recoveryPhraseReply as financeRecoveryReply } from 'delightful-local-first/recovery/worker-port'
+
+export const financeWorkerOpen = workerOpenConfiguration
+export const workerTransactionAccountOptions = z.strictObject({
+	accountId: z.uuid(),
+	categories: z.array(workerTransactionCategory),
+	defaultCategoryId: z.uuid().nullable(),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() }))
 })
-export const financeRecoveryReply = z.discriminatedUnion('outcome', [
-	z.strictObject({ outcome: z.literal('ready'), phrase: z.string().min(1).max(8192) }),
-	z.strictObject({ outcome: z.literal('unavailable') })
-])
-export const financeWorkerOpen = z.strictObject({
-	type: z.literal('OPEN'),
-	callbackAttempt: z.string().nullable().optional(),
-	hostId: z.uuid(),
-	serverUrl: z.url().max(8192),
-	scope: z.string().trim().min(1).max(8192),
-	environment: z.string().min(1).max(8192)
-})
+export type WorkerTransactionAccountOptions = z.output<typeof workerTransactionAccountOptions>
 export const workerTransactionEntry = z.strictObject({
 	kind: workerTransactionKind,
 	form: workerTransactionEntryView,
 	accounts: z.array(persistedAccountSchema),
+	accountOptions: z.array(workerTransactionAccountOptions).default([]),
 	categories: z.array(workerTransactionCategory),
-	tagSuggestions: z.array(z.string()),
+	tagSuggestions: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	defaultAccountId: z.uuid().nullable(),
 	defaultCategoryId: z.uuid().nullable()
 })
@@ -373,7 +358,8 @@ export const workerTransactionInitial = transactionLedgerRecordSchema
 		paymentMethod: z.enum(PAYMENT_METHOD).nullable(),
 		checkId: z.uuid().nullable(),
 		check: z.object({ checkNumber: z.string(), checkDate: z.string() }).optional(),
-		tags: z.array(z.string())
+		tags: z.array(z.uuid()),
+		tagOptions: z.array(z.object({ id: z.uuid(), name: z.string() })).optional()
 	})
 export const workerTransactionEdit = workerTransactionEntry.extend({
 	transactionId: z.uuid(),
@@ -402,7 +388,19 @@ export const financeNavigationRequest = z.strictObject({
 export const financeNavigationReply = z.strictObject({ outcome: z.enum(['completed', 'failed']) })
 export const workerClassificationView = z.strictObject({
 	forms: workerClassificationForms,
+	accountCategories: z.array(z.strictObject({ accountId: z.uuid(), categoryId: z.uuid() })),
+	accountTags: z.array(z.strictObject({ accountId: z.uuid(), tagId: z.uuid() })),
+	creationAccounts: z
+		.array(
+			z.strictObject({
+				accountId: z.uuid().nullable(),
+				name: z.string(),
+				categories: z.array(workerTransactionCategory)
+			})
+		)
+		.default([]),
 	countsLoading: z.boolean(),
+	countsMessage: z.string().optional(),
 	categories: z.array(workerTransactionCategory),
 	tags: z.array(workerTagRecord),
 	categoryOptions: z.array(workerTransactionCategory),
@@ -416,15 +414,34 @@ export const workerClassificationView = z.strictObject({
 		])
 	),
 	archivableCategoryIds: z.array(z.uuid()),
-	archivableTagIds: z.array(z.uuid())
+	manageableCategoryIds: z.array(z.uuid()).default([]),
+	manageableTagIds: z.array(z.uuid()).optional()
 })
-export const financeWorkerView = z.strictObject({
+export const financeWorkerView = workerCommandScope.extend({
+	startupMessages: z
+		.array(
+			z.strictObject({
+				scope: z.enum(['session', 'workspace']),
+				text: z.string(),
+				error: z.boolean(),
+				retry: z.boolean()
+			})
+		)
+		.default([]),
 	auth: workerAuthView.optional(),
+	sharing: workerSharingView.nullable().default(null),
+	canOpenSharing: z.boolean().default(false),
+	sharingCollaborators: z
+		.array(z.strictObject({ userId: z.uuid(), name: z.string().nullable().default(null) }))
+		.default([]),
+	canLeaveWorkspace: z.boolean().default(false),
+	canReviewInvitation: z.boolean().default(false),
+	invitationEntryMessage: workerSharingMessage.nullable().default(null),
 	type: z.literal('VIEW'),
-	sessionRevision,
+
 	transactionKind: workerTransactionKind,
 	transactionId: z.uuid().nullable(),
-	selection: workerSelection,
+
 	status: z.enum(['starting', 'signed-out', 'loading', 'ready', 'failed', 'closing', 'closed']),
 	identityId: z.uuid().nullable(),
 	selectedAccountIds: z.array(z.uuid()).nullable(),
@@ -441,11 +458,20 @@ export const financeWorkerView = z.strictObject({
 				'failed'
 			]),
 			showContent: z.boolean(),
-			notice: z.strictObject({ active: z.boolean(), loading: z.boolean(), failed: z.boolean() }),
+			notice: z.strictObject({
+				active: z.boolean(),
+				loading: z.boolean(),
+				failed: z.boolean(),
+				message: z.string(),
+				role: z.enum(['status', 'alert']),
+				showActions: z.boolean()
+			}),
 			canRetry: z.boolean()
 		})
 		.nullable(),
 	identityRestore: z.strictObject({
+		message: z.string().nullable(),
+		submitLabel: z.string(),
 		canSubmit: z.boolean(),
 		busy: z.boolean(),
 		navigationOnly: z.boolean(),
@@ -469,6 +495,26 @@ export const financeWorkerView = z.strictObject({
 	accountOrder: workerAccountOrderView.nullable(),
 	classification: workerClassificationView.nullable(),
 	profile: z.strictObject({ row: workerProfile.nullable(), forms: workerProfileForms }).nullable(),
+	workspaceDeletion: z
+		.strictObject({
+			canDelete: z.boolean(),
+			busy: z.boolean(),
+			canRetryNavigation: z.boolean(),
+			name: z.string(),
+			messageName: z.string(),
+			messageKey: z
+				.enum([
+					'forms.settling',
+					'status.removed_subject_name',
+					'errors.operation_failed',
+					'forms.unknown',
+					'forms.scope_changed',
+					'forms.completion_failed'
+				])
+				.nullable(),
+			priority: z.enum(['status', 'alert'])
+		})
+		.optional(),
 	workspaceCreation: workerWorkspaceCreationView.nullable(),
 	backup: workerBackupView.nullable(),
 	workspaceRestore: workerWorkspaceRestoreView.nullable(),
@@ -483,6 +529,8 @@ export const financeWorkerView = z.strictObject({
 	mutationRejected: z.boolean(),
 	workspaceIntegrity: z
 		.strictObject({
+			message: z.string(),
+			urgent: z.boolean(),
 			mode: z.enum(['waiting', 'working', 'complete', 'partial', 'conflict', 'failed']),
 			canRetry: z.boolean()
 		})
@@ -501,6 +549,7 @@ export const financeWorkerView = z.strictObject({
 		.strictObject({ form: workerTransferCreationView, accounts: z.array(workerAccount) })
 		.nullable(),
 	ledger: workerLedgerView.nullable(),
+	overviewFilters: workerLedgerFilters.nullable(),
 	overview: workerOverviewView.nullable()
 })
 export const financeWorkerReply = z.discriminatedUnion('type', [
@@ -510,13 +559,13 @@ export const financeWorkerReply = z.discriminatedUnion('type', [
 	financeImageEditorRequest,
 	financeWebAuthnRequest,
 	financeDownloadRequest,
-	z.strictObject({ type: z.literal('RELOAD_PAGE') }),
+	workerReloadReply,
 	z.strictObject({ type: z.literal('AUTH_RETURNED') }),
 	z.strictObject({
 		type: z.literal('PROVIDER_NAVIGATE'),
 		url: z.url().refine((value) => new URL(value).protocol === 'https:')
 	}),
-	z.strictObject({ type: z.literal('CLOSED') }),
+	workerClosedReply,
 	z.strictObject({ type: z.literal('FAILED') })
 ])
 export type WorkerAccount = z.infer<typeof workerAccount>
@@ -524,11 +573,12 @@ export type WorkerAccountRecord = z.output<typeof persistedAccountSchema>
 export type WorkerWorkspace = z.infer<typeof workerWorkspace>
 export type WorkerSelection = z.infer<typeof workerSelection>
 export type FinanceWorkerView = z.infer<typeof financeWorkerView>
-export type WorkerCommandScope = Pick<FinanceWorkerView, 'sessionRevision' | 'selection'>
+export type { WorkerCommandScope } from 'delightful-local-first/worker/scope'
 export type FinanceWorkerCommand = z.infer<typeof financeWorkerCommand>
 export type FinanceWorkerOpen = z.infer<typeof financeWorkerOpen>
 export type FinanceWorkerConfiguration = Omit<FinanceWorkerOpen, 'type' | 'hostId'>
 export type FinanceWorkerCapabilities = {
+	workspaceDeletion?: WorkspaceDeletionSpawner<WorkspaceDeletionScope>
 	observeBankConnections(
 		workspaceId: string,
 		publish: (rows: BankSource['connections']) => void,
@@ -585,6 +635,16 @@ export type FinanceWorkerCapabilities = {
 		publish: (rows: z.output<typeof workerTransactionCategory>[]) => void,
 		failed: () => void
 	): () => void
+	observeAccountCategories(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountCategory[]) => void,
+		failed: () => void
+	): () => void
+	observeAccountTags(
+		workspaceId: string,
+		publish: (rows: import('../queries.js').AccountTag[]) => void,
+		failed: () => void
+	): () => void
 	observeTags(
 		workspaceId: string,
 		publish: (rows: z.output<typeof workerTagRecord>[]) => void,
@@ -609,7 +669,9 @@ export type FinanceWorkerCapabilities = {
 		navigate: WorkspaceNavigate,
 		accountOrderStorage: AccountOrderStorage,
 		transferDispatch: TransferMutationGateway['send'],
-		routeObserved: boolean
+		routeObserved: boolean,
+		contentObserved: import('../machines/runtime/worker-form-dependencies.js').FinanceFormsDependencies['contentObserved'],
+		reportDisposalFailure: () => void
 	): ReturnType<typeof createFinanceFormsMachine>
 }
 export type FinanceWorkerSession = SessionRuntimeConnection<FinanceWorkerCapabilities>

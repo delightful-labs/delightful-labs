@@ -20,7 +20,7 @@ import { setup, types } from 'xstate'
 import type { SnapshotFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
-export type TransactionAttachmentDb = Pick<JazzDb, 'all' | 'insert' | 'insertStreaming' | 'delete'>
+export type TransactionAttachmentDb = Pick<JazzDb, 'all' | 'insert' | 'insertStreaming'>
 export type TransactionSubmissionDb = TransactionSaveDb & TransactionAttachmentDb
 type Input = FormOperationInput<
 	TransactionSaveValues & { attachments?: readonly File[] },
@@ -52,9 +52,7 @@ function hasAttachmentOperations(
 		'insert' in db &&
 		typeof db.insert === 'function' &&
 		'insertStreaming' in db &&
-		typeof db.insertStreaming === 'function' &&
-		'delete' in db &&
-		typeof db.delete === 'function'
+		typeof db.insertStreaming === 'function'
 	)
 }
 

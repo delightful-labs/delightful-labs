@@ -13,8 +13,10 @@
 
 	let {
 		children,
-		accountCreation,
 		pathname,
+		canSignOut,
+		signOutBusy,
+		onSignOut,
 		footer,
 		organizations,
 		accounts,
@@ -34,8 +36,10 @@
 		onMoveAccount
 	}: {
 		children: Snippet<[Snippet]>
-		accountCreation: Snippet<[Snippet<[() => void, boolean]>]>
 		pathname: string
+		canSignOut: boolean
+		signOutBusy: boolean
+		onSignOut: () => void
 		footer: Snippet
 		organizations: ComponentProps<typeof AppDrawerSettings>['organizations']
 		accountBalances?: ReadonlyMap<string, bigint> | null
@@ -72,7 +76,10 @@
 	}
 
 	function dismissMobileDrawer() {
-		if (isMobile()) drawerOpen = false
+		if (isMobile()) {
+			drawerOpen = false
+			document.getElementById(toggleId)?.focus()
+		}
 	}
 </script>
 
@@ -92,7 +99,6 @@
 				<AppDrawerAccounts
 					{pathname}
 					onNavigate={dismissMobileDrawer}
-					{accountCreation}
 					{accounts}
 					{accountBalances}
 					{selectedAccountIds}
@@ -108,6 +114,9 @@
 				/>
 				<AppDrawerSettings
 					{pathname}
+					{canSignOut}
+					{signOutBusy}
+					{onSignOut}
 					onNavigate={dismissMobileDrawer}
 					{organizations}
 					{organizationId}

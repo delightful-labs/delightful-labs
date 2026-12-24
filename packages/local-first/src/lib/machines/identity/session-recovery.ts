@@ -33,12 +33,10 @@ export type RecoveryNavigation = {
 	identity: string
 }
 export type RecoveryRequest =
-	| {
-			kind: 'restore'
-			phrase: string
-			origin: string
-			destination: string
-	  }
+	| ({ kind: 'restore'; phrase: string } & (
+			| Pick<RecoveryNavigation, 'origin' | 'destination'>
+			| { origin?: never; destination?: never }
+	  ))
 	| ({
 			kind: 'navigate'
 	  } & RecoveryNavigation)
@@ -73,8 +71,8 @@ type Input = {
 	request: RecoveryRequest
 	session: Session
 	restorationBinding: RecoveryRestorationBinding | undefined
-	readHref: () => string
-	navigate: (destination: string) => Promise<void>
+	readHref?: () => string
+	navigate?: (destination: string) => Promise<void>
 }
 type Context = {
 	reportTo: Input['reportTo']
@@ -82,10 +80,10 @@ type Context = {
 	request: RecoveryRequest | undefined
 	session: Session
 	restorationBinding: RecoveryRestorationBinding | undefined
-	readHref: () => string
+	readHref: Input['readHref']
 	navigate: Input['navigate']
-	origin: string
-	destination: string
+	origin: string | undefined
+	destination: string | undefined
 	identity: string | undefined
 	mutation: 'notStarted' | 'settled'
 	/** Records the PREPARED command, not whether the child actually issued the SDK mutation. */
@@ -142,7 +140,7 @@ const actors = {
 			input
 		}: {
 			input: {
-				navigate: Input['navigate']
+				navigate: NonNullable<Input['navigate']>
 				destination: string
 			}
 		}) => input.navigate(input.destination)
@@ -153,9 +151,10 @@ const patches = {
 		result: {
 			outcome: 'navigationFailed',
 			mutation: context.mutation,
-			navigation: context.identity
-				? { identity: context.identity, origin: context.origin, destination: context.destination }
-				: undefined
+			navigation:
+				context.identity && context.origin !== undefined && context.destination !== undefined
+					? { identity: context.identity, origin: context.origin, destination: context.destination }
+					: undefined
 		}
 	})
 }
@@ -318,7 +317,7 @@ export const sessionRecoveryMachine = model.createMachine({
 					}
 					if (event.output.outcome === 'restored') {
 						return {
-							target: 'checkingNavigation',
+							target: args.context.destination === undefined ? 'restored' : 'checkingNavigation',
 							context: {
 								mutation: event.output.mutation,
 								identity: event.output.outcome === 'restored' ? event.output.identityId : undefined
@@ -404,7 +403,10 @@ export const sessionRecoveryMachine = model.createMachine({
 		checkingNavigation: {
 			invoke: {
 				src: actors.navigationFacts,
-				input: ({ context }) => ({ session: context.session, readHref: context.readHref }),
+				input: ({ context }) => ({
+					session: context.session,
+					readHref: required(context.readHref)
+				}),
 				onDone: (args) => {
 					const { context, event } = args
 					if (
@@ -429,7 +431,10 @@ export const sessionRecoveryMachine = model.createMachine({
 			initial: 'active',
 			invoke: {
 				src: actors.navigate,
-				input: ({ context }) => ({ navigate: context.navigate, destination: context.destination }),
+				input: ({ context }) => ({
+					navigate: required(context.navigate),
+					destination: required(context.destination)
+				}),
 				onDone: (args) => {
 					if (matchesState({ navigating: 'closing' }, args.value)) {
 						return { target: 'closed' }

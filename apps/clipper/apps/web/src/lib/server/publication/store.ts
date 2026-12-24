@@ -1,3 +1,4 @@
+import { relatedRead, settledReads } from 'delightful-local-first/transactions/snapshot'
 import { isDeepStrictEqual } from 'node:util'
 import type { MarginRecord } from '../../annotations/margin.js'
 import { highlightRowSchema, READER_TEXT_VERSION } from '../../annotations/schema.js'
@@ -122,81 +123,94 @@ export function createPublicationStore(
 	const scope = { ...binding }
 	const actors = {
 		read: createAsyncLogic({
-			run: async ({ input }: { input: Context }): Promise<Facts> => {
-				const publication = publicationSchema.parse(input.attempt.draft)
-				const values = publicationValues(publication)
-				const tx = input.resource.tx
-				const [library, highlight, note, sourceRows, publisherRows, existingId, authorized] =
-					await Promise.all([
-						tx.one(app.libraries.where({ id: scope.libraryId, ownerId: scope.accountId }), {
-							tier: ReadTier.Remote
-						}),
-						values.highlightId
-							? tx.one(
-									app.highlights
-										.where({ id: values.highlightId, libraryId: scope.libraryId })
-										.include({ document: true, anchors: true, notes: true }),
+			run: async ({ input }: { input: Context }): Promise<Facts> =>
+				input.call(async () => {
+					const publication = publicationSchema.parse(input.attempt.draft)
+					const values = publicationValues(publication)
+					const tx = input.resource.tx
+					const [library, highlight, note, sourceRows, publisherRows, existingId, authorized] =
+						await settledReads([
+							relatedRead(() =>
+								tx.one(app.libraries.where({ id: scope.libraryId, ownerId: scope.accountId }), {
+									tier: ReadTier.Remote
+								})
+							),
+							relatedRead(() =>
+								values.highlightId
+									? tx.one(
+											app.highlights
+												.where({ id: values.highlightId, libraryId: scope.libraryId })
+												.include({ document: true, anchors: true, notes: true }),
+											{ tier: ReadTier.Remote }
+										)
+									: Promise.resolve(null)
+							),
+							relatedRead(() =>
+								values.noteId
+									? tx.one(
+											app.notes
+												.where({ id: values.noteId, libraryId: scope.libraryId })
+												.include({ document: true }),
+											{ tier: ReadTier.Remote }
+										)
+									: Promise.resolve(null)
+							),
+							relatedRead(() =>
+								tx.all(
+									app.publications.where({
+										libraryId: scope.libraryId,
+										publishingDid: scope.publishingDid,
+										highlightId: values.highlightId,
+										noteId: values.noteId
+									}),
 									{ tier: ReadTier.Remote }
 								)
-							: Promise.resolve(null),
-						values.noteId
-							? tx.one(
-									app.notes
-										.where({ id: values.noteId, libraryId: scope.libraryId })
-										.include({ document: true }),
-									{ tier: ReadTier.Remote }
+							),
+							relatedRead(() =>
+								tx.all(app.publications.where({ publishingDid: scope.publishingDid }), {
+									tier: ReadTier.Remote
+								})
+							),
+							relatedRead(() =>
+								tx.one(app.publications.where({ id: input.attempt.operationId }), {
+									tier: ReadTier.Remote
+								})
+							),
+							relatedRead(() => authorize(tx))
+						])
+					const document = values.highlightId ? highlight?.document : note?.document
+					const row = sourceRows[0]
+					const current = row ? { id: row.id, value: publicationFromRow(row) } : undefined
+					return {
+						publication,
+						authorized,
+						current,
+						owned:
+							!!library &&
+							publication.libraryId === scope.libraryId &&
+							publication.publishingDid === scope.publishingDid,
+						parentAvailable:
+							!!document &&
+							document.libraryId === scope.libraryId &&
+							!document.trashed &&
+							(values.highlightId ? !!highlight : !!note && note.highlightId === null),
+						occupied:
+							sourceRows.length > 1 ||
+							(!!existingId && existingId.id !== current?.id) ||
+							publisherRows.some((other) => {
+								const value = publicationFromRow(other)
+								return (
+									other.id !== current?.id &&
+									'uri' in value &&
+									'uri' in publication &&
+									value.uri === publication.uri
 								)
-							: Promise.resolve(null),
-						tx.all(
-							app.publications.where({
-								libraryId: scope.libraryId,
-								publishingDid: scope.publishingDid,
-								highlightId: values.highlightId,
-								noteId: values.noteId
 							}),
-							{ tier: ReadTier.Remote }
-						),
-						tx.all(app.publications.where({ publishingDid: scope.publishingDid }), {
-							tier: ReadTier.Remote
-						}),
-						tx.one(app.publications.where({ id: input.attempt.operationId }), {
-							tier: ReadTier.Remote
-						}),
-						authorize(tx)
-					])
-				const document = values.highlightId ? highlight?.document : note?.document
-				const row = sourceRows[0]
-				const current = row ? { id: row.id, value: publicationFromRow(row) } : undefined
-				return {
-					publication,
-					authorized,
-					current,
-					owned:
-						!!library &&
-						publication.libraryId === scope.libraryId &&
-						publication.publishingDid === scope.publishingDid,
-					parentAvailable:
-						!!document &&
-						document.libraryId === scope.libraryId &&
-						document.status !== 'trashed' &&
-						(values.highlightId ? !!highlight : !!note && note.highlightId === null),
-					occupied:
-						sourceRows.length > 1 ||
-						(!!existingId && existingId.id !== current?.id) ||
-						publisherRows.some((other) => {
-							const value = publicationFromRow(other)
-							return (
-								other.id !== current?.id &&
-								'uri' in value &&
-								'uri' in publication &&
-								value.uri === publication.uri
-							)
-						}),
-					contentMatches: values.highlightId
-						? matchesAcceptedHighlight(publication, highlight, input.verifiedHighlight)
-						: matchesAcceptedNote(publication, note)
-				}
-			}
+						contentMatches: values.highlightId
+							? matchesAcceptedHighlight(publication, highlight, input.verifiedHighlight)
+							: matchesAcceptedNote(publication, note)
+					}
+				})
 		})
 	}
 	const model = setup({

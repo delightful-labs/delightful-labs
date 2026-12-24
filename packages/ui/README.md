@@ -1,18 +1,14 @@
 # Delightful UI
 
-A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](docs/svelte-5-breaking-changes.md) for the current migration reference.
+A Svelte 5 component library undergoing an API and styling migration. See [breaking changes](../../specs/005-code-quality-jazz-adoption/ui/svelte-5-breaking-changes.md) for the current migration reference.
 
 ## Pull request titles
 
-Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for pull request titles: `<type>[optional scope][!]: <description>`.
-
-Examples: `feat(details): animate opening and closing`, `fix: restore keyboard focus`, and `docs: clarify setup`. Use `!` for a breaking change and explain the change in the PR description. Choose a title that describes the complete change being merged.
-
-The `Conventional PR title` GitHub Actions check validates titles when a PR is opened, edited, reopened, updated with commits, or marked ready for review. The `Conventional PR titles` repository ruleset requires this check before merging into `main`.
+Follow the workspace [PR title and review rules](../../.agents/guidance/releases.md).
 
 ## Development
 
-Use Node.js 22.17+ on the 22.x line, or Node.js 24+, and pnpm 10.22.0.
+Use the workspace [toolchain](../../.agents/guidance/dependencies.md).
 
 ```sh
 pnpm install --frozen-lockfile
@@ -21,7 +17,7 @@ pnpm dev
 
 `pnpm build` builds the development app and the library. `pnpm package` generates `dist`, including declarations, and validates package metadata with publint. `pnpm check` runs static Svelte and TypeScript checks. `pnpm lint` checks formatting and ESLint; format only the files you change with `pnpm exec prettier --write <files>`.
 
-Tests require implementation review and approval before they are added or run. After approval, use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
+Follow the shared [testing and approval rules](../../.agents/guidance/testing.md). Use `pnpm test:unit --run` for SSR/unit checks and `pnpm test` to build current source and run Chromium scenarios against a temporary production preview on port 4174.
 
 Source imports use `#lib` and `#lib/*`, declared in `package.json`. Public package imports remain `delightful-ui` and `delightful-ui/theme.css`.
 
@@ -252,6 +248,40 @@ Values stay as date-only strings; the library performs no Date or timezone conve
 
 A custom square image picker with a plus icon and cropped preview. The visible `label` is associated with the native file input. A persistent button below the square displays `uploadLabel` (default `Upload`) to choose an image and `removeLabel` (default `Remove`) after selection. Supply these props to customize or translate each label. The control keeps the same size in both states. Click the square to choose or replace an image. Supports a bindable `File | null`, native form submission, required validation, disabled state, and form reset. Customize the tile size with `--dui-avatar-size` (default `8rem`). Selecting a file does not upload it to a server.
 
+## InputFile
+
+```svelte
+<InputFile
+	label="Import book"
+	name="book"
+	accept=".epub,application/epub+zip"
+	bind:value
+/>
+```
+
+Choose one local file using a labeled native input. The optional bindable value
+is a `File` or `null`; parent updates synchronize the native selection, and native
+form reset clears it. Native attributes and callbacks pass through, including
+`name`, `id`, `accept`, `required`, `disabled` and accessibility attributes.
+Supply a localized label. The browser supplies the file-selector button wording.
+The caller owns validation and any import/upload operation; `accept` is a picker
+hint. This primitive creates no preview or object URL.
+
+## Attachment file tiles
+
+`AvatarImageTile` also presents non-image files as a named file tile. Pass a
+`file` or supply `mediaType` alongside a caller-owned `preview` URL. Non-images
+are never placed in an `<img>` element; their dialog provides native open and
+download links. Optional caller-localized `openLabel` and `downloadLabel` default
+to the filename. The browser owns document viewing. Consumers own MIME/byte
+validation and attachment policy. Blob URLs created for `file` are released on
+replacement/unmount; supplied URLs remain caller-owned.
+
+`InputImages` forwards these optional labels and uses each selected file's MIME
+type. Consumers may include PDFs in `accept`; the picker retains the existing
+multiple-file, reset, keyboard and removal contract. Consumer `imageActions`
+snippets must offer image editing only for supported image types.
+
 ## InputImage
 
 ```svelte
@@ -264,27 +294,50 @@ Supply translated `label` and `removeLabel` strings. Native attributes and callb
 
 ## TagInput
 
+```ts
+// In the caller's UI interaction owner, bind its private approved catalog here.
+import { createTagInputFeedbackMachine } from 'delightful-ui'
+
+export function createTagFeedback() {
+	return createTagInputFeedbackMachine({
+		invalid: () => 'Enter a tag',
+		added: (name) => `${name} added`,
+		removed: (name) => `${name} removed`,
+		duplicate: (name) => `${name} is already added`
+	})
+}
+```
+
 ```svelte
 <TagInput
 	label="Tags"
-	name="tags"
 	addLabel="Add tag"
-	removeLabel={(tag) => `Remove ${tag}`}
 	selectedTagsLabel="Selected tags"
-	addedMessage={(tag) => `${tag} added`}
-	removedMessage={(tag) => `${tag} removed`}
-	duplicateMessage={(tag) => `${tag} is already added`}
+	removeLabel={(name) => `Remove ${name}`}
+	feedback={createTagFeedback()}
+	name="tags"
 	instructions="Press Enter to add a tag. Use Arrow keys to choose a suggestion."
 	defaultValue={['Work']}
 	suggestions={['Work', 'Personal', 'Recipes']}
 />
 ```
 
-This custom component has no tag-input dependency. Enter or the Add button adds a trimmed tag; empty values and case-insensitive duplicates are rejected. Commas remain part of tag text. Duplicate drafts remain available for correction, and blur does not commit a draft. Optional `suggestions` appear in a native popover filtered by the draft, excluding tags already selected. Clicking a suggestion adds it immediately. Arrow keys select an option, Enter adds it, and Escape dismisses the list; typing again reopens it. Focus stays in the input. The list follows the input on scroll and resize, opens above it when space below is limited, and stays within the viewport. Browsers without the Popover API retain free-text entry and the Add button.
+This custom component has no tag-input dependency. Enter or the Add button adds a trimmed tag; empty values and case-insensitive duplicates are rejected. Commas remain part of tag text. Duplicate drafts remain available for correction, and blur does not commit a draft. Optional `suggestions` appear in a native popover filtered by the draft, excluding tags already selected. Clicking a suggestion adds it immediately. Arrow keys select an option, Enter adds it, and Escape dismisses the list; typing again reopens it. Focus stays in the input. The list follows the input on scroll and resize, opens above it when space below is limited, and stays within the viewport. Placement measures the fixed popup’s actual coordinate origin so keyboard-panned WebKit viewports keep suggestions aligned with the input. Browsers without the Popover API retain free-text entry and the Add button.
 
 Optional `normalizeTag(tag)` supplies the comparison key used consistently for duplicate detection, suggestion deduplication, selected-suggestion exclusion and draft filtering. It receives trimmed text, including empty or incomplete drafts; use a pure function that accepts any string. The default is lowercase comparison. It never rewrites displayed tags, bound values, form submissions or announcement labels. Applications retain validation and persistence policies; custom Unicode normalization needs no additional DUI dependency.
 
-Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply translated `addLabel`, `removeLabel(tag)`, `selectedTagsLabel`, `addedMessage(tag)`, `removedMessage(tag)`, and `duplicateMessage(tag)` text. These labels and message callbacks are required. `id` and `placeholder` are optional.
+Optional `bind:value` reads and updates a string array. `defaultValue` defaults to an empty array and supplies initial/reset tags; reset also clears the draft. Caller-supplied arrays are copied when edited. Supply a `feedback` machine from `createTagInputFeedbackMachine` for state-dependent announcements. Supply static controls through the ordinary `label`, `addLabel`, `selectedTagsLabel` and `removeLabel` props; callers can translate these directly in Svelte. The fixed labels are not machine metadata. The mounting component owns idle, clearing and announced interaction states; a newer interaction cancels the preceding live-region clear, and unmount stops that UI-only work. No application persistence moves into DUI. `id` and `placeholder` are optional.
+
+For stable identities, supply `options={[{ value: tag.id, label: tag.name }]}`.
+Bound values and hidden form fields then contain IDs; chips, matching and messages
+use labels. `oncreate(name)` may allocate and return an option for a new creation
+intent. The caller owns persistence; the control performs no asynchronous writes.
+Returning undefined refuses creation, preserves the draft, marks it invalid and
+announces optional `invalidMessage`.
+`onreset()` lets callers clear pending creation metadata after an uncanceled reset.
+Optional `selectedOptions` supplies label-only metadata for retained selections that
+are no longer eligible suggestions. These labels never enter the choice list.
+Without `options`, the existing string-value API is unchanged.
 
 Committed tags render as a named list. Additions and removals are announced through a polite status region; duplicate feedback is also visible and leaves the draft intact. Editing the draft or resetting clears feedback. After removal, focus moves to the next remove button, then the previous one if the last tag was removed, or to the input when no tags remain.
 
@@ -293,6 +346,48 @@ Optional `instructions` and `errorMessage` render visible text linked to the inp
 Chips and the entry controls share a wrapping row, with compact borderless remove buttons and 48px minimum heights. Customize `--dui-tag-gap`, `--dui-tag-entry-gap`, `--dui-tag-min-height`, `--dui-tag-color`, `--dui-tag-background-color`, and `--dui-tag-remove-background-color-hover`; input styling uses the shared input tokens.
 
 Inside a form, each committed tag submits a separate field under `name`; read tags with `new FormData(form).getAll('tags')`. Draft text is excluded, and an empty array submits no fields. `disabled` prevents editing and submission; `readonly` prevents editing but submits existing tags. The component contains no nested form.
+
+## TagManager
+
+`TagManager` renders searchable active/archived/all views and emits typed
+`rename`, `archive`, `restore` and confirmed `delete` intents through `onchange`.
+Supply stable-ID rows (`id`, `name`, `archived`, optional `deletable` and `readonly`),
+localized `labels` (including `edit/archive/restore/delete(name)` functions),
+operation `disabled` state, `allowDelete` (defaults to `true`; `false` hides
+permanent-deletion controls and prevents deletion intents), and an optional `details(id)` snippet for
+domain-specific information. Applications own creation forms, validation,
+authorization, persistence and outcome feedback. Renaming retains the draft until
+the caller updates the row or the user cancels; failed writes do not discard it.
+Row `readonly` hides mutation controls for protected entries while retaining the
+row and its details. The top-level `readonly` still applies to every row. These
+are presentation inputs; applications enforce permissions at their data boundary.
+
+`editPresentation="dialog"` renders the existing rename form in DUI Dialog instead
+of inside the row. The default remains `"inline"`. Dialog controls keep visible
+Save/Cancel labels; row actions still support `actionContent`. The optional
+`onedit(id)` callback lets an application reset its existing form feedback when
+opening, and `scope` closes editing when its identity changes. A `feedback()`
+snippet renders outside the table, moving into the open edit dialog so errors and
+results have one announcement owner. Save emits the existing rename intent and
+keeps the dialog/draft open for caller-owned validation and outcome feedback.
+Cancel, Escape and backdrop dismissal close editing without cancelling issued
+application work. Missing or protected records close the dialog; focus returns
+to the trigger or the search field when that trigger no longer exists.
+
+The optional `rowName(id, name)` snippet customizes the row heading, for example
+with a link to related records. Plain row names remain the default.
+
+The optional `actionContent(action, label)` snippet customizes row button contents
+for `edit`, `save`, `cancel`, `archive`, `restore` and `delete`. The component retains
+button behavior, disabled states and focus handling. By default, buttons display
+the localized label. Custom content must retain that label as an accessible name;
+icon-only content can use `Icon` with `ScreenReaderText`. Confirmation dialog
+buttons retain their visible labels.
+
+`delightful-tags` owns and exports `normalizeTagName` (trim and Unicode NFC) and
+`tagComparisonKey` (version-pinned full Unicode case folding). Pass that comparison
+function to `TagInput.normalizeTag` and `TagManager.normalizeTag` so controls and
+writes compare names alike. Tag identity is independent of display names.
 
 ## FieldFeedback
 
@@ -424,6 +519,13 @@ CSS anchor positioning places the panel below the invoking button with a 4px gap
 
 Initialize dialogOpen as a Svelte boolean state. Dialog uses native modal behavior and callbacks; triggers and close controls belong to the caller. Required headings accept caller-translated strings or snippets. Locale objects and UIProvider have been removed.
 
+Caller `onclick` and `ontouchend` handlers execute once before fallback backdrop
+handling. `preventDefault()` suppresses that fallback; content and padding do not
+light-dismiss. The fallback uses `requestClose()` or a cancelable `cancel` event,
+so `oncancel` can prevent closure. With native `closedby` support, pointer dismissal
+and event ordering remain browser-owned; use `oncancel` to guard close requests
+across both paths. See the [HTML dialog contract](https://html.spec.whatwg.org/dev/interactive-elements.html#the-dialog-element).
+
 ## LoadingSpinner
 
 ```svelte
@@ -480,7 +582,7 @@ standalone screen. LoadingScreen CSS properties customize the standalone present
 
 ## StatusMessage
 
-See the [Finance-driven component specification](docs/finance-component-spec.md) for requirements and proposed follow-up components.
+See the [Finance-driven component specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md) for requirements and proposed follow-up components.
 
 ```svelte
 <StatusMessage variant="loading" text={loadingMessage} />
@@ -716,7 +818,7 @@ Native attributes/events, class and style pass through to the active container; 
 
 Overlay mode slides/fades; inline mode animates its reserved width. Both respect reduced motion, and retain the inert visual panel until exit motion finishes. Inline focus restoration waits for caller-hidden triggers to become visible. Without motion support, visibility changes immediately. Both variants fill the viewport height by default; inline placement sticks to the top during page scrolling. The body scrolls independently beneath the close control. Set `--dui-drawer-height` for a contained layout. Customize `--dui-drawer-width` (default `24rem`), `--dui-drawer-gap` and `--dui-drawer-duration` (default `200ms`). Colors, borders and padding use Dialog tokens; backdrop tokens apply only to overlay mode. No touch/swipe gesture or automatic responsive breakpoint is included.
 
-See the [accessibility specification](docs/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
+See the [accessibility specification](../../specs/005-code-quality-jazz-adoption/ui/finance-component-spec.md#drawer--implemented-and-tested) for each mode's behavior and pending verification.
 
 ## Storybook
 
@@ -767,3 +869,39 @@ pnpm pack
 Publishing requires explicit authorization. Run `pnpm publish` from the repository root when authorized; the package's `files` field includes `dist`. Do not publish the obsolete `package` directory.
 
 Use https://www.conventionalcommits.org/en/v1.0.0/ for PR titles.
+
+### Navigation actions
+
+`NavigationLink` renders an anchor by default. For an action within navigation,
+pass native button attributes through `button`; it renders a native button using
+the same spacing, icon sizing, typography and focus treatment. Anchor attributes
+are used only in anchor mode.
+
+```svelte
+<NavigationLink
+	icon={LogoutIcon}
+	button={{ onclick: onSignOut, disabled: busy, 'aria-busy': busy }}
+>
+	{signOutLabel}
+</NavigationLink>
+```
+
+### Inline form controls
+
+`InlineControls` places its `children` field beside an optional `actions` snippet,
+aligned to the bottom of the field. The field grows to fill the available width;
+the action wraps below it when space is limited. Labels and validation feedback
+remain caller-owned; place feedback after `InlineControls` to keep actions
+aligned with the input.
+
+```svelte
+<InlineControls>
+	<Select label={categoryLabel} name="categoryId"
+		>{#each categories as category}<option value={category.id}
+				>{category.name}</option
+			>{/each}</Select
+	>
+	{#snippet actions()}<Button onclick={onAddCategory}>{addCategoryLabel}</Button
+		>{/snippet}
+</InlineControls>
+```

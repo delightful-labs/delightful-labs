@@ -124,6 +124,22 @@
 					}
 				]
 			}
+		},
+		{
+			"files": ["fixtures/foundation/adapters.test.ts"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"regex": "^jazz-tools(/|$)",
+								"message": "Native qualification uses production app bindings; SDK leaves stay in backend/jazz."
+							}
+						]
+					}
+				]
+			}
 		}
 	]
 }

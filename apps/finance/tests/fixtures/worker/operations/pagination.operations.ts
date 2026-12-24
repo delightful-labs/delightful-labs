@@ -1,3 +1,4 @@
+import { stageFixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation12 = async ({
@@ -31,7 +32,7 @@ export const operation12 = async ({
 			currency: 'USD'
 		})
 		for (let index = 0; index < count; index += 1) {
-			tx.insert(app.transactions, {
+			stageFixtureTransaction(tx, {
 				organizationId: organization.id,
 				accountId: account.id,
 				categoryId: category.id,
@@ -89,18 +90,24 @@ export const operation380 = async (href: string) => {
 	const sourceId = new URL(href).searchParams.get('workspace')
 	if (!sourceId) throw new Error('Missing source scope')
 	const tx = db.beginTransaction()
+	const membershipId = crypto.randomUUID()
 	const destination = tx.insert(app.organizations, {
 		name: 'Batch replacement workspace',
 		kind: 'personal',
 		ownerId: snapshot.user.accountId,
-		defaultCurrency: 'USD'
+		defaultCurrency: 'USD',
+		initialMembershipId: membershipId
 	})
-	tx.insert(app.organizationMembers, {
-		organizationId: destination.id,
-		userId: snapshot.user.accountId,
-		role: 'owner',
-		accountAccessMode: 'all'
-	})
+	tx.insert(
+		app.organizationMembers,
+		{
+			organizationId: destination.id,
+			userId: snapshot.user.accountId,
+			role: 'owner',
+			accountAccessMode: 'all'
+		},
+		{ id: membershipId }
+	)
 	tx.insert(app.accounts, {
 		organizationId: destination.id,
 		name: 'Replacement ledger',

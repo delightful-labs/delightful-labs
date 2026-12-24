@@ -42,7 +42,7 @@ Inherited Spec Kit scripts, templates, and skills are excluded from formatting a
 and validates it with publint; run `pnpm check:consumer` afterwards to check built public exports.
 `pnpm test:unit --run` runs the approved machine unit coverage.
 `pnpm verify` runs static checks, unit tests, packaging, consumer checks, and Storybook in CI order.
-See [developer tooling](docs/development.md) for import boundaries, editor setup, limitations,
+See [developer tooling](.specify/memory/development.md) for import boundaries, editor setup, limitations,
 and dependency update/PR conventions. The root package entry remains empty; recovery uses separate exports.
 
 The recovery workflow uses XState; its presentation uses DUI with library-owned Paraglide messages.
@@ -76,15 +76,15 @@ the recovery workflow, localization, Jazz adapter, and SSR boundary; browser cov
 synthetic recovery UI and owned integration. A separate workflow checks Conventional
 Commits PR titles.
 
-See [recovery presentation and localization](docs/recovery-view.md) for public imports, message
+See [recovery presentation and localization](specs/001-local-first-foundation/contracts/recovery-view.md) for public imports, message
 overrides, catalog editing, and the current review/verification limits.
 
-See [owned recovery integration](docs/recovery-integration.md) for host scope observations,
+See [owned recovery integration](specs/001-local-first-foundation/contracts/recovery-integration.md) for host scope observations,
 actor lifetime, Jazz module sharing, and adapter/integration coverage.
 
 Identity restoration and session startup are implemented. Shared restoration coordination accepts host-owned draining and navigation capabilities; session acquisition stays retained across layout attachments.
 
-See [the next-app integration recipe](docs/next-app.md) for the extracted forms, data, initialization, creation, profile and session-lifetime APIs, and [the extraction audit](specs/001-local-first-foundation/finance-extraction.md) for Finance adoption and verification.
+See [the next-app integration recipe](specs/001-local-first-foundation/contracts/next-app.md) for the extracted forms, data, initialization, creation, profile and session-lifetime APIs, and [the extraction audit](specs/001-local-first-foundation/finance-extraction.md) for Finance adoption and verification.
 
 ## Workspace SDK baseline
 
@@ -97,3 +97,8 @@ See the [adapter qualification record](../../specs/002-monorepo-agent-guidance/a
 for source/consumer differences, fixture evidence and remaining patch/link gates.
 Consumer SDK patches and the recovery-view packaging patch remain separately
 owned until their source replacements and actual app builds are qualified.
+
+`forms/content` accepts `stickyControls` (default `false`) to keep its actions
+at the bottom of the nearest scrolling container. Its host must provide a bounded
+scrolling area; a full-height host also keeps actions at the bottom of short forms.
+In this mode result feedback appears before the actions so it stays readable.

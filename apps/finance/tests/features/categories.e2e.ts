@@ -25,12 +25,10 @@ test(
 		const name = modal.getByLabel('Category name', { exact: true })
 		const kind = modal.getByLabel('Transaction type', { exact: true })
 		const add = modal.getByRole('button', { name: 'Add Category', exact: true })
+		await expect(kind).toHaveValue('expense')
 		await name.fill('   ')
 		await add.click()
-		await expect(modal.getByRole('alert').locator('p')).toHaveText([
-			'Enter Category name',
-			'Select an option for Transaction type'
-		])
+		await expect(modal.getByRole('alert').locator('p')).toHaveText(['Enter Category name'])
 		await name.fill('  Travel  ')
 		await add.click()
 		await expect(modal.getByRole('status')).toHaveText('Category Travel saved.')

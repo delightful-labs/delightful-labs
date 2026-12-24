@@ -16,7 +16,7 @@ test(
 
 		await page.goto('/expenses/new')
 		await main
-			.getByLabel('Account', { exact: true })
+			.getByRole('combobox', { name: 'Account', exact: true })
 			.selectOption({ label: 'Everyday checking · USD' })
 		await main.getByLabel('Amount', { exact: true }).fill('12.34')
 		await main.getByLabel('Description', { exact: true }).fill('Weekly market')
@@ -27,7 +27,7 @@ test(
 		await expect(main.getByText('Weekly market', { exact: true })).toBeVisible()
 		await expect(
 			main.getByRole('link', {
-				name: 'Transaction details: Uncategorized, Weekly market, $12.34',
+				name: 'Transaction details: Uncategorized, Weekly market, USD 12.34',
 				exact: true
 			})
 		).toBeVisible()

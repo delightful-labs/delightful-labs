@@ -50,8 +50,8 @@ including custody commit `f9b2fc94accdf6a9065ebe278daea48d3003e8bf`.
   SDK transform and cancellation behavior, not that physical implementation.
   Legacy selection/import/cleanup is excluded by the new user instruction. Their
   split native lifetime is not needed for direct IndexedDB.
-- Clipper's [scoped AccountStore](../../../clipper/apps/web/src/lib/runtime/worker/scoped-account-store.ts)
-  and [receipt custody](../../../clipper/apps/web/src/lib/runtime/worker/account-write-custody.ts)
+- Clipper's [scoped AccountStore](https://github.com/delightful-labs/delightful-labs/blob/670fb720e15b15a4b308408c92301bd29a943561/apps/clipper/apps/web/src/lib/runtime/worker/scoped-account-store.ts)
+  and [receipt custody](https://github.com/delightful-labs/delightful-labs/blob/670fb720e15b15a4b308408c92301bd29a943561/apps/clipper/apps/web/src/lib/runtime/worker/account-write-custody.ts)
   have useful stop/error/reentrancy scenarios. Their worker-held Web Locks and
   Window data channels are not the target architecture either.
 - Local First's [journal native adapter](../../../../packages/local-first/src/lib/machines/workspaces/journal-native.ts)
@@ -274,7 +274,7 @@ implementation tests. No test approval from W02 was reused for W04.
 ## W04 evidence
 
 The first slice contains four TypeScript files, one public package export and
-[Local First usage/lifetime documentation](../../../../packages/local-first/docs/indexeddb-account-store.md):
+[Local First usage/lifetime documentation](../../../../packages/local-first/specs/001-local-first-foundation/contracts/indexeddb-account-store.md):
 
 - `contracts/indexeddb-account-store.ts`: bounded worker-local calls/results and
   native receipt capability.

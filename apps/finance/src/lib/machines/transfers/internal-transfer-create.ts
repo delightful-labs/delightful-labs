@@ -1,4 +1,13 @@
-import { canWriteAccount } from '#lib/domain/organization-permissions.js'
+import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
+import {
+	missingAccountAvailability,
+	systemCategoriesForAccount,
+	type AccountAvailabilityPlan
+} from '../../domain/account-availability.js'
+import { stageAccountAvailability } from '../../data/account-availability.js'
+import { readAccountAccess } from '../../data/accounts.js'
+import type { NativeTransactionCall } from 'delightful-local-first/transactions/contracts'
+import { canWriteAccounts } from '#lib/domain/organization-permissions.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import {
@@ -6,29 +15,37 @@ import {
 	type Account,
 	type AccountMembership,
 	type Category,
+	type AccountCategory,
 	type OrganizationMember
 } from '#lib/queries.js'
 import {
 	independentTransactionSchema,
 	amountMinorValue,
-	dateOnlyText,
-	defaultTransactionCategory
+	dateOnlyText
 } from '#lib/validation/transactions.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import { z } from 'zod'
-import { createJazzTransactionActors } from '../persistence/jazz-transaction-actors.js'
+import { createDomainTransaction } from 'delightful-local-first/transactions/workflow'
+import type {
+	DomainTransactionResult,
+	TransactionDomainInput
+} from 'delightful-local-first/transactions/contracts'
+import {
+	createFinanceTransactionLifecycle,
+	financeTransactionError
+} from '../persistence/domain-transaction.js'
+import { relatedRead, settledReads } from '../persistence/related-snapshot.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 
-import type { EventPayload } from '../../contracts/event-payload.js'
+import type { ActorFromLogic, ActorRefFrom } from 'xstate'
 
 type JazzTransaction = ReturnType<JazzDb['beginTransaction']>
-type LocalWrite = { txId: Promise<string>; wait(options: { tier: 'local' }): Promise<void> }
+type LocalWrite = { wait(options: { tier: 'local' }): Promise<void> }
 type Transaction = Pick<JazzTransaction, 'one' | 'all' | 'insert' | 'rollback'> & {
 	commit(): LocalWrite
 }
 type Db = { beginTransaction(): Transaction }
-type TrackedWrite = LocalWrite & { txId: Promise<string> }
-type Grant = Pick<AccountMembership, 'accountId' | 'access'>
+type Grant = Pick<AccountMembership, 'accountId' | 'access' | 'membershipId'>
 export type InternalTransferCreateInput = {
 	db: Db
 	identityId: string
@@ -41,9 +58,6 @@ export type InternalTransferCreateInput = {
 	incomeCurrency: string
 	bookedOn: string
 	description?: string | undefined
-	trackWrite?:
-		| ((write: { transactionId: string; operation: 'create'; transferId: string }) => void)
-		| undefined
 }
 type Identifiers = {
 	expenseTransactionId: string
@@ -56,6 +70,7 @@ type Records = {
 	membership: OrganizationMember | null
 	grants: Grant[]
 	categories: Category[]
+	accountCategories: AccountCategory[]
 }
 type Assessment =
 	| {
@@ -64,6 +79,7 @@ type Assessment =
 			incomeCategoryId: string
 			expenseCurrency: string
 			incomeCurrency: string
+			availability: readonly AccountAvailabilityPlan[]
 	  }
 	| { outcome: 'denied' | 'incompatible' | 'unavailable' }
 type Result =
@@ -87,17 +103,6 @@ type Result =
 export type InternalTransferCreateEvent =
 	{ type: 'CANCEL' } | { type: 'INVALIDATE' } | { type: 'SHUTDOWN' }
 export type InternalTransferCreateResult = Result
-
-type Context = {
-	request: InternalTransferCreateInput
-	identifiers: Identifiers | undefined
-	tx: Transaction | undefined
-	write: LocalWrite | undefined
-	records: Records | undefined
-	assessment: Assessment | undefined
-	result: Result | undefined
-	transactionId: string | undefined
-}
 
 function required<T>(value: T | undefined): T {
 	if (value === undefined) throw new Error('Missing paired transfer resource')
@@ -142,44 +147,45 @@ const allocate = createAsyncLogic({
 		})
 })
 
-const transactionActors = createJazzTransactionActors(
-	(db: Db) => db.beginTransaction(),
-	(write: LocalWrite) => write.wait({ tier: 'local' })
-)
-const { open, commit, settle, rollback } = transactionActors
-const identifyWrite = createAsyncLogic({ run: ({ input }: { input: TrackedWrite }) => input.txId })
 const read = createAsyncLogic({
-	run: async ({ input }: { input: { tx: Transaction; request: InternalTransferCreateInput } }) => {
-		const { tx, request } = input
-		const [expenseAccount, incomeAccount, membership, grants, categories] = await Promise.all([
-			tx.one(app.accounts.where({ id: request.expenseAccountId })),
-			tx.one(app.accounts.where({ id: request.incomeAccountId })),
-			tx.one(
-				app.organizationMembers.where({
-					organizationId: request.organizationId,
-					userId: request.identityId
-				})
-			),
-			tx.all(
-				app.accountMemberships.where({
-					organizationId: request.organizationId,
-					userId: request.identityId
-				})
-			),
-			tx.all(app.categories.where({ organizationId: request.organizationId }))
-		])
-		return {
-			expenseAccount,
-			incomeAccount,
-			membership,
-			grants: grants.map(({ accountId, access }) => ({ accountId, access })),
-			categories
-		}
-	}
+	run: async ({
+		input
+	}: {
+		input: { call: NativeTransactionCall; tx: Transaction; request: InternalTransferCreateInput }
+	}) =>
+		input.call(async () => {
+			const { tx, request } = input
+			const [expenseAccount, incomeAccount, { membership, grants }, categories, accountCategories] =
+				await settledReads([
+					relatedRead(() => tx.one(app.accounts.where({ id: request.expenseAccountId }))),
+					relatedRead(() => tx.one(app.accounts.where({ id: request.incomeAccountId }))),
+					readAccountAccess(tx, request),
+					relatedRead(() =>
+						tx.all(app.categories.where({ organizationId: request.organizationId }))
+					),
+					relatedRead(() =>
+						tx.all(app.accountCategories.where({ organizationId: request.organizationId }))
+					)
+				])
+
+			return {
+				expenseAccount,
+				incomeAccount,
+				membership,
+				grants: grants.map(({ accountId, access, membershipId }) => ({
+					accountId,
+					access,
+					membershipId
+				})),
+				categories,
+				accountCategories
+			}
+		})
 })
 
 function assess(records: Records, request: InternalTransferCreateInput): Assessment {
-	const { expenseAccount, incomeAccount, membership, grants, categories } = records
+	const { expenseAccount, incomeAccount, membership, grants, categories, accountCategories } =
+		records
 	if (
 		!expenseAccount ||
 		!incomeAccount ||
@@ -207,27 +213,54 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 	)
 		return { outcome: 'incompatible' }
 	if (
-		!canWriteAccount(membership, request.organizationId, expenseAccount.id, grants) ||
-		!canWriteAccount(membership, request.organizationId, incomeAccount.id, grants)
+		!canWriteAccounts(
+			membership,
+			request.organizationId,
+			[expenseAccount.id, incomeAccount.id],
+			grants
+		)
 	)
 		return { outcome: 'denied' }
-	const expenseCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: EXPENSE,
-		categories
-	})
-	const incomeCategory = defaultTransactionCategory({
-		organizationId: request.organizationId,
-		kind: INCOME,
-		categories
-	})
+	function categoryForAccount(accountId: string, kind: 'expense' | 'income') {
+		const linkedIds = accountCategories
+			.filter((link) => link.accountId === accountId)
+			.map((link) => link.categoryId)
+		const choices = isWorkspaceAdmin(membership, request.organizationId)
+			? categories
+			: categories.filter((category) => linkedIds.includes(category.id))
+		return systemCategoriesForAccount(choices, request.organizationId, linkedIds).find(
+			(category) => category.kind === kind
+		)
+	}
+	const expenseCategory = categoryForAccount(expenseAccount.id, EXPENSE)
+	const incomeCategory = categoryForAccount(incomeAccount.id, INCOME)
 	if (!expenseCategory || !incomeCategory) return { outcome: 'unavailable' }
 	return {
 		outcome: 'eligible',
 		expenseCategoryId: expenseCategory.id,
 		incomeCategoryId: incomeCategory.id,
 		expenseCurrency: expenseAccount.currency,
-		incomeCurrency: incomeAccount.currency
+		incomeCurrency: incomeAccount.currency,
+		availability: [
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: expenseAccount.id,
+					categoryIds: [expenseCategory.id],
+					tagIds: []
+				}
+			),
+			missingAccountAvailability(
+				{ accountCategories, accountTags: [] },
+				{
+					organizationId: request.organizationId,
+					accountId: incomeAccount.id,
+					categoryIds: [incomeCategory.id],
+					tagIds: []
+				}
+			)
+		]
 	}
 }
 
@@ -236,132 +269,269 @@ function eligibleAssessment(value: Assessment | undefined) {
 	return value
 }
 
-function rejectedAssessment(value: Assessment | undefined): Result {
-	const assessment = required(value)
-	if (assessment.outcome === 'eligible') return { outcome: 'unavailable', settlement: 'notStarted' }
-	return { outcome: assessment.outcome, settlement: 'notStarted' }
-}
-
-function settlementResult(result: Result | undefined, rolledBack: boolean): Result {
-	if (rolledBack) return result ?? { outcome: 'unavailable', settlement: 'notStarted' }
-	if (!result || result.outcome === 'succeeded' || result.outcome === 'invalid')
-		return { outcome: 'unavailable', settlement: 'unresolved' }
-	return { ...result, settlement: 'unresolved' }
-}
-
 const stage = createAsyncLogic({
 	run: ({
 		input
 	}: {
 		input: {
+			call: NativeTransactionCall
 			tx: Transaction
 			request: InternalTransferCreateInput
 			identifiers: Identifiers
 			assessment: Assessment
 		}
-	}) => {
-		const { tx, request, identifiers } = input
-		const assessment = eligibleAssessment(input.assessment)
-		const common = {
-			organizationId: request.organizationId,
-			bookedOn: request.bookedOn,
-			description: request.description?.trim() || null,
-			memo: null,
-			source: TRANSACTION_SOURCE.MANUAL,
-			paymentMethod: null,
-			checkId: null,
-			internalTransferId: identifiers.transferId
-		}
-		tx.insert(
-			app.transactions,
-			{
-				...common,
-				amountMinor: request.expenseAmountMinor,
-				currency: assessment.expenseCurrency,
-				accountId: request.expenseAccountId,
-				categoryId: assessment.expenseCategoryId,
-				kind: EXPENSE
-			},
-			{ id: identifiers.expenseTransactionId }
-		)
-		tx.insert(
-			app.transactions,
-			{
-				...common,
-				amountMinor: request.incomeAmountMinor,
-				currency: assessment.incomeCurrency,
-				accountId: request.incomeAccountId,
-				categoryId: assessment.incomeCategoryId,
-				kind: INCOME
-			},
-			{ id: identifiers.incomeTransactionId }
-		)
-		tx.insert(
-			app.internalTransfers,
-			{
+	}) =>
+		input.call(() => {
+			const { tx, request, identifiers } = input
+			const assessment = eligibleAssessment(input.assessment)
+			for (const availability of assessment.availability) stageAccountAvailability(tx, availability)
+			const common = {
 				organizationId: request.organizationId,
-				expenseTransactionId: identifiers.expenseTransactionId,
-				incomeTransactionId: identifiers.incomeTransactionId,
-				expenseAccountId: request.expenseAccountId,
-				incomeAccountId: request.incomeAccountId,
-				expenseAmountMinor: request.expenseAmountMinor,
-				expenseCurrency: assessment.expenseCurrency,
-				incomeAmountMinor: request.incomeAmountMinor,
-				incomeCurrency: assessment.incomeCurrency
-			},
-			{ id: identifiers.transferId }
-		)
-		return Promise.resolve()
-	}
+				bookedOn: request.bookedOn,
+				description: request.description?.trim() || null,
+				memo: null,
+				source: TRANSACTION_SOURCE.MANUAL,
+				paymentMethod: null,
+				checkId: null,
+				internalTransferId: identifiers.transferId
+			}
+			tx.insert(
+				app.transactions,
+				{
+					...common,
+					amountMinor: request.expenseAmountMinor,
+					currency: assessment.expenseCurrency,
+					accountId: request.expenseAccountId,
+					categoryId: assessment.expenseCategoryId,
+					kind: EXPENSE
+				},
+				{ id: identifiers.expenseTransactionId }
+			)
+			tx.insert(
+				app.transactions,
+				{
+					...common,
+					amountMinor: request.incomeAmountMinor,
+					currency: assessment.incomeCurrency,
+					accountId: request.incomeAccountId,
+					categoryId: assessment.incomeCategoryId,
+					kind: INCOME
+				},
+				{ id: identifiers.incomeTransactionId }
+			)
+			tx.insert(
+				app.internalTransfers,
+				{
+					organizationId: request.organizationId,
+					expenseTransactionId: identifiers.expenseTransactionId,
+					incomeTransactionId: identifiers.incomeTransactionId,
+					expenseAccountId: request.expenseAccountId,
+					incomeAccountId: request.incomeAccountId,
+					expenseAmountMinor: request.expenseAmountMinor,
+					expenseCurrency: assessment.expenseCurrency,
+					incomeAmountMinor: request.incomeAmountMinor,
+					incomeCurrency: assessment.incomeCurrency
+				},
+				{ id: identifiers.transferId }
+			)
+			return Promise.resolve()
+		})
 })
 
-export function createInternalTransferCreateMachine() {
-	const actors = { validate, allocate, open, read, stage, commit, identifyWrite, settle, rollback }
-	const events0 = {
-		CANCEL: types<EventPayload<InternalTransferCreateEvent, 'CANCEL'>>(),
-		INVALIDATE: types<EventPayload<InternalTransferCreateEvent, 'INVALIDATE'>>(),
-		SHUTDOWN: types<EventPayload<InternalTransferCreateEvent, 'SHUTDOWN'>>()
-	}
-
-	const model = setup({
-		schemas: {
-			context: types<Context>(),
-			events: events0,
-			input: types<InternalTransferCreateInput>(),
-			output: types<InternalTransferCreateResult>(),
-			children: {
-				validate: types<import('xstate').ActorRefFrom<(typeof actors)['validate']>>(),
-				allocate: types<import('xstate').ActorRefFrom<(typeof actors)['allocate']>>(),
-				open: types<import('xstate').ActorRefFrom<(typeof actors)['open']>>(),
-				read: types<import('xstate').ActorRefFrom<(typeof actors)['read']>>(),
-				stage: types<import('xstate').ActorRefFrom<(typeof actors)['stage']>>(),
-				commit: types<import('xstate').ActorRefFrom<(typeof actors)['commit']>>(),
-				identifyWrite: types<import('xstate').ActorRefFrom<(typeof actors)['identifyWrite']>>(),
-				settle: types<import('xstate').ActorRefFrom<(typeof actors)['settle']>>(),
-				rollback: types<import('xstate').ActorRefFrom<(typeof actors)['rollback']>>()
+type Prepared = { request: InternalTransferCreateInput; identifiers: Identifiers }
+type Receipt = { id: string; expenseTransactionId: string; incomeTransactionId: string }
+type DomainInput = TransactionDomainInput<Prepared, Transaction>
+type DomainContext = DomainInput & {
+	records: Records | undefined
+	assessment: Assessment | undefined
+}
+const domain = setup({
+	schemas: {
+		input: types<DomainInput>(),
+		context: types<DomainContext>(),
+		output: types<Receipt>(),
+		events: { STAGE: types(), CANCEL: types(), SHUTDOWN: types() },
+		children: {
+			read: types<ActorRefFrom<typeof read>>(),
+			stage: types<ActorRefFrom<typeof stage>>()
+		}
+	},
+	actors: { read, stage }
+}).createMachine({
+	id: 'transfer-create-domain',
+	context: ({ input }) => ({ ...input, records: undefined, assessment: undefined }),
+	initial: 'running',
+	output: ({ context }) => ({
+		id: context.attempt.draft.identifiers.transferId,
+		expenseTransactionId: context.attempt.draft.identifiers.expenseTransactionId,
+		incomeTransactionId: context.attempt.draft.identifiers.incomeTransactionId
+	}),
+	states: {
+		running: {
+			type: 'parallel',
+			states: {
+				control: {
+					initial: 'active',
+					states: {
+						active: {
+							on: { CANCEL: { target: 'interrupted' }, SHUTDOWN: { target: 'interrupted' } }
+						},
+						interrupted: { on: { CANCEL: {}, SHUTDOWN: {} } }
+					}
+				},
+				work: {
+					initial: 'reading',
+					states: {
+						reading: {
+							invoke: {
+								src: 'read',
+								input: ({ context }) => ({
+									tx: context.resource,
+									call: context.call,
+									request: context.attempt.draft.request
+								}),
+								onDone: ({ event }) => ({ target: 'assessing', context: { records: event.output } })
+							}
+						},
+						assessing: {
+							type: 'choice',
+							choice: ({ context, value }) => {
+								if (matchesState({ running: { control: 'interrupted' } }, value))
+									return { target: 'blocked', context: { assessment: { outcome: 'unavailable' } } }
+								const assessment = assess(required(context.records), context.attempt.draft.request)
+								return {
+									target: assessment.outcome === 'eligible' ? 'ready' : 'blocked',
+									context: { assessment }
+								}
+							}
+						},
+						blocked: {
+							entry: ({ context }, enq) => {
+								const assessment = required(context.assessment)
+								enq.sendTo(context.owner, {
+									type: 'PREPARED',
+									assessment: {
+										outcome: 'blocked',
+										reason: assessment.outcome === 'eligible' ? 'unavailable' : assessment.outcome
+									}
+								})
+							}
+						},
+						ready: {
+							entry: ({ context }, enq) => {
+								enq.sendTo(context.owner, { type: 'PREPARED', assessment: { outcome: 'eligible' } })
+							},
+							on: { STAGE: { target: 'staging' } }
+						},
+						staging: {
+							invoke: {
+								src: 'stage',
+								input: ({ context }) => ({
+									tx: context.resource,
+									call: context.call,
+									request: context.attempt.draft.request,
+									identifiers: context.attempt.draft.identifiers,
+									assessment: eligibleAssessment(context.assessment)
+								}),
+								onDone: { target: '#transfer-create-domain.done' }
+							}
+						}
+					}
+				}
 			}
 		},
-		actors,
-		guards: {
-			closing: (args: { value: import('xstate').StateValue }) =>
-				matchesState({ running: { control: 'closing' } }, args.value),
-			cancelling: (args: { value: import('xstate').StateValue }) =>
-				matchesState({ running: { control: 'cancelling' } }, args.value),
-			invalidated: (args: { value: import('xstate').StateValue }) =>
-				matchesState({ running: { control: 'invalidated' } }, args.value)
+		done: { type: 'final' }
+	}
+})
+function transaction(request: InternalTransferCreateInput) {
+	return createDomainTransaction<
+		Prepared,
+		Transaction,
+		LocalWrite,
+		Receipt,
+		ActorFromLogic<typeof domain>
+	>(
+		(spawn, input) => spawn(domain, { input }),
+		{
+			...createFinanceTransactionLifecycle(request.db, (write: LocalWrite) =>
+				write.wait({ tier: 'local' })
+			),
+			cleanupAfterIssue: 'retain'
+		},
+		{
+			interruptDomain: (child, event) => child.send(event)
 		}
-	})
-	return model.createMachine({
+	)
+}
+function completion(
+	result: DomainTransactionResult<Prepared, Receipt>
+): InternalTransferCreateResult {
+	if (
+		result.settlement.kind === 'locallyPersisted' ||
+		result.settlement.kind === 'authorityAccepted'
+	) {
+		const receipt = result.settlement.workspace
+		return {
+			outcome: 'succeeded',
+			settlement: 'locallyPersisted',
+			transferId: receipt.id,
+			expenseTransactionId: receipt.expenseTransactionId,
+			incomeTransactionId: receipt.incomeTransactionId
+		}
+	}
+	if (
+		result.settlement.kind === 'unresolved' ||
+		result.settlement.kind === 'rejected' ||
+		result.rollback?.kind === 'unconfirmed'
+	)
+		return {
+			outcome: 'unavailable',
+			settlement: 'unresolved',
+			error: financeTransactionError(result)
+		}
+	if (result.outcome === 'cancelled' || result.outcome === 'closed')
+		return { outcome: result.outcome, settlement: 'notStarted' }
+	if (
+		result.outcome === 'blocked' &&
+		(result.reason === 'denied' ||
+			result.reason === 'incompatible' ||
+			result.reason === 'unavailable')
+	)
+		return { outcome: result.reason, settlement: 'notStarted' }
+	return {
+		outcome: 'unavailable',
+		settlement: 'notStarted',
+		...('error' in result ? { error: result.error } : {})
+	}
+}
+export function createInternalTransferCreateMachine() {
+	type ControllerContext = {
+		transaction: ActorRefFrom<ReturnType<typeof transaction>> | undefined
+		request: InternalTransferCreateInput
+		identifiers: Identifiers | undefined
+		result: InternalTransferCreateResult | undefined
+	}
+	const actors = { validate, allocate }
+	return setup({
+		schemas: {
+			input: types<InternalTransferCreateInput>(),
+			context: types<ControllerContext>(),
+			output: types<InternalTransferCreateResult>(),
+			events: { CANCEL: types(), INVALIDATE: types(), SHUTDOWN: types() },
+			children: {
+				validate: types<ActorRefFrom<typeof validate>>(),
+				allocate: types<ActorRefFrom<typeof allocate>>(),
+				transaction: types<ActorRefFrom<ReturnType<typeof transaction>>>()
+			}
+		},
+		actors
+	}).createMachine({
 		id: 'internal-transfer-create',
 		context: ({ input }) => ({
 			request: input,
 			identifiers: undefined,
-			tx: undefined,
-			write: undefined,
-			records: undefined,
-			assessment: undefined,
 			result: undefined,
-			transactionId: undefined
+			transaction: undefined
 		}),
 		initial: 'running',
 		output: ({ context }) => required(context.result),
@@ -371,16 +541,15 @@ export function createInternalTransferCreateMachine() {
 				states: {
 					control: {
 						initial: 'active',
+						on: {
+							CANCEL: { target: '.cancelling' },
+							INVALIDATE: { target: '.invalidated' },
+							SHUTDOWN: { target: '.closing' }
+						},
 						states: {
-							active: {
-								on: {
-									CANCEL: { target: 'cancelling' },
-									INVALIDATE: { target: 'invalidated' },
-									SHUTDOWN: { target: 'closing' }
-								}
-							},
-							cancelling: { on: { CANCEL: {}, SHUTDOWN: { target: 'closing' } } },
-							invalidated: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: { target: 'closing' } } },
+							active: {},
+							cancelling: { on: { CANCEL: {} } },
+							invalidated: { on: { CANCEL: {}, INVALIDATE: {} } },
 							closing: { on: { CANCEL: {}, INVALIDATE: {}, SHUTDOWN: {} } }
 						}
 					},
@@ -391,375 +560,109 @@ export function createInternalTransferCreateMachine() {
 								invoke: {
 									src: 'validate',
 									input: ({ context }) => context.request,
-									onDone: (args) => {
-										const { event } = args
-										if (matchesState({ running: { control: 'closing' } }, args.value)) {
+									onDone: ({ event, value }) => {
+										if (!matchesState({ running: { control: 'active' } }, value))
 											return { target: 'finishing' }
-										}
-										if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-											return { target: 'finishing' }
-										}
-										if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-											return { target: 'finishing' }
-										}
-										if (event.output.success) {
-											return { target: 'allocating' }
-										}
-										return {
-											target: 'finishing',
-											context: {
-												result: event.output.success
-													? { outcome: 'unavailable', settlement: 'notStarted' }
-													: {
+										return event.output.success
+											? { target: 'allocating' }
+											: {
+													target: 'finishing',
+													context: {
+														result: {
 															outcome: 'invalid',
 															settlement: 'notStarted',
 															issues: event.output.error.issues
 														}
-											}
-										}
-									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'notStarted',
-													error: args.event.error
+													}
 												}
-											}
-										}
-									}
+									},
+									onError: { target: 'finishing' }
 								}
 							},
 							allocating: {
 								invoke: {
 									src: 'allocate',
-									input: undefined,
-									onDone: (args) => {
-										return {
-											target: 'checkingAfterAllocate',
-											context: { identifiers: args.event.output }
-										}
-									},
-									onError: (args) => {
+									onDone: ({ event, value }) =>
+										matchesState({ running: { control: 'active' } }, value)
+											? { target: 'operating', context: { identifiers: event.output } }
+											: { target: 'finishing' },
+									onError: { target: 'finishing' }
+								}
+							},
+							operating: {
+								entry: ({ context }, enq) => ({
+									context: {
+										transaction: enq.spawn(transaction(context.request), {
+											id: 'transaction',
+											input: {
+												attempt: {
+													operationId: required(context.identifiers).transferId,
+													draft: {
+														request: context.request,
+														identifiers: required(context.identifiers)
+													}
+												}
+											}
+										})
+									}
+								}),
+								exit: ({ context }, enq) => {
+									enq.stop(context.transaction)
+									return { context: { transaction: undefined } }
+								},
+								on: {
+									'xstate.done.actor': ({ event, value }) => {
+										if (event.actorId !== 'transaction') return
+										const result = completion(event.output)
 										return {
 											target: 'finishing',
 											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'notStarted',
-													error: args.event.error
-												}
+												result:
+													result.outcome === 'cancelled' &&
+													matchesState({ running: { control: 'invalidated' } }, value)
+														? { ...result, outcome: 'scopeChanged' }
+														: result
 											}
 										}
-									}
-								}
-							},
-							checkingAfterAllocate: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return { target: 'finishing' }
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return { target: 'finishing' }
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return { target: 'finishing' }
-									}
-									return { target: 'opening' }
-								}
-							},
-							opening: {
-								invoke: {
-									src: 'open',
-									input: ({ context }) => context.request.db,
-									onDone: (args) => {
-										return { target: 'checkingAfterOpen', context: { tx: args.event.output } }
 									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'notStarted',
-													error: args.event.error
-												}
-											}
-										}
-									}
-								}
-							},
-							checkingAfterOpen: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									return { target: 'reading' }
-								}
-							},
-							reading: {
-								invoke: {
-									src: 'read',
-									input: ({ context }) => ({ tx: required(context.tx), request: context.request }),
-									onDone: (args) => {
-										return { target: 'checkingAfterRead', context: { records: args.event.output } }
-									},
-									onError: (args) => {
-										return {
-											target: 'rollingBack',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'notStarted',
-													error: args.event.error
-												}
-											}
-										}
-									}
-								}
-							},
-							checkingAfterRead: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									return { target: 'assessing' }
-								}
-							},
-							assessing: {
-								always: (args) => {
-									const { context } = args
-									return {
-										target: 'checkingAssessment',
-										context: { assessment: assess(required(context.records), context.request) }
-									}
-								}
-							},
-							checkingAssessment: {
-								always: (args) => {
-									const { context } = args
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (required(context.assessment).outcome !== 'eligible') {
-										return {
-											target: 'rollingBack',
-											context: { result: rejectedAssessment(context.assessment) }
-										}
-									}
-									return { target: 'staging' }
-								}
-							},
-							staging: {
-								invoke: {
-									src: 'stage',
-									input: ({ context }) => ({
-										tx: required(context.tx),
-										request: context.request,
-										identifiers: required(context.identifiers),
-										assessment: required(context.assessment)
-									}),
-									onDone: { target: 'checkingAfterStage' },
-									onError: (args) => {
-										return {
-											target: 'rollingBack',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'notStarted',
-													error: args.event.error
-												}
-											}
-										}
-									}
-								}
-							},
-							checkingAfterStage: {
-								always: (args) => {
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return { target: 'rollingBack' }
-									}
-									return { target: 'committing' }
-								}
-							},
-							committing: {
-								invoke: {
-									src: 'commit',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										return { target: 'settling', context: { write: args.event.output } }
-									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'unresolved',
-													error: args.event.error
-												}
-											}
-										}
-									}
-								}
-							},
-							settling: {
-								initial: 'identifying',
-								states: {
-									identifying: {
-										invoke: {
-											src: 'identifyWrite',
-											input: ({ context }) => required(context.write),
-											onDone: (args, enq) => {
-												let context = args.context
-												const { event } = args
-												let patch = {}
-												patch = { ...patch, transactionId: event.output }
-												context = { ...args.context, ...patch }
-												enq(() =>
-													context.request.trackWrite?.({
-														transactionId: event.output,
-														operation: 'create',
-														transferId: required(context.identifiers).transferId
-													})
-												)
-												return { target: 'waiting', context: patch }
-											},
-											onError: (args) => {
-												return {
-													target: '#internal-transfer-create.terminal',
+									'xstate.error.actor': ({ event }) =>
+										event.actorId === 'transaction'
+											? {
+													target: 'finishing',
 													context: {
 														result: {
 															outcome: 'unavailable',
 															settlement: 'unresolved',
-															error: args.event.error
+															error: event.error
 														}
 													}
 												}
-											}
-										}
+											: undefined,
+									CANCEL: (_, enq) => {
+										enq.sendTo('transaction', { type: 'CANCEL' })
 									},
-									waiting: {
-										invoke: {
-											src: 'settle',
-											input: ({ context }) => required(context.write),
-											onDone: (args) => {
-												const { context } = args
-												return {
-													target: '#internal-transfer-create.terminal',
-													context: {
-														result: {
-															outcome: 'succeeded',
-															settlement: 'locallyPersisted',
-															transferId: required(context.identifiers).transferId,
-															expenseTransactionId: required(context.identifiers)
-																.expenseTransactionId,
-															incomeTransactionId: required(context.identifiers).incomeTransactionId
-														}
-													}
-												}
-											},
-											onError: (args) => {
-												return {
-													target: '#internal-transfer-create.terminal',
-													context: {
-														result: {
-															outcome: 'unavailable',
-															settlement: 'unresolved',
-															error: args.event.error
-														}
-													}
-												}
-											}
-										}
-									}
-								}
-							},
-							rollingBack: {
-								invoke: {
-									src: 'rollback',
-									input: ({ context }) => required(context.tx),
-									onDone: (args) => {
-										return {
-											target: 'finishing',
-											context: { result: settlementResult(args.context.result, args.event.output) }
-										}
+									INVALIDATE: (_, enq) => {
+										enq.sendTo('transaction', { type: 'CANCEL' })
 									},
-									onError: (args) => {
-										return {
-											target: 'finishing',
-											context: {
-												result: {
-													outcome: 'unavailable',
-													settlement: 'unresolved',
-													error: args.event.error
-												}
-											}
-										}
+									SHUTDOWN: (_, enq) => {
+										enq.sendTo('transaction', { type: 'SHUTDOWN' })
 									}
 								}
 							},
 							finishing: {
-								always: (args) => {
-									const { context } = args
-									if (matchesState({ running: { control: 'closing' } }, args.value)) {
-										return {
-											target: '#internal-transfer-create.terminal',
-											context: {
-												result: context.result ?? { outcome: 'closed', settlement: 'notStarted' }
-											}
-										}
-									}
-									if (matchesState({ running: { control: 'cancelling' } }, args.value)) {
-										return {
-											target: '#internal-transfer-create.terminal',
-											context: {
-												result: context.result ?? { outcome: 'cancelled', settlement: 'notStarted' }
-											}
-										}
-									}
-									if (matchesState({ running: { control: 'invalidated' } }, args.value)) {
-										return {
-											target: '#internal-transfer-create.terminal',
-											context: {
-												result: context.result ?? {
-													outcome: 'scopeChanged',
-													settlement: 'notStarted'
-												}
-											}
-										}
-									}
+								type: 'choice',
+								choice: ({ context, value }) => {
+									if (context.result) return { target: '#internal-transfer-create.terminal' }
+									const outcome = matchesState({ running: { control: 'closing' } }, value)
+										? 'closed'
+										: matchesState({ running: { control: 'invalidated' } }, value)
+											? 'scopeChanged'
+											: matchesState({ running: { control: 'cancelling' } }, value)
+												? 'cancelled'
+												: 'unavailable'
 									return {
 										target: '#internal-transfer-create.terminal',
-										context: {
-											result: context.result ?? { outcome: 'unavailable', settlement: 'notStarted' }
-										}
+										context: { result: { outcome, settlement: 'notStarted' } }
 									}
 								}
 							}

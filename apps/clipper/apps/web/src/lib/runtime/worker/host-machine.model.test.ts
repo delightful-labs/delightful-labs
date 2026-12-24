@@ -1,3 +1,4 @@
+import { testWorkerScope } from './protocol.test-support.js'
 import { expect, it } from 'vitest'
 import * as fc from 'fast-check'
 import { assertTestCoverage, propertyTest, type TestSut } from '@xstate/test'
@@ -124,7 +125,7 @@ const sut: TestSut<SnapshotFrom<typeof contract>, EventFrom<typeof contract>> = 
 					const command: EventFrom<typeof f.actor> = {
 						type: 'BIND_LIBRARY',
 						library: event.slot === 'none' ? undefined : libraries[event.slot],
-						scope: event.scope
+						scope: testWorkerScope(event.scope)
 					}
 					if (event.type === 'PROBE') {
 						const before = f.actor.getSnapshot()
@@ -145,7 +146,7 @@ const sut: TestSut<SnapshotFrom<typeof contract>, EventFrom<typeof contract>> = 
 					}
 				} else {
 					const scope = event.type === 'MORE' ? currentScope : previousScope
-					if (scope) f.actor.send({ type: 'MORE', scope })
+					if (scope) f.actor.send({ type: 'MORE', scope: testWorkerScope(scope) })
 				}
 			},
 			read() {
@@ -154,7 +155,7 @@ const sut: TestSut<SnapshotFrom<typeof contract>, EventFrom<typeof contract>> = 
 				return {
 					slot:
 						context.library === libraries.A ? 'A' : context.library === libraries.B ? 'B' : 'none',
-					scope: context.scope,
+					scope: context.scope.selection.workspaceId ?? 'test-scope',
 					limit: context.limit,
 					activeEditors: [...editors].filter((editor) => editor.getSnapshot().status === 'active')
 						.length,

@@ -138,3 +138,142 @@ just-requested custom bounds, keeping the active field mounted during updates.
 Unit/static preparation also replaces SvelteKit's generated Jazz connection
 settings; the isolated agent was refreshed after those checks before the final
 browser run. The user's development server and data were not changed.
+
+## Combined activity and transaction charts (December 22, 2026)
+
+The owner approved name links from the account/category/tag management tables,
+a tag dropdown, charts on the income/expense index pages and a combined activity
+list on Overview. Transaction detail selection replaces the chart in the existing
+workspace; the desktop list drawer remains available and mobile index pages show
+the chart above the list. Native links retain workspace and URL filter scope.
+
+The existing application worker owns observed transaction/tag facts, URL-derived
+filters, grouping, pagination and chart projections. Svelte renders bounded views
+and sends existing scoped filter/page intents. No new asynchronous operation,
+resource lifetime or persistence owner is introduced. Existing read readiness,
+failed observations and scope retirement continue to bound these projections.
+Tag matching uses native tag IDs, including historical tags, rather than names.
+Filters combine before pagination and reset to page one on changes.
+
+Overview includes both transaction kinds, labels each kind, links to the matching
+detail route and computes daily net totals per currency. Account name links use
+an explicit account URL filter over authorized observations, replacing the sidebar's
+display selection for that link. Without that filter, sidebar selection applies.
+Transfers remain visible in activity; their linked rows are excluded from charts.
+Each chart uses one currency at a time, offers currency selection and retains
+integer totals. Empty date bounds mean all dates, matching transaction lists.
+Category/tag names open the matching kind's list with that stable-ID filter.
+
+Implementation and static verification are separate from browser qualification;
+existing historical verification above does not qualify this change.
+
+### Verification for the December 22 change
+
+The owner authorized testing of all changes. The focused Finance run passed 185
+unit/component tests in 12 files; DUI's TagManager contract tests passed all 3
+cases. Coverage includes combined integer totals per currency, URL round trips,
+page reset, exact tag-ID matching despite duplicate names, missing/historical
+choices, account display scope, report kind selection, unavailable observations,
+header composition, escaped accessible labels and default/custom DUI slots.
+
+Native Playwright coverage used the disposable backend on port 5191 with fresh
+browser contexts, preserving the protected 5173/5174 environment. The initial 20
+cases passed; a final 13-case run passed after strengthening pointer, tag-pagination
+and transfer checks (11 overlapping cases; 22 distinct passing scenarios overall).
+Desktop/mobile checks cover the moved account trigger and modal behavior, absent
+sidebar trigger, icon-only actions with translated text and decorative glyphs,
+rename/cancel/archive/restore, linked names, empty/archived filter choices, chart
+selection and persistent arc nodes, detail replacement, URL/reload retention,
+pagination, focus, date errors and viewport bounds. Native transfer tests confirm
+that activity retains linked endpoints, charts exclude both endpoints, and
+unlinking restores ordinary chart totals.
+
+Verification fixed duplicate date-range announcements by giving the index chart
+one feedback owner, and kept chart keys/order stable while filtering. Account
+name links retain the table's original cell semantics, avoiding unrelated changes
+to existing account-table consumers. The superseded ExpenseOverview component
+was removed; its rendering coverage now exercises TransactionChart.
+
+Finance and DUI Svelte checks, test TypeScript checks, touched-file formatting
+and `git diff --check` passed. Existing shared-library builds and the native
+production fixture builds also passed. No production financial data or user
+servers were changed.
+
+### Dialog editing and CI follow-up
+
+The owner requested modal editing and fixes for the PR's failing CI. Category/tag
+lists opt into DUI TagManager's dialog presentation; other consumers retain inline
+editing. The existing DUI Dialog owns native focus, Escape/backdrop dismissal and
+teardown. TagManager owns the selected record, text draft and disclosure only.
+Existing worker classification forms own reset, validation, eligibility, writes
+and feedback. Opening editing sends their existing RESET event; submission still
+emits the existing rename intent. Busy submission disables fields/Save without
+closing the dialog or cancelling the write. Save keeps the modal open for errors
+or saved feedback. Cancel/dismissal closes editing; reopening starts from the
+current record name. Scope changes and record/access withdrawal close the editor.
+The same feedback snippet moves between the list and dialog rather than creating
+two announcement owners. No new asynchronous workflow or persistence is introduced.
+
+The follow-up moves the transaction detail Back to List link into the existing
+floating controls beside Save and retains the current workspace/account/filter
+query. New income/expense forms use native autofocus on Amount, the first field;
+DTO updates do not reapply focus. Browser coverage confirms focus and a memo
+draft survive a new account observation at desktop and mobile sizes.
+
+Tag autocomplete preserves its open intent across transient visual viewport
+panning while hiding an offscreen popup. Finance supplies historical tag labels
+through DUI's optional selectedOptions metadata, separate from eligible options.
+Removing a historical selection no longer makes it an eligible suggestion. Both
+regressions failed before the fix. Standalone mobile fixtures include the same
+viewport metadata as the app.
+
+Follow-up verification: 17 Finance native browser cases passed, including all
+previously failing navigation, tag-history and workspace-deletion cases; 17
+presentation cases passed; all 3 mobile WebKit tag regressions passed; and all 14
+existing DUI tag input cases passed in Chromium/mobile WebKit. Six DUI unit tests
+and four authority-confirmed workspace-deletion tests passed. Finance and DUI
+Svelte/type checks, test TypeScript checks and shared-library builds passed.
+The original CI workspace-deletion timeout did not reproduce in the isolated
+native run; the hosted rerun remains the check for that failure.
+
+The hosted follow-up exposed a sharing-test helper that still addressed inline
+rename fields. It now uses the dialog, waits for saved feedback, dismisses it and
+checks focus returns to the renamed row before archiving. Both local-first and
+provider sharing scenarios passed locally through collaborator edits, access
+removal and leaving; the test TypeScript check passed.
+
+The hosted source rerun also passed the original workspace-deletion failure
+(13.2s), both navigation fixes and presentation coverage. Its remaining two
+application failures expected the detail Back to List link to disappear on
+desktop. The income/expense tests now verify one link aligned with Save at both
+390px and 1280px, preserved page/workspace navigation, and absence on index/create
+pages. Both updated scenarios passed locally. Production code was unchanged by
+these final sharing/back-link test corrections.
+
+### Home Screen tag autocomplete follow-up
+
+The owner reports iOS 26.6.2 in the Home Screen app: typing shows no suggestions
+until Add Tag is pressed. The prior ordinary mobile WebKit component and real
+transaction-form tests pass; those runs do not exercise an actual iOS software
+keyboard. A focused geometry regression reproduces the hidden list with a
+keyboard-sized visual viewport and WebKit's differing client/fixed origins
+([WebKit 257375](https://bugs.webkit.org/show_bug.cgi?id=257375)). Its input stays
+focused and visibly on screen, but the old clipping check hides its suggestions.
+
+DUI owns this synchronous placement operation and its existing observer lifetime.
+Focus/typing with eligible matches opens the list; viewport movement repositions
+it; blur, Escape, outside interaction and tag commitment retain their existing
+dismissal behavior. Positioning measures the open popup at CSS origin zero, then
+converts the input bounds to that same coordinate system before clipping and
+placing. This adds no browser-version detection, app state or dependency.
+
+Verification on the follow-up: the new keyboard-origin regression failed on the
+merged code (hidden suggestions while the input remained focused) and passed
+after the placement correction. All 18 Finance presentation cases, all four
+mobile WebKit tag cases, four real income/expense entry cases in touch Chromium
+and mobile WebKit, and all 14 shared DUI tag-input browser cases passed. Finance
+and DUI Svelte/type checks, test TypeScript checks, test-scope checks, shared
+library packaging and the native fixture build passed. The regression models
+WebKit's coordinate difference with real DOM geometry and visual-viewport
+offsets; it is not a physical iOS 26.6.2 Home Screen verification. That on-device
+confirmation remains pending.

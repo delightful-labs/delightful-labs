@@ -2,9 +2,11 @@ import type { TransactionRow } from '../queries.js'
 
 export type TransactionListRow = Pick<
 	TransactionRow,
-	'id' | 'bookedOn' | 'amountMinor' | 'currency' | 'categoryId' | 'description'
+	'kind' | 'id' | 'bookedOn' | 'amountMinor' | 'currency' | 'categoryId' | 'description'
 >
-type GroupRow = Pick<TransactionRow, 'bookedOn' | 'amountMinor' | 'currency'>
+type GroupRow = Pick<TransactionRow, 'bookedOn' | 'amountMinor' | 'currency'> & {
+	kind?: TransactionRow['kind']
+}
 export type TransactionDay<Row extends GroupRow = TransactionRow> = {
 	bookedOn: string
 	transactions: Row[]
@@ -12,7 +14,8 @@ export type TransactionDay<Row extends GroupRow = TransactionRow> = {
 }
 
 export function groupTransactionsByDate<Row extends GroupRow>(
-	transactions: readonly Row[]
+	transactions: readonly Row[],
+	signed = false
 ): TransactionDay<Row>[] {
 	const days = new Map<
 		string,
@@ -27,7 +30,8 @@ export function groupTransactionsByDate<Row extends GroupRow>(
 		day.transactions.push(transaction)
 		day.totals.set(
 			transaction.currency,
-			(day.totals.get(transaction.currency) ?? 0n) + BigInt(transaction.amountMinor)
+			(day.totals.get(transaction.currency) ?? 0n) +
+				BigInt(transaction.amountMinor) * (signed && transaction.kind === 'expense' ? -1n : 1n)
 		)
 		days.set(transaction.bookedOn, day)
 	}
@@ -35,10 +39,10 @@ export function groupTransactionsByDate<Row extends GroupRow>(
 }
 
 /** Retain whole-day totals while bounding the rows rendered on a selected page. */
-export function paginateTransactionGroups<Row extends GroupRow>(
-	groups: readonly TransactionDay<Row>[],
-	requestedPage: number
-) {
+export function paginateTransactionGroups<
+	Row extends GroupRow,
+	Day extends TransactionDay<Row> = TransactionDay<Row>
+>(groups: readonly Day[], requestedPage: number) {
 	const pageSize = 25
 	const count = groups.reduce((count, group) => count + group.transactions.length, 0)
 	const pageCount = Math.max(1, Math.ceil(count / pageSize))
@@ -46,7 +50,7 @@ export function paginateTransactionGroups<Row extends GroupRow>(
 	let offset = 0
 	const start = (page - 1) * pageSize,
 		end = start + pageSize
-	const visible: TransactionDay<Row>[] = []
+	const visible: Day[] = []
 	for (const group of groups) {
 		if (offset >= end) break
 		const groupEnd = offset + group.transactions.length

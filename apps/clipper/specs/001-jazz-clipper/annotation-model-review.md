@@ -6,6 +6,11 @@ working implementation section below records the user's subsequent authorization
 the delivered scope and qualification. Earlier review notes retain their original
 design context.
 
+2026-11-24 R03 cleanup: the unused note-revision runtime is retired from library
+records. Native Note text remains the sole active content model. Stored
+`noteRevisions`, permissions, snapshots and local draft/recovery contracts are
+retained; see [the scoped implementation record](../../../../specs/005-code-quality-jazz-adoption/spec.md).
+
 ## Review boundary
 
 Present every new or changed data model to the user before implementing it. Review
@@ -605,3 +610,16 @@ final transition refinement. Strict root/web/service-worker/extension checks,
 lint, formatting, whitespace checks and the production build pass. The batch
 removes 667 net production lines; the public/private annotation shapes are
 unchanged. Hosted checks must run on the resulting commit.
+
+### Shared publication input lifetime (2026-12-13)
+
+Preview and publish use one finite input child. It owns the native body read and
+its AbortController, with waiting, cancelling and disconnecting states under the
+same invocation. The parent owns its request deadline and forwards deadline or
+disconnect while input is active. Disconnect has priority over deadline. Both
+interrupted paths await native stream release before returning a bounded result;
+no session, authorization or domain read begins before a valid input result.
+A shared admission function chooses disconnected, forbidden, invalid or input
+reading. Parent-specific schemas, byte bounds and subsequent workflows remain
+in their existing preview/publish owners. Existing held-cancellation tests cover
+both consumers and both interruption events.

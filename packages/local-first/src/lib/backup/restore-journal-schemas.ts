@@ -180,10 +180,14 @@ const reconciled = z
 		writeId: id,
 		contentSha256: sha256,
 		localPersistence: z.enum(['unobserved', 'persisted']),
-		attempt: receipt
+		attempt: receipt.nullable()
 	})
 	.readonly()
-	.refine((value) => value.writeId === value.attempt.writeId)
+	.refine((value) =>
+		value.attempt === null
+			? value.localPersistence === 'unobserved'
+			: value.writeId === value.attempt.writeId
+	)
 const completion = z.union([receipt, reconciled])
 const completed = z
 	.array(completion)
@@ -211,6 +215,10 @@ const record = z
 		version: z.literal(1),
 		revision: count,
 		intent: restoreIntentSchema,
+		repartitioned: z
+			.strictObject({ planSha256: sha256, contentSha256: sha256, attempt: receipt })
+			.readonly()
+			.optional(),
 		checkpoint: z.union([checkpoint, conflict])
 	})
 	.readonly()

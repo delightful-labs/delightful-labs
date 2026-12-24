@@ -1,50 +1,119 @@
-import type { Db } from 'jazz-tools'
-import { createAccountDeleteGrantMachine } from '../accounts/account-delete-grants.js'
-import { createWorkspaceBackupMachine } from '../workspaces/workspace-backup.js'
-import { createWorkspaceRestoreController } from '../workspaces/workspace-restore.js'
-import { createProfileFormOptions } from '../identity/profile.js'
-import { createWorkspaceRenameFormOptions } from '../workspaces/workspace-rename.js'
 import {
-	createCategoryManagementFormOptions,
-	createTagManagementFormOptions
-} from '../management/classification-forms.js'
-import { createWorkspaceNavigationMachine } from '../workspaces/workspace-navigation.js'
-import type { WorkspaceNavigate } from '../../contracts/workspace-orchestration-contract.js'
-import { sessionRecoveryMachine } from 'delightful-local-first/recovery/coordination'
-import type { RecoveryRequest } from 'delightful-local-first/recovery/coordination'
-import type { SessionRuntimeIdentityChange } from 'delightful-local-first/session/runtime'
-import { createActor, waitFor, type ActorFromLogic } from 'xstate'
+	fixture,
+	restoreFixture,
+	userId,
+	a,
+	b,
+	row,
+	last
+} from './worker-application.test-support.js'
+import type {
+	SharingCapability,
+	SharingReply
+} from 'delightful-local-first/workspace/sharing/contracts'
+import {
+	captureInvitationSecret,
+	readInvitationSecret
+} from 'delightful-local-first/workspace/sharing/secrets'
+import type { AccountSharingBundle } from '../../validation/accounts.js'
+import { createWorkspaceDeletionTransaction } from 'delightful-local-first/workspace/deletion/workflow'
+import type { WorkspaceDeletionScope } from '../workspaces/workspace-deletion.js'
+import { prepareBackupSubmission, takeBackupProtection } from '../../backup/submission.js'
+import {
+	prepareWorkspaceRestoreFile,
+	workspaceRestoreFileAvailable
+} from '../workspaces/workspace-restore.js'
+import type {
+	TransferMutationRequest,
+	TransferMutationResponse
+} from '../transfers/internal-transfer-mutation-owner.js'
+import { createActor, waitFor } from 'xstate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'svelte/server'
+import TransactionEditEntry from '../../components/transactions/TransactionEditEntry.svelte'
+import { m } from '../../paraglide/messages.js'
+import type { FinanceWorkerView } from '../../contracts/worker-application.js'
+
+const presentation = vi.hoisted(() => {
+	let view: FinanceWorkerView | undefined
+	return {
+		set(value: FinanceWorkerView) {
+			view = value
+		},
+		read() {
+			if (!view) throw new Error('Missing presentation fixture view')
+			return view
+		}
+	}
+})
+vi.mock('../../runtime/worker/context.js', () => ({
+	getFinanceWorker: () => ({
+		client: {
+			location: {
+				subscribe(run: (location: { pathname: string; search: string; hash: string }) => void) {
+					run({ pathname: '/expenses/transaction', search: '', hash: '' })
+					return () => {}
+				}
+			},
+			view: {
+				subscribe(run: (view: FinanceWorkerView) => void) {
+					run(presentation.read())
+					return () => {}
+				}
+			}
+		}
+	})
+}))
+vi.mock('../../components/navigation/page-navigation.js', async () => {
+	const { createRawSnippet } = await import('svelte')
+	return { getPageNavigation: () => createRawSnippet(() => ({ render: () => '<nav></nav>' })) }
+})
+
+function renderTransactionEdit(view: FinanceWorkerView) {
+	presentation.set(view)
+	return render(TransactionEditEntry).body
+}
+
 import {
-	createSessionRuntimeMachine,
-	createSessionRuntimeConnection,
 	type SessionRuntimeObservation,
 	type SessionRuntimeResource
 } from 'delightful-local-first/session/runtime'
 import {
-	createFinanceWorkerMachine,
 	selectFinanceWorkerView,
-	selectFinanceRestorationAdmission,
+	selectFinanceSharingAdmission,
 	selectFinanceNavigationRetry,
 	selectFinanceRecoveryReader,
+	selectFinanceBackupAdmission,
+	selectFinanceBankAdmission,
 	selectFinanceFormObservations
 } from './worker-application.js'
 import type {
 	FinanceWorkerCapabilities,
-	WorkerAccount,
-	WorkerAccountRecord,
 	WorkerWorkspace,
 	WorkerLedgerRecord
 } from '../../contracts/worker-application.js'
-import type { TransactionEntryObservation } from '../../contracts/transaction-entry-contract.js'
 import { creationFixture as workspaceCreationFixture } from '../workspaces/workspace-creation.fixture.js'
-import type { InputFrom } from 'xstate'
-import type { workspaceInitialization } from '../workspaces/workspace-initialization.js'
-import { creationFixture } from '../transactions/transaction-create.fixture.js'
-import { createFinanceFormsMachine } from './worker-forms.js'
+import { selectFinanceFormsView, selectFinanceFormsLease } from './worker-forms.js'
 import { app } from '../../queries.js'
+import {
+	createFinanceWorkspaceResources,
+	selectFinanceWorkspaceResources,
+	type FinanceResourceObservation
+} from './worker-workspace-resources.js'
 import type { WorkerFormCommand } from '../../contracts/worker-forms.js'
 import type { ArchiveObservation } from '../accounts/account-archive-operation.js'
+import {
+	financeWorkspaceAccessMachine,
+	selectFinanceWorkspaceAccessFacts
+} from './worker-workspace-access.js'
+
+// Each fixture represents a new Worker realm; retain the real shared behavior
+// without carrying permanently detached custody into the next simulated realm.
+vi.mock('delightful-local-first/transactions/detached', async (importOriginal) => {
+	const { isolatedRealm } =
+		await import('../../../../../../packages/local-first/tests/helpers/realm.js')
+	return isolatedRealm(await importOriginal())
+})
 
 beforeEach(() => {
 	const events = new EventTarget()
@@ -52,423 +121,207 @@ beforeEach(() => {
 	vi.stubGlobal('removeEventListener', events.removeEventListener.bind(events))
 })
 afterEach(() => vi.unstubAllGlobals())
-const userId = '10000000-0000-4000-8000-000000000001',
-	a = '20000000-0000-4000-8000-000000000001',
-	b = '20000000-0000-4000-8000-000000000002'
-const row = (name: string): WorkerAccount => ({
-	id: '30000000-0000-4000-8000-000000000001',
-	name,
-	kind: 'cash',
-	currency: 'USD'
-})
-function fixture(
-	initialization?: InputFrom<typeof workspaceInitialization>['db'],
-	navigateProvider?: (url: string) => Promise<void>,
-	clearAppSession?: () => Promise<void>
-) {
-	const order: string[] = []
-	let observed = (_: SessionRuntimeObservation<FinanceWorkerCapabilities>) => {}
-	const directory: {
-		publish: (rows: Pick<WorkerWorkspace, 'id' | 'name'>[]) => void
-		failed: () => void
-		release: ReturnType<typeof vi.fn<() => void>>
-	}[] = []
-	const queries: {
-		workspaceId: string
-		publish: (rows: WorkerAccount[]) => void
-		failed: () => void
-		release: ReturnType<typeof vi.fn<() => void>>
-	}[] = []
-	const memberships: {
-		publish: (row: ArchiveObservation['membership']) => void
-		failed: () => void
-	}[] = []
-	const grants: { publish: (rows: ArchiveObservation['grants']) => void; failed: () => void }[] = []
-	const transactionDb = creationFixture()
-	const formDb = {
-		...transactionDb.db,
-		one: (async () => null) satisfies Db['one'],
-		subscribe: vi.fn<Db['subscribe']>(() => () => {}),
-		onMutationError: vi.fn<Db['onMutationError']>(() => () => {}),
-		insert: (() => {
-			throw new Error('Unexpected fixture insert')
-		}) satisfies Db['insert'],
-		insertStreaming: (() => {
-			throw new Error('Unexpected fixture insertStreaming')
-		}) satisfies Db['insertStreaming'],
-		update: (() => {
-			throw new Error('Unexpected fixture update')
-		}) satisfies Db['update'],
-		delete: (() => {
-			throw new Error('Unexpected fixture delete')
-		}) satisfies Db['delete'],
-		transaction: (() => {
-			throw new Error('Unexpected fixture transaction')
-		}) satisfies Db['transaction'],
-		beginSerializableTransaction: (() => {
-			throw new Error('Unexpected fixture beginSerializableTransaction')
-		}) satisfies Db['beginSerializableTransaction'],
-		getConfig: vi.fn<Db['getConfig']>(() => ({})),
-		getAuthState: (() => {
-			throw new Error('Unexpected fixture getAuthState')
-		}) satisfies Db['getAuthState']
-	}
 
-	const ledgers: { publish: (rows: WorkerLedgerRecord[]) => void; failed: () => void }[] = []
-	const details: {
-		publish: (row: TransactionEntryObservation['transaction']) => void
-		release: ReturnType<typeof vi.fn>
-	}[] = []
-	const recoveryRead = vi.fn(async () => 'fixture phrase')
-	const navigate = vi.fn<WorkspaceNavigate>(async () => {})
-	const archiveWrite = vi.fn(async (_accountId: string) => {})
-	const createCategoryWrite = vi.fn<
-		Parameters<typeof createCategoryManagementFormOptions>[0]['create']
-	>(async (organizationId, values) => ({
-		...values,
-		id: crypto.randomUUID(),
-		organizationId,
-		isSystem: false,
-		archivedAt: null
-	}))
-	const createTagWrite = vi.fn<Parameters<typeof createTagManagementFormOptions>[0]['create']>(
-		async (organizationId, values) => ({
-			...values,
-			id: crypto.randomUUID(),
-			organizationId,
-			archivedAt: null
-		})
-	)
-	const archiveCategoryWrite = vi.fn(async (_id: string) => {})
-	const archiveTagWrite = vi.fn(async (_id: string) => {})
-
-	const accountOrderRead = vi.fn(async (_key: string): Promise<readonly string[]> => [])
-	const accountOrderWrite = vi.fn(async (_key: string, _ids: readonly string[]) => {})
-	const createWrite = vi.fn(
-		async (
-			organizationId: string,
-			values: { name: string; kind: 'cash' | 'bank' | 'card'; currency: 'USD' | 'TZS' }
-		): Promise<WorkerAccountRecord> => ({
-			...values,
-			organizationId,
-			id: crypto.randomUUID(),
-			archivedAt: null
-		})
-	)
-	const capabilities: Omit<FinanceWorkerCapabilities, 'createForms'> = {
-		observeBankConnections: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeBankLinks: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeTransfers: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeWorkspaceMembers: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeAccountGrants: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeProfile: (publish) => {
-			publish({
-				id: '22222222-2222-4222-8222-222222222222',
-				userId,
-				displayName: null,
-				avatarData: null,
-				avatarMimeType: null
-			})
-			return () => {}
-		},
-		observeWorkspace: (id, publish) => {
-			publish({
-				id,
-				name: 'Fixture workspace',
-				ownerId: userId,
-				kind: 'personal',
-				defaultCurrency: 'USD'
-			})
-			return () => {}
-		},
-		prepareWorkspaceRestore: () => {
-			throw new Error('Restore is outside this root fixture')
-		},
-
-		observeWorkspaces: (publish, failed) => {
+describe('Finance access observations composed through DLF', () => {
+	function accessFixture(fault?: { source: string; stage: 'construction' | 'disposal' }) {
+		const native = fixture()
+		const subscriptions: {
+			source: string
+			emit: () => void
+			failed: () => void
+			release: ReturnType<typeof vi.fn>
+		}[] = []
+		function subscribe(source: string, emit: () => void, failed: () => void) {
+			if (fault?.source === source && fault.stage === 'construction')
+				throw new Error('Cannot subscribe')
 			const release = vi.fn(() => {
-				order.push('directory')
+				if (fault?.source === source && fault.stage === 'disposal')
+					throw new Error('Cannot dispose')
 			})
-			directory.push({
-				publish: (rows) => publish(rows.map((row) => ({ ...row, defaultCurrency: 'USD' }))),
-				failed,
-				release
-			})
+			subscriptions.push({ source, emit, failed, release })
 			return release
-		},
-		observeAccounts: (workspaceId, publish, failed) => {
-			const release = vi.fn(() => {
-				order.push('query')
-			})
-			queries.push({
-				workspaceId,
-				publish: (rows) =>
-					publish(rows.map((row) => ({ ...row, organizationId: workspaceId, archivedAt: null }))),
-				failed,
-				release
-			})
-			return release
-		},
-		observeMembership: (workspaceId, publish, failed) => {
-			memberships.push({ publish, failed })
-			publish({
-				id: '40000000-0000-4000-8000-000000000001',
-				organizationId: workspaceId,
-				userId,
-				role: 'owner',
-				accountAccessMode: 'all',
-				profileId: null
-			})
-			return () => {
-				order.push('membership')
+		}
+		const admitted = native.ready({})
+		const ready = {
+			...admitted,
+			capabilities: {
+				...admitted.capabilities,
+				observeProfile: ((publish, failed) =>
+					subscribe(
+						'profile',
+						() => publish(null),
+						failed
+					)) satisfies FinanceWorkerCapabilities['observeProfile'],
+				observeWorkspaces: ((publish, failed) =>
+					subscribe(
+						'directory',
+						() => publish([]),
+						failed
+					)) satisfies FinanceWorkerCapabilities['observeWorkspaces'],
+				observeWorkspace: ((_id, publish, failed) =>
+					subscribe(
+						'workspace',
+						() => publish(null),
+						failed
+					)) satisfies FinanceWorkerCapabilities['observeWorkspace'],
+				observeMembership: ((_id, publish, failed) =>
+					subscribe(
+						'membership',
+						() => publish(null),
+						failed
+					)) satisfies FinanceWorkerCapabilities['observeMembership']
 			}
-		},
-		observeGrants: (_workspaceId, publish, failed) => {
-			grants.push({ publish, failed })
-			publish([])
-			return () => {
-				order.push('grants')
-			}
-		},
-		observeCategories: (organizationId, publish) => {
-			publish([
-				{
-					id: '50000000-0000-4000-8000-000000000001',
-					organizationId,
-					name: 'Expense',
-					kind: 'expense',
-					archivedAt: null,
-					isSystem: true
-				},
-				{
-					id: '50000000-0000-4000-8000-000000000002',
-					organizationId,
-					name: 'Income',
-					kind: 'income',
-					archivedAt: null,
-					isSystem: true
-				}
-			])
-			return () => {}
-		},
-		observeTags: (_id, publish) => {
-			publish([])
-			return () => {}
-		},
-		observeTransactions: (_id, publish, failed) => {
-			ledgers.push({ publish, failed })
-			return () => {
-				order.push('ledger')
-			}
-		},
-		observeTransaction: (_workspaceId, _id, publish) => {
-			const release = vi.fn()
-			details.push({ publish, release })
-			return release
-		},
-		readRecoveryPhrase: recoveryRead,
-		archiveAccount: archiveWrite
-	}
-	const ready = (
-		binding: object
-	): Extract<SessionRuntimeObservation<FinanceWorkerCapabilities>, { status: 'ready' }> => ({
-		status: 'ready',
-		binding,
-		identityId: userId,
-		identityKind: 'device',
-		localFirst: true,
-		capabilities: {
-			...capabilities,
-			createForms: (observe, _archive, navigate, accountOrderStorage, transferDispatch) =>
-				createFinanceFormsMachine({
-					transferDispatch,
-					creationKey: JSON.stringify(['unit', userId]),
-					accountAccess: createAccountDeleteGrantMachine(
-						vi.fn(async () => {}),
-						() => observe().accountAccess
-					),
-					backup: createWorkspaceBackupMachine({
-						db: formDb,
-						observe: () => observe().backup,
-						environment: 'unit',
-						handoff: { dispatch: async () => 'dispatched' }
-					}),
-					restore: createWorkspaceRestoreController(vi.fn(async () => {})),
-					reload: vi.fn(),
-					profile: createProfileFormOptions({
-						binding,
-						observe: () => observe().profile,
-						saveName: vi.fn(async () => {}),
-						saveAvatar: vi.fn(async () => {})
-					}),
-					workspace: createWorkspaceRenameFormOptions({
-						binding,
-						observe: () => observe().workspace,
-						issueRename: () => ({ write: async () => {} }),
-						persistLocal: vi.fn(async () => {})
-					}),
+		}
+		const disposalFailed = vi.fn()
+		function open(
+			workspaceId: string | null,
+			binding: object = {},
+			initialWorkspaces: WorkerWorkspace[] | null = null
+		) {
+			const owner = createActor(financeWorkspaceAccessMachine, {
+				input: {
+					ready,
+					workspaceId,
 					binding,
-					accountOrderStorage,
-					classification: {
-						categories: createCategoryManagementFormOptions({
-							binding,
-							observe: () => observe().classification,
-							create: createCategoryWrite,
-							archive: archiveCategoryWrite
-						}),
-						tags: createTagManagementFormOptions({
-							binding,
-							observe: () => observe().classification,
-							create: createTagWrite,
-							archive: archiveTagWrite
-						})
-					},
-					observe,
-					create: createWrite,
-					archive: archiveWrite,
-					navigation: createWorkspaceNavigationMachine({ one: async () => null }, navigate),
-					db: formDb,
-					initialization: {
-						db: initialization ?? { ...transactionDb.db, getConfig: () => ({ serverUrl: '' }) },
-						userId
-					}
+					initialWorkspaces,
+					initialProfile: null,
+					reportDisposalFailure: disposalFailed
+				}
+			})
+			owner.start()
+			return owner
+		}
+		return { open, subscriptions, disposalFailed }
+	}
+	it('keeps cached identity and directory facts on a global route without target subscriptions', () => {
+		const f = accessFixture()
+		const cached: WorkerWorkspace[] = [{ id: a, name: 'Cached A', defaultCurrency: 'USD' }]
+		const owner = f.open(null, {}, cached)
+		try {
+			expect(f.subscriptions.map((s) => s.source)).toEqual(['profile', 'directory'])
+			expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot())).toMatchObject({
+				status: 'observing',
+				profile: null,
+				workspaces: cached,
+				workspace: undefined,
+				membership: undefined
+			})
+			f.subscriptions.forEach((s) => s.emit())
+			expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot()).workspaces).toEqual([])
+		} finally {
+			owner.stop()
+		}
+		expect(f.subscriptions.every((s) => s.release.mock.calls.length === 1)).toBe(true)
+	})
+	it('keeps unknown target evidence distinct from observed absence without granting access from a directory', () => {
+		const f = accessFixture()
+		const owner = f.open(a, {}, [{ id: a, name: 'A', defaultCurrency: 'USD' }])
+		try {
+			expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot())).toMatchObject({
+				workspace: undefined,
+				membership: undefined
+			})
+			f.subscriptions
+				.filter((s) => s.source === 'workspace' || s.source === 'membership')
+				.forEach((s) => s.emit())
+			expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot())).toMatchObject({
+				status: 'observing',
+				workspace: null,
+				membership: null,
+				workspaces: [{ id: a }]
+			})
+		} finally {
+			owner.stop()
+		}
+	})
+	it.each(['profile', 'directory', 'workspace', 'membership'])(
+		'withdraws all facts and disposes observers after %s read failure',
+		(source) => {
+			const f = accessFixture()
+			const owner = f.open(a)
+			try {
+				f.subscriptions.forEach((s) => s.emit())
+				const failed = f.subscriptions.find((s) => s.source === source)
+				if (!failed) throw new Error('Missing source')
+				failed.failed()
+				f.subscriptions.forEach((s) => s.emit())
+				expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot())).toMatchObject({
+					status: 'failed',
+					profile: undefined,
+					workspaces: null,
+					workspace: undefined,
+					membership: undefined
 				})
-		}
-	})
-	const nativeClose = vi.fn(async () => {
-		order.push('sdk')
-	})
-	const changeIdentity = vi.fn(
-		async (_change: SessionRuntimeIdentityChange): Promise<'completed' | 'bindingChanged'> =>
-			'completed'
-	)
-	const resource: SessionRuntimeResource<FinanceWorkerCapabilities> = {
-		observe: (publish) => {
-			observed = publish
-			publish(ready({}))
-			return () => {
-				order.push('observer')
+				expect(f.subscriptions.every((s) => s.release.mock.calls.length === 1)).toBe(true)
+			} finally {
+				owner.stop()
 			}
-		},
-		close: nativeClose,
-		changeIdentity
-	}
-	const open = vi.fn(async () => resource)
-	const binding = {},
-		brokerIdentity = { scope: 'host', requestId: 'close-receipt' }
-	const runtime = createActor(createSessionRuntimeMachine<FinanceWorkerCapabilities>(), {
-		input: { binding, capability: { open } }
-	})
-	const closeAccountStore = vi.fn(async () => {
-		order.push('store')
-	})
-	const closeBroker = vi.fn(async () => {
-		order.push('broker')
-		return brokerIdentity
-	})
-	let owner: ActorFromLogic<ReturnType<typeof createFinanceWorkerMachine>> | undefined
-	const machine = createFinanceWorkerMachine({
-		observeForms: () => selectFinanceFormObservations(owner?.getSnapshot())
-	})
-	const actor = createActor(machine, {
-		input: {
-			session: createSessionRuntimeConnection(runtime, binding),
-			accountOrderStorage: { read: accountOrderRead, write: accountOrderWrite },
-			closeAccountStore,
-			closeBroker,
-			brokerIdentity,
-			navigate,
-			...(navigateProvider ? { navigateProvider } : {}),
-			...(clearAppSession ? { clearAppSession } : {})
+		}
+	)
+	it.each(['profile', 'directory', 'workspace', 'membership'])(
+		'fails closed after %s subscription construction throws',
+		(source) => {
+			const f = accessFixture({ source, stage: 'construction' })
+			const owner = f.open(a)
+			try {
+				expect(selectFinanceWorkspaceAccessFacts(owner.getSnapshot())).toMatchObject({
+					status: 'failed',
+					workspaces: null,
+					profile: undefined
+				})
+				expect(f.subscriptions.every((s) => s.release.mock.calls.length === 1)).toBe(true)
+			} finally {
+				owner.stop()
+			}
+		}
+	)
+	it.each(['profile', 'directory', 'workspace', 'membership'])(
+		'reports %s disposal failure to the native release owner exactly once',
+		(source) => {
+			const f = accessFixture({ source, stage: 'disposal' })
+			const owner = f.open(a)
+			owner.stop()
+			owner.stop()
+			expect(f.disposalFailed).toHaveBeenCalledOnce()
+			expect(f.subscriptions.every((s) => s.release.mock.calls.length === 1)).toBe(true)
+		}
+	)
+	it('rejects foreign reports and retired callbacks across A → B → A', () => {
+		const f = accessFixture()
+		const firstBinding = {}
+		const first = f.open(a, firstBinding)
+		const old = [...f.subscriptions]
+		first.stop()
+		const second = f.open(b)
+		second.stop()
+		const current = f.open(a)
+		try {
+			current.send({
+				type: 'WORKSPACES',
+				binding: firstBinding,
+				rows: [{ id: a, name: 'Retired', defaultCurrency: 'USD' }]
+			})
+			current.send({ type: 'READ_FAILED', binding: firstBinding })
+			old.forEach((s) => {
+				s.emit()
+				s.failed()
+			})
+			expect(selectFinanceWorkspaceAccessFacts(current.getSnapshot())).toMatchObject({
+				status: 'observing',
+				workspaces: null,
+				membership: undefined
+			})
+			f.subscriptions.slice(-4).forEach((s) => s.emit())
+			expect(selectFinanceWorkspaceAccessFacts(current.getSnapshot())).toMatchObject({
+				status: 'observing',
+				workspaces: [],
+				membership: null
+			})
+		} finally {
+			current.stop()
 		}
 	})
-	owner = actor
-	const start = async () => {
-		actor.start()
-		runtime.start()
-		await waitFor(actor, (s) => !!s.context.ready)
-	}
-	const select = (workspaceId: string, revision: number) =>
-		actor.send({ type: 'SELECT_CONTEXT', selection: { workspaceId, revision }, kind: 'expense' })
-	return {
-		actor,
-		runtime,
-		resource,
-		changeIdentity,
-		open,
-		nativeClose,
-		closeAccountStore,
-		closeBroker,
-		order,
-		directory,
-		queries,
-		memberships,
-		grants,
-		ledgers,
-		details,
-		accountOrderRead,
-		accountOrderWrite,
-		archiveWrite,
-		createCategoryWrite,
-		createTagWrite,
-		archiveCategoryWrite,
-		archiveTagWrite,
-		navigate,
-		recoveryRead,
-		createWrite,
-		transactionDb,
-		enter: (command: WorkerFormCommand, scope = selectFinanceWorkerView(actor.getSnapshot())) =>
-			actor.send({
-				type: 'TRANSACTION_ENTRY',
-				command,
-				selection: scope.selection,
-				sessionRevision: scope.sessionRevision
-			}),
-		selectKind: (kind: 'income' | 'expense', revision: number) =>
-			actor.send({
-				type: 'SELECT_CONTEXT',
-				kind,
-				selection: { ...selectFinanceWorkerView(actor.getSnapshot()).selection, revision }
-			}),
-		create: (command: WorkerFormCommand, scope = selectFinanceWorkerView(actor.getSnapshot())) =>
-			actor.send({
-				type: 'ACCOUNT_CREATION',
-				command,
-				selection: scope.selection,
-				sessionRevision: scope.sessionRevision
-			}),
-		start,
-		select,
-		ready,
-		publishSession: (value: SessionRuntimeObservation<FinanceWorkerCapabilities>) =>
-			observed(value),
-		view: () => selectFinanceWorkerView(actor.getSnapshot()),
-		stop: () => {
-			actor.stop()
-			runtime.stop()
-		}
-	}
-}
-function last<T>(rows: T[]): T {
-	const value = rows.at(-1)
-	if (!value) throw new Error('Missing test observation')
-	return value
-}
+})
 
 describe('Finance worker ownership and selected accounts', () => {
 	it('routes an empty directory back to its original entry when a workspace arrives', async () => {
@@ -603,7 +456,8 @@ describe('Finance worker ownership and selected accounts', () => {
 				selection: scope.selection
 			})
 			expect(f.directory).toHaveLength(count + 1)
-			expect(f.view().workspaceNavigation?.status).toBe('waiting')
+			// Fresh local membership admits the explicit target before the new catalog answers.
+			expect(f.view().workspaceNavigation?.status).toBe('scoped')
 			last(f.directory).publish([{ id: a, name: 'A' }])
 			expect(f.view().workspaceNavigation?.status).toBe('scoped')
 			expect(f.navigate).not.toHaveBeenCalled()
@@ -685,6 +539,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				description: 'Rent ' + i,
 				memo: null,
 				internalTransferId: null,
+				tagIds: [],
 				tagNames: []
 			}))
 			last(f.ledgers).publish(records)
@@ -791,6 +646,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'From A',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				},
 				{
@@ -805,6 +661,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'From B',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				}
 			]
@@ -923,6 +780,7 @@ describe('Finance worker ownership and selected accounts', () => {
 					description: 'Rent',
 					memo: null,
 					internalTransferId: null,
+					tagIds: [],
 					tagNames: []
 				}
 			])
@@ -995,6 +853,65 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
+	it('initializes overview once without page reset and merges user patches against current filters', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.queries).publish([row('Wallet')])
+			const view = f.view(),
+				scope = { sessionRevision: view.sessionRevision, selection: view.selection }
+			const filters = {
+				start: '2026-11-01',
+				end: '2026-11-30',
+				categoryId: '',
+				currency: 'USD',
+				query: ''
+			}
+			f.actor.send({ type: 'SET_LEDGER_PAGE', page: 2, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'too early' }, ...scope })
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				...scope,
+				sessionRevision: scope.sessionRevision + 1
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({ type: 'INITIALIZE_OVERVIEW_FILTERS', filters, ...scope })
+			expect(f.view().overviewFilters).toEqual(filters)
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters: { ...filters, currency: 'EUR' },
+				...scope
+			})
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { currency: 'USD' }, ...scope })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(2)
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'meal' }, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { currency: 'EUR' }, ...scope })
+			expect(f.view().overviewFilters).toEqual({ ...filters, query: 'meal', currency: 'EUR' })
+			expect(f.actor.getSnapshot().context.ledgerPage).toBe(1)
+			f.select(b, 2)
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			last(f.queries).publish([row('Other')])
+			f.select(a, 3)
+			await vi.waitFor(() => expect(f.queries).toHaveLength(3))
+			last(f.queries).publish([row('Returned')])
+			f.actor.send({ type: 'INITIALIZE_OVERVIEW_FILTERS', filters, ...scope })
+			f.actor.send({ type: 'SET_OVERVIEW_FILTERS', filters: { query: 'stale A' }, ...scope })
+			expect(f.view().overviewFilters).toBeNull()
+			const fresh = f.view()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection
+			})
+			expect(f.view().overviewFilters).toEqual(filters)
+		} finally {
+			f.stop()
+		}
+	})
 	it('keeps missing balances unknown, projects one exact ledger page, and refuses stale filter/page intents', async () => {
 		const f = fixture()
 		try {
@@ -1018,6 +935,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				description: 'Record ' + i,
 				memo: null,
 				internalTransferId: null,
+				tagIds: [],
 				tagNames: i === 29 ? ['Tail'] : []
 			}))
 			last(f.ledgers).publish(values)
@@ -1126,6 +1044,167 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
+
+	it('waits for an issued profile save in the identity owner before acknowledging clean native close', async () => {
+		const f = fixture(),
+			saved = Promise.withResolvers<void>()
+		f.saveProfileName.mockImplementation(() => saved.promise)
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			last(f.queries).publish([])
+			const scope = f.view()
+			f.actor.send({
+				type: 'PROFILE',
+				form: 'name',
+				command: { type: 'SUBMIT', values: { displayName: 'Saved identity' } },
+				selection: scope.selection,
+				sessionRevision: scope.sessionRevision
+			})
+			await vi.waitFor(() => expect(f.saveProfileName).toHaveBeenCalledOnce())
+			f.actor.send({ type: 'CLOSE' })
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			expect(f.closeAccountStore).not.toHaveBeenCalled()
+			expect(f.actor.getSnapshot().output).toBeUndefined()
+			saved.resolve()
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(f.saveProfileName).toHaveBeenCalledExactlyOnceWith(
+				'22222222-2222-4222-8222-222222222222',
+				userId,
+				'Saved identity'
+			)
+			expect(f.nativeClose).toHaveBeenCalledOnce()
+		} finally {
+			saved.resolve()
+			f.stop()
+		}
+	})
+
+	it('keeps an identity profile intent admissible across workspace revision changes while rejecting another native session', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.directory).publish([
+				{ id: a, name: 'A' },
+				{ id: b, name: 'B' }
+			])
+			last(f.queries).publish([])
+			const origin = f.view()
+			f.select(b, 2)
+			expect(f.view().selection.revision).not.toBe(origin.selection.revision)
+			const intent = {
+				type: 'PROFILE',
+				form: 'name',
+				command: {
+					type: 'SUBMIT',
+					values: { displayName: 'Identity across workspace navigation' }
+				},
+				selection: origin.selection,
+				sessionRevision: origin.sessionRevision
+			} satisfies Parameters<typeof f.actor.send>[0]
+			f.actor.send({ ...intent, sessionRevision: origin.sessionRevision + 1 })
+			expect(f.saveProfileName).not.toHaveBeenCalled()
+			f.actor.send(intent)
+			await vi.waitFor(() => expect(f.saveProfileName).toHaveBeenCalledOnce())
+			expect(f.saveProfileName).toHaveBeenCalledExactlyOnceWith(
+				'22222222-2222-4222-8222-222222222222',
+				userId,
+				'Identity across workspace navigation'
+			)
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('waits independently for both identity and financial receipts before native closure', async () => {
+		const f = fixture(),
+			profile = Promise.withResolvers<void>(),
+			archive = Promise.withResolvers<void>()
+		f.saveProfileName.mockImplementation(() => profile.promise)
+		f.archiveWrite.mockImplementation(() => archive.promise)
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			last(f.queries).publish([row('Wallet')])
+			const scope = f.view()
+			f.actor.send({
+				type: 'PROFILE',
+				form: 'name',
+				command: { type: 'SUBMIT', values: { displayName: 'Held profile' } },
+				selection: scope.selection,
+				sessionRevision: scope.sessionRevision
+			})
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				accountId: row('Wallet').id,
+				selection: scope.selection,
+				sessionRevision: scope.sessionRevision
+			})
+			await vi.waitFor(() => {
+				expect(f.saveProfileName).toHaveBeenCalledOnce()
+				expect(f.archiveWrite).toHaveBeenCalledOnce()
+			})
+			f.actor.send({ type: 'CLOSE' })
+			archive.resolve()
+			await vi.waitFor(() =>
+				expect(
+					f.actor
+						.getSnapshot()
+						.context.forms?.owner.getSnapshot()
+						.matches({ closing: { financial: 'closed' } })
+				).toBe(true)
+			)
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			expect(f.closeAccountStore).not.toHaveBeenCalled()
+			profile.resolve()
+			await waitFor(f.actor, (s) => s.status === 'done')
+			expect(f.nativeClose).toHaveBeenCalledOnce()
+			expect(f.saveProfileName).toHaveBeenCalledOnce()
+			expect(f.archiveWrite).toHaveBeenCalledOnce()
+		} finally {
+			profile.resolve()
+			archive.resolve()
+			f.stop()
+		}
+	})
+
+	it('never publishes an old financial success under newer workspace observations', async () => {
+		const f = fixture()
+		let subscription: { unsubscribe: () => void } | undefined
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.directory).publish([
+				{ id: a, name: 'A' },
+				{ id: b, name: 'B' }
+			])
+			last(f.queries).publish([])
+			f.create({ type: 'SUBMIT', values: { name: 'Only A', kind: 'cash', currency: 'USD' } })
+			await vi.waitFor(() => expect(f.view().accountCreation?.content.kind).toBe('success'))
+			const owner = f.actor.getSnapshot().context.forms?.owner
+			if (!owner) throw new Error('Missing form owner')
+			const results: string[] = []
+			let observedNewScope = 0
+			subscription = owner.subscribe((snapshot) => {
+				if (snapshot.context.observation.creation.organizationId !== b) return
+				observedNewScope += 1
+				const view = selectFinanceFormsView(snapshot)
+				if (view.creation?.content.kind === 'success')
+					results.push(view.creation.content.value.name)
+			})
+			f.select(b, 2)
+			last(f.queries).publish([])
+			expect(observedNewScope).toBeGreaterThan(0)
+			expect(results).not.toContain('Only A')
+			expect(f.createWrite).toHaveBeenCalledOnce()
+		} finally {
+			subscription?.unsubscribe()
+			f.stop()
+		}
+	})
 	it('retains issued initialization writes until local settlement before closing the SDK', async () => {
 		const initial = workspaceCreationFixture(),
 			pending = Promise.withResolvers<void>()
@@ -1140,11 +1219,130 @@ describe('Finance worker ownership and selected accounts', () => {
 		try {
 			await f.start()
 			await vi.waitFor(() => expect(initial.wait).toHaveBeenCalledOnce())
+			await vi.waitFor(() => expect(f.actor.getSnapshot().context.formsView).toBeDefined())
+			const formsView = f.actor.getSnapshot().context.formsView
+			if (!formsView) throw new Error('Missing current forms report')
 			f.actor.send({ type: 'CLOSE' })
+			f.actor.send({
+				type: 'FORMS_VIEW',
+				binding: {},
+				view: { ...formsView, status: 'failed', creation: null, transaction: null, edit: null }
+			})
+			expect(f.actor.getSnapshot().matches('draining')).toBe(true)
 			expect(f.nativeClose).not.toHaveBeenCalled()
 			pending.resolve()
 			await waitFor(f.actor, (s) => s.status === 'done')
 			expect(f.nativeClose).toHaveBeenCalledOnce()
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses native release when initialization reported unknown settlement before shutdown', async () => {
+		const initial = workspaceCreationFixture()
+		initial.one.mockReset().mockResolvedValue(null)
+		initial.wait.mockRejectedValue(new Error('Local settlement unavailable'))
+		const f = fixture({
+			...initial.db,
+			all: vi.fn().mockResolvedValue([]),
+			getConfig: () => ({ serverUrl: 'https://authority.invalid' })
+		})
+		try {
+			await f.start()
+			await vi.waitFor(() => expect(f.view().workspaceStartup).toBe('failed'))
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			f.actor.send({ type: 'CLOSE' })
+			await waitFor(f.actor, (snapshot) => snapshot.matches('drainFailed'))
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			expect(f.actor.getSnapshot().output).toBeUndefined()
+		} finally {
+			f.stop()
+		}
+	})
+	it('renders loading while the app is ready, then shows absence once and accepts a later record', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			const transactionId = '60000000-0000-4000-8000-000000000001'
+			f.actor.send({
+				type: 'SELECT_CONTEXT',
+				kind: 'expense',
+				transactionId,
+				selection: { workspaceId: a, revision: 1 }
+			})
+			last(f.queries).publish([row('Wallet')])
+			last(f.ledgers).publish([])
+			const loading = f.view()
+			expect(loading.status).toBe('ready')
+			expect(loading.transactionEdit?.form.readiness).toEqual({
+				kind: 'blocked',
+				reason: 'loading'
+			})
+			const pending = renderTransactionEdit(loading)
+			expect(pending).toContain(m['status.loading']())
+			expect(pending).not.toContain(m['transactions.unavailable']())
+			expect(loading.transactionEdit?.form.canSubmit).toBe(false)
+
+			last(f.details).publish(null)
+			const absent = renderTransactionEdit(f.view())
+			expect(absent.split(m['transactions.unavailable']())).toHaveLength(2)
+			expect(absent).not.toContain(m['status.loading']())
+
+			const author = { account: userId, identity: { issuer: 'fixture', subject: userId } }
+			last(f.details).publish({
+				id: transactionId,
+				organizationId: a,
+				accountId: row('Wallet').id,
+				categoryId: '50000000-0000-4000-8000-000000000001',
+				kind: 'expense',
+				amountMinor: 1234,
+				currency: 'USD',
+				bookedOn: '2026-11-18',
+				description: 'Delayed groceries',
+				memo: null,
+				source: 'manual',
+				externalId: null,
+				paymentMethod: null,
+				checkId: null,
+				checkDetailsId: null,
+				internalTransferId: null,
+				batchId: null,
+				account: null,
+				category: null,
+				check: null,
+				tags: [],
+				attachments: [],
+				$createdBy: author,
+				$updatedBy: author,
+				$createdAt: new Date('2026-11-18T12:00:00Z'),
+				$updatedAt: new Date('2026-11-18T12:00:00Z')
+			})
+			await vi.waitFor(() => expect(f.view().transactionEdit?.form.fieldsEditable).toBe(true))
+			const loaded = renderTransactionEdit(f.view())
+			expect(loaded).toContain('Delayed groceries')
+			expect(loaded).not.toContain(m['transactions.unavailable']())
+			expect(f.view().transactionEdit?.form.readiness).toEqual({ kind: 'ready' })
+		} finally {
+			f.stop()
+		}
+	})
+	it('renders transaction read failure without claiming the transaction is unavailable', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			f.actor.send({
+				type: 'SELECT_CONTEXT',
+				kind: 'expense',
+				transactionId: '60000000-0000-4000-8000-000000000001',
+				selection: { workspaceId: a, revision: 1 }
+			})
+			last(f.queries).publish([row('Wallet')])
+			last(f.ledgers).publish([])
+			last(f.details).failed()
+			const failed = renderTransactionEdit(f.view())
+			expect(failed).toContain(m['forms.load_failed']())
+			expect(failed).not.toContain(m['transactions.unavailable']())
 		} finally {
 			f.stop()
 		}
@@ -1179,7 +1377,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			old.publish(null)
 			expect(f.view().transactionEdit?.form.readiness).toEqual({
 				kind: 'blocked',
-				reason: 'unavailableReference'
+				reason: 'transactionUnavailable'
 			})
 			open('60000000-0000-4000-8000-000000000002', 3)
 			open(firstId, 4)
@@ -1441,7 +1639,9 @@ describe('Finance worker ownership and selected accounts', () => {
 				organizationId,
 				id: crypto.randomUUID(),
 				isSystem: false,
-				archivedAt: null
+				archivedAt: null,
+
+				deleted: false
 			}
 		})
 		try {
@@ -1734,17 +1934,28 @@ describe('Finance worker ownership and selected accounts', () => {
 					f.actor
 						.getSnapshot()
 						.context.forms?.owner.getSnapshot()
+						.children.workspace?.getSnapshot()
+						.children.resource?.getSnapshot()
+						.children.financial?.getSnapshot()
 						.matches({ closing: { archive: 'closed' } })
 				).toBe(true)
 			)
 			expect(f.nativeClose).not.toHaveBeenCalled()
-			created.resolve({ ...row('New save'), organizationId: a, archivedAt: null })
+			created.resolve({
+				...row('New save'),
+				organizationId: a,
+				archivedAt: null
+			})
 			await waitFor(f.actor, (s) => s.status === 'done')
 			expect(f.nativeClose).toHaveBeenCalledOnce()
 			expect(f.createWrite).toHaveBeenCalledOnce()
 		} finally {
 			archived.resolve()
-			created.resolve({ ...row('New save'), organizationId: a, archivedAt: null })
+			created.resolve({
+				...row('New save'),
+				organizationId: a,
+				archivedAt: null
+			})
 			f.stop()
 		}
 	})
@@ -1769,17 +1980,24 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(f.view().accounts).toMatchObject([row('first A')])
 			f.select(b, 2)
 			expect(f.view().accounts).toEqual([])
+			await vi.waitFor(() => expect(last(f.queries).workspaceId).toBe(b))
 			const second = last(f.queries)
 			second.publish([row('B')])
 			first.publish([row('late first A')])
 			if (!firstBinding) throw new Error('Missing retired binding')
-			f.actor.getSnapshot().children.queries?.send({
-				type: 'ACCOUNTS',
-				binding: firstBinding,
-				rows: [{ ...row('stale report'), organizationId: a, archivedAt: null }]
-			})
+			f.actor
+				.getSnapshot()
+				.context.forms?.owner.getSnapshot()
+				.children.workspace?.getSnapshot()
+				.children.resource?.getSnapshot()
+				.children.queries?.send({
+					type: 'ACCOUNTS',
+					binding: firstBinding,
+					rows: [{ ...row('stale report'), organizationId: a, archivedAt: null }]
+				})
 			expect(f.view().accounts).toMatchObject([row('B')])
 			f.select(a, 3)
+			await vi.waitFor(() => expect(last(f.queries).workspaceId).toBe(a))
 			last(f.queries).publish([row('new A')])
 			first.publish([row('original A')])
 			expect(f.view().accounts).toMatchObject([row('new A')])
@@ -1815,6 +2033,106 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
+	it('reports synchronous subscription construction failure without exposing an empty directory as ready', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			const next = f.ready({})
+			f.publishSession({
+				...next,
+				capabilities: {
+					...next.capabilities,
+					observeWorkspaces: () => {
+						throw new Error('Native directory subscribe failed')
+					}
+				}
+			})
+			await vi.waitFor(() => expect(f.view().status).toBe('failed'))
+			expect(f.view().workspaces).toBeNull()
+			expect(f.view().accounts).toEqual([])
+			expect(f.createWrite).not.toHaveBeenCalled()
+			expect(f.nativeClose).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
+	it.each(['directory', 'membership'])(
+		'withdraws financial content when the composed access %s read fails',
+		async (source) => {
+			const f = fixture()
+			try {
+				await f.start()
+				f.select(a, 1)
+				last(f.directory).publish([{ id: a, name: 'A' }])
+				const query = last(f.queries)
+				query.publish([row('Visible')])
+				expect(f.view().accounts).toMatchObject([row('Visible')])
+				const access = source === 'directory' ? last(f.directory) : last(f.memberships)
+				access.failed()
+				expect(f.view()).toMatchObject({ status: 'failed', accounts: [], workspaces: null })
+				expect(query.release).toHaveBeenCalledOnce()
+				query.publish([row('Late')])
+				expect(f.view().accounts).toEqual([])
+				expect(f.createWrite).not.toHaveBeenCalled()
+				expect(f.nativeClose).not.toHaveBeenCalled()
+			} finally {
+				f.stop()
+			}
+		}
+	)
+
+	it('retains access observations when same-workspace content reads change', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			const directory = last(f.directory),
+				membership = last(f.memberships),
+				query = last(f.queries)
+			const count = f.directory.length
+			const accessBinding = f.actor.getSnapshot().context.accessBinding
+			f.selectKind('income', 2)
+			expect(f.directory).toHaveLength(count)
+			expect(last(f.memberships)).toBe(membership)
+			expect(directory.release).not.toHaveBeenCalled()
+			expect(query.release).toHaveBeenCalledOnce()
+			expect(f.actor.getSnapshot().context.accessBinding).toBe(accessBinding)
+			directory.publish([{ id: a, name: 'Current A' }])
+			membership.publish(null)
+			expect(f.actor.getSnapshot().context.facts).toMatchObject({
+				workspaces: [{ name: 'Current A' }],
+				membership: null
+			})
+			f.select(b, 3)
+			expect(directory.release).toHaveBeenCalledOnce()
+			expect(f.actor.getSnapshot().context.accessBinding).not.toBe(accessBinding)
+		} finally {
+			f.stop()
+		}
+	})
+	it('keeps access observations live after financial read failure while content remains withdrawn', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			const directory = last(f.directory),
+				membership = last(f.memberships),
+				query = last(f.queries)
+			query.publish([row('Visible')])
+			query.failed()
+			expect(f.view().status).toBe('failed')
+			expect(directory.release).not.toHaveBeenCalled()
+			directory.publish([{ id: b, name: 'New directory evidence' }])
+			membership.publish(null)
+			query.publish([row('Retired')])
+			expect(f.view()).toMatchObject({ status: 'failed', accounts: [], workspaces: [{ id: b }] })
+			expect(f.actor.getSnapshot().context.facts?.membership).toBeNull()
+			expect(query.release).toHaveBeenCalledOnce()
+			expect(f.createWrite).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
 	it('withdraws a failed read and supports a new selected query without replaying any write', async () => {
 		const f = fixture()
 		try {
@@ -1827,6 +2145,7 @@ describe('Finance worker ownership and selected accounts', () => {
 			expect(query.release).toHaveBeenCalledOnce()
 			f.select(b, 2)
 			last(f.directory).publish([{ id: b, name: 'B' }])
+			await vi.waitFor(() => expect(last(f.queries).workspaceId).toBe(b))
 			last(f.queries).publish([])
 			expect(f.view()).toMatchObject({
 				status: 'ready',
@@ -1926,13 +2245,13 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			f.actor.send({
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			expect(f.archiveWrite).toHaveBeenCalledOnce()
 			expect(f.view().accounts[0]?.archiveAction).toBe('archiving')
@@ -1966,21 +2285,26 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Original A').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			f.select(b, 2)
-			last(f.queries).publish([row('B')])
+			expect(f.queries).toHaveLength(1)
+			expect(f.view().accounts).toEqual([])
 			f.actor.send({
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('B').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			f.select(a, 3)
-			last(f.queries).publish([row('New A')])
+			expect(f.queries).toHaveLength(1)
+			expect(f.view().accounts).toEqual([])
 			expect(f.view().archiveFeedback).toBeNull()
 			expect(f.nativeClose).not.toHaveBeenCalled()
 			held.resolve()
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			expect(last(f.queries).workspaceId).toBe(a)
+			last(f.queries).publish([row('New A')])
 			await vi.waitFor(() => expect(f.view().accounts[0]?.archiveAction).toBe('available'))
 			expect(f.view().archiveFeedback).toBeNull()
 			expect(f.archiveWrite).toHaveBeenCalledOnce()
@@ -2003,7 +2327,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			expect(f.archiveWrite).toHaveBeenCalledOnce()
 			f.publishSession(f.ready({}))
@@ -2045,23 +2369,46 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			expect(f.view().accounts[0]?.archiveAction).toBe('unavailable')
 			expect(f.archiveWrite).not.toHaveBeenCalled()
 			last(f.memberships).publish({ ...owner, role: 'member', accountAccessMode: 'selected' })
 			last(f.grants).publish([
-				{ organizationId: b, userId, accountId: row('Wallet').id, access: 'write' }
+				{
+					organizationId: b,
+					userId,
+					accountId: row('Wallet').id,
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings'
+				}
 			])
 			f.actor.send({
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			expect(f.archiveWrite).not.toHaveBeenCalled()
 			last(f.grants).publish([
 				{ organizationId: a, userId, accountId: row('Wallet').id, access: 'write' }
+			])
+			expect(f.view().accounts[0]?.archiveAction).toBe('unavailable')
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: f.view().sessionRevision,
+				accountId: row('Wallet').id,
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
+			})
+			expect(f.archiveWrite).not.toHaveBeenCalled()
+			last(f.grants).publish([
+				{
+					organizationId: a,
+					userId,
+					accountId: row('Wallet').id,
+					access: 'write',
+					sharingBundle: 'collaboratorWithSettings'
+				}
 			])
 			expect(f.view().accounts[0]?.archiveAction).toBe('available')
 			f.actor.send({
@@ -2075,7 +2422,7 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			await vi.waitFor(() => expect(f.view().archiveFeedback?.outcome).toBe('succeeded'))
 			expect(f.archiveWrite).toHaveBeenCalledOnce()
@@ -2095,13 +2442,15 @@ describe('Finance worker ownership and selected accounts', () => {
 				type: 'ARCHIVE_ACCOUNT',
 				sessionRevision: f.view().sessionRevision,
 				accountId: row('Wallet').id,
-				selection: { workspaceId: a, revision: 1 }
+				selection: { ...f.view().selection, workspaceId: a, revision: 1 }
 			})
 			await vi.waitFor(() =>
 				expect(f.view().archiveFeedback).toEqual({
 					outcome: 'failed',
 					settlement: 'rejected',
-					name: 'Wallet'
+					name: 'Wallet',
+					text: 'Could not archive Account.',
+					variant: 'error'
 				})
 			)
 			expect(f.archiveWrite).toHaveBeenCalledOnce()
@@ -2116,9 +2465,17 @@ describe('Finance worker ownership and selected accounts', () => {
 		const f = fixture()
 		try {
 			await f.start()
+			f.select(a, 1)
+			expect(
+				f.actor.getSnapshot().context.forms?.owner.getSnapshot().children.workspace?.getSnapshot()
+					.children.resource
+			).toBeDefined()
 			f.actor
 				.getSnapshot()
 				.context.forms?.owner.getSnapshot()
+				.children.workspace?.getSnapshot()
+				.children.resource?.getSnapshot()
+				.children.financial?.getSnapshot()
 				.children.archive?.send({ type: 'SHUTDOWN' })
 			await waitFor(f.actor, (snapshot) => snapshot.matches('drainFailed'))
 			f.actor.send({ type: 'CLOSE' })
@@ -2190,25 +2547,29 @@ describe('Finance worker ownership and selected accounts', () => {
 			f.stop()
 		}
 	})
-	it('does not acknowledge clean close when query disposal throws', async () => {
-		const f = fixture()
-		try {
-			await f.start()
-			f.select(a, 1)
-			last(f.queries).release.mockImplementation(() => {
-				throw new Error('Synthetic query disposal failure')
-			})
-			f.actor.send({ type: 'CLOSE' })
-			await waitFor(f.actor, (s) => s.matches('cleanupFailed'))
-			expect(f.actor.getSnapshot().output).toBeUndefined()
-			expect(f.closeAccountStore).not.toHaveBeenCalled()
-			expect(f.closeBroker).not.toHaveBeenCalled()
-			f.actor.send({ type: 'CLOSE' })
-			expect(f.actor.getSnapshot().matches('cleanupFailed')).toBe(true)
-		} finally {
-			f.stop()
+	it.each(['query', 'access directory'])(
+		'does not acknowledge clean close when %s disposal throws',
+		async (source) => {
+			const f = fixture()
+			try {
+				await f.start()
+				f.select(a, 1)
+				const subscription = source === 'query' ? last(f.queries) : last(f.directory)
+				subscription.release.mockImplementation(() => {
+					throw new Error('Synthetic subscription disposal failure')
+				})
+				f.actor.send({ type: 'CLOSE' })
+				await waitFor(f.actor, (s) => s.matches('cleanupFailed'))
+				expect(f.actor.getSnapshot().output).toBeUndefined()
+				expect(f.closeAccountStore).not.toHaveBeenCalled()
+				expect(f.closeBroker).not.toHaveBeenCalled()
+				f.actor.send({ type: 'CLOSE' })
+				expect(f.actor.getSnapshot().matches('cleanupFailed')).toBe(true)
+			} finally {
+				f.stop()
+			}
 		}
-	})
+	)
 	it('withdraws retained rows when the host is forcibly stopped without fabricating native close', async () => {
 		const f = fixture()
 		try {
@@ -2246,67 +2607,6 @@ describe('Finance worker ownership and selected accounts', () => {
 	})
 })
 
-function restoreFixture(
-	f: ReturnType<typeof fixture>,
-	parse = vi.fn(async (_phrase: string) => 'synthetic-secret'),
-	navigate = vi.fn(async (_destination: string) => {}),
-	request: RecoveryRequest = {
-		kind: 'restore',
-		phrase: 'private input',
-		origin: '/from',
-		destination: '/to'
-	}
-) {
-	if (!f.actor.getSnapshot().context.href) f.actor.send({ type: 'OBSERVE_LOCATION', href: '/from' })
-	const select =
-		request.kind === 'restore' ? selectFinanceRestorationAdmission : selectFinanceNavigationRetry
-	const admitted = select(f.actor.getSnapshot(), f.view().sessionRevision)
-	if (!admitted) throw new Error('Restoration not admitted')
-	const { session, scope } = admitted
-	const actor = createActor(sessionRecoveryMachine, {
-		input: {
-			attempt: scope.attempt,
-			request,
-			session,
-			navigate,
-			readHref: () => f.actor.getSnapshot().context.href ?? '/from',
-			reportTo: f.actor,
-			restorationBinding: {
-				binding: scope.binding,
-				invalidate: () => {},
-				capability: {
-					runtime: session,
-					parsePhrase: parse,
-					isCurrentBinding: (binding) =>
-						binding === session.binding && session.view.get().stage === 'active',
-					readIdentity: async () => {
-						const observation = session.view.get().observation
-						return observation?.status === 'ready'
-							? { kind: 'ready', identityId: observation.identityId }
-							: { kind: 'unavailable' }
-					}
-				}
-			}
-		}
-	})
-	actor.subscribe({
-		complete: () => {
-			const result = actor.getSnapshot().output
-			if (result)
-				f.actor.send({ type: 'RESTORATION_FINISHED', scope, result, view: session.view.get() })
-			else f.actor.send({ type: 'RESTORATION_FAILED', ...scope })
-		}
-	})
-	f.actor.send({
-		type: 'REGISTER_RESTORATION',
-		scope,
-		owner: actor,
-		operation: request.kind,
-		sessionRevision: f.view().sessionRevision
-	})
-	actor.start()
-	return { actor, scope, parse, navigate }
-}
 describe('worker restoration and financial drain', () => {
 	it('rejects an invalid phrase without replacing finance or issuing SDK mutation', async () => {
 		const f = fixture()
@@ -2378,10 +2678,16 @@ describe('worker restoration and financial drain', () => {
 		try {
 			await f.start()
 			const previous = f.actor.getSnapshot().context.forms?.owner
+			const accessBinding = f.actor.getSnapshot().context.accessBinding
 			const r = restoreFixture(f)
 			await waitFor(r.actor, (s) => s.status === 'done')
 			await waitFor(f.actor, (s) => s.matches({ running: 'ready' }))
 			expect(f.actor.getSnapshot().context.forms?.owner).not.toBe(previous)
+			expect(f.actor.getSnapshot().context.accessBinding).not.toBe(accessBinding)
+			f.actor
+				.getSnapshot()
+				.children.workspaceAccess?.send({ type: 'READ_FAILED', binding: accessBinding })
+			expect(f.actor.getSnapshot().context.accessFacts?.status).toBe('observing')
 			expect(f.view().identityRestore).toMatchObject({ busy: false, feedback: 'sessionFailed' })
 			expect(f.changeIdentity).toHaveBeenCalledOnce()
 			f.actor.send({
@@ -2712,14 +3018,14 @@ describe('provider login admission and shutdown', () => {
 			f.actor.send({ type: 'CONFIRM_AUTH', sessionRevision })
 			await waitFor(f.actor, (snapshot) => snapshot.matches('closeFailed'))
 			expect(navigated).not.toHaveBeenCalled()
-			expect(f.view().auth?.message?.key).toBe('login.atproto_failed')
+			expect(f.view().auth?.message?.text).toBe('Sign-in could not be completed. Please try again.')
 		} finally {
 			f.stop()
 		}
 	})
 })
 
-describe('ordered provider sign-out', () => {
+describe('ordered identity sign-out', () => {
 	it('updates authentication facts without restarting a stable native binding', async () => {
 		const f = fixture(
 			undefined,
@@ -2746,19 +3052,125 @@ describe('ordered provider sign-out', () => {
 		await waitFor(f.actor, () => f.view().auth?.canSignOut === true)
 		return f.view().sessionRevision
 	}
-	it('never offers provider sign-out for a silently initialized guest', async () => {
-		const provider = vi.fn(async () => {})
-		const f = fixture(undefined, async () => {}, provider)
+	it.each(['configured', 'unavailable'])(
+		'signs out a device identity when the provider is %s without calling it',
+		async (providerState) => {
+			const provider = vi.fn(async () => {
+				throw new Error('Device logout must not call the provider')
+			})
+			const f = fixture(
+				undefined,
+				async () => {},
+				providerState === 'configured' ? provider : undefined
+			)
+			f.changeIdentity.mockImplementation(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
+			try {
+				await f.start()
+				expect(f.view().auth).toMatchObject({ canSignOut: true, signOutRequiresRecovery: true })
+				f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
+				await waitFor(f.actor, () => f.view().status === 'signed-out')
+				expect(provider).not.toHaveBeenCalled()
+				expect(f.changeIdentity).toHaveBeenCalledOnce()
+				expect(f.changeIdentity.mock.calls[0]?.[0].operation).toBe('signOut')
+				expect(f.view().auth).toMatchObject({
+					canBegin: true,
+					canSignOut: false,
+					signOutBusy: false
+				})
+				expect(f.closeAccountStore).not.toHaveBeenCalled()
+			} finally {
+				f.stop()
+			}
+		}
+	)
+	it('retains the device identity after native refusal and permits a fresh retry', async () => {
+		const f = fixture()
+		f.changeIdentity.mockRejectedValueOnce(new Error('Synthetic native upload refusal'))
 		try {
 			await f.start()
+			const oldRevision = f.view().sessionRevision
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: oldRevision })
+			await vi.waitFor(() => expect(f.view().auth?.signOutMessage?.variant).toBe('error'))
+			expect(f.view().identityId).toBe(userId)
+			expect(f.view().auth?.canSignOut).toBe(true)
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: oldRevision })
+			expect(f.changeIdentity).toHaveBeenCalledOnce()
+			f.changeIdentity.mockImplementationOnce(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
 			f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
-			expect(f.view().auth?.canSignOut).toBe(false)
-			expect(provider).not.toHaveBeenCalled()
+			await waitFor(f.actor, () => f.view().status === 'signed-out')
+			expect(f.changeIdentity).toHaveBeenCalledTimes(2)
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses an old device confirmation after the identity has been replaced', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			const revision = f.view().sessionRevision
+			f.publishSession(f.ready({}))
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: revision })
+			expect(f.changeIdentity).not.toHaveBeenCalled()
+			expect(f.view().auth?.canSignOut).toBe(true)
+		} finally {
+			f.stop()
+		}
+	})
+	it('refuses backend logout when provider clearance is unavailable', async () => {
+		const f = fixture(undefined, undefined, undefined, undefined, 'backend')
+		try {
+			await f.start()
+			expect(f.view().auth).toMatchObject({ canSignOut: false, signOutRequiresRecovery: false })
+			f.actor.send({ type: 'SIGN_OUT', sessionRevision: f.view().sessionRevision })
 			expect(f.changeIdentity).not.toHaveBeenCalled()
 		} finally {
 			f.stop()
 		}
 	})
+	it.each(['device', 'backend'] satisfies ('device' | 'backend')[])(
+		'drains issued financial writes before %s logout',
+		async (identityKind) => {
+			const held = Promise.withResolvers<void>(),
+				provider = vi.fn(async () => {})
+			const f = fixture(undefined, undefined, provider, undefined, identityKind)
+			f.archiveWrite.mockImplementation(() => held.promise)
+			f.changeIdentity.mockImplementation(async () => {
+				f.publishSession({ status: 'signed-out', binding: {} })
+				return 'completed'
+			})
+			try {
+				await f.start()
+				f.select(a, 1)
+				last(f.directory).publish([{ id: a, name: 'A' }])
+				last(f.queries).publish([row('Wallet')])
+				const scope = f.view()
+				f.actor.send({
+					type: 'ARCHIVE_ACCOUNT',
+					accountId: row('Wallet').id,
+					selection: scope.selection,
+					sessionRevision: scope.sessionRevision
+				})
+				await vi.waitFor(() => expect(f.archiveWrite).toHaveBeenCalledOnce())
+				f.actor.send({ type: 'SIGN_OUT', sessionRevision: scope.sessionRevision })
+				expect(f.view().auth?.signOutBusy).toBe(true)
+				expect(provider).not.toHaveBeenCalled()
+				expect(f.changeIdentity).not.toHaveBeenCalled()
+				held.resolve()
+				await waitFor(f.actor, () => f.view().status === 'signed-out')
+				expect(provider).toHaveBeenCalledTimes(identityKind === 'backend' ? 1 : 0)
+				expect(f.changeIdentity).toHaveBeenCalledOnce()
+			} finally {
+				held.resolve()
+				f.stop()
+			}
+		}
+	)
 	it('refuses native logout after provider failure and leaves the current identity usable', async () => {
 		const provider = vi.fn(async () => {
 			throw new Error('Synthetic provider failure')
@@ -2768,7 +3180,9 @@ describe('ordered provider sign-out', () => {
 			const sessionRevision = await startBackend(f)
 			f.actor.send({ type: 'SIGN_OUT', sessionRevision })
 			await vi.waitFor(() =>
-				expect(f.view().auth?.signOutMessage?.key).toBe('login.sign_out_failed')
+				expect(f.view().auth?.signOutMessage?.text).toBe(
+					'Sign-out could not be completed. Please try again.'
+				)
 			)
 			expect(f.changeIdentity).not.toHaveBeenCalled()
 			expect(f.view().identityId).toBe(userId)
@@ -2833,4 +3247,884 @@ describe('ordered provider sign-out', () => {
 			}
 		}
 	)
+})
+
+describe('Finance leased domain resource group', () => {
+	function resources(fault?: 'disposal') {
+		const f = fixture(),
+			binding = {},
+			capabilities = f.ready(binding).capabilities
+		const baseline = selectFinanceFormObservations(undefined)
+		const forms = {
+			...baseline,
+			profile: { ...baseline.profile, binding },
+			archive: { ...baseline.archive, organizationId: a }
+		}
+		const observation: FinanceResourceObservation = {
+			forms: {
+				observation: forms,
+				selectionRevision: 1,
+				offline: false,
+				initialization: undefined
+			},
+			read: { binding: {}, selection: { workspaceId: a, revision: 1 }, transactionId: null }
+		}
+		capabilities.createForms(
+			() => forms,
+			capabilities.archiveAccount,
+			f.navigate,
+			{ read: async () => [], write: async () => {} },
+			() => {},
+			false,
+			() => {},
+			() => {}
+		)
+		const financial = f.financialGroup()
+		const reportDisposalFailure = vi.fn()
+		const logic = createFinanceWorkspaceResources({
+			financial,
+			capabilities: fault
+				? {
+						...capabilities,
+						observeAccounts: (_id, publish) => {
+							publish([])
+							return () => {
+								throw new Error('Native release failed')
+							}
+						}
+					}
+				: capabilities,
+			reportDisposalFailure
+		})
+		const lease = {
+			scope: { binding, attachment: {} },
+			request: { workspaceId: a, attempt: 1 },
+			epoch: 1
+		}
+		const actor = createActor(logic, { input: { lease } }).start()
+		return {
+			f,
+			actor,
+			observation,
+			reportDisposalFailure,
+			close: () => {
+				actor.stop()
+				f.stop()
+			}
+		}
+	}
+
+	it('waits for correlated lease observations before constructing financial resources', async () => {
+		const r = resources()
+		try {
+			expect(r.f.queries).toHaveLength(0)
+			expect(r.actor.getSnapshot().children.financial).toBeUndefined()
+			r.actor.send({
+				type: 'OBSERVE',
+				observation: {
+					...r.observation,
+					read: { ...r.observation.read, selection: { workspaceId: b, revision: 2 } }
+				}
+			})
+			expect(r.f.queries).toHaveLength(0)
+			r.actor.send({ type: 'OBSERVE', observation: r.observation })
+			expect(r.f.queries).toHaveLength(1)
+			expect(r.actor.getSnapshot().children.financial).toBeDefined()
+			r.actor.send({ type: 'SHUTDOWN' })
+			await waitFor(r.actor, (snapshot) => snapshot.status === 'done')
+			expect(r.actor.getSnapshot().output).toEqual({ outcome: 'released' })
+			expect(last(r.f.queries).release).toHaveBeenCalledOnce()
+		} finally {
+			r.close()
+		}
+	})
+
+	it('replaces only route reads while keeping financial controllers and ignoring retired callbacks', async () => {
+		const r = resources()
+		try {
+			r.actor.send({ type: 'OBSERVE', observation: r.observation })
+			const financial = r.actor.getSnapshot().children.financial
+			const original = last(r.f.queries)
+			const next: FinanceResourceObservation = {
+				forms: {
+					...r.observation.forms,
+					selectionRevision: 2,
+					observation: { ...r.observation.forms.observation }
+				},
+				read: {
+					...r.observation.read,
+					binding: {},
+					transactionId: '30000000-0000-4000-8000-000000000001',
+					selection: { workspaceId: a, revision: 2 }
+				}
+			}
+			r.actor.send({ type: 'OBSERVE', observation: next })
+			expect(original.release).toHaveBeenCalledOnce()
+			expect(r.f.queries).toHaveLength(2)
+			expect(r.actor.getSnapshot().children.financial).toBe(financial)
+			last(r.f.queries).publish([row('Current route')])
+			original.publish([row('Retired route')])
+			expect(selectFinanceWorkspaceResources(r.actor.getSnapshot()).content?.binding).toBe(
+				next.read.binding
+			)
+			expect(
+				selectFinanceWorkspaceResources(r.actor.getSnapshot()).content?.accounts?.map(
+					(account) => account.name
+				)
+			).toEqual(['Current route'])
+			r.actor.send({ type: 'SHUTDOWN' })
+			await waitFor(r.actor, (snapshot) => snapshot.status === 'done')
+			expect(last(r.f.queries).release).toHaveBeenCalledOnce()
+		} finally {
+			r.close()
+		}
+	})
+
+	it('retains unresolved native custody rather than closing after query disposal failure', () => {
+		const r = resources('disposal')
+		try {
+			r.actor.send({ type: 'OBSERVE', observation: r.observation })
+			r.actor.send({ type: 'SHUTDOWN' })
+			expect(selectFinanceWorkspaceResources(r.actor.getSnapshot()).failed).toBe(true)
+			expect(r.reportDisposalFailure).toHaveBeenCalledOnce()
+			expect(r.actor.getSnapshot().status).toBe('active')
+			expect(r.actor.getSnapshot().output).toBeUndefined()
+			r.actor.send({ type: 'SHUTDOWN' })
+			expect(r.actor.getSnapshot().output).toBeUndefined()
+		} finally {
+			r.close()
+		}
+	})
+	it('retains live content custody after unexpected financial completion', async () => {
+		const r = resources()
+		try {
+			r.actor.send({ type: 'OBSERVE', observation: r.observation })
+			const financial = r.actor.getSnapshot().children.financial
+			if (!financial) throw new Error('Missing admitted financial owner')
+			financial.send({ type: 'SHUTDOWN' })
+			await waitFor(r.actor, (snapshot) => selectFinanceWorkspaceResources(snapshot).failed)
+			expect(last(r.f.queries).release).not.toHaveBeenCalled()
+			expect(r.actor.getSnapshot().children.queries?.getSnapshot().status).toBe('active')
+			r.actor.send({ type: 'SHUTDOWN' })
+			expect(r.actor.getSnapshot().output).toBeUndefined()
+			expect(last(r.f.queries).release).not.toHaveBeenCalled()
+		} finally {
+			r.close()
+		}
+	})
+
+	it('treats unsolicited query completion as failure while retaining financial ownership', async () => {
+		const r = resources()
+		try {
+			r.actor.send({ type: 'OBSERVE', observation: r.observation })
+			const financial = r.actor.getSnapshot().children.financial
+			const queries = r.actor.getSnapshot().children.queries
+			if (!queries) throw new Error('Missing admitted query owner')
+			queries.send({ type: 'SHUTDOWN' })
+			expect(selectFinanceWorkspaceResources(r.actor.getSnapshot()).failed).toBe(true)
+			expect(last(r.f.queries).release).toHaveBeenCalledOnce()
+			expect(r.actor.getSnapshot().children.financial).toBe(financial)
+			expect(financial?.getSnapshot().status).toBe('active')
+			r.actor.send({ type: 'SHUTDOWN' })
+			expect(r.actor.getSnapshot().output).toBeUndefined()
+		} finally {
+			r.close()
+		}
+	})
+})
+
+describe('production shared workspace leases', () => {
+	async function gated() {
+		const f = fixture()
+		await f.start()
+		const ready = f.actor.getSnapshot().context.ready
+		if (!ready) throw new Error('Missing native binding')
+		let publish = (_row: ArchiveObservation['membership']) => {}
+		const membership = (workspaceId: string): NonNullable<ArchiveObservation['membership']> => ({
+			id: '40000000-0000-4000-8000-000000000001',
+			organizationId: workspaceId,
+			userId,
+			role: 'owner',
+			accountAccessMode: 'all',
+			profileId: null
+		})
+		f.publishSession({
+			...ready,
+			capabilities: {
+				...ready.capabilities,
+				observeMembership: (_workspaceId, next) => {
+					publish = next
+					return () => {}
+				}
+			}
+		})
+		f.actor.send({
+			type: 'OBSERVE_ROUTE',
+			pathname: '/expenses',
+			search: '?workspace=' + a,
+			hash: '',
+			revision: 1
+		})
+		const lease = () => {
+			const forms = f.actor.getSnapshot().context.forms
+			return forms ? selectFinanceFormsLease(forms.owner.getSnapshot()) : undefined
+		}
+		return {
+			f,
+			lease,
+			membership,
+			publish: (row: ArchiveObservation['membership']) => publish(row)
+		}
+	}
+
+	it('keeps identity controls available with unknown access and admits local content without waiting for the directory', async () => {
+		const r = await gated(),
+			{ f } = r
+		try {
+			expect(f.queries).toHaveLength(0)
+			expect(r.lease()).toBeUndefined()
+			expect(f.view().profile).not.toBeNull()
+			r.publish(r.membership(a))
+			expect(f.queries).toHaveLength(1)
+			last(f.queries).publish([row('Locally available')])
+			expect(f.view()).toMatchObject({
+				status: 'ready',
+				workspaces: null,
+				accounts: [row('Locally available')],
+				workspaceNavigation: { status: 'scoped', showContent: true }
+			})
+			last(f.directory).publish([])
+			expect(f.queries).toHaveLength(1)
+			expect(f.view().accounts).toMatchObject([row('Locally available')])
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('retains the workspace lease and financial controllers when only the route read scope changes', async () => {
+		const r = await gated(),
+			{ f } = r
+		try {
+			r.publish(r.membership(a))
+			const before = r.lease()
+			const resource = f.actor
+				.getSnapshot()
+				.context.forms?.owner.getSnapshot()
+				.children.workspace?.getSnapshot().children.resource
+			const financial = resource?.getSnapshot().children.financial
+			const query = last(f.queries)
+			f.selectKind('income', 2)
+			expect(r.lease()).toBe(before)
+			expect(resource?.getSnapshot().children.financial).toBe(financial)
+			expect(query.release).toHaveBeenCalledOnce()
+			expect(f.queries).toHaveLength(2)
+			last(f.queries).publish([row('New route')])
+			query.publish([row('Retired route')])
+			expect(f.view().accounts).toMatchObject([row('New route')])
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('withdraws admission on revocation and waits for an issued write before regrant, rejecting the retired lease and facts', async () => {
+		const r = await gated(),
+			{ f } = r,
+			held = Promise.withResolvers<void>()
+		f.archiveWrite.mockImplementation(() => held.promise)
+		try {
+			r.publish(r.membership(a))
+			last(f.queries).publish([row('Original')])
+			const before = r.lease(),
+				content = f.actor.getSnapshot().context.contentFacts
+			if (!before || !content) throw new Error('Missing admitted content')
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: f.view().sessionRevision,
+				selection: f.view().selection,
+				accountId: row('Original').id
+			})
+			expect(f.archiveWrite).toHaveBeenCalledOnce()
+			r.publish(null)
+			expect(r.lease()).toBeUndefined()
+			expect(f.view().accounts).toEqual([])
+			expect(f.view().workspaceNavigation?.showContent).toBe(false)
+			r.publish(r.membership(a))
+			expect(f.queries).toHaveLength(1)
+			expect(r.lease()).toBeUndefined()
+			held.resolve()
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			expect(r.lease()?.epoch).toBeGreaterThan(before.epoch)
+			last(f.queries).publish([row('Regranted')])
+			f.actor.send({
+				type: 'CONTENT_FACTS',
+				binding: before.scope.binding,
+				lease: before,
+				facts: content
+			})
+			expect(f.view().accounts).toMatchObject([row('Regranted')])
+			f.actor
+				.getSnapshot()
+				.context.forms?.owner.getSnapshot()
+				.children.workspace?.send({
+					type: 'RESOURCE_COMMAND',
+					lease: before,
+					command: {
+						type: 'FINANCIAL',
+						command: { type: 'ARCHIVE_ACCOUNT', accountId: row('Original').id }
+					}
+				})
+			expect(f.archiveWrite).toHaveBeenCalledOnce()
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+
+	it('refuses delayed same-route commands and private payloads after revocation/regrant while accepting fresh scopes', async () => {
+		const r = await gated(),
+			{ f } = r
+		try {
+			r.publish(r.membership(a))
+			last(f.queries).publish([row('Before')])
+			const old = f.view(),
+				oldLease = r.lease()
+			if (!oldLease) throw new Error('Missing original lease')
+			r.publish(null)
+			r.publish(r.membership(a))
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			last(f.queries).publish([row('After')])
+			const fresh = f.view()
+			expect(fresh.selection.revision).toBe(old.selection.revision)
+			expect(fresh.sessionRevision).toBe(old.sessionRevision)
+			expect(fresh.selection.activation?.epoch).toBeGreaterThan(
+				old.selection.activation?.epoch ?? 0
+			)
+			expect(selectFinanceBackupAdmission(f.actor.getSnapshot(), old)).toBeUndefined()
+			expect(selectFinanceBankAdmission(f.actor.getSnapshot(), old)).toBeUndefined()
+			expect(selectFinanceBackupAdmission(f.actor.getSnapshot(), fresh)).toBeDefined()
+			expect(selectFinanceBankAdmission(f.actor.getSnapshot(), fresh)).toBeDefined()
+			const filters = { start: '', end: '', categoryId: '', currency: 'USD', query: '' }
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toBeNull()
+			f.actor.send({
+				type: 'INITIALIZE_OVERVIEW_FILTERS',
+				filters,
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection
+			})
+			f.actor.send({
+				type: 'SET_OVERVIEW_FILTERS',
+				filters: { query: 'retired activation' },
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			expect(f.view().overviewFilters).toEqual(filters)
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: old.sessionRevision,
+				selection: old.selection,
+				accountId: row('After').id
+			})
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: fresh.sessionRevision,
+				selection: { workspaceId: a, revision: fresh.selection.revision },
+				accountId: row('After').id
+			})
+			expect(f.archiveWrite).not.toHaveBeenCalled()
+			const secret = prepareBackupSubmission('password', 'discarded-fixture-secret')
+			const backupRelease = vi.fn(secret.release)
+			const file = prepareWorkspaceRestoreFile(new File(['discarded'], 'retired-backup'), '')
+			const fileRelease = vi.fn(() => file.release())
+			f.actor.send({
+				type: 'START_BACKUP',
+				sessionRevision: old.sessionRevision,
+				selection: old.selection,
+				submission: { ...secret, release: backupRelease }
+			})
+			f.actor.send({
+				type: 'START_WORKSPACE_RESTORE',
+				sessionRevision: old.sessionRevision,
+				selection: old.selection,
+				request: { ...file, release: fileRelease }
+			})
+			expect(backupRelease).toHaveBeenCalledOnce()
+			expect(fileRelease).toHaveBeenCalledOnce()
+			expect(() => takeBackupProtection(secret)).toThrow('Backup submission unavailable')
+			expect(workspaceRestoreFileAvailable(file)).toBe(false)
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection,
+				accountId: row('After').id
+			})
+			expect(f.archiveWrite).toHaveBeenCalledOnce()
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('distinguishes forms reattachment when native binding, route revision and lease epoch repeat', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.select(a, 1)
+			last(f.queries).publish([row('Before')])
+			await vi.waitFor(() => expect(f.view().canRetryInitialization).toBe(true))
+			const old = f.view(),
+				binding = f.actor.getSnapshot().context.ready?.binding
+			f.actor.send({
+				type: 'RETRY_INITIALIZATION',
+				sessionRevision: old.sessionRevision,
+				selection: old.selection
+			})
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			last(f.queries).publish([row('Reattached')])
+			const fresh = f.view()
+			expect(f.actor.getSnapshot().context.ready?.binding).toBe(binding)
+			expect(fresh.sessionRevision).toBe(old.sessionRevision)
+			expect(fresh.selection.revision).toBe(old.selection.revision)
+			expect(fresh.selection.activation?.epoch).toBe(old.selection.activation?.epoch)
+			expect(fresh.selection.activation?.attachment).toBeGreaterThan(
+				old.selection.activation?.attachment ?? 0
+			)
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: old.sessionRevision,
+				selection: old.selection,
+				accountId: row('Reattached').id
+			})
+			expect(f.archiveWrite).not.toHaveBeenCalled()
+			expect(selectFinanceBankAdmission(f.actor.getSnapshot(), old)).toBeUndefined()
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: fresh.sessionRevision,
+				selection: fresh.selection,
+				accountId: row('Reattached').id
+			})
+			expect(f.archiveWrite).toHaveBeenCalledOnce()
+			expect(f.nativeClose).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('keeps identity commands usable without a financial activation', async () => {
+		const r = await gated(),
+			{ f } = r
+		try {
+			expect(f.view().selection.activation).toBeUndefined()
+			f.actor.send({
+				type: 'PROFILE',
+				form: 'name',
+				command: { type: 'SUBMIT', values: { displayName: 'Independent identity' } },
+				sessionRevision: f.view().sessionRevision,
+				selection: { workspaceId: a, revision: f.view().selection.revision }
+			})
+			await vi.waitFor(() => expect(f.saveProfileName).toHaveBeenCalledOnce())
+			expect(f.queries).toHaveLength(0)
+		} finally {
+			f.stop()
+		}
+	})
+
+	it('rejects an internal transfer captured before regrant even when binding and route generation are unchanged', async () => {
+		const r = await gated(),
+			{ f } = r
+		try {
+			r.publish(r.membership(a))
+			last(f.queries).publish([])
+			const old = r.lease(),
+				generation = f.view().selection.revision
+			if (!old) throw new Error('Missing old lease')
+			const responses: TransferMutationResponse[] = []
+			const request: TransferMutationRequest = {
+				operation: 'link',
+				workspaceId: a,
+				requestId: 'retired-request',
+				scope: { binding: old.scope.binding, workspaceId: a, generation, lease: old },
+				input: {
+					db: f.formDatabase,
+					organizationId: a,
+					identityId: userId,
+					expenseTransactionId: crypto.randomUUID(),
+					incomeTransactionId: crypto.randomUUID()
+				},
+				recipient: { send: (event) => responses.push(event) }
+			}
+			r.publish(null)
+			r.publish(r.membership(a))
+			await vi.waitFor(() => expect(f.queries).toHaveLength(2))
+			last(f.queries).publish([])
+			const fresh = r.lease()
+			if (!fresh) throw new Error('Missing fresh lease')
+			f.actor.send({ type: 'TRANSFER_MUTATION_REQUEST', request })
+			expect(responses).toHaveLength(1)
+			expect(f.transactionDb.beginTransaction).not.toHaveBeenCalled()
+			f.actor.send({
+				type: 'TRANSFER_MUTATION_REQUEST',
+				request: {
+					...request,
+					requestId: 'fresh-request',
+					scope: { binding: fresh.scope.binding, workspaceId: a, generation, lease: fresh }
+				}
+			})
+			await vi.waitFor(() => expect(f.transactionDb.beginTransaction).toHaveBeenCalledOnce())
+		} finally {
+			f.stop()
+		}
+	})
+})
+
+describe('newer Jazz build handover', () => {
+	it('waits for the broker close receipt before publishing reload intent', async () => {
+		const f = fixture()
+		const held = Promise.withResolvers<void>()
+		f.closeBroker.mockImplementation(async () => {
+			await held.promise
+			return { scope: 'host', requestId: 'close-receipt' }
+		})
+		try {
+			await f.start()
+			f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+			await vi.waitFor(() => expect(f.closeBroker).toHaveBeenCalledOnce())
+			expect(f.actor.getSnapshot().output).toBeUndefined()
+			expect(f.nativeClose).toHaveBeenCalledOnce()
+			expect(f.closeAccountStore).toHaveBeenCalledOnce()
+			held.resolve()
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(f.actor.getSnapshot().output).toEqual({
+				outcome: 'closed',
+				reloadFrom: 'worker.old.js'
+			})
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+	it('does not publish reload when native session close fails', async () => {
+		const f = fixture()
+		f.nativeClose.mockRejectedValueOnce(new Error('Native close failed'))
+		try {
+			await f.start()
+			f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+			await waitFor(f.actor, (snapshot) => snapshot.matches('closeFailed'))
+			expect(f.actor.getSnapshot().output).toBeUndefined()
+			expect(f.closeAccountStore).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
+	it('does not turn an already requested close into an automatic reload', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.actor.send({ type: 'CLOSE' })
+			f.actor.send({ type: 'NEWER_BUILD', build: 'worker.old.js' })
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(f.actor.getSnapshot().output).toEqual({ outcome: 'closed' })
+		} finally {
+			f.stop()
+		}
+	})
+})
+
+describe('Finance identity ownership of sharing', () => {
+	it('selects invitation entry feedback in the worker as connectivity changes', async () => {
+		const f = fixture(undefined, async () => {})
+		try {
+			await f.start()
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			await vi.waitFor(() =>
+				expect(f.view().invitationEntryMessage).toEqual({
+					text: 'Login',
+					variant: 'info',
+					action: 'signIn'
+				})
+			)
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: true })
+			await vi.waitFor(() =>
+				expect(f.view().invitationEntryMessage).toEqual({
+					text: 'Offline',
+					variant: 'info'
+				})
+			)
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			await vi.waitFor(() => expect(f.view().invitationEntryMessage?.action).toBe('signIn'))
+		} finally {
+			f.stop()
+		}
+	})
+	it('requires a signed-in identity and the current transport scope before admitting a private link', async () => {
+		const f = fixture()
+		try {
+			await f.start()
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			expect(selectFinanceSharingAdmission(f.actor.getSnapshot(), f.view())).toBeUndefined()
+			expect(f.view().canReviewInvitation).toBe(false)
+		} finally {
+			f.stop()
+		}
+	})
+	it.each(['device', 'backend'] satisfies ('device' | 'backend')[])(
+		'drains a %s account invitation review before native session and store shutdown',
+		async (identityKind) => {
+			const pending = Promise.withResolvers<SharingReply<AccountSharingBundle>>()
+			const execute = vi.fn<SharingCapability<AccountSharingBundle>['execute']>(
+				() => pending.promise
+			)
+			const f = fixture(
+				undefined,
+				undefined,
+				undefined,
+				{
+					assess: () => ({ kind: 'ready' }),
+					newOperationId: () => crypto.randomUUID(),
+					execute,
+					copy: async () => {}
+				},
+				identityKind
+			)
+			const secret = captureInvitationSecret('s'.repeat(43))
+			try {
+				await f.start()
+				f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+				await vi.waitFor(() => expect(f.view().canReviewInvitation).toBe(true))
+				expect(f.view().invitationEntryMessage).toEqual({ text: 'Loading…', variant: 'loading' })
+				const scope = f.view()
+				expect(
+					selectFinanceSharingAdmission(f.actor.getSnapshot(), {
+						...scope,
+						sessionRevision: scope.sessionRevision + 1
+					})
+				).toBeUndefined()
+				const owner = selectFinanceSharingAdmission(f.actor.getSnapshot(), scope)
+				if (!owner) throw new Error('Missing sharing admission')
+				owner.send({
+					type: 'REVIEW_INVITATION',
+					link: { invitationId: crypto.randomUUID(), secret }
+				})
+				await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce())
+				f.actor.send({ type: 'CLOSE' })
+				expect(f.nativeClose).not.toHaveBeenCalled()
+				expect(f.closeAccountStore).not.toHaveBeenCalled()
+				expect(readInvitationSecret(secret)).toBe('s'.repeat(43))
+				pending.resolve({
+					kind: 'reviewed',
+					review: {
+						target: { workspaceId: a, scopeId: row('A').id, name: 'A' },
+						role: 'collaborator',
+						expiresAt: 100
+					}
+				})
+				await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+				expect(f.nativeClose).toHaveBeenCalledOnce()
+				expect(f.closeAccountStore).toHaveBeenCalledOnce()
+				expect(() => readInvitationSecret(secret)).toThrow()
+			} finally {
+				f.stop()
+				secret.release()
+			}
+		}
+	)
+	it('keeps sharing open during an unrelated data refresh and withdraws it on owner-authority loss', async () => {
+		const pending = Promise.withResolvers<SharingReply<AccountSharingBundle>>()
+		const execute = vi.fn<SharingCapability<AccountSharingBundle>['execute']>(() => pending.promise)
+		const f = fixture(undefined, undefined, undefined, {
+			assess: () => ({ kind: 'ready' }),
+			newOperationId: () => crypto.randomUUID(),
+			execute,
+			copy: async () => {}
+		})
+		try {
+			await f.start()
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+			last(f.directory).publish([{ id: a, name: 'A' }])
+			f.select(a, 1)
+			await vi.waitFor(() => expect(f.queries.length).toBeGreaterThan(0))
+			last(f.queries).publish([row('A')])
+			await vi.waitFor(() => expect(f.view().canOpenSharing).toBe(true))
+			f.actor.send({
+				type: 'SHARING',
+				...{ selection: f.view().selection, sessionRevision: f.view().sessionRevision },
+				command: { type: 'OPEN', accountId: row('A').id }
+			})
+			await vi.waitFor(() => expect(f.view().sharing?.open).toBe(true))
+			last(f.queries).publish([row('Updated account')])
+			await vi.waitFor(() => expect(f.view().accounts[0]?.name).toBe('Updated account'))
+			expect(f.view().sharing?.open).toBe(true)
+			f.actor.send({
+				type: 'SHARING',
+				selection: f.view().selection,
+				sessionRevision: f.view().sessionRevision,
+				command: { type: 'ISSUE', allowSettings: false }
+			})
+			await vi.waitFor(() => expect(execute).toHaveBeenCalledOnce())
+			last(f.memberships).publish({
+				id: '40000000-0000-4000-8000-000000000001',
+				organizationId: a,
+				userId,
+				role: 'member',
+				accountAccessMode: 'all',
+				profileId: null
+			})
+			await vi.waitFor(() => expect(f.view().canOpenSharing).toBe(false))
+			expect(f.view().sharing?.open ?? false).toBe(false)
+			pending.resolve({ kind: 'unknown' })
+			f.actor.send({ type: 'CLOSE' })
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		} finally {
+			f.stop()
+		}
+	})
+})
+
+describe('workspace deletion host ownership', () => {
+	function deletionFixture(holdDeletion?: Promise<void>) {
+		let writes = 0
+		const mark = vi.fn(() => a),
+			purge = vi.fn(() => a)
+		const model = createWorkspaceDeletionTransaction<
+			WorkspaceDeletionScope,
+			object,
+			boolean,
+			object
+		>({
+			open: () => Object.freeze({}),
+			read: () => true,
+			assess: () => ({ outcome: 'eligible' }),
+			mark,
+			stage: purge,
+			commit: () => Object.freeze({}),
+			persist: () => {
+				writes += 1
+				return writes === 2 ? holdDeletion : undefined
+			},
+			rollback: () => true,
+			retainDetached: () => {}
+		})
+		const spawn: NonNullable<FinanceWorkerCapabilities['workspaceDeletion']> = (spawn, request) =>
+			spawn(model, { input: { request } })
+		return { f: fixture(undefined, undefined, undefined, undefined, undefined, spawn), mark, purge }
+	}
+	async function selected(f: ReturnType<typeof fixture>) {
+		await f.start()
+		f.actor.send({ type: 'OBSERVE_NETWORK', offline: false })
+		last(f.directory).publish([{ id: a, name: 'A' }])
+		f.select(a, 1)
+		last(f.queries).publish([row('Wallet')])
+		await vi.waitFor(() => expect(f.view().workspaceDeletion?.canDelete).toBe(true))
+	}
+	it('drains financial writes before deletion and rejects a duplicate intent', async () => {
+		const { f, mark, purge } = deletionFixture(),
+			held = Promise.withResolvers<void>()
+		f.archiveWrite.mockReturnValue(held.promise)
+		try {
+			await selected(f)
+			const scope = f.view(),
+				query = last(f.queries)
+			f.actor.send({
+				type: 'ARCHIVE_ACCOUNT',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection,
+				accountId: row('Wallet').id
+			})
+			await vi.waitFor(() => expect(f.archiveWrite).toHaveBeenCalledOnce())
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: scope.sessionRevision,
+				selection: scope.selection
+			})
+			f.actor.send({ type: 'SELECT_CONTEXT', selection: scope.selection, kind: 'expense' })
+			expect(f.view().workspaceDeletion).toMatchObject({ busy: true, canDelete: false })
+			expect(mark).not.toHaveBeenCalled()
+			expect(query.release).toHaveBeenCalledOnce()
+			held.resolve()
+			await vi.waitFor(() =>
+				expect(f.view().workspaceDeletion?.messageKey).toBe('status.removed_subject_name')
+			)
+			expect(mark).toHaveBeenCalledOnce()
+			expect(purge).toHaveBeenCalledOnce()
+			expect(f.nativeClose).not.toHaveBeenCalled()
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+	it('retains the SDK until an issued deletion settles during shutdown', async () => {
+		const held = Promise.withResolvers<void>(),
+			{ f, purge } = deletionFixture(held.promise)
+		try {
+			await selected(f)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision,
+				selection: f.view().selection
+			})
+			await vi.waitFor(() => expect(purge).toHaveBeenCalledOnce())
+			f.actor.send({ type: 'CLOSE' })
+			expect(f.nativeClose).not.toHaveBeenCalled()
+			held.resolve()
+			await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(f.nativeClose).toHaveBeenCalledOnce()
+		} finally {
+			held.resolve()
+			f.stop()
+		}
+	})
+	it('refuses stale scope headers and disables deletion offline', async () => {
+		const { f, mark } = deletionFixture()
+		try {
+			await selected(f)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision - 1,
+				selection: f.view().selection
+			})
+			f.actor.send({ type: 'OBSERVE_NETWORK', offline: true })
+			expect(f.view().workspaceDeletion?.canDelete).toBe(false)
+			f.actor.send({
+				type: 'DELETE_WORKSPACE',
+				sessionRevision: f.view().sessionRevision,
+				selection: f.view().selection
+			})
+			expect(mark).not.toHaveBeenCalled()
+		} finally {
+			f.stop()
+		}
+	})
+	it('withdraws workspace editing after deletion intent without disabling the identity or removal recovery', async () => {
+		const { f } = deletionFixture()
+		try {
+			await selected(f)
+			last(f.workspaceSettings)({
+				id: a,
+				name: 'Deleting',
+				ownerId: userId,
+				kind: 'personal',
+				defaultCurrency: 'USD',
+				deletionRequestedBy: userId
+			})
+			await vi.waitFor(() =>
+				expect(f.view().workspace?.form.readiness).toMatchObject({
+					kind: 'blocked',
+					reason: 'readOnly'
+				})
+			)
+			expect(f.view().workspaceDeletion?.canDelete).toBe(true)
+			expect(f.view().profile?.forms.name.readiness).toMatchObject({ kind: 'ready' })
+		} finally {
+			f.stop()
+		}
+	})
 })

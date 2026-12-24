@@ -1,3 +1,4 @@
+import { tagFields } from 'delightful-tags/schema'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { schema as s } from 'jazz-tools'
 
@@ -5,15 +6,26 @@ export const tagsSchema = {
 	tags: s.table(
 		{
 			organizationId: s.uuid(),
-			name: s.string(),
+			initialAvailabilityId: s.uuid().optional(),
+			name: tagFields(s).name.transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			categoryId: s.uuid().optional(),
-			archivedAt: s.timestamp().optional()
+			archivedAt: tagFields(s).archivedAt
 		},
 		{
 			organization: s.rel('organizations', 'organizationId'),
+			initialAvailability: s.rel('accountTags', 'initialAvailabilityId'),
+			availability: s.reverse('accountTags', 'tag'),
 			category: s.rel('categories', 'categoryId'),
 			transactionTags: s.reverse('transactionTags', 'tag')
+		}
+	),
+	accountTags: s.table(
+		{ organizationId: s.uuid(), accountId: s.uuid(), tagId: s.uuid() },
+		{
+			organization: s.rel('organizations', 'organizationId'),
+			account: s.rel('accounts', 'accountId'),
+			tag: s.rel('tags', 'tagId')
 		}
 	)
 }

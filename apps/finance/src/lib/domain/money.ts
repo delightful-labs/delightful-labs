@@ -2,12 +2,6 @@ export type MoneyParseResult =
 	| { kind: 'valid'; amountMinor: number }
 	| { kind: 'invalid'; reason: 'empty' | 'format' | 'too-large' }
 
-const currencySymbols: Record<string, string> = { TZS: 'TSh' }
-
-function currencyPartValue(currency: string, value: string): string {
-	return currencySymbols[currency] ?? value
-}
-
 export function currencyFractionDigits(currency: string): number {
 	return (
 		new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions()
@@ -55,31 +49,15 @@ export function formatMoney(amountMinor: number, currency: string, locale = 'en-
 		throw new RangeError('Money must be a non-negative integer amount in minor units.')
 	}
 
-	const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency })
-	const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2
-	const scale = 10 ** fractionDigits
-	const whole = Math.floor(amountMinor / scale)
-	const fraction = amountMinor % scale
-	const parts = formatter.formatToParts(whole)
-	if (fractionDigits === 0) return parts.map((part) => part.value).join('')
-
-	const localizedFraction = new Intl.NumberFormat(locale, {
-		useGrouping: false,
-		minimumIntegerDigits: fractionDigits
-	}).format(fraction)
-	return parts
-		.map((part) =>
-			part.type === 'fraction'
-				? localizedFraction
-				: part.type === 'currency'
-					? currencyPartValue(currency, part.value)
-					: part.value
-		)
-		.join('')
+	return formatSignedMoney(BigInt(amountMinor), currency, locale)
 }
 
 export function formatSignedMoney(amountMinor: bigint, currency: string, locale = 'en-US'): string {
-	const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency })
+	const formatter = new Intl.NumberFormat(locale, {
+		style: 'currency',
+		currency,
+		currencyDisplay: 'code'
+	})
 	const fractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2
 	const scale = 10n ** BigInt(fractionDigits)
 	const negative = amountMinor < 0n
@@ -94,13 +72,5 @@ export function formatSignedMoney(amountMinor: bigint, currency: string, locale 
 		minimumIntegerDigits: fractionDigits,
 		maximumFractionDigits: 0
 	}).format(fraction)
-	return parts
-		.map((part) =>
-			part.type === 'fraction'
-				? localizedFraction
-				: part.type === 'currency'
-					? currencyPartValue(currency, part.value)
-					: part.value
-		)
-		.join('')
+	return parts.map((part) => (part.type === 'fraction' ? localizedFraction : part.value)).join('')
 }

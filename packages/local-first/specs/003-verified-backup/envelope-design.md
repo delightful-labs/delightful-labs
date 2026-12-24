@@ -50,7 +50,9 @@ is hidden in a promise actor; the chart owns sequencing and the attachment index
 ## Format and failure decisions
 
 Use strict Zod envelope variants and the existing duplicate-rejecting bounded JSON parser. File limit
-is 64 MiB, payload limit 32 MiB (lower consumer payload limits remain supported). Check canonical
+is derived from the payload's base64 size plus crypto/header overhead (under 342 MiB),
+with a 256 MiB payload limit (lower consumer limits remain supported). The same current
+bounds apply to all supported versions; size changes do not select a different format. Check canonical
 base64 length/padding/pad bits before decoding. Ciphertext limit is payload limit plus the 16-byte tag.
 Accept only the specified algorithms, 600,000 iterations, salt/IV lengths and exact header fields
 before password derivation. Fresh seal salt/IV use crypto.getRandomValues independently.
@@ -188,3 +190,24 @@ Svelte/TypeScript, package/strict Publint, public-consumer declarations, lint an
 No full unit/browser suite or journal runtime qualification was run for this envelope slice.
 Large-file memory/latency, additional browsers, native crypto zeroization and live consumer/domain
 qualification remain outside this evidence. No commit, publication or merge was performed.
+
+### 2026-12-15: shared limits without format versioning
+
+At the user's direction, the shared defaults are 256 MiB decoded payload and
+192 MiB per-file/aggregate attachment bytes for every supported envelope version.
+The capacity-only version selector, version-one clamps, separate extended ceilings
+and opened-version bookkeeping are removed. New writes use version one; existing
+version-two files remain readable with their actual authenticated header version.
+The existing operation states, crypto parameters, integrity checks and resource
+ownership are unchanged. Consumers may still select lower limits before reading.
+
+All 169 focused payload/envelope/inspection checks pass, including independently
+constructed plaintext/password version-one and version-two files above the former
+attachment bound, lower-bound refusal, the unchanged fixed v1 vector, and a v1 file
+above the former 32 MiB payload / 16 MiB aggregate / 64 MiB outer bounds. All 18
+independent reader checks, packaged consumers, library packaging/publint and
+Finance/Clipper types pass. Finance's earlier large-delivery qualification exercised
+these bounds, but its source-archive storage was subsequently removed from the
+unreleased importer at the user's direction. Current ledger/receipt-only delivery
+qualification belongs in [Toshl coverage](../../../../apps/finance/specs/018-toshl-import/coverage.md).
+No real financial import, streaming format or new dependency is introduced.

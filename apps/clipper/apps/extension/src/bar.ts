@@ -1,10 +1,11 @@
+import type { WorkflowMessage } from 'delightful-local-first/feedback'
 /** Credential-free presentation in the isolated world. Text and URLs come from the trusted owner. */
 export type BarView = {
 	id: string
 	revision: number
 	reset: boolean
 	text: string
-	variant: 'info' | 'error'
+	variant: WorkflowMessage['variant']
 	href: string
 	open: string
 	close: string

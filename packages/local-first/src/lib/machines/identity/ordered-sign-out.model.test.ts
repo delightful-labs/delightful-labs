@@ -65,8 +65,8 @@ const contract = setup({
 })
 const sut: TestSut<SnapshotFrom<typeof contract>, EventFrom<typeof contract>> = {
 	create: () => {
-		const first = deferred(),
-			second = deferred(),
+		const first = Promise.withResolvers<void>(),
+			second = Promise.withResolvers<void>(),
 			clock = new SimulatedClock()
 		const reports: SignOutStage[] = []
 		let calls = 0,
@@ -129,12 +129,3 @@ it('generates provider/native settlement, expiry and shutdown schedules without 
 	})
 	assertTestCoverage(coverage, { stateNodes: 1, eventTypes: 1, transitions: 1 })
 })
-
-function deferred() {
-	let resolve!: () => void, reject!: (error: Error) => void
-	const promise = new Promise<void>((accept, refuse) => {
-		resolve = accept
-		reject = refuse
-	})
-	return { promise, resolve, reject }
-}

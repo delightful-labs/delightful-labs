@@ -57,7 +57,9 @@ it('binds initial and replacement readiness to the generation accepted by the fo
 		const publicView = selectScopedFormView(actor.getSnapshot(), options)
 		expect(structuredClone(publicView)).toEqual(publicView)
 		const wire = createWorkerFormViewSchema(z.undefined(), z.string())
-		expect(wire.parse(publicView)).toEqual(publicView)
+		const { feedbackDescriptors: _descriptors, ...renderedView } = publicView
+		expect(wire.parse(publicView)).toEqual(renderedView)
+		expect(wire.parse(publicView)).not.toHaveProperty('feedbackDescriptors')
 		const projected = wire.parse({
 			...publicView,
 			feedback: {

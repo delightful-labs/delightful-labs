@@ -14,3 +14,22 @@ All four new Chromium production PWA scenarios pass: the initially empty status 
 Latest full PWA run: nine passed, with the older transaction-detail scenario failing on an obsolete text-content link locator. After correcting that locator to use its accessible name, its focused rerun passes. All ten scenarios are therefore verified across those runs. The older cache route and save/detail assertions were also updated for the current `/income` route, navigation after save, and editable detail form. No production behavior changed in those areas.
 
 Application/service-worker and browser-test type checks, production build, changed-file Prettier and whitespace checks pass. Production verification used a disposable in-memory Jazz database from `pnpm dev:agent` on port 5180 and temporary production preview on port 4173. The initial build with an empty database URL could not start finance workflows; rebuilding against the disposable server resolved that configuration issue. Generated worker fixtures were restored. Test preview and disposable agent server were stopped; no persistent server/data was changed and no commit was made.
+
+## Download failure verification — 2026-12-23
+
+The update observer now reports a failed installing worker and releases terminal
+worker listeners. Explicit Retry requests a new native update check; successful
+installation still requires ordinary explicit activation. Existing English and
+Swahili failure, retry and loading messages are reused.
+
+All 19 update-machine tests pass, including installation failure, stale worker
+reports, rejected/bounded update checks, rapid retry, shutdown and late results.
+All 11 Chromium production PWA scenarios pass in one run (44.3 seconds). The new
+regression intercepts a real precached asset with HTTP 404, verifies the active
+controller and draft remain, restores the asset, and retries identical worker
+bytes. Explicit activation reloads once and preserves the saved account.
+
+Application/service-worker and browser-test types, production build, touched-file
+formatting, E2E scope selection and workspace links pass. The production preview
+uses disposable in-memory Jazz data. This qualification covers updates to an
+already controlled app; first-install registration remains framework-owned.

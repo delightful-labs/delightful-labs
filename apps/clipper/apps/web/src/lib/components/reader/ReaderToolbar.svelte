@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Button, Heading } from 'delightful-ui'
+	import type { Snippet } from 'svelte'
 	import { action, t } from '../../localization/index.js'
 	import ContentsNavigation from './ContentsNavigation.svelte'
 	import type { ReaderHeading } from '../../reader/structure.js'
@@ -12,6 +13,7 @@
 		headings,
 		preferences,
 		progress,
+		contents,
 		sourceUrl,
 		enabled,
 		onchange,
@@ -20,7 +22,8 @@
 		oncontents: () => void
 		headings: ReaderHeading[]
 		preferences: ReaderPreferences
-		progress: number
+		progress?: number | undefined
+		contents?: Snippet<[() => void]> | undefined
 		sourceUrl: string | undefined
 		enabled: boolean
 		onchange: (change: ReaderPreferenceChange) => void
@@ -41,8 +44,11 @@
 	<Button bind:this={focusButton} onclick={onfocus}>{t('reader.focus_mode')}</Button>
 	<a href="/">{action('open', 'library')}</a>
 	{#if sourceUrl}<a href={sourceUrl} rel="noreferrer">{action('open', 'original')}</a>{/if}
-	<ReadingProgress value={progress} />
-	<ContentsNavigation {headings} onnavigate={oncontents} />
+	{#if progress !== undefined}<ReadingProgress value={progress} />{/if}
+	{#if contents}{@render contents(oncontents)}{:else}<ContentsNavigation
+			{headings}
+			onnavigate={oncontents}
+		/>{/if}
 	<ThemeSettings
 		value={preferences.theme}
 		disabled={!enabled}

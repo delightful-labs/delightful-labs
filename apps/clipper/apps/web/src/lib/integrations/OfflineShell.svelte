@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '../localization/index.js'
 	import { machineDiagnostics } from '../diagnostics/inspect.js'
 	import { onMount } from 'svelte'
 	import { dev } from '$app/env'
@@ -9,7 +10,6 @@
 		selectShellView
 	} from '../machines/offline/registration.js'
 	import { observeShell } from '../offline/browser.js'
-	import { t } from '../localization/index.js'
 	let { onAdmission }: { onAdmission: () => void } = $props()
 	let snapshot = $state<SnapshotFrom<ReturnType<typeof createShellRegistrationMachine>>>()
 	let retry = () => {}

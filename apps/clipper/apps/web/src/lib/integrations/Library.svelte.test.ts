@@ -1,3 +1,4 @@
+import { testWorkerScope } from '../runtime/worker/protocol.test-support.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushSync, mount, tick, unmount } from 'svelte'
 import LibraryHost from './fixtures/LibraryHost.svelte'
@@ -5,8 +6,8 @@ import type { LibraryClient } from '../runtime/worker/client.js'
 import type { LibraryRender } from '../runtime/worker/views.js'
 import type { LibraryArticle } from '../contracts/articles.js'
 import { selectLibraryView } from '../machines/capture/library.js'
+import { selectBookReaderView } from '../epub/reader-machine.js'
 import { selectTagFormView } from '../machines/capture/tag-form.js'
-import { tagKey } from '../capture/tags.js'
 
 const cleanups: (() => void | Promise<void>)[] = []
 beforeEach(() => {
@@ -54,11 +55,18 @@ function article(title: string): LibraryArticle {
 	}
 }
 
+function rowLabels(): NonNullable<ReturnType<typeof selectLibraryView>['articleLabels'][string]> {
+	return { favorite: 'Favorite', trash: 'Move to Trash' }
+}
+
 function fixture(title = 'First article') {
 	const first = article(title)
 	const initialView = selectLibraryView(undefined)
 	let current: LibraryRender = {
-		scope: crypto.randomUUID(),
+		bookReader: selectBookReaderView(undefined),
+		bookRevision: '',
+		scope: testWorkerScope(),
+		accountScope: 1,
 		rows: [first],
 		total: 1,
 		hasMore: true,
@@ -66,6 +74,7 @@ function fixture(title = 'First article') {
 		view: {
 			...initialView,
 			rows: [first],
+			articleLabels: { [first.id]: rowLabels() },
 			readable: { [first.id]: true },
 			canOrganize: true,
 			search: { ...initialView.search, enabled: true },
@@ -167,7 +176,7 @@ it('renders the supplied initial view and sends search and filter intents to its
 
 it('updates projected filters and forwards search retry without reconstructing its message', () => {
 	const f = fixture()
-	const key = tagKey('Topic')
+	const key = crypto.randomUUID()
 	f.publish({
 		...f.view,
 		filters: {
@@ -179,7 +188,7 @@ it('updates projected filters and forwards search retry without reconstructing i
 		},
 		view: {
 			...f.view.view,
-			tags: [{ key, name: 'Topic' }],
+			tags: [{ id: key, name: 'Topic' }],
 			search: {
 				...f.view.view.search,
 				canRetry: true,
@@ -211,6 +220,7 @@ it('forwards pagination and focuses the newly appended article', async () => {
 		view: {
 			...f.view.view,
 			rows: [f.first, next],
+			articleLabels: { ...f.view.view.articleLabels, [next.id]: rowLabels() },
 			readable: { [f.first.id]: true, [next.id]: true }
 		}
 	})
@@ -226,7 +236,7 @@ it('keeps a filtered-out article in its open tag editor and restores heading foc
 	expect(f.editTags).toHaveBeenLastCalledWith(f.first.id)
 	f.publish({
 		...f.view,
-		tagArticle: { ...f.first, tags: [{ name: 'Pinned', key: tagKey('Pinned') }] },
+		tagArticle: { ...f.first, tags: [{ name: 'Pinned', id: crypto.randomUUID() }] },
 		view: { ...f.view.view, rows: [] }
 	})
 	expect(f.target.querySelector('dialog[open]')?.textContent).toContain('Pinned')

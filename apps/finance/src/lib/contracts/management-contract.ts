@@ -1,4 +1,4 @@
-import type { Category, Tag, OrganizationMember } from '../queries.js'
+import type { Category, Tag, OrganizationMember, Account } from '../queries.js'
 import type { ScopedFormView } from './form-contract.js'
 export type ManagementScope = {
 	identityId: string | null
@@ -17,17 +17,61 @@ export const MANAGEMENT_REASON = Object.freeze({
 })
 export type ManagementReason = (typeof MANAGEMENT_REASON)[keyof typeof MANAGEMENT_REASON]
 
-export type ManagementObservation = ManagementScope & {
-	sessionReady: boolean
-	membership: OrganizationMember | null | undefined
-	loading: boolean
-	failed: boolean
-	categories: readonly Category[]
-	tags: readonly Tag[]
-	intent?:
-		| { kind: 'archiveCategory'; id: string; organizationId: string }
-		| { kind: 'archiveTag'; id: string; organizationId: string }
-		| { kind: 'createCategory'; name: string; categoryKind: Category['kind'] }
-		| { kind: 'createTag'; name: string; tagKind: Category['kind']; categoryId: string | null }
-}
+export type ManagementObservation = ManagementScope &
+	import('../domain/account-availability.js').AccountAvailability & {
+		sessionReady: boolean
+		membership: OrganizationMember | null | undefined
+		loading: boolean
+		failed: boolean
+		categories: readonly Category[]
+		tags: readonly Tag[]
+		accounts: readonly Account[]
+		grants: readonly (import('./transaction-entry-contract.js').TransactionEntryObservation['grants'][number] & {
+			sharingBundle?: import('../validation/accounts.js').AccountSharingBundle | null
+		})[]
+		intent?:
+			| {
+					kind: 'renameAccount'
+					accountId: string
+					organizationId: string
+			  }
+			| {
+					kind: 'shareCatalog'
+					accountId: string
+					categoryIds: readonly string[]
+					tagIds: readonly string[]
+			  }
+			| {
+					kind: 'archiveCategory'
+					id: string
+					organizationId: string
+					action?: 'archive' | 'rename' | 'restore'
+					name?: string
+			  }
+			| {
+					kind: 'archiveTag'
+					id: string
+					organizationId: string
+					action?: 'archive' | 'rename' | 'restore'
+					name?: string
+			  }
+			| {
+					kind: 'createCategory'
+					name: string
+					categoryKind: Category['kind']
+					accountId?: string | null
+			  }
+			| {
+					kind: 'createTag'
+					name: string
+					tagKind: Category['kind']
+					categoryId: string | null
+					accountId?: string | null
+			  }
+	}
 export type ManagementView<Result> = ScopedFormView<Result, ManagementReason>
+
+export type ClassificationManagementValue = {
+	name: string
+	action: 'archived' | 'saved'
+}

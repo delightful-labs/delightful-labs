@@ -1,3 +1,4 @@
+import { fixtureTransaction, fixtureTransactionTag } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation14 = async ({
@@ -28,8 +29,9 @@ export const operation14 = async ({
 	)[0]
 	if (!category) throw new Error('Missing transaction category')
 	for (let index = 0; index < count; index++) {
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				organizationId: organization.id,
 				accountId: account.id,
 				categoryId: category.id,
@@ -39,8 +41,10 @@ export const operation14 = async ({
 				bookedOn,
 				description: `Seed ${index}`,
 				source: 'manual'
-			})
-			.wait({ tier: 'local' })
+			},
+			undefined,
+			{ tier: 'local' }
+		)
 	}
 	return organization.id
 }
@@ -82,8 +86,9 @@ export const operation91 = async ({
 			categoryId: category.id
 		})
 		.wait({ tier: 'local' })
-	const row = await db
-		.insert(app.transactions, {
+	const row = await fixtureTransaction(
+		db,
+		{
 			organizationId: workspaceId,
 			accountId: account.id,
 			categoryId: category.id,
@@ -94,15 +99,21 @@ export const operation91 = async ({
 			description: 'Conference ticket',
 			memo: 'Client visit',
 			source: 'manual'
-		})
-		.wait({ tier: 'local' })
-	await db
-		.insert(app.transactionTags, {
+		},
+		undefined,
+		{ tier: 'local' }
+	)
+	await fixtureTransactionTag(
+		db,
+		{
 			organizationId: workspaceId,
+			accountId: account.id,
 			transactionId: row.id,
 			tagId: tag.id
-		})
-		.wait({ tier: 'local' })
+		},
+		undefined,
+		{ tier: 'local' }
+	)
 	return { categoryId: category.id }
 }
 
@@ -133,8 +144,9 @@ export const operation569 = async (workspaceId: string) => {
 	)[0]
 	if (!account || !category) throw new Error('Missing ledger fixture')
 	for (let index = 0; index < 26; index++) {
-		await db
-			.insert(app.transactions, {
+		await fixtureTransaction(
+			db,
+			{
 				organizationId: workspaceId,
 				accountId: account.id,
 				categoryId: category.id,
@@ -144,7 +156,9 @@ export const operation569 = async (workspaceId: string) => {
 				bookedOn: '2026-10-19',
 				description: `Layout fixture ${index}`,
 				source: 'manual'
-			})
-			.wait({ tier: 'local' })
+			},
+			undefined,
+			{ tier: 'local' }
+		)
 	}
 }

@@ -41,11 +41,9 @@ function fixture(onClosed = vi.fn()) {
 	const adapter = accountWorker(worker, () => {}, onClosed)
 	const failed = vi.fn()
 	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid',
 		createWorker: () => adapter,
 		publish: () => {},
-		recovery: () => {},
 		failed
 	})
 	const emit = (data: WorkerReply) => receive?.call(worker, new MessageEvent('message', { data }))

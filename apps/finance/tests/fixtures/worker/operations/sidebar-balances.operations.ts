@@ -1,3 +1,4 @@
+import { fixtureTransaction } from '../classifications.js'
 import { fixtureWindow as window } from '../state.js'
 
 export const operation14 = async () => {
@@ -23,8 +24,9 @@ export const operation14 = async () => {
 			.insert(app.accounts, { organizationId, name, currency, kind: 'bank' })
 			.wait({ tier: 'local' })
 		for (const amount of amounts) {
-			const row = await db
-				.insert(app.transactions, {
+			const row = await fixtureTransaction(
+				db,
+				{
 					organizationId,
 					accountId: account.id,
 					currency,
@@ -33,8 +35,10 @@ export const operation14 = async () => {
 					amountMinor: Math.abs(amount),
 					source: 'manual',
 					bookedOn: '2026-10-18'
-				})
-				.wait({ tier: 'local' })
+				},
+				undefined,
+				{ tier: 'local' }
+			)
 			if (name === 'Positive' && amount > 0) transactionId = row.id
 		}
 	}
@@ -55,21 +59,27 @@ export const operation107 = async () => {
 	const snapshot = getCurrentJazzSession()?.getSnapshot()
 	if (!snapshot?.client || !snapshot.user) throw new Error('Missing session')
 	const db = snapshot.client.db
+	const membershipId = crypto.randomUUID()
 	const workspace = await db
 		.insert(app.organizations, {
 			name: 'Isolated balance workspace',
 			kind: 'business',
 			defaultCurrency: 'USD',
-			ownerId: snapshot.user.accountId
+			ownerId: snapshot.user.accountId,
+			initialMembershipId: membershipId
 		})
 		.wait({ tier: 'local' })
 	await db
-		.insert(app.organizationMembers, {
-			organizationId: workspace.id,
-			userId: snapshot.user.accountId,
-			role: 'owner',
-			accountAccessMode: 'all'
-		})
+		.insert(
+			app.organizationMembers,
+			{
+				organizationId: workspace.id,
+				userId: snapshot.user.accountId,
+				role: 'owner',
+				accountAccessMode: 'all'
+			},
+			{ id: membershipId }
+		)
 		.wait({ tier: 'local' })
 	await db
 		.insert(app.accounts, {

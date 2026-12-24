@@ -1,3 +1,5 @@
+const gardenTagId = '66666666-6666-4666-8666-666666666666',
+	workTagId = '77777777-7777-4777-8777-777777777777'
 import { describe, expect, it } from 'vitest'
 import type { Account, Category } from '../queries.js'
 import {
@@ -22,7 +24,9 @@ const category: Category = {
 	name: 'Groceries',
 	kind: 'expense',
 	isSystem: false,
-	archivedAt: null
+	archivedAt: null,
+
+	deleted: false
 }
 const fields = {
 	accountId: account.id,
@@ -38,7 +42,8 @@ function options(kind: Options['kind'] = 'expense'): Options {
 		organizationId: account.organizationId,
 		kind,
 		accounts: [account],
-		categories: [{ ...category, kind }]
+		categories: [{ ...category, kind }],
+		accountOptions: [{ accountId: account.id, categories: [{ ...category, kind }] }]
 	}
 }
 
@@ -100,6 +105,41 @@ describe('canonical transaction normalization', () => {
 		})
 		expect(result).toMatchObject({ kind: 'expense', paymentMethod: 'check' })
 	})
+	it.each([{ kind: 'new' }, { kind: 'existing', id: '55555555-5555-4555-8555-555555555555' }])(
+		'accepts complete Check metadata for a $kind Check',
+		(check) => {
+			const metadata = {
+				checkNumber: '  123  ',
+				checkDate: '2028-02-29',
+				payerName: 'Payer',
+				bankName: '',
+				memoOnCheck: '  Keep this spacing  '
+			}
+			expect(
+				appTransactionSchema.parse({
+					...base,
+					kind: 'expense',
+					source: { source: 'manual' },
+					paymentMethod: 'check',
+					check: { ...check, values: metadata }
+				})
+			).toMatchObject({ check: { ...check, values: { ...metadata, checkNumber: '123' } } })
+		}
+	)
+	it.each([{ organizationId: account.organizationId }, { payerName: null }])(
+		'rejects invalid inline Check metadata %j',
+		(patch) => {
+			expect(
+				appTransactionSchema.safeParse({
+					...base,
+					kind: 'expense',
+					source: { source: 'manual' },
+					paymentMethod: 'check',
+					check: { kind: 'new', values: { checkNumber: '123', checkDate: '2028-02-29', ...patch } }
+				}).success
+			).toBe(false)
+		}
+	)
 	it.each([
 		{ paymentMethod: 'check' },
 		{ paymentMethod: 'cash', checkId: '55555555-5555-4555-8555-555555555555' },
@@ -175,6 +215,15 @@ describe('default category', () => {
 		(kind) => {
 			const current = {
 				...options(kind),
+				accountOptions: [
+					{
+						accountId: account.id,
+						categories: [
+							{ ...category, kind },
+							{ ...system, kind }
+						]
+					}
+				],
 				categories: [
 					{ ...category, kind },
 					{ ...system, kind }
@@ -378,14 +427,14 @@ describe('transaction form schema', () => {
 	})
 })
 
-describe('transaction tag names', () => {
-	it('preserves all repeated form values while trimming and deduplicating case-insensitively', () => {
+describe('transaction tag IDs', () => {
+	it('deduplicates selected IDs without resolving display names', () => {
 		expect(
 			transactionFormSchema(() => options()).parse({
 				...fields,
-				tags: [' Garden ', 'Work', 'garden']
+				tags: [gardenTagId, workTagId, gardenTagId]
 			}).tags
-		).toEqual(['garden', 'Work'])
+		).toEqual([gardenTagId, workTagId])
 	})
 	it('accepts an empty tag list', () => {
 		expect(transactionFormSchema(() => options()).parse({ ...fields, tags: [] }).tags).toEqual([])
@@ -409,12 +458,12 @@ describe('imported edit form provenance', () => {
 				...fields,
 				source: 'manual',
 				externalId: 'forged',
-				tags: ['Garden']
+				tags: [gardenTagId]
 			})
 			expect(result).toMatchObject({
 				kind,
 				source: { source: 'simplefin', externalId: 'original-provider-id' },
-				tags: ['Garden'],
+				tags: [gardenTagId],
 				description: 'Groceries',
 				memo: 'Market'
 			})

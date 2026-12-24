@@ -1,18 +1,19 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte'
+	import { createRecoveryMessages } from '../../localization/recovery.js'
+	import type { RecoveryMessages } from '../../contracts/recovery-messages.js'
 	import { Button, Dialog, StatusMessage, Textarea } from 'delightful-ui'
 	import type { RecoveryPhraseView as RecoveryPhraseViewModel } from '../../contracts/recovery-phrase.js'
-	import type { RecoveryMessages } from '../../contracts/recovery-messages.js'
 
 	let {
 		view,
-		messages,
+		labels = createRecoveryMessages('en'),
 		onReveal,
 		onRetry,
 		onHide
 	}: {
+		labels?: Pick<RecoveryMessages, 'description' | 'heading' | 'warning' | 'phraseLabel' | 'close'>
 		view: RecoveryPhraseViewModel
-		messages: RecoveryMessages
 		onReveal: () => void
 		onRetry: () => void
 		onHide: () => void
@@ -23,77 +24,71 @@
 	const phraseId = `${instanceId}-phrase`
 	let warning = $state<HTMLParagraphElement>()
 	let returnFocusTarget: HTMLButtonElement | undefined
-	const feedback = $derived(
-		view.kind === 'revealing'
-			? messages.pending
-			: view.kind === 'failed'
-				? messages.failure
-				: view.kind === 'unavailable'
-					? messages.unavailable
-					: ''
-	)
+	const presentation = $derived(view.presentation)
 
 	onDestroy(() => {
 		if (view.kind === 'revealed' || view.kind === 'revealing') onHide()
 	})
 </script>
 
-<p>{messages.description}</p>
+{#if presentation && view.kind !== 'unavailable' && view.kind !== 'closed'}
+	<p>{labels.description}</p>
 
-<Button
-	type="button"
-	disabled={view.kind === 'unavailable' || view.kind === 'revealing' || view.kind === 'closed'}
-	onclick={(event) => {
-		returnFocusTarget = event.currentTarget
-		if (view.kind === 'failed') onRetry()
-		else onReveal()
-	}}
->
-	{view.kind === 'failed' ? messages.retry : messages.show}
-</Button>
+	<Button
+		type="button"
+		disabled={view.kind === 'revealing'}
+		onclick={(event) => {
+			returnFocusTarget = event.currentTarget
+			if (view.kind === 'failed') onRetry()
+			else onReveal()
+		}}
+	>
+		{presentation.revealLabel}
+	</Button>
 
-<StatusMessage
-	hidden={feedback.length === 0}
-	variant={view.kind === 'failed' ? 'error' : view.kind === 'revealing' ? 'loading' : 'info'}
-	text={feedback}
-/>
+	<StatusMessage
+		hidden={!presentation.feedback}
+		variant={presentation.feedback?.variant ?? 'info'}
+		text={presentation.feedback?.text ?? ''}
+	/>
 
-<Dialog
-	heading={messages.heading}
-	aria-describedby={view.kind === 'revealed' ? warningId : undefined}
-	open={view.kind === 'revealed'}
-	closedby="any"
-	oncancel={onHide}
-	onbeforetoggle={(event) => {
-		if (event.newState === 'closed' && view.kind === 'revealed') onHide()
-	}}
-	onclose={(event) => {
-		if (event.currentTarget.open) return
-		if (view.kind === 'revealed') onHide()
-		if (returnFocusTarget?.isConnected) returnFocusTarget.focus()
-		returnFocusTarget = undefined
-	}}
-	ontoggle={(event) => {
-		if (event.newState === 'open' && view.kind === 'revealed') warning?.focus()
-	}}
->
-	{#if view.kind === 'revealed'}
-		<div class="recovery-content">
-			<p id={warningId} bind:this={warning} tabindex="-1">{messages.warning}</p>
-			<Textarea
-				id={phraseId}
-				label={messages.phraseLabel}
-				value={view.phrase}
-				readonly
-				rows={4}
-				spellcheck={false}
-				autocomplete="off"
-				autocapitalize="off"
-			/>
-			<Button type="button" autofocus onclick={onHide}>{messages.close}</Button>
-		</div>
-	{/if}
-</Dialog>
+	<Dialog
+		heading={labels.heading}
+		aria-describedby={view.kind === 'revealed' ? warningId : undefined}
+		open={view.kind === 'revealed'}
+		closedby="any"
+		oncancel={onHide}
+		onbeforetoggle={(event) => {
+			if (event.newState === 'closed' && view.kind === 'revealed') onHide()
+		}}
+		onclose={(event) => {
+			if (event.currentTarget.open) return
+			if (view.kind === 'revealed') onHide()
+			if (returnFocusTarget?.isConnected) returnFocusTarget.focus()
+			returnFocusTarget = undefined
+		}}
+		ontoggle={(event) => {
+			if (event.newState === 'open' && view.kind === 'revealed') warning?.focus()
+		}}
+	>
+		{#if view.kind === 'revealed'}
+			<div class="recovery-content">
+				<p id={warningId} bind:this={warning} tabindex="-1">{labels.warning}</p>
+				<Textarea
+					id={phraseId}
+					label={labels.phraseLabel}
+					value={view.phrase}
+					readonly
+					rows={4}
+					spellcheck={false}
+					autocomplete="off"
+					autocapitalize="off"
+				/>
+				<Button type="button" autofocus onclick={onHide}>{labels.close}</Button>
+			</div>
+		{/if}
+	</Dialog>
+{/if}
 
 <style>
 	.recovery-content {

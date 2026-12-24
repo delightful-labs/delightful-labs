@@ -1,3 +1,22 @@
+import { createWorkerRecoveryBinding } from 'delightful-local-first/recovery/worker-port'
+import { createActor } from 'xstate'
+import { createWindowClientMachine } from 'delightful-local-first/worker/window-client'
+import { m } from '../../paraglide/messages.js'
+import {
+	publicFinanceLocation,
+	publicFinanceHref,
+	clearReviewedInvitationFragment,
+	replyWithSharingClipboard
+} from './sharing-window.js'
+import {
+	financeSharingClipboardRequest,
+	financeSharingReviewRequest,
+	type WorkerSharingCommand
+} from '../../contracts/worker-sharing.js'
+import {
+	sameWorkerCommandScope,
+	sameWorkerWorkspaceActivation
+} from '../../contracts/worker-scope.js'
 import { acceptInspection } from '../../diagnostics/inspector.js'
 import {
 	financeBankConnectRequest,
@@ -16,11 +35,7 @@ import type { WorkspaceRestoreCommand } from '../../machines/workspaces/workspac
 import type { WorkerWorkspaceCreationCommand } from '../../contracts/worker-forms.js'
 import { replyWithWindowNavigation } from './navigation.js'
 import type { WorkspaceNavigate } from '../../contracts/workspace-orchestration-contract.js'
-import type {
-	RecoveryScope,
-	RecoveryScopeSource,
-	RecoveryPhraseCapability
-} from 'delightful-local-first/recovery/contracts'
+
 import type { TransactionListFilters } from '../../filters/transaction-list-filters.js'
 import {
 	transactionListLocation,
@@ -28,15 +43,17 @@ import {
 } from '../../domain/transaction-list-routes.js'
 import { withQueryParams } from '../../domain/query-params.js'
 import { workspaceRoute } from '../../domain/workspace-routes.js'
-import { get, writable, type Readable } from 'svelte/store'
-import { serveBrowserWorkerHost } from 'delightful-local-first/backend/jazz/worker-broker'
+import { derived, get, writable, type Readable } from 'svelte/store'
+import {
+	openBrowserWorkerHost,
+	reloadWindowForJazzBuild
+} from 'delightful-local-first/backend/jazz/worker-broker'
 import brokerUrl from '#jazz-broker-worker?sharedworker&url'
 import {
 	financeWorkerOpen,
 	financeRecoveryRead,
 	financeIdentityRestore,
 	financeRecoveryRetry,
-	financeRecoveryReply,
 	financeWorkerCommand,
 	financeWorkerReply,
 	type FinanceWorkerView,
@@ -55,10 +72,25 @@ function commandScope({ sessionRevision, selection }: WorkerCommandScope): Worke
 	return { sessionRevision, selection }
 }
 
+function currentFinancialScope(current: FinanceWorkerView, scope: WorkerCommandScope) {
+	return (
+		current.status === 'ready' &&
+		sameWorkerCommandScope(current, scope) &&
+		sameWorkerWorkspaceActivation(current.selection, scope.selection)
+	)
+}
+
 /** Withdraw feature data while retaining the receiving scope for late-reply rejection. */
 function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 	return {
 		type: 'VIEW',
+		sharing: null,
+		canOpenSharing: false,
+		sharingCollaborators: [],
+		canLeaveWorkspace: false,
+		canReviewInvitation: false,
+		startupMessages: [],
+		invitationEntryMessage: null,
 		sessionRevision: view?.sessionRevision ?? 0,
 		transactionKind: view?.transactionKind ?? EXPENSE,
 		transactionId: view?.transactionId ?? null,
@@ -72,6 +104,8 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		workspaceNavigation: null,
 		recoveryAvailable: false,
 		identityRestore: {
+			message: null,
+			submitLabel: '',
 			canSubmit: false,
 			busy: false,
 			feedback: 'none',
@@ -103,6 +137,7 @@ function emptyFinanceView(view?: FinanceWorkerView): FinanceWorkerView {
 		transferEdit: null,
 		transferCreation: null,
 		transfers: null,
+		overviewFilters: null,
 		overview: null,
 		ledger: null
 	}
@@ -121,29 +156,30 @@ export function createFinanceWorkerClient(
 		...configuration,
 		hostId: crypto.randomUUID()
 	})
-	const worker = createWorker()
-	const data = new MessageChannel(),
-		control = new MessageChannel()
-	const releaseBroker = serveBrowserWorkerHost(data.port1, control.port1, open.hostId, {
-		origin: location.origin,
-		brokerWorkerUrl: new URL(brokerUrl, location.href).href,
-		storage: {
-			getItem: (key) => localStorage.getItem(key),
-			setItem: (key, value) => localStorage.setItem(key, value)
-		},
-		open: (url, name) => new SharedWorker(url, { type: 'module', name })
-	})
 	const imageEditor = writable<{ file: File; port: MessagePort } | null>(null)
-	const observedLocation = writable(new URL(location.href))
+	const observedLocation = writable(publicFinanceLocation(new URL(location.href)))
+	const manualSharingLink = writable<{
+		url: string
+		invitationId: string
+		scope: WorkerCommandScope
+	} | null>(null)
+	const sharingOutputAttached = writable(true)
 	let revision = 0
 	const state = writable(emptyFinanceView())
-	let transportFailed = false
-	const fail = () => {
-		transportFailed = true
+	const publishFailure = (canRetrySession: boolean) => {
+		manualSharingLink.set(null)
 		// Keep receiving control receipts: a data fault never authorizes termination.
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'failed',
+			startupMessages: [
+				{
+					scope: 'session',
+					text: m['database.start_error'](),
+					error: true,
+					retry: canRetrySession
+				}
+			],
 			identityId: view.identityId,
 			identityRestore: {
 				...view.identityRestore,
@@ -152,19 +188,57 @@ export function createFinanceWorkerClient(
 				navigationOnly: false,
 				navigationError: false,
 				busy: false,
-				feedback: 'sessionFailed'
+				feedback: 'sessionFailed',
+				message: m['login.session_error'](),
+				submitLabel: m['navigation.login']()
 			},
-			canRetrySession: true
+			canRetrySession
 		}))
 	}
+	const fail = () => lifetime.send({ type: 'FAILED', issue: true })
 	const receive = (event: MessageEvent<unknown>) => {
+		const clipboard = financeSharingClipboardRequest.safeParse(event.data)
+		if (clipboard.success) {
+			const port = event.ports[0]
+			if (!port || event.ports.length !== 1) {
+				for (const resource of event.ports) resource.close()
+				fail()
+				return
+			}
+			const scope = commandScope(get(state)),
+				invitationId = clipboard.data.invitationId
+			const current = derived(
+				[state, sharingOutputAttached],
+				([view, attached]) =>
+					attached &&
+					sameWorkerCommandScope(view, scope) &&
+					Boolean(view.sharing?.open && view.sharing.issued?.invitationId === invitationId)
+			)
+			manualSharingLink.set(null)
+			replyWithSharingClipboard(
+				port,
+				clipboard.data,
+				current,
+				(url) => manualSharingLink.set({ url, invitationId, scope }),
+				fail
+			)
+			return
+		}
 		const decoded = financeWorkerReply.safeParse(event.data)
 		if (!decoded.success) {
-			if (!transportFailed) fail()
+			if (lifetime.getSnapshot().matches('attached')) fail()
 			return
 		}
 		if (decoded.data.type === 'VIEW') {
-			if (!transportFailed && decoded.data.selection.revision === revision) state.set(decoded.data)
+			const manual = get(manualSharingLink)
+			if (
+				manual &&
+				(!sameWorkerCommandScope(decoded.data, manual.scope) ||
+					!decoded.data.sharing?.open ||
+					decoded.data.sharing.issued?.invitationId !== manual.invitationId)
+			)
+				manualSharingLink.set(null)
+			lifetime.send({ type: 'VIEW', view: decoded.data })
 			return
 		}
 		if (decoded.data.type === 'INSPECTION') {
@@ -222,7 +296,10 @@ export function createFinanceWorkerClient(
 			return
 		}
 		if (decoded.data.type === 'RELOAD_PAGE') {
-			window.location.reload()
+			if (decoded.data.build) {
+				if (!reloadWindowForJazzBuild(decoded.data.build))
+					lifetime.send({ type: 'FAILED', issue: false })
+			} else window.location.reload()
 			return
 		}
 		if (decoded.data.type === 'NAVIGATE') {
@@ -236,15 +313,12 @@ export function createFinanceWorkerClient(
 			fail()
 			return
 		}
-		worker.removeEventListener('message', receive)
-		worker.removeEventListener('error', fail)
-		worker.removeEventListener('messageerror', fail)
+		lifetime.send({ type: 'CLOSED' })
+	}
+	function closed() {
+		manualSharingLink.set(null)
 		window.removeEventListener('popstate', observeLocation)
 		window.removeEventListener('popstate', observeRoute)
-		window.removeEventListener('online', observeNetwork)
-		window.removeEventListener('offline', observeNetwork)
-		worker.terminate()
-		releaseBroker()
 		state.update((view) => ({
 			...emptyFinanceView(view),
 			status: 'closed',
@@ -259,86 +333,84 @@ export function createFinanceWorkerClient(
 			}
 		}))
 	}
-	worker.addEventListener('message', receive)
-	worker.addEventListener('error', fail)
-	worker.addEventListener('messageerror', fail)
+	const machine = createWindowClientMachine<unknown, FinanceWorkerView, boolean>()
+	let nativeWorker: ReturnType<typeof openBrowserWorkerHost>['worker'] | undefined
+	const lifetime = createActor(machine, {
+		input: {
+			open: (report) => {
+				const host = openBrowserWorkerHost({
+					open: () => ({ worker: createWorker() }),
+					message: receive,
+					failed: () => report({ type: 'FAILED', issue: true }),
+					network: observeNetwork,
+					hostId: open.hostId,
+					brokerWorkerUrl: new URL(brokerUrl, location.href).href
+				})
+				nativeWorker = host.worker
+				return {
+					initialize: () => host.worker.postMessage(open, [host.data, host.control]),
+					send: (message, transfers) => host.worker.postMessage(message, transfers),
+					detach: () => {
+						sharingOutputAttached.set(false)
+						manualSharingLink.set(null)
+					},
+					shutdown: () => {
+						sharingOutputAttached.set(false)
+						manualSharingLink.set(null)
+						host.worker.postMessage({ type: 'CLOSE' })
+					},
+					release: host.release
+				}
+			},
+			publish: (next) => {
+				if (next.selection.revision !== revision) return
+				clearReviewedInvitationFragment(Boolean(next.sharing?.review))
+				state.set(next)
+			},
+			failed: (canRetry) => publishFailure(canRetry ?? true),
+			overdue: false,
+			closed
+		}
+	})
+	const worker = {
+		postMessage: (message: unknown, transfers?: Transferable[]) =>
+			lifetime.send({ type: 'SEND', message, ...(transfers ? { transfers } : {}) })
+	}
+	lifetime.start()
 	function relativeHref() {
-		return `${location.pathname}${location.search}${location.hash}`
+		return publicFinanceHref(new URL(location.href))
 	}
 	function observeLocation() {
-		observedLocation.set(new URL(location.href))
+		observedLocation.set(publicFinanceLocation(new URL(location.href)))
 		worker.postMessage(
 			financeWorkerCommand.parse({ type: 'OBSERVE_LOCATION', href: relativeHref() })
 		)
 	}
 	function observeNetwork() {
-		worker.postMessage(
+		nativeWorker?.postMessage(
 			financeWorkerCommand.parse({ type: 'OBSERVE_NETWORK', offline: !navigator.onLine })
 		)
 	}
-	worker.postMessage(open, [data.port2, control.port2])
 	observeLocation()
 	observeNetwork()
 	window.addEventListener('popstate', observeLocation)
-	window.addEventListener('online', observeNetwork)
-	window.addEventListener('offline', observeNetwork)
 	const view: Readable<FinanceWorkerView> = { subscribe: state.subscribe }
-	const recoveryToken = Object.freeze({})
-	function currentRecoveryScope(view: FinanceWorkerView): RecoveryScope {
-		return view.recoveryAvailable && view.identityId
-			? {
-					kind: 'available',
-					binding: recoveryToken,
-					identityId: view.identityId,
-					generation: view.sessionRevision
-				}
-			: { kind: 'unavailable' }
-	}
-	const recoverySource: RecoveryScopeSource = {
-		subscribe: (publish) => state.subscribe((view) => publish(currentRecoveryScope(view)))
-	}
-	const recoveryCurrent: RecoveryPhraseCapability['isCurrentScope'] = (scope) => {
-		const current = get(state)
-		return (
-			current.recoveryAvailable &&
-			scope.binding === recoveryToken &&
-			scope.generation === current.sessionRevision &&
-			scope.identityId === current.identityId
-		)
-	}
-	const recoveryCapability: RecoveryPhraseCapability = {
-		isCurrentScope: recoveryCurrent,
-		readPhrase: (scope) => {
-			if (!recoveryCurrent(scope)) return Promise.reject(new Error('Recovery unavailable'))
-			const channel = new MessageChannel()
-			return new Promise<string>((resolve, reject) => {
-				const failed = () => {
-					channel.port1.close()
-					reject(new Error('Recovery unavailable'))
-				}
-				channel.port1.onmessageerror = failed
-				channel.port1.onmessage = (event) => {
-					channel.port1.close()
-					const result = financeRecoveryReply.safeParse(event.data)
-					if (result.success && result.data.outcome === 'ready' && recoveryCurrent(scope))
-						resolve(result.data.phrase)
-					else reject(new Error('Recovery unavailable'))
-				}
-				try {
-					worker.postMessage(
-						financeRecoveryRead.parse({
-							type: 'READ_RECOVERY_PHRASE',
-							sessionRevision: scope.generation
-						}),
-						[channel.port2]
-					)
-				} catch {
-					channel.port2.close()
-					failed()
-				}
-			})
-		}
-	}
+	const recovery = createWorkerRecoveryBinding<FinanceWorkerView>({
+		observe: state.subscribe,
+		current: () => get(state),
+		select: (next) =>
+			lifetime.getSnapshot().matches('attached') && next.recoveryAvailable && next.identityId
+				? { identityId: next.identityId, generation: next.sessionRevision }
+				: undefined,
+		send: (scope, port) =>
+			worker.postMessage(
+				financeRecoveryRead.parse({
+					type: 'READ_RECOVERY_PHRASE',
+					sessionRevision: scope.generation
+				}),
+				[port]
+			)
+	})
 	let observedRouteHref: string | undefined
 	function observeRoute() {
 		const current = get(state)
@@ -347,13 +419,14 @@ export function createFinanceWorkerClient(
 		if (observedRouteHref === href) return
 		const previous = observedRouteHref ? new URL(observedRouteHref, location.href) : undefined
 		observedRouteHref = href
-		observedLocation.set(new URL(location.href))
+		observedLocation.set(publicFinanceLocation(new URL(location.href)))
 		window.addEventListener('popstate', observeRoute)
+		const observed = publicFinanceLocation(new URL(location.href))
 		const command = financeWorkerCommand.parse({
 			type: 'OBSERVE_ROUTE',
-			pathname: location.pathname,
-			search: location.search,
-			hash: location.hash,
+			pathname: observed.pathname,
+			search: observed.search,
+			hash: observed.hash,
 			revision: revision + 1
 		})
 		revision += 1
@@ -371,15 +444,40 @@ export function createFinanceWorkerClient(
 	}
 
 	return {
+		manualSharingLink: {
+			subscribe: (notify: (value: string | null) => void) =>
+				manualSharingLink.subscribe((value) => notify(value?.url ?? null))
+		},
+		sharingCommand: (command: WorkerSharingCommand, scope: WorkerCommandScope) => {
+			if (command.type === 'CLOSE') manualSharingLink.set(null)
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'SHARING', command, ...commandScope(scope) })
+			)
+		},
+		reviewInvitationFromLocation: (scope: WorkerCommandScope) => {
+			const current = get(state)
+			if (!current.canReviewInvitation || !sameWorkerCommandScope(current, scope)) return false
+			const match = /^\/invitations\/([^/]+)\/?$/.exec(location.pathname)
+			if (!match || !location.hash) return false
+			const request = financeSharingReviewRequest.safeParse({
+				type: 'REVIEW_INVITATION',
+				...commandScope(scope),
+				invitationId: match[1],
+				code: location.hash.slice(1)
+			})
+			if (!request.success) return false
+			worker.postMessage(request.data)
+			return true
+		},
 		imageEditor: { subscribe: imageEditor.subscribe },
 		closeImageEditor: () => imageEditor.set(null),
 		location: { subscribe: observedLocation.subscribe },
 		view,
-		signOut: () =>
+		signOut: (sessionRevision = get(state).sessionRevision) =>
 			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SIGN_OUT',
-					sessionRevision: get(state).sessionRevision
+					sessionRevision
 				})
 			),
 		beginAuth: (handle: string) => {
@@ -448,7 +546,7 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		recovery: { source: recoverySource, capability: recoveryCapability },
+		recovery,
 		navigateTransaction: (transactionId: string | null, scope: WorkerCommandScope) =>
 			worker.postMessage(
 				financeWorkerCommand.parse({
@@ -486,10 +584,16 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		startBackup: (protection: 'none' | 'password', password: string, scope: WorkerCommandScope) =>
+		startBackup: (
+			protection: 'none' | 'password',
+			password: string,
+			scope: WorkerCommandScope,
+			targetWorkspaceId?: string
+		) =>
 			worker.postMessage(
 				financeBackupRequest.parse({
 					type: 'START_BACKUP',
+					targetWorkspaceId,
 					protection,
 					password,
 					sessionRevision: scope.sessionRevision,
@@ -553,6 +657,14 @@ export function createFinanceWorkerClient(
 					selection: scope.selection
 				})
 			),
+		deleteWorkspace: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'DELETE_WORKSPACE', ...commandScope(scope) })
+			),
+		retryDeleteNavigation: (scope: WorkerCommandScope) =>
+			worker.postMessage(
+				financeWorkerCommand.parse({ type: 'RETRY_DELETE_NAVIGATION', ...commandScope(scope) })
+			),
 		workspaceSettingsCommand: (command: WorkerFormCommand, scope: WorkerCommandScope) =>
 			worker.postMessage(
 				financeWorkerCommand.parse({
@@ -612,7 +724,8 @@ export function createFinanceWorkerClient(
 				})
 			),
 		retrySession: () => {
-			if (transportFailed) window.location.reload()
+			if (lifetime.getSnapshot().matches('failed') || lifetime.getSnapshot().matches('unavailable'))
+				window.location.reload()
 			else worker.postMessage(financeWorkerCommand.parse({ type: 'RETRY_SESSION' }))
 		},
 		retryInitialization: (scope: WorkerCommandScope) =>
@@ -729,7 +842,19 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		setOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) =>
+		initializeOverviewFilters: (filters: TransactionListFilters, scope: WorkerCommandScope) => {
+			const current = get(state)
+			if (!currentFinancialScope(current, scope) || current.overviewFilters !== null) return
+			worker.postMessage(
+				financeWorkerCommand.parse({
+					type: 'INITIALIZE_OVERVIEW_FILTERS',
+					filters,
+					...commandScope(scope)
+				})
+			)
+		},
+		setOverviewFilters: (filters: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
+			if (!currentFinancialScope(get(state), scope)) return false
 			worker.postMessage(
 				financeWorkerCommand.parse({
 					type: 'SET_OVERVIEW_FILTERS',
@@ -737,16 +862,12 @@ export function createFinanceWorkerClient(
 					sessionRevision: scope.sessionRevision,
 					selection: scope.selection
 				})
-			),
+			)
+			return true
+		},
 		setLedgerFilters: (change: Partial<TransactionListFilters>, scope: WorkerCommandScope) => {
 			const current = get(state)
-			if (
-				current.status !== 'ready' ||
-				current.sessionRevision !== scope.sessionRevision ||
-				current.selection.revision !== scope.selection.revision ||
-				current.selection.workspaceId !== scope.selection.workspaceId
-			)
-				return
+			if (!currentFinancialScope(current, scope)) return
 			if (observedRouteHref !== undefined) {
 				// Query controls are native UI navigation. Read the current URL,
 				// rather than replacing other fields from an older worker DTO.
@@ -770,6 +891,10 @@ export function createFinanceWorkerClient(
 				})
 			)
 		},
-		close: () => worker.postMessage({ type: 'CLOSE' })
+		close: () => {
+			sharingOutputAttached.set(false)
+			manualSharingLink.set(null)
+			lifetime.send({ type: 'SHUTDOWN' })
+		}
 	}
 }

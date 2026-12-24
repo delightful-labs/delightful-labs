@@ -2,47 +2,7 @@ import { z } from 'zod'
 import { workerCommandScope } from './worker-scope.js'
 import { persistedAccountSchema } from '../validation/accounts.js'
 import { syncAttemptSchema, syncAccountResultSchema } from '../validation/bank-sync-log.js'
-export const bankStatusKey = z.enum([
-	'bank.idle_step',
-	'bank.locked',
-	'bank.waiting',
-	'bank.restricted',
-	'bank.working',
-	'bank.success',
-	'bank.partial_success',
-	'bank.cancelled',
-	'bank.failure',
-	'bank.mode_mismatch',
-	'bank.passkey_failure',
-	'bank.claim_failure',
-	'bank.invalid_setup_token',
-	'bank.account_already_linked',
-	'bank.save_failure',
-	'bank.other_tab',
-	'bank.locking_unavailable',
-	'bank.unlock_failure',
-	'bank.provider_failure',
-	'bank.mapping_failure'
-])
-export const bankMessage = z.strictObject({
-	key: z.union([
-		bankStatusKey,
-		z.enum([
-			'labels.unspecified',
-			'bank.succeeded',
-			'bank.partial',
-			'bank.failed',
-			'status.cancelled',
-			'status.saved',
-			'bank.step_upcoming',
-			'bank.log_unresolved',
-			'developer.unavailable',
-			'errors.unexpected_title',
-			'unavailableBank',
-			'saveTransactionsFailed'
-		])
-	])
-})
+export const bankMessage = z.strictObject({ text: z.string() })
 const completion = z
 	.strictObject({
 		...syncAttemptSchema.shape,
@@ -64,6 +24,14 @@ const syncLogging = z.discriminatedUnion('kind', [
 		reason: z.enum(['invalidResult', 'resultWriteFailed', 'accountWriteFailed'])
 	})
 ])
+export const workerBankSetupPanel = z.strictObject({
+	title: z.string(),
+	body: z.string(),
+	busy: z.boolean(),
+	action: z
+		.strictObject({ kind: z.enum(['encrypt', 'verify', 'save']), label: z.string() })
+		.optional()
+})
 export const workerBankPresentation = z
 	.strictObject({
 		logging: syncLogging.optional(),
@@ -72,6 +40,7 @@ export const workerBankPresentation = z
 			z.strictObject({
 				kind: z.literal('setup'),
 				step: z.number().int().nonnegative(),
+				panel: workerBankSetupPanel.nullable(),
 				stage: z
 					.enum([
 						'creating',
@@ -90,11 +59,11 @@ export const workerBankPresentation = z
 			z.strictObject({ kind: z.literal('idle') }),
 			z.strictObject({ kind: z.literal('working'), indicator: z.enum(['provider', 'general']) })
 		]),
-		status: z.strictObject({ key: bankStatusKey }).optional(),
+		status: bankMessage.optional(),
 		history: z
 			.strictObject({
+				text: z.string(),
 				time: z.date(),
-				outcomeKey: z.enum(['bank.succeeded', 'bank.partial', 'bank.failed']),
 				imported: z.number().int().nonnegative(),
 				existing: z.number().int().nonnegative(),
 				omitted: z.number().int().nonnegative()

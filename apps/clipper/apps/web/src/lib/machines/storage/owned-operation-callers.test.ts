@@ -2,12 +2,16 @@ import { fixtureDocument, fixtureAttachment } from '../../capture/fixtures.test-
 import { createActor, createAsyncLogic, setup, toPromise, types } from 'xstate'
 import { expect, it, vi } from 'vitest'
 import type {
-	WorkspaceCreationAttempt,
-	WorkspaceCreationResult
-} from 'delightful-local-first/workspace/creation/contracts'
+	TransactionAttempt,
+	DomainTransactionResult
+} from 'delightful-local-first/transactions/contracts'
 import { createSaveRecordMachine } from './save.js'
 import { createSaveArticleMachine } from './save-article.js'
-import { createOrganizationMachine, type OrganizationDraft } from './organize.js'
+import {
+	createOrganizationMachine,
+	prepareOrganizationDraft,
+	type OrganizationDraft
+} from './organize.js'
 import { createFakeDataMachine } from '../../samples/machine.js'
 import type { FakeDataPlan } from '../../samples/plan.js'
 import { prepareSave } from '../../storage/prepare.js'
@@ -106,8 +110,7 @@ it('passes the prepared identity and payload to both actual intent/publication c
 		expect(received).toHaveLength(1)
 		expect(received[0]!.attempt).toEqual({
 			operationId: input.operationId,
-			workspaceId: input.operationId,
-			membershipId: input.operationId,
+
 			draft: prepared
 		})
 		expect(received[0]!.attempt.draft).toBe(prepared)
@@ -171,8 +174,7 @@ it.each(['ensure', 'attach', 'content'] as const)(
 			const input = (selected === 'ensure' ? ensure : attach).inputs[0]!
 			expect(input.attempt).toEqual({
 				operationId: 'article',
-				workspaceId: 'article',
-				membershipId: 'article',
+
 				draft
 			})
 			expect(input.attempt.draft).toBe(draft)
@@ -185,12 +187,17 @@ it.each(['ensure', 'attach', 'content'] as const)(
 	}
 )
 
-it('passes the admitted organization identity and history to the actual write child', async () => {
-	const history: OrganizationDraft['operations'] = []
+it('passes the admitted tag association identity to the actual write child', async () => {
+	const draft = await prepareOrganizationDraft('library', {
+		id: 'article',
+		field: 'tag',
+		value: 'Work',
+		assigned: true
+	})
 	const receipt = { global: vi.fn(async () => {}) }
 	const stage = operation<
-		{ attempt: WorkspaceCreationAttempt<OrganizationDraft> },
-		WorkspaceCreationResult<OrganizationDraft, typeof receipt>
+		{ attempt: TransactionAttempt<OrganizationDraft> },
+		DomainTransactionResult<OrganizationDraft, typeof receipt>
 	>((input) => ({
 		attempt: input.attempt,
 		outcome: 'succeeded',
@@ -200,25 +207,28 @@ it('passes the admitted organization identity and history to the actual write ch
 		createOrganizationMachine(
 			(spawn, input) => spawn(stage.logic, { input }),
 			() => true,
-			async () => history
+			async () => draft
 		),
-		{ input: { id: 'article', field: 'status', value: 'later' } }
+		{ input: { id: 'article', field: 'tag', value: 'Work', assigned: true } }
 	).start()
 	const result = await toPromise(actor)
 	expect(stage.inputs).toHaveLength(1)
 	const attempt = stage.inputs[0]!.attempt
 	expect(attempt.operationId).toBe(result.operationId)
-	expect(attempt.workspaceId).toBe(result.operationId)
-	expect(attempt.membershipId).toBe(result.operationId)
-	expect(attempt.draft).toMatchObject({ id: 'article', field: 'status', value: 'later' })
-	expect(attempt.draft.operations).toBe(history)
+	expect(attempt.draft).toMatchObject({
+		id: 'article',
+		field: 'tag',
+		value: 'Work',
+		assigned: true
+	})
+	expect(attempt.draft).toBe(draft)
 	expect(result.kind).toBe('saved')
 })
 
 it('passes the prepared sample plan and library identity to the actual seed child', async () => {
 	const stage = operation<
-		{ attempt: WorkspaceCreationAttempt<FakeDataPlan> },
-		WorkspaceCreationResult<FakeDataPlan, number>
+		{ attempt: TransactionAttempt<FakeDataPlan> },
+		DomainTransactionResult<FakeDataPlan, number>
 	>((input) => ({
 		attempt: input.attempt,
 		outcome: 'succeeded',
@@ -238,40 +248,67 @@ it('passes the prepared sample plan and library identity to the actual seed chil
 	expect(stage.inputs).toHaveLength(1)
 	expect(stage.inputs[0]!.attempt).toEqual({
 		operationId: 'library',
-		workspaceId: 'library',
-		membershipId: 'library',
+
 		draft: samplePlan
 	})
 	expect(stage.inputs[0]!.attempt.draft).toBe(samplePlan)
 })
 
-it.each(['tag', 'property'] as const)(
-	'drains the selected %s history read through shutdown without admitting a write',
-	async (kind) => {
-		const history = Promise.withResolvers<OrganizationDraft['operations']>()
-		const read = vi.fn(() => history.promise),
-			other = vi.fn(async () => [])
-		const stage = vi.fn(() => {
-			throw new Error('Write must not be admitted')
+it('drains tag preparation through shutdown without admitting a write', async () => {
+	const history = Promise.withResolvers<OrganizationDraft>()
+	const read = vi.fn(() => history.promise)
+	const stage = vi.fn(() => {
+		throw new Error('Write must not be admitted')
+	})
+	const actor = createActor(
+		createOrganizationMachine(stage, () => true, read),
+		{
+			input: { id: 'article', field: 'tag', value: 'Work', assigned: true }
+		}
+	).start()
+	await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+	actor.send({ type: 'SHUTDOWN' })
+	expect(actor.getSnapshot().status).toBe('active')
+	expect(stage).not.toHaveBeenCalled()
+	history.resolve(
+		await prepareOrganizationDraft('library', {
+			id: 'article',
+			field: 'tag',
+			value: 'Work',
+			assigned: true
 		})
-		const request: OrganizationDraft =
-			kind === 'tag'
-				? { id: 'article', field: 'tag', value: 'Work', assigned: true, operations: [] }
-				: { id: 'article', field: 'favorite', value: true, operations: [] }
-		const logic = createOrganizationMachine(
-			stage,
+	)
+	expect(await toPromise(actor)).toMatchObject({ kind: 'interrupted' })
+	expect(stage).not.toHaveBeenCalled()
+})
+it('admits a scalar write without observing any operation history', async () => {
+	const read = vi.fn((request: import('../../capture/organization.js').OrganizationRequest) =>
+		prepareOrganizationDraft('library', request)
+	)
+	const receipt = { global: vi.fn(async () => {}) }
+	const stage = operation<
+		{ attempt: TransactionAttempt<OrganizationDraft> },
+		DomainTransactionResult<OrganizationDraft, typeof receipt>
+	>((input) => ({
+		attempt: input.attempt,
+		outcome: 'succeeded',
+		settlement: { kind: 'locallyPersisted', workspace: receipt }
+	}))
+	const actor = createActor(
+		createOrganizationMachine(
+			(spawn, input) => spawn(stage.logic, { input }),
 			() => true,
-			kind === 'tag' ? other : read,
-			kind === 'tag' ? read : other
-		)
-		const actor = createActor(logic, { input: request }).start()
-		await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
-		actor.send({ type: 'SHUTDOWN' })
-		expect(actor.getSnapshot().status).toBe('active')
-		expect(stage).not.toHaveBeenCalled()
-		history.resolve([])
-		expect(await toPromise(actor)).toMatchObject({ kind: 'interrupted' })
-		expect(other).not.toHaveBeenCalled()
-		expect(stage).not.toHaveBeenCalled()
-	}
-)
+			read
+		),
+		{
+			input: { id: 'article', field: 'favorite', value: true }
+		}
+	).start()
+	expect((await toPromise(actor)).kind).toBe('saved')
+	expect(read).toHaveBeenCalledOnce()
+	expect(stage.inputs).toHaveLength(1)
+	expect(stage.inputs[0]?.attempt.draft).toMatchObject({
+		field: 'favorite',
+		value: true
+	})
+})

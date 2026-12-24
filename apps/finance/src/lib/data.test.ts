@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Db as JazzDb } from 'jazz-tools'
+import { Transaction, type Db as JazzDb } from 'jazz-tools'
 import {
 	archiveAccount,
 	archiveCategory,
-	archiveTag,
+	manageCategory,
 	createTag,
 	createCategory,
 	createAccount,
@@ -24,6 +24,22 @@ const organization = {
 	ownerId: userId
 } satisfies Organization
 
+function batchDb(wait = vi.fn().mockResolvedValue(undefined)) {
+	const tx = new Transaction('mergeable', () => {
+		throw new Error('No runtime in a unit fixture')
+	})
+	const insert = vi
+		.spyOn(tx, 'insert')
+		.mockImplementation(vi.fn().mockReturnValue({ id: organizationId }))
+	const transaction = vi
+		.fn()
+		.mockImplementation(async (callback: Parameters<Db['transaction']>[0]) => {
+			await callback(tx)
+			return { wait }
+		})
+	return { insert, transaction }
+}
+
 beforeEach(() => vi.restoreAllMocks())
 
 describe('createAccount', () => {
@@ -37,10 +53,10 @@ describe('createAccount', () => {
 	}
 	it('writes the selected workspace and USD currency, then waits for local persistence', async () => {
 		const wait = vi.fn().mockResolvedValue(account)
-		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
-		await expect(createAccount(db, organization.id, '  Checking  ', 'bank')).resolves.toEqual(
-			account
-		)
+		const db = batchDb(wait)
+		await expect(
+			createAccount(db, organization.id, '  Checking  ', 'bank', 'USD', [])
+		).resolves.toEqual(account)
 		expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.accounts, {
 			organizationId: organization.id,
 			name: 'Checking',
@@ -53,17 +69,22 @@ describe('createAccount', () => {
 	it('returns the persistence promise rather than reporting success immediately', async () => {
 		const pending = Promise.withResolvers<Account>()
 		const wait = vi.fn(() => pending.promise)
-		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
-		const result = createAccount(db, organization.id, 'Checking', 'bank')
-		expect(result).toBe(pending.promise)
+		const db = batchDb(wait)
+		const result = createAccount(db, organization.id, 'Checking', 'bank', 'USD', [])
+		let settled = false
+		void result.then(() => {
+			settled = true
+		})
+		await Promise.resolve()
+		expect(settled).toBe(false)
 		pending.resolve(account)
 		await expect(result).resolves.toEqual(account)
 	})
 	it('persists an explicitly selected Tanzanian shilling currency', async () => {
 		const wait = vi.fn().mockResolvedValue({ ...account, currency: 'TZS' })
-		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
+		const db = batchDb(wait)
 		await expect(
-			createAccount(db, organization.id, 'Wallet', 'cash', 'TZS')
+			createAccount(db, organization.id, 'Wallet', 'cash', 'TZS', [])
 		).resolves.toMatchObject({
 			currency: 'TZS'
 		})
@@ -75,12 +96,14 @@ describe('createAccount', () => {
 	it('propagates local persistence failures', async () => {
 		const failure = new Error('Local write failed')
 		const wait = vi.fn().mockRejectedValue(failure)
-		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
-		await expect(createAccount(db, organization.id, 'Checking', 'bank')).rejects.toBe(failure)
+		const db = batchDb(wait)
+		await expect(createAccount(db, organization.id, 'Checking', 'bank', 'USD', [])).rejects.toBe(
+			failure
+		)
 	})
 	it('rejects blank names before opening a write', () => {
-		const db = { insert: vi.fn() } satisfies Pick<Db, 'insert'>
-		expect(() => createAccount(db, organization.id, ' ', 'cash')).toThrow()
+		const db = batchDb()
+		expect(() => createAccount(db, organization.id, ' ', 'cash', 'USD', [])).toThrow()
 		expect(db.insert).not.toHaveBeenCalled()
 	})
 })
@@ -135,31 +158,45 @@ describe('archiveAccount', () => {
 })
 
 describe('category persistence', () => {
+	it('archives a category while preserving its identity and history', async () => {
+		const wait = vi.fn(async () => {})
+		const db = { update: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'update'>
+		await manageCategory(db, 'category', {
+			categoryId: organizationId,
+			organizationId,
+			action: 'archive'
+		})
+		expect(db.update).toHaveBeenCalledExactlyOnceWith(app.categories, 'category', {
+			archivedAt: expect.any(Date)
+		})
+		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
+	})
 	it('creates a trimmed non-system category in the selected workspace and waits locally', async () => {
 		const wait = vi.fn().mockResolvedValue({ id: 'category' })
-		const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
+		const db = batchDb(wait)
 		await expect(createCategory(db, organization.id, '  Food  ', 'expense')).resolves.toEqual({
 			id: 'category'
 		})
 		expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.categories, {
+			initialAvailabilityId: null,
+
 			organizationId: organization.id,
 			name: 'Food',
 			kind: 'expense',
 			isSystem: false,
-			archivedAt: null
+			archivedAt: null,
+			deleted: false
 		})
 		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
 	})
 	it('rejects invalid input before inserting', () => {
-		const db = { insert: vi.fn() } satisfies Pick<Db, 'insert'>
+		const db = batchDb()
 		expect(() => createCategory(db, organization.id, ' ', 'income')).toThrow()
 		expect(db.insert).not.toHaveBeenCalled()
 	})
 	it('propagates category creation persistence failures', async () => {
 		const failure = new Error('Persistence failed')
-		const db = {
-			insert: vi.fn().mockReturnValue({ wait: vi.fn().mockRejectedValue(failure) })
-		} satisfies Pick<Db, 'insert'>
+		const db = batchDb(vi.fn().mockRejectedValue(failure))
 		await expect(createCategory(db, organization.id, 'Food', 'expense')).rejects.toBe(failure)
 	})
 	it('archives without deleting the category or its connections and waits locally', async () => {
@@ -185,49 +222,36 @@ describe('tag persistence', () => {
 		'creates normalized tags with category %s and waits locally',
 		async (categoryId) => {
 			const wait = vi.fn().mockResolvedValue({ id: 'tag' })
-			const db = { insert: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'insert'>
+			const db = batchDb(wait)
 			await expect(
 				createTag(db, organization.id, '  Garden  ', 'expense', categoryId)
 			).resolves.toEqual({
 				id: 'tag'
 			})
-			expect(db.insert).toHaveBeenCalledExactlyOnceWith(app.tags, {
-				organizationId: organization.id,
-				name: 'Garden',
-				kind: 'expense',
-				categoryId,
-				archivedAt: null
-			})
+			expect(db.insert).toHaveBeenCalledExactlyOnceWith(
+				app.tags,
+				{
+					organizationId: organization.id,
+					initialAvailabilityId: null,
+					name: 'Garden',
+					kind: 'expense',
+					categoryId,
+					archivedAt: null
+				},
+				expect.objectContaining({ id: expect.any(String) })
+			)
 			expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
 		}
 	)
 	it('rejects invalid names before inserting', () => {
-		const db = { insert: vi.fn() } satisfies Pick<Db, 'insert'>
+		const db = batchDb()
 		expect(() => createTag(db, organization.id, ' ', 'expense', null)).toThrow()
 		expect(db.insert).not.toHaveBeenCalled()
 	})
 	it('propagates tag creation failures', async () => {
 		const failure = new Error('Persistence failed')
-		const db = {
-			insert: vi.fn().mockReturnValue({ wait: vi.fn().mockRejectedValue(failure) })
-		} satisfies Pick<Db, 'insert'>
+		const db = batchDb(vi.fn().mockRejectedValue(failure))
 		await expect(createTag(db, organization.id, 'Garden', 'expense', null)).rejects.toBe(failure)
-	})
-	it('archives without deleting or rewriting links and waits locally', async () => {
-		const wait = vi.fn().mockResolvedValue(undefined)
-		const db = { update: vi.fn().mockReturnValue({ wait }) } satisfies Pick<Db, 'update'>
-		await archiveTag(db, 'tag')
-		expect(db.update).toHaveBeenCalledExactlyOnceWith(app.tags, 'tag', {
-			archivedAt: expect.any(Date)
-		})
-		expect(wait).toHaveBeenCalledExactlyOnceWith({ tier: 'local' })
-	})
-	it('propagates tag archive failures', async () => {
-		const failure = new Error('Persistence failed')
-		const db = {
-			update: vi.fn().mockReturnValue({ wait: vi.fn().mockRejectedValue(failure) })
-		} satisfies Pick<Db, 'update'>
-		await expect(archiveTag(db, 'tag')).rejects.toBe(failure)
 	})
 })
 

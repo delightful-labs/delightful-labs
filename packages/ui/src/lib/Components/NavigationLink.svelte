@@ -1,15 +1,21 @@
 <script lang="ts">
 	import type { ComponentProps, Snippet } from 'svelte'
-	import type { HTMLAnchorAttributes } from 'svelte/elements'
+	import type {
+		HTMLAnchorAttributes,
+		HTMLButtonAttributes
+	} from 'svelte/elements'
 	import Icon from './Icon.svelte'
 
 	let {
+		button,
 		icon,
 		children,
 		trailing,
 		class: className,
 		...attributes
 	}: Omit<HTMLAnchorAttributes, 'children'> & {
+		/** Render a native action button with the same navigation-item presentation. */
+		button?: Omit<HTMLButtonAttributes, 'children' | 'class'>
 		icon?: ComponentProps<typeof Icon>['icon']
 		children: Snippet
 		/** Non-interactive supplementary content, such as a count. */
@@ -17,11 +23,21 @@
 	} = $props()
 </script>
 
-<a {...attributes} class={['navigation-link', className]}>
+{#snippet content()}
 	{#if icon}<Icon {icon} width="1.25em" height="1.25em" />{/if}
 	<span class="label">{@render children()}</span>
 	{#if trailing}<span class="trailing">{@render trailing()}</span>{/if}
-</a>
+{/snippet}
+
+{#if button}
+	<button type="button" {...button} class={['navigation-link', className]}>
+		{@render content()}
+	</button>
+{:else}
+	<a {...attributes} class={['navigation-link', className]}
+		>{@render content()}</a
+	>
+{/if}
 
 <style>
 	.navigation-link {
@@ -38,6 +54,29 @@
 			monospace
 		);
 		overflow-wrap: anywhere;
+	}
+	button.navigation-link {
+		inline-size: 100%;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		color: inherit;
+		font-size: inherit;
+		line-height: inherit;
+		text-align: start;
+		text-decoration-line: underline;
+		text-decoration-color: var(--dui-color-accent);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.2em;
+		text-decoration-skip-ink: auto;
+		cursor: pointer;
+	}
+	button.navigation-link:hover:not(:disabled) {
+		text-decoration-style: dashed;
+	}
+	button.navigation-link:disabled {
+		opacity: var(--dui-button-disabled-opacity, 0.5);
+		cursor: not-allowed;
 	}
 	.label {
 		min-inline-size: 0;

@@ -3,6 +3,7 @@ import NavigationGroup from './Components/NavigationGroup.svelte'
 import NavigationLink from './Components/NavigationLink.svelte'
 import Text from './Components/Text.svelte'
 import Heading from './Components/Heading.svelte'
+import InlineControls from './Components/InlineControls.svelte'
 import Button from './Components/Button.svelte'
 import FloatingActionLink from './Components/FloatingActionLink.svelte'
 import FloatingActionButton from './Components/FloatingActionButton.svelte'
@@ -40,10 +41,12 @@ import AvatarImageTile from './Components/Inputs/AvatarImageTile.svelte'
 import InputImages from './Components/Inputs/InputImages.svelte'
 import InputAvatar from './Components/Inputs/InputAvatar.svelte'
 import InputImage from './Components/Inputs/InputImage.svelte'
+import InputFile from './Components/Inputs/InputFile.svelte'
 import InputDate from './Components/Inputs/InputDate.svelte'
 import TagInput from './Components/Inputs/TagInput.svelte'
 
 export {
+	InlineControls,
 	NavigationLink,
 	NavigationGroup,
 	DrawerSection,
@@ -65,6 +68,7 @@ export {
 	InputCurrency,
 	InputDate,
 	InputImage,
+	InputFile,
 	InputAvatar,
 	InputImages,
 	AvatarImageTile,
@@ -103,3 +107,7 @@ export const INPUT_TYPES = Object.freeze({
 /** @typedef {import('./Components/internal/swipe-actions.js').SwipeAction} SwipeAction */
 /** @typedef {import('./Components/internal/swipe-actions.js').SwipeActionChosen} SwipeActionChosen */
 /** @typedef {import('./Components/internal/swipe-actions.js').SwipeSide} SwipeSide */
+
+export { default as TagManager } from './Components/TagManager.svelte'
+
+export { createTagInputFeedbackMachine } from './Components/Inputs/tag-input-feedback.js'

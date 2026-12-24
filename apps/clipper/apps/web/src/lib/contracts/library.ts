@@ -5,20 +5,31 @@ import type { QueueOpen, QueueReport } from './article-worker.js'
 import type { ReadCapabilities, ReadReport, SyncReport } from './storage.js'
 export type SaveRef = ActorInstance<Snapshot<ArticleSaveResult>, { type: 'SHUTDOWN' }>
 export type SaveSpawner = import('../machines/children.js').ChildSpawner
-export type OrganizationSpawner = import('../machines/children.js').ChildSpawner
 export type FakeDataRef = ActorInstance<
 	Snapshot<import('../samples/machine.js').FakeDataOutcome>,
 	{ type: 'SHUTDOWN' }
 >
 export type FakeDataSpawner = import('../machines/children.js').ChildSpawner
 export type LibraryCapability = {
+	subscribeTags?: (
+		next: (tags: import('../capture/tags.js').NativeTag[]) => void,
+		error: () => void
+	) => () => void
+	bookReader?: import('../epub/reader-contracts.js').BookReaderCapability
+	spawnEpubImport?: (
+		spawn: SaveSpawner,
+		request: import('../epub/import-machine.js').EpubImportInput
+	) => ActorInstance<
+		Snapshot<import('../epub/contracts.js').EpubImportOutcome>,
+		{ type: 'SHUTDOWN' }
+	>
 	publicationCleanup?: import('../backend/jazz/publication-cleanup.js').PublicationCleanupCapability
 	annotations?: import('../backend/jazz/annotations.js').AnnotationCapability
 	images?: import('./images.js').ImageCapability
 	reader?: import('./reader.js').ReaderCapability
 	spawnFakeData?: (spawn: FakeDataSpawner) => FakeDataRef
 	search?: import('./search.js').SearchCapability
-	spawnOrganization?: (spawn: OrganizationSpawner, request: OrganizationRequest) => SaveRef
+	spawnOrganization?: (spawn: SaveSpawner, request: OrganizationRequest) => SaveRef
 	libraryId: string
 	isCurrent: () => boolean
 	spawnSave: (spawn: SaveSpawner, request: SaveArticleRequest) => SaveRef
@@ -27,7 +38,21 @@ export type LibraryCapability = {
 	worker: QueueOpen
 }
 export type LibraryEvent =
-	| { type: 'ANNOTATION'; command: import('../annotations/schema.js').AnnotationCommand }
+	| {
+			type: 'ATTACH_BOOK'
+			documentId: string
+			target: import('../epub/reader-contracts.js').BookAttachmentIdentity
+			surface: import('../reader/surface.js').ReaderSurface
+	  }
+	| ({ type: 'OPEN_BOOK' } & import('../epub/reader-contracts.js').BookTarget)
+	| { type: 'CLOSE_BOOK'; requestId: string }
+	| ({ type: 'IMPORT_EPUB' } & import('../epub/contracts.js').EpubImportRequest)
+	| { type: 'CANCEL_IMPORT'; operationId: string }
+	| {
+			type: 'ANNOTATION'
+			command: import('../annotations/schema.js').AnnotationCommand
+			book?: import('../epub/reader-contracts.js').BookAttachmentIdentity | undefined
+	  }
 	| { type: 'RETRY_IMAGE'; id: string }
 	| { type: 'IMAGE_ERROR'; id: string; url: string }
 	| {
@@ -51,3 +76,5 @@ export type LibraryEvent =
 	| { type: 'RETRY'; id: string }
 	| { type: 'ROWS'; rows: LibraryArticle[] }
 	| { type: 'LIST_FAILED' }
+
+/** Translated controls published by the library owner alongside its current capabilities. */

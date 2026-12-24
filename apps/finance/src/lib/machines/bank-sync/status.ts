@@ -1,8 +1,14 @@
-import type { BankStatus } from '#lib/contracts/bank-presentation-contract.js'
+import { m } from '../../paraglide/messages.js'
+import type { BankStatus } from '../../contracts/bank-presentation-contract.js'
 
-export const bankFailureStatuses = {
-	passkey: { key: 'bank.unlock_failure' },
-	provider: { key: 'bank.provider_failure' },
-	mapping: { key: 'bank.mapping_failure' },
-	interrupted: { key: 'bank.other_tab' }
-} satisfies Record<string, BankStatus>
+export function bankFailureMessage(
+	reason: 'passkey' | 'provider' | 'mapping' | 'interrupted'
+): BankStatus {
+	const messages = {
+		passkey: m['bank.unlock_failure'],
+		provider: m['bank.provider_failure'],
+		mapping: m['bank.mapping_failure'],
+		interrupted: m['bank.other_tab']
+	}
+	return { text: messages[reason]() }
+}

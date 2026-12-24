@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js'
-	import Icon from './AppIcon.svelte'
 	import AppNavigationLink from './AppNavigationLink.svelte'
 	import type { Snippet } from 'svelte'
 	import { Navigation } from 'delightful-ui'
@@ -11,7 +10,6 @@
 	import TransfersIcon from 'tdesign-icons-svg/src/swap.svg?component'
 	import CategoriesIcon from 'tdesign-icons-svg/src/root-list.svg?component'
 	import TagsIcon from 'tdesign-icons-svg/src/tag.svg?component'
-	import LoginIcon from 'tdesign-icons-svg/src/login.svg?component'
 
 	let {
 		pathname,
@@ -82,13 +80,4 @@
 		/>
 	</li>
 	{@render children()}
-	<li>
-		<AppNavigationLink
-			href="/login"
-			{pathname}
-			icon={LoginIcon}
-			label={m['navigation.login']()}
-			onclick={onNavigate}
-		/>
-	</li>
 </Navigation>

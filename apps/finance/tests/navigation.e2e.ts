@@ -73,6 +73,8 @@ test(
 		await expect(selector).toBeDisabled()
 		await expect(settings.getByRole('link', { name: 'Workspaces', exact: true })).toBeVisible()
 		await settingsSummary.press('Tab')
+		await expect(settings.getByRole('combobox', { name: 'Language', exact: true })).toBeFocused()
+		await page.keyboard.press('Tab')
 		await expect(settings.getByRole('link', { name: 'Workspaces', exact: true })).toBeFocused()
 		const workspaceId = await selector.inputValue()
 		await settings.getByRole('link', { name: 'Workspaces', exact: true }).click()
@@ -89,10 +91,12 @@ test(
 			'href',
 			`/account?workspace=${workspaceId}`
 		)
-		await expect(sidebar.getByRole('link', { name: 'Login', exact: true })).toHaveAttribute(
-			'href',
-			`/login?workspace=${workspaceId}`
-		)
+		await expect(sidebar.getByRole('link', { name: 'Login', exact: true })).toHaveCount(0)
+		await expect(settings.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled()
+		await settingsSummary.press('Enter')
+		await expect(sidebar.getByRole('button', { name: 'Sign out', exact: true })).toBeHidden()
+		await settingsSummary.press('Enter')
+		await expect(settings.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible()
 	}
 )
 
@@ -117,14 +121,19 @@ for (const width of [390, 768, 769, 1280]) {
 			await expect(drawer).toHaveAttribute('aria-hidden', String(mobile))
 			if (mobile) await toggle.click()
 			await drawer.locator('summary', { hasText: 'Accounts' }).click()
-			const addAccount = drawer.getByRole('button', { name: 'Add Account', exact: true })
+			await expect(drawer.getByRole('button', { name: 'Add Account', exact: true })).toHaveCount(0)
+			await drawer.getByRole('link', { name: 'Manage Accounts', exact: true }).click()
+			await expect(page).toHaveURL(/\/accounts\?workspace=[a-f0-9-]+$/)
+			const addAccount = page.getByRole('button', { name: 'Add Account', exact: true })
 			await addAccount.click()
 			const dialog = page.getByRole('dialog', { name: 'Add Account', exact: true })
 			await expect(dialog).toBeVisible()
-			await expect(page).toHaveURL(/\/expenses\?workspace=[a-f0-9-]+$/)
+			await expect(page).toHaveURL(/\/accounts\?workspace=[a-f0-9-]+$/)
 			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
 			await expect(dialog).not.toBeVisible()
 			await expect(addAccount).toBeFocused()
+			await expect(toggle).toHaveAttribute('aria-expanded', String(!mobile))
+			if (mobile) await toggle.click()
 			await expect(toggle).toHaveAttribute('aria-expanded', 'true')
 			await toggle.click()
 			await expect(toggle).toHaveAttribute('aria-expanded', 'false')

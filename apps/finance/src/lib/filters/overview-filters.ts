@@ -1,37 +1,57 @@
-export type OverviewFilters = {
-	start: string
-	end: string
-	categoryId: string | null
-	currency: string
-}
+import { z } from 'zod'
+import { dateOnlyRange } from '../domain/date-only.js'
+import type { TransactionListFilters } from './transaction-list-filters.js'
 
-export function loadOverviewFilters(key: string): OverviewFilters | null {
+const storedFilters = z.object({
+	start: z.string(),
+	end: z.string(),
+	categoryId: z.string().nullable(),
+	currency: z.string()
+})
+
+export function loadOverviewFilters(key: string) {
 	const stored = sessionStorage.getItem(key)
 	if (!stored) return null
 	try {
-		const value: unknown = JSON.parse(stored)
-		if (
-			typeof value === 'object' &&
-			value !== null &&
-			typeof Reflect.get(value, 'start') === 'string' &&
-			typeof Reflect.get(value, 'end') === 'string' &&
-			(Reflect.get(value, 'categoryId') === null ||
-				typeof Reflect.get(value, 'categoryId') === 'string') &&
-			typeof Reflect.get(value, 'currency') === 'string'
-		) {
-			return {
-				start: Reflect.get(value, 'start'),
-				end: Reflect.get(value, 'end'),
-				categoryId: Reflect.get(value, 'categoryId'),
-				currency: Reflect.get(value, 'currency')
-			}
-		}
+		return storedFilters.safeParse(JSON.parse(stored)).data ?? null
 	} catch {
 		sessionStorage.removeItem(key)
+		return null
 	}
-	return null
 }
 
-export function saveOverviewFilters(key: string, value: OverviewFilters | null) {
-	if (value) sessionStorage.setItem(key, JSON.stringify(value))
+export function initialOverviewFilters(
+	stored: z.output<typeof storedFilters> | null,
+	now = new Date()
+): TransactionListFilters {
+	return {
+		...(stored ?? { ...dateOnlyRange(30, now), categoryId: null, currency: 'USD' }),
+		categoryId: stored?.categoryId ?? '',
+		query: ''
+	}
+}
+
+/** Persist explicit preference edits, merging bursts before the Worker view returns. */
+export function saveOverviewFilterChange(
+	key: string,
+	change: Partial<TransactionListFilters>,
+	accepted: TransactionListFilters
+) {
+	if (
+		change.start === undefined &&
+		change.end === undefined &&
+		change.categoryId === undefined &&
+		change.currency === undefined
+	)
+		return
+	const previous = loadOverviewFilters(key) ?? accepted
+	sessionStorage.setItem(
+		key,
+		JSON.stringify({
+			start: change.start ?? previous.start,
+			end: change.end ?? previous.end,
+			categoryId: (change.categoryId ?? previous.categoryId) || null,
+			currency: change.currency ?? previous.currency
+		})
+	)
 }

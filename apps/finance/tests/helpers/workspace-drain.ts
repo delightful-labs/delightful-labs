@@ -31,8 +31,9 @@ export async function ownRecoveryPhrase(page: Page) {
 }
 
 export async function requestRecovery(page: Page, phrase: string) {
-	const { navigateSidebar } = await import('./ui.js')
-	await navigateSidebar(page, 'Login')
+	// Login is an addressable route; the signed-in sidebar now offers Sign out.
+	// Keep the existing Worker so recovery must drain its actual held write.
+	await page.evaluate(() => window.financeFixture.navigate('/login' + location.search))
 	const input = page.getByLabel('Recovery phrase', { exact: true })
 	await input.fill(phrase)
 	await page.getByRole('button', { name: 'Login', exact: true }).click()

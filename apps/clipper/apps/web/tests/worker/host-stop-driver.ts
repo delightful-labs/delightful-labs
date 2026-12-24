@@ -1,11 +1,6 @@
-import { z } from 'zod'
 import { openApplicationClient } from '../../src/lib/runtime/worker/client.js'
 import type { WorkerReply } from '../../src/lib/runtime/worker/client.js'
 import { fixtureServerUrl } from '../browser-account-store.js'
-
-const { PUBLIC_JAZZ_APP_ID } = z
-	.object({ PUBLIC_JAZZ_APP_ID: z.string().uuid() })
-	.parse(import.meta.env)
 
 export async function qualifyForcedHostStop() {
 	const worker = new Worker(new URL('./host-stop.worker.ts', import.meta.url), { type: 'module' })
@@ -21,7 +16,6 @@ export async function qualifyForcedHostStop() {
 		finish = resolve
 	})
 	const client = openApplicationClient({
-		appId: PUBLIC_JAZZ_APP_ID,
 		serverUrl: fixtureServerUrl(),
 		createWorker: () => ({
 			worker,
@@ -35,7 +29,7 @@ export async function qualifyForcedHostStop() {
 			ready = true
 			worker.postMessage({ type: 'FORCE_STOP_HOST' })
 		},
-		recovery: () => {},
+
 		failed: () => {
 			failures++
 			finish(ready ? 'failed-after-stop' : 'startup-failed')

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { app } from '../../queries.js'
 import {
 	brokenRecords,
@@ -23,7 +23,7 @@ describe('workspace integrity transaction ownership', () => {
 		expect(f.commit).toHaveBeenCalledTimes(1)
 		expect(f.wait).toHaveBeenCalledWith({ tier: 'local' })
 		expect(f.rollback).not.toHaveBeenCalled()
-		expect(done.context.tx).toBeUndefined()
+		expect(done.children.transaction).toBeUndefined()
 	})
 	it('rolls back a no-op if another operation already repaired the records', async () => {
 		const f = integrityFixture(brokenRecords(), brokenRecords(), records())
@@ -91,7 +91,7 @@ describe('workspace integrity transaction ownership', () => {
 		const pending = Promise.withResolvers<ReturnType<typeof records>['profiles']>()
 		f.all.mockReset().mockResolvedValue([]).mockReturnValueOnce(pending.promise)
 		const actor = f.transaction()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'reading' } }))
+		await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
 		actor.send({ type: 'SHUTDOWN' })
 		expect(actor.getSnapshot().status).toBe('active')
 		expect(f.rollback).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('workspace integrity transaction ownership', () => {
 		const pending = Promise.withResolvers<void>()
 		f.update.mockImplementation(() => pending.promise)
 		const actor = f.transaction()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'stagingProfileLink' } }))
+		await vi.waitFor(() => expect(f.update).toHaveBeenCalledOnce())
 		actor.send({ type: 'CANCEL' })
 		actor.send({ type: 'SHUTDOWN' })
 		actor.send({ type: 'CANCEL' })
@@ -123,7 +123,7 @@ describe('workspace integrity transaction ownership', () => {
 		const pending = Promise.withResolvers<void>()
 		f.wait.mockImplementation(() => pending.promise)
 		const actor = f.transaction()
-		await waitFor(actor, (s) => s.matches({ running: { work: 'settling' } }))
+		await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
 		actor.send({ type: 'SHUTDOWN' })
 		actor.send({ type: 'CANCEL' })
 		expect(actor.getSnapshot().status).toBe('active')
@@ -159,10 +159,70 @@ describe('workspace integrity transaction ownership', () => {
 		const error = new Error('settlement unknown')
 		f.wait.mockRejectedValue(error)
 		const done = await waitFor(f.transaction(), (s) => s.status === 'done')
-		expect(done.value).toBe('unresolved')
 		expect(done.output).toEqual({ outcome: 'failed', settlement: 'unresolved', error })
 		expect(f.rollback).not.toHaveBeenCalled()
 	})
+	it('retains a thrown commit as unresolved without rollback or replay', async () => {
+		const f = integrityFixture(),
+			error = new Error('commit acknowledgement lost')
+		f.commit.mockImplementation(() => {
+			throw error
+		})
+		const done = await waitFor(f.transaction(), (s) => s.status === 'done')
+		expect(done.output).toEqual({ outcome: 'failed', settlement: 'unresolved', error })
+		expect(f.beginTransaction).toHaveBeenCalledOnce()
+		expect(f.update).toHaveBeenCalledOnce()
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(f.rollback).not.toHaveBeenCalled()
+	})
+	it.each(['throw', 'reject'])(
+		'drains sibling reads before cleanup when one read fails by %s',
+		async (failure) => {
+			const f = integrityFixture(),
+				pending = Promise.withResolvers<[]>(),
+				error = new Error('read failed')
+			f.all.mockReset().mockResolvedValue([])
+			if (failure === 'throw')
+				f.all.mockImplementationOnce(() => {
+					throw error
+				})
+			else f.all.mockRejectedValueOnce(error)
+			f.all.mockReturnValueOnce(pending.promise)
+			const actor = f.transaction()
+			await vi.waitFor(() => expect(f.all).toHaveBeenCalledTimes(3))
+			expect(actor.getSnapshot().status).toBe('active')
+			expect(f.rollback).not.toHaveBeenCalled()
+			pending.resolve([])
+			const done = await waitFor(actor, (s) => s.status === 'done')
+			expect(done.output).toEqual({ outcome: 'failed', settlement: 'notStarted', error })
+			expect(f.rollback).toHaveBeenCalledOnce()
+			expect(f.update).not.toHaveBeenCalled()
+			expect(f.commit).not.toHaveBeenCalled()
+		}
+	)
+	it.each([
+		{ records: records({ profiles: [] }), outcome: 'unavailable', reason: 'profileMissing' },
+		{
+			records: records({ profiles: [...records().profiles, ...records().profiles] }),
+			outcome: 'conflict',
+			reason: 'profileAmbiguous'
+		},
+		{
+			records: records({ memberships: [membership, membership] }),
+			outcome: 'conflict',
+			reason: 'membershipAmbiguous'
+		}
+	])(
+		'preserves the $reason terminal assessment without staging',
+		async ({ records: snapshot, outcome, reason }) => {
+			const f = integrityFixture(brokenRecords(), brokenRecords(), snapshot)
+			const done = await waitFor(f.transaction(), (s) => s.status === 'done')
+			expect(done.output).toEqual({ outcome, reason, settlement: 'notStarted' })
+			expect(f.rollback).toHaveBeenCalledOnce()
+			expect(f.update).not.toHaveBeenCalled()
+			expect(f.commit).not.toHaveBeenCalled()
+		}
+	)
 	for (const rollbackFails of ['false', 'reject']) {
 		it(`reports unresolved cleanup when rollback returns ${rollbackFails}`, async () => {
 			const f = integrityFixture()

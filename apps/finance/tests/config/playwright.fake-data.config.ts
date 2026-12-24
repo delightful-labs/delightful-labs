@@ -20,7 +20,8 @@ export default defineConfig({
 		video: 'off'
 	},
 	webServer: {
-		command: `pnpm dev:agent --host 0.0.0.0 --port ${port}`,
+		// Retain native query diagnostics outside Playwright's bounded stderr pipe.
+		command: `mkdir -p test-results && pnpm dev:agent --host 0.0.0.0 --port ${port} 2>test-results/fake-data-server.log`,
 		url: `http://127.0.0.1:${port}`,
 		reuseExistingServer: process.env.FINANCE_E2E_REUSE_SERVER === 'true' && !process.env.CI,
 		env: {

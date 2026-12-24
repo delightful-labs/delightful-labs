@@ -1,4 +1,4 @@
-import { accountStorageKey } from './storage-channel.js'
+import { testWorkerScope } from './protocol.test-support.js'
 import { SimulatedClock } from 'xstate'
 import { afterEach, expect, it, vi } from 'vitest'
 import { openApplicationClient } from './client.js'
@@ -20,7 +20,8 @@ class NativeWorker {
 }
 const view: RuntimeView = {
 	type: 'VIEW',
-	scope: crypto.randomUUID(),
+	accountScope: 1,
+	scope: testWorkerScope(),
 	library: undefined,
 	oauth: { busy: false, message: undefined },
 	worker: { windowPresent: false },
@@ -39,7 +40,7 @@ const view: RuntimeView = {
 }
 afterEach(() => vi.unstubAllGlobals())
 it.each(['failure', 'detach'])(
-	'stops delivering render and sensitive recovery views after UI %s, and waits for the worker close acknowledgment',
+	'stops delivering render and recovery availability after UI %s, and waits for the worker close acknowledgment',
 	(phase) => {
 		vi.stubGlobal('Worker', NativeWorker)
 		vi.stubGlobal(
@@ -50,15 +51,14 @@ it.each(['failure', 'detach'])(
 		)
 		vi.stubGlobal('navigator', { onLine: true })
 		const publish = vi.fn(),
-			recovery = vi.fn(),
 			failed = vi.fn()
 		const client = openApplicationClient({
-			appId: crypto.randomUUID(),
 			serverUrl: 'https://example.com',
 			publish,
-			recovery,
 			failed
 		})
+		const recoveryScopes: import('delightful-local-first/recovery/contracts').RecoveryScope[] = []
+		client.recovery.source.subscribe((scope) => recoveryScopes.push(scope))
 		const worker = NativeWorker.latest
 		if (!worker) throw new Error('Worker fixture unavailable')
 		worker.emit(view)
@@ -67,13 +67,11 @@ it.each(['failure', 'detach'])(
 		else client.close()
 		worker.emit(view)
 		worker.emit({
-			type: 'RECOVERY',
-			scope: view.scope,
-			available: true,
-			view: { kind: 'revealed', phrase: 'test-only fixture', confirmation: 'unconfirmed' }
+			type: 'RECOVERY_SCOPE',
+			recovery: { identityId: 'A', generation: 1 }
 		})
 		expect(publish).toHaveBeenCalledTimes(1)
-		expect(recovery).not.toHaveBeenCalled()
+		expect(recoveryScopes.at(-1)).toEqual({ kind: 'unavailable' })
 		expect(worker.terminate).not.toHaveBeenCalled()
 		if (phase === 'failure') client.close()
 		worker.emit({ type: 'CLOSED' })
@@ -81,62 +79,6 @@ it.each(['failure', 'detach'])(
 		expect(worker.onmessage).toBeNull()
 	}
 )
-
-it('binds the alpha.60 namespace before serving the worker account read', async () => {
-	vi.stubGlobal('Worker', NativeWorker)
-	vi.stubGlobal(
-		'window',
-		Object.assign(new EventTarget(), {
-			location: { href: 'https://example.invalid/', origin: 'https://example.invalid' }
-		})
-	)
-	vi.stubGlobal('navigator', { onLine: true })
-	const getItem = vi.fn(() => 'opaque-test-selection')
-	vi.stubGlobal('localStorage', { getItem, setItem: vi.fn() })
-	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
-		serverUrl: 'https://example.com/jazz',
-		publish: vi.fn(),
-		recovery: vi.fn(),
-		failed: vi.fn()
-	})
-	const worker = NativeWorker.latest
-	if (!worker) throw new Error('Worker fixture unavailable')
-	const initialize: { storage: MessagePort; storageScope: string } | undefined =
-		worker.postMessage.mock.calls[0]?.[0]
-	if (!initialize) throw new Error('Worker initialization missing')
-	const replies: unknown[] = []
-	initialize.storage.onmessage = (event) => replies.push(event.data)
-	initialize.storage.start()
-	const id = crypto.randomUUID()
-	const key = accountStorageKey('https://example.com/jazz')
-	try {
-		worker.emit({ type: 'STORAGE_NAMESPACE', key })
-		initialize.storage.postMessage({
-			type: 'READ',
-			version: 1,
-			scope: initialize.storageScope,
-			requestId: id,
-			sequence: 1
-		})
-		await vi.waitFor(() =>
-			expect(replies).toEqual([
-				{
-					type: 'RESULT',
-					version: 1,
-					scope: initialize.storageScope,
-					requestId: id,
-					sequence: 1,
-					value: 'opaque-test-selection'
-				}
-			])
-		)
-		expect(getItem).toHaveBeenCalledExactlyOnceWith(key)
-	} finally {
-		client.close()
-		worker.emit({ type: 'CLOSED' })
-	}
-})
 
 it('executes an acknowledged provider navigation and releases the already-closed worker', () => {
 	vi.stubGlobal('Worker', NativeWorker)
@@ -147,10 +89,8 @@ it('executes an acknowledged provider navigation and releases the already-closed
 	vi.stubGlobal('window', window)
 	vi.stubGlobal('navigator', { onLine: true })
 	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid/jazz',
 		publish: vi.fn(),
-		recovery: vi.fn(),
 		failed: vi.fn()
 	})
 	const worker = NativeWorker.latest!
@@ -171,10 +111,8 @@ it('accepts a genuine late close acknowledgement after a shutdown failure withou
 	)
 	vi.stubGlobal('navigator', { onLine: true })
 	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid/jazz',
 		publish: vi.fn(),
-		recovery: vi.fn(),
 		failed: vi.fn()
 	})
 	const worker = NativeWorker.latest!
@@ -197,10 +135,8 @@ it('reports a silent Worker close as overdue, keeps native custody and accepts i
 	const clock = new SimulatedClock(),
 		failed = vi.fn()
 	const client = openApplicationClient({
-		appId: crypto.randomUUID(),
 		serverUrl: 'https://example.invalid/jazz',
 		publish: vi.fn(),
-		recovery: vi.fn(),
 		failed,
 		clock,
 		closeTimeoutMs: 5
