@@ -60,7 +60,7 @@ export function createImportMachine(dependencies: Dependencies) {
 				db.all(app.simplefinAccountLinks.where({ organizationId: input.work.scope.organizationId }))
 		}),
 		categories: createAsyncLogic({
-			run: ({ input }: { input: Input }) =>
+			run: ({ input }: { input: Input }): Promise<Category[]> =>
 				db.all(
 					categoryQuery.where({
 						organizationId: input.work.scope.organizationId,

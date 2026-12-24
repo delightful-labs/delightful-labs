@@ -48,6 +48,7 @@ export const operation66 = async (accountId: string) => {
 	if (!db) throw new Error('Missing database')
 	const rows = await db.all(app.transactions.where({ accountId }))
 	const links = await db.all(app.internalTransfers)
+	const categories = await db.all(app.categories)
 	return {
 		rows: rows.map(
 			({
@@ -58,6 +59,7 @@ export const operation66 = async (accountId: string) => {
 				currency,
 				bookedOn,
 				description,
+				categoryId,
 				internalTransferId
 			}) => ({
 				id,
@@ -67,6 +69,8 @@ export const operation66 = async (accountId: string) => {
 				currency,
 				bookedOn,
 				description,
+				categoryName: categories.find((category) => category.id === categoryId)?.name,
+				systemPurpose: categories.find((category) => category.id === categoryId)?.systemPurpose,
 				internalTransferId
 			})
 		),

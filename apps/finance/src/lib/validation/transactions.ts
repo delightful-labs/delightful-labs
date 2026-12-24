@@ -113,6 +113,7 @@ export function defaultTransactionCategory(
 	return options.categories.find(
 		(category) =>
 			category.isSystem &&
+			category.systemPurpose !== 'transfer' &&
 			category.organizationId === options.organizationId &&
 			category.kind === options.kind &&
 			category.archivedAt === null

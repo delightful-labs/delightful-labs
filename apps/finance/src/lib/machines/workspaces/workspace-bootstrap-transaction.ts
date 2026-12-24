@@ -68,7 +68,11 @@ const transaction = createWorkspaceCreationTransaction<
 		for (const { id, ...category } of request.categories)
 			resource.insert(
 				app.categories,
-				{ ...category, organizationId: request.organizationId },
+				{
+					...category,
+					systemPurpose: category.systemPurpose ?? null,
+					organizationId: request.organizationId
+				},
 				{ id }
 			)
 		return workspace

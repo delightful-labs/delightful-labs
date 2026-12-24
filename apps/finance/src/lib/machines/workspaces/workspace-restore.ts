@@ -811,6 +811,7 @@ function stageRecovery(
 			{
 				...row,
 				deleted: row.deleted ?? false,
+				systemPurpose: row.systemPurpose ?? null,
 				archivedAt: archivedAt === null ? null : new Date(archivedAt)
 			},
 			{ id }

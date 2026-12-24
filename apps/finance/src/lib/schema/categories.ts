@@ -9,6 +9,7 @@ export const categoriesSchema = {
 			name: s.string().transform('entityName', s.string()),
 			kind: s.enum(EXPENSE, INCOME),
 			isSystem: s.boolean(),
+			systemPurpose: s.enum('transfer').optional(),
 			deleted: s.boolean().default(false),
 			archivedAt: s.timestamp().optional()
 		},

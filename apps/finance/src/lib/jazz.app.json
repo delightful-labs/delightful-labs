@@ -2,7 +2,7 @@
   "$schema": "https://jazz.tools/schemas/jazz.app.v1.json",
   "$generated": {
     "by": "jazz-tools generate from schema.ts — edit the TypeScript, not this file",
-    "sha256": "5450161c317bc1d1a66b56627fe82f21bf8661a7c169c5a657aa33b060de5706"
+    "sha256": "45b669489c904c9ec789bf77c81861dfcc34f42f0405f9b63866ed54f1cf9fbd"
   },
   "tables": {
     "accountCategories": {
@@ -182,6 +182,7 @@
         "name": { "type": "string", "transform": "entityName" },
         "kind": { "enum": ["expense", "income"] },
         "isSystem": "boolean",
+        "systemPurpose": { "enum": ["transfer"], "optional": true },
         "deleted": { "type": "boolean", "default": false },
         "archivedAt": "timestamp?"
       },
@@ -2158,6 +2159,433 @@
           }
         }
       }
+    },
+    "ca2855963c66": {
+      "tables": {
+        "accountCategories": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "categoryId": { "type": "uuid", "references": "categories" }
+          }
+        },
+        "accountMemberships": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "userId": "uuid",
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "access": { "enum": ["read", "write"] },
+            "canDelete": "boolean",
+            "membershipId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "organizationMembers"
+            },
+            "sharingBundle": {
+              "enum": ["collaborator", "collaboratorWithSettings"],
+              "optional": true
+            }
+          }
+        },
+        "accountShareActions": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "userId": "uuid",
+            "operationId": "string",
+            "kind": {
+              "enum": [
+                "revokeAccount",
+                "leaveWorkspace",
+                "removeMember",
+                "revokeOffer",
+                "issueOffer"
+              ]
+            },
+            "bundle": { "enum": ["collaborator", "collaboratorWithSettings"], "optional": true },
+            "accountId": "uuid?",
+            "subjectId": "uuid?",
+            "invitationId": "uuid?"
+          }
+        },
+        "accountShareOffers": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "inviterId": "uuid",
+            "inviterMembershipId": { "type": "uuid", "references": "organizationMembers" },
+            "bundle": { "enum": ["collaborator", "collaboratorWithSettings"] },
+            "codeDigest": "string",
+            "expiresAt": "timestamp",
+            "revoked": "boolean",
+            "consumedUserId": "uuid?",
+            "consumedOperationId": "string?",
+            "consumedMembershipId": "uuid?"
+          }
+        },
+        "accountShareRedemptions": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "invitationId": { "type": "uuid", "references": "accountShareOffers" },
+            "userId": "uuid",
+            "operationId": "string",
+            "membershipId": { "type": "uuid", "references": "organizationMembers" },
+            "grantId": { "type": "uuid", "references": "accountMemberships" },
+            "acceptedAt": "timestamp"
+          }
+        },
+        "accountTags": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "tagId": { "type": "uuid", "references": "tags" }
+          }
+        },
+        "accounts": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "name": "string",
+            "kind": { "enum": ["cash", "bank", "card"] },
+            "currency": "string",
+            "archivedAt": "timestamp?"
+          }
+        },
+        "batchTemplates": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "name": "string"
+          }
+        },
+        "better_auth_account": {
+          "columns": {
+            "accountId": "string",
+            "providerId": "string",
+            "userId": { "type": "uuid", "references": "better_auth_user" },
+            "accessToken": "string?",
+            "refreshToken": "string?",
+            "idToken": "string?",
+            "accessTokenExpiresAt": "timestamp?",
+            "refreshTokenExpiresAt": "timestamp?",
+            "scope": "string?",
+            "password": "string?",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp"
+          }
+        },
+        "better_auth_atprotoSession": {
+          "columns": {
+            "did": "string",
+            "sessionData": "string",
+            "userId": { "type": "uuid", "optional": true, "references": "better_auth_user" },
+            "handle": "string",
+            "pdsUrl": "string",
+            "updatedAt": "timestamp"
+          }
+        },
+        "better_auth_atprotoState": {
+          "columns": { "stateKey": "string", "stateData": "string", "expiresAt": "timestamp" }
+        },
+        "better_auth_session": {
+          "columns": {
+            "expiresAt": "timestamp",
+            "token": "string",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp",
+            "ipAddress": "string?",
+            "userAgent": "string?",
+            "userId": { "type": "uuid", "references": "better_auth_user" }
+          }
+        },
+        "better_auth_user": {
+          "columns": {
+            "name": "string",
+            "email": "string",
+            "emailVerified": "boolean",
+            "image": "string?",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp",
+            "atprotoDid": "string?",
+            "atprotoHandle": "string?"
+          }
+        },
+        "better_auth_verification": {
+          "columns": {
+            "identifier": "string",
+            "value": "string",
+            "expiresAt": "timestamp",
+            "createdAt": "timestamp",
+            "updatedAt": "timestamp"
+          }
+        },
+        "categories": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "initialAvailabilityId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "accountCategories"
+            },
+            "name": "string",
+            "kind": { "enum": ["expense", "income"] },
+            "isSystem": "boolean",
+            "deleted": { "type": "boolean", "default": false },
+            "archivedAt": "timestamp?"
+          }
+        },
+        "checkDetails": {
+          "columns": {
+            "transactionId": { "type": "uuid", "references": "transactions" },
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "checkNumber": "string",
+            "checkDate": "string",
+            "payerName": "string?",
+            "bankName": "string?",
+            "memoOnCheck": "string?"
+          }
+        },
+        "checks": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "checkNumber": "string",
+            "checkDate": "string",
+            "payerName": "string?",
+            "bankName": "string?",
+            "memoOnCheck": "string?"
+          }
+        },
+        "files": {
+          "columns": {
+            "transactionId": { "type": "uuid", "optional": true, "references": "transactions" },
+            "accountId": { "type": "uuid", "optional": true, "references": "accounts" },
+            "organizationId": { "type": "uuid", "optional": true, "references": "organizations" },
+            "fileName": "string",
+            "mimeType": "string",
+            "sizeBytes": "int",
+            "data": "bytes?"
+          }
+        },
+        "internalTransfers": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "expenseTransactionId": { "type": "uuid", "references": "transactions" },
+            "incomeTransactionId": { "type": "uuid", "references": "transactions" },
+            "expenseAccountId": { "type": "uuid", "optional": true, "references": "accounts" },
+            "incomeAccountId": { "type": "uuid", "optional": true, "references": "accounts" },
+            "expenseAmountMinor": "bigint?",
+            "expenseCurrency": "string?",
+            "incomeAmountMinor": "bigint?",
+            "incomeCurrency": "string?",
+            "amountMinor": "bigint?",
+            "currency": "string?"
+          }
+        },
+        "organizationMembers": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "userId": "uuid",
+            "profileId": { "type": "uuid", "optional": true, "references": "profiles" },
+            "role": { "enum": ["owner", "admin", "member", "viewer"] },
+            "accountAccessMode": { "enum": ["all", "selected"] }
+          }
+        },
+        "organizations": {
+          "columns": {
+            "name": "string",
+            "kind": { "enum": ["personal", "business"] },
+            "defaultCurrency": "string",
+            "ownerId": "uuid",
+            "initialMembershipId": "uuid?",
+            "deletionRequestedBy": "uuid?",
+            "restoreOperationId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "restoreOperations"
+            }
+          }
+        },
+        "profiles": {
+          "columns": {
+            "userId": "uuid",
+            "initialWorkspaceId": "uuid?",
+            "displayName": "string?",
+            "avatarData": "bytes?",
+            "avatarMimeType": {
+              "enum": ["image/png", "image/jpeg", "image/webp"],
+              "optional": true
+            }
+          }
+        },
+        "restoreOperations": {
+          "columns": {
+            "workspaceId": { "type": "uuid", "references": "organizations" },
+            "sourceFileId": { "type": "uuid", "references": "files" },
+            "ownerId": "uuid",
+            "status": { "enum": ["incomplete", "active"] },
+            "payloadSha256": "string",
+            "graphSha256": "string",
+            "workspaceName": "string",
+            "workspaceKind": { "enum": ["personal", "business"] },
+            "workspaceCurrency": "string"
+          }
+        },
+        "simplefinAccountLinks": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "connectionId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "simplefinConnections"
+            },
+            "simplefinAccountId": "string",
+            "simplefinOrgId": "string?",
+            "availableBalance": "string?",
+            "balanceDate": "timestamp?"
+          }
+        },
+        "simplefinConnections": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accessUrl": "string",
+            "ownerId": "uuid?",
+            "credentialVersion": "int?",
+            "credentialId": "string?",
+            "prfSalt": "string?",
+            "iv": "string?",
+            "ciphertext": "string?",
+            "lastOutcome": { "enum": ["succeeded", "partial", "failed"], "optional": true },
+            "importedCount": "int?",
+            "existingCount": "int?",
+            "omittedCount": "int?",
+            "status": { "enum": ["active", "error", "revoked"] },
+            "lastSyncAt": "timestamp?",
+            "lastError": "string?",
+            "claimedAt": "timestamp"
+          }
+        },
+        "simplefinSyncAccountResults": {
+          "columns": {
+            "attemptId": { "type": "uuid", "references": "simplefinSyncAttempts" },
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "accountName": "string",
+            "outcome": { "enum": ["unfinished", "succeeded", "partial", "failed", "cancelled"] },
+            "failureCode": {
+              "enum": [
+                "authorization",
+                "passkey",
+                "provider",
+                "mapping",
+                "import",
+                "interrupted",
+                "unexpected"
+              ],
+              "optional": true
+            },
+            "importedCount": "int?",
+            "existingCount": "int?",
+            "omittedCount": "int?"
+          }
+        },
+        "simplefinSyncAttempts": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "connectionId": { "type": "uuid", "references": "simplefinConnections" },
+            "initiatedBy": "uuid",
+            "startedAt": "timestamp",
+            "finishedAt": "timestamp?",
+            "outcome": { "enum": ["unfinished", "succeeded", "partial", "failed", "cancelled"] },
+            "importSettlement": {
+              "enum": ["notStarted", "locallyPersisted", "confirmed", "unresolved"]
+            },
+            "failureCode": {
+              "enum": [
+                "authorization",
+                "passkey",
+                "provider",
+                "mapping",
+                "import",
+                "interrupted",
+                "unexpected"
+              ],
+              "optional": true
+            },
+            "importedCount": "int?",
+            "existingCount": "int?",
+            "omittedCount": "int?"
+          }
+        },
+        "tags": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "initialAvailabilityId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "accountTags"
+            },
+            "name": "string",
+            "kind": { "enum": ["expense", "income"] },
+            "categoryId": { "type": "uuid", "optional": true, "references": "categories" },
+            "archivedAt": "timestamp?"
+          }
+        },
+        "transactionAttachments": {
+          "columns": {
+            "transactionId": { "type": "uuid", "references": "transactions" },
+            "fileId": { "type": "uuid", "references": "files" }
+          }
+        },
+        "transactionBatches": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "name": "string?"
+          }
+        },
+        "transactionTags": {
+          "columns": {
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "accountId": { "type": "uuid", "optional": true, "references": "accounts" },
+            "transactionId": { "type": "uuid", "references": "transactions" },
+            "tagId": { "type": "uuid", "references": "tags" },
+            "assigned": { "type": "boolean", "default": true }
+          }
+        },
+        "transactions": {
+          "columns": {
+            "amountMinor": "bigint",
+            "kind": { "enum": ["expense", "income"] },
+            "currency": "string",
+            "categoryId": { "type": "uuid", "references": "categories" },
+            "accountId": { "type": "uuid", "references": "accounts" },
+            "organizationId": { "type": "uuid", "references": "organizations" },
+            "bookedOn": "string",
+            "description": "string?",
+            "memo": "string?",
+            "paymentMethod": {
+              "enum": ["cash", "check", "transfer", "electronic"],
+              "optional": true
+            },
+            "checkDetailsId": { "type": "uuid", "optional": true, "references": "checkDetails" },
+            "checkId": { "type": "uuid", "optional": true, "references": "checks" },
+            "internalTransferId": {
+              "type": "uuid",
+              "optional": true,
+              "references": "internalTransfers"
+            },
+            "source": { "enum": ["manual", "simplefin"] },
+            "externalId": "string?",
+            "batchId": { "type": "uuid", "optional": true, "references": "transactionBatches" }
+          }
+        },
+        "uploads": {
+          "columns": {
+            "fileId": { "type": "uuid", "references": "files" },
+            "status": { "enum": ["pending", "complete", "failed"] }
+          }
+        }
+      }
     }
   },
   "migrations": [
@@ -2191,6 +2619,7 @@
     },
     {
       "from": "fe2864dcf18d",
+      "to": "ca2855963c66",
       "createTables": [
         "accountCategories",
         "accountShareActions",
@@ -2213,6 +2642,12 @@
         "organizations": { "initialMembershipId": { "add": "uuid", "default": null } },
         "tags": { "initialAvailabilityId": { "add": "uuid", "default": null } },
         "transactionTags": { "accountId": { "add": "uuid", "default": null } }
+      }
+    },
+    {
+      "from": "ca2855963c66",
+      "migrate": {
+        "categories": { "systemPurpose": { "add": { "enum": ["transfer"] }, "default": null } }
       }
     }
   ],

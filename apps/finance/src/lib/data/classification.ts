@@ -16,7 +16,11 @@ export function createCategory(
 	const initialAvailabilityId = accountId === null ? null : crypto.randomUUID()
 	return db
 		.transaction((tx) => {
-			const row = tx.insert(app.categories, { ...category, initialAvailabilityId })
+			const row = tx.insert(app.categories, {
+				...category,
+				systemPurpose: category.systemPurpose ?? null,
+				initialAvailabilityId
+			})
 			if (accountId !== null && initialAvailabilityId !== null)
 				tx.insert(
 					app.accountCategories,

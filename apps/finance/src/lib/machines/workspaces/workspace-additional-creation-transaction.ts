@@ -61,7 +61,11 @@ function stage(transaction: Transaction, { draft }: Attempt) {
 	for (const { id, ...category } of attempt.categories)
 		transaction.insert(
 			app.categories,
-			{ organizationId: attempt.organizationId, ...category },
+			{
+				organizationId: attempt.organizationId,
+				...category,
+				systemPurpose: category.systemPurpose ?? null
+			},
 			{ id }
 		)
 	return workspace

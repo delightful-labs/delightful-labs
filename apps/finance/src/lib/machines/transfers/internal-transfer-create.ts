@@ -1,7 +1,8 @@
-import { isWorkspaceAdmin } from '../../domain/organization-permissions.js'
+import { stableUuid } from '../../domain/stable-uuid.js'
+import { m } from '#lib/paraglide/messages.js'
+import { transactionAttachmentSelectionSchema } from '#lib/domain/transaction-attachments.js'
 import {
 	missingAccountAvailability,
-	systemCategoriesForAccount,
 	type AccountAvailabilityPlan
 } from '../../domain/account-availability.js'
 import { stageAccountAvailability } from '../../data/account-availability.js'
@@ -58,11 +59,14 @@ export type InternalTransferCreateInput = {
 	incomeCurrency: string
 	bookedOn: string
 	description?: string | undefined
+	attachments?: readonly File[] | undefined
 }
 type Identifiers = {
 	expenseTransactionId: string
 	incomeTransactionId: string
 	transferId: string
+	expenseCategoryId: string
+	incomeCategoryId: string
 }
 type Records = {
 	expenseAccount: Account | null
@@ -79,6 +83,7 @@ type Assessment =
 			incomeCategoryId: string
 			expenseCurrency: string
 			incomeCurrency: string
+			categoriesToCreate: readonly { id: string; kind: Category['kind'] }[]
 			availability: readonly AccountAvailabilityPlan[]
 	  }
 	| { outcome: 'denied' | 'incompatible' | 'unavailable' }
@@ -119,7 +124,8 @@ const requestSchema = z.strictObject({
 	expenseCurrency: z.string().regex(/^[A-Z]{3}$/),
 	incomeCurrency: z.string().regex(/^[A-Z]{3}$/),
 	bookedOn: dateOnlyText,
-	description: independentTransactionSchema.options[0].shape.description
+	description: independentTransactionSchema.options[0].shape.description,
+	attachments: transactionAttachmentSelectionSchema
 })
 const validate = createAsyncLogic({
 	run: ({ input }: { input: InternalTransferCreateInput }) =>
@@ -134,17 +140,37 @@ const validate = createAsyncLogic({
 				expenseCurrency: input.expenseCurrency,
 				incomeCurrency: input.incomeCurrency,
 				bookedOn: input.bookedOn,
-				description: input.description
+				description: input.description,
+				attachments: input.attachments
 			})
 		)
 })
+type PreparedImage = { fileName: string; mimeType: string; sizeBytes: number; bytes: Uint8Array }
+const prepareImages = createAsyncLogic({
+	run: ({ input }: { input: InternalTransferCreateInput }): Promise<PreparedImage[]> =>
+		Promise.all(
+			(input.attachments ?? []).map(async (file) => ({
+				fileName: file.name,
+				mimeType: file.type,
+				sizeBytes: file.size,
+				bytes: new Uint8Array(await file.arrayBuffer())
+			}))
+		)
+})
 const allocate = createAsyncLogic({
-	run: (): Promise<Identifiers> =>
-		Promise.resolve({
+	run: async ({ input }: { input: InternalTransferCreateInput }): Promise<Identifiers> => {
+		const [expenseCategoryId, incomeCategoryId] = await Promise.all([
+			stableUuid(input.organizationId, 'category:expense:transfer'),
+			stableUuid(input.organizationId, 'category:income:transfer')
+		])
+		return {
 			expenseTransactionId: crypto.randomUUID(),
 			incomeTransactionId: crypto.randomUUID(),
-			transferId: crypto.randomUUID()
-		})
+			transferId: crypto.randomUUID(),
+			expenseCategoryId,
+			incomeCategoryId
+		}
+	}
 })
 
 const read = createAsyncLogic({
@@ -183,7 +209,11 @@ const read = createAsyncLogic({
 		})
 })
 
-function assess(records: Records, request: InternalTransferCreateInput): Assessment {
+function assess(
+	records: Records,
+	request: InternalTransferCreateInput,
+	identifiers: Identifiers
+): Assessment {
 	const { expenseAccount, incomeAccount, membership, grants, categories, accountCategories } =
 		records
 	if (
@@ -221,33 +251,48 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 		)
 	)
 		return { outcome: 'denied' }
-	function categoryForAccount(accountId: string, kind: 'expense' | 'income') {
-		const linkedIds = accountCategories
-			.filter((link) => link.accountId === accountId)
-			.map((link) => link.categoryId)
-		const choices = isWorkspaceAdmin(membership, request.organizationId)
-			? categories
-			: categories.filter((category) => linkedIds.includes(category.id))
-		return systemCategoriesForAccount(choices, request.organizationId, linkedIds).find(
-			(category) => category.kind === kind
+	const transferCategory = (kind: Category['kind']) =>
+		categories.find(
+			(category) =>
+				category.organizationId === request.organizationId &&
+				category.kind === kind &&
+				category.isSystem &&
+				category.systemPurpose === 'transfer'
 		)
-	}
-	const expenseCategory = categoryForAccount(expenseAccount.id, EXPENSE)
-	const incomeCategory = categoryForAccount(incomeAccount.id, INCOME)
-	if (!expenseCategory || !incomeCategory) return { outcome: 'unavailable' }
+	const expenseCategory = transferCategory(EXPENSE)
+	const incomeCategory = transferCategory(INCOME)
+	if (
+		[expenseCategory, incomeCategory].some(
+			(category) => category && (category.deleted || category.archivedAt !== null)
+		)
+	)
+		return { outcome: 'unavailable' }
+	const expenseCategoryId = expenseCategory?.id ?? identifiers.expenseCategoryId
+	const incomeCategoryId = incomeCategory?.id ?? identifiers.incomeCategoryId
+	const categoriesToCreate: { id: string; kind: Category['kind'] }[] = []
+	if (!expenseCategory) categoriesToCreate.push({ id: expenseCategoryId, kind: EXPENSE })
+	if (!incomeCategory) categoriesToCreate.push({ id: incomeCategoryId, kind: INCOME })
+	if (
+		categoriesToCreate.some((candidate) =>
+			categories.some((category) => category.id === candidate.id)
+		)
+	)
+		return { outcome: 'unavailable' }
+
 	return {
 		outcome: 'eligible',
-		expenseCategoryId: expenseCategory.id,
-		incomeCategoryId: incomeCategory.id,
+		expenseCategoryId,
+		incomeCategoryId,
 		expenseCurrency: expenseAccount.currency,
 		incomeCurrency: incomeAccount.currency,
+		categoriesToCreate,
 		availability: [
 			missingAccountAvailability(
 				{ accountCategories, accountTags: [] },
 				{
 					organizationId: request.organizationId,
 					accountId: expenseAccount.id,
-					categoryIds: [expenseCategory.id],
+					categoryIds: [expenseCategoryId],
 					tagIds: []
 				}
 			),
@@ -256,7 +301,7 @@ function assess(records: Records, request: InternalTransferCreateInput): Assessm
 				{
 					organizationId: request.organizationId,
 					accountId: incomeAccount.id,
-					categoryIds: [incomeCategory.id],
+					categoryIds: [incomeCategoryId],
 					tagIds: []
 				}
 			)
@@ -278,12 +323,27 @@ const stage = createAsyncLogic({
 			tx: Transaction
 			request: InternalTransferCreateInput
 			identifiers: Identifiers
+			images: readonly PreparedImage[]
 			assessment: Assessment
 		}
 	}) =>
 		input.call(() => {
 			const { tx, request, identifiers } = input
 			const assessment = eligibleAssessment(input.assessment)
+			for (const category of assessment.categoriesToCreate)
+				tx.insert(
+					app.categories,
+					{
+						organizationId: request.organizationId,
+						name: m['defaults.categories.transfer'](),
+						kind: category.kind,
+						isSystem: true,
+						systemPurpose: 'transfer',
+						deleted: false,
+						archivedAt: null
+					},
+					{ id: category.id }
+				)
 			for (const availability of assessment.availability) stageAccountAvailability(tx, availability)
 			const common = {
 				organizationId: request.organizationId,
@@ -334,11 +394,30 @@ const stage = createAsyncLogic({
 				},
 				{ id: identifiers.transferId }
 			)
+			for (const transactionId of [
+				identifiers.expenseTransactionId,
+				identifiers.incomeTransactionId
+			]) {
+				for (const image of input.images) {
+					const file = tx.insert(app.files, {
+						transactionId,
+						fileName: image.fileName,
+						mimeType: image.mimeType,
+						sizeBytes: image.sizeBytes,
+						data: image.bytes
+					})
+					tx.insert(app.transactionAttachments, { transactionId, fileId: file.id })
+				}
+			}
 			return Promise.resolve()
 		})
 })
 
-type Prepared = { request: InternalTransferCreateInput; identifiers: Identifiers }
+type Prepared = {
+	request: InternalTransferCreateInput
+	identifiers: Identifiers
+	images: readonly PreparedImage[]
+}
 type Receipt = { id: string; expenseTransactionId: string; incomeTransactionId: string }
 type DomainInput = TransactionDomainInput<Prepared, Transaction>
 type DomainContext = DomainInput & {
@@ -398,7 +477,11 @@ const domain = setup({
 							choice: ({ context, value }) => {
 								if (matchesState({ running: { control: 'interrupted' } }, value))
 									return { target: 'blocked', context: { assessment: { outcome: 'unavailable' } } }
-								const assessment = assess(required(context.records), context.attempt.draft.request)
+								const assessment = assess(
+									required(context.records),
+									context.attempt.draft.request,
+									context.attempt.draft.identifiers
+								)
 								return {
 									target: assessment.outcome === 'eligible' ? 'ready' : 'blocked',
 									context: { assessment }
@@ -431,6 +514,7 @@ const domain = setup({
 									call: context.call,
 									request: context.attempt.draft.request,
 									identifiers: context.attempt.draft.identifiers,
+									images: context.attempt.draft.images,
 									assessment: eligibleAssessment(context.assessment)
 								}),
 								onDone: { target: '#transfer-create-domain.done' }
@@ -509,9 +593,10 @@ export function createInternalTransferCreateMachine() {
 		transaction: ActorRefFrom<ReturnType<typeof transaction>> | undefined
 		request: InternalTransferCreateInput
 		identifiers: Identifiers | undefined
+		images: readonly PreparedImage[]
 		result: InternalTransferCreateResult | undefined
 	}
-	const actors = { validate, allocate }
+	const actors = { validate, allocate, prepareImages }
 	return setup({
 		schemas: {
 			input: types<InternalTransferCreateInput>(),
@@ -521,6 +606,7 @@ export function createInternalTransferCreateMachine() {
 			children: {
 				validate: types<ActorRefFrom<typeof validate>>(),
 				allocate: types<ActorRefFrom<typeof allocate>>(),
+				prepareImages: types<ActorRefFrom<typeof prepareImages>>(),
 				transaction: types<ActorRefFrom<ReturnType<typeof transaction>>>()
 			}
 		},
@@ -530,6 +616,7 @@ export function createInternalTransferCreateMachine() {
 		context: ({ input }) => ({
 			request: input,
 			identifiers: undefined,
+			images: [],
 			result: undefined,
 			transaction: undefined
 		}),
@@ -564,7 +651,7 @@ export function createInternalTransferCreateMachine() {
 										if (!matchesState({ running: { control: 'active' } }, value))
 											return { target: 'finishing' }
 										return event.output.success
-											? { target: 'allocating' }
+											? { target: 'preparingImages' }
 											: {
 													target: 'finishing',
 													context: {
@@ -579,9 +666,21 @@ export function createInternalTransferCreateMachine() {
 									onError: { target: 'finishing' }
 								}
 							},
+							preparingImages: {
+								invoke: {
+									src: 'prepareImages',
+									input: ({ context }) => context.request,
+									onDone: ({ event, value }) =>
+										matchesState({ running: { control: 'active' } }, value)
+											? { target: 'allocating', context: { images: event.output } }
+											: { target: 'finishing' },
+									onError: { target: 'finishing' }
+								}
+							},
 							allocating: {
 								invoke: {
 									src: 'allocate',
+									input: ({ context }) => context.request,
 									onDone: ({ event, value }) =>
 										matchesState({ running: { control: 'active' } }, value)
 											? { target: 'operating', context: { identifiers: event.output } }
@@ -599,7 +698,8 @@ export function createInternalTransferCreateMachine() {
 													operationId: required(context.identifiers).transferId,
 													draft: {
 														request: context.request,
-														identifiers: required(context.identifiers)
+														identifiers: required(context.identifiers),
+														images: context.images
 													}
 												}
 											}
@@ -670,7 +770,12 @@ export function createInternalTransferCreateMachine() {
 					}
 				}
 			},
-			terminal: { type: 'final' }
+			terminal: {
+				type: 'final',
+				entry: ({ context }) => ({
+					context: { images: [], request: { ...context.request, attachments: [] } }
+				})
+			}
 		}
 	})
 }

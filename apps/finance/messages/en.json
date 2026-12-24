@@ -152,6 +152,7 @@
 			"other_income": "Other income",
 			"salary": "Salary",
 			"transport": "Transport",
+			"transfer": "Transfer",
 			"uncategorized": "Uncategorized"
 		},
 		"workspace": "Personal workspace"

@@ -10,7 +10,12 @@ export type Organization = Omit<
 export type OrganizationMember = RowOf<typeof app.organizationMembers>
 export type AccountMembership = RowOf<typeof app.accountMemberships>
 export type Account = RowOf<typeof app.accounts>
-export type Category = Omit<RowOf<typeof app.categories>, 'initialAvailabilityId'>
+export type Category = Omit<
+	RowOf<typeof app.categories>,
+	'initialAvailabilityId' | 'systemPurpose'
+> & {
+	systemPurpose?: RowOf<typeof app.categories>['systemPurpose'] | undefined
+}
 export type AccountCategory = RowOf<typeof app.accountCategories>
 export type AccountTag = RowOf<typeof app.accountTags>
 export type Tag = Omit<RowOf<typeof app.tags>, 'initialAvailabilityId'>
@@ -35,6 +40,7 @@ export const categoryQuery = app.categories.select(
 	'name',
 	'kind',
 	'isSystem',
+	'systemPurpose',
 	'deleted',
 	'archivedAt'
 )

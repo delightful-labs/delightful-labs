@@ -105,6 +105,7 @@ const rows = {
 		name: text.min(1),
 		kind,
 		isSystem: z.boolean(),
+		systemPurpose: z.literal('transfer').nullable().optional(),
 		deleted: z.boolean().optional(),
 		archivedAt: z.date().nullable()
 	}),

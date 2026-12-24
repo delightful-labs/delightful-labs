@@ -10,6 +10,7 @@ export type AccountAvailabilityFacts = Readonly<{
 		organizationId: string
 		kind: 'expense' | 'income'
 		isSystem: boolean
+		systemPurpose?: 'transfer' | null | undefined
 		deleted: boolean
 		archivedAt: number | null
 	}[]

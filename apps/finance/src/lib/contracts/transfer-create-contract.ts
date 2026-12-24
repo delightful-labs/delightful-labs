@@ -41,6 +41,7 @@ export type InternalTransferEntryValues = {
 	incomeCurrency: string
 	bookedOn: string
 	description?: string | undefined
+	attachments?: readonly File[] | undefined
 }
 
 export type InternalTransferCreated = {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { stableUuid } from '#lib/domain/stable-uuid.js'
 import { Transaction } from 'jazz-tools'
 import { app } from '#lib/queries.js'
 import { createInternalTransferCreateMachine } from './internal-transfer-create.js'
@@ -29,6 +30,8 @@ function fixture(
 		expenseAmountMinor?: number
 		incomeAmountMinor?: number
 		description?: string
+		attachments?: readonly File[]
+		legacy?: boolean
 	} = {}
 ) {
 	const tx = new Transaction('mergeable', () => {
@@ -61,7 +64,8 @@ function fixture(
 	const expenseCategory = {
 		id: '99999999-9999-4999-8999-999999999999',
 		organizationId,
-		name: 'Expense',
+		name: 'Transfer',
+		systemPurpose: 'transfer',
 		kind: 'expense',
 		isSystem: true,
 		archivedAt: null,
@@ -70,7 +74,8 @@ function fixture(
 	const incomeCategory = {
 		id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 		organizationId,
-		name: 'Income',
+		name: 'Transfer',
+		systemPurpose: 'transfer',
 		kind: 'income',
 		isSystem: true,
 		archivedAt: null,
@@ -84,7 +89,21 @@ function fixture(
 	const all = vi
 		.spyOn(tx, 'all')
 		.mockResolvedValueOnce([])
-		.mockResolvedValueOnce([expenseCategory, incomeCategory])
+		.mockResolvedValueOnce([
+			{
+				...expenseCategory,
+				id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+				name: 'Uncategorized',
+				systemPurpose: null
+			},
+			{
+				...incomeCategory,
+				id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+				name: 'Uncategorized',
+				systemPurpose: null
+			},
+			...(options.legacy ? [] : [expenseCategory, incomeCategory])
+		])
 		.mockResolvedValueOnce([
 			{
 				id: 'expense-default',
@@ -102,7 +121,7 @@ function fixture(
 	const inserted: { table: unknown; row: unknown; options: unknown }[] = []
 	const insert = vi.spyOn(tx, 'insert').mockImplementation((table, row, options) => {
 		inserted.push({ table, row, options })
-		return { id: options?.id ?? '' } as never
+		return { id: options?.id ?? 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' } as never
 	})
 	const rollback = vi.spyOn(tx, 'rollback').mockResolvedValue(true)
 	const wait = vi.fn(async (): Promise<void> => undefined)
@@ -133,7 +152,8 @@ function fixture(
 			expenseCurrency: options.submittedExpenseCurrency ?? options.expenseCurrency ?? 'USD',
 			incomeCurrency: options.submittedIncomeCurrency ?? options.incomeCurrency ?? 'USD',
 			bookedOn: '2026-10-25',
-			description: options.description
+			description: options.description,
+			attachments: options.attachments
 		}
 	})
 	actors.push(actor)
@@ -296,6 +316,109 @@ describe('internal transfer create machine', () => {
 			expect.objectContaining({ kind: 'income', description: expected })
 		])
 		expect(f.commit).toHaveBeenCalledOnce()
+	})
+
+	it('adds stable Transfer categories and account links for an existing workspace in the same commit', async () => {
+		const f = fixture({ legacy: true })
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toMatchObject({ outcome: 'succeeded' })
+		const expenseCategoryId = await stableUuid(organizationId, 'category:expense:transfer')
+		const incomeCategoryId = await stableUuid(organizationId, 'category:income:transfer')
+		expect(f.inserted.filter(({ table }) => table === app.categories)).toEqual([
+			expect.objectContaining({
+				options: { id: expenseCategoryId },
+				row: expect.objectContaining({
+					kind: 'expense',
+					name: 'Transfer',
+					isSystem: true,
+					systemPurpose: 'transfer'
+				})
+			}),
+			expect.objectContaining({
+				options: { id: incomeCategoryId },
+				row: expect.objectContaining({
+					kind: 'income',
+					name: 'Transfer',
+					isSystem: true,
+					systemPurpose: 'transfer'
+				})
+			})
+		])
+		expect(
+			f.inserted.filter(({ table }) => table === app.transactions).map(({ row }) => row)
+		).toEqual([
+			expect.objectContaining({ categoryId: expenseCategoryId }),
+			expect.objectContaining({ categoryId: incomeCategoryId })
+		])
+		expect(
+			f.inserted.filter(({ table }) => table === app.accountCategories).map(({ row }) => row)
+		).toEqual([
+			expect.objectContaining({ accountId: expenseAccountId, categoryId: expenseCategoryId }),
+			expect.objectContaining({ accountId: incomeAccountId, categoryId: incomeCategoryId })
+		])
+		expect(f.commit).toHaveBeenCalledOnce()
+	})
+
+	it('stages the same image bytes separately for both transactions in the atomic commit', async () => {
+		const bytes = new Uint8Array([1, 2, 3, 4])
+		const f = fixture({ attachments: [new File([bytes], 'receipt.png', { type: 'image/png' })] })
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toMatchObject({ outcome: 'succeeded' })
+		expect(f.inserted.filter(({ table }) => table === app.files).map(({ row }) => row)).toEqual([
+			expect.objectContaining({
+				transactionId: expenseTransactionId,
+				fileName: 'receipt.png',
+				mimeType: 'image/png',
+				sizeBytes: 4,
+				data: bytes
+			}),
+			expect.objectContaining({
+				transactionId: incomeTransactionId,
+				fileName: 'receipt.png',
+				mimeType: 'image/png',
+				sizeBytes: 4,
+				data: bytes
+			})
+		])
+		expect(f.inserted.filter(({ table }) => table === app.transactionAttachments)).toHaveLength(2)
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(done.context.images).toEqual([])
+	})
+
+	it('rejects invalid attachments before opening a transaction', async () => {
+		const f = fixture({ attachments: [new File(['text'], 'receipt.txt', { type: 'text/plain' })] })
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toMatchObject({ outcome: 'invalid', settlement: 'notStarted' })
+		expect(f.beginTransaction).not.toHaveBeenCalled()
+	})
+
+	it.each(['CANCEL', 'SHUTDOWN'] satisfies ('CANCEL' | 'SHUTDOWN')[])(
+		'honors %s while reading an image before any database write',
+		async (type) => {
+			const file = new File(['image'], 'receipt.png', { type: 'image/png' })
+			const pending = Promise.withResolvers<ArrayBuffer>()
+			const read = vi.spyOn(file, 'arrayBuffer').mockReturnValue(pending.promise)
+			const f = fixture({ attachments: [file] })
+			await vi.waitFor(() => expect(read).toHaveBeenCalledOnce())
+			f.actor.send({ type })
+			pending.resolve(new ArrayBuffer(5))
+			const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+			expect(done.output).toMatchObject({
+				outcome: type === 'CANCEL' ? 'cancelled' : 'closed',
+				settlement: 'notStarted'
+			})
+			expect(f.beginTransaction).not.toHaveBeenCalled()
+			expect(done.context.images).toEqual([])
+		}
+	)
+
+	it('does not open a transaction when reading an image fails', async () => {
+		const file = new File(['image'], 'receipt.png', { type: 'image/png' })
+		vi.spyOn(file, 'arrayBuffer').mockRejectedValue(new Error('file unavailable'))
+		const f = fixture({ attachments: [file] })
+		const done = await waitFor(f.actor, (snapshot) => snapshot.status === 'done')
+		expect(done.output).toMatchObject({ outcome: 'unavailable', settlement: 'notStarted' })
+		expect(f.beginTransaction).not.toHaveBeenCalled()
 	})
 
 	it('records separately entered amounts and currencies for different-currency accounts', async () => {

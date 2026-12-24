@@ -149,3 +149,29 @@ Users can unlink a pair and can edit ordinary transaction details without accide
 - Apply the active workspace and account filters. Selecting either endpoint account includes the pair; selecting no accounts shows the existing empty-selection feedback. Show no counterpart information unless both transactions and accounts are readable. Omit pending/conflicted relationships.
 - Use the same desktop sidebar and mobile list/detail workspace as income and expenses, including on `/transfers/new`. Row selection opens `/transfers/[id]` with a prefilled saved-transfer form showing both sides and links to each transaction editor. Preserve the existing rule requiring unlinking before changes to linked financial fields; the saved-transfer fields are disabled. Shared visual components remain pure and receive data/snippets through props. Reuse existing messages without catalog changes.
 - Transfer detail IDs are resolved in the browser and MUST NOT be prerendered as build-time entries. Production offline navigation to a UUID transfer detail uses the same public shell fallback as income and expense details, preserving its URL and loading saved values through Jazz.
+
+
+## Transfer creation metadata
+
+New transfers accept an optional shared description and the existing image picker.
+Both transactions receive the description, their direction-specific built-in Transfer
+category, and independently authorized copies of the selected image bytes. Ordinary
+transaction defaults remain Uncategorized. New workspaces seed the protected pair;
+existing workspaces add missing Transfer definitions and account availability in the
+same atomic create write. Historical transfers are not rewritten.
+
+The existing scoped transfer actor owns validation, image-byte acquisition, identifier
+allocation, and the native transaction workflow. Invalid files fail before acquisition
+of a transaction; unreadable files fail before opening one. Transaction-local reads
+feed the existing eligibility choice, which produces explicit category and availability
+additions. The staging actor writes only that selected batch. Existing cancellation,
+scope invalidation, shutdown, rollback and uncertain-settlement ownership remains in
+the native transaction lifecycle; image preparation checks interruption before opening
+it. Terminal controller snapshots release transient file/byte references.
+
+Category purpose is additive, nullable for existing records, preserved by backup and
+restore, and immutable through category updates. Only active workspace writers may
+create built-in Transfer definitions or expose them to writable accounts. Built-in
+labels are readable to active workspace members; transaction and image contents keep
+their existing account-specific permissions. No user-owned category is identified by
+its translated display name.

@@ -8,6 +8,7 @@ export function workspaceStarterCategories(): {
 	name: string
 	kind: Category['kind']
 	isSystem: boolean
+	systemPurpose?: 'transfer'
 }[] {
 	return [
 		{
@@ -21,6 +22,20 @@ export function workspaceStarterCategories(): {
 			name: m['defaults.categories.uncategorized'](),
 			kind: INCOME,
 			isSystem: true
+		},
+		{
+			key: 'transfer',
+			name: m['defaults.categories.transfer'](),
+			kind: EXPENSE,
+			isSystem: true,
+			systemPurpose: 'transfer'
+		},
+		{
+			key: 'transfer',
+			name: m['defaults.categories.transfer'](),
+			kind: INCOME,
+			isSystem: true,
+			systemPurpose: 'transfer'
 		},
 		{
 			key: 'groceries',

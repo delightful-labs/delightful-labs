@@ -668,6 +668,7 @@ export function createFinanceWorkerBinding({
 								name: row.name,
 								kind: row.kind,
 								isSystem: row.isSystem,
+								systemPurpose: row.systemPurpose ?? null,
 								deleted: row.deleted,
 								archivedAt: row.archivedAt ?? null
 							})

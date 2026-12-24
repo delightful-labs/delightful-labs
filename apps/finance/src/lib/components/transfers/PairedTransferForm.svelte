@@ -7,6 +7,7 @@
 	import { amountInputPattern } from '#lib/domain/money.js'
 	import { todayDateOnly } from '#lib/domain/date-only.js'
 	import FormFeedback from '../forms/FormFeedback.svelte'
+	import TransactionImageInput from '../transactions/TransactionImageInput.svelte'
 	import FormContent from '../forms/FormContent.svelte'
 
 	let {
@@ -157,6 +158,13 @@
 				aria-invalid={fieldInvalid('bookedOn') || undefined}
 				required
 			/>
+		{/if}
+	{/snippet}
+	{#snippet supplemental(form)}
+		{#if form.content.kind !== 'success'}
+			{#key view.draftRevision}
+				<TransactionImageInput id="transfer-attachments" disabled={!form.fieldsEditable} />
+			{/key}
 		{/if}
 	{/snippet}
 	{#snippet controls(form)}
