@@ -58,6 +58,16 @@ export const operation149 = async (organizationId: string) => {
 
 export const operation172 = () => window.workspacePermissionTest.userId
 
+export async function readProfileAttribution(organizationId: string) {
+	const { app, db, userId } = window.workspacePermissionTest
+	const [profile, membership] = await Promise.all([
+		db.one(app.profiles.where({ userId }), { tier: 'remote' }),
+		db.one(app.organizationMembers.where({ userId, organizationId }), { tier: 'remote' })
+	])
+	if (!profile) throw new Error('Missing recipient profile')
+	return { profileId: profile.id, membership }
+}
+
 export const operation177 = async ({
 	organizationId,
 	subjectId,

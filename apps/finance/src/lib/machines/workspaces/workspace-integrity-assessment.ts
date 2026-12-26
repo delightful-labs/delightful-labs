@@ -1,4 +1,3 @@
-import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import type { RowOf } from 'jazz-tools'
 import { app, type Organization, type OrganizationMember } from '../../queries.js'
 import { setup, types } from 'xstate'
@@ -115,25 +114,16 @@ export const workspaceIntegrityAssessment = setup({
 				if (context.records.memberships[0]?.profileId === context.profileId) {
 					return { target: 'classifying' }
 				}
-				if (
-					[ORGANIZATION_ROLE.OWNER, ORGANIZATION_ROLE.ADMIN].some(
-						(role) => role === context.records.memberships[0]?.role
-					)
-				) {
-					return {
-						target: 'classifying',
-						context: {
-							plan: (({ context }) => {
-								const membership = context.records.memberships[0]
-								if (!membership) throw new Error('Missing assessed membership')
-								return {
-									profileLink: { membershipId: membership.id, profileId: context.profileId }
-								}
-							})(args)
+				const membership = context.records.memberships[0]
+				if (!membership) throw new Error('Missing assessed membership')
+				return {
+					target: 'classifying',
+					context: {
+						plan: {
+							profileLink: { membershipId: membership.id, profileId: context.profileId }
 						}
 					}
 				}
-				return { target: 'classifying', context: { issues: ['profileLink'] } }
 			}
 		},
 		classifying: {

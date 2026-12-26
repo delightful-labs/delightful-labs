@@ -5,7 +5,7 @@ describe('workspace integrity assessment', () => {
 	it('accepts consistent profile and membership records without category data', () => {
 		expect(assess().output).toEqual({ outcome: 'complete' })
 	})
-	for (const role of ['owner', 'admin'] satisfies (typeof membership.role)[]) {
+	for (const role of ['owner', 'admin', 'member', 'viewer'] satisfies (typeof membership.role)[]) {
 		it(`allows ${role} to repair the existing profile link`, () => {
 			const result = assess({ records: brokenRecordsWithRole(role) })
 			expect(result.value).toBe('repair')
@@ -17,25 +17,16 @@ describe('workspace integrity assessment', () => {
 			})
 		})
 	}
-	it('retains a profile-link issue for members without repair authority', () => {
-		expect(assess({ records: brokenRecordsWithRole('member') }).output).toEqual({
-			outcome: 'partial',
-			issues: ['profileLink']
+	for (const role of ['member', 'viewer'] satisfies (typeof membership.role)[]) {
+		it(`repairs an outdated ${role} link without relying on workspace ownership`, () => {
+			const snapshot = records({ memberships: [{ ...membership, role, profileId: membership.id }] })
+			expect(snapshot.organizations[0]?.ownerId).not.toBe(scope.userId)
+			expect(assess({ records: snapshot }).output).toEqual({
+				outcome: 'repair',
+				plan: { profileLink: { membershipId: membership.id, profileId: scope.profileId } }
+			})
 		})
-	})
-	it('does not grant viewer repair authority from workspace creator identity', () => {
-		const snapshot = brokenRecordsWithRole('viewer')
-		snapshot.organizations = snapshot.organizations.map((row) => ({
-			...row,
-			ownerId: scope.userId
-		}))
-		const result = assess({ records: snapshot })
-		expect(result.value).toBe('partial')
-		expect(result.output).toEqual({
-			outcome: 'partial',
-			issues: ['profileLink']
-		})
-	})
+	}
 	for (const [name, snapshot] of [
 		['missing membership', records({ memberships: [] })],
 		['missing workspace', records({ organizations: [] })],
