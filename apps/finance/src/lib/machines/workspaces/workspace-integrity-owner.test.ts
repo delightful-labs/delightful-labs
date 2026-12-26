@@ -127,24 +127,28 @@ describe('integrity binding ownership', () => {
 				.every((event) => event.report.request.generation === 2)
 		).toBe(true)
 	})
-	it('reports the existing usable profile-attribution partial policy', async () => {
-		const rows = records()
-		rows.memberships = rows.memberships.map((row) => ({ ...row, profileId: null, role: 'member' }))
-		const f = integrityFixture(rows)
-		const { actor, reports } = start(f, { ...binding, role: 'member' })
-		await waitFor(actor, (snapshot) => snapshot.matches('partial'))
-		const report = reports().at(-1)?.report
-		expect(report?.status).toMatchObject({
-			kind: 'partial',
-			issues: ['profileLink'],
-			access: 'usable'
+	for (const role of ['member', 'viewer'] satisfies (typeof membership.role)[]) {
+		it(`clears the ${role} integrity notice after profile-link settlement`, async () => {
+			const f = integrityFixture(
+				records({ memberships: [{ ...membership, role, profileId: null }] })
+			)
+			const pending = Promise.withResolvers<void>()
+			f.wait.mockReturnValue(pending.promise)
+			const { actor, reports } = start(f, { ...binding, role })
+			await vi.waitFor(() => expect(f.wait).toHaveBeenCalledOnce())
+			expect(reports().at(-1)?.report.status.kind).toBe('checking')
+			pending.resolve()
+			await waitFor(actor, (snapshot) => snapshot.matches('complete'))
+			const report = reports().at(-1)?.report
+			expect(report?.status).toEqual({ kind: 'complete', settlement: 'locallyPersisted' })
+			expect(selectWorkspaceIntegrityView(report)).toEqual({ mode: 'complete', canRetry: false })
 		})
-		expect(selectWorkspaceIntegrityView(report)).toEqual({ mode: 'partial', canRetry: true })
-	})
-	it('keeps viewer access usable when only profile attribution needs repair', async () => {
+	}
+	it('keeps local viewer access usable when repair authority is unavailable', async () => {
 		const f = integrityFixture(
 			records({ memberships: [{ ...membership, role: 'viewer', profileId: null }] })
 		)
+		f.getConfig.mockReturnValue({})
 		const { actor, reports } = start(f, { ...binding, role: 'viewer' })
 		await waitFor(actor, (snapshot) => snapshot.matches('partial'))
 		expect(reports().at(-1)?.report.status).toMatchObject({
@@ -186,6 +190,7 @@ describe('finite integrity resource release', () => {
 		const f = integrityFixture(
 			records({ memberships: [{ ...membership, role: 'viewer', profileId: null }] })
 		)
+		f.getConfig.mockReturnValue({})
 		const { actor } = start(f, { ...binding, role: 'viewer' })
 		await waitFor(actor, (snapshot) => snapshot.matches('partial'))
 		actor.send({ type: 'SHUTDOWN' })

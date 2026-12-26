@@ -1,6 +1,7 @@
 import { newEntry } from './operations/transaction-edit.operations.js'
 import * as provider from './provider.js'
 import * as controls from './controls.js'
+import { readProfileAttribution } from './operations/permissions.operations.js'
 import { releaseWorkspaceJournal } from './journal-control.js'
 import { failPreferencesStorage } from './fail-account-storage-once.js'
 import { operation9 as fixture0 } from './operations/account-order.operations.js'
@@ -297,6 +298,7 @@ export const operations = {
 	'permissions.e2e:126': fixture72,
 	'permissions.e2e:149': fixture73,
 	'permissions.e2e:172': fixture74,
+	'profile-attribution.snapshot': readProfileAttribution,
 	'permissions.e2e:177': fixture75,
 	'permissions.e2e:263': fixture76,
 	'permissions.e2e:298': fixture77,

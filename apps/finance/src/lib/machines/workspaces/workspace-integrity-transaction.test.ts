@@ -46,21 +46,19 @@ describe('workspace integrity transaction ownership', () => {
 		expect(f.update).not.toHaveBeenCalled()
 		expect(f.rollback).toHaveBeenCalledTimes(1)
 	})
-	it('does not write using lost role authority', async () => {
+	it('repairs only attribution after a concurrent demotion to viewer', async () => {
 		const f = integrityFixture(
 			brokenRecords(),
 			brokenRecords(),
 			records({ memberships: [{ ...membership, profileId: null, role: 'viewer' }] })
 		)
 		const done = await waitFor(f.transaction(), (s) => s.status === 'done')
-		expect(done.output).toEqual({
-			outcome: 'partial',
-			settlement: 'notStarted',
-			issues: ['profileLink']
-		})
+		expect(done.output).toEqual({ outcome: 'complete', settlement: 'locallyPersisted' })
 		expect(f.insert).not.toHaveBeenCalled()
-		expect(f.update).not.toHaveBeenCalled()
-		expect(f.commit).not.toHaveBeenCalled()
+		expect(f.update).toHaveBeenCalledExactlyOnceWith(app.organizationMembers, membership.id, {
+			profileId: scope.profileId
+		})
+		expect(f.commit).toHaveBeenCalledOnce()
 	})
 	it('rejects a transaction repair that differs from the confirmed profile link', async () => {
 		const f = integrityFixture()

@@ -53,20 +53,19 @@ describe('selected workspace integrity coordination', () => {
 		expect(f.discover).toHaveBeenCalledTimes(3)
 		expect(f.beginTransaction).not.toHaveBeenCalled()
 	})
-	it('does not attempt unauthorized viewer repair or require the network for that outcome', async () => {
-		const snapshot = records({
-			memberships: [{ ...membership, role: 'viewer', profileId: null }]
+	for (const role of ['member', 'viewer'] satisfies (typeof membership.role)[]) {
+		it(`confirms and repairs a ${role} profile link`, async () => {
+			const f = integrityFixture(
+				records({ memberships: [{ ...membership, role, profileId: null }] })
+			)
+			const done = await waitFor(f.coordinator(), (s) => s.status === 'done')
+			expect(done.output).toEqual({ outcome: 'complete', settlement: 'locallyPersisted' })
+			expect(f.discover).toHaveBeenCalledTimes(6)
+			for (const [, options] of f.discover.mock.calls.slice(3))
+				expect(options).toEqual({ tier: ReadTier.Remote })
+			expect(f.commit).toHaveBeenCalledOnce()
 		})
-		const f = integrityFixture(snapshot)
-		const done = await waitFor(f.coordinator(), (s) => s.status === 'done')
-		expect(done.output).toEqual({
-			outcome: 'partial',
-			settlement: 'notStarted',
-			issues: ['profileLink']
-		})
-		expect(f.discover).toHaveBeenCalledTimes(3)
-		expect(f.beginTransaction).not.toHaveBeenCalled()
-	})
+	}
 	it('does not recreate access that remote discovery says has disappeared', async () => {
 		const f = integrityFixture(brokenRecords(), records({ memberships: [] }))
 		const done = await waitFor(f.coordinator(), (s) => s.status === 'done')
@@ -77,16 +76,13 @@ describe('selected workspace integrity coordination', () => {
 		})
 		expect(f.beginTransaction).not.toHaveBeenCalled()
 	})
-	it('does not write if a concurrent remote role change removes repair authority', async () => {
+	it('repairs self-attribution after a concurrent demotion to viewer', async () => {
 		const remote = records({ memberships: [{ ...membership, role: 'viewer', profileId: null }] })
 		const f = integrityFixture(brokenRecords(), remote)
 		const done = await waitFor(f.coordinator(), (s) => s.status === 'done')
-		expect(done.output).toEqual({
-			outcome: 'partial',
-			settlement: 'notStarted',
-			issues: ['profileLink']
-		})
-		expect(f.beginTransaction).not.toHaveBeenCalled()
+		expect(done.output).toEqual({ outcome: 'complete', settlement: 'locallyPersisted' })
+		expect(f.commit).toHaveBeenCalledOnce()
+		expect(f.insert).not.toHaveBeenCalled()
 	})
 	it('surfaces remote read failure without writing or automatically retrying', async () => {
 		const f = integrityFixture()

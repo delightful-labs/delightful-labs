@@ -122,6 +122,87 @@ async function start(page: Page) {
 	await financeFixture(page, 'permissions.e2e:98')
 }
 
+for (const role of ['member', 'viewer'] satisfies Role[]) {
+	test(
+		`shared ${role} profile attribution repairs automatically and survives reload`,
+		{ tag: ['@permissions', '@workspaces', '@accounts'] },
+		async ({ page, browser }) => {
+			await start(page)
+			const organizationId = await page
+				.getByLabel('Current Workspace', { exact: true })
+				.inputValue()
+			const context = await browser.newContext({ baseURL: new URL(page.url()).origin })
+			try {
+				const subject = await context.newPage()
+				await start(subject)
+				const subjectId = await financeFixture(subject, 'permissions.e2e:172')
+				const before = await financeFixture(subject, 'profile-attribution.snapshot', organizationId)
+				expect(before.membership).toBeNull()
+				const fixture = await financeFixture(page, 'permissions.e2e:177', {
+					organizationId,
+					subjectId,
+					role,
+					mode: 'selected',
+					grant: 'write'
+				})
+				const shared = await financeFixture(subject, 'profile-attribution.snapshot', organizationId)
+				expect(shared.membership).toMatchObject({
+					profileId: null,
+					role,
+					accountAccessMode: 'selected'
+				})
+				await subject.goto(`/accounts?workspace=${organizationId}`)
+				await expect(subject.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible()
+				await financeFixture(subject, 'permissions.e2e:98')
+				await expect
+					.poll(async () => financeFixture(subject, 'profile-attribution.snapshot', organizationId))
+					.toMatchObject({
+						profileId: before.profileId,
+						membership: {
+							userId: subjectId,
+							organizationId,
+							profileId: before.profileId,
+							role,
+							accountAccessMode: 'selected'
+						}
+					})
+				const repaired = await financeFixture(
+					subject,
+					'profile-attribution.snapshot',
+					organizationId
+				)
+				const notice =
+					'Some required workspace records need repair. An administrator may be needed to repair profile attribution.'
+				await expect(subject.getByText(notice, { exact: true })).toHaveCount(0)
+				await subject.reload()
+				await expect(
+					subject.getByRole('main').getByRole('cell', { name: 'Shared checking', exact: true })
+				).toBeVisible()
+				await financeFixture(subject, 'permissions.e2e:98')
+				await expect
+					.poll(async () => financeFixture(subject, 'profile-attribution.snapshot', organizationId))
+					.toEqual(repaired)
+				await expect(
+					subject.getByRole('main').getByRole('cell', { name: 'Shared checking', exact: true })
+				).toBeVisible()
+				await expect(subject.getByText(notice, { exact: true })).toHaveCount(0)
+				const outcome = await financeFixture(subject, 'permissions.e2e:298', {
+					id: fixture.firstId,
+					organizationId,
+					read: true,
+					categoryId: fixture.categoryId
+				})
+				if (role === 'viewer')
+					expect(outcome.transaction).toMatch(/AuthorizationDenied|permission_denied/)
+				else expect(outcome.transaction).toBe('accepted')
+				expect(outcome.settings).toMatch(/AuthorizationDenied|permission_denied/)
+			} finally {
+				await context.close()
+			}
+		}
+	)
+}
+
 test(
 	'cannot move a category into an unrelated workspace',
 	{ tag: ['@permissions', '@workspaces', '@categories'] },
