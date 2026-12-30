@@ -1,3 +1,4 @@
+import { createInternalTransferEditMachine } from './internal-transfer-edit.js'
 import { setup, types } from 'xstate'
 import { createInternalTransferCreateMachine } from './internal-transfer-create.js'
 import {
@@ -50,6 +51,7 @@ function deleteRequest(
 export function createTransferMutationExecution() {
 	const actors = {
 		create: createInternalTransferCreateMachine(),
+		edit: createInternalTransferEditMachine(),
 		link: internalTransferLinkMachine,
 		unlink: internalTransferUnlinkMachine,
 		delete: internalTransferDeleteMachine
@@ -64,6 +66,7 @@ export function createTransferMutationExecution() {
 			output: types<TransferMutationResponse>(),
 			events: { SHUTDOWN: types() },
 			children: {
+				edit: types<import('xstate').ActorRefFrom<typeof actors.edit>>(),
 				create: types<import('xstate').ActorRefFrom<typeof actors.create>>(),
 				link: types<import('xstate').ActorRefFrom<typeof actors.link>>(),
 				unlink: types<import('xstate').ActorRefFrom<typeof actors.unlink>>(),
@@ -84,17 +87,39 @@ export function createTransferMutationExecution() {
 				initial: 'selecting',
 				on: {
 					SHUTDOWN: ({ children }, enq) => {
-						for (const child of [children.create, children.link, children.unlink, children.delete])
+						for (const child of [
+							children.edit,
+							children.create,
+							children.link,
+							children.unlink,
+							children.delete
+						])
 							if (child?.getSnapshot().status === 'active') enq.sendTo(child, { type: 'SHUTDOWN' })
 					}
 				},
 				states: {
 					selecting: {
 						always: ({ context }) => {
+							if (context.request.operation === 'edit') return { target: 'editing' }
 							if (context.request.operation === 'create') return { target: 'creating' }
 							if (context.request.operation === 'link') return { target: 'linking' }
 							if (context.request.operation === 'unlink') return { target: 'unlinking' }
 							return { target: 'deleting' }
+						}
+					},
+					editing: {
+						invoke: {
+							id: 'edit',
+							src: 'edit',
+							input: ({ context }) => {
+								if (context.request.operation !== 'edit')
+									throw new Error('Unexpected transfer edit request')
+								return context.request.input
+							},
+							onDone: ({ event }) => ({
+								target: '#transfer-execution-done',
+								context: { result: { operation: 'edit', result: event.output } }
+							})
 						}
 					},
 					creating: {

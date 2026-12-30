@@ -1,3 +1,4 @@
+import { transactionKindForPath, INCOME, EXPENSE } from './transaction-kind.js'
 import { z } from 'zod'
 import type { TransactionListFilters } from '../filters/transaction-list-filters.js'
 /** Shared URL semantics for the legacy integration and worker-owned list. */
@@ -41,4 +42,25 @@ export function transactionIdForPath(pathname: string): string | null {
 export function transferIdForPath(pathname: string): string | null {
 	const parsed = z.uuid().safeParse(/^\/transfers\/([^/]+)$/.exec(pathname)?.[1])
 	return parsed.success ? parsed.data : null
+}
+
+/** Transfer pages may select either endpoint without leaving the paired detail. */
+export function transactionEditorLocation(
+	pathname: string,
+	search: string
+): {
+	transactionId: string | null
+	transactionKind: import('./transaction-kind.js').TransactionKind
+} {
+	const params = new URLSearchParams(search)
+	const endpoint = z.uuid().safeParse(params.get('entry'))
+	return transferIdForPath(pathname)
+		? {
+				transactionId: endpoint.success ? endpoint.data : null,
+				transactionKind: params.get('side') === INCOME ? INCOME : EXPENSE
+			}
+		: {
+				transactionId: transactionIdForPath(pathname),
+				transactionKind: transactionKindForPath(pathname)
+			}
 }

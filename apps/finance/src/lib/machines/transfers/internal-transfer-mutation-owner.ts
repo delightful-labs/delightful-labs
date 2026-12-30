@@ -1,3 +1,7 @@
+import type {
+	InternalTransferEditInput,
+	InternalTransferEditResult
+} from './internal-transfer-edit.js'
 import { sameTransferMutationScope } from '../../contracts/transfer-scope-drain.js'
 import type {
 	TransferMutationScope,
@@ -22,6 +26,7 @@ import { setup, types, matchesState } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type TransferMutationResult =
+	| { operation: 'edit'; result: InternalTransferEditResult }
 	| { operation: 'create'; result: InternalTransferCreateResult }
 	| { operation: 'link'; result: InternalTransferLinkResult }
 	| { operation: 'unlink'; result: InternalTransferUnlinkResult }
@@ -38,6 +43,13 @@ export type TransferMutationRecipient = {
 }
 
 export type TransferMutationRequest = { scope?: TransferMutationScope } & (
+	| {
+			requestId: string
+			workspaceId: string
+			operation: 'edit'
+			input: InternalTransferEditInput
+			recipient: TransferMutationRecipient
+	  }
 	| {
 			requestId: string
 			workspaceId: string
@@ -95,6 +107,8 @@ function required<Value>(value: Value | undefined): Value {
 }
 
 export function rejectedTransferMutation(request: TransferMutationRequest): TransferMutationResult {
+	if (request.operation === 'edit')
+		return { operation: 'edit', result: { outcome: 'scopeChanged', settlement: 'notStarted' } }
 	if (request.operation === 'create')
 		return { operation: 'create', result: { outcome: 'scopeChanged', settlement: 'notStarted' } }
 	if (request.operation === 'link')
@@ -105,6 +119,8 @@ export function rejectedTransferMutation(request: TransferMutationRequest): Tran
 }
 
 function cancelled(request: TransferMutationRequest): TransferMutationResult {
+	if (request.operation === 'edit')
+		return { operation: 'edit', result: { outcome: 'cancelled', settlement: 'notStarted' } }
 	if (request.operation === 'create')
 		return { operation: 'create', result: { outcome: 'cancelled', settlement: 'notStarted' } }
 	if (request.operation === 'link')
@@ -115,6 +131,8 @@ function cancelled(request: TransferMutationRequest): TransferMutationResult {
 }
 
 function failure(request: TransferMutationRequest): TransferMutationResult {
+	if (request.operation === 'edit')
+		return { operation: 'edit', result: { outcome: 'unavailable', settlement: 'unresolved' } }
 	if (request.operation === 'create')
 		return { operation: 'create', result: { outcome: 'unavailable', settlement: 'unresolved' } }
 	if (request.operation === 'link')

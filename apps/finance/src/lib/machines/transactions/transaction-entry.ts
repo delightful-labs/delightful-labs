@@ -6,7 +6,7 @@ import { ORGANIZATION_ROLE } from '#lib/domain/organization-role.js'
 import { EXPENSE, transactionPages } from '#lib/domain/transaction-kind.js'
 import { createTransactionSubmissionMachine } from './transaction-submission.js'
 import type { TransactionSaveDb } from './transaction-save.js'
-import { transferEditRequiresUnlink } from '#lib/contracts/transaction-save-contract.js'
+import type { TransferMutationGateway } from '../transfers/internal-transfer-mutation-request.js'
 import { workspaceHref } from '../../domain/workspace-routes.js'
 import { parseAmountMinor } from '#lib/domain/money.js'
 import { prepareTagSelection } from 'delightful-tags'
@@ -88,7 +88,15 @@ export function applicableTransactionCategories(
 			c.organizationId === f.organizationId &&
 			c.kind === f.kind &&
 			c.archivedAt === null &&
-			accounts.some((account) => categoryAvailableForAccount(f, c.id, account.id))
+			accounts.some(
+				(account) =>
+					categoryAvailableForAccount(f, c.id, account.id) ||
+					Boolean(
+						(f.transaction?.internalTransferId || f.transaction?.categoryId === c.id) &&
+						c.isSystem &&
+						c.systemPurpose === 'transfer'
+					)
+			)
 	)
 }
 export function applicableTransactionTags(f: TransactionEntryObservation, accountId?: string) {
@@ -252,17 +260,6 @@ export function createTransactionEntryAvailability(binding: object) {
 						)
 					) {
 						return { target: 'unavailableReference' }
-					}
-					if (
-						(({
-							context: {
-								observation: { facts: f }
-							}
-						}) => f.intent !== undefined && transferEditRequiresUnlink(f.transaction, f.intent))(
-							args
-						)
-					) {
-						return { target: 'linkedTransferRequiresUnlink' }
 					}
 					return { target: 'checkingTags' }
 				}
@@ -446,11 +443,16 @@ export function createTransactionEntryFormOptions(
 export function createTransactionEditFormOptions(
 	deps: TransactionFormPolicyDependencies & {
 		db: TransactionSaveDb
+		transferGateway?: TransferMutationGateway
 	}
 ) {
 	const { common, schema } = transactionFormPolicy(deps)
 	const availability = common.availability
-	const persistence = createTransactionSubmissionMachine(deps.db, deps.observe)
+	const persistence = createTransactionSubmissionMachine(
+		deps.db,
+		deps.observe,
+		deps.transferGateway
+	)
 	return createSingleWriteFormOptions<
 		TransactionSaveValues,
 		void,
@@ -498,7 +500,7 @@ export function createTransactionEditFormOptions(
 				(original.paymentMethod !== PAYMENT_METHOD.CHECK ||
 					(original.check.kind === 'existing' &&
 						values.checkId === original.check.id &&
-						(original.kind === EXPENSE ||
+						((values.checkNumber === undefined && values.checkDate === undefined) ||
 							((values.checkNumber ?? '').trim() === original.check.values?.checkNumber &&
 								values.checkDate === original.check.values?.checkDate))))
 			)
