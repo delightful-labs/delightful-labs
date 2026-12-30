@@ -20,6 +20,7 @@ function failed(input: TransferAttachmentInput, error: unknown): TransferMutatio
 		settlement: 'unresolved',
 		error
 	} satisfies TransferMutationResult['result']
+	if (input.operation === 'edit') return { operation: 'edit', result }
 	if (input.operation === 'link') return { operation: 'link', result }
 	if (input.operation === 'unlink') return { operation: 'unlink', result }
 	return { operation: 'delete', result }

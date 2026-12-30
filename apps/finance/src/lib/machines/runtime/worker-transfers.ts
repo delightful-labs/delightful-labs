@@ -12,7 +12,8 @@ export function selectWorkerTransfers(
 	facts: FinanceQueryFacts | undefined,
 	requestedPage: number,
 	selectedAccountIds: readonly string[] | null,
-	selectedId: string | null
+	selectedId: string | null,
+	selectedTransactionId: string | null = null
 ): WorkerTransferListView | null {
 	if (
 		!facts ||
@@ -51,7 +52,15 @@ export function selectWorkerTransfers(
 		requestedPage
 	)
 	const ids = new Set(page.groups.flatMap((group) => group.transactions.map((row) => row.id)))
-	const selected = pairs.find((pair) => pair.id === selectedId) ?? null
+	const selected =
+		pairs.find((pair) => pair.id === selectedId) ??
+		(selectedId && selectedTransactionId
+			? pairs.find(
+					(pair) =>
+						pair.expense.id === selectedTransactionId || pair.income.id === selectedTransactionId
+				)
+			: undefined) ??
+		null
 	const published = visible.filter((pair) => ids.has(pair.expense.id))
 	const accountIds = new Set(
 		[...published, ...(selected ? [selected] : [])].flatMap((pair) => [

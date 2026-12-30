@@ -177,10 +177,7 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 		...dependencies,
 		observe: () => dependencies.observe().transaction
 	})
-	const editOptions = createTransactionEditFormOptions({
-		...dependencies,
-		observe: () => dependencies.observe().edit
-	})
+
 	function transferScope(
 		observation: FinanceFormsObservation,
 		lease: import('delightful-local-first/workspace/contracts').WorkspaceLease | undefined
@@ -217,6 +214,11 @@ export function createFinanceFinancialControlsMachine(dependencies: FinanceFinan
 		mutationGateway: transferGateway
 	})
 	const enterTransfer = createScopedFormMachine(transferOptions)
+	const editOptions = createTransactionEditFormOptions({
+		...dependencies,
+		transferGateway,
+		observe: () => dependencies.observe().edit
+	})
 	const editWorkflow = createTransactionEditMachine(editOptions, dependencies.db, transferGateway)
 	const editTransaction = editWorkflow.logic
 	const enterTransaction = createScopedFormMachine(transactionOptions)

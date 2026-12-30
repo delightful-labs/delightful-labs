@@ -29,7 +29,10 @@ import { debugEnabled } from '../../diagnostics/logger.js'
 import type { WorkerBankCommand, WorkerBankHistoryCommand } from '../../contracts/worker-banks.js'
 import type { WorkerTransactionImageCommand } from '../../contracts/worker-images.js'
 import { selectWorkerTransfers } from './worker-transfers.js'
-import { transferIdForPath } from '../../domain/transaction-list-routes.js'
+import {
+	transferIdForPath,
+	transactionEditorLocation
+} from '../../domain/transaction-list-routes.js'
 import { selectInternalTransferEntryAccounts } from '../transfers/internal-transfer-entry.js'
 import {
 	rejectedTransferMutation,
@@ -52,12 +55,11 @@ import type { WorkerAccountOrderCommand } from '../../contracts/worker-forms.js'
 import { toggleSelectedAccount } from '../../filters/finance-filters.js'
 import {
 	transactionListLocation,
-	transactionListQuery,
-	transactionIdForPath
+	transactionListQuery
 } from '../../domain/transaction-list-routes.js'
 import { withQueryParams } from '../../domain/query-params.js'
 import { workspaceRoute, workspaceHref } from '../../domain/workspace-routes.js'
-import { transactionKindForPath, transactionPages } from '../../domain/transaction-kind.js'
+import { transactionPages } from '../../domain/transaction-kind.js'
 import type {
 	WorkspaceNavigationFacts,
 	WorkspaceRoute,
@@ -471,7 +473,7 @@ function contentForAccess(context: Context, access: WorkspaceAccessFacts): Finan
 function transactionContextForRoute(route: WorkspaceRoute | undefined) {
 	const location = route ? transactionListLocation(route.search) : undefined
 	return {
-		transactionId: route ? transactionIdForPath(route.pathname) : null,
+		...(route ? transactionEditorLocation(route.pathname, route.search) : { transactionId: null }),
 		ledgerFilters: location?.filters ?? emptyLedgerFilters,
 		ledgerPage: location?.requestedPage ?? 1
 	}
@@ -873,8 +875,8 @@ export function createFinanceWorkerMachine({
 						workspaceId: workspaceRoute(event.search).workspaceId,
 						revision: event.revision
 					},
-					kind: transactionKindForPath(event.pathname),
-					transactionId: transactionIdForPath(event.pathname)
+					kind: transactionEditorLocation(event.pathname, event.search).transactionKind,
+					transactionId: transactionEditorLocation(event.pathname, event.search).transactionId
 				})
 				return {
 					context: {
@@ -2750,7 +2752,8 @@ export function selectFinanceWorkerView(
 						context.facts,
 						context.ledgerPage,
 						context.selectedAccountIds,
-						context.route ? transferIdForPath(context.route.pathname) : null
+						context.route ? transferIdForPath(context.route.pathname) : null,
+						context.transactionId
 					)
 				: null,
 		samples: group?.samples ?? {

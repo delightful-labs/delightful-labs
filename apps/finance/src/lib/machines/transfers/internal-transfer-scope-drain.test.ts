@@ -191,7 +191,7 @@ function fixture(bind = true, definition?: ReturnType<typeof createInternalTrans
 		delete: vi.fn<InternalTransferUnlinkInput['db']['delete']>()
 	}
 	function request(
-		operation: TransferMutationRequest['operation'] = 'link',
+		operation: Exclude<TransferMutationRequest['operation'], 'edit'> = 'link',
 		requestId = 'issued',
 		selectedScope: TransferMutationScope = scope
 	): TransferMutationRequest {
@@ -251,7 +251,7 @@ function fixture(bind = true, definition?: ReturnType<typeof createInternalTrans
 		db,
 		request,
 		drain,
-		issue: (operation: TransferMutationRequest['operation'] = 'link') =>
+		issue: (operation: Exclude<TransferMutationRequest['operation'], 'edit'> = 'link') =>
 			actor.send({ type: 'REQUEST_TRANSFER_MUTATION', request: request(operation) })
 	}
 }

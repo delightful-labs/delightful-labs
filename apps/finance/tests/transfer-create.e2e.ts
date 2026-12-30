@@ -385,3 +385,223 @@ for (const interruption of ['switch', 'recover'] satisfies ('switch' | 'recover'
 		}
 	)
 }
+
+test(
+	'edits all transfer transaction fields in place and retains separate cross-currency amounts',
+	{ tag: ['@transactions'] },
+	async ({ page }) => {
+		const fixture = await seedTransferList(page)
+		const pair = fixture.pairs[0]
+		if (!pair) throw new Error('Missing transfer')
+		await page.goto(`/transfers/${pair.id}`)
+		await page.getByRole('link', { name: 'Edit Expense', exact: true }).click()
+		await expect(page).toHaveURL(
+			(url) =>
+				url.pathname === `/transfers/${pair.id}` && url.searchParams.get('entry') === pair.expenseId
+		)
+		const form = page
+			.locator('form')
+			.filter({ has: page.getByRole('button', { name: 'Save Transaction', exact: true }) })
+		await expect(form.getByLabel('Amount', { exact: true })).toBeEditable()
+		await expect(form.getByLabel('Account', { exact: true })).toBeEnabled()
+		await expect(form.getByLabel('Category', { exact: true })).toBeEnabled()
+		await expect(form.getByLabel('Memo (additional notes)', { exact: true })).toBeEditable()
+		await expect(form.getByLabel('Payment method', { exact: true })).toBeEnabled()
+		await form.getByLabel('Amount', { exact: true }).fill('50.25')
+		await form.getByLabel('Date', { exact: true }).fill('2026-12-20')
+		await form.getByLabel('Description', { exact: true }).fill('Changed transfer')
+		await form.getByLabel('Memo (additional notes)', { exact: true }).fill('Expense note')
+		await form.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+		await expect(form.getByRole('status').filter({ hasText: /^Transaction saved\.$/ })).toHaveText(
+			'Transaction saved.'
+		)
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.checkingId))
+			.toMatchObject({
+				rows: [
+					{
+						amountMinor: 5025,
+						bookedOn: '2026-12-20',
+						description: 'Changed transfer',
+						id: pair.expenseId
+					}
+				]
+			})
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.tanzanianAccountId))
+			.toMatchObject({
+				rows: [
+					{
+						amountMinor: 6500000,
+						bookedOn: '2026-10-26',
+						description: 'Changed transfer',
+						id: pair.incomeId
+					}
+				]
+			})
+		await page.getByRole('link', { name: 'Edit Income', exact: true }).click()
+		await expect(page).toHaveURL(
+			(url) =>
+				url.pathname === `/transfers/${pair.id}` && url.searchParams.get('entry') === pair.incomeId
+		)
+		await expect(form.getByLabel('Amount', { exact: true })).toHaveValue('65,000.00')
+		await expect(form.getByLabel('Memo (additional notes)', { exact: true })).toHaveValue('')
+		await form.getByLabel('Amount', { exact: true }).fill('66000.25')
+		await form.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+		await expect(form.getByRole('status').filter({ hasText: /^Transaction saved\.$/ })).toHaveText(
+			'Transaction saved.'
+		)
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.tanzanianAccountId))
+			.toMatchObject({ rows: [{ amountMinor: 6600025 }] })
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.checkingId))
+			.toMatchObject({ rows: [{ amountMinor: 5025 }] })
+	}
+)
+
+test(
+	'editing either linked transaction synchronizes the amount and new images while offline',
+	{ tag: ['@transactions'] },
+	async ({ page, context }) => {
+		const accounts = await seedAccounts(page)
+		await page.goto('/transfers/new')
+		await page.getByLabel('Source Account', { exact: true }).selectOption(accounts.checkingId)
+		await page.getByLabel('Destination Account', { exact: true }).selectOption(accounts.cardId)
+		await page.getByLabel('Amount', { exact: true }).fill('25.00')
+		await page.getByRole('button', { name: 'Save Transfer', exact: true }).click()
+		await expect(page.locator('form').getByRole('status')).toHaveText('Transfer saved.')
+		const [pair] = (await persistedTransfer(page, accounts.checkingId)).links
+		if (!pair) throw new Error('Missing transfer')
+		for (const [kind, id, amount] of [
+			['expenses', pair.expenseTransactionId, '31.25'],
+			['income', pair.incomeTransactionId, '42.50']
+		]) {
+			await page.goto(`/${kind}/${id}`)
+			await expect(page.getByLabel('Amount', { exact: true })).toBeEditable()
+			await page.getByLabel('Amount', { exact: true }).fill(amount ?? '')
+			if (kind === 'expenses') {
+				const image = Buffer.from(
+					'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
+					'base64'
+				)
+				await page
+					.locator('input[name="attachments"]')
+					.setInputFiles({ name: 'edit.png', mimeType: 'image/png', buffer: image })
+			}
+			await context.setOffline(true)
+			await page.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+			await expect(
+				page
+					.locator('form')
+					.getByRole('status')
+					.filter({ hasText: /^Transaction saved\.$/ })
+			).toHaveText('Transaction saved.')
+			for (const accountId of [accounts.checkingId, accounts.cardId])
+				await expect
+					.poll(() => persistedTransfer(page, accountId))
+					.toMatchObject({
+						rows: [
+							{
+								amountMinor: kind === 'expenses' ? 3125 : 4250,
+								id:
+									accountId === accounts.checkingId
+										? pair.expenseTransactionId
+										: pair.incomeTransactionId
+							}
+						]
+					})
+			await context.setOffline(false)
+		}
+		await page.reload()
+		await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('42.50')
+		for (const id of [pair.expenseTransactionId, pair.incomeTransactionId]) {
+			const images = await financeFixture(page, 'transaction-attachments.e2e:5', id)
+			expect(images).toHaveLength(1)
+		}
+	}
+)
+
+test(
+	'switches between complete endpoint editors without leaving the transfer detail',
+	{ tag: ['@transactions'] },
+	async ({ page }) => {
+		const fixture = await seedTransferList(page)
+		const pair = fixture.pairs[0]
+		if (!pair) throw new Error('Missing transfer')
+		await page.goto(`/transfers/${pair.id}`)
+		await page.getByRole('link', { name: 'Edit Expense', exact: true }).click()
+		await expect(page).toHaveURL(
+			(url) =>
+				url.pathname === `/transfers/${pair.id}` && url.searchParams.get('entry') === pair.expenseId
+		)
+		const save = page.getByRole('button', { name: 'Save Transaction', exact: true })
+		const form = page.locator('form').filter({ has: save })
+		await expect(form.getByLabel('Amount', { exact: true })).toHaveValue('42.17')
+		await expect(form.getByLabel('Account', { exact: true })).toBeEnabled()
+		await expect(form.getByLabel('Category', { exact: true })).toBeEnabled()
+		await expect(form.getByLabel('Memo (additional notes)', { exact: true })).toBeEditable()
+		await expect(form.getByLabel('Date', { exact: true })).toBeEditable()
+		await expect(form.getByLabel('Description', { exact: true })).toBeEditable()
+		await expect(form.getByLabel('Payment method', { exact: true })).toBeEnabled()
+		await expect(form.locator('input[name="attachments"]')).toBeEnabled()
+		await page.getByRole('link', { name: 'Edit Income', exact: true }).click()
+		await expect(page).toHaveURL(
+			(url) =>
+				url.pathname === `/transfers/${pair.id}` && url.searchParams.get('entry') === pair.incomeId
+		)
+		await expect(form.getByLabel('Amount', { exact: true })).toHaveValue('65,000.00')
+		await expect(form.getByLabel('Date', { exact: true })).toHaveValue('2026-10-26')
+		await expect(form.getByLabel('Description', { exact: true })).toHaveValue('Incoming 0')
+	}
+)
+
+test(
+	'edits a transfer account, category, tags and payment method from its detail page',
+	{ tag: ['@transactions'] },
+	async ({ page }) => {
+		const fixture = await seedTransferList(page)
+		const pair = fixture.pairs[0]
+		if (!pair) throw new Error('Missing transfer')
+		await page.goto(`/transfers/${pair.id}`)
+		await page.getByRole('link', { name: 'Edit Expense', exact: true }).click()
+		const form = page
+			.locator('form')
+			.filter({ has: page.getByRole('button', { name: 'Save Transaction', exact: true }) })
+		await form.getByLabel('Account', { exact: true }).selectOption(fixture.accounts.cardId)
+		await form.getByLabel('Category', { exact: true }).selectOption({ label: 'Uncategorized' })
+		await form.getByLabel('Payment method', { exact: true }).selectOption('cash')
+		await form.getByRole('textbox', { name: 'Tags', exact: true }).fill('Transfer note')
+		await form.getByRole('button', { name: 'Add Tag', exact: true }).click()
+		await form.getByLabel('Memo (additional notes)', { exact: true }).fill('Moved account')
+		await form.getByRole('button', { name: 'Save Transaction', exact: true }).click()
+		await expect(form.getByRole('status').filter({ hasText: /^Transaction saved\.$/ })).toHaveText(
+			'Transaction saved.'
+		)
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.cardId))
+			.toMatchObject({
+				rows: [
+					{
+						id: pair.expenseId,
+						amountMinor: 4217,
+						categoryName: 'Uncategorized',
+						tagNames: ['Transfer note'],
+						paymentMethod: 'cash',
+						memo: 'Moved account'
+					}
+				]
+			})
+		await expect
+			.poll(() => persistedTransfer(page, fixture.accounts.checkingId))
+			.toMatchObject({ rows: [] })
+		await page.reload()
+		await expect(form.getByLabel('Account', { exact: true })).toHaveValue(fixture.accounts.cardId)
+		await expect(form.getByLabel('Category', { exact: true }).locator('option:checked')).toHaveText(
+			'Uncategorized'
+		)
+		await expect(
+			form.getByRole('button', { name: 'Remove Transfer note', exact: true })
+		).toBeVisible()
+	}
+)

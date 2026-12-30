@@ -10,6 +10,7 @@
 	import PageHeader from '../navigation/PageHeader.svelte'
 	import FloatingActionLink from '../navigation/FloatingActionLink.svelte'
 	import TransferList from './TransferList.svelte'
+	import TransactionEditEntry from '../transactions/TransactionEditEntry.svelte'
 	import SavedTransferForm from './SavedTransferForm.svelte'
 	import TransactionWorkspace from '../transactions/TransactionWorkspace.svelte'
 	import Message from '../shared/Message.svelte'
@@ -27,6 +28,9 @@
 		return withQueryParams(`/transfers/${encodeURIComponent(id)}`, {
 			page: requestedPage > 1 ? requestedPage : null
 		})
+	}
+	function editHref(id: string, side: string) {
+		return withQueryParams(`${url.pathname}${url.search}`, { entry: id, side })
 	}
 	function pageHref(number: number) {
 		return withQueryParams(`${url.pathname}${url.search}`, {
@@ -57,18 +61,25 @@
 					expense={view.selected.expense}
 					income={view.selected.income}
 					accounts={view.accounts}
+					expenseEditHref={editHref(view.selected.expense.id, 'expense')}
+					incomeEditHref={editHref(view.selected.income.id, 'income')}
+					editing={state.current.transactionId === view.selected.expense.id ||
+						state.current.transactionId === view.selected.income.id}
 				/>
-			{:else if view}
+			{:else if view && !state.current.transactionId}
 				<Message
 					message={m['status.unavailable_subject']({ subject: m['nouns.transfer']({ count: 1 }) })}
 				/>
-			{:else}
+			{:else if !state.current.transactionId}
 				<StatusMessage
 					variant={state.current.status === 'failed' ? 'error' : 'loading'}
 					text={state.current.status === 'failed'
 						? m['forms.load_failed']()
 						: m['status.loading']()}
 				/>
+			{/if}
+			{#if state.current.transactionId}
+				<TransactionEditEntry embedded returnHref={listHref} />
 			{/if}
 		</PageLayout>
 	{/if}

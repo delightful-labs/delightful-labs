@@ -46,7 +46,7 @@ export const operation66 = async (accountId: string) => {
 	const { getCurrentJazzSession }: typeof import('../session.js') = await import('../session.js')
 	const db = getCurrentJazzSession()?.getSnapshot().client?.db
 	if (!db) throw new Error('Missing database')
-	const rows = await db.all(app.transactions.where({ accountId }))
+	const rows = await db.all(app.transactions.where({ accountId }).include({ tags: { tag: true } }))
 	const links = await db.all(app.internalTransfers)
 	const categories = await db.all(app.categories)
 	return {
@@ -59,6 +59,9 @@ export const operation66 = async (accountId: string) => {
 				currency,
 				bookedOn,
 				description,
+				memo,
+				paymentMethod,
+				tags,
 				categoryId,
 				internalTransferId
 			}) => ({
@@ -69,6 +72,9 @@ export const operation66 = async (accountId: string) => {
 				currency,
 				bookedOn,
 				description,
+				memo,
+				paymentMethod,
+				tagNames: tags.flatMap((link) => (link.assigned && link.tag ? [link.tag.name] : [])),
 				categoryName: categories.find((category) => category.id === categoryId)?.name,
 				systemPurpose: categories.find((category) => category.id === categoryId)?.systemPurpose,
 				internalTransferId

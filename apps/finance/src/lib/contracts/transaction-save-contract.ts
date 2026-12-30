@@ -1,3 +1,4 @@
+import type { TransferEditRecovery } from '../machines/transfers/transfer-edit-plan.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { INCOME, EXPENSE } from '#lib/domain/transaction-kind.js'
 import { z } from 'zod'
@@ -34,7 +35,21 @@ export const transactionCheckpointSchema = z.strictObject({
 	checkSettlement: settlementSchema,
 	transactionSettlement: settlementSchema,
 	checkValues: appCheckSchema.optional(),
-	submitted: independentTransactionSchema.optional()
+	submitted: independentTransactionSchema.optional(),
+	transferEdit: z
+		.custom<TransferEditRecovery>(
+			(value) =>
+				typeof value === 'object' &&
+				value !== null &&
+				'phase' in value &&
+				['remove', 'edit', 'link'].includes(String(value.phase)) &&
+				'phaseSettlement' in value &&
+				['notStarted', 'unknown'].includes(String(value.phaseSettlement)) &&
+				'plan' in value &&
+				typeof value.plan === 'object' &&
+				value.plan !== null
+		)
+		.optional()
 })
 export type TransactionCheckpoint = z.output<typeof transactionCheckpointSchema>
 export function transferEditRequiresUnlink(

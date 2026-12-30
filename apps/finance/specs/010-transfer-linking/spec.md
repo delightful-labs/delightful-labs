@@ -147,9 +147,8 @@ Users can unlink a pair and can edit ordinary transaction details without accide
 - `/transfers` lists each effective reciprocal expense/income pair once, using the existing transaction list layout, collapsible date groups, and 25-row pagination. Main navigation opens this list; its add action opens `/transfers/new`.
 - Group pairs by the outgoing transaction's business date. Show source and destination accounts, both posting dates, descriptions without repeating identical descriptions, and independently formatted amounts for different currencies. Do not sum both sides into a daily total.
 - Apply the active workspace and account filters. Selecting either endpoint account includes the pair; selecting no accounts shows the existing empty-selection feedback. Show no counterpart information unless both transactions and accounts are readable. Omit pending/conflicted relationships.
-- Use the same desktop sidebar and mobile list/detail workspace as income and expenses, including on `/transfers/new`. Row selection opens `/transfers/[id]` with a prefilled saved-transfer form showing both sides and links to each transaction editor. Preserve the existing rule requiring unlinking before changes to linked financial fields; the saved-transfer fields are disabled. Shared visual components remain pure and receive data/snippets through props. Reuse existing messages without catalog changes.
+- Use the same desktop sidebar and mobile list/detail workspace as income and expenses, including on `/transfers/new`. Row selection opens `/transfers/[id]` with a prefilled saved-transfer form showing both sides and links to each transaction editor. Transfer details reuse the full transaction editor for either endpoint. Coordinated edits preserve the link and its financial facts. Shared visual components remain pure and receive data/snippets through props. Reuse existing messages without catalog changes.
 - Transfer detail IDs are resolved in the browser and MUST NOT be prerendered as build-time entries. Production offline navigation to a UUID transfer detail uses the same public shell fallback as income and expense details, preserving its URL and loading saved values through Jazz.
-
 
 ## Transfer creation metadata
 
@@ -175,3 +174,24 @@ create built-in Transfer definitions or expose them to writable accounts. Built-
 labels are readable to active workspace members; transaction and image contents keep
 their existing account-specific permissions. No user-owned category is identified by
 its translated display name.
+
+## Editing saved transfers
+
+The full transaction editor is available from both linked transaction pages and
+from the transfer detail page, which selects the expense or income endpoint.
+Dates, categories, tags, notes, and payment/check details remain independently
+editable. A changed description and newly attached images apply to both endpoints.
+Existing attachments remain individually editable/removable through their endpoint.
+Same-currency amount edits set both amounts; different-currency amounts remain
+explicit, without calculating an exchange rate. Account changes retain the other
+endpoint and require different, writable, active accounts. Transaction IDs and
+provider provenance are preserved.
+
+Financial changes use the existing staged-write pattern under unchanged native
+permissions: clear endpoint markers, remove the old relationship, update the two
+original transactions together, then relink with a new relationship ID. Each phase
+awaits local durability. The owner must retain recovery information across partial
+completion and keep pending edits out of misleading reporting. The detail route retains the selected transaction ID so it continues to resolve
+the replacement relationship after completion. Metadata-only saves need
+not reconstruct the relationship. The native sequence qualification is recorded in the
+[permission investigation](transfer-creation-permission-investigation.md).

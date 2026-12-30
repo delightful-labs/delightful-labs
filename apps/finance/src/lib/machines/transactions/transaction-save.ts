@@ -1,3 +1,5 @@
+import { createTransferLedgerSaveMachine } from '../transfers/transfer-ledger-save.js'
+import type { TransferMutationGateway } from '../transfers/internal-transfer-mutation-request.js'
 import { TRANSACTION_SOURCE } from '#lib/domain/transaction-source.js'
 import { PAYMENT_METHOD } from '#lib/domain/payment-method.js'
 import { ReadTier } from 'jazz-tools'
@@ -25,19 +27,19 @@ import type {
 	TransactionEntryReason
 } from '#lib/contracts/transaction-entry-contract.js'
 import { createCheckCreationMachine } from './check-create-persistence.js'
-import { createIndependentTransactionPersistenceMachine } from './independent-transaction-persistence.js'
 import { setup, types, createAsyncLogic, matchesState } from 'xstate'
 import type { OutputFrom } from 'xstate'
 import type { EventPayload } from '../../contracts/event-payload.js'
 
 export type TransactionSaveDb = Pick<JazzDb, 'beginTransaction' | 'all'>
 type Input = FormOperationInput<
-	TransactionSaveValues,
+	TransactionSaveValues & { attachments?: readonly File[] },
 	TransactionEntryScope,
 	TransactionEntryObservation
 >
 export type TransactionSaveResult = FormOperationResult<void, TransactionEntryReason> & {
 	transactionId?: string
+	attachmentsHandled?: boolean
 }
 type Result = TransactionSaveResult
 type Context = {
@@ -48,6 +50,7 @@ type Context = {
 	check: Check | undefined
 	observed: OutputFrom<ReturnType<typeof makeReadLedger>> | undefined
 	transferChangeBlocked: boolean
+	linkedSave: boolean
 	result: Result | undefined
 }
 function required<T>(value: T | undefined): T {
@@ -172,13 +175,18 @@ function available(context: Context) {
 /** Finite attempt; the form owner retains its validated checkpoint between attempts. */
 export function createTransactionSaveMachine(
 	db: TransactionSaveDb,
-	observe: () => TransactionEntryObservation
+	observe: () => TransactionEntryObservation,
+	transferGateway?: TransferMutationGateway
 ) {
 	const actors = {
 		validate: createAsyncLogic({
 			run: ({ input }: { input: Input }) =>
 				Promise.resolve(
-					parseSaveRequest(input.request.values, input.request.checkpoint, input.request.scope)
+					parseSaveRequest(
+						(({ attachments, ...values }) => values)(input.request.values),
+						input.request.checkpoint,
+						input.request.scope
+					)
 				)
 		}),
 		allocate: createAsyncLogic({
@@ -214,7 +222,7 @@ export function createTransactionSaveMachine(
 			}
 		}),
 		checkWrite: createCheckCreationMachine(db),
-		ledgerWrite: createIndependentTransactionPersistenceMachine(db)
+		ledgerWrite: createTransferLedgerSaveMachine(db, transferGateway)
 	}
 	const events0 = {
 		INVALIDATE: types<EventPayload<FormChildEvent<TransactionEntryObservation>, 'INVALIDATE'>>(),
@@ -247,6 +255,7 @@ export function createTransactionSaveMachine(
 			transferChangeRequiresUnlink: ({ context }: { context: Context }) =>
 				context.facts !== undefined &&
 				context.values !== undefined &&
+				!transferGateway &&
 				transferEditRequiresUnlink(context.facts.transaction, context.values)
 		}
 	})
@@ -307,7 +316,13 @@ export function createTransactionSaveMachine(
 							else if (outcome === 'failed')
 								result = { outcome, code: 'operationFailed', settlement, ...recovery }
 							else result = { outcome, settlement, ...recovery }
-							return checkpoint ? { ...result, transactionId: checkpoint.transactionId } : result
+							return checkpoint
+								? {
+										...result,
+										transactionId: checkpoint.transactionId,
+										...(context.linkedSave ? { attachmentsHandled: true } : {})
+									}
+								: result
 						})(args),
 						input: undefined,
 						values: undefined,
@@ -329,6 +344,7 @@ export function createTransactionSaveMachine(
 			check: undefined,
 			observed: undefined,
 			transferChangeBlocked: false,
+			linkedSave: false,
 			result: undefined
 		}),
 		output: ({ context }) => required(context.result),
@@ -451,6 +467,11 @@ export function createTransactionSaveMachine(
 									if (args.guards.transferChangeRequiresUnlink(args)) {
 										return { target: '#transaction-save.transferChangeRequiresUnlink' }
 									}
+									if (
+										context.checkpoint?.transferEdit &&
+										context.checkpoint.transactionSettlement === 'unknown'
+									)
+										return { target: '#transaction-save.unresolved' }
 									if (context.checkpoint?.transactionSettlement === 'unknown') {
 										return { target: 'reconcilingLedger' }
 									}
@@ -800,13 +821,29 @@ export function createTransactionSaveMachine(
 										}))({ ...args, context })
 									}
 									context = { ...args.context, ...patch }
-									return { context: patch }
+									return {
+										context: {
+											...patch,
+											linkedSave: Boolean(
+												transferGateway &&
+												(context.facts?.transaction?.internalTransferId ||
+													context.checkpoint?.transferEdit)
+											)
+										}
+									}
 								},
 								invoke: {
 									id: 'ledgerWrite',
 									src: 'ledgerWrite',
 									input: ({ context }) => ({
 										transactionId: required(context.checkpoint).transactionId,
+										identityId: required(context.input?.request.scope.identityId ?? undefined),
+										transferId:
+											context.checkpoint?.transferEdit?.plan.original.id ??
+											context.facts?.transaction?.internalTransferId ??
+											undefined,
+										recovery: context.checkpoint?.transferEdit,
+										attachments: context.input?.request.values.attachments ?? [],
 										values: ledgerValues(
 											required(context.values),
 											required(context.checkpoint).checkId
@@ -825,7 +862,13 @@ export function createTransactionSaveMachine(
 											context: {
 												checkpoint: {
 													...required(args.context.checkpoint),
-													transactionSettlement: event.output.settlement
+													transactionSettlement: event.output.settlement,
+													...(event.output.outcome === 'succeeded'
+														? { transferEdit: undefined }
+														: {}),
+													...(event.output.transferRecovery
+														? { transferEdit: event.output.transferRecovery }
+														: {})
 												},
 												transferChangeBlocked:
 													event.output.outcome === 'failed' &&

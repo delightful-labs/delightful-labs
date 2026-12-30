@@ -17,11 +17,13 @@
 	import type { WorkerFormCommand } from '#lib/contracts/worker-forms.js'
 	import type { WorkerTransferEditCommand } from '#lib/contracts/worker-transfers.js'
 	import type { WorkerTransactionImageCommand } from '#lib/contracts/worker-images.js'
+	let { embedded = false, returnHref }: { embedded?: boolean; returnHref?: string } = $props()
 	const { client } = getFinanceWorker()
 	const liveView = fromStore(client.view)
 	const location = fromStore(client.location)
 	const backHref = $derived(
-		`${transactionPages[liveView.current.transactionKind].path}${location.current.search}`
+		returnHref ??
+			`${transactionPages[liveView.current.transactionKind].path}${location.current.search}`
 	)
 	const navigation = getPageNavigation()
 	const entry = $derived(liveView.current.transactionEdit)
@@ -68,17 +70,7 @@
 	}
 </script>
 
-<svelte:head
-	><title
-		>{m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })} · {m[
-			'app.name'
-		]()}</title
-	></svelte:head
->
-<PageLayout {navigation} fillBody>
-	{#snippet pageHeading()}<PageHeader
-			title={m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })}
-		/>{/snippet}
+{#snippet editor()}
 	{#if entry}
 		<TransactionCategoryCreation
 			kind={entry.kind}
@@ -97,7 +89,9 @@
 							mode="edit"
 							{backHref}
 							kind={entry.kind}
-							paymentEntry={transactionPages[entry.kind].paymentEntry}
+							paymentEntry={transfer?.state === 'linked'
+								? 'inline'
+								: transactionPages[entry.kind].paymentEntry}
 							initialTransaction={entry.initialTransaction}
 							organizationId={liveView.current.selection.workspaceId}
 							accounts={entry.accounts}
@@ -185,4 +179,23 @@
 			text={liveView.current.status === 'failed' ? m['forms.load_failed']() : m['status.loading']()}
 		/>
 	{/if}
-</PageLayout>
+{/snippet}
+
+<svelte:head
+	>{#if !embedded}<title
+			>{m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })} · {m[
+				'app.name'
+			]()}</title
+		>{/if}</svelte:head
+>
+
+{#if embedded}
+	{@render editor()}
+{:else}
+	<PageLayout {navigation} fillBody>
+		{#snippet pageHeading()}<PageHeader
+				title={m['labels.subject_details']({ subject: m['nouns.transaction']({ count: 1 }) })}
+			/>{/snippet}
+		{@render editor()}
+	</PageLayout>
+{/if}

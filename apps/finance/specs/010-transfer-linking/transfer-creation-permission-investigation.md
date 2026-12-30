@@ -119,3 +119,60 @@ changed timeout. All five transfer-linking browser scenarios pass, including the
 CI case with globally confirmed fixture writes. Three creation regressions also pass: offline,
 cross-currency, and held-write identity recovery. Source/service-worker checking reports zero errors
 and warnings; browser-test types, formatting, and diff checks pass.
+
+## Saved transfer edits: staged qualification (2026-12-30)
+
+The initial edit prototype attempted to update the linked endpoint financials and
+the transfer's matching facts in one mergeable transaction. That proposed policy
+graph was rejected by the beta.11 authority. This was an implementation dead end,
+not evidence that Finance needed weaker financial protections. The experimental
+permission changes have been removed.
+
+Existing production precedents are the ordered clear-marker/delete relationship
+workflow in `internal-transfer.ts`, its recovery-required outcomes, and the staged
+Check/ledger coordinator. The transfer mutation owner already serializes operations
+and drains issued work before scope retirement.
+
+A focused full-policy native probe verifies this sequence using the unchanged
+Finance permissions: clear both markers and settle locally; remove the old
+relationship and settle locally; edit the original two transactions together and
+settle locally; insert a replacement relationship and restore both markers in one
+mergeable write, then settle locally. Qualification subsequently waits for global
+acceptance of every issued write and reads the actual remote records.
+
+All eight cases pass: owner/selected-account writer × manual/provider provenance ×
+same/cross-currency. Both original transaction IDs and provider external IDs are
+retained. Same-currency amounts change together; the cross-currency recipient amount
+is preserved when editing the outgoing amount. An earlier four-case variant that
+reused the deleted relationship ID was rejected with `row already deleted`.
+Therefore the replacement relationship needs a newly allocated ID, with navigation
+following it after completion. No application schema or permissions change is
+needed for the verified sequence.
+
+The production edit owner now runs those stages through the existing scoped
+transfer mutation owner and shared native transaction lifecycle. Each stage rereads
+permissions and expected records before issuing its write. Metadata-only changes
+keep the relationship ID; financial changes replace it while preserving both
+transaction IDs and existing attachments. Newly selected images are added to both
+transactions. Transfer-detail navigation follows the stable selected transaction
+when the relationship ID changes.
+
+Eleven production native cases cover owner/member edits, unchanged one-sided edit
+protections, missing counterpart access, rollback and exact-stage retry, metadata,
+account moves with checks/tags, uncertain settlement, and shutdown after unlinking
+has started. Uncertain writes block replay. Once unlinking has persisted, graceful
+shutdown drains the remaining issued operation to restore the pair. Recovery
+information is retained in memory, following the existing Check coordinator;
+recovery after an abrupt reload during a partially failed operation would require
+a durable operation journal and is not established by these tests. The complete
+Finance unit/native run passes 2,148 tests, with the 35 backup tests qualified
+separately.
+
+Browser qualification passes all 11 transfer scenarios, including same-currency
+amount edits from either transaction while offline, shared image uploads,
+cross-currency amounts, navigation between both complete endpoint editors, and
+account/category/tag/payment changes retained after reload. Ten scenarios passed
+in the final full run; the new account-edit scenario initially used an ambiguous
+Tags locator, then passed after selecting the textbox explicitly. Source and
+service-worker checks report zero errors/warnings; browser test types, production
+build, generated Jazz artifacts, formatting, and diff checks pass.

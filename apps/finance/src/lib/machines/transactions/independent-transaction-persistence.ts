@@ -74,7 +74,7 @@ function required<T>(value: T | undefined): T {
 	return value
 }
 
-function planTransaction(
+export function planTransaction(
 	values: IndependentTransaction,
 	tags: readonly Tag[],
 	links: readonly { id: string; tagId: string; assigned: boolean }[] = []
@@ -238,7 +238,11 @@ type StageInput = {
 	transactionId: string
 	edit?: EditSnapshot | undefined
 }
-function stageTags({ tx, plan, transactionId }: StageInput) {
+export function stageTransactionTags({
+	tx,
+	plan,
+	transactionId
+}: Pick<StageInput, 'tx' | 'plan' | 'transactionId'>) {
 	stageAccountAvailability(tx, plan.availability)
 	stageTagSelection(
 		plan.selection,
@@ -259,7 +263,7 @@ const stage = createAsyncLogic({
 	run: ({ input }: { input: StageInput }) =>
 		input.call(() => {
 			input.tx.insert(app.transactions, input.plan.row, { id: input.transactionId })
-			stageTags(input)
+			stageTransactionTags(input)
 			return Promise.resolve()
 		})
 })
@@ -271,7 +275,7 @@ const update = createAsyncLogic({
 					accountId: input.plan.moveCheck.accountId
 				})
 			input.tx.update(app.transactions, input.transactionId, input.plan.row)
-			stageTags(input)
+			stageTransactionTags(input)
 			return Promise.resolve()
 		})
 })

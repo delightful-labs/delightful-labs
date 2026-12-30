@@ -1,3 +1,4 @@
+import type { TransferMutationGateway } from '../transfers/internal-transfer-mutation-request.js'
 import type { Db as JazzDb } from 'jazz-tools'
 import type {
 	FormChildEvent,
@@ -81,9 +82,10 @@ function attachmentFailure(saved: TransactionSaveResult): Result {
 /** Keeps finance persistence independent, then coordinates its saved ID with the image batch. */
 export function createTransactionSubmissionMachine(
 	db: TransactionSaveDb,
-	observe: () => TransactionEntryObservation
+	observe: () => TransactionEntryObservation,
+	transferGateway?: TransferMutationGateway
 ) {
-	const save = createTransactionSaveMachine(db, observe)
+	const save = createTransactionSaveMachine(db, observe, transferGateway)
 	const attachments = createTransactionAttachmentsMachine()
 	const actors = { save, attachments }
 	const events0 = {
@@ -163,7 +165,13 @@ export function createTransactionSubmissionMachine(
 					input: ({ context }) => {
 						const input = required(context.input)
 						const { attachments, ...values } = input.request.values
-						return { ...input, request: { ...input.request, values } }
+						return {
+							...input,
+							request: {
+								...input.request,
+								values: { ...values, attachments: attachments ?? [] }
+							}
+						}
 					},
 					onDone: (args) => {
 						const { event } = args
@@ -188,6 +196,8 @@ export function createTransactionSubmissionMachine(
 			checkingAttachments: {
 				always: (args) => {
 					const { context } = args
+					if (context.saved?.attachmentsHandled)
+						return { target: 'completed', context: { result: context.saved } }
 					if (context.files.length > 0 && context.attachmentDb !== undefined) {
 						return { target: 'attaching' }
 					}
@@ -281,7 +291,10 @@ export function createTransactionSubmissionMachine(
 					}
 				}
 			},
-			completed: { type: 'final' }
+			completed: {
+				type: 'final',
+				entry: () => ({ context: { files: [], input: undefined, attachmentDb: undefined } })
+			}
 		}
 	})
 }
